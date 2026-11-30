@@ -13,6 +13,8 @@ import {
 @Injectable()
 export class MockRegisterService {
   async register(registerRequest: RegisterRequest): Promise<RegisterResponse> {
+    const passwordHash = await hashPassword(registerRequest.password)
+    // No await between the check and the save, so two sign-ups cannot both pass it
     if (findCustomerByEmail(registerRequest.email)) {
       throw new ConflictException('Email is already in use')
     }
@@ -24,7 +26,7 @@ export class MockRegisterService {
       salutation: registerRequest.salutation || undefined,
       dateOfBirth: registerRequest.dateOfBirth || undefined,
       version: 1,
-      passwordHash: await hashPassword(registerRequest.password),
+      passwordHash,
       isEmailVerified: false,
       addresses: [],
     })

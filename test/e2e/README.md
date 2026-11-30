@@ -36,7 +36,7 @@ npm run report                                 # open the last HTML report
 
 Playwright starts everything it needs (recording mock BFF, both storefronts, the journey stack) and reuses servers that already run locally. In CI it always starts them fresh. These ports must be free (or hold a server from an earlier run): 3001 (recording mock BFF), 3002 (fake CMS), 3100 (platform storefront), 3200 (journey storefront), 4100 (fault proxy), 4101 (BFF).
 
-`npm run e2e` runs in two passes with one run id: every project except `faults`, then the fault specs alone (`E2E_FAULT_RUN=1`), and fails if either pass fails. A plain `npx playwright test` skips the fault specs; run them with `E2E_FAULT_RUN=1 npx playwright test --project faults`.
+`npm run e2e` runs in two passes with one run id: every project except `faults`, then the fault specs alone (`E2E_FAULT_RUN=1`), and fails if either pass fails. A filtered run (a file, line, `--grep`, `--last-failed`) skips a pass it leaves without tests, and fails when neither pass has any. A plain `npx playwright test` skips the fault specs; run them with `E2E_FAULT_RUN=1 npx playwright test --project faults`.
 
 ### Repeatable runs
 

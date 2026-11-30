@@ -108,6 +108,27 @@ describe('mock auth services', () => {
     ).rejects.toMatchObject({ status: 409 })
   })
 
+  it('registers one customer when two sign-ups for an email arrive together', async () => {
+    const services = createServices()
+    const signUp = {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email: uniqueEmail(),
+      password: PASSWORD,
+      acceptTerms: true,
+    }
+
+    const results = await Promise.allSettled([
+      services.register.register(signUp),
+      services.register.register(signUp),
+    ])
+
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ])
+  })
+
   it('reports an unknown confirmation token as invalid', async () => {
     const services = createServices()
 

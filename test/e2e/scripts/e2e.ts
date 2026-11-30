@@ -8,7 +8,8 @@
  * Runs in two passes with one run id: every project but `faults`, then the
  * fault specs alone (E2E_FAULT_RUN=1), so their global fault rules never reach
  * another test and a failure elsewhere does not hide them. Exits non-zero when
- * either pass fails. `--ui` runs a single pass with the fault specs included.
+ * either pass fails. A filtered run skips a pass it leaves without tests, and
+ * fails when neither has any. `--ui` runs a single pass with the fault specs included.
  */
 
 import { spawnSync } from 'node:child_process'
@@ -99,7 +100,7 @@ const FILTER_FLAGS = [
   '--only-changed',
 ]
 
-/** A file, line or grep filter, which may leave one of the passes without tests. */
+/** A file, line or grep filter, which may leave a pass, or both, without tests. */
 function isFiltered(args: string[]) {
   return args.some((arg, i) => {
     const flag = arg.split('=')[0]
@@ -109,20 +110,43 @@ function isFiltered(args: string[]) {
   })
 }
 
-// A plain run stays strict about finding tests; a filtered one may match only one pass
-const passArgs = isFiltered(others)
-  ? [...others, '--pass-with-no-tests']
-  : others
+/** How many tests a pass would run; listing starts no stack. */
+function countTests(args: string[], extraEnv: NodeJS.ProcessEnv = {}) {
+  const list = spawnSync(
+    process.execPath,
+    [cli, 'test', '--list', ...args, '--pass-with-no-tests', '--reporter=list'],
+    { encoding: 'utf8', env: { ...env, ...extraEnv } }
+  )
+  if (list.status !== 0) {
+    // A bad argument: show Playwright's own error, not "no tests"
+    process.stderr.write(list.stdout + list.stderr)
+    process.exit(list.status ?? 1)
+  }
+  return Number(/Total: (\d+) tests?/.exec(list.stdout)?.[1] ?? 0)
+}
+
+const mainArgs = [...projectArgs(mainProjects), ...others]
+const faultArgs = [...projectArgs([FAULTS_PROJECT]), ...others]
+const FAULT_ENV = { E2E_FAULT_RUN: '1' }
+
+// A plain run runs both passes, strict about finding tests; a filtered one skips a pass it leaves empty
+let runMainPass = runsMain
+let runFaultPass = runsFaults
+if (isFiltered(others)) {
+  runMainPass &&= countTests(mainArgs) > 0
+  runFaultPass &&= countTests(faultArgs, FAULT_ENV) > 0
+  if (!runMainPass && !runFaultPass) {
+    console.error('[e2e] No tests match the filter.')
+    process.exit(1)
+  }
+}
 
 let status = 0
-if (runsMain) {
-  status = playwright([...projectArgs(mainProjects), ...passArgs])
+if (runMainPass) {
+  status = playwright(mainArgs)
 }
-if (runsFaults) {
-  const faultStatus = playwright(
-    [...projectArgs([FAULTS_PROJECT]), ...passArgs],
-    { E2E_FAULT_RUN: '1' }
-  )
+if (runFaultPass) {
+  const faultStatus = playwright(faultArgs, FAULT_ENV)
   status ||= faultStatus
 }
 process.exit(status)
