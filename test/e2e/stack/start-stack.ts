@@ -188,12 +188,13 @@ async function main() {
     headers: { cookie: `data-source=${integrations.dataSource}` },
   })
 
-  ready = true
   console.log(
     formatCapabilitiesReport(
       await fetchCapabilities(PROXY_BFF_URL, integrations.dataSource)
     )
   )
+  // Only now: once ready, global setup may restart the BFF for a mock reset
+  ready = true
   console.log(
     `[e2e] Stack ready: storefront ${STOREFRONT_ORIGIN}, BFF ${PROXY_BFF_URL}`
   )
