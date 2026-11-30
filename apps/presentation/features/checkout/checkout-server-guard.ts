@@ -2,7 +2,6 @@ import { redirect } from '@/lib/navigation'
 import { getLocale } from 'next-intl/server'
 import { cookies } from 'next/headers'
 import {
-  ACCESS_TOKEN_COOKIE_NAME,
   CART_ID_COOKIE_PREFIX_GUEST,
   CART_ID_COOKIE_PREFIX_LOGGED,
 } from '@config/constants'
@@ -11,6 +10,7 @@ import {
   type RequestCookie,
 } from '@/lib/bff/core/bff-fetch-server-with-cookies'
 import { logger } from '@/lib/logger'
+import { getRequestTokenCookieNames } from '@/lib/request-context/token-cookie-names'
 import { CartService } from '@/features/cart/cart-service'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import {
@@ -31,9 +31,9 @@ function canResolveCartOnServer(requestCookies: RequestCookie[]): boolean {
       name.startsWith(CART_ID_COOKIE_PREFIX_GUEST) ||
       name.startsWith(CART_ID_COOKIE_PREFIX_LOGGED)
   )
-  const hasAccessToken = requestCookies.some(
-    ({ name }) => name === ACCESS_TOKEN_COOKIE_NAME
-  )
+  // Only the token the BFF reads for this data source counts
+  const { accessToken } = getRequestTokenCookieNames()
+  const hasAccessToken = requestCookies.some(({ name }) => name === accessToken)
   return hasCartId && hasAccessToken
 }
 
