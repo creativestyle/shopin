@@ -127,6 +127,9 @@ describe('mock auth services', () => {
       'fulfilled',
       'rejected',
     ])
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { status: 409 },
+    })
   })
 
   it('reports an unknown confirmation token as invalid', async () => {

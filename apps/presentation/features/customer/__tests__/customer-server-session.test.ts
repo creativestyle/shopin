@@ -10,7 +10,11 @@ jest.mock('@/lib/logger', () => ({ logger: { warn: jest.fn() } }))
 import { cookies } from 'next/headers'
 import { createBffFetchWithCookies } from '@/lib/bff/core/bff-fetch-server-with-cookies'
 import { logger } from '@/lib/logger'
+import { runWithRequestVariant } from '@/lib/request-context/variant'
 import { getServerSession } from '../customer-server-session'
+
+const onMock = <T>(fn: () => T) =>
+  runWithRequestVariant({ dataSource: 'mock-set' }, fn)
 
 const fetchMock = jest.fn()
 
@@ -67,13 +71,20 @@ describe('getServerSession', () => {
     setCookies(['access_token-mock', 'refresh_token-mock'])
     respond(200, { id: 'c1', email: 'jane@example.com' })
 
-    await expect(getServerSession()).resolves.toBe('signed-in')
+    await expect(onMock(getServerSession)).resolves.toBe('signed-in')
   })
 
   it('is unknown with only a data source refresh token', async () => {
     setCookies(['refresh_token-mock'])
 
-    await expect(getServerSession()).resolves.toBe('unknown')
+    await expect(onMock(getServerSession)).resolves.toBe('unknown')
+    expect(createBffFetchWithCookies).not.toHaveBeenCalled()
+  })
+
+  it("ignores another data source's access token", async () => {
+    setCookies(['access_token', 'refresh_token-mock'])
+
+    await expect(onMock(getServerSession)).resolves.toBe('unknown')
     expect(createBffFetchWithCookies).not.toHaveBeenCalled()
   })
 

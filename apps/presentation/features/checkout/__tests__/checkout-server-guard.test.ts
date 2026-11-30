@@ -20,6 +20,7 @@ import { cookies } from 'next/headers'
 import { redirect } from '@/lib/navigation'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
 import { logger } from '@/lib/logger'
+import { runWithRequestVariant } from '@/lib/request-context/variant'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import {
   ensureCheckoutEntry,
@@ -154,7 +155,11 @@ describe('ensureCheckoutStep', () => {
     ])
     respondWithCart({ ...BASE_CART, billingAddress: ADDRESS })
 
-    await expect(ensureCheckoutStep('shipping')).resolves.not.toBeNull()
+    await expect(
+      runWithRequestVariant({ dataSource: 'mock-set' }, () =>
+        ensureCheckoutStep('shipping')
+      )
+    ).resolves.not.toBeNull()
 
     const headers = new Headers(baseFetch.mock.calls[0][1].headers)
     expect(headers.get('Cookie')).toBe(
@@ -210,6 +215,21 @@ describe('ensureCheckoutStep', () => {
       expect(redirect).not.toHaveBeenCalled()
     }
   )
+
+  it("defers to the client guard with only another data source's access token", async () => {
+    setCookies([
+      { name: 'cart-guest-USD-mock', value: 'c1' },
+      { name: 'access_token', value: 't1' },
+      { name: 'refresh_token-mock', value: 'r1' },
+    ])
+
+    await expect(
+      runWithRequestVariant({ dataSource: 'mock-set' }, () =>
+        ensureCheckoutStep('payment')
+      )
+    ).resolves.toBeNull()
+    expect(baseFetch).not.toHaveBeenCalled()
+  })
 })
 
 describe('ensureCheckoutEntry', () => {

@@ -78,8 +78,8 @@ export default defineConfig({
   retries: isCI ? 1 : 0,
   // A test that passes only on retry is flaky, not green
   failOnFlakyTests: isCI,
-  // The fault pass keeps its own results, so it does not wipe the first pass's traces
-  outputDir: isFaultRun ? 'test-results/faults' : 'test-results',
+  // Sibling folders: neither pass wipes the other's traces or its --last-failed list
+  outputDir: isFaultRun ? 'test-results/faults' : 'test-results/main',
   reporter: isCI
     ? [
         ['github'],
