@@ -99,6 +99,21 @@ it). Git brings the folder back if you need it again.
 | `npm run check-dependencies` | `npm audit --audit-level=high`.                                              |
 | `npm run start:local`        | Run production builds locally (run `npm run build` first).                   |
 
+**Vendor and demo tests** — CI checks the mock integrations only (`npm run integrations:check` on the shop config:
+a vendor whose SDK is not installed is listed and skipped). The commercetools, Contentful and Algolia suites and the
+demo's tests run locally, with fakes and no network:
+
+```bash
+npm run use demo                           # installs every integration and the demo
+npm run integrations:check                 # lint, format, types and tests of every integration
+npx turbo run test --filter='./demo/*'     # the demo's tests
+npm run use demo off                       # back to your own config
+```
+
+Against a real commercetools project (its variables in `.env`): `npm run record:contract -w
+@integrations/commercetools-commerce`, then `npm run replay:contract -w @integrations/commercetools-commerce`. The
+recording stays local (git-ignored) and the recorder refuses to write credentials or personal data.
+
 **Contentful migrations** — Run from the package: `npm run migrate -w @integrations/contentful-migration --` (from root) or `npm run migrate --` from [integrations/contentful/migration](integrations/contentful/migration/README.md). See that README for subcommands.
 
 ## Adding a new locale

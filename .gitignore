@@ -58,3 +58,6 @@ skills-lock.json
 # TypeScript
 *.tsbuildinfo
 .demo-removed/
+
+# The commercetools contract recording (npm run record:contract) holds data from a real project: local only, never committed
+integrations/commercetools/commerce/test/recorded/

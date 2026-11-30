@@ -16,9 +16,15 @@ export function catalogCases(ctx: CaseContext): void {
         const real = globalThis.fetch
         const failures: [string, () => Response][] = [
           [
-            'a network error',
+            'a refused connection',
             () => {
-              throw new TypeError('fetch failed')
+              // as undici fails: fetch's TypeError, the socket's error (its `code`) as the cause
+              throw new TypeError('fetch failed', {
+                cause: Object.assign(
+                  new Error('connect ECONNREFUSED 127.0.0.1:443'),
+                  { code: 'ECONNREFUSED' }
+                ),
+              })
             },
           ],
           ['a 503', () => new Response('{}', { status: 503 })],

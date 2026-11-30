@@ -1,0 +1,6 @@
+# Written by `npm run setup` (scripts/setup.mjs): setup's own output is the committed form, so switching an
+# integration and back stays byte-identical. `npm run config:check` guards their content.
+config/storefront/storefront-data.json
+config/storefront/wired.mts
+config/storefront/sources.css
+config/constants/src/locales.json

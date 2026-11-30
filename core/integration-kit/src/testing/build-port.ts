@@ -8,6 +8,7 @@ import {
   type PortDefinition,
   type VaultEntry,
 } from '../index'
+import { translatePortErrors } from '../core/port-errors'
 
 const PORT = Symbol('port under test')
 
@@ -34,11 +35,25 @@ class MemoryVault extends TokenVault {
   }
 }
 
+/** What a translated port error is thrown as here: the meaning's status, the platform's error as `cause`. */
+class PortFailure extends Error {
+  override name = 'PortFailure'
+  constructor(
+    readonly status: number,
+    message: string | undefined,
+    cause: unknown
+  ) {
+    super(message ?? `The platform error means ${status}`, { cause })
+  }
+}
+
 /**
  * Builds a port as the BFF does: its own Nest providers and imports, `PortOptions`, an in-memory `TokenVault`, a
  * `CustomerContext` (a guest unless `customerId` is given) and an en-US/USD `RequestContext` (`locales` sets the
  * shop's locales it lists). `providers` adds or
- * replaces providers (a fake API client, a logger). Needs `@nestjs/testing`.
+ * replaces providers (a fake API client, a logger). Its errors are translated as the BFF translates them (the port's
+ * `errors`, then the network check: `translatePortErrors`), a meaning thrown with its `status`; an error that already
+ * has a status (a Nest exception the port threw, `getStatus()`) is kept. Needs `@nestjs/testing`.
  */
 export async function buildPort<C extends Category>(
   definition: PortDefinition<C>,
@@ -93,5 +108,11 @@ export async function buildPort<C extends Category>(
       },
     ],
   }).compile()
-  return module.get(PORT) as Port<C>
+  return translatePortErrors(module.get(PORT) as Port<C>, definition.category, {
+    errors: definition.errors,
+    keep: (error) =>
+      typeof (error as { getStatus?: unknown })?.getStatus === 'function',
+    raise: (meaning, cause) =>
+      new PortFailure(meaning.status, meaning.message, cause),
+  })
 }

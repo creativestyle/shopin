@@ -192,9 +192,14 @@ describe('commercetools setCartFields', () => {
     client.conflicts = 1
     client.conflictCode = 'DuplicateField'
     const p = await port('cust-1')
-    await assert.rejects(p.setCartFields('cart-7', { giftMessage: 'x' }), {
-      statusCode: 409,
-      body: { errors: [{ code: 'DuplicateField' }] },
+    // as the BFF serves it: 409, the platform's error as the cause
+    const error = await p
+      .setCartFields('cart-7', { giftMessage: 'x' })
+      .catch((e) => e)
+    assert.equal(error.status, 409)
+    assert.equal(error.cause.statusCode, 409)
+    assert.deepEqual(error.cause.body, {
+      errors: [{ code: 'DuplicateField' }],
     })
     assert.equal(
       client.cartCalls.filter((c) => c === 'POST carts/cart-7 409').length,

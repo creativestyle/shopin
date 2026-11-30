@@ -9,12 +9,19 @@ import type { PortError } from '@core/integration-kit'
  *   customer-only endpoint): 403. Any other 403 (the API client lacks a scope): 502, the shop's setup, not the shopper.
  * - 404, 409: as they are.
  * - 500, 502: 502; 503: 503; 504: 504.
- * Anything else (a network failure, a bug) is left to the BFF.
+ * - The SDK's `HttpError` without a status: the token request (a server or shopper token) got an answer that is not
+ *   commercetools' JSON, an outage page or `{}` from a proxy; the SDK takes the status from that body only
+ *   (@commercetools/ts-client, `executeRequest`), so the HTTP status is lost: 502, the platform answered unusably.
+ * - The SDK's network failure on an API call (fetch's own error inside the SDK's): 504 when the request was aborted
+ *   or timed out (also a connection timeout code), 503 when fetch failed on the connection (its error has a `cause`
+ *   with a system `code`). The token request's failed connection is fetch's error as it is, which the BFF translates.
+ * Anything else (a bug) is left to the BFF.
  */
 export function commercetoolsErrorMeaning(
   error: unknown
 ): PortError | undefined {
   const e = error as {
+    name?: unknown
     statusCode?: unknown
     body?: { statusCode?: unknown; message?: unknown }
     message?: unknown
@@ -23,7 +30,11 @@ export function commercetoolsErrorMeaning(
     (s): s is number => typeof s === 'number'
   )
   if (status === undefined) {
-    return undefined
+    const network = sdkNetworkFailure(error)
+    if (network) {
+      return network
+    }
+    return e?.name === 'HttpError' ? { status: 502 } : undefined
   }
   const text = [e?.message, e?.body?.message]
     .filter((m): m is string => typeof m === 'string')
@@ -51,4 +62,36 @@ export function commercetoolsErrorMeaning(
     default:
       return undefined
   }
+}
+
+/** Connection errors that mean the platform did not answer in time (Node's and undici's codes). */
+const TIMEOUT_CODES = new Set([
+  'ETIMEDOUT',
+  'ECONNABORTED',
+  'UND_ERR_CONNECT_TIMEOUT',
+])
+
+/**
+ * The SDK's network failure on an API call, with fetch's own error inside: an aborted or timed-out request (an
+ * `HttpError` without a status) or a failed connection (`{ error: NetworkError }`). 504 aborted or timed out, 503 the
+ * connection failed; else undefined.
+ */
+function sdkNetworkFailure(error: unknown): PortError | undefined {
+  type Sdk = { code?: unknown; error?: unknown }
+  const outer = (error as { error?: Sdk })?.error
+  const sdk = outer?.code === 'NetworkError' ? outer : (error as Sdk)
+  const fetchError = sdk?.error as
+    | { name?: unknown; cause?: { code?: unknown } }
+    | undefined
+  if (
+    fetchError?.name === 'AbortError' ||
+    fetchError?.name === 'TimeoutError'
+  ) {
+    return { status: 504 }
+  }
+  const code = fetchError?.cause?.code
+  if (sdk?.code !== 'NetworkError' || typeof code !== 'string') {
+    return undefined
+  }
+  return { status: TIMEOUT_CODES.has(code) ? 504 : 503 }
 }

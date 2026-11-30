@@ -11,15 +11,23 @@
   },
   "productImages": [
     {
-      "hosts": ["placehold.co", "storage.googleapis.com"]
+      "hosts": [
+        "placehold.co",
+        "storage.googleapis.com"
+      ]
     }
   ],
   "contentImages": [
     {
-      "hosts": ["placehold.co", "storage.googleapis.com"]
+      "hosts": [
+        "placehold.co",
+        "storage.googleapis.com"
+      ]
     },
     {
-      "hosts": ["d187yychpee5t0.cloudfront.net"],
+      "hosts": [
+        "d187yychpee5t0.cloudfront.net"
+      ],
       "resize": {
         "kind": "query",
         "width": "w",

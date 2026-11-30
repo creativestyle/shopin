@@ -12,15 +12,31 @@ import { contractCases, RECORDED, RECORDING } from './contract-run.mjs'
 
 const { recordedFetch } = testing
 const recording = JSON.parse(readFileSync(RECORDING, 'utf8'))
+// the mode it was recorded in (a recording without the field was made with customer linking on)
 const OPTIONS = {
   ...RECORDED,
   clientId: 'recorded',
   clientSecret: 'recorded',
-  linkCustomers: '1',
+  linkCustomers: recording.linkCustomers ?? '1',
+}
+/**
+ * The guest session the harness creates before a cart or wishlist (as the BFF does): a recording made before it did
+ * has no answer for it, so the replay gives the same placeholder token the recorder writes. A recording that has it
+ * answers it itself.
+ */
+const ANONYMOUS_TOKEN = {
+  [`POST ${RECORDED.authUrl}/oauth/${RECORDED.projectKey}/anonymous/token`]: {
+    body: {
+      access_token: 'recorded-access_token',
+      refresh_token: 'recorded-refresh_token',
+      expires_in: 172800,
+      token_type: 'Bearer',
+    },
+  },
 }
 
 describe('commercetools commerce port: the commerce contract (recorded responses)', () => {
-  const cases = contractCases(OPTIONS, recording.data)
+  const cases = contractCases(OPTIONS, recording.data, recording.storeKeys)
   const passed = cases.filter(
     (c) => recording.cases[c.name]?.outcome === 'passed'
   )
@@ -34,7 +50,10 @@ describe('commercetools commerce port: the commerce contract (recorded responses
 
   for (const c of passed) {
     it(c.name, async () => {
-      const replay = recordedFetch(recording.cases[c.name].responses)
+      const replay = recordedFetch({
+        ...ANONYMOUS_TOKEN,
+        ...recording.cases[c.name].responses,
+      })
       const real = globalThis.fetch
       globalThis.fetch = replay
       try {

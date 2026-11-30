@@ -1,3 +1,5 @@
 dist
 .turbo
 node_modules
+# Written by `npm run setup` (scripts/setup.mjs): its output is the committed form.
+src/locales.json

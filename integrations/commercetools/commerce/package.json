@@ -29,7 +29,8 @@
     "check-types": "tsc --noEmit",
     "test": "tsc --build && node --test \"test/*.test.mjs\"",
     "setup": "tsc --build",
-    "record:contract": "tsc --build && node --env-file=../../../.env test/record-contract.mjs"
+    "record:contract": "tsc --build && node --env-file=../../../.env test/record-contract.mjs",
+    "replay:contract": "tsc --build && node --test test/replay-contract.mjs"
   },
   "dependencies": {
     "@config/constants": "*",
