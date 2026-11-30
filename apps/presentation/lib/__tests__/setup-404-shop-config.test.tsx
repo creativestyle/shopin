@@ -2,19 +2,16 @@
  * @jest-environment node
  */
 /**
- * Demo only in the demo (issue #345, criterion 22): on the shop config `/setup` answers 404; with the demo on, the
- * demo's Pages slot serves it. The test resolves the storefront slots as the build does (a storefront package's
- * entry, built by setup, through `@/lib/slots` and `@/lib/shop-pages`) and renders the catch-all route.
+ * Demo only in the demo (issue #345, criterion 22): on the shop config `/setup` answers 404. The test resolves the
+ * storefront slots as the build does (a storefront package's entry, built by setup, through `@/lib/slots` and
+ * `@/lib/shop-pages`) and renders the catch-all route.
  *
  * - The shop config, whichever config is on: no shop page takes `/setup`, the CMS is asked for it like any other
  *   slug and the route ends in notFound. With the demo on (the marker `npm run use demo` writes), the shop's own
  *   lines are the ones `npm run use demo off` restores; they are loaded from a copy of those lines.
- * - The demo's own storefront entry (demo/storefront), loaded directly whatever config is on: its Pages slot
- *   mounts `setup`, and the same route renders it.
  * - No app route named `setup` shadows the catch-all.
  */
 import {
-  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -26,7 +23,6 @@ import { join } from 'node:path'
 
 const REPO = join(__dirname, '..', '..', '..', '..')
 const SHOP_STOREFRONT = join(REPO, 'config', 'storefront')
-const DEMO_STOREFRONT = join(REPO, 'demo', 'storefront')
 /** The first line `npm run use demo` writes into the shop's files (scripts/setup.mjs DEMO_MARK). */
 const DEMO_MARK = '// The SHOPin demo is on'
 
@@ -130,23 +126,6 @@ it('/setup on the shop config answers 404, whichever config is on', async () => 
   expect(Object.keys(r.Pages)).not.toContain('setup')
   await expect(renderSetup(r)).rejects.toThrow('NEXT_NOT_FOUND')
   expect(mockCms).toHaveBeenCalledWith('setup')
-})
-
-describe("the demo's storefront entry, loaded directly", () => {
-  it('its Pages slot mounts setup, and the catch-all renders it', async () => {
-    // removed (`npm run use demo remove`) or not built (CI runs on the shop config; the demo's own tests run locally
-    // after `npm run use demo`): then the demo cannot be on
-    const entry = existsSync(DEMO_STOREFRONT)
-      ? entryOf(DEMO_STOREFRONT, './storefront')
-      : undefined
-    if (!entry || !existsSync(entry)) {
-      return expect(demoIsOn()).toBe(false)
-    }
-    const r = routeWith(entry)
-    expect(Object.keys(r.Pages)).toContain('setup')
-    expect((await renderSetup(r)).type).toBe(r.Pages.setup)
-    expect(mockCms).not.toHaveBeenCalled()
-  })
 })
 
 it('no app route named setup shadows the catch-all', () => {

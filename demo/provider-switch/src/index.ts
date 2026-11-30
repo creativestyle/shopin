@@ -14,7 +14,6 @@ import {
   COMMERCE_SEARCH,
   integrationsOf,
   providerView,
-  reasonIn,
   resolveProviders,
   type CategoryView,
   type Lists,
@@ -22,10 +21,8 @@ import {
 
 /** Why a category's default is passed over: its own requirement. */
 const reasonOf = (c: CategoryView) =>
-  reasonIn(
-    c.options.find((o) => o.id === c.defaultProvider)?.requires?.reason ??
-      'it does not fit the other defaults'
-  )
+  c.options.find((o) => o.id === c.defaultProvider)?.requires?.reason ??
+  'it does not fit the other defaults'
 
 /** An object that forwards every property read to `target()` at call time (this request's provider). */
 function follow<T extends object>(target: () => T): T {
@@ -157,17 +154,7 @@ function variants(lists: Lists): StorefrontVariants {
     }
   }
   walk(0, {})
-  return { chooser: CHOOSER, dimensions, combinations }
-}
-
-/** The way back the storefront's error pages offer when a provider is down: the switcher page /setup (@demo/shop). */
-const CHOOSER: StorefrontVariants['chooser'] = {
-  path: '/setup',
-  hint: {
-    en: 'Switch back to sample data in the demo settings; the rest of the demo keeps working.',
-    de: 'Wechseln Sie in den Demo-Einstellungen zurück zu den Beispieldaten; der Rest der Demo funktioniert weiter.',
-  },
-  link: { en: 'Choose other providers', de: 'Andere Anbieter wählen' },
+  return { dimensions, combinations }
 }
 
 /**

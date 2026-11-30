@@ -3,7 +3,6 @@ import type {
   Integration,
   OptionalService,
   ProviderId,
-  Requirement,
 } from '../index'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
@@ -17,16 +16,6 @@ export const CATEGORIES: readonly Category[] = categories
 export const OPTIONAL_SERVICES: Readonly<
   Record<OptionalService, 'wishlistService'>
 > = { wishlist: 'wishlistService' }
-
-/** A requirement's reason in a language (`de`, or a locale such as `de-DE`), English when it has none. */
-export function reasonIn(
-  reason: Requirement['reason'],
-  language = 'en'
-): string {
-  return typeof reason === 'string'
-    ? reason
-    : (reason[language] ?? reason[language.split('-')[0]!] ?? reason.en)
-}
 
 /** The categories an integration provides: the keys of its ports. */
 export const provides = (i: Integration): Category[] =>

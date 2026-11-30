@@ -23,12 +23,13 @@ test('Algolia statuses map to what the shopper gets', () => {
     [500, { status: 502 }],
     [503, { status: 503 }],
     [504, { status: 504 }],
-  ])
+  ]) {
     assert.deepEqual(
       algoliaErrorMeaning(apiError(status)),
       meaning,
       String(status)
     )
+  }
 })
 
 test('no reachable host (RetryError) is 503; a bug is left to the BFF', () => {

@@ -295,61 +295,6 @@ describe('commercetools StoreChannels', () => {
     })
   })
 
-  // carts are kept per currency (not per store): two stores of one currency with different channels would put line
-  // items priced by both channels into one cart, so that configuration fails the start-up check
-  for (const [why, fr] of [
-    ['different channels', [channel('channel-fr')]],
-    ['one channel, the other none', []],
-  ]) {
-    it(`two stores sharing a currency with ${why} fail the load, naming both stores and the currency`, async () => {
-      const server = new FakeProjectClient()
-      server.stores_.push(
-        { key: 'us-store', distributionChannels: [channel('channel-us')] },
-        { key: 'eu-store', distributionChannels: [] },
-        { key: 'fr-store', distributionChannels: fr }
-      )
-      const c = channels(server, undefined, {
-        'en-US': 'us-store',
-        'de-DE': 'eu-store',
-        'fr-FR': 'fr-store',
-      })
-
-      await assert.rejects(c.load(), (error) => {
-        assert.match(
-          error.message,
-          /^commercetools Stores "us-store" \(channel channel-us\), "fr-store" /
-        )
-        assert.match(
-          error.message,
-          / share the currency USD but not the distribution channel/
-        )
-        assert.doesNotMatch(error.message, /eu-store/)
-        return true
-      })
-      assert.throws(() => c.priceChannel(), { message: /which has not run/ })
-    })
-  }
-
-  it('two stores sharing a currency with the same channel pass the load', async () => {
-    const server = new FakeProjectClient()
-    server.stores_.push(
-      { key: 'us-store', distributionChannels: [channel('channel-us')] },
-      { key: 'eu-store', distributionChannels: [] },
-      { key: 'fr-store', distributionChannels: [channel('channel-us')] }
-    )
-    const language = { current: 'fr-FR' }
-    const c = channels(server, language, {
-      'en-US': 'us-store',
-      'de-DE': 'eu-store',
-      'fr-FR': 'fr-store',
-    })
-
-    await c.load()
-    assert.equal(c.priceChannel(), 'channel-us')
-    language.current = 'de-DE'
-    assert.equal(c.priceChannel(), undefined)
-  })
-
   it('a store the API client may not read (403): names the scope it needs', async () => {
     const server = new FakeProjectClient()
     server.stores_.push({ key: 'eu-store', distributionChannels: [] })

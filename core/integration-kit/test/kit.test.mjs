@@ -180,19 +180,13 @@ test("a vendor's parts as one provider keep the descriptor's description next to
   const commerce = integ('acme', ['commerce'], { label: 'Acme' })
   const auth = integ('acme', ['auth'], {
     label: 'Acme sign-in',
-    description: {
-      en: 'Sign-in with Acme accounts',
-      de: 'Anmeldung mit Acme-Konten',
-    },
+    description: 'Sign-in with Acme accounts',
   })
   const [merged] = defineConfig({ commerce, auth }).integrations.filter(
     (i) => i.id === 'acme'
   )
   assert.equal(merged.label, 'Acme')
-  assert.deepEqual(merged.description, {
-    en: 'Sign-in with Acme accounts',
-    de: 'Anmeldung mit Acme-Konten',
-  })
+  assert.equal(merged.description, 'Sign-in with Acme accounts')
   const described = integ('acme', ['commerce'], {
     label: 'Acme',
     description: 'Catalog and carts',
@@ -566,31 +560,6 @@ test("optional services follow the commerce provider: a descriptor's omits reach
       .variants.combinations[''].services
   assert.deepEqual(services(plain), { wishlist: false })
   assert.deepEqual(services(other), { wishlist: true })
-})
-
-test("a reason given per language is read in the shopper's language, English by default and as fallback", () => {
-  const translated = integ('shop', ['commerce', 'search'], {
-    requires: {
-      search: {
-        needs: { commerce: 'shop' },
-        reason: { en: 'reads the shop catalog', de: 'liest den Shop-Katalog' },
-      },
-    },
-  })
-  const unavailable = (language) =>
-    core.reasonIn(translated.requires.search.reason, language)
-  assert.equal(unavailable(), 'reads the shop catalog')
-  assert.equal(unavailable('de-DE'), 'liest den Shop-Katalog')
-  assert.equal(unavailable('de'), 'liest den Shop-Katalog')
-  assert.equal(unavailable('fr-FR'), 'reads the shop catalog')
-  // boot errors are English
-  has(
-    {
-      integrations: [translated, other],
-      providers: { commerce: 'other', search: 'shop' },
-    },
-    'needs commerce "shop": reads the shop catalog'
-  )
 })
 
 test('without an integration that declares variants the storefront has one combination: the configured providers', () => {

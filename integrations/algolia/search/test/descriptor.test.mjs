@@ -10,8 +10,7 @@ import descriptor from '../dist/shopin.js'
 test('search needs commercetools commerce, the catalog the sync tool feeds the index from', () => {
   const { requires } = descriptor.algolia()
   assert.deepEqual(requires.search.needs, { commerce: 'commercetools' })
-  assert.match(requires.search.reason.en, /commercetools/)
-  assert.match(requires.search.reason.de, /commercetools/)
+  assert.match(requires.search.reason, /commercetools/)
 })
 
 test('search declares its variables and loads a search port', () => {

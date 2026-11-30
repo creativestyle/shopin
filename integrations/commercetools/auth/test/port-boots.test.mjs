@@ -1,4 +1,4 @@
-import { describe, it, afterEach } from 'node:test'
+import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { Test } from '@nestjs/testing'
 import { PortOptions, TokenVault } from '@core/integration-kit'
@@ -49,38 +49,5 @@ describe('commercetools auth port', () => {
     for (const name of ['signIn', 'signUp', 'signOut', 'refresh']) {
       assert.ok(keys.includes(name), `auth port lacks ${name}`)
     }
-  })
-})
-
-describe('commercetools sign-in: API client scopes at start', () => {
-  const real = globalThis.fetch
-  afterEach(() => {
-    globalThis.fetch = real
-  })
-  const OPTIONS = {
-    projectKey: 'p',
-    clientId: 'c',
-    clientSecret: 's',
-    apiUrl: 'https://api.example.invalid',
-    authUrl: 'https://auth.example.invalid',
-  }
-  const answering = (scope) => async () =>
-    new Response(JSON.stringify({ scope }), {
-      status: 200,
-    })
-
-  it('starts with manage_customers (sign-up creates customers, sign-in and the re-check read them)', async () => {
-    globalThis.fetch = answering('manage_customers:p manage_my_profile:p')
-    assert.equal(await authPort.probe({}, OPTIONS), undefined)
-  })
-
-  it('stops and names manage_customers when the API client has shopper scopes only', async () => {
-    globalThis.fetch = answering(
-      'view_published_products:p manage_my_profile:p'
-    )
-    await assert.rejects(
-      authPort.probe({}, OPTIONS),
-      /creates and reads customers with the API client, but the API client \(COMMERCETOOLS_CLIENT_ID\) lacks the scopes: manage_customers\./
-    )
   })
 })

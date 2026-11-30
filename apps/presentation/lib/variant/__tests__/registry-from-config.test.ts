@@ -14,7 +14,6 @@ import { STOREFRONT } from '@/lib/storefront-config'
 import {
   FIXTURE_CONFIG,
   FIXTURE_LISTS,
-  finder,
   headless,
   local,
   remote,
@@ -47,7 +46,6 @@ describe('variant registry from the shop config', () => {
       'commerce',
       'search',
       'cms',
-      'auth',
     ])
     for (const d of VARIANT_DIMENSIONS) {
       const ids = FIXTURE_LISTS[d.name as keyof typeof FIXTURE_LISTS].map(
@@ -61,7 +59,7 @@ describe('variant registry from the shop config', () => {
   })
 
   it('follows another config: reordered and removed providers, no router', () => {
-    const lists = { commerce: [local, remote], search: [local, finder] }
+    const lists = { commerce: [local, remote], search: [local, remote] }
     const reordered = defineConfig({
       commerce: router(lists),
       search: router(lists),
@@ -75,10 +73,10 @@ describe('variant registry from the shop config', () => {
       ])
     ).toEqual([
       ['commerce', ['local', 'remote'], 'local'],
-      ['search', ['local', 'finder'], 'local'],
+      ['search', ['local', 'remote'], 'local'],
     ])
     // a real shop: one provider per category, no dimension
-    const single = defineConfig({ commerce: local, search: finder })
+    const single = defineConfig({ commerce: local, search: local })
     expect(registryFor(storefrontData(single))).toEqual([])
   })
 })

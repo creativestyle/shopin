@@ -21,9 +21,6 @@ next to `commercetools` under `commerce`, then `npm run setup`; or run `npm run 
 (see the [root README](../../../README.md#quick-start)). The package exports only this descriptor: the BFF loads its
 `auth` port at start and calls it through the port, never through the package's classes.
 
-At start the port checks that the API client has the scopes sign-in needs (`manage_customers` besides the shopper
-scopes); without them, `auth` is reported unavailable on `/bff/capabilities` and the rest of the shop runs.
-
 ## What the port does
 
 - `signIn`, `signUp`, `signOut`, `refresh`: the identity of the `auth` port, against the project's customers.

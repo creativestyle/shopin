@@ -5,29 +5,7 @@ commercetools and mock data while the site runs. A real shop does not use it.
 
 ## Turning it on
 
-The SHOPin demo has it on: `demo/shop/config/shopin.config.ts`, turned on by `npm run use demo`. In a
-config of your own, give the switch the integrations per category (the first is the default) and let it serve those
-categories; add its route for the /setup page:
-
-```ts
-import { defineConfig } from '@core/integration-kit'
-import { commercetools } from '@integrations/commercetools-commerce/shopin'
-import { mock } from '@integrations/mock-commerce/shopin'
-import { mockIdentity } from '@integrations/mock-auth/shopin'
-import { providerSwitch } from '@demo/provider-switch'
-import { SwitchModule } from '@demo/provider-switch/module'
-
-const switched = providerSwitch({
-  commerce: [commercetools(), mock()],
-  auth: [commercetools(), mockIdentity()],
-})
-
-export const config = defineConfig({
-  commerce: switched,
-  auth: switched,
-  features: [SwitchModule],
-})
-```
+The SHOPin demo has it on: `demo/shop/config/shopin.config.ts`, turned on by `npm run use demo`.
 
 ## How it works
 

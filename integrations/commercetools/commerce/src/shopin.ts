@@ -24,10 +24,8 @@ export const commercetools = (options: CommercetoolsOptions = {}) =>
   defineIntegration({
     id: 'commercetools',
     label: 'commercetools',
-    description: {
-      en: "The project's catalog, carts, customer accounts and product search",
-      de: 'Katalog, Warenkörbe, Kundenkonten und Produktsuche des Projekts',
-    },
+    description:
+      "The project's catalog, carts, customer accounts and product search",
     mappers: options.mappers,
     env: {
       commerce: {

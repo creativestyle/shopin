@@ -16,21 +16,15 @@ const integ = (id, label, description, requires) => ({
 })
 const platform = integ(
   'fx-platform',
-  { en: 'Fixture platform', de: 'Fixture-Plattform' },
-  {
-    en: 'catalog and carts of the project',
-    de: 'Katalog und Warenkörbe des Projekts',
-  }
+  'Fixture platform',
+  'catalog and carts of the project'
 )
 // a name with a colon stays whole: the description is its own field, not the text after ': '
 const sample = integ('fx-sample', 'Sample: data', 'generated, no account')
 const index = integ('fx-index', 'Fixture index', 'results from the index', {
   search: {
     needs: { commerce: 'fx-platform' },
-    reason: {
-      en: 'The index is fed from the platform',
-      de: 'Der Index wird aus der Plattform befüllt',
-    },
+    reason: 'The index is fed from the platform',
   },
 })
 const view = providerView({
@@ -70,30 +64,13 @@ test('a row per switched category, an option per integration, named by its descr
   )
 })
 
-test("the descriptor's text in the page's language", () => {
-  const rows = setupRows(view, { commerce: 'fx-platform' }, 'de-DE')
-  assert.equal(rows[0].options[0].name, 'Fixture-Plattform')
-  assert.equal(
-    rows[0].options[0].description,
-    'Katalog und Warenkörbe des Projekts'
-  )
-})
-
 test('a pairing that does not work together is disabled with the reason its descriptor declares', () => {
   const rows = setupRows(view, { commerce: 'fx-sample', search: 'fx-index' })
   const search = rows.find((r) => r.category === 'search')
   assert.equal(search.options.find((o) => o.id === 'commerce').selected, true)
   const disabled = search.options.find((o) => o.id === 'fx-index')
-  assert.deepEqual(disabled.disabledReason, {
-    text: 'The index is fed from the platform',
-  })
+  assert.equal(disabled.disabledReason, 'The index is fed from the platform')
   assert.equal(disabled.selected, false)
-  assert.deepEqual(
-    setupRows(view, { commerce: 'fx-sample' }, 'de').find(
-      (r) => r.category === 'search'
-    ).options[1].disabledReason,
-    { text: 'Der Index wird aus der Plattform befüllt' }
-  )
 })
 
 test('a descriptor without a description shows its name only; one without a label, its id', () => {

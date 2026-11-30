@@ -30,7 +30,7 @@
  *
  * The generated files (the config packages' dependencies, the lockfile, storefront-data.json, the locales copy) are
  * committed because `turbo prune` copies only committed files. Setup writes them from the shop's files, so after a
- * merge it rewrites them; it refuses only a config package.json with conflict markers (it cannot read it).
+ * merge it rewrites them.
  *
  * --check: the packages, the lockfile and the category folders agree with the two files; the built config is what
  * the sources compile to; storefront-data.json is what the built config gives; the storefront slots fit the config

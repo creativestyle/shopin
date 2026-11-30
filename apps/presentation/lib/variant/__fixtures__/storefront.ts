@@ -5,8 +5,8 @@
  * `FIXTURE_STOREFRONT` (lib/__fixtures__/storefront-data.ts), where the storefront imports the real one.
  *
  * Shape: a router that serves through others (the kit's `delegates`) and declares the storefront's variants:
- * two commerce platforms, three search providers (one only works with its own commerce), two cms, two sign-ins
- * that each pair with one commerce platform; one psp served directly; product images resized by filename suffix.
+ * two commerce platforms, two search providers (one only works with its own commerce), two cms, one sign-in that
+ * pairs with one commerce platform; one psp served directly; product images resized by filename suffix.
  *
  * Imported by jest.config.ts: package and relative imports only (no `@/` alias).
  */
@@ -79,7 +79,6 @@ export const remote = fixture('remote', ['commerce', 'search', 'auth'], {
 export const local = fixture('local', ['commerce', 'search', 'cms', 'psp'], {
   label: 'In-memory',
 })
-export const finder = fixture('finder', ['search'], { label: 'Finder search' })
 export const headless = fixture('headless', ['cms'], {
   label: 'Headless CMS',
   storefront: {
@@ -90,13 +89,6 @@ export const headless = fixture('headless', ['cms'], {
     previewOrigins: ['https://editor.headless.invalid'],
   },
 })
-export const localIdp = fixture('local-idp', ['auth'], {
-  label: 'Local sign-in',
-  requires: {
-    auth: needs('local', 'Local sign-in signs in local customers only'),
-  },
-})
-
 type Lists = Partial<Record<Category, readonly Integration<string, any>[]>>
 
 /**
@@ -149,19 +141,9 @@ function variantsOf(lists: Lists) {
       .join('__')
     combinations[key] = to === key ? resolved : { to }
   }
-  return { chooser: CHOOSER, dimensions, combinations } as NonNullable<
+  return { dimensions, combinations } as NonNullable<
     NonNullable<Integration['storefront']>['variants']
   >
-}
-
-/** Where the router lets the visitor choose another variant (the error pages link to it when a provider is down). */
-const CHOOSER = {
-  path: '/choose',
-  hint: {
-    en: 'Choose another provider for it.',
-    de: 'Wählen Sie dafür einen anderen Anbieter.',
-  },
-  link: { en: 'Other providers', de: 'Andere Anbieter' },
 }
 
 /** An integration that serves `lists` through their integrations, with their variants. */
@@ -181,9 +163,9 @@ export function router<const L extends Lists>(lists: L) {
 
 export const FIXTURE_LISTS = {
   commerce: [remote, local],
-  search: [remote, finder, local],
+  search: [remote, local],
   cms: [headless, local],
-  auth: [remote, localIdp],
+  auth: [remote],
 } as const
 
 const routed = router(FIXTURE_LISTS)

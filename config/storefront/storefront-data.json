@@ -1,13 +1,7 @@
 {
   "labels": {
-    "mock": {
-      "en": "Sample data",
-      "de": "Beispieldaten"
-    },
-    "mock-identity": {
-      "en": "Sample sign-in",
-      "de": "Beispiel-Anmeldung"
-    }
+    "mock": "Sample data",
+    "mock-identity": "Sample sign-in"
   },
   "productImages": [
     {

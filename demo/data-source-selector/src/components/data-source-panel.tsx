@@ -1,6 +1,6 @@
 'use client'
 
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import type { ProviderView, Selection } from '@demo/provider-switch/view'
 import { setupRows } from '../rows'
 import { writeProviderCookie } from '../cookies'
@@ -19,8 +19,7 @@ export function DataSourcePanel({
   selected: Selection
 }) {
   const t = useTranslations('dataSourceSelector')
-  const locale = useLocale()
-  const rows = setupRows(providers, selected, locale)
+  const rows = setupRows(providers, selected)
 
   return (
     <DataSourceSelector

@@ -15,18 +15,12 @@ export const algolia = (options: AlgoliaOptions = {}) => {
   return defineIntegration({
     id: 'algolia',
     label: 'Algolia',
-    description: {
-      en: 'Search results from the index',
-      de: 'Suchergebnisse aus dem Index',
-    },
+    description: 'Search results from the index',
     mappers: options.mappers,
     requires: {
       search: {
         needs: { commerce: 'commercetools' },
-        reason: {
-          en: 'The Algolia index is fed from commercetools',
-          de: 'Der Algolia-Index wird aus commercetools befüllt',
-        },
+        reason: 'The Algolia index is fed from commercetools',
       },
     },
     env: { search: algoliaEnv },

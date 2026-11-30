@@ -8,11 +8,8 @@ import { defineIntegration } from '@core/integration-kit'
 export const mockPsp = () =>
   defineIntegration({
     id: 'mock',
-    label: { en: 'Sample data', de: 'Beispieldaten' },
-    description: {
-      en: 'Generated, works without any account',
-      de: 'Erzeugt, ohne Konto nutzbar',
-    },
+    label: 'Sample data',
+    description: 'Generated, works without any account',
     storefront: {
       // its payment link opens the storefront's payment step (PAYMENT_STEP_PATH): this package's payment page
       slots: {

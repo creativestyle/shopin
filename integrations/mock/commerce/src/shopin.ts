@@ -9,11 +9,8 @@ import type { MockOptions } from './options'
 export const mock = (options: MockOptions = {}) =>
   defineIntegration({
     id: 'mock',
-    label: { en: 'Sample data', de: 'Beispieldaten' },
-    description: {
-      en: 'Generated, works without any account',
-      de: 'Erzeugt, ohne Konto nutzbar',
-    },
+    label: 'Sample data',
+    description: 'Generated, works without any account',
     mappers: options.mappers,
     storefront: {
       // placeholder and sample-catalogue images of the mock data

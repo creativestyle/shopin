@@ -7,11 +7,8 @@ import { defineIntegration } from '@core/integration-kit'
 export const mockCms = () =>
   defineIntegration({
     id: 'mock',
-    label: { en: 'Sample data', de: 'Beispieldaten' },
-    description: {
-      en: 'Generated, works without any account',
-      de: 'Erzeugt, ohne Konto nutzbar',
-    },
+    label: 'Sample data',
+    description: 'Generated, works without any account',
     storefront: {
       contentImages: [
         { hosts: ['placehold.co', 'storage.googleapis.com'] },

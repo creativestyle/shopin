@@ -1,5 +1,4 @@
 import { RequestContext } from '@core/integration-kit'
-import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
 import { Inject, Injectable, Logger } from '@nestjs/common'
 import { COMMERCETOOLS_CLIENT, Client } from '@integrations/commercetools-core'
 import { StoreKeyMap } from '../config/stores'
@@ -34,40 +33,7 @@ export class StoreChannels {
           .map(async (key) => [key, await this.read(key)] as const)
       )
     )
-    this.checkSharedCurrencies(channels)
     this.byStore = channels
-  }
-
-  /**
-   * The session keeps one cart per currency, so locales of one currency share a cart even when their stores differ.
-   * Its line items take their price channel from the store of the locale they were added in: two stores sharing a
-   * currency with different channels (or one with a channel, one without) would mix price lists in one cart. Such a
-   * configuration fails the start-up check, naming the stores and the currency.
-   */
-  private checkSharedCurrencies(
-    channels: ReadonlyMap<string, string | undefined>
-  ): void {
-    const storesByCurrency = new Map<string, Set<string>>()
-    for (const [locale, store] of this.storeKeys.locales()) {
-      const currency = resolveCurrencyFromLanguage(locale)
-      storesByCurrency.set(
-        currency,
-        (storesByCurrency.get(currency) ?? new Set()).add(store)
-      )
-    }
-    for (const [currency, stores] of storesByCurrency) {
-      if (new Set([...stores].map((s) => channels.get(s))).size > 1) {
-        const named = [...stores]
-          .map(
-            (s) =>
-              `"${s}" (${channels.get(s) ? `channel ${channels.get(s)}` : 'no distribution channel'})`
-          )
-          .join(', ')
-        throw new Error(
-          `commercetools Stores ${named} share the currency ${currency} but not the distribution channel: carts are kept per currency, so one cart would hold line items priced by different channels. Give these stores the same distribution channel, or one store for the locales of ${currency} (commercetools({ storeKeys }) or COMMERCETOOLS_STORE_KEYS).`
-        )
-      }
-    }
   }
 
   /** The id of the current store's distribution channel; undefined when the store has none. */

@@ -3,7 +3,6 @@ import type {
   ImageSource,
   OptionalService,
   ProviderId,
-  Requirement,
   StorefrontSlots,
   StorefrontVariants,
 } from '../index'
@@ -23,8 +22,8 @@ export interface Capabilities {
 
 /** The storefront's view of the config: plain JSON, inlined by next.config.ts. */
 export interface StorefrontData {
-  /** Every integration's label (one text, or one per language), its id when it has none. */
-  labels: Record<string, Requirement['reason']>
+  /** Every integration's label, its id when it has none. */
+  labels: Record<string, string>
   productImages: ImageSource[]
   contentImages: ImageSource[]
   /** The origins the CMS integrations that serve `cms` allow to frame the preview (their `previewOrigins`). */

@@ -11,17 +11,13 @@ export const commercetoolsAuth = () =>
   defineIntegration({
     id: 'commercetools',
     label: 'commercetools',
-    description: {
-      en: 'Sign-in with the customer accounts of the commercetools project',
-      de: 'Anmeldung mit den Kundenkonten des commercetools-Projekts',
-    },
+    description:
+      'Sign-in with the customer accounts of the commercetools project',
     requires: {
       auth: {
         needs: { commerce: 'commercetools' },
-        reason: {
-          en: 'commercetools sign-in uses the customers of the commercetools project',
-          de: 'Die commercetools-Anmeldung nutzt die Kunden des commercetools-Projekts',
-        },
+        reason:
+          'commercetools sign-in uses the customers of the commercetools project',
       },
     },
     env: { auth: commercetoolsClientEnv },

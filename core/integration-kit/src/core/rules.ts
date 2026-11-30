@@ -4,7 +4,6 @@ import {
   candidatesOf,
   categoriesOf,
   provides,
-  reasonIn,
   textOf,
   type ContractExtensions,
   type ShopinConfig,
@@ -65,11 +64,11 @@ export function configErrors(config: ShopinConfig): string[] {
           errors.push(
             order.includes(other)
               ? `"${id}" as ${category} may only need an earlier category, not ${other}`
-              : `"${id}" as ${category} needs ${other} "${provider}": ${reasonIn(requirement!.reason)}`
+              : `"${id}" as ${category} needs ${other} "${provider}": ${requirement!.reason}`
           )
         } else if (textOf(config.providers[other]) !== provider) {
           errors.push(
-            `"${id}" as ${category} needs ${other} "${provider}": ${reasonIn(requirement!.reason)}. Fix: serve ${other} with "${provider}" too, or drop ${category} (or give it another integration)`
+            `"${id}" as ${category} needs ${other} "${provider}": ${requirement!.reason}. Fix: serve ${other} with "${provider}" too, or drop ${category} (or give it another integration)`
           )
         }
       }
@@ -90,7 +89,7 @@ export function configErrors(config: ShopinConfig): string[] {
           continue
         }
         errors.push(
-          `"${delegate.id}" as ${category} (through "${found!.serving.id}") needs ${other} "${provider}": ${reasonIn(requirement!.reason)}`
+          `"${delegate.id}" as ${category} (through "${found!.serving.id}") needs ${other} "${provider}": ${requirement!.reason}`
         )
       }
     }

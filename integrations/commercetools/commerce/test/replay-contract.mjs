@@ -19,12 +19,12 @@ if (!existsSync(RECORDING)) {
   process.exit(1)
 }
 const recording = JSON.parse(readFileSync(RECORDING, 'utf8'))
-// the mode it was recorded in (a recording without the field was made with customer linking on)
+// recorded as the shop runs by default (customer linking off)
 const OPTIONS = {
   ...RECORDED,
   clientId: 'recorded',
   clientSecret: 'recorded',
-  linkCustomers: recording.linkCustomers ?? '1',
+  linkCustomers: '',
 }
 /**
  * The guest session the harness creates before a cart or wishlist (as the BFF does): a recording made before it did

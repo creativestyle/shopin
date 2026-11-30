@@ -127,25 +127,12 @@ defineIntegration({
   },
 })
 
-// The descriptor names an integration (`label`) and says what it does (`description`), each one text or one per
-// language (`en` required); the /setup switcher shows both.
-defineIntegration({
-  id: 'described',
-  label: { en: 'Sample data', de: 'Beispieldaten' },
-  description: { en: 'Generated, no account', de: 'Erzeugt, ohne Konto' },
-  ports: { cms: () => port('cms', { useFactory: () => ({}) as never }) },
-})
+// The descriptor names an integration (`label`) and says what it does (`description`); the /setup switcher shows
+// both.
 defineIntegration({
   id: 'described-plain',
   label: 'Sample data',
   description: 'Generated, no account',
-  ports: { cms: () => port('cms', { useFactory: () => ({}) as never }) },
-})
-defineIntegration({
-  id: 'described-no-en',
-  label: 'Sample data',
-  // @ts-expect-error Property 'en' is missing
-  description: { de: 'Erzeugt, ohne Konto' },
   ports: { cms: () => port('cms', { useFactory: () => ({}) as never }) },
 })
 

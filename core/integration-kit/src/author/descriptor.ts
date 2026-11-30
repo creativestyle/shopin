@@ -40,9 +40,9 @@ export interface Requirement {
   needs: Partial<Record<Category, string>>
   /**
    * Shown to people (an integration's switcher, the storefront's "not available" page, the capabilities endpoint,
-   * boot errors): one text, or one per language (`{ en: '…', de: '…' }`; `en` outside the storefront).
+   * boot errors).
    */
-  reason: string | { readonly en: string; readonly [language: string]: string }
+  reason: string
 }
 
 /** Images an integration serves: its hosts and, optionally, how they resize (data, no code). */
@@ -69,17 +69,14 @@ export interface Integration<
   id: Id
   /**
    * The integration's name, shown to people (an integration's switcher, `/bff/capabilities`, "not available"
-   * messages): one text or one per language, the same shape as a requirement's `reason`
-   * (`{ en: 'Sample data', de: 'Beispieldaten' }`). Required: every integration names itself. What it does goes
-   * into `description`.
+   * messages): `'Sample data'`. Required: every integration names itself. What it does goes into `description`.
    */
-  label: Requirement['reason']
+  label: string
   /**
-   * What the integration does, in a few words, shown under its name (the `/setup` switcher): the same shape as
-   * `label` (`{ en: 'Generated, works without any account', de: '…' }`). Required: every integration says what it
-   * does.
+   * What the integration does, in a few words, shown under its name (the `/setup` switcher):
+   * `'Generated, works without any account'`. Required: every integration says what it does.
    */
-  description: Requirement['reason']
+  description: string
   /** One port per category, loaded lazily (`() => require('./cms').default`): reading the config loads no Nest. */
   ports: { [C in P]: () => PortDefinition<C> }
   /** Per category: the variables that port reads, handed over as `PortOptions`. */
@@ -137,7 +134,7 @@ export interface Integration<
 export interface StorefrontVariants {
   /**
    * Where the visitor chooses another variant, offered by the error pages when a provider of the request is down:
-   * the page's path, a hint and the link's text (one text or one per language, like `label`).
+   * the page's path, a hint and the link's text.
    */
   chooser?: {
     path: string

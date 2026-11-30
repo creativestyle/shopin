@@ -345,13 +345,13 @@ function repository(dir) {
     "fx-shop/commerce",
     "@integrations/fx-shop",
     "fxShop",
-    `() => defineIntegration({ id: "fx-shop", label: { en: "Fixture shop" }, ports: { commerce: () => require("./bff") }, env: { commerce: { key: { env: "FX_SHOP_KEY" }, region: { env: "FX_SHOP_REGION", optional: true } } } })`,
+    `() => defineIntegration({ id: "fx-shop", label: "Fixture shop", ports: { commerce: () => require("./bff") }, env: { commerce: { key: { env: "FX_SHOP_KEY" }, region: { env: "FX_SHOP_REGION", optional: true } } } })`,
   );
   integration(
     "fx-index/search",
     "@integrations/fx-index",
     "fxIndex",
-    `(fedFrom: string) => defineIntegration({ id: "fx-index", label: { en: "Fixture index" }, requires: { search: { needs: { commerce: fedFrom }, reason: { en: "the index is fed from " + fedFrom } } }, ports: { search: () => require("./bff") }, env: { search: { key: { env: "FX_INDEX_KEY" } } } })`,
+    `(fedFrom: string) => defineIntegration({ id: "fx-index", label: "Fixture index", requires: { search: { needs: { commerce: fedFrom }, reason: "the index is fed from " + fedFrom } }, ports: { search: () => require("./bff") }, env: { search: { key: { env: "FX_INDEX_KEY" } } } })`,
     optional("fx-index-sdk"),
   );
   const bin = join(dir, ".fake-bin");
@@ -2055,7 +2055,7 @@ function fxVendor(dir) {
         "  defineIntegration({",
         '    id: "fxvendor",',
         '    label: "Fixture vendor",',
-        '    description: { en: "The fixture vendor\'s catalog, carts and customers" },',
+        '    description: "The fixture vendor\'s catalog, carts and customers",',
         "    env: {",
         "      commerce: {",
         "        ...fxvendorCommerceEnv,",
@@ -2094,11 +2094,11 @@ function fxVendor(dir) {
         "  defineIntegration({",
         '    id: "fxvendor",',
         '    label: "Fixture vendor",',
-        '    description: { en: "Sign-in with the fixture vendor\'s customer accounts" },',
+        '    description: "Sign-in with the fixture vendor\'s customer accounts",',
         "    requires: {",
         "      auth: {",
         '        needs: { commerce: "fxvendor" },',
-        '        reason: { en: "its sign-in uses the fixture vendor\'s customers" },',
+        '        reason: "its sign-in uses the fixture vendor\'s customers",',
         "      },",
         "    },",
         "    env: { auth: fxvendorClientEnv },",

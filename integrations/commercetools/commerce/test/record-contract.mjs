@@ -2,16 +2,13 @@
  * Records the commerce contract suite against a real commercetools project, for the replay
  * (replay-contract.mjs, `npm run replay:contract`). Run by hand, never in CI: `npm run record:contract` (reads the repository's
  * .env; the package must be built). It creates carts, customers and orders in that project (e-mails
- * `contract-…@example.com`). `CONTRACT_CATEGORY=<slug>` adds the category case.
+ * `contract-…@example.com`).
  *
  * It runs the way the shop runs by default: shoppers act with their own commercetools tokens (`me()`), customer linking
- * off, so the API client needs no project scopes. `CONTRACT_LINK_CUSTOMERS=1` records the other mode
- * (COMMERCETOOLS_LINK_CUSTOMERS=1: customers of another identity provider served through the project API), which adds
- * the customer-linking, order and sign-in cases and needs an API client with the project scopes (PROJECT_SCOPES in
- * src/parts/commerce.ts). The recording keeps the mode, so the replay runs the same one.
+ * off, so the API client needs no project scopes.
  *
  * Before anything is recorded, the port's start-up check runs as the BFF runs it at boot (the API client and project
- * key, the project scopes when linking is on, every configured store): when it fails, the recorder stops with its
+ * key, every configured store): when it fails, the recorder stops with its
  * message and writes nothing.
  *
  * Written to test/recorded/commerce-contract.json, per case: whether it passed, and the responses its requests got.
@@ -42,10 +39,9 @@ const real = {
   projectKey: env('COMMERCETOOLS_PROJECT_KEY'),
   apiUrl: env('COMMERCETOOLS_API_URL').replace(/\/+$/, ''),
   authUrl: env('COMMERCETOOLS_AUTH_URL').replace(/\/+$/, ''),
-  // the shop's default (shopper tokens); the project-API mode only on request
-  linkCustomers: process.env.CONTRACT_LINK_CUSTOMERS?.trim() === '1' ? '1' : '',
+  // the shop's default (shopper tokens)
+  linkCustomers: '',
 }
-const linking = real.linkCustomers === '1'
 // the project's own stores (COMMERCETOOLS_STORE_KEYS), else the demo's; kept in the recording for the replay
 const storeKeys = storeKeysFrom(process.env.COMMERCETOOLS_STORE_KEYS)
 
@@ -117,13 +113,9 @@ if (!slug) {
   throw new Error('the project has no product to put in a cart')
 }
 globalThis.fetch = recording
-const category = process.env.CONTRACT_CATEGORY?.trim()
-// customers and orders are served through the project API (customer linking): only in that mode
 const data = {
   product: { slug },
-  ...(category ? { category: { slug: category } } : {}),
   cart: true,
-  ...(linking ? { customers: true, orders: true } : {}),
 }
 
 const cases = {}
@@ -143,7 +135,6 @@ const text =
   JSON.stringify(
     {
       recordedAt: new Date().toISOString().slice(0, 10),
-      linkCustomers: real.linkCustomers,
       storeKeys,
       data,
       cases,
@@ -152,8 +143,9 @@ const text =
     2
   ) + '\n'
 
-// the recording is committed and public: refuse to write anything the guard does not allow (the project's own
-// values from .env included: the scrubbing above must have replaced them all)
+// the recording stays local and is never committed (git-ignored), yet it must hold no credentials or personal data:
+// refuse to write anything the guard does not allow (the project's own values from .env included: the scrubbing
+// above must have replaced them all)
 const hostOf = (url) => new URL(url).host
 const problems = recordingProblems(text, [
   real.clientId,
@@ -166,7 +158,7 @@ const problems = recordingProblems(text, [
 ])
 if (problems.length) {
   console.error(
-    `Nothing was written: the recording would not be safe to commit:\n  - ${problems.join('\n  - ')}`
+    `Nothing was written: the recording would hold credentials or personal data:\n  - ${problems.join('\n  - ')}`
   )
   process.exit(1)
 }

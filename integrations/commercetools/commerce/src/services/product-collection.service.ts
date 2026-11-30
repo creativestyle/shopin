@@ -18,7 +18,6 @@ import {
   buildPostFilters,
   buildFacets,
   buildSortExpressions,
-  priceScope,
   buildAttributeFilters,
 } from '../helpers/product-collection-filters'
 import { executeFacetedSearch } from '../helpers/faceted-search'
@@ -134,13 +133,10 @@ export class ProductCollectionService {
       filterableAttributes,
       currency,
       priceMin,
-      priceMax,
-      priceChannel
+      priceMax
     )
-    // with the store's channel, the price filter, facet and sort use the prices the cards show
-    const scope = priceScope(currency, priceChannel)
-    const sortExpressions = buildSortExpressions(sort, currentLanguage, scope)
-    const facets = buildFacets(currentLanguage, filterableAttributes, scope)
+    const sortExpressions = buildSortExpressions(sort, currentLanguage)
+    const facets = buildFacets(currentLanguage, filterableAttributes)
 
     const baseQuery =
       queryFilters.length === 1 ? queryFilters[0] : { and: queryFilters }

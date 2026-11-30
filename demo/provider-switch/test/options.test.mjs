@@ -31,10 +31,7 @@ const [shop, local, index] = [
   integ('index', 'Index', ['search'], {
     search: {
       needs: { commerce: 'shop' },
-      reason: {
-        en: 'The index is fed from shop',
-        de: 'Der Index wird aus shop befüllt',
-      },
+      reason: 'The index is fed from shop',
     },
   }),
 ]
@@ -65,7 +62,6 @@ test('lists every configured category and provider with the label its integratio
         [shop, local, index].find((i) => i.id === o.id).label
       )
     }
-    assert.equal(row.switchable, row.options.length > 1)
     assert.equal(
       row.options.filter((o) => o.selected).length,
       row.unavailable ? 0 : 1
@@ -94,15 +90,5 @@ test('switching commerce to the alternative leaves categories it rules out unava
       ['search', 'Shop search reads the shop catalog'],
       ['auth', 'Shop sign-in uses shop customers'],
     ]
-  )
-})
-
-test("reasons an integration gives per language are shown in the page's language", () => {
-  const search = switcherOptions(view, ALT, 'de-DE').find(
-    (r) => r.category === 'search'
-  )
-  assert.deepEqual(
-    search.options.map((o) => o.disabledReason),
-    ['Shop search reads the shop catalog', 'Der Index wird aus shop befüllt']
   )
 })

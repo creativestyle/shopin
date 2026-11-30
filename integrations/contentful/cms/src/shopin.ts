@@ -6,10 +6,7 @@ export const contentful = () =>
   defineIntegration({
     id: 'contentful',
     label: 'Contentful',
-    description: {
-      en: 'Pages and navigation from the space',
-      de: 'Seiten und Navigation aus dem Space',
-    },
+    description: 'Pages and navigation from the space',
     env: { cms: contentfulEnv },
     // lazy: a port's Nest module and SDK load only when the config chooses it
     /* eslint-disable @typescript-eslint/no-require-imports */

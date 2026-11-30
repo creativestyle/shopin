@@ -80,14 +80,10 @@ needs a store: the BFF's start names a locale without one, and a store key for a
 countries, then add its key to `storeKeys`.
 
 **Prices** are selected by the request's currency and country and by the store's distribution channel (the first one
-the Store lists; none when it lists none), read once at start. Product pages, listings, search (with its price filter,
-price facet and price sort) and the wishlist show that price, and a line item added to the cart takes the same channel.
-Prices are not selected by customer group (as before): in a project with customer-group prices, a signed-in customer's
-cart can charge a different price than the pages show. Stock is not limited to the channel.
-
-Carts are kept per currency, not per store, so stores whose locales share a currency must have the same distribution
-channel (or all none). Otherwise the start-up check fails, naming the stores and the currency, and `commerce` is
-unavailable.
+the Store lists; none when it lists none), read once at start. Product pages, listings, search and the wishlist show
+that price, and a line item added to the cart takes the same channel. Prices are not selected by customer group (as
+before): in a project with customer-group prices, a signed-in customer's cart can charge a different price than the
+pages show. Stock is not limited to the channel.
 
 **Shipping-country dropdown** — the address form in checkout reads the store's `countries` list directly from the commercetools Store resource. To control which countries appear in the dropdown:
 

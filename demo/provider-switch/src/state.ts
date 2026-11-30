@@ -19,7 +19,7 @@ export const viewNow = (): ProviderView =>
   }))
 
 /** This request's providers: each category's `X-<Category>-Provider` header, resolved against the requirements. */
-export function current(language?: string): Resolution {
+export function current(): Resolution {
   const view = viewNow()
   return resolveProviders(
     view,
@@ -28,7 +28,6 @@ export function current(language?: string): Resolution {
         c.category,
         state.context?.header(c.header)?.trim().toLowerCase(),
       ])
-    ),
-    language
+    )
   )
 }

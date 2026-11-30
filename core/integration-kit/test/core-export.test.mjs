@@ -117,7 +117,7 @@ export const fxCms = () =>
   defineIntegration({
     id: 'fx-cms',
     label: 'Fixture CMS',
-    description: { en: 'Pages from fixtures', de: 'Seiten aus Fixtures' },
+    description: 'Pages from fixtures',
     env: { cms: env },
     ports: { cms: () => cmsPort },
   })
