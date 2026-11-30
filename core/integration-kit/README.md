@@ -3,9 +3,6 @@
 The typed contract between a shop's config, its integrations and the BFF: how an integration declares what it
 serves, and how a shop chooses integrations in one config.
 
-> **Status:** the BFF does not load ports through this kit yet. It still wires integrations in
-> `apps/bff/src/data-source/`; the kit is the API it moves onto.
-
 ## Entry points
 
 | Import                          | For                        | What it holds                                                                                                                                                                  |

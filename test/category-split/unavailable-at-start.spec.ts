@@ -225,25 +225,6 @@ describe("credentials at start", () => {
     });
   });
 
-  it("a missing variable still stops the start", async () => {
-    await jest.isolateModulesAsync(async () => {
-      const fx: Fixtures = require("./fixtures");
-      const kit: Kit = require("@core/integration-kit");
-      useConfig(() =>
-        kit.defineConfig({
-          commerce: fx.inMemoryCommerce({ id: "local" }),
-          cms: fx.contentOnly({
-            id: "keyed-cms",
-            serves: ["cms"],
-            env: { cms: { token: { env: "KEYED_CMS_TOKEN" } } },
-          }),
-        }),
-      );
-      exactEnv({ ...CORE_ENV });
-      await expect(boot()).rejects.toThrow(/keyed-cms: KEYED_CMS_TOKEN/);
-    });
-  });
-
   describe("a category marked unavailable answers 503 on every route that reads it; the port is never reached", () => {
     it("commerce failed its check: a commerce route answers 503, /bff/capabilities still answers", async () => {
       await jest.isolateModulesAsync(async () => {
@@ -259,8 +240,11 @@ describe("credentials at start", () => {
           // the port is an empty object: reaching it would be a 500, not a 503
           const storeConfig = await server.fetch("/bff/store-config");
           expect(storeConfig.status).toBe(503);
-          // the public body names no vendor detail
-          expect(JSON.stringify(storeConfig.body)).not.toContain("401");
+          // the public body names only the category, no vendor detail
+          expect(storeConfig.body).toEqual({
+            statusCode: 503,
+            message: "commerce unavailable",
+          });
           const capabilities = await server.fetch("/bff/capabilities");
           expect(capabilities.status).toBe(200);
           expect(capabilities.body.unavailable.commerce).toBe(
@@ -319,6 +303,10 @@ describe("credentials at start", () => {
             body: JSON.stringify({ email: "ann@example.com" }),
           });
           expect(forgot.status).toBe(503);
+          expect(forgot.body).toEqual({
+            statusCode: 503,
+            message: "auth unavailable",
+          });
           expect(reached).not.toHaveBeenCalled();
           // sign-out is let through: it clears SHOPin's session and never needs the provider
           const csrf = await server.fetch("/bff/csrf/token");

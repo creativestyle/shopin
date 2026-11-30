@@ -52,9 +52,9 @@ function followEach<T extends object>(shape: T, target: () => T): T {
   ) as T
 }
 
-/** The provider serving `category` for this request, or the 501 that says why none can. */
+/** The provider serving `category` for this request, or the 503 naming the category none can serve. */
 function serving<C extends Category>(category: C): Port<C> {
-  const { providers, unavailable } = current()
+  const { providers } = current()
   const id = providers[category]
   if (category === 'search' && id === COMMERCE_SEARCH) {
     // this request's commerce provider's own product search, as the BFF serves a shop without a search integration
@@ -69,12 +69,14 @@ function serving<C extends Category>(category: C): Port<C> {
     return found as Port<C>
   }
   // loaded only when a request hits an unavailable category: reading the config never loads Nest
-  const { NotImplementedException } =
+  // the body names only the category (the BFF's error filter); the reason is on /setup and /bff/capabilities
+  const { ServiceUnavailableException } =
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('@nestjs/common') as typeof import('@nestjs/common')
-  throw new NotImplementedException(
-    `${category} is not available: ${unavailable[category] ?? 'not configured'}`
-  )
+  throw new ServiceUnavailableException({
+    message: `${category} unavailable`,
+    categories: [category],
+  })
 }
 
 /** One forwarding port for `category` over its delegates' ports. */
@@ -172,7 +174,7 @@ const CHOOSER: StorefrontVariants['chooser'] = {
  * The demo switcher (BFF and storefront): per category, the integrations to switch between, the first the
  * default. Returns one integration that serves those categories through them (`delegates`): each request picks a
  * provider per category with an `X-<Category>-Provider` header (resolved against the requirements; a missing or
- * ruled-out choice falls back); a category no provider can serve for this request answers 501 with the reason.
+ * ruled-out choice falls back); a category no provider can serve for this request answers 503 naming the category.
  * Its route for the /setup page: `SwitchModule` (`@demo/provider-switch/module`).
  */
 export function providerSwitch<const L extends Lists>(

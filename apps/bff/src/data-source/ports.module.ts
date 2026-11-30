@@ -25,7 +25,7 @@ import { linkedCustomerOf } from '../common/session/session.service'
 import { VaultService } from '../common/vault/vault.service'
 import { TokenEncryptionService } from '../common/token-management/token-encryption.service'
 import { currentRequest } from '../common/request-store/request-store'
-import { frontendUrl, partEnv, partEnvNames } from '../common/env/env-file'
+import { frontendUrl, partEnv } from '../common/env/env-file'
 import {
   currentProviders,
   isOwnSignIn,
@@ -384,7 +384,6 @@ export class PortsModule {
     const found = loadPorts(project, {
       get: env,
       locales: I18N_CONFIG.supportedLocales,
-      present: env === partEnv ? partEnvNames() : [],
       // `{BFF_URL}` in a variable's value or default: this BFF's public URL
       bffUrl:
         process.env.BFF_URL?.trim() ||

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The deployment's check of a started BFF: `node scripts/checks/bff-capabilities.mjs <BFF base URL>` reads
+ * The deployment's check of a started BFF, run after every deploy: `node scripts/checks/bff-capabilities.mjs <BFF base URL>` reads
  * `GET <base>/bff/capabilities` and exits 1 naming every category that is unavailable (its credentials check failed,
  * it cannot serve) and every integration serving through another that cannot serve; 0 when every configured category
  * is served. A category the shop does not configure ("not configured") is not a failure. It names no integration:

@@ -1,4 +1,3 @@
-import type { Capabilities } from '@core/integration-kit/core'
 import { STOREFRONT } from '@/lib/storefront-config'
 import { VARIANT_DIMENSIONS } from './registry'
 
@@ -42,17 +41,6 @@ export function resolveVariant(
     chosen[dim.name] = getCookie(dim.cookie)
   }
   return normalise(chosen)
-}
-
-/** Providers, unavailable categories and optional services of a resolved variant. */
-export function variantCapabilities(
-  resolved: Record<string, string>
-): Capabilities {
-  const found = STOREFRONT.variants.combinations[keyOf(resolved)]
-  if (!found || 'to' in found) {
-    throw new Error(`not a resolved variant: ${JSON.stringify(resolved)}`)
-  }
-  return found
 }
 
 export function encodeVariant(resolved: Record<string, string>): string {
@@ -134,15 +122,6 @@ export const DEFAULT_VARIANT_SEGMENT = encodeVariant(
  *  variant" (return null), so URL-derived callers fall back to the default providers. */
 export function isDefaultVariantSegment(segment: string): boolean {
   return segment === DEFAULT_VARIANT_SEGMENT
-}
-
-/** Derives variant headers from a URL variant segment.
- *  Used by the client BFF to derive the X-<Category>-Provider headers from the active pathname
- *  instead of reading the provider cookies. */
-export function variantHeadersFromSegment(
-  segment: string
-): Record<string, string> {
-  return variantHeaders(decodeVariant(segment))
 }
 
 /** Returns the non-default variant segment from a pathname's first segment, or null

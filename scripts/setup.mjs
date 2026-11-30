@@ -418,19 +418,6 @@ export function dependenciesFor(
   return { dependencies, used, problems };
 }
 
-const CONFLICT = /^<{7} |^={7}$|^>{7} /m;
-/** A config package.json with merge conflict markers: setup cannot read it, so it names the file and the fix. */
-export function conflictedPackages(root = ".") {
-  return PACKAGES.map((dir) => join(dir, "package.json"))
-    .filter(
-      (f) => existsSync(join(root, f)) && CONFLICT.test(read(join(root, f))),
-    )
-    .map(
-      (f) =>
-        `${f} has merge conflict markers: keep either side's "dependencies" (setup writes them again from the shop's files), remove the markers, then npm run setup`,
-    );
-}
-
 /** The integration packages the last install linked: package-lock.json's workspace links into integrations/. */
 function linkedIntegrations(root = ".") {
   try {
@@ -919,40 +906,6 @@ export function envFor(
   return text;
 }
 
-/** [set name, wanted name, integration]: .env sets a name nothing reads, close to one an integration reads and lacks. */
-function nearMissPairs(
-  envText,
-  { required = {}, optional = {}, defaults = {} },
-) {
-  const set = parseEnv(envText);
-  const wanted = new Map();
-  for (const [id, names] of Object.entries(required))
-    for (const n of names) wanted.set(n, id);
-  for (const [id, names] of Object.entries(optional))
-    for (const n of Object.keys(names)) wanted.set(n, id);
-  for (const [id, names] of Object.entries(defaults))
-    for (const n of Object.keys(names)) wanted.set(n, id);
-  const unknown = Object.keys(set).filter((n) => !wanted.has(n));
-  const near = (a, b) =>
-    a.startsWith(`${b}_`) || b.startsWith(`${a}_`) || distance(a, b) <= 2;
-  return [...wanted]
-    .filter(([n]) => !set[n]?.trim())
-    .flatMap(([n, id]) =>
-      unknown.filter((u) => near(u, n)).map((u) => [u, n, id]),
-    );
-}
-
-/**
- * Variables the configured integrations read that .env leaves unset while it sets a name close to them
- * (`CONTENTFUL_SPACE_ID` for `CONTENTFUL_SPACE`): one line each, names only (never a value).
- */
-export function envNearMisses(envText, config) {
-  return nearMissPairs(envText, config).map(
-    ([u, n, id]) =>
-      `.env sets ${u}, which nothing reads: did you mean ${n} (${id})?`,
-  );
-}
-
 /**
  * The required variables of the configured integrations that are still empty: in neither .env nor the environment
  * (`present`, e.g. CI secrets). Setup names them in its last lines, so `npm run dev` is not started on a part that
@@ -963,24 +916,6 @@ export function emptyRequired(envText, { required = {} }, present = []) {
   return [...new Set(Object.values(required).flat())].filter(
     (n) => !values[n] && !present.includes(n),
   );
-}
-
-/**
- * .env with each such misspelled name renamed in place to the one the integration reads (its value kept, a note
- * above it), so setup adds no second, empty line for it. Only a name close to exactly one wanted name is renamed.
- */
-export function renameNearMisses(envText, config) {
-  const pairs = nearMissPairs(envText, config);
-  const once = pairs.filter(
-    ([u]) => pairs.filter(([v]) => v === u).length === 1,
-  );
-  let text = envText;
-  for (const [from, to] of once)
-    text = text.replace(
-      new RegExp(`^${from}=`, "m"),
-      `#  ${to}: renamed from ${from} by npm run setup\n${to}=`,
-    );
-  return { text, renamed: once };
 }
 
 /**
@@ -1053,10 +988,7 @@ const fail = (problems) => {
 };
 
 function check() {
-  const problems = conflictedPackages();
-  if (problems.length) fail(problems);
-  const { packages, problems: p1 } = integrationPackages();
-  problems.push(...p1);
+  const { packages, problems } = integrationPackages();
   // a tool whose integration is gone and a root script that runs a missing workspace: npm run setup removes them,
   // so config:check fails on them (a shop that deleted an integration by hand ran no setup)
   problems.push(
@@ -1120,10 +1052,6 @@ function configAndEnv() {
   if (config.problems) fail(config.problems);
   if (config.skipped) return false;
   const original = readIf(".env") ?? "";
-  // a misspelled name (CONTENTFUL_SAPCE) is renamed where it stands, not listed a second time
-  const { text: before, renamed } = renameNearMisses(original, config);
-  for (const [from, to, id] of renamed)
-    console.log(`setup: .env: renamed ${from} to ${to} (what ${id} reads)`);
   // a tool the config installs (config/tools) lists the variables it reads (its package.json "shopin".env)
   const { packages } = integrationPackages();
   // a tool's variables are optional for the shop (the BFF never reads them): listed, commented out, with the tool
@@ -1141,7 +1069,7 @@ function configAndEnv() {
   const readme = (id) =>
     packages.has(id) ? join(packages.get(id).dir, "README.md") : readmeOf(id);
   const after = envFor(
-    before,
+    original,
     {
       ...config,
       ids: [...config.ids, ...Object.keys(toolOptional)],
@@ -1157,8 +1085,6 @@ function configAndEnv() {
         `setup: .env lists the variables of the configured integrations${stillEmpty.length ? `; fill in: ${stillEmpty.join(", ")}` : ""}`,
       );
   }
-  for (const w of envNearMisses(after, config))
-    console.warn(`config: warning: ${w}`);
   if (config.wired) update(WIRED, config.wired);
   return true;
 }
@@ -1335,8 +1261,6 @@ function install(packages) {
 
 function setup() {
   envInit();
-  const conflicts = conflictedPackages();
-  if (conflicts.length) fail(conflicts);
   const locales = localesText();
   if (locales.problems) fail(locales.problems);
   const folders = integrationPackages().problems;
@@ -1489,32 +1413,6 @@ const idOf = (dir, root = ".") =>
 const factoryOf = (dir, root = ".") =>
   descriptorOf(dir, root).match(/^export const (\w+)\s*=\s*\(/m)?.[1];
 
-/** Edit distance of two keys (a misspelled key's closest one). */
-function distance(a, b) {
-  const row = [...Array(b.length + 1).keys()];
-  for (let i = 1; i <= a.length; i++) {
-    let prev = row[0];
-    row[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const was = row[j];
-      row[j] = Math.min(
-        row[j] + 1,
-        row[j - 1] + 1,
-        prev + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
-      prev = was;
-    }
-  }
-  return row[b.length];
-}
-
-/** Of `keys`, the closest to `word` (each key compared as `fold` gives it), when it is a likely misspelling. */
-const closest = (word, keys, fold = (k) => k) =>
-  keys
-    .map((k) => [k, distance(word, fold(k))])
-    .filter(([k, d]) => d <= Math.max(2, Math.floor(k.length / 3)))
-    .sort((a, b) => a[1] - b[1])[0]?.[0];
-
 /** The kit's categories in their order (commerce, search, cms, psp, auth). */
 const kitCategories = (root = ".") => {
   const kit = join(root, "core/integration-kit/src/categories.json");
@@ -1530,7 +1428,7 @@ const sharedName = (factory) =>
  * name; of a vendor's parts, which share the id, the part that serves `category`): the import line added, the category's line set to `factory()`, an import nothing uses any more removed.
  * Several categories on one integration share one instance, as the docs teach: an instance the file already binds
  * (`const ct = commercetools({ … })`) is used, else `use` writes `const sharedX = x();`. `integrations` (from
- * `integrationsFromSource`) lets a wrong key be answered with that category's keys and the closest one.
+ * `integrationsFromSource`) lets a wrong key be answered with that category's keys.
  */
 export function useIntegration(
   category,
@@ -1583,13 +1481,12 @@ export function useIntegration(
       : packages
           .map(([, { dir }]) => idOf(dir, root) ?? factoryOf(dir, root))
           .filter(Boolean);
-    const close = closest(name.toLowerCase(), keys, (k) => k.toLowerCase());
     const what = known
       ? `"${name}" does not serve ${category}`
       : `no integration "${name}"${serving.length ? ` for ${category}` : ""}`;
     return {
       problems: [
-        `${what} (${serving.length ? `${category} takes` : "one of"}: ${[...new Set(keys)].sort().join(", ")})${close && close !== name ? `; did you mean "${close}"?` : ""}`,
+        `${what} (${serving.length ? `${category} takes` : "one of"}: ${[...new Set(keys)].sort().join(", ")})`,
       ],
     };
   }
@@ -1782,15 +1679,14 @@ function dropUnused(source) {
 /**
  * A category no installed integration serves, named with the ones that are served (the categories of the installed
  * integrations' descriptors, a shop's own kinds included; not the kit's list, which names categories nothing here
- * serves) and the closest of them; undefined for a served one, or when no descriptor could be read.
+ * serves); undefined for a served one, or when no descriptor could be read.
  */
 function unknownCategory(category, integrations) {
   // nothing read (no descriptor could be loaded): the config check that follows names the key
   if (!integrations.length) return undefined;
   const served = [...new Set(integrations.flatMap((i) => i.categories))].sort();
   if (served.includes(category)) return undefined;
-  const close = closest(category.toLowerCase(), served);
-  return `unknown category "${category}": no installed integration serves it (they serve: ${served.join(", ") || "nothing"})${close ? `; did you mean "${close}"?` : ""}`;
+  return `unknown category "${category}": no installed integration serves it (they serve: ${served.join(", ") || "nothing"})`;
 }
 
 /**
@@ -1970,27 +1866,11 @@ export function useCommand(args, root = ".") {
   return [...first.problems, "shopin.config.ts is unchanged"];
 }
 
-/** Every file `npm run use` and the setup after it may write: kept before, put back when anything fails. */
-const USE_WRITES = () => [
-  ...Object.keys(ENTRY).map((dir) => entryPath(dir)),
-  ".env",
-  // its scripts: setup drops a root script whose workspace is gone (removeOrphans)
-  "package.json",
-  ...PACKAGES.map((dir) => join(dir, "package.json")),
-  "package-lock.json",
-  WIRED,
-  SOURCES,
-  STOREFRONT_DATA,
-  LOCALES_COPY,
-];
-
 /**
- * `npm run use …` is all or nothing: when the change or the setup after it fails (a refused config, npm install, a
- * build), every file it wrote is put back as it was, the install follows the restored package files, and setup
- * runs again for the config the shop had; then it says what failed.
+ * `npm run use …`: the change, then setup. A wrong pairing is refused before anything is written or installed
+ * (`useCommand`). `demo remove` deletes demo/ only after the setup succeeded, and puts it back when it failed.
  */
 function use(args) {
-  const kept = new Map(USE_WRITES().map((f) => [f, readIf(f)]));
   // only this run's demo/ is ours to delete or put back (a copy an interrupted run left aside is not touched)
   const removing =
     args[0] === "demo" && args[1] === "remove" && !existsSync(DEMO_ASIDE);
@@ -2008,44 +1888,7 @@ function use(args) {
     // demo remove: demo/ comes back before the previous setup runs again
     if (removing && existsSync(DEMO_ASIDE) && !existsSync("demo"))
       renameSync(DEMO_ASIDE, "demo");
-    const changed = [...kept]
-      .filter(([f, before]) => readIf(f) !== before)
-      .map(([f]) => f);
-    for (const f of changed) {
-      const before = kept.get(f);
-      if (before === null) rmSync(f, { force: true });
-      else write(f, before);
-    }
-    const problems =
-      error instanceof Stop ? error.problems : [String(error?.stack ?? error)];
-    if (changed.length) {
-      console.error(
-        `setup: npm run use failed; put back as they were: ${changed.join(", ")}`,
-      );
-      // the install and the builds follow the restored files (best effort: what still fails is printed)
-      quiet = true;
-      try {
-        if (
-          changed.some(
-            (f) => f.endsWith("package.json") || f === "package-lock.json",
-          )
-        )
-          run("npm", ["install", ...NPM_FLAGS]);
-        setup();
-      } catch (again) {
-        problems.push(
-          `restoring the previous setup failed too: ${again instanceof Stop ? again.problems.join("; ") : again}`,
-        );
-      } finally {
-        quiet = false;
-        // byte for byte: the reinstall may have rewritten the lockfile's flags, the setup again the root scripts
-        for (const f of ["package-lock.json", "package.json"]) {
-          const before = kept.get(f);
-          if (before !== null) write(f, before);
-        }
-      }
-    }
-    throw new Stop(problems, error instanceof Stop ? error.status : 1);
+    throw error;
   }
 }
 

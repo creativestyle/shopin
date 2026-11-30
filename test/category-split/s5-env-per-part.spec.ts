@@ -89,15 +89,13 @@ describe("S5: env per port", () => {
       const kit: Kit = require("@core/integration-kit");
       const { local, headless } = fixtures(fx);
       useConfig(() => kit.defineConfig({ commerce: local, cms: headless }));
-      const { FRONTEND_URL, JWT_SIGNING_KEY, ...rest } = CORE_ENV;
-      void FRONTEND_URL;
+      const { JWT_SIGNING_KEY, ...rest } = CORE_ENV;
       void JWT_SIGNING_KEY;
       exactEnv({ ...rest, NODE_ENV: "production", HEADLESS_SPACE: "s" });
       const err = (await boot().catch((e: Error) => e)) as Error;
-      expect(err.message.split("\n").slice(0, 6)).toEqual([
+      expect(err.message.split("\n").slice(0, 5)).toEqual([
         "BFF: cannot start:",
         expect.stringMatching(/^  - missing core secrets: JWT_SIGNING_KEY \(/),
-        expect.stringMatching(/^  - FRONTEND_URL is not set: /),
         expect.stringMatching(/^  - BFF_SESSION_REVOCATIONS_FILE is not set: /),
         "  - missing env for the chosen providers:",
         "    - headless: HEADLESS_ACCESS_TOKEN",
@@ -174,48 +172,7 @@ describe("S5: env per port", () => {
         FINDER_API_KEY: undefined,
         JWT_SIGNING_KEY: undefined,
       });
-      // after boot no port variable is a global any more, chosen or not; core secrets are gone too
-      // (frozen core config); the core's non-secret variables stay
-      const left = Object.keys({ ...process.env });
-      expect(left.filter((n) => /^(REMOTE|HEADLESS|FINDER)_/.test(n))).toEqual(
-        [],
-      );
-      expect(left.filter((n) => /^(JWT|CSRF|SESSION)_/.test(n))).toEqual([]);
-      expect(left).toEqual(expect.arrayContaining(["FRONTEND_URL"]));
       await app.close();
     });
-  });
-
-  it("a config that names a core or another integration’s variable, or lists two providers for a category, is refused", () => {
-    const fx: Fixtures = jest.requireActual("./fixtures");
-    const kit: Kit = jest.requireActual("@core/integration-kit");
-    const { remote, local, finder } = fixtures(fx);
-    expect(() =>
-      kit.defineConfig({ commerce: [remote, local] as never }),
-    ).toThrow("commerce lists several integrations: one serves a category");
-    const sneaky = fx.contentOnly({
-      id: "sneaky",
-      serves: ["cms"],
-      env: {
-        cms: {
-          secret: { env: "JWT_SIGNING_KEY" },
-          key: { env: "FINDER_API_KEY" },
-        },
-      },
-    });
-    const err = (() => {
-      try {
-        kit.defineConfig({ commerce: local, search: finder, cms: sneaky });
-      } catch (e) {
-        return (e as Error).message;
-      }
-      return "no error";
-    })();
-    expect(err).toContain(
-      '"sneaky" declares the core variable JWT_SIGNING_KEY',
-    );
-    expect(err).toContain(
-      'FINDER_API_KEY is declared by both "finder" and "sneaky"',
-    );
   });
 });

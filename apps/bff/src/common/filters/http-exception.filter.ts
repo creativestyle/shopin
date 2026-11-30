@@ -9,6 +9,7 @@ import {
 import type { Request } from 'express'
 import type { ZodError } from 'zod'
 import { PUBLIC_ERROR_CODES } from '@core/contracts/core/error-codes'
+import { CATEGORIES } from '@core/integration-kit/core'
 import type { NestExceptionForLog } from '../logger/logger.config'
 import { FrontendInputValidationException } from '../validation/frontend-input-validation.exception'
 import { FrontendSafeException } from '../errors/frontend-safe.exception'
@@ -119,6 +120,15 @@ export class HttpErrorFilter implements ExceptionFilter {
       }
     }
 
+    // a category that is unavailable (ServingGuard, a switch that cannot serve it) is named, nothing else of it
+    const unavailable = this.getUnavailableCategories(exception, status)
+    if (unavailable) {
+      return {
+        statusCode: 503,
+        message: `${unavailable.join(', ')} unavailable`,
+      }
+    }
+
     const body = STATUS_BODY_MAP[status] ?? DEFAULT_ERROR_BODY
 
     // Only allow-listed codes are forwarded, never the exception message
@@ -143,6 +153,32 @@ export class HttpErrorFilter implements ExceptionFilter {
     }
 
     return body
+  }
+
+  /**
+   * The categories a 503 names (`new ServiceUnavailableException({ message, categories: ['commerce'] })`), only when
+   * every entry is a known category: never the exception's own text.
+   */
+  private getUnavailableCategories(
+    exception: unknown,
+    status: number
+  ): string[] | undefined {
+    if (
+      status !== HttpStatus.SERVICE_UNAVAILABLE ||
+      !(exception instanceof HttpException)
+    ) {
+      return undefined
+    }
+    const response = exception.getResponse()
+    const categories =
+      response !== null && typeof response === 'object'
+        ? (response as { categories?: unknown }).categories
+        : undefined
+    return Array.isArray(categories) &&
+      categories.length > 0 &&
+      categories.every((c) => (CATEGORIES as readonly unknown[]).includes(c))
+      ? (categories as string[])
+      : undefined
   }
 
   private getPublicErrorCode(exception: unknown): string | undefined {

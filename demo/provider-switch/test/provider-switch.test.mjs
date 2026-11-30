@@ -1,12 +1,12 @@
 /**
  * The demo provider switch: each request picks its providers with X-<Category>-Provider headers, resolved
  * against the declared requirements; the ports installed once at boot forward every call to this request's
- * provider; a category nobody can serve for this request answers 501 with the reason; CORS gets the header
+ * provider; a category nobody can serve for this request answers 503 naming only the category; CORS gets the header
  * names.
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { HttpStatus, NotImplementedException } from '@nestjs/common'
+import { HttpStatus, ServiceUnavailableException } from '@nestjs/common'
 import switchModule from '../dist/index.js'
 
 const { providerSwitch } = switchModule
@@ -126,7 +126,7 @@ test('a choice its requirement rules out falls back to a provider that fits', as
   assert.equal(await s.ports.search.searchService.searchProducts(), 'ct')
 })
 
-test('a category no provider can serve for this request answers 501 with the reason', async () => {
+test('a category no provider can serve for this request answers 503 naming only the category', async () => {
   const s = install()
   s.use({ 'x-commerce-provider': 'ct' })
   assert.deepEqual(s.current().unavailable, {
@@ -135,9 +135,10 @@ test('a category no provider can serve for this request answers 501 with the rea
   assert.throws(
     () => s.ports.auth.signIn({ email: 'a@b.c', password: 'p' }),
     (err) =>
-      err instanceof NotImplementedException &&
-      err.getStatus() === HttpStatus.NOT_IMPLEMENTED &&
-      err.message === 'auth is not available: idp signs in mock customers only'
+      err instanceof ServiceUnavailableException &&
+      err.getStatus() === HttpStatus.SERVICE_UNAVAILABLE &&
+      JSON.stringify(err.getResponse()) ===
+        JSON.stringify({ message: 'auth unavailable', categories: ['auth'] })
   )
 
   s.use({ 'x-commerce-provider': 'mock' })

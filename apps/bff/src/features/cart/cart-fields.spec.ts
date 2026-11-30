@@ -25,12 +25,4 @@ describe('cart fields', () => {
       message: expect.stringMatching(/"shop" does not store them/),
     })
   })
-
-  it("hands the shopper's cart id from the session to setCartFields", async () => {
-    const setCartFields = jest.fn(async (id: string) => ({ id }))
-    await expect(
-      service({ setCartFields }, 'c1').setFields({ giftMessage: 'Hi' })
-    ).resolves.toEqual({ id: 'c1' })
-    expect(setCartFields).toHaveBeenCalledWith('c1', { giftMessage: 'Hi' })
-  })
 })

@@ -16,19 +16,15 @@ const identity = (email, name) => ({
   ...(name ? { name } : {}),
 })
 
-test('create stores a customer that is found by its external id and by e-mail (case-insensitive)', async () => {
+// finding by external id and by e-mail (case-insensitive), and unknown ones: the kit's customer cases
+// (commerce-contract.test.mjs)
+test('create stores a mock customer with the name split into first and last name', async () => {
   const store = new MockCustomerStore()
   const id = await store.create(
     identity('Ann.Lee@example.com', 'Ann Marie Lee'),
     'idp:ann'
   )
   assert.match(id, /^mock-customer-/)
-  assert.deepEqual(await store.findByExternalId('idp:ann'), {
-    id,
-    hasPassword: false,
-    externalId: 'idp:ann',
-  })
-  assert.equal((await store.findByEmail('ann.lee@EXAMPLE.com'))?.id, id)
   const stored = customerStore.get(id)
   assert.equal(stored.firstName, 'Ann')
   assert.equal(stored.lastName, 'Marie Lee')
@@ -51,12 +47,6 @@ test('setExternalId on an unknown customer fails and links nothing', async () =>
     NotFoundException
   )
   assert.equal(await store.findByExternalId('idp:ghost'), undefined)
-})
-
-test('unknown external ids and e-mails are not found', async () => {
-  const store = new MockCustomerStore()
-  assert.equal(await store.findByExternalId('idp:nobody'), undefined)
-  assert.equal(await store.findByEmail('nobody@example.com'), undefined)
 })
 
 test('no mock customer has a password, so none can be taken over by linking', async () => {

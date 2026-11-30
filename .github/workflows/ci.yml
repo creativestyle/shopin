@@ -56,8 +56,8 @@ jobs:
       - name: Test
         run: npm run test
 
-      # the deployment's /bff/capabilities check (run by the deployment against the started BFF; the category-split
-      # tests also run it against the shop config's BFF)
+      # the deployment's /bff/capabilities check (the deployment runs it against the started BFF after every deploy;
+      # the category-split tests run it against the shop config's BFF)
       - name: Test the deployment checks
         run: node --test scripts/checks/*.test.mjs
 

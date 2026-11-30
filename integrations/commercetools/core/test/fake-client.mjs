@@ -1,7 +1,8 @@
 /**
  * In-memory stand-ins for the commercetools project API client (customers, carts, `me`) and for fetch
  * (OAuth). Each records the calls it serves, so a test can list exactly what the integration asked
- * commercetools for. No network.
+ * commercetools for. No network. The one fake every commercetools part's tests use
+ * (`@integrations/commercetools-core/testing`).
  */
 
 /**
@@ -528,6 +529,15 @@ export class FakeMeClient {
     const data = this.#owned.data
     const orders = (this.#owned.orders ??= new Set())
     return {
+      // commercetools' sign-in with an anonymous token: its cart becomes the customer's
+      login: () => ({
+        post: ({ body }) => ({
+          execute: async () => {
+            log(`POST me/login ${body.email}`)
+            return { body: {} }
+          },
+        }),
+      }),
       get: () => ({
         execute: async () => {
           log('GET me')

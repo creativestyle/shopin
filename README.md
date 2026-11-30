@@ -118,35 +118,25 @@ recording stays local (git-ignored) and the recorder refuses to write credential
 
 ## Adding a new locale
 
-`LOCALE_CONFIG` in [`config/constants/src/i18n.ts`](config/constants/src/i18n.ts) is the single source of truth. Adding an entry there enables it across routing, language switcher, BFF header parsing, currency formatting, and hreflang alternates.
+The shop's locales are its own file, [`config/locales.json`](config/locales.json): each key is an RFC 5646 tag, the
+first is the default. `npm run setup` checks it and copies it into `@config/constants` (`src/locales.json`, do not
+edit the copy), which routing, the language switcher, BFF header parsing, currency formatting and hreflang alternates
+read.
 
-```ts
-// config/constants/src/i18n.ts
-export type SupportedLocale = "en-US" | "de-DE"; // 1. add RFC 5646 tag to the union
-
-export const LOCALE_CONFIG: Record<SupportedLocale, Locale> = {
-  "en-US": {
-    language: "en-US",
-    urlPrefix: "en",
-    nativeName: "English",
-    ctStoreKey: "us-store",
-    currency: "USD",
-  },
-  "de-DE": {
-    language: "de-DE",
-    urlPrefix: "de",
-    nativeName: "Deutsch",
-    ctStoreKey: "eu-store",
-    currency: "EUR",
-  },
-  // 2. add an entry — urlPrefix must be unique across all locales
-};
+```json
+{
+  "en-US": { "urlPrefix": "en", "nativeName": "English", "currency": "USD" },
+  "de-DE": { "urlPrefix": "de", "nativeName": "Deutsch", "currency": "EUR" }
+}
 ```
 
-After updating `LOCALE_CONFIG`, also:
+Add an entry (`urlPrefix` unique across all locales), run `npm run setup`, then:
 
-1. **commercetools** — create or designate a Store in the Merchant Center with the correct languages and countries. Add the store key to `COMMERCETOOLS_STORE_KEYS` in `.env` (e.g. `fr-FR:fr-store`). See [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md).
-2. **Translations** — add `apps/presentation/messages/{locale}.json`.
+1. **commercetools** _(if used)_ — create or designate a Store in the Merchant Center with the locale's language and
+   countries, and name it in the integration's `storeKeys` option (or `COMMERCETOOLS_STORE_KEYS` in `.env`, e.g.
+   `fr-FR:fr-store`). The BFF does not start while a locale has no store. See
+   [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md#configuring-stores-and-shipping-destinations).
+2. **Translations** — add `core/i18n/{locale}.json`.
 3. **Contentful** _(if used)_ — ensure CMS content is translated for the new locale.
 
 ## How integrations work

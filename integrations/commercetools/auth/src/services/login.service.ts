@@ -1,9 +1,7 @@
-import { PortOptions } from '@core/integration-kit'
 import {
   Injectable,
   UnauthorizedException,
   ForbiddenException,
-  Inject,
 } from '@nestjs/common'
 import type {
   LoginRequest,
@@ -15,7 +13,6 @@ import { CommercetoolsErrorMatcher } from '../utils/commercetools-error-matcher'
 import { OAuthTokenService } from '@integrations/commercetools-core'
 import { ServerClientService } from '@integrations/commercetools-core'
 import { UserClientService } from '@integrations/commercetools-core'
-import type { CommercetoolsOptions } from '@integrations/commercetools-core'
 import { quoted } from '@integrations/commercetools-core'
 
 @Injectable()
@@ -23,7 +20,6 @@ export class CommercetoolsLoginService {
   constructor(
     private readonly oauthTokenService: OAuthTokenService,
     private readonly errorMatcher: CommercetoolsErrorMatcher,
-    @Inject(PortOptions) private readonly options: CommercetoolsOptions,
     private readonly serverClientService: ServerClientService,
     private readonly userClientService: UserClientService
   ) {}

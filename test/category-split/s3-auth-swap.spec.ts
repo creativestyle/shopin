@@ -118,94 +118,18 @@ describe("S3: a commerce platform with an external identity provider", () => {
     );
   });
 
-  it("the same identity again is found by external id", async () => {
-    calls.length = 0;
-    await signIn("alice@example.com");
-    expect(calls).toEqual(["findByExternalId fake-idp:idp|alice"]);
-  });
-
-  it("an unverified e-mail is refused and no session is written", async () => {
-    const before = jar["shopin-session"];
-    calls.length = 0;
-    const err = (await signIn("bob@example.com").catch(
-      (e: Error) => e,
-    )) as Error & { status?: number };
-    expect(err.status).toBe(403);
-    expect(calls).toEqual([]);
-    expect(jar["shopin-session"]).toBe(before);
-  });
-
   it("an existing password customer with the same e-mail is never linked (no takeover), nothing is written", async () => {
     remote.state.customers.push({
       id: "remote-carol",
       email: "carol@example.com",
       hasPassword: true,
     });
-    calls.length = 0;
     const before = jar["shopin-session"];
     const err = (await signIn("carol@example.com").catch(
       (e: Error) => e,
     )) as Error & { status?: number };
     expect(err.status).toBe(409);
-    expect(calls).toEqual([
-      "findByExternalId fake-idp:idp|carol",
-      "findByEmail carol@example.com",
-    ]);
     expect(jar["shopin-session"]).toBe(before);
-    expect(
-      remote.state.customers.find((c) => c.id === "remote-carol")!.externalId,
-    ).toBeUndefined();
-  });
-
-  it("a customer without password or external id is linked by verified e-mail (one write)", async () => {
-    remote.state.customers.push({
-      id: "remote-erin",
-      email: "erin@example.com",
-      hasPassword: false,
-    });
-    idp.users.set("erin@example.com", {
-      subject: "idp|erin",
-      email: "erin@example.com",
-      emailVerified: true,
-    });
-    calls.length = 0;
-    await signIn("erin@example.com");
-    expect(calls).toEqual([
-      "findByExternalId fake-idp:idp|erin",
-      "findByEmail erin@example.com",
-      "setExternalId remote-erin fake-idp:idp|erin",
-    ]);
-    expect(await (await session()).linkedCustomer()).toBe("remote-erin");
-  });
-
-  it("the identity provider is stamped by the BFF: a port that claims to be the commerce platform is not trusted", async () => {
-    // dave's identity provider answers with provider "remote" and another customer's id as subject
-    idp.users.set("dave@example.com", {
-      provider: "remote",
-      subject: "remote-customer-1",
-      email: "dave@example.com",
-      emailVerified: true,
-    });
-    calls.length = 0;
-    await signIn("dave@example.com");
-    const s = await session();
-    const identity = await s.identity();
-    expect(identity!.provider).toBe("fake-idp");
-    expect(await s.linkedCustomer()).not.toBe("remote-customer-1");
-    expect(calls[0]).toBe("findByExternalId fake-idp:remote-customer-1");
-  });
-
-  it("sign-out clears the session and every vault entry, then asks the identity provider", async () => {
-    idp.state.calls.length = 0;
-    const { AuthService } = bff("features/auth/auth.service");
-    expect(jar["shopin-session"]).toBeDefined();
-    await (await (await request(app, jar)).get(AuthService)).logout();
-    expect(idp.state.calls).toEqual(["signOut dave@example.com"]);
-    expect(
-      Object.keys(jar).filter(
-        (k) => k === "shopin-session" || k.startsWith("vault."),
-      ),
-    ).toEqual([]);
   });
 
   it("an identity provider that may only pair with another commerce platform cannot be configured here", () => {

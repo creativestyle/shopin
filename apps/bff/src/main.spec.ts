@@ -24,7 +24,6 @@ it('a configuration problem stops the boot with a plain message, not a stack', (
   expect(run.status).toBe(1)
   expect(run.stderr).toMatch(/^BFF: cannot start:\n/)
   expect(run.stderr).toMatch(/missing core secrets: JWT_ENCRYPTION_KEY/)
-  expect(run.stderr).toMatch(/FRONTEND_URL is not set/)
   expect(run.stderr).toMatch(/BFF_SESSION_REVOCATIONS_FILE is not set/)
   expect(run.stderr).toMatch(/\.env\.example/)
   expect(run.stderr).not.toMatch(/^\s+at /m)

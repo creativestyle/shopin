@@ -8,7 +8,6 @@ import {
   type ShopinConfig,
 } from './catalog'
 import { CartResponseSchema } from '@core/contracts/cart/cart'
-import { closest } from './closest'
 import { configErrors } from './rules'
 
 /** The shop config as `defineConfig` receives it (its type, `ShopConfig`, is the author entry's). */
@@ -196,10 +195,10 @@ export function validateConfig(config: ConfigInput): {
           !SETTINGS.includes(k) &&
           !shopKind(config, k)
       )
-      .map((k) => {
-        const near = closest(k, [...CATEGORIES, ...SETTINGS])
-        return `unknown key "${k}"${near ? ` (did you mean "${near}"?)` : ''} (categories: ${CATEGORIES.join(', ')}, or a kind of port the integration under it provides)`
-      }),
+      .map(
+        (k) =>
+          `unknown key "${k}" (categories: ${CATEGORIES.join(', ')}, or a kind of port the integration under it provides)`
+      ),
     ...Object.entries(config.contracts ?? {})
       .filter(
         ([k, v]) =>

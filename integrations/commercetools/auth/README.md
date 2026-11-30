@@ -10,7 +10,7 @@ This module implements the auth service interfaces consumed by the BFF. It uses 
 
 This module depends on:
 
-- `@integrations/commercetools-core` - The shared server-side client and the token client (`src/client/` wraps it)
+- `@integrations/commercetools-core` - The shared server-side client, the token endpoint and the scope check
 - `@commercetools/platform-sdk` - Request types
 - `@core/contracts` - For request/response schemas and types
 

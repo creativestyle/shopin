@@ -10,8 +10,8 @@ import core from '../dist/core.js'
 /** The BFF's public URL in these tests (the BFF passes its own; there is no default). */
 const BFF = 'https://bff.test/bff'
 /** loadPorts with the tests' positional arguments: the variable reader, locales, the names the env sets, the BFF URL. */
-const load = (config, get, locales = [], present = [], bffUrl = BFF) =>
-  core.loadPorts(config, { get, bffUrl, locales, present })
+const load = (config, get, locales = [], bffUrl = BFF) =>
+  core.loadPorts(config, { get, bffUrl, locales })
 
 const { defineConfig, Reads } = kit
 const {
@@ -810,26 +810,11 @@ test('requiredEnv: declared-optional variables and those of an integration that 
   })
 })
 
-test('a misspelled config key comes with the key it is close to', () => {
+test('an unknown config key is refused, naming the categories', () => {
   const shop = integ('shop', ['commerce', 'search'])
-  assert.throws(
-    () => defineConfig({ commerce: shop, serch: shop }),
-    /unknown key "serch" \(did you mean "search"\?\)/
-  )
   assert.throws(
     () => defineConfig({ commerce: shop, zzzz: shop }),
     (e) => /unknown key "zzzz" \(categories/.test(e.message)
-  )
-})
-
-test("the BFF's missing-variable message names a misspelling the environment sets", () => {
-  const cms = integ('cms-x', ['cms'], {
-    env: { cms: { space: { env: 'CMS_X_SPACE' } } },
-  })
-  const config = resolveConfig({ commerce: integ('c', ['commerce']), cms })
-  assert.throws(
-    () => load(config, () => undefined, [], ['CMS_X_SAPCE', 'LOG_LEVEL']),
-    /CMS_X_SPACE: did you mean it\? \.env sets CMS_X_SAPCE/
   )
 })
 
@@ -849,7 +834,7 @@ test("{BFF_URL} in a default or a value stands for the BFF's public URL; a value
     auth: idp,
   })
   const optionsOf = (get) =>
-    load(config, get, [], [], 'https://shop.example/bff').ports.find(
+    load(config, get, [], 'https://shop.example/bff').ports.find(
       (p) => p.category === 'auth'
     ).options
   assert.equal(

@@ -1,6 +1,5 @@
 import type { Category, EnvSchema, PortDefinition, ProviderId } from '../index'
 import { textOf, type ShopinConfig } from './catalog'
-import { closest } from './closest'
 import { chosenPorts, neededOf } from './env'
 
 export interface LoadedPort {
@@ -24,13 +23,11 @@ export interface LoadPortsOptions {
   bffUrl: string
   /** The shop's locales (config/locales.json). */
   locales?: readonly string[]
-  /** The variable names the environment sets: a missing one that is a misspelling of one of them says so. */
-  present?: readonly string[]
 }
 
 export function loadPorts(
   config: ShopinConfig,
-  { get, bffUrl, locales = [], present = [] }: LoadPortsOptions
+  { get, bffUrl, locales = [] }: LoadPortsOptions
 ): {
   ports: LoadedPort[]
   /** Delegates left out for missing variables. */
@@ -96,19 +93,6 @@ export function loadPorts(
             `  - ${id}: ${[...names].join(', ')}${[...names]
               .filter((n) => why.has(n))
               .map((n) => `\n      ${n}: ${why.get(n)}`)
-              .join('')}${[...names]
-              .flatMap((n) => {
-                const near = present.filter(
-                  (p) =>
-                    p !== n &&
-                    (p.startsWith(`${n}_`) ||
-                      n.startsWith(`${p}_`) ||
-                      closest(p, [n]) === n)
-                )
-                return near.map(
-                  (p) => `\n      ${n}: did you mean it? .env sets ${p}`
-                )
-              })
               .join('')}`
         )
         .join('\n')}`

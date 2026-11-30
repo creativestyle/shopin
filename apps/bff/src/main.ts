@@ -1,5 +1,4 @@
 import { NestFactory } from '@nestjs/core'
-import type { NestExpressApplication } from '@nestjs/platform-express'
 import { Logger } from 'nestjs-pino'
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger'
 import { HttpErrorFilter } from './common/filters/http-exception.filter'
@@ -9,7 +8,6 @@ import {
   DEFAULT_CORS_HEADERS,
 } from '@config/constants'
 import cookieParser from 'cookie-parser'
-import { trustProxy } from './common/throttler/trust-proxy'
 import { plainBootError } from './common/env/env-file'
 
 /** True until Nest has built every module and port: an error then is a boot problem (main's catch). */
@@ -24,17 +22,12 @@ async function bootstrap() {
   /* eslint-enable @typescript-eslint/no-require-imports */
   // a failing boot throws to the catch below; Nest's own log of it stays in the buffer (no stack for a config
   // problem), the buffer reaches the logger once the BFF runs
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+  const app = await NestFactory.create(AppModule, {
     abortOnError: false,
     bufferLogs: true,
     autoFlushLogs: false,
   })
   building = false
-  // behind a proxy: the client's address for the rate limiter (BFF_TRUST_PROXY, off by default)
-  const trust = trustProxy()
-  if (trust !== undefined) {
-    app.set('trust proxy', trust)
-  }
 
   app.useLogger(app.get(Logger))
   app.flushLogs()

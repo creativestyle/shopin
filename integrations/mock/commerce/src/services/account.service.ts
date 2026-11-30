@@ -48,9 +48,9 @@ interface MockCustomer {
 
 export const customerStore = new Map<string, MockCustomer>()
 /** Orders per customer id (`guest` for guest orders). */
-export const orderStore = new Map<string, OrderResponse[]>()
+const orderStore = new Map<string, OrderResponse[]>()
 /** Cart id → the order made from it: ordering the same cart again is a conflict, as on a real platform. */
-export const orderedCarts = new Map<string, string>()
+const orderedCarts = new Map<string, string>()
 
 /** Customer lookups and writes for the BFF's linking policy; this part decides nothing. */
 @Injectable()
@@ -182,7 +182,7 @@ interface AddressBook {
   defaultShippingAddressId?: string
   defaultBillingAddressId?: string
 }
-export const addressBooks = new Map<string, AddressBook>()
+const addressBooks = new Map<string, AddressBook>()
 
 @Injectable()
 export class MockCustomerAddressService extends ForCustomer {

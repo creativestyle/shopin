@@ -225,6 +225,37 @@ describe('HttpErrorFilter', () => {
     }
   )
 
+  it('an unavailable category: 503 naming only the category, never the exception text', () => {
+    const { host, getStatus, getJson } = createHttpHostMock()
+    new HttpErrorFilter().catch(
+      new ServiceUnavailableException({
+        message: 'commerce: 401 from api.example.com',
+        categories: ['commerce', 'search'],
+      }),
+      host
+    )
+    expect(getStatus()).toBe(503)
+    expect(getJson()).toEqual({
+      statusCode: 503,
+      message: 'commerce, search unavailable',
+    })
+  })
+
+  it('a 503 naming something that is not a category keeps the generic body', () => {
+    const { host, getJson } = createHttpHostMock()
+    new HttpErrorFilter().catch(
+      new ServiceUnavailableException({
+        message: 'x',
+        categories: ['api.example.com'],
+      }),
+      host
+    )
+    expect(getJson()).toEqual({
+      statusCode: 503,
+      message: 'Service unavailable',
+    })
+  })
+
   it('other statuses without a body of their own stay 500', () => {
     const { host, getStatus, getJson } = createHttpHostMock()
     new HttpErrorFilter().catch(new HttpException('teapot', 418), host)

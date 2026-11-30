@@ -9,9 +9,9 @@ price range). The index is filled from a commerce platform by a separate tool; t
 npm run use search algolia
 ```
 
-writes the import and `search: algolia()` into `config/shop/shopin.config.ts`, then runs setup, which asks for the
-one required option: the commerce integration whose catalog feeds the index (so search is offered only over that
-platform):
+writes the import and `search: algolia()` into `config/shop/shopin.config.ts`, then runs setup. `algolia()` takes no
+required option; its descriptor requires commercetools commerce (`requires.search.needs`), whose catalog feeds the
+index:
 
 ```ts
 import { defineConfig } from '@core/integration-kit'
@@ -41,7 +41,7 @@ Algolia dashboard, Settings → API Keys; the index is created there too.
 
 ## Filling the index
 
-`@integrations/algolia-sync` (`search/commercetools-algolia-sync`) pushes the published commercetools
+`@integrations/algolia-sync` (`integrations/algolia/sync`) pushes the published commercetools
 products into the index and configures faceting. Setup installs it when algolia and commercetools are both
 configured. It reads the commercetools variables and, besides the two above, `ALGOLIA_WRITE_API_KEY` (a key with
 write access) from the root `.env`:

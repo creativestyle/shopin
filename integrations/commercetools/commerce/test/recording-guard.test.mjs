@@ -28,7 +28,7 @@ const clean = JSON.stringify({
   },
 })
 
-describe('commercetools contract recording: safe to commit', () => {
+describe('commercetools contract recording: safe to write', () => {
   it('a recording with only recorded stand-ins passes', () => {
     assert.deepEqual(recordingProblems(clean), [])
   })

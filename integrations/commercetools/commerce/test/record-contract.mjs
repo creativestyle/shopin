@@ -1,6 +1,6 @@
 /**
- * Records the commerce contract suite against a real commercetools project, for the replay test
- * (commerce-contract-recorded.test.mjs). Run by hand, never in CI: `npm run record:contract` (reads the repository's
+ * Records the commerce contract suite against a real commercetools project, for the replay
+ * (replay-contract.mjs, `npm run replay:contract`). Run by hand, never in CI: `npm run record:contract` (reads the repository's
  * .env; the package must be built). It creates carts, customers and orders in that project (e-mails
  * `contract-…@example.com`). `CONTRACT_CATEGORY=<slug>` adds the category case.
  *

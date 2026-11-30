@@ -17,7 +17,7 @@ import storeChannels from '../dist/services/store-channels.service.js'
 import productSearch from '../dist/services/product-search.service.js'
 import productCollection from '../dist/services/product-collection.service.js'
 import stores from '../dist/config/stores.js'
-import { FakeMeClient, FakeProjectClient } from './fake-client.mjs'
+import { FakeMeClient, FakeProjectClient } from '@integrations/commercetools-core/testing'
 
 const { commercetools } = shopin
 const { COMMERCETOOLS_CLIENT, UserClientService } = core

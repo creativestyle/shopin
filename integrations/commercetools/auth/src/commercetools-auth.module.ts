@@ -16,7 +16,7 @@ const SERVICES = Object.values(services).filter(
 ) as Provider[]
 
 /** What commercetools' own sign-in needs of the API client besides the shopper scopes. */
-export const SIGN_IN_SCOPES = ['manage_customers'] as const
+const SIGN_IN_SCOPES = ['manage_customers'] as const
 
 /** commercetools sign-in (identity, plus the account flows commercetools runs itself). Shares only the package-internal client. */
 export default port('auth', {

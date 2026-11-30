@@ -33,7 +33,6 @@ import {
   sourceOf,
   rangesFor,
   localesText,
-  conflictedPackages,
   envFor,
   wiredText,
   useDemo,
@@ -44,10 +43,8 @@ import {
   orphanedDependencies,
   configFromSource,
   integrationsFromSource,
-  envNearMisses,
   emptyRequired,
   normaliseLock,
-  renameNearMisses,
   unlinked,
   orphanedTools,
   unresolvedModules,
@@ -311,21 +308,6 @@ exports.config = defineConfig({ commerce: shop, serach: shop })`,
     );
   }));
 
-test("a config package.json with merge conflict markers is refused, naming the file and the fix", () =>
-  temp("conflict", (dir) => {
-    put(
-      dir,
-      "config/shop/package.json",
-      '{\n  "dependencies": {\n<<<<<<< HEAD\n    "a": "*"\n=======\n    "b": "*"\n>>>>>>> v2\n  }\n}\n',
-    );
-    put(dir, "config/storefront/package.json", { dependencies: {} });
-    assert.deepEqual(conflictedPackages(dir), [
-      `config/shop/package.json has merge conflict markers: keep either side's "dependencies" (setup writes them again from the shop's files), remove the markers, then npm run setup`,
-    ]);
-    put(dir, "config/shop/package.json", { dependencies: { a: "*" } });
-    assert.deepEqual(conflictedPackages(dir), []);
-  }));
-
 /**
  * A copy of the repository (node_modules linked, not copied, dist left out) with fixture integrations whose
  * descriptors are not built, and a fake npm and npx that record their calls.
@@ -425,7 +407,6 @@ test("a wrong pairing stops setup in about a second, before any package file, lo
     );
     assert.equal(file(".calls"), "", "no npm install, no build");
     assert.ok(seconds < 5, `${seconds} s to the first error`);
-    console.log(`wrong pairing: ${seconds} s to the first error`);
     // a typo in a key, the same way
     config('fxIndex("fx-shop"), serach: fxShop()');
     assert.match(
@@ -646,13 +627,13 @@ test("npm run use demo remove: refused while the demo is on or still depended on
     assert.match(removeDemo(dir)[0], /there is no demo\/ to remove/);
   }));
 
-test("npm run use demo remove is all or nothing: a setup that fails after it puts demo/ back", () =>
+test("npm run use demo remove: a setup that fails after it puts demo/ back", () =>
   temp("demo-remove-fails", (dir) => {
     const { run } = repository(dir);
     // the copy has no built config (dist is not copied): the setup after the removal stops, as a failing build would
     const r = run("use", "demo", "remove");
     assert.notEqual(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stderr, /setup: npm run use failed/);
+    assert.match(r.stderr, /^setup: /m, "the failure is reported");
     assert.ok(existsSync(join(dir, "demo/shop/package.json")), "demo/ is back");
     assert.ok(!existsSync(join(dir, DEMO_ASIDE)), "nothing left aside");
     assert.doesNotMatch(r.stdout, /deleted demo\//);
@@ -894,7 +875,7 @@ test(
       );
       assert.equal(
         useCommand(["serach", "mock"], dir)[0],
-        'unknown category "serach": no installed integration serves it (they serve: auth, cms, commerce, psp, search); did you mean "search"?',
+        'unknown category "serach": no installed integration serves it (they serve: auth, cms, commerce, psp, search)',
       );
       assert.equal(
         readFileSync(join(dir, "config/shop/shopin.config.ts"), "utf8"),
@@ -920,19 +901,12 @@ test(
         ...new Set(integrationsFromSource(dir).flatMap((i) => i.categories)),
       ].sort();
       assert.equal(served.includes("psp"), false, served.join(", "));
-      for (const [category, close] of [
-        ["psp", ""],
-        ["email", ""],
-        ["serach", served.includes("search") ? 'did you mean "search"?' : ""],
-      ]) {
+      for (const category of ["psp", "email", "serach"]) {
         const [problem] = useCommand([category, "mock"], dir);
-        assert.ok(
-          problem.startsWith(
-            `unknown category "${category}": no installed integration serves it (they serve: ${served.join(", ")})`,
-          ),
+        assert.equal(
           problem,
+          `unknown category "${category}": no installed integration serves it (they serve: ${served.join(", ")})`,
         );
-        assert.ok(problem.endsWith(close), problem);
       }
       assert.equal(
         readFileSync(join(dir, "config/shop/shopin.config.ts"), "utf8"),
@@ -1309,7 +1283,7 @@ test("npm run use <category> off: the line and its import go, commerce stays, an
     );
   }));
 
-test("npm run use: a wrong key lists only the keys of that category, with the closest one", () =>
+test("npm run use: a wrong key lists only the keys of that category", () =>
   temp("use-keys", (dir) => {
     sources(dir, MOCK_SHOP);
     // the keys come from the descriptors: mock data's are always there, a vendor's while its folder is
@@ -1320,7 +1294,7 @@ test("npm run use: a wrong key lists only the keys of that category, with the cl
         .sort()
         .join(", ");
     assert.deepEqual(useCommand(["cms", "mokc"], dir).slice(0, 1), [
-      `no integration "mokc" for cms (cms takes: ${keys("cms")}); did you mean "mock"?`,
+      `no integration "mokc" for cms (cms takes: ${keys("cms")})`,
     ]);
     assert.match(keys("cms"), /\bmock\b/);
     assert.doesNotMatch(
@@ -1336,31 +1310,12 @@ test("npm run use: a wrong key lists only the keys of that category, with the cl
     );
     assert.match(
       useCommand(["serch", "mock"], dir)[0],
-      /^unknown category "serch": .*; did you mean "search"\?$/,
+      /^unknown category "serch": no installed integration serves it \(they serve: [^)]*\)$/,
     );
     assert.deepEqual(useCommand(["auth", "mock-identiy"], dir).slice(0, 1), [
-      `no integration "mock-identiy" for auth (auth takes: ${keys("auth")}); did you mean "mock-identity"?`,
+      `no integration "mock-identiy" for auth (auth takes: ${keys("auth")})`,
     ]);
   }));
-
-test(".env: a misspelled variable is named with the one the integration reads (names only, never a value)", () => {
-  const config = {
-    required: { contentful: ["CONTENTFUL_SPACE", "CONTENTFUL_ACCESS_TOKEN"] },
-    optional: {},
-    defaults: {},
-  };
-  const env =
-    "CONTENTFUL_SPACE_ID=secret-space\nCONTENTFUL_ACCESS_TOKEN=t\nLOG_LEVEL=info\n";
-  assert.deepEqual(envNearMisses(env, config), [
-    ".env sets CONTENTFUL_SPACE_ID, which nothing reads: did you mean CONTENTFUL_SPACE (contentful)?",
-  ]);
-  assert.deepEqual(
-    envNearMisses("CONTENTFUL_SPACE=s\nCONTENTFUL_SPACE_ID=x\n", config),
-    [],
-    "set: nothing to say",
-  );
-  assert.doesNotMatch(envNearMisses(env, config).join(""), /secret-space/);
-});
 
 test(".env: the block of a configured integration follows today's config: required ones uncommented and marked, no stale note", () => {
   const readme = () => "README.md";
@@ -1400,92 +1355,6 @@ test(".env: the block of a configured integration follows today's config: requir
     shop,
   );
 });
-
-test("npm run use is all or nothing: a build that fails after the install puts back every file it wrote", () =>
-  temp("use-atomic", (dir) => {
-    const { run, file } = repository(dir);
-    put(
-      dir,
-      "config/shop/shopin.config.ts",
-      `import { defineConfig } from "@core/integration-kit";
-import { fxShop } from "@integrations/fx-shop/shopin";
-export const config = defineConfig({
-  commerce: fxShop(),
-});
-`,
-    );
-    put(dir, ".env", "LOG_LEVEL=info\n");
-    put(dir, "integrations/fx-cms/cms/package.json", {
-      name: "@integrations/fx-cms",
-      exports: { "./shopin": "./dist/shopin.js" },
-    });
-    put(
-      dir,
-      "integrations/fx-cms/cms/src/shopin.ts",
-      'import { defineIntegration } from "@core/integration-kit";\nexport const fxCms = () => defineIntegration({ id: "fx-cms", ports: { cms: () => require("./bff") }, env: { cms: { token: { env: "FX_CMS_TOKEN" } } } });\n',
-    );
-    // npm installs (recorded); the turbo build fails, as a broken integration would
-    put(
-      dir,
-      ".fake-bin/npx",
-      `#!/bin/sh\necho "npx $*" >> "${join(dir, ".calls")}"\n[ -f "${join(dir, ".fail-turbo")}" ] && case "$*" in *turbo*) exit 3;; esac\nexit 0\n`,
-    );
-    // npm rewrites the lockfile on every install, each time otherwise (as the real one flips flags when the packages
-    // change): here it counts its installs in the lockfile
-    const bump = join(dir, ".fake-bin/bump.cjs");
-    put(
-      dir,
-      ".fake-bin/bump.cjs",
-      `const fs = require('fs'), f = ${JSON.stringify(join(dir, "package-lock.json"))}, l = JSON.parse(fs.readFileSync(f, 'utf8'));
-l.installs = (l.installs || 0) + 1;
-fs.writeFileSync(f, JSON.stringify(l, null, 2) + '\\n');
-`,
-    );
-    put(
-      dir,
-      ".fake-bin/npm",
-      `#!/bin/sh\necho "npm $*" >> "${join(dir, ".calls")}"\ncase "$1" in install) "${process.execPath}" "${bump}"; echo "added 1 package";; esac\nexit 0\n`,
-    );
-    // the shop's files as its own setup writes them (the fake build makes nothing, so that setup stops at the
-    // config check: its files are written by then), then the build starts failing
-    run();
-    put(dir, ".fail-turbo", "");
-    put(dir, ".calls", "");
-    // a root script of a workspace that is gone: the setup inside npm run use drops it, the put-back restores it
-    const root = JSON.parse(file("package.json"));
-    root.scripts["fx-migrate"] = "npm run migrate -w @integrations/fx-gone";
-    put(dir, "package.json", root);
-    const watched = [
-      "config/shop/shopin.config.ts",
-      ".env",
-      "config/shop/package.json",
-      "package-lock.json",
-      "config/storefront/wired.mts",
-      "package.json",
-    ];
-    const before = watched.map(file);
-    const r = run("use", "cms", "fx-cms");
-    assert.notEqual(r.status, 0, "the failure is reported");
-    assert.match(
-      r.stderr,
-      /setup: npm run use failed; put back as they were: .*config\/shop\/shopin\.config\.ts/,
-    );
-    assert.match(r.stderr, /npx turbo run setup .* failed \(exit 3\)/);
-    assert.deepEqual(
-      watched.map(file),
-      before,
-      "every file as it was, the lockfile byte for byte",
-    );
-    // only the failure and the put-back: no summary of a setup that did not happen
-    assert.doesNotMatch(r.stdout, /installed and built|next: npm run dev/);
-    assert.equal(
-      (r.stdout.match(/added 1 package/g) ?? []).length,
-      1,
-      "the put-back install prints nothing",
-    );
-    // it wrote and installed first (so there was something to undo), then installed again for the restored files
-    assert.match(file(".calls"), /npm install[\s\S]*npm install/);
-  }));
 
 /** A repository's manifests (the root's and every workspace's package.json) and lockfile, copied from `from` to `to`. */
 function manifests(from, to) {
@@ -1530,26 +1399,6 @@ test("the lockfile's dev flags do not depend on the install's history: a switch 
       "the committed lockfile is the normal form",
     );
   }));
-
-test(".env: a misspelled name is renamed where it stands (value kept), and no second block lists the right one", () => {
-  const config = {
-    ids: ["contentful"],
-    required: { contentful: ["CONTENTFUL_SPACE", "CONTENTFUL_ACCESS_TOKEN"] },
-  };
-  const env =
-    "LOG_LEVEL=info\nCONTENTFUL_SAPCE=my-space\nCONTENTFUL_ACCESS_TOKEN=t\n";
-  const { text, renamed } = renameNearMisses(env, config);
-  assert.deepEqual(renamed, [
-    ["CONTENTFUL_SAPCE", "CONTENTFUL_SPACE", "contentful"],
-  ]);
-  assert.match(
-    text,
-    /^#  CONTENTFUL_SPACE: renamed from CONTENTFUL_SAPCE by npm run setup\nCONTENTFUL_SPACE=my-space$/m,
-  );
-  const after = envFor(text, config, { readme: () => "README.md" });
-  assert.equal(after.match(/^CONTENTFUL_SPACE=/gm).length, 1, "listed once");
-  assert.doesNotMatch(after, /CONTENTFUL_SAPCE=/);
-});
 
 test(".env: every setup rewrites the notes of a commented-out block too (no note of the config that used it)", () => {
   const readme = () => "README.md";

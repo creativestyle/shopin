@@ -14,7 +14,7 @@ import {
   FakeMeClient,
   FakeProjectClient,
   fakeOAuthFetch,
-} from './fake-client.mjs'
+} from '@integrations/commercetools-core/testing'
 
 const { CommercetoolsGuestSessionService, OAuthTokenService } = core
 const { CommercetoolsIdentityProvider } = identity
@@ -135,7 +135,6 @@ describe('commercetools sign-in (auth port)', () => {
     const login = new CommercetoolsLoginService(
       oauth,
       new CommercetoolsErrorMatcher(),
-      OPTIONS,
       serverClient,
       user
     )

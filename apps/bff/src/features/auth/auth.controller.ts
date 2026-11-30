@@ -228,20 +228,12 @@ export class AuthController {
     action: AuthAction,
     authOperation: () => Promise<T>
   ): Promise<T> {
-    // a sign-in takes the guest's cart and wishlist over; a registration signs no one in, so the guest keeps them
-    const signsIn = action === 'login'
     // Guest cart and wishlist ids before authentication (while the anonymous session is there). The auth routes
     // have no refresh interceptor: an expired guest token is renewed first, so the take-over can still prove the
     // guest cart is this shopper's
-    if (signsIn) {
-      await this.authService.renewGuestSession()
-    }
-    const guestCartId = signsIn
-      ? await this.cartIdService.getGuestCartId()
-      : undefined
-    const guestWishlistId = signsIn
-      ? await this.wishlistIdService.getGuestWishlistId()
-      : undefined
+    await this.authService.renewGuestSession()
+    const guestCartId = await this.cartIdService.getGuestCartId()
+    const guestWishlistId = await this.wishlistIdService.getGuestWishlistId()
 
     // Fetch guest wishlist data before authentication (while we still have anonymous session)
     const guestWishlistItems = guestWishlistId
@@ -250,8 +242,8 @@ export class AuthController {
 
     const result = await authOperation()
 
-    // Setup cart and wishlist after a successful sign-in (handles guest cleanup and customer setup)
-    if (result.success && signsIn) {
+    // Setup cart and wishlist after successful authentication (handles guest cleanup and customer setup)
+    if (result.success) {
       try {
         await Promise.all([
           this.cartService.setupCartAfterLogin(guestCartId),
@@ -262,7 +254,9 @@ export class AuthController {
         ])
         // the guest token served the take-over above; a signed-in shopper does not keep it. Only after it
         // succeeded: a take-over that failed keeps the guest token, so the cart is not lost
-        await this.authService.dropGuestSession()
+        if (action === 'login') {
+          await this.authService.dropGuestSession()
+        }
       } catch (err) {
         this.authLogger.log({
           action,

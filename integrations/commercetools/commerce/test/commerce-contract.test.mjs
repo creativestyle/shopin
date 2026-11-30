@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import { buildPort, commerceContract } from '@core/integration-kit/testing'
 import shopin from '../dist/shopin.js'
 import core from '@integrations/commercetools-core'
-import { FakeMeClient, FakeProjectClient } from './fake-client.mjs'
+import { FakeMeClient, FakeProjectClient } from '@integrations/commercetools-core/testing'
 import storeChannels from '../dist/services/store-channels.service.js'
 
 const { commercetools } = shopin

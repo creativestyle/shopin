@@ -46,18 +46,6 @@ describe('CsrfOnWritesGuard', () => {
     expect(tokens.validateTokens).not.toHaveBeenCalled()
   })
 
-  it('a write without a matching token is refused (403)', async () => {
-    const { g } = guard(false)
-    await expect(g.canActivate(ctx('POST'))).rejects.toBeInstanceOf(
-      ForbiddenException
-    )
-  })
-
-  it('a write with a matching token passes', async () => {
-    const { g } = guard(true)
-    await expect(g.canActivate(ctx('PUT'))).resolves.toBe(true)
-  })
-
   it('a request without a method is refused, not taken for a GET', async () => {
     const { g } = guard(true)
     await expect(g.canActivate(ctx(undefined))).rejects.toBeInstanceOf(

@@ -10,7 +10,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import productSearch from '../dist/services/product-search.service.js'
 import productCollection from '../dist/services/product-collection.service.js'
-import { FakeProjectClient } from './fake-client.mjs'
+import { FakeProjectClient } from '@integrations/commercetools-core/testing'
 
 const { ProductSearchService } = productSearch
 const { ProductCollectionService } = productCollection

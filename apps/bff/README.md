@@ -47,8 +47,9 @@ packages and everything they import) or `npx turbo run build --filter=<package>`
 
 The BFF reads env from the **repo root `.env`**. Variables used by the BFF itself:
 
-- **`FRONTEND_URL`** – the storefront's origin: CORS, sign-in callbacks, links to the storefront. Required in
-  production (the BFF refuses to start without it); `http://localhost:3000` otherwise
+- **`FRONTEND_URL`** – the storefront's origin: CORS, sign-in callbacks, links to the storefront. Set it in
+  production (a link back to the storefront, such as the payment return, fails without it); `http://localhost:3000`
+  otherwise
 - **`LOG_LEVEL`**, **`LOG_PRETTY_PRINT`** – Logging (via `@core/logger-config`)
 - **`BFF_RATE_LIMIT_*`** – Rate limiting (optional)
 - **`BFF_INTERNAL_SECRET`** – Shared secret for the presentation server's per-shopper calls (checkout guard, and the session check on every account, sign-in and sign-up page view); requests carrying it skip rate limiting. Set the same value for **both** the presentation and BFF apps; when unset, those calls are rate-limited by the Next.js server's IP and share one bucket, and once it runs out the account and auth pages fall back to the client-side guard
@@ -57,8 +58,6 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
   storage mount); with NFS, keep attribute caching short (`actimeo`), since an instance sees another's revocation
   when its `stat` of the file changes (it looks at most once a second). The boot stops when the file's folder is
   not writable
-- **`BFF_TRUST_PROXY`** – Behind a proxy: the number of proxies (`1`) or their addresses, so the rate limits count
-  each client's address (`X-Forwarded-For`), not the proxy's. Off when unset
 - **`JWT_ENCRYPTION_KEY`**, **`JWT_SIGNING_KEY`** – Token encryption/signing
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling
 - **`NEXT_DRAFT_MODE_SECRET`** – signs preview (draft mode) tokens, shared with the storefront

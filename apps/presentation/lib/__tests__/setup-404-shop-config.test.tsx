@@ -6,14 +6,22 @@
  * demo's Pages slot serves it. The test resolves the storefront slots as the build does (a storefront package's
  * entry, built by setup, through `@/lib/slots` and `@/lib/shop-pages`) and renders the catch-all route.
  *
- * - The active config (config/storefront; which one is on: the marker `npm run use demo` writes): shop config, no
- *   shop page takes `/setup`, the CMS is asked for it like any other slug and the route ends in notFound; demo
- *   config, the demo's setup page renders.
+ * - The shop config, whichever config is on: no shop page takes `/setup`, the CMS is asked for it like any other
+ *   slug and the route ends in notFound. With the demo on (the marker `npm run use demo` writes), the shop's own
+ *   lines are the ones `npm run use demo off` restores; they are loaded from a copy of those lines.
  * - The demo's own storefront entry (demo/storefront), loaded directly whatever config is on: its Pages slot
  *   mounts `setup`, and the same route renders it.
  * - No app route named `setup` shadows the catch-all.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const REPO = join(__dirname, '..', '..', '..', '..')
@@ -32,11 +40,31 @@ function entryOf(dir: string, subpath: string): string {
   return join(dir, pkg.exports[subpath]!.default)
 }
 
+const shopSource = () =>
+  readFileSync(join(SHOP_STOREFRONT, 'storefront.mts'), 'utf8')
+
 /** True when config/storefront re-exports the demo's storefront (`npm run use demo`). */
-const demoIsOn = () =>
-  readFileSync(join(SHOP_STOREFRONT, 'storefront.mts'), 'utf8').startsWith(
-    DEMO_MARK
+const demoIsOn = () => shopSource().startsWith(DEMO_MARK)
+
+/**
+ * The shop's own storefront module: its built entry, or with the demo on the lines `npm run use demo` kept as
+ * `//| ` comments (scripts/setup.mjs `useDemo`), written to a temporary file.
+ */
+function shopStorefront(): string {
+  if (!demoIsOn()) {
+    return entryOf(SHOP_STOREFRONT, '.')
+  }
+  const kept = shopSource()
+    .split('\n')
+    .filter((line) => line.startsWith('//|'))
+    .map((line) => line.replace(/^\/\/\| ?/, ''))
+  const file = join(
+    mkdtempSync(join(tmpdir(), 'shop-storefront-')),
+    'storefront.ts'
   )
+  writeFileSync(file, kept.join('\n'))
+  return file
+}
 
 // the CMS has no page at this slug: the BFF answers 404
 const mockCms = jest.fn(async (slug: string) => {
@@ -97,17 +125,11 @@ async function renderSetup(route: Route) {
 
 beforeEach(() => mockCms.mockClear())
 
-it(`/setup on the active config: 404 on the shop config, the demo's page with the demo on`, async () => {
-  const r = routeWith(entryOf(SHOP_STOREFRONT, '.'))
-  if (demoIsOn()) {
-    expect(Object.keys(r.Pages)).toContain('setup')
-    expect((await renderSetup(r)).type).toBe(r.Pages.setup)
-    expect(mockCms).not.toHaveBeenCalled()
-  } else {
-    expect(Object.keys(r.Pages)).not.toContain('setup')
-    await expect(renderSetup(r)).rejects.toThrow('NEXT_NOT_FOUND')
-    expect(mockCms).toHaveBeenCalledWith('setup')
-  }
+it('/setup on the shop config answers 404, whichever config is on', async () => {
+  const r = routeWith(shopStorefront())
+  expect(Object.keys(r.Pages)).not.toContain('setup')
+  await expect(renderSetup(r)).rejects.toThrow('NEXT_NOT_FOUND')
+  expect(mockCms).toHaveBeenCalledWith('setup')
 })
 
 describe("the demo's storefront entry, loaded directly", () => {

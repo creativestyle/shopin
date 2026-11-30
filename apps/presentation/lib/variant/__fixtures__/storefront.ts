@@ -103,7 +103,7 @@ type Lists = Partial<Record<Category, readonly Integration<string, any>[]>>
  * The variants a router over `lists` declares: one dimension per category with a choice; per combination, the
  * chosen provider when its requirements hold, else the first that fits (a combination that changes falls back).
  */
-export function variantsOf(lists: Lists) {
+function variantsOf(lists: Lists) {
   const view = Object.entries(lists) as [Category, readonly Integration[]][]
   const resolve = (chosen: Record<string, string>) => {
     const providers: Record<string, string> = {}
@@ -155,7 +155,7 @@ export function variantsOf(lists: Lists) {
 }
 
 /** Where the router lets the visitor choose another variant (the error pages link to it when a provider is down). */
-export const CHOOSER = {
+const CHOOSER = {
   path: '/choose',
   hint: {
     en: 'Choose another provider for it.',

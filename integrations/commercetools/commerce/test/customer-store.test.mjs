@@ -13,7 +13,7 @@ import kit from '@core/integration-kit'
 import core from '@integrations/commercetools-core'
 import shopin from '../dist/shopin.js'
 import customerStoreService from '../dist/services/customer-store.service.js'
-import { FakeProjectClient } from './fake-client.mjs'
+import { FakeProjectClient } from '@integrations/commercetools-core/testing'
 
 const { CustomerContext, PortOptions, RequestContext, TokenVault } = kit
 const { COMMERCETOOLS_CLIENT } = core

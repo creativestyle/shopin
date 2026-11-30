@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import commerce from '../dist/parts/commerce.js'
 import storeChannels from '../dist/services/store-channels.service.js'
 import stores from '../dist/config/stores.js'
-import { FakeProjectClient } from './fake-client.mjs'
+import { FakeProjectClient } from '@integrations/commercetools-core/testing'
 
 const { commercePort } = commerce
 const { STORE_CHANNELS, StoreChannels } = storeChannels

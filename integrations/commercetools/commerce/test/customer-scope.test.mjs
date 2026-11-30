@@ -11,7 +11,7 @@ import { buildPort } from '@core/integration-kit/testing'
 import { TokenVault } from '@core/integration-kit'
 import shopin from '../dist/shopin.js'
 import core from '@integrations/commercetools-core'
-import { FakeMeClient, FakeProjectClient } from './fake-client.mjs'
+import { FakeMeClient, FakeProjectClient } from '@integrations/commercetools-core/testing'
 import storeChannels from '../dist/services/store-channels.service.js'
 
 const { CustomerScope } = customerScope

@@ -34,7 +34,11 @@ export class ServingGuard implements CanActivate {
       (category) => unavailable[category]
     )
     if (down.length) {
-      throw new ServiceUnavailableException(`${down.join(', ')} unavailable`)
+      // the error filter names the categories in the body (HttpErrorFilter)
+      throw new ServiceUnavailableException({
+        message: `${down.join(', ')} unavailable`,
+        categories: down,
+      })
     }
     return true
   }

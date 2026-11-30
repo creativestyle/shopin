@@ -8,7 +8,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { contractCases } from './contract-run.mjs'
-import { fakeOAuthFetch } from './fake-client.mjs'
+import { fakeOAuthFetch } from '@integrations/commercetools-core/testing'
 
 const OPTIONS = {
   projectKey: 'proj',

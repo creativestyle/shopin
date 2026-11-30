@@ -1,7 +1,7 @@
 /**
- * What a committed recording may contain. The recording is public (it lives in the repository), so this is an
- * allow-list, not a scrubber: anything it does not expect is a problem. Used by the recorder before it writes
- * (with the project's own values from .env, which must not appear at all) and by a test on the committed file.
+ * What a recording may contain. The recording stays local (git-ignored, never committed), yet it is written to disk
+ * from a real project, so this is an allow-list, not a scrubber: anything it does not expect is a problem. Used by
+ * the recorder before it writes (with the project's own values from .env, which must not appear at all).
  */
 
 /** Hosts a recording may name: the recorded stand-ins and commercetools' product image CDN. */
@@ -27,7 +27,7 @@ const FORBIDDEN_FIELDS = [
 
 /**
  * The problems in a recording's text: credentials, foreign hosts, real e-mail addresses, and any of `secrets`
- * (the project's own values, e.g. the client id, secret, project key and hosts). Empty when it may be committed.
+ * (the project's own values, e.g. the client id, secret, project key and hosts). Empty when it may be written.
  */
 export function recordingProblems(text, secrets = []) {
   const problems = []

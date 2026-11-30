@@ -7,12 +7,11 @@
   "scripts": {
     "build": "rm -rf dist && tsc",
     "migrate": "npm run build && dotenv -e ../../../.env -- node dist/scripts/run-migrations.js",
-    "lint": "eslint --fix ./scripts ./migrations ./test --max-warnings=0",
+    "lint": "eslint --fix ./scripts ./migrations --max-warnings=0",
     "format": "prettier --write --ignore-unknown .",
     "format:check": "prettier --check --ignore-unknown .",
     "check-types": "tsc --noEmit",
-    "setup": "rm -rf dist && tsc",
-    "test": "node --test \"test/*.test.mjs\""
+    "setup": "rm -rf dist && tsc"
   },
   "devDependencies": {
     "@core/eslint-config": "*",

@@ -31,6 +31,7 @@
     "setup": "tsc --build"
   },
   "dependencies": {
+    "@config/constants": "*",
     "@core/contracts": "*",
     "@core/integration-kit": "*",
     "@integrations/commercetools-core": "*"

@@ -27,7 +27,7 @@ preview pages.
 
 ## Content model and migrations
 
-Content model and migration details live in the **[@integrations/contentful-migration](../contentful-migration/README.md)** package.
+Content model and migration details live in the **[@integrations/contentful-migration](../migration/README.md)** package.
 
 ## License
 

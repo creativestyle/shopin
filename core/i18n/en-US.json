@@ -714,7 +714,6 @@
     "paymentInitiationError": "Failed to initiate payment. Please try again.",
     "orderCreationError": "Failed to create order. Please try again.",
     "orderAlreadyExists": "Your order has already been processed. Please check your email or account order history.",
-    "cartMissing": "Please check your email or account order history to check if order is already placed.",
     "processingOrder": "Processing your order...",
     "retry": "Retry",
     "paymentProcessing": "Processing payment result...",

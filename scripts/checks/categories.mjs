@@ -10,12 +10,12 @@
 import { readdirSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const KIT_CATEGORIES = JSON.parse(
+const KIT_CATEGORIES = JSON.parse(
   readFileSync(new URL('../../core/integration-kit/src/categories.json', import.meta.url), 'utf8'),
 )
 /** The folder of a vendor's shared code (`@integrations/<vendor>-core`): no descriptor, no category. */
-export const SHARED = 'core'
-export const FOLDERS = new Set(KIT_CATEGORIES)
+const SHARED = 'core'
+const FOLDERS = new Set(KIT_CATEGORIES)
 
 const manifestOf = (dir) => {
   const m = join(dir, 'package.json')

@@ -12,7 +12,8 @@
     "./env": {
       "types": "./dist/types/env.d.ts",
       "default": "./dist/env.js"
-    }
+    },
+    "./testing": "./test/fake-client.mjs"
   },
   "scripts": {
     "build": "tsc --build",
@@ -25,7 +26,6 @@
     "setup": "tsc --build"
   },
   "dependencies": {
-    "@core/contracts": "*",
     "@core/integration-kit": "*"
   },
   "devDependencies": {

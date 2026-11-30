@@ -5,12 +5,12 @@ import {
   type PaymentReturnResponse,
 } from '@core/contracts/cart/payment-method'
 import {
-  CartResponseSchema,
   type CartResponse,
   SetBillingAddressRequestSchema,
   SetShippingAddressRequestSchema,
 } from '@core/contracts/cart/cart'
 import type { AddressBase } from '@core/contracts/address/address-base'
+import { Contracts } from '@/lib/contracts'
 import {
   PaymentMethodsResponseSchema,
   SetPaymentMethodRequestSchema,
@@ -51,7 +51,7 @@ export class CheckoutService extends BaseService {
       '/cart/shipping-method',
       validatedRequest
     )
-    return CartResponseSchema.parse(data)
+    return Contracts.cart.parse(data)
   }
 
   /**
@@ -63,7 +63,7 @@ export class CheckoutService extends BaseService {
       '/cart/shipping-address',
       validatedRequest
     )
-    return CartResponseSchema.parse(data)
+    return Contracts.cart.parse(data)
   }
 
   /**
@@ -75,7 +75,7 @@ export class CheckoutService extends BaseService {
       '/cart/billing-address',
       validatedRequest
     )
-    return CartResponseSchema.parse(data)
+    return Contracts.cart.parse(data)
   }
 
   /**
@@ -97,7 +97,7 @@ export class CheckoutService extends BaseService {
       '/payment/method',
       validatedRequest
     )
-    return CartResponseSchema.parse(data)
+    return Contracts.cart.parse(data)
   }
 
   /**

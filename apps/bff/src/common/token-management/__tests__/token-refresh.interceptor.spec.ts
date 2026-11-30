@@ -56,16 +56,18 @@ function setup() {
     vault as never
   )
   const request = { headers: {} }
+  const clearCookie = jest.fn()
   const context = {
     switchToHttp: () => ({
       getRequest: () => request,
-      getResponse: () => ({ clearCookie: jest.fn() }),
+      getResponse: () => ({ clearCookie }),
     }),
   } as unknown as ExecutionContext
 
   return {
     interceptor,
     context,
+    clearCookie,
     refreshToken,
     tokenStorageService,
     cartIdService,
@@ -113,10 +115,11 @@ describe('TokenRefreshInterceptor: a dead refresh token (OAuth invalid_grant)', 
       body: { error: 'invalid_grant' },
     })
 
-  it('ends the session and lets the request go on as a new guest, instead of failing every call', async () => {
+  it('ends the session (its cookie cleared) and lets the request go on as a new guest, instead of failing every call', async () => {
     const {
       interceptor,
       context,
+      clearCookie,
       refreshToken,
       tokenStorageService,
       cartIdService,
@@ -130,6 +133,7 @@ describe('TokenRefreshInterceptor: a dead refresh token (OAuth invalid_grant)', 
     ).resolves.toBe('ok')
     expect(tokenStorageService.clearTokens).toHaveBeenCalled()
     expect(cartIdService.deleteAllCartIds).toHaveBeenCalled()
+    expect(clearCookie).toHaveBeenCalledWith('shopin-session', { path: '/' })
   })
 
   it('after a 401, a refresh refused as invalid_grant answers 401 and clears the tokens (not a 500)', async () => {
@@ -155,33 +159,6 @@ describe('TokenRefreshInterceptor: a dead refresh token (OAuth invalid_grant)', 
       firstValueFrom(await interceptor.intercept(context, next))
     ).rejects.toThrow('ECONNRESET')
     expect(tokenStorageService.clearTokens).not.toHaveBeenCalled()
-  })
-})
-
-describe("a customer's dead refresh token ends the SHOPin session in the same request", () => {
-  it('the session is marked signed out and its cookie cleared; the request goes on as a guest', async () => {
-    const { interceptor, refreshToken, tokenStorageService } = setup()
-    tokenStorageService.getAccessToken.mockResolvedValue(undefined)
-    tokenStorageService.getAuthStatus.mockResolvedValue(true) // a customer's token
-    refreshToken.mockRejectedValue(
-      Object.assign(new Error('invalid_grant'), {
-        statusCode: 400,
-        body: { error: 'invalid_grant' },
-      })
-    )
-    const clearCookie = jest.fn()
-    const request = { headers: {} }
-    const context = {
-      switchToHttp: () => ({
-        getRequest: () => request,
-        getResponse: () => ({ clearCookie }),
-      }),
-    } as unknown as ExecutionContext
-    const next = { handle: jest.fn(() => of('ok')) } as unknown as CallHandler
-    await expect(
-      firstValueFrom(await interceptor.intercept(context, next))
-    ).resolves.toBe('ok')
-    expect(clearCookie).toHaveBeenCalledWith('shopin-session', { path: '/' })
   })
 })
 

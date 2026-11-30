@@ -1,7 +1,7 @@
 /**
- * The cart and wishlist around sign-in and registration (the controller's order of steps): a registration signs no
- * one in, so the guest keeps the cart; a sign-in renews an expired guest token first, takes the cart over, and drops
- * the guest token only after the take-over succeeded.
+ * The cart and wishlist around sign-in and registration (the controller's order of steps): both renew an expired
+ * guest token first and take the cart over; a sign-in drops the guest token only after the take-over succeeded, a
+ * registration keeps it.
  */
 import { AuthController } from './auth.controller'
 
@@ -45,8 +45,8 @@ function setup(opts: { setupFails?: boolean } = {}) {
 const req = { headers: {}, ip: '127.0.0.1' } as never
 
 describe('cart and wishlist around sign-in', () => {
-  it('a registration signs no one in: the guest keeps the cart (nothing taken over, nothing dropped)', async () => {
-    const { controller, calls, cartIdService } = setup()
+  it('a registration takes the guest cart over and keeps the guest token', async () => {
+    const { controller, calls, cartService } = setup()
     await controller.register(req, {
       firstName: 'A',
       lastName: 'B',
@@ -54,8 +54,12 @@ describe('cart and wishlist around sign-in', () => {
       password: 'Secret12345',
       acceptTerms: true,
     } as never)
-    expect(calls).toEqual(['register'])
-    expect(cartIdService.getGuestCartId).not.toHaveBeenCalled()
+    expect(calls).toEqual([
+      'renewGuestSession',
+      'register',
+      'setupCartAfterLogin',
+    ])
+    expect(cartService.setupCartAfterLogin).toHaveBeenCalledWith('guest-cart')
   })
 
   it('a sign-in renews the guest token, signs in, takes the cart over, then drops the guest token', async () => {

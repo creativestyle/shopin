@@ -308,7 +308,7 @@ function isVendorSdk(name, vendors) {
  * The other direction: code outside `integrations/` (apps, core, config, demo, test) imports no integration
  * package, no vendor SDK and no file inside an integration package. The only exceptions are the ones the rule's
  * `allow` option lists: per package name, per file (path relative to that package), the integration packages
- * it may import, e.g. `{ "@apps/bff": { "src/data-source/data-source.module.ts": ["@integrations/mock-commerce"] } }`.
+ * it may import, e.g. `{ "@apps/bff": { "src/data-source/ports.module.ts": ["@integrations/mock-commerce"] } }`.
  * The `config` option lists the shop's config files by their path from the monorepo root (the nearest package.json
  * with `workspaces`), each with the integration entries it may import: `{ "config/shop/shopin.config.ts": ["shopin"] }`
  * lets that file import `@integrations/<any>/shopin` and nothing else of an integration (not its root, not a deeper

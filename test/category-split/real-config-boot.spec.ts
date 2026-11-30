@@ -27,10 +27,6 @@ describe("config/shop boots", () => {
           reason: undefined,
         });
       }
-      // no search integration: the commerce integration's own product search serves it
-      if (!configured.includes("search")) {
-        expect(body.providers.search).toBe(body.providers.commerce);
-      }
       for (const category of CATEGORIES as string[]) {
         if (!configured.includes(category) && category !== "search") {
           expect({ category, reason: body.unavailable[category] }).toEqual({

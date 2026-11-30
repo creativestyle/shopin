@@ -117,7 +117,7 @@ export const commercePort = (
  * API with the server client (CustomerScope): carts and orders, customers, payments, shopping lists of that customer.
  * The API client then needs these scopes; a customer of commercetools' own sign-in needs none of them.
  */
-export const PROJECT_SCOPES = [
+const PROJECT_SCOPES = [
   'manage_orders',
   'manage_customers',
   'manage_payments',

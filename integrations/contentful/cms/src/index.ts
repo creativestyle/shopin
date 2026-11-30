@@ -1,6 +1,5 @@
 export * from './contentful-api.module'
 export * from './constants/query-limits'
-export * from './image-loader'
 export * from './services'
 export * from './interfaces'
 export * from './schemas'

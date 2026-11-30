@@ -55,8 +55,8 @@ const REQUIRED_SECRETS = [
 ]
 
 /**
- * Every problem with the core's own variables, one line each: missing secrets and, in production, the storefront's
- * origin and the revocation file.
+ * Every problem with the core's own variables, one line each: missing secrets and, in production, the revocation
+ * file.
  */
 export function coreEnvProblems(
   env: Record<string, string | undefined> = process.env
@@ -69,11 +69,6 @@ export function coreEnvProblems(
   if (missing.length) {
     problems.push(
       `missing core secrets: ${missing.join(', ')} (each a base64 32-byte key: openssl rand -base64 32; npm run setup creates local ones in a new .env)`
-    )
-  }
-  if (env.NODE_ENV === 'production' && !env.FRONTEND_URL?.trim()) {
-    problems.push(
-      "FRONTEND_URL is not set: in production the storefront's origin (CORS, sign-in callbacks, links back to the storefront) must be given"
     )
   }
   try {
@@ -141,8 +136,8 @@ export function plainBootError(
 }
 
 /**
- * The storefront's origin (`FRONTEND_URL`). Outside production it defaults to the local storefront; production
- * does not start without it (coreEnvProblems).
+ * The storefront's origin (`FRONTEND_URL`). Outside production it defaults to the local storefront; in production a
+ * request that needs it (a link back to the storefront) fails while it is unset.
  */
 export function frontendUrl(
   env: Record<string, string | undefined> = process.env
@@ -166,11 +161,6 @@ export function coreSecret(name: string): string | undefined {
 }
 
 /** A port variable, read once by the BFF to build that port's options. Never a core variable. */
-/** The names of the variables the integrations may read (for a misspelling hint; never a value). */
-export function partEnvNames(): string[] {
-  return Object.keys(held ?? {})
-}
-
 export function partEnv(name: string): string | undefined {
   if (CORE_ENV.test(name) || SYSTEM_ENV.test(name)) {
     return undefined

@@ -37,7 +37,8 @@ It uses the kit's public seams only; the framework names no switch.
   (`delegates`): the BFF loads each of their ports with its own options, vault and customer and hands them to the
   switch's ports (`Delegates`). Each request picks a provider per category with its `X-<Category>-Provider` header
   (`RequestContext.header`), after the requirements (`requires`: e.g. mock sign-in only over mock commerce); a
-  category no listed provider can serve for that request answers `501` with the reason. `servedBy` tells the BFF
+  category no listed provider can serve for that request answers `503` naming only the category (the reason is on
+  `/setup` and `/bff/capabilities`). `servedBy` tells the BFF
   which one serves (it keys the shopper's tokens, customer link and sign-in by it). A delegate without its variables,
   or whose credentials check failed, is passed over.
 - **Storefront.** The switch declares the storefront's variants (`storefront.variants`): one dimension per category
@@ -49,4 +50,5 @@ It uses the kit's public seams only; the framework names no switch.
   through the framework's scenario harness).
 
 Switching commerce or sign-in changes cart, wishlist and session: each commerce provider keeps its own cart and
-session, so the panel says that the switch signs the shopper out and starts an empty cart before it applies it.
+session (cookies per provider), so after a switch the visitor sees that provider's cart and session, and switching
+back returns the earlier ones.

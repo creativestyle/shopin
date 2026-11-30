@@ -713,7 +713,6 @@
     "paymentInitiationError": "Fehler beim Initiieren der Zahlung. Bitte versuchen Sie es erneut.",
     "orderCreationError": "Fehler beim Erstellen der Bestellung. Bitte versuchen Sie es erneut.",
     "orderAlreadyExists": "Ihre Bestellung wurde bereits verarbeitet. Bitte überprüfen Sie Ihre E-Mail oder Ihre Bestellhistorie im Konto.",
-    "cartMissing": "Bitte überprüfen Sie Ihre E-Mail oder Ihre Bestellhistorie im Konto, um zu prüfen, ob die Bestellung bereits aufgegeben wurde.",
     "processingOrder": "Ihre Bestellung wird verarbeitet...",
     "retry": "Erneut versuchen",
     "paymentProcessing": "Zahlungsergebnis wird verarbeitet...",

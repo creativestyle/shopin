@@ -8,10 +8,9 @@
     "sync": "npm run build && dotenv -e ../../../.env -- node dist/scripts/algolia-sync.js",
     "check-types": "tsc --noEmit",
     "setup": "tsc --build",
-    "lint": "eslint --fix ./scripts ./test --max-warnings=0",
-    "format": "prettier --write ./scripts ./test",
-    "format:check": "prettier --check --ignore-unknown ./scripts ./test",
-    "test": "tsc --build && node --test \"test/*.test.mjs\""
+    "lint": "eslint --fix ./scripts --max-warnings=0",
+    "format": "prettier --write ./scripts",
+    "format:check": "prettier --check --ignore-unknown ./scripts"
   },
   "dependencies": {
     "@config/constants": "*"

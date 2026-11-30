@@ -14,4 +14,4 @@ The demo lives under `demo/`: see the root README, "Removing the demo".
 
 ## License
 
-OSL-3.0 — see [root LICENSE](../../../LICENSE).
+OSL-3.0 — see [root LICENSE](../../LICENSE).

@@ -15,7 +15,7 @@ export const segmentOf = (r: Resolved) =>
   `~${DIMS.map((d) => r[d.name]).join(SEP)}`
 
 /** What the config makes of a choice (same resolution as the BFF). */
-export function normalised(r: Resolved): Resolved {
+function normalised(r: Resolved): Resolved {
   const key = DIMS.map((d) => r[d.name] ?? d.defaultValue).join(SEP)
   const found = STOREFRONT.variants.combinations[key]
   const values = (found && 'to' in found ? found.to : key).split(SEP)

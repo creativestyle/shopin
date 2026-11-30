@@ -20,7 +20,6 @@ import {
   hasVariantPrefix,
   isDefaultVariantSegment,
   variantHeaders,
-  variantHeadersFromSegment,
   getVariantSegmentFromPathname,
   DEFAULT_VARIANT_SEGMENT,
   variantCacheTags,
@@ -127,7 +126,6 @@ describe('isVariantSegment', () => {
 
   it('accepts every allowed combination and no other', () => {
     const all = allVariants()
-    console.log('allowed variants:', all)
     expect(all).toContain(DEFAULT)
     expect(all.every(isVariantSegment)).toBe(true)
   })
@@ -234,28 +232,6 @@ describe('isDefaultVariantSegment', () => {
 
   it('returns false when ~ prefix is missing', () => {
     expect(isDefaultVariantSegment(inner(DEFAULT))).toBe(false)
-  })
-})
-
-// ─── variantHeadersFromSegment ───────────────────────────────────────────────
-// Client BFF derives the provider headers from the URL segment instead of the cookies.
-
-describe('variantHeadersFromSegment', () => {
-  it('returns the correct header for the default segment', () => {
-    expect(variantHeadersFromSegment(DEFAULT)).toEqual(
-      headersOf(DEFAULT_RESOLVED)
-    )
-  })
-
-  it('returns the correct header for the alt segment', () => {
-    expect(variantHeadersFromSegment(ALT)).toEqual(headersOf(ALT_RESOLVED))
-  })
-
-  it('falls back to the default when the segment is invalid', () => {
-    // decodeVariant is lenient — invalid segment decodes to defaultValue
-    expect(variantHeadersFromSegment('~bogus')).toEqual(
-      headersOf(DEFAULT_RESOLVED)
-    )
   })
 })
 
