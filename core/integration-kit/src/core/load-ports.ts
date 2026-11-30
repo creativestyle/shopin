@@ -19,15 +19,13 @@ export interface LoadedPort {
 export interface LoadPortsOptions {
   /** Reads one environment variable (the BFF passes its validated env). */
   get: (name: string) => string | undefined
-  /** What `{BFF_URL}` in a value or default stands for: the BFF's public URL, from the BFF's own config. */
-  bffUrl: string
   /** The shop's locales (config/locales.json). */
   locales?: readonly string[]
 }
 
 export function loadPorts(
   config: ShopinConfig,
-  { get, bffUrl, locales = [] }: LoadPortsOptions
+  { get, locales = [] }: LoadPortsOptions
 ): {
   ports: LoadedPort[]
   /** Delegates left out for missing variables. */
@@ -55,10 +53,7 @@ export function loadPorts(
     for (const [key, v] of Object.entries(
       (integration.env?.[category] ?? {}) as EnvSchema
     )) {
-      options[key] = (get(v.env)?.trim() || v.default || undefined)?.replaceAll(
-        '{BFF_URL}',
-        bffUrl.replace(/\/$/, '')
-      )
+      options[key] = get(v.env)?.trim() || v.default || undefined
     }
     for (const n of neededOf(config, integration, category, locales)) {
       if (options[n.key] === undefined) {

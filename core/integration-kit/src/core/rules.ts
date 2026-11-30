@@ -9,14 +9,9 @@ import {
   type ShopinConfig,
 } from './catalog'
 
-/**
- * The categories whose integrations fill a contract: carts and products come from commerce, cards from search
- * and from commerce (category pages, wishlists).
- */
+/** The categories whose integrations fill a contract: carts come from commerce. */
 const FILLED_BY: Record<keyof ContractExtensions, readonly Category[]> = {
   cart: ['commerce'],
-  productCard: ['commerce', 'search'],
-  product: ['commerce'],
 }
 
 /** The BFF core's own variables. A port may not declare them; only the core reads them. */

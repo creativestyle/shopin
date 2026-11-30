@@ -55,10 +55,7 @@
           "psp": "mock",
           "auth": "mock-identity"
         },
-        "unavailable": {},
-        "services": {
-          "wishlist": true
-        }
+        "unavailable": {}
       }
     }
   }

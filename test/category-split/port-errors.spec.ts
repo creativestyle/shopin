@@ -15,7 +15,6 @@ describe("platform errors through the BFF", () => {
         id: "erring-shop",
         label: "erring-shop",
         description: "test fixture",
-        omits: ["wishlist"],
         ports: {
           commerce: () =>
             kit.port("commerce", {

@@ -61,7 +61,6 @@ function descriptor<P extends Category>(
     ...(o.requires
       ? { requires: o.requires as Integration<string, P>["requires"] }
       : {}),
-    ...(o.omits ? { omits: o.omits } : {}),
     ports,
   });
 }
@@ -77,8 +76,6 @@ interface Common {
   requires?: Partial<Record<Category, Requirement>>;
   /** Variables each port factory tries to read from `process.env` (it must find none of a port's). */
   snoop?: string[];
-  /** The descriptor's `omits` (optional commerce services it says it leaves out). */
-  omits?: Integration["omits"];
 }
 
 function record(
@@ -150,14 +147,10 @@ export interface CommerceOptions extends Common {
   customers?: boolean;
   /** Prefix of order numbers, e.g. `L` → `L-00001`. */
   orderPrefix?: string;
-  /** The platform cannot list a customer's carts (`getActiveCart` finds none), like Medusa's store API. */
-  unlistedCarts?: boolean;
   /** The port has `attachGuestCart`. */
   attach?: boolean;
   /** The port has `setCartFields` (kept on the fixture cart as `fields`). */
   cartFields?: boolean;
-  /** The port has no `wishlistService` (independent of the descriptor's `omits`, to test that they must agree). */
-  noWishlist?: boolean;
 }
 
 const PRICE = 1000;
@@ -264,7 +257,6 @@ export function inMemoryCommerce(
           },
           getActiveCart: async () => {
             const customerId = await actor("getActiveCart");
-            if (o.unlistedCarts) return null;
             const c =
               customerId &&
               state.carts.find((x) => x.customerId === customerId);
@@ -273,16 +265,12 @@ export function inMemoryCommerce(
         }),
         cartPaymentService: svc("cartPaymentService", {}),
         storeConfigService: svc("storeConfigService", {}),
-        ...(o.noWishlist
-          ? {}
-          : {
-              wishlistService: svc("wishlistService", {
-                getOrCreateWishlist: async () => {
-                  await actor("getOrCreateWishlist");
-                  return { id: `${o.id}-wishlist`, items: [], itemCount: 0 };
-                },
-              }),
-            }),
+        wishlistService: svc("wishlistService", {
+          getOrCreateWishlist: async () => {
+            await actor("getOrCreateWishlist");
+            return { id: `${o.id}-wishlist`, items: [], itemCount: 0 };
+          },
+        }),
         customerService: svc("customerService", {}),
         customerAddressService: svc("customerAddressService", {}),
         orderService: svc("orderService", {

@@ -1,21 +1,9 @@
-import type {
-  Category,
-  Integration,
-  OptionalService,
-  ProviderId,
-} from '../index'
+import type { Category, Integration, ProviderId } from '../index'
 import type { CartResponse } from '@core/contracts/cart/cart'
-import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
-import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
 import categories from '../categories.json'
 
 /** The categories SHOPin ships, in resolution order (a requirement may only point at an earlier category). */
 export const CATEGORIES: readonly Category[] = categories
-
-/** The optional services and the port member each one stands for. */
-export const OPTIONAL_SERVICES: Readonly<
-  Record<OptionalService, 'wishlistService'>
-> = { wishlist: 'wishlistService' }
 
 /** The categories an integration provides: the keys of its ports. */
 export const provides = (i: Integration): Category[] =>
@@ -33,10 +21,6 @@ interface ExtendedContract<T> {
 export interface ContractExtensions {
   /** Every cart response (cart, checkout, payment method). */
   cart: ExtendedContract<CartResponse>
-  /** Every product card: search results, category pages, wishlist items. */
-  productCard: ExtendedContract<ProductCardResponse>
-  /** The product on the product page. */
-  product: ExtendedContract<ProductDetailsResponse>
 }
 
 const READS = Symbol.for('shopin.reads')

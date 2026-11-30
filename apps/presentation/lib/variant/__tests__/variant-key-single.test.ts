@@ -17,7 +17,6 @@ const SINGLE = {
       '': {
         providers: { commerce: 'only' },
         unavailable: {},
-        services: { wishlist: true },
       },
     },
   },

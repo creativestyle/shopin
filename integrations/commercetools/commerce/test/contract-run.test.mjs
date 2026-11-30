@@ -20,7 +20,32 @@ const OPTIONS = {
 }
 const STORE_KEYS = { 'en-US': 'store-en-US' }
 
-/** The platform: tokens (server and anonymous), the store, no categories, and a 401 for a `me()` call without the anonymous token. */
+/** The product the cart case puts into a cart. */
+const SHIRT = {
+  id: 'ct-product-1',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  name: { 'en-US': 'Shirt' },
+  slug: { 'en-US': 'shirt' },
+  masterVariant: {
+    id: 1,
+    prices: [
+      {
+        id: 'price-1',
+        value: {
+          type: 'centPrecision',
+          centAmount: 4900,
+          currencyCode: 'USD',
+          fractionDigits: 2,
+        },
+      },
+    ],
+  },
+}
+
+/**
+ * The platform: tokens (server and anonymous), the store, the project, no categories, the product `shirt`, and a 401
+ * for any other call (a `me()` call among them).
+ */
 function platform(requests) {
   return fakeOAuthFetch(requests, (url) => {
     if (url.endsWith('/oauth/proj/anonymous/token')) {
@@ -48,6 +73,24 @@ function platform(requests) {
     // answered, so no 401 makes the server client renew its token
     if (url.includes('/categories')) {
       return { status: 200, body: { results: [], total: 0, count: 0 } }
+    }
+    // the project itself (store config reads its countries, currencies and languages)
+    if (url.endsWith('/proj')) {
+      return {
+        status: 200,
+        body: {
+          key: 'proj',
+          countries: ['US'],
+          currencies: ['USD'],
+          languages: ['en-US'],
+        },
+      }
+    }
+    if (url.includes('/product-projections')) {
+      return {
+        status: 200,
+        body: { results: [SHIRT], total: 1, offset: 0, limit: 1 },
+      }
     }
     return { status: 401, body: { statusCode: 401, message: 'invalid_token' } }
   })
@@ -98,8 +141,9 @@ describe('commercetools contract harness: the port as the BFF holds it', () => {
 
   it('the ports of a case share the server client of the start-up read: one server token, as the BFF keeps it', async () => {
     const requests = []
-    const c = named('navigationService.getNavigation is written')
-    await withFetch(platform(requests), () => c.run())
+    const c = named('navigation and store config parse')
+    // the case may fail on the fake store's settings: only its calls are judged here
+    await withFetch(platform(requests), () => c.run().catch(() => undefined))
     assert.ok(
       requests.some((r) => r.url.includes('/categories')),
       'the case made no server-client call'
@@ -113,8 +157,9 @@ describe('commercetools contract harness: the port as the BFF holds it', () => {
 
   it("a guest's new cart is created with the guest's anonymous token, as after the BFF's ensureSession", async () => {
     const requests = []
-    const c = named('cartService.createCart is written')
-    await withFetch(platform(requests), () => c.run())
+    const c = named('a new cart is empty')
+    // the fake answers no `me()` cart: the case fails after the create call, which is what is judged here
+    await withFetch(platform(requests), () => c.run().catch(() => undefined))
     const anonymous = requests.filter((r) =>
       r.url.endsWith('/oauth/proj/anonymous/token')
     )

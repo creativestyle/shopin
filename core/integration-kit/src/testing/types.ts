@@ -54,14 +54,10 @@ export interface CommerceContractData {
 }
 
 /**
- * The services and methods the BFF calls on a commerce port. `optional`: a port may leave the service out (its
- * descriptor then lists it in `omits`, and the BFF answers 501 for it); its cases are skipped. Optional members
- * that are not services (`attachGuestCart`, `customers`, `guestSession`) have their own cases.
+ * The services and methods the BFF calls on a commerce port. Optional members that are not services
+ * (`attachGuestCart`, `customers`, `guestSession`) have their own cases.
  */
-export const COMMERCE: Record<
-  string,
-  { methods: readonly string[]; optional?: true }
-> = {
+export const COMMERCE: Record<string, { methods: readonly string[] }> = {
   productService: { methods: ['getProduct'] },
   productCollectionService: { methods: ['getProductCollection'] },
   productSearchService: { methods: ['searchProducts'] },
@@ -93,7 +89,6 @@ export const COMMERCE: Record<
       'addToWishlist',
       'removeFromWishlist',
     ],
-    optional: true,
   },
   customerService: {
     methods: [

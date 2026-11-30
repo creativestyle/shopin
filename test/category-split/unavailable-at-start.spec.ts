@@ -28,7 +28,6 @@ const failing = (
     id,
     label: id,
     description: "test fixture",
-    omits: ["wishlist"],
     ports: {
       [category]: () =>
         kit.port(category, {
@@ -90,7 +89,6 @@ describe("credentials at start", () => {
         id: "one-platform",
         label: "one-platform",
         description: "test fixture",
-        omits: ["wishlist"],
         ports: {
           commerce: () =>
             kit.port("commerce", {
@@ -137,7 +135,6 @@ describe("credentials at start", () => {
         id: "one-platform",
         label: "one-platform",
         description: "test fixture",
-        omits: ["wishlist"],
         requires: {
           auth: {
             needs: { commerce: "one-platform" },
@@ -182,7 +179,6 @@ describe("credentials at start", () => {
         id: "one-platform",
         label: "one-platform",
         description: "test fixture",
-        omits: ["wishlist"],
         requires: {
           auth: {
             needs: { commerce: "one-platform" },
@@ -264,7 +260,6 @@ describe("credentials at start", () => {
           id: "one-platform",
           label: "one-platform",
           description: "test fixture",
-          omits: ["wishlist"],
           requires: {
             auth: {
               needs: { commerce: "one-platform" },

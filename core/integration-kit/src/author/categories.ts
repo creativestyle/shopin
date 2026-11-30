@@ -17,6 +17,3 @@ declare const PROVIDER_ID: unique symbol
  * time it is the id string: use it as a key, in a template or as JSON.
  */
 export type ProviderId = { readonly [PROVIDER_ID]: 'provider id' }
-
-/** Commerce services a commerce port may leave out (`Integration.omits`), by name. */
-export type OptionalService = 'wishlist'

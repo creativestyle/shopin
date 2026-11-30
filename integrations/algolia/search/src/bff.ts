@@ -1,20 +1,12 @@
 import { checkEndpoint, port } from '@core/integration-kit'
 import { algoliaClientProviders } from './client/algolia-client.module'
-import {
-  AlgoliaServiceProviderImpl,
-  AlgoliaMapperHooks,
-} from './algolia-service-provider'
-import type { AlgoliaMappers } from './mapper-hooks'
+import { AlgoliaServiceProviderImpl } from './algolia-service-provider'
 import { algoliaErrorMeaning } from './errors'
 
-/** Algolia search port. Options arrive as PortOptions; the shop's card hook runs after the built-in mapper. */
-export const searchPort = (mappers: AlgoliaMappers = {}) =>
+/** Algolia search port. Options arrive as PortOptions. */
+export const searchPort = () =>
   port('search', {
-    providers: [
-      { provide: AlgoliaMapperHooks, useValue: mappers },
-      ...algoliaClientProviders,
-      AlgoliaServiceProviderImpl,
-    ],
+    providers: [...algoliaClientProviders, AlgoliaServiceProviderImpl],
     inject: [AlgoliaServiceProviderImpl],
     useFactory: (p: AlgoliaServiceProviderImpl) => ({
       searchService: p.getServices().searchService,

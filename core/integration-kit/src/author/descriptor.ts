@@ -1,5 +1,5 @@
 import type { ContractExtensions } from '../core/catalog'
-import type { Category, OptionalService } from './categories'
+import type { Category } from './categories'
 import type { PortDefinition } from './port'
 import type { StorefrontSlots } from './storefront'
 
@@ -8,11 +8,7 @@ import type { StorefrontSlots } from './storefront'
 export interface EnvVar {
   env: string
   optional?: boolean
-  /**
-   * The value when the variable is not set; setup writes it into `.env` (`ACME_ENVIRONMENT=master`). One rule
-   * for a value built on the BFF's own address: `{BFF_URL}` stands for the BFF's public URL (from the BFF's own
-   * config), in the default and in a value set in `.env` (`default: '{BFF_URL}/<path>'`).
-   */
+  /** The value when the variable is not set; setup writes it into `.env` (`ACME_ENVIRONMENT=master`). */
   default?: string
   /** The form its value takes, for setup's `.env` note (`<BFF URL>/<path>`). */
   form?: string
@@ -84,11 +80,6 @@ export interface Integration<
   /** Per category: providers of earlier categories this one only works with. */
   requires?: Partial<Record<P, Requirement>>
   /**
-   * Commerce services this integration's commerce port leaves out (`wishlist`: no `wishlistService`). The BFF
-   * refuses to start when the port and this list disagree; the storefront hides what needs them.
-   */
-  omits?: readonly OptionalService[]
-  /**
    * The shop's mapper hooks this integration was given (its factory option `mappers`), by contract. With a
    * contract in `contracts`, every integration that fills that contract must carry its hook.
    */
@@ -132,15 +123,6 @@ export interface Integration<
 }
 
 export interface StorefrontVariants {
-  /**
-   * Where the visitor chooses another variant, offered by the error pages when a provider of the request is down:
-   * the page's path, a hint and the link's text.
-   */
-  chooser?: {
-    path: string
-    hint: Requirement['reason']
-    link: Requirement['reason']
-  }
   dimensions: readonly {
     name: Category
     cookie: string

@@ -90,9 +90,6 @@ export class ProductSearchService {
       image: p.image,
       variantId: p.variantId,
       variantCount: p.variantCount,
-      // the catalog record's attributes, as the collection gives them: stripped by the contract, read by a
-      // shop's productCard hook
-      attributes: p.attributes,
     })
 
     // a quick search (the search box, suggestions): the matches and their total, no facets, filters or price

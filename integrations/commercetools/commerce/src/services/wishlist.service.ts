@@ -1,6 +1,5 @@
 import { RequestContext } from '@core/integration-kit'
-import { Injectable, Optional } from '@nestjs/common'
-import { MapperHooks } from '../mapper-hooks'
+import { Injectable } from '@nestjs/common'
 import type {
   WishlistResponse,
   AddToWishlistRequest,
@@ -17,8 +16,7 @@ export class WishlistService {
   constructor(
     private readonly scope: CustomerScope,
     private readonly languageProvider: RequestContext,
-    private readonly channels: StoreChannels,
-    @Optional() private readonly hooks?: MapperHooks
+    private readonly channels: StoreChannels
   ) {}
 
   private async getCurrentLanguage(): Promise<string> {
@@ -47,7 +45,6 @@ export class WishlistService {
       list,
       currentLanguage,
       client,
-      this.hooks?.productCard,
       this.channels.priceChannel()
     )
 
@@ -81,7 +78,6 @@ export class WishlistService {
         existing.results[0]!,
         currentLanguage,
         client,
-        this.hooks?.productCard,
         this.channels.priceChannel()
       )
     }
@@ -97,7 +93,6 @@ export class WishlistService {
       created,
       currentLanguage,
       client,
-      this.hooks?.productCard,
       this.channels.priceChannel()
     )
   }
@@ -134,7 +129,6 @@ export class WishlistService {
       updated,
       currentLanguage,
       client,
-      this.hooks?.productCard,
       this.channels.priceChannel()
     )
   }
@@ -167,7 +161,6 @@ export class WishlistService {
       updated,
       currentLanguage,
       client,
-      this.hooks?.productCard,
       this.channels.priceChannel()
     )
   }

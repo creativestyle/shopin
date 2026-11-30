@@ -4,7 +4,7 @@
  * fields that contract adds, checked by it, and writes them to the shopper's cart (from the sealed cookie, never
  * from the request) through the commerce port's `setCartFields`.
  *
- * And the CSRF guard and the `@Reads` check reach every shop route, also in a module a listed feature imports.
+ * And the `@Reads` check reaches every shop route, also in a module a listed feature imports.
  */
 import { z } from "zod";
 import { CartResponseSchema } from "@core/contracts/cart/cart";
@@ -19,13 +19,7 @@ import {
   type Jar,
 } from "./harness";
 import { inMemoryCommerce } from "./fixtures";
-import {
-  LoyaltyModule,
-  LoyaltyPointsController,
-  LoyaltyWriteController,
-  UnservedController,
-  UnservedModule,
-} from "./shop-features";
+import { UnservedController, UnservedModule } from "./shop-features";
 
 const fixture = inMemoryCommerce({
   id: "local",
@@ -53,7 +47,7 @@ beforeAll(async () => {
         }),
       },
       cartFields: ["giftMessage"],
-      features: [LoyaltyModule, UnservedModule],
+      features: [UnservedModule],
     }),
   );
   exactEnv({ ...CORE_ENV });
@@ -112,19 +106,6 @@ describe("a field the shopper sets, through SHOPin's cart fields route", () => {
 });
 
 describe("shop routes in a module a listed feature imports", () => {
-  it("get the CSRF guard: in an imported module and in a dynamic module", () => {
-    const { CsrfOnWritesGuard } = bff("features/csrf/csrf.guard");
-    for (const controller of [
-      LoyaltyWriteController,
-      LoyaltyPointsController,
-    ]) {
-      expect(Reflect.getMetadata("__guards__", controller)).toContain(
-        CsrfOnWritesGuard,
-      );
-      expect(app.get(controller, { strict: false })).toBeDefined();
-    }
-  });
-
   it("are checked for @Reads: a module whose imported route reads an unserved kind stays unmounted", () => {
     expect(() => app.get(UnservedController, { strict: false })).toThrow();
   });

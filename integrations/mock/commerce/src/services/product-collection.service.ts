@@ -86,8 +86,6 @@ export class ProductCollectionService {
       image: p.image,
       variantId: p.variantId,
       variantCount: p.variantCount,
-      // the catalog record's attributes: stripped by the contract, read by a shop's mapper hook
-      attributes: p.attributes,
     }))
 
     return {

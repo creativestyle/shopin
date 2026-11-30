@@ -43,9 +43,7 @@ export function commerceContract(
       const p = (await port()) as unknown as Record<string, unknown>
       const left = c.services
         .map((s) => s.split('.')[0]!)
-        .find(
-          (m) => !(COMMERCE[m] && !COMMERCE[m].optional) && p[m] === undefined
-        )
+        .find((m) => !COMMERCE[m] && p[m] === undefined)
       const why = left ? `skipped: the port has no ${left}` : await c.run()
       if (typeof why !== 'string') {
         return

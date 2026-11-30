@@ -102,9 +102,9 @@ function forwarding<C extends Category>(
       () => serving(category) as object
     ) as Port<C>
   }
-  // the services of every commerce port (`…Service`) forward one by one (a service only some offer, the wishlist,
-  // too: the BFF asks this request's services before calling it); every other member (customers, guestSession,
-  // attachGuestCart, …) is a getter on this request's commerce port, so a new optional member needs no line here
+  // the services of every commerce port (`…Service`) forward one by one; every other member (customers,
+  // guestSession, attachGuestCart, …) is a getter on this request's commerce port, so a new optional member needs no
+  // line here
   const isService = (key: string) => key.endsWith('Service')
   const services = Object.fromEntries(
     ports.flatMap((p) => Object.entries(p)).filter(([k]) => isService(k))

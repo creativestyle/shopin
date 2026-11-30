@@ -135,55 +135,6 @@ describe('the demo switch in the BFF', () => {
     })
   })
 
-  it("with the demo switch, each request's commerce provider decides", async () => {
-    await jest.isolateModulesAsync(async () => {
-      const fx: Fixtures = require('@test/category-split/fixtures')
-      const kit: Kit = require('@core/integration-kit')
-      useConfig(() =>
-        kit.defineConfig({
-          commerce: require('@demo/provider-switch').providerSwitch({
-            commerce: [
-              fx.inMemoryCommerce({
-                id: 'plain',
-                noWishlist: true,
-                omits: ['wishlist'],
-              }),
-              fx.inMemoryCommerce({ id: 'full' }),
-            ],
-          }),
-        })
-      )
-      exactEnv({ ...CORE_ENV })
-      const switched = await boot()
-      const { WishlistService } = bff('features/wishlist/wishlist.service')
-      const { CapabilitiesController } = bff(
-        'features/capabilities/capabilities.controller'
-      )
-      const as = async (provider: string) => {
-        const r = await request(
-          switched,
-          {},
-          {
-            'x-commerce-provider': provider,
-          }
-        )
-        return {
-          caps: (await r.get(CapabilitiesController)).getCapabilities(),
-          wishlist: await r.get(WishlistService),
-        }
-      }
-      const plain = await as('plain')
-      expect(plain.caps.services).toEqual({ wishlist: false })
-      await expect(plain.wishlist.getWishlist()).rejects.toMatchObject({
-        status: 501,
-      })
-      const full = await as('full')
-      expect(full.caps.services).toEqual({ wishlist: true })
-      // no wishlist cookie yet: none, without a 501
-      expect(await full.wishlist.getWishlist()).toBeNull()
-      await switched.close()
-    })
-  })
   it('switcher mode: a listed port without its variables is not loaded and is unavailable with the reason; the others serve', async () => {
     await jest.isolateModulesAsync(async () => {
       const fx: Fixtures = require('@test/category-split/fixtures')

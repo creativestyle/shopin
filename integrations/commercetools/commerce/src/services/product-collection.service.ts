@@ -1,6 +1,5 @@
 import { RequestContext } from '@core/integration-kit'
-import { Injectable, Inject, NotFoundException, Optional } from '@nestjs/common'
-import { MapperHooks } from '../mapper-hooks'
+import { Injectable, Inject, NotFoundException } from '@nestjs/common'
 import { COMMERCETOOLS_CLIENT, Client } from '@integrations/commercetools-core'
 import { LanguageTagUtils, resolveCurrencyFromLanguage } from '@core/i18n'
 import type { ProductCollectionResponse } from '@core/contracts/product-collection/product-collection'
@@ -33,8 +32,7 @@ export class ProductCollectionService {
     @Inject(COMMERCETOOLS_CLIENT) private readonly client: Client,
     private readonly languageProvider: RequestContext,
     private readonly filterableAttributesCache: FilterableAttributesCacheService,
-    private readonly channels: StoreChannels,
-    @Optional() private readonly hooks?: MapperHooks
+    private readonly channels: StoreChannels
   ) {}
 
   private async resolveCategory(
@@ -172,7 +170,6 @@ export class ProductCollectionService {
       limit,
       offset,
       filterableAttributes,
-      productCard: this.hooks?.productCard,
     })
 
     const breadcrumb = buildCategoryBreadcrumb(

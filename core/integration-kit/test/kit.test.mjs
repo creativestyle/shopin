@@ -7,21 +7,13 @@ import assert from 'node:assert/strict'
 import kit from '../dist/index.js'
 import core from '../dist/core.js'
 
-/** The BFF's public URL in these tests (the BFF passes its own; there is no default). */
-const BFF = 'https://bff.test/bff'
-/** loadPorts with the tests' positional arguments: the variable reader, locales, the names the env sets, the BFF URL. */
-const load = (config, get, locales = [], bffUrl = BFF) =>
-  core.loadPorts(config, { get, bffUrl, locales })
+/** loadPorts with the tests' positional arguments: the variable reader, locales. */
+const load = (config, get, locales = []) =>
+  core.loadPorts(config, { get, locales })
 
 const { defineConfig, Reads } = kit
-const {
-  configErrors,
-  requiredEnv,
-  resolveConfig,
-  storefrontData,
-  readsOf,
-  validateConfig,
-} = core
+const { configErrors, requiredEnv, resolveConfig, storefrontData, readsOf } =
+  core
 
 const port = (category) => () => ({ category, useFactory: () => ({}) })
 const integ = (id, provides, extra = {}) => ({
@@ -107,34 +99,6 @@ test('rule: a requirement must be configured in its category', () =>
     '"shop" as search needs commerce "shop": shop search reads the shop catalog. Fix: serve commerce with "shop" too, or drop search'
   ))
 
-test('rule: one integration with different options under two categories is refused (its hooks would vanish)', () => {
-  const make = (mappers) =>
-    integ('mock', ['commerce', 'search', 'cms'], { mappers })
-  const card = (_raw, mapped) => mapped
-  assert.throws(
-    () =>
-      defineConfig({
-        commerce: make({ cart: card }),
-        search: make({ productCard: card }),
-      }),
-    /"mock" is given different options under commerce and search: .*const shop = mock\(\{ … \}\)/
-  )
-  assert.throws(
-    () => defineConfig({ commerce: make({ cart: card }), cms: make() }),
-    /under commerce and cms/
-  )
-  // one shared instance, or instances made with the same options, are fine
-  const shared = make({ cart: card, productCard: card })
-  assert.doesNotThrow(() => defineConfig({ commerce: shared, search: shared }))
-  assert.doesNotThrow(() =>
-    defineConfig({ commerce: make(), search: make(), cms: make() })
-  )
-  const hooks = { cart: card }
-  assert.doesNotThrow(() =>
-    defineConfig({ commerce: make(hooks), search: make(hooks) })
-  )
-})
-
 test("a vendor's parts (one package per category, one id) are merged into one provider", () => {
   const card = (_raw, mapped) => mapped
   const commerce = integ('acme', ['commerce'], {
@@ -163,17 +127,6 @@ test("a vendor's parts (one package per category, one id) are merged into one pr
     auth: 'acme',
   })
   assert.deepEqual(errorsOf(config), [])
-  // the same part twice with different options is still refused
-  assert.throws(
-    () =>
-      defineConfig({
-        commerce,
-        search: integ('acme', ['commerce', 'search'], {
-          mappers: { productCard: card },
-        }),
-      }),
-    /"acme" is given different options under commerce and search/
-  )
 })
 
 test("a vendor's parts as one provider keep the descriptor's description next to its name", () => {
@@ -196,26 +149,6 @@ test("a vendor's parts as one provider keep the descriptor's description next to
     auth,
   }).integrations.filter((i) => i.id === 'acme')
   assert.equal(first.description, 'Catalog and carts')
-})
-
-test("rule: different options are refused at any delegate depth (a nested instance would replace the shop's own)", () => {
-  const inner = (label) => integ('inner', ['commerce', 'search'], { label })
-  const nest = (delegate) =>
-    integ('top', ['commerce'], {
-      delegates: [integ('mid', ['commerce'], { delegates: [delegate] })],
-    })
-  assert.throws(
-    () =>
-      defineConfig({ commerce: nest(inner('nested')), search: inner('own') }),
-    /"inner" is given different options under commerce and search/
-  )
-  const one = inner('one')
-  assert.equal(
-    validateConfig({ commerce: nest(one), search: one }).errors.some((e) =>
-      e.includes('different options')
-    ),
-    false
-  )
 })
 
 test('rule: a category takes one integration (one that serves through others names them in delegates)', () =>
@@ -344,66 +277,17 @@ test('cartFields: the writable cart fields are kept for the BFF; a name the cart
 })
 
 test('rule: every integration that fills an extended contract has its mapper hook (a swap cannot drop the field)', () => {
-  const productCard = { parse: (x) => x }
-  const commerce = hooked(integ('ct', ['commerce', 'search']), {
-    productCard: hook,
-  })
-  // search moves from the commerce platform to another search integration without a card hook
-  assert.throws(
-    () =>
-      defineConfig({
-        commerce,
-        search: integ('finder', ['search']),
-        contracts: { productCard },
-      }),
-    /contracts\.productCard adds the shop's fields, but "finder" fills productCard without a mappers\.productCard hook/
-  )
-  assert.doesNotThrow(() =>
-    defineConfig({
-      commerce,
-      search: hooked(integ('finder', ['search']), { productCard: hook }),
-      contracts: { productCard },
-    })
-  )
-  // category pages come from commerce: its card hook is needed too
-  assert.throws(
-    () =>
-      defineConfig({
-        commerce: integ('ct', ['commerce']),
-        search: hooked(integ('finder', ['search']), { productCard: hook }),
-        contracts: { productCard },
-      }),
-    /"ct" fills productCard without a mappers\.productCard hook/
-  )
-  // a cart extension needs a cart hook on commerce, not a card hook
+  const cart = { parse: (x) => x }
+  const commerce = integ('ct', ['commerce', 'search'])
+  // a cart extension needs a cart hook on commerce
   assert.throws(
     () =>
       defineConfig({
         commerce,
         search: commerce,
-        contracts: { cart: productCard },
+        contracts: { cart },
       }),
     /"ct" fills cart without a mappers\.cart hook/
-  )
-})
-
-test("rule: the product page's product comes from commerce: an extension needs its product hook there", () => {
-  const product = { parse: (x) => x }
-  assert.throws(
-    () =>
-      defineConfig({
-        commerce: hooked(integ('ct', ['commerce']), { productCard: hook }),
-        contracts: { product },
-      }),
-    /"ct" fills product without a mappers\.product hook/
-  )
-  // search serves no product page: its card hook is enough for it
-  assert.doesNotThrow(() =>
-    defineConfig({
-      commerce: hooked(integ('ct', ['commerce']), { product: hook }),
-      search: integ('finder', ['search']),
-      contracts: { product },
-    })
   )
 })
 
@@ -442,7 +326,7 @@ test('rule: contracts names only extendable contracts, each a schema', () => {
         commerce: shop,
         contracts: { order: { parse: (x) => x } },
       }),
-    /contracts\.order: not a schema of an extendable contract \(cart, productCard, product\)/
+    /contracts\.order: not a schema of an extendable contract \(cart\)/
   )
   assert.throws(
     () => defineConfig({ commerce: shop, contracts: { cart: {} } }),
@@ -553,15 +437,6 @@ test('loadPorts refuses a port declared for another category', () => {
   )
 })
 
-test("optional services follow the commerce provider: a descriptor's omits reach the storefront's capabilities", () => {
-  const plain = integ('plain', ['commerce'], { omits: ['wishlist'] })
-  const services = (i) =>
-    storefrontData({ integrations: [i], providers: { commerce: i.id } })
-      .variants.combinations[''].services
-  assert.deepEqual(services(plain), { wishlist: false })
-  assert.deepEqual(services(other), { wishlist: true })
-})
-
 test('without an integration that declares variants the storefront has one combination: the configured providers', () => {
   const config = {
     integrations: [shop, other],
@@ -601,8 +476,8 @@ test("delegates: the BFF loads each delegate's port next to the serving one; one
   ])
 })
 
-test('delegates: the variants a serving integration declares reach the storefront, with the fixed categories and services filled in', () => {
-  const plain = integ('plain', ['commerce'], { omits: ['wishlist'] })
+test('delegates: the variants a serving integration declares reach the storefront, with the fixed categories filled in', () => {
+  const plain = integ('plain', ['commerce'])
   const variants = {
     dimensions: [
       {
@@ -630,9 +505,7 @@ test('delegates: the variants a serving integration declares reach the storefron
   assert.deepEqual(data.combinations.plain, {
     providers: { cms: 'other', commerce: 'plain' },
     unavailable: {},
-    services: { wishlist: false },
   })
-  assert.equal(data.combinations.other.services.wishlist, true)
 })
 
 test('the slots a serving integration fills reach the storefront data; the first delegate of a category wins', () => {
@@ -787,39 +660,6 @@ test('an unknown config key is refused, naming the categories', () => {
   )
 })
 
-test("{BFF_URL} in a default or a value stands for the BFF's public URL; a value set wins", () => {
-  const idp = integ('idp-x', ['auth'], {
-    env: {
-      auth: {
-        redirectUri: {
-          env: 'X_REDIRECT_URI',
-          default: '{BFF_URL}/auth/redirect/callback',
-        },
-      },
-    },
-  })
-  const config = resolveConfig({
-    commerce: integ('c', ['commerce']),
-    auth: idp,
-  })
-  const optionsOf = (get) =>
-    load(config, get, [], 'https://shop.example/bff').ports.find(
-      (p) => p.category === 'auth'
-    ).options
-  assert.equal(
-    optionsOf(() => undefined).redirectUri,
-    'https://shop.example/bff/auth/redirect/callback'
-  )
-  assert.equal(
-    optionsOf(() => 'https://other.example/cb').redirectUri,
-    'https://other.example/cb'
-  )
-  assert.equal(
-    optionsOf(() => '{BFF_URL}/cb').redirectUri,
-    'https://shop.example/bff/cb'
-  )
-})
-
 test("checkEndpoint: a vendor's fixed host names no variable when unreachable, it points at the network", async () => {
   await assert.rejects(
     kit.checkEndpoint(
@@ -872,8 +712,8 @@ test('requiredEnv: a variable with a default is listed under defaults, not requi
       commerce: {
         url: {
           env: 'HOOKED_URL',
-          default: '{BFF_URL}/hook',
-          form: '<BFF URL>/hook',
+          default: 'https://hook.example/hook',
+          form: '<URL>/hook',
         },
         key: { env: 'HOOKED_KEY' },
       },
@@ -882,9 +722,9 @@ test('requiredEnv: a variable with a default is listed under defaults, not requi
   const listed = requiredEnv(resolveConfig({ commerce: hooked }))
   assert.deepEqual(listed.required, { hooked: ['HOOKED_KEY'] })
   assert.deepEqual(listed.defaults, {
-    hooked: { HOOKED_URL: '{BFF_URL}/hook' },
+    hooked: { HOOKED_URL: 'https://hook.example/hook' },
   })
-  assert.deepEqual(listed.forms, { hooked: { HOOKED_URL: '<BFF URL>/hook' } })
+  assert.deepEqual(listed.forms, { hooked: { HOOKED_URL: '<URL>/hook' } })
 })
 
 test('storefrontData: image hosts come only from integrations that serve a category', () => {

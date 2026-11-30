@@ -20,6 +20,7 @@ import { WishlistService } from './wishlist.service'
 import {
   AddToWishlistRequestSchema,
   RemoveFromWishlistRequestSchema,
+  WishlistResponseSchema,
 } from '@core/contracts/wishlist/wishlist'
 import type {
   WishlistResponse,
@@ -30,7 +31,6 @@ import { ZodBody } from '../../common/validation'
 import { TokenRefreshInterceptor } from '../../common/token-management/token-refresh.interceptor'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
 import { Reads } from '@core/integration-kit'
-import { Contracts } from '../../data-source/contracts'
 
 @Reads('commerce')
 @Controller('wishlist')
@@ -57,7 +57,7 @@ export class WishlistController {
     if (!wishlist) {
       return null
     }
-    return Contracts.wishlist.parse(wishlist)
+    return WishlistResponseSchema.strip().parse(wishlist)
   }
 
   @Post('items')
@@ -75,7 +75,7 @@ export class WishlistController {
   async addToWishlist(
     @ZodBody(AddToWishlistRequestSchema) request: AddToWishlistRequest
   ): Promise<WishlistResponse> {
-    return Contracts.wishlist.parse(
+    return WishlistResponseSchema.strip().parse(
       await this.wishlistService.addToWishlist(request)
     )
   }
@@ -95,7 +95,7 @@ export class WishlistController {
   async removeFromWishlist(
     @ZodBody(RemoveFromWishlistRequestSchema) request: RemoveFromWishlistRequest
   ): Promise<WishlistResponse> {
-    return Contracts.wishlist.parse(
+    return WishlistResponseSchema.strip().parse(
       await this.wishlistService.removeFromWishlist(request)
     )
   }

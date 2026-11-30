@@ -1,6 +1,5 @@
 import { RequestContext } from '@core/integration-kit'
-import { Injectable, Inject, NotFoundException, Optional } from '@nestjs/common'
-import { MapperHooks } from '../mapper-hooks'
+import { Injectable, Inject, NotFoundException } from '@nestjs/common'
 import { COMMERCETOOLS_CLIENT, Client } from '@integrations/commercetools-core'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
 import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
@@ -14,12 +13,7 @@ import { mapVariantToGallery } from '../mappers/gallery'
 import { mapMetaSeo } from '../mappers/seo'
 import { mapVariantsToShopin, mapVariantsToResponse } from '../mappers/variants'
 import { ProductProjectionPagedQueryApiResponseSchema } from '../schemas/product-projection'
-import type {
-  Category,
-  LocalizedString,
-  ProductProjection,
-  ProductProjectionPagedQueryResponse,
-} from '@commercetools/platform-sdk'
+import type { Category, LocalizedString } from '@commercetools/platform-sdk'
 import { buildCategoryPath, buildProductPath } from '@config/constants'
 import { StoreChannels } from './store-channels.service'
 
@@ -28,25 +22,13 @@ export class ProductService {
   constructor(
     @Inject(COMMERCETOOLS_CLIENT) private readonly client: Client,
     private readonly languageProvider: RequestContext,
-    private readonly channels: StoreChannels,
-    @Optional() private readonly hooks?: MapperHooks
+    private readonly channels: StoreChannels
   ) {}
 
-  /** The product page's product, with the shop's `product` hook applied after the built-in mapper. */
   async getProduct(
     productSlug: string,
     variantId?: string
   ): Promise<ProductResponse> {
-    const { page, projection } = await this.mapProduct(productSlug, variantId)
-    return this.hooks?.product
-      ? { ...page, product: this.hooks.product(projection, page.product) }
-      : page
-  }
-
-  private async mapProduct(
-    productSlug: string,
-    variantId?: string
-  ): Promise<{ page: ProductResponse; projection: ProductProjection }> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const country = resolveCountryFromLanguage(currentLanguage)
@@ -75,8 +57,6 @@ export class ProductService {
       response.body
     )
     const product = pagedResponse.results[0]
-    const projection = (response.body as ProductProjectionPagedQueryResponse)
-      .results[0]!
     if (!product) {
       throw new NotFoundException(`Product not found for slug: ${productSlug}`)
     }
@@ -132,7 +112,7 @@ export class ProductService {
       currentLanguage
     )
 
-    const page: ProductResponse = {
+    return {
       product: {
         id: product.id,
         name,
@@ -173,7 +153,6 @@ export class ProductService {
       ],
       seo: mapMetaSeo(product, currentLanguage),
     }
-    return { page, projection }
   }
 
   private resolveCategoryBreadcrumb(

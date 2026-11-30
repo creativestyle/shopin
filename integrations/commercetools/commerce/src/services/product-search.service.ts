@@ -1,6 +1,5 @@
 import { RequestContext } from '@core/integration-kit'
-import { Injectable, Inject, Optional } from '@nestjs/common'
-import { MapperHooks } from '../mapper-hooks'
+import { Injectable, Inject } from '@nestjs/common'
 import type { _SearchQuery } from '@commercetools/platform-sdk'
 import { COMMERCETOOLS_CLIENT, Client } from '@integrations/commercetools-core'
 import { LanguageTagUtils, resolveCurrencyFromLanguage } from '@core/i18n'
@@ -29,8 +28,7 @@ export class ProductSearchService {
     @Inject(COMMERCETOOLS_CLIENT) private readonly client: Client,
     private readonly languageProvider: RequestContext,
     private readonly filterableAttributesCache: FilterableAttributesCacheService,
-    private readonly channels: StoreChannels,
-    @Optional() private readonly hooks?: MapperHooks
+    private readonly channels: StoreChannels
   ) {}
 
   private buildQueryParts(
@@ -142,7 +140,6 @@ export class ProductSearchService {
       limit,
       offset,
       filterableAttributes,
-      productCard: this.hooks?.productCard,
     })
 
     return {
@@ -188,12 +185,7 @@ export class ProductSearchService {
         )
       : []
 
-    const products = mapProjectionsToCards(
-      ids,
-      projections,
-      language,
-      this.hooks?.productCard
-    )
+    const products = mapProjectionsToCards(ids, projections, language)
 
     return {
       products,

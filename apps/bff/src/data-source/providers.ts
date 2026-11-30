@@ -1,7 +1,6 @@
-import type { Category, OptionalService } from '@core/integration-kit'
+import type { Category } from '@core/integration-kit'
 import {
   categoriesOf,
-  OPTIONAL_SERVICES,
   storefrontData,
   type LoadedPort,
   type Provider,
@@ -17,11 +16,10 @@ type ProviderId = Provider['id']
  */
 export const keyOf = (id: ProviderId): string => id as unknown as string
 
-/** This request's providers: per category the one serving, the ones that cannot (with why), the optional services. */
+/** This request's providers: per category the one serving, the ones that cannot (with why). */
 export interface Serving {
   providers: Partial<Record<Category, ProviderId>>
   unavailable: Partial<Record<Category, string>>
-  services: Record<OptionalService, boolean>
 }
 
 /** The serving port of each category (not the delegates), set once at boot. */
@@ -95,14 +93,7 @@ function resolve(): Resolved {
       unavailable[category] = by.unavailable
     }
   }
-  const commerce = providers.commerce ? byId.get(providers.commerce) : undefined
-  const services = Object.fromEntries(
-    (Object.keys(OPTIONAL_SERVICES) as OptionalService[]).map((s) => [
-      s,
-      Boolean(commerce) && !commerce!.omits?.includes(s),
-    ])
-  ) as Serving['services']
-  return { providers, unavailable, services, ownSignIn: ownSignInOf(providers) }
+  return { providers, unavailable, ownSignIn: ownSignInOf(providers) }
 }
 
 /** This request's providers (once per request; at boot, the defaults). */

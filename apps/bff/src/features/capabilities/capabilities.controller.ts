@@ -10,9 +10,8 @@ import {
 
 /**
  * What this request's providers can do: the provider per category (the shop's own kinds included), the
- * categories none serves for this request (for example sign-in and accounts over mock commerce), per optional
- * commerce service whether the commerce provider offers it (`services.wishlist`), and the delegates that cannot
- * serve at all, with the reason (variables missing, credentials check failed at start).
+ * categories none serves for this request (for example sign-in and accounts over mock commerce), and the delegates
+ * that cannot serve at all, with the reason (variables missing, credentials check failed at start).
  */
 @ApiTags('capabilities')
 @Reads()
@@ -20,8 +19,7 @@ import {
 export class CapabilitiesController {
   @Get()
   @ApiOperation({
-    summary:
-      'Providers per category, unavailable categories and optional services',
+    summary: 'Providers per category and unavailable categories',
   })
   @ApiOkResponse({
     description: 'Providers and unavailable categories with reasons',
@@ -29,11 +27,7 @@ export class CapabilitiesController {
   getCapabilities(): Serving & {
     unavailableProviders: Record<string, Record<string, string>>
   } {
-    const {
-      providers: configured,
-      unavailable: reasons,
-      services,
-    } = currentProviders()
+    const { providers: configured, unavailable: reasons } = currentProviders()
     // no search integration: search is the commerce provider's own product search (the BFF's adapter)
     const own = configured.search !== undefined || reasons.search !== undefined
     const providers =
@@ -53,7 +47,6 @@ export class CapabilitiesController {
     return {
       providers,
       unavailable: { ...notConfigured, ...unavailable },
-      services,
       unavailableProviders: Object.fromEntries(
         Object.entries(unavailableDelegates).filter(
           ([, ids]) => Object.keys(ids ?? {}).length

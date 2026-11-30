@@ -46,7 +46,6 @@ const served = {
     psp: "shop-psp",
   },
   unavailable: { auth: "not configured" },
-  services: { wishlist: true },
   unavailableProviders: {},
 };
 

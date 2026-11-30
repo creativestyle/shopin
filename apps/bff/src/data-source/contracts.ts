@@ -1,16 +1,7 @@
 import { CartResponseSchema } from '@core/contracts/cart/cart'
-import { ProductCardResponseSchema } from '@core/contracts/product-collection/product-card'
-import { ProductCollectionPageResponseSchema } from '@core/contracts/product-collection/product-collection-page'
-import { ProductSearchResponseSchema } from '@core/contracts/product-search/product-search'
-import { ProductDetailsResponseSchema } from '@core/contracts/product/product-details'
-import { ProductPageResponseSchema } from '@core/contracts/product/product-page'
-import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
-import { extended, extendedAt } from '@core/contracts/core/extension'
+import { extended } from '@core/contracts/core/extension'
 import { config as project } from '@shopin/config'
 import { z } from 'zod'
-
-const card = ProductCardResponseSchema.strip()
-const cards = project.contracts?.productCard
 
 /**
  * The contracts the BFF parses its responses with: the core contract, extended with the shop's fields where
@@ -18,30 +9,6 @@ const cards = project.contracts?.productCard
  */
 export const Contracts = {
   cart: extended(CartResponseSchema.strip(), project.contracts?.cart),
-  productSearch: extendedAt(
-    ProductSearchResponseSchema.strip(),
-    ['products'],
-    card,
-    cards
-  ),
-  productCollectionPage: extendedAt(
-    ProductCollectionPageResponseSchema.strip(),
-    ['productList'],
-    card,
-    cards
-  ),
-  wishlist: extendedAt(
-    WishlistResponseSchema.strip(),
-    ['items', 'product'],
-    card,
-    cards
-  ),
-  productPage: extendedAt(
-    ProductPageResponseSchema.strip(),
-    ['product'],
-    ProductDetailsResponseSchema.strip(),
-    project.contracts?.product
-  ),
 }
 
 /**

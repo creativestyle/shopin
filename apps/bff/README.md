@@ -17,8 +17,7 @@ The BFF sits between the Next.js storefront and e-commerce/CMS back ends. It pro
   (`this.services.productService.getProduct(…)`). Each controller declares the categories it reads with
   `@Reads('commerce', …)` (from `@core/integration-kit`); a feature is mounted only when they are served, and a
   controller without `@Reads` stops the boot. The shop's own feature modules (`features` in shopin.config.ts) are
-  mounted the same way, after SHOPin's; every route of theirs that changes state needs the CSRF token (the BFF puts
-  the check on their controllers and on those of every module they import). A field the shopper sets needs no
+  mounted the same way, after SHOPin's. A field the shopper sets needs no
   route of the shop's: `PUT /bff/cart/fields` takes the fields of `contracts.cart` the shop lists in `cartFields`
   (none by default) and hands them to the commerce port's `setCartFields` with the cart of the sealed cookie
   ([a field the shopper sets](../../docs/extending.md#a-field-the-shopper-sets)).
@@ -35,8 +34,8 @@ The BFF sits between the Next.js storefront and e-commerce/CMS back ends. It pro
   commerce port's `attachGuestCart` when it has one, and dropped when the platform refuses it.
 - **Errors**: 501–504 reach the storefront as such with a generic message, anything unknown as 500
   ([errors a port throws](../../core/integration-kit/README.md#errors-a-port-throws)).
-- `GET /bff/capabilities` reports the provider serving each category and kind, the categories no provider can
-  serve, and the optional services the commerce provider offers (`services.wishlist`).
+- `GET /bff/capabilities` reports the provider serving each category and kind and the categories no provider can
+  serve.
 - Mutating routes need the CSRF token: `GET /bff/csrf/token`, then send it as `X-CSRF-Token`.
 - Routes are under `/bff`; Swagger is at `/api`.
 

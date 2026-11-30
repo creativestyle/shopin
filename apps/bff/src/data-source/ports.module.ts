@@ -7,13 +7,11 @@ import {
   ServingPorts,
   TokenVault,
   type Category,
-  type OptionalService,
 } from '@core/integration-kit'
 import {
   CATEGORIES,
   categoriesOf,
   loadPorts,
-  OPTIONAL_SERVICES,
   readsOf,
   type LoadedPort,
 } from '@core/integration-kit/core'
@@ -34,8 +32,6 @@ import {
   setServing,
   unavailableDelegates,
 } from './providers'
-import { GUARDS_METADATA } from '@nestjs/common/constants'
-import { CsrfOnWritesGuard } from '../features/csrf/csrf.guard'
 import { CommerceSearchProvider } from '@core/contracts/product-search/commerce-search'
 import { withPortErrors } from './port-errors'
 
@@ -46,7 +42,7 @@ import { withPortErrors } from './port-errors'
 export { ServingPorts as Ports }
 
 /** Injectable: the services of the serving ports, one object built at boot (what features call). */
-export abstract class Services implements Omit<AllServices, 'wishlistService'> {
+export abstract class Services implements AllServices {
   abstract readonly productService: AllServices['productService']
   abstract readonly productCollectionService: AllServices['productCollectionService']
   abstract readonly productSearchService: AllServices['productSearchService']
@@ -58,8 +54,7 @@ export abstract class Services implements Omit<AllServices, 'wishlistService'> {
   abstract readonly customerService: AllServices['customerService']
   abstract readonly customerAddressService: AllServices['customerAddressService']
   abstract readonly orderService: AllServices['orderService']
-  /** Undefined when no commerce provider offers wishlists; ask `currentProviders().services.wishlist` first. */
-  abstract readonly wishlistService: AllServices['wishlistService'] | undefined
+  abstract readonly wishlistService: AllServices['wishlistService']
   abstract readonly pageService: AllServices['pageService']
   abstract readonly layoutService: AllServices['layoutService']
   abstract readonly searchService: AllServices['searchService']
@@ -78,7 +73,7 @@ const KNOWN = new Set<string>([...CATEGORIES, ...categoriesOf(project)])
 
 /**
  * The controllers of a feature module and of every module it imports, at any depth (a static import or a dynamic
- * module's `module`, `controllers` and `imports`): what the CSRF guard and the `@Reads` check must see.
+ * module's `module`, `controllers` and `imports`): what the `@Reads` check must see.
  */
 function controllersOf(module: unknown, seen = new Set<unknown>()): Type[] {
   const dynamic = module as Partial<DynamicModule> | undefined
@@ -99,26 +94,9 @@ function controllersOf(module: unknown, seen = new Set<unknown>()): Type[] {
   ]
 }
 
-/**
- * The shop's own BFF feature modules (`features` in shopin.config.ts). Every route of theirs that changes state
- * (not GET, HEAD, OPTIONS) needs the CSRF token, as SHOPin's own do, in the listed modules and in every module
- * they import: the shop writes no guard and cannot leave it out.
- */
-export const shopFeatures = (): Type[] => {
-  const modules = (project.features ?? []) as unknown as Type[]
-  for (const controller of modules.flatMap((m) => controllersOf(m))) {
-    const guards = (Reflect.getMetadata(GUARDS_METADATA, controller) ??
-      []) as unknown[]
-    if (!guards.includes(CsrfOnWritesGuard)) {
-      Reflect.defineMetadata(
-        GUARDS_METADATA,
-        [CsrfOnWritesGuard, ...guards],
-        controller
-      )
-    }
-  }
-  return modules
-}
+/** The shop's own BFF feature modules (`features` in shopin.config.ts). */
+export const shopFeatures = (): Type[] =>
+  (project.features ?? []) as unknown as Type[]
 
 /**
  * Feature modules to mount: those whose controllers' categories (`@Reads`), in the module and every module it
@@ -250,32 +228,6 @@ function portModuleOf(
   }
 }
 
-/**
- * Every loaded commerce port leaves out exactly the optional services its descriptor lists in `omits`: the
- * storefront hides what the descriptor names, the BFF answers 501 for it, so the two must agree.
- */
-function assertOmits(all: Record<string, Record<string, unknown>>): void {
-  const errors = Object.entries(all.commerce ?? {}).flatMap(([id, port]) => {
-    const omits =
-      project.integrations.find((i) => keyOf(i.id) === id)?.omits ?? []
-    return (Object.keys(OPTIONAL_SERVICES) as OptionalService[]).flatMap(
-      (service) => {
-        const member = OPTIONAL_SERVICES[service]
-        const missing = (port as Record<string, unknown>)[member] === undefined
-        if (missing === omits.includes(service)) {
-          return []
-        }
-        return missing
-          ? [`"${id}" has no ${member}: list '${service}' in its omits`]
-          : [`"${id}" lists '${service}' in omits but has a ${member}`]
-      }
-    )
-  })
-  if (errors.length) {
-    throw new Error(`shopin.config: ${errors.join('; ')}`)
-  }
-}
-
 const logger = new Logger('Providers')
 
 /**
@@ -384,10 +336,6 @@ export class PortsModule {
     const found = loadPorts(project, {
       get: env,
       locales: I18N_CONFIG.supportedLocales,
-      // `{BFF_URL}` in a variable's value or default: this BFF's public URL
-      bffUrl:
-        process.env.BFF_URL?.trim() ||
-        `http://localhost:${process.env.PORT ?? 4000}/bff`,
     })
     loaded = found.ports
     for (const { category, id, reason } of found.unavailable) {
@@ -406,14 +354,6 @@ export class PortsModule {
       )
       modules[i] = portModuleOf(p, tokens[i]!, delegates)
     })
-    const byId = (instances: unknown[]) => {
-      const all: Record<string, Record<string, unknown>> = {}
-      loaded.forEach(
-        ({ category, id }, i) =>
-          ((all[category] ??= {})[keyOf(id)] = instances[i])
-      )
-      return all
-    }
     const ports = async (...instances: unknown[]): Promise<ServingPorts> => {
       setServing(
         loaded.flatMap((port, i) =>
@@ -421,7 +361,6 @@ export class PortsModule {
         )
       )
       await probe(instances)
-      assertOmits(byId(instances))
       const chosen = Object.fromEntries(
         loaded.flatMap((p, i) => (p.via ? [] : [[p.category, instances[i]]]))
       ) as unknown as ServingPorts

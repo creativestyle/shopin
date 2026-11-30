@@ -1,20 +1,11 @@
 /**
  * The mock commerce port passes the commerce contract suite every commerce integration runs
- * (`@core/integration-kit/testing`), built as the BFF builds it. What the mock does not do answers 501; its cases
- * are reported as to-do with the reason.
+ * (`@core/integration-kit/testing`), built as the BFF builds it.
  */
 import { test } from 'node:test'
 import { PinoLogger } from 'nestjs-pino'
 import { buildPort, commerceContract } from '@core/integration-kit/testing'
 import descriptor from '../dist/shopin.js'
-
-/** Answers 501 on purpose, with the reason (the cases that use them are reported as to-do). */
-const notDone = {
-  'customerService.changeCustomerPassword':
-    'passwords belong to the identity provider',
-  'customerService.changeCustomerEmail':
-    'the sign-in e-mail belongs to the identity provider',
-}
 
 const silent = {
   setContext() {},
@@ -23,19 +14,6 @@ const silent = {
   warn() {},
   error() {},
   trace() {},
-}
-
-/**
- * A to-do case (its method is still a stub) passes quietly, so a passing run prints no failure list; once the method
- * works the case fails, still as to-do: take it off the list.
- */
-const quietly = (run) => async (t) => {
-  try {
-    await run(t)
-  } catch {
-    return
-  }
-  throw new Error('this case passes now: take it off the to-do list')
 }
 
 for (const c of commerceContract(
@@ -56,6 +34,5 @@ for (const c of commerceContract(
     orders: true,
   }
 )) {
-  const todo = c.services.map((s) => notDone[s]).find(Boolean)
-  test(c.name, { todo }, todo ? quietly(c.run) : c.run)
+  test(c.name, c.run)
 }

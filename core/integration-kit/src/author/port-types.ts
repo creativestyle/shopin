@@ -52,19 +52,13 @@ export interface Credentials {
 export interface PortTypes {
   /**
    * Catalog, cart, checkout, account. Optional members:
-   * - `wishlistService`: a platform without wishlists leaves it out and its descriptor says so
-   *   (`omits: ['wishlist']`); the BFF answers 501 and the storefront hides the wishlist.
    * - `customers`: lookups and writes the BFF needs to sign shoppers in through another integration's auth
    *   port (perform exactly the call asked for; the BFF decides when to link).
    * - `guestSession`: for a platform that needs its own anonymous session for guests.
    * - `attachGuestCart`: for a platform that cannot list a customer's carts.
    * - `setCartFields`: for a shop whose cart contract has its own fields that the shopper sets.
    */
-  commerce: Pick<
-    AllServices,
-    Exclude<CommerceServiceKey, 'wishlistService' | 'orderService'>
-  > & {
-    wishlistService?: AllServices['wishlistService']
+  commerce: Pick<AllServices, Exclude<CommerceServiceKey, 'orderService'>> & {
     /**
      * Orders. `getOrder(id)` returns only an order of the shopper this request acts for: of the customer
      * `CustomerContext` names, or, for a guest, one the platform's own guest session placed. Any other order is

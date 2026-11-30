@@ -4,6 +4,7 @@
  */
 import { CustomerResponseSchema } from '@core/contracts/customer/customer'
 import { OrderResponseSchema } from '@core/contracts/order/order'
+import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
 import { Contracts } from './contracts'
 
 const price = { regularPriceInCents: 1000, currency: 'EUR' }
@@ -28,7 +29,10 @@ const payloads = {
       paymentInfo: undefined,
     },
   ],
-  wishlist: [Contracts.wishlist, { id: 'w1', items: [], itemCount: 0 }],
+  wishlist: [
+    WishlistResponseSchema.strip(),
+    { id: 'w1', items: [], itemCount: 0 },
+  ],
   customer: [
     CustomerResponseSchema.strip(),
     { id: 'u1', email: 'shopper@example.com' },

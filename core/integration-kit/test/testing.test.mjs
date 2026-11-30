@@ -1,6 +1,6 @@
 /**
- * The commerce contract suite itself: the shape case names a missing service or method, a 501 stub fails its case,
- * an upstream failure must reach the BFF as 502/503/504, and `recordedFetch` answers only what was recorded.
+ * The commerce contract suite itself: the shape case names a missing service or method, an upstream failure must
+ * reach the BFF as 502/503/504, and `recordedFetch` answers only what was recorded.
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -64,52 +64,11 @@ const shapeCase = (port) =>
     c.name.includes('every service')
   )
 
-test('without data, only the shape case and the stub case of each method run', () => {
+test('without data, only the shape case runs', () => {
   const names = commerceContract(async () => stub(), {}).map((c) => c.name)
-  assert.equal(
-    names[0],
-    'commerce: every service and method the BFF calls is there'
-  )
-  assert.deepEqual(
-    names.slice(1),
-    Object.entries(METHODS).flatMap(([s, ms]) =>
-      ms.map((m) => `commerce: ${s}.${m} is written (a stub answers 501)`)
-    )
-  )
-})
-
-test('a method that answers 501 (a todo stub) fails its case, named by service.method', async () => {
-  const port = stub()
-  port.customerAddressService.addAddress = async () => {
-    throw Object.assign(new Error('todo'), { status: 501 })
-  }
-  const cases = commerceContract(async () => port, {})
-  const stubCase = cases.find((c) => c.name.includes('addAddress'))
-  assert.deepEqual(stubCase.services, ['customerAddressService.addAddress'])
-  await assert.rejects(
-    stubCase.run(),
-    /customerAddressService\.addAddress answers 501/
-  )
-  // a method that fails for another reason (no arguments given) is written
-  port.customerAddressService.addAddress = async () => {
-    throw Object.assign(new Error('bad request'), { status: 400 })
-  }
-  await stubCase.run()
-  // a left-out optional service's stub cases are skipped
-  const noWishlist = stub()
-  delete noWishlist.wishlistService
-  for (const c of commerceContract(async () => noWishlist, {}).filter((c) =>
-    c.name.includes('wishlistService.')
-  )) {
-    const skipped = []
-    await c.run({ skip: (why) => skipped.push(why) })
-    assert.equal(skipped.length, 1, c.name)
-    // a runner that cannot skip (Jest) gets a failure, never a silent pass
-    await assert.rejects(
-      c.run(),
-      /this test runner cannot skip it: leave it out/
-    )
-  }
+  assert.deepEqual(names, [
+    'commerce: every service and method the BFF calls is there',
+  ])
 })
 
 test('the checkout, customer, address and order-list cases run with data', () => {
@@ -170,17 +129,6 @@ test('a platform that fails reaches the BFF as 502/503/504: a port that turns it
     /not tested: the port does not call the global fetch/
   )
   assert.equal(typeof globalThis.fetch, 'function')
-})
-
-test("a case of a member the port leaves out is reported as skipped (node:test's t.skip), not passed", async () => {
-  const noWishlist = stub()
-  delete noWishlist.wishlistService
-  const c = commerceContract(async () => noWishlist, {}).find((c) =>
-    c.name.includes('wishlistService.getWishlist')
-  )
-  const skips = []
-  await c.run({ skip: (why) => skips.push(why) })
-  assert.deepEqual(skips, ['skipped: the port has no wishlistService'])
 })
 
 /** A port whose carts belong to the customer that created them (`owned`: false lets anyone read any cart). */
@@ -418,11 +366,7 @@ test('the shape case passes a complete port and names a missing service or metho
   )
 })
 
-test('optional members: a port may leave out the wishlist; attachGuestCart is only an optional method (no list names it)', async () => {
-  const noWishlist = stub()
-  delete noWishlist.wishlistService
-  await shapeCase(noWishlist).run()
-  // a wishlist that is there must be complete
+test('optional members: attachGuestCart is only an optional method (no list names it); the wishlist must be complete', async () => {
   const halfWishlist = stub()
   delete halfWishlist.wishlistService.addToWishlist
   await assert.rejects(

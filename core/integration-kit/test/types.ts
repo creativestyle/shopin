@@ -188,10 +188,3 @@ const PaymentPage = () => null
 ;({ PaymentNote: PaymentPage }) satisfies StorefrontSlots
 // @ts-expect-error Object literal may only specify known properties ('Messages')
 ;({ Messages: {} }) satisfies StorefrontSlots
-
-// The BFF URL has no default: loadPorts needs it from the caller (the BFF's own config), never a hardcoded host.
-import { loadPorts, resolveConfig } from '../src/core'
-const resolved = resolveConfig({})
-// @ts-expect-error Property 'bffUrl' is missing
-loadPorts(resolved, { get: () => undefined })
-loadPorts(resolved, { get: () => undefined, bffUrl: 'https://bff.example/bff' })

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/swagger'
 import {
   ProductCollectionPageResponse,
+  ProductCollectionPageResponseSchema,
   ProductCollectionSlugSchema,
   PageSchema,
   LimitSchema,
@@ -27,7 +28,6 @@ import {
   type SortOption,
 } from '@config/constants'
 import { Reads } from '@core/integration-kit'
-import { Contracts } from '../../data-source/contracts'
 
 @Reads('commerce')
 @Controller('productCollection')
@@ -98,7 +98,7 @@ export class ProductCollectionController {
     @ZodQuery(PriceMinSchema, 'priceMin') priceMin: number | undefined,
     @ZodQuery(PriceMaxSchema, 'priceMax') priceMax: number | undefined
   ): Promise<ProductCollectionPageResponse> {
-    return Contracts.productCollectionPage.parse(
+    return ProductCollectionPageResponseSchema.strip().parse(
       await this.productCollectionService.getProductCollectionPage(
         productCollectionSlug,
         page,

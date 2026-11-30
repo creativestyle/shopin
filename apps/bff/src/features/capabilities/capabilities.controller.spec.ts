@@ -9,12 +9,7 @@ jest.mock('../../data-source/providers', () => ({
 const serving = (
   providers: Record<string, string>,
   unavailable: Record<string, string> = {}
-) =>
-  (currentProviders as jest.Mock).mockReturnValue({
-    providers,
-    unavailable,
-    services: { wishlist: true },
-  })
+) => (currentProviders as jest.Mock).mockReturnValue({ providers, unavailable })
 
 describe('CapabilitiesController', () => {
   it('without a search integration, search is the commerce provider (its own product search)', () => {

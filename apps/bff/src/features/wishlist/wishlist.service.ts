@@ -1,11 +1,5 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-  NotImplementedException,
-} from '@nestjs/common'
+import { Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { Services, Ports } from '../../data-source/ports.module'
-import { currentProviders } from '../../data-source/providers'
 import type {
   WishlistResponse,
   AddToWishlistRequest,
@@ -30,29 +24,14 @@ export class WishlistService extends BaseAuthenticatedService {
     super(tokenProvider, tokenStorageService, services, ports)
   }
 
-  /** Whether this request's commerce provider offers wishlists (a port may leave them out: `omits`). */
-  isAvailable(): boolean {
-    return (
-      currentProviders().services.wishlist &&
-      this.services.wishlistService !== undefined
-    )
-  }
-
-  /** The commerce wishlist service; 501 when this request's commerce provider has none. */
   private getWishlistService() {
-    if (!this.isAvailable()) {
-      throw new NotImplementedException(
-        `wishlist is not available: commerce provider "${currentProviders().providers.commerce}" offers none`
-      )
-    }
-    return this.services.wishlistService!
+    return this.services.wishlistService
   }
 
   async getWishlist(
     page?: number,
     limit?: number
   ): Promise<WishlistResponse | null> {
-    this.getWishlistService()
     const wishlistId = await this.getWishlistId()
     if (!wishlistId) {
       return null
@@ -152,9 +131,6 @@ export class WishlistService extends BaseAuthenticatedService {
   async getGuestWishlistItemsForMerge(): Promise<
     Array<{ productId: string; variantId?: string }>
   > {
-    if (!this.isAvailable()) {
-      return []
-    }
     try {
       const guestWishlist = await this.getWishlist()
       if (!guestWishlist) {
@@ -186,10 +162,6 @@ export class WishlistService extends BaseAuthenticatedService {
     // Delete guest wishlist cookie
     if (guestWishlistId) {
       await this.wishlistIdService.deleteGuestWishlistId()
-    }
-    // a platform without wishlists: nothing to set up, sign-in goes on
-    if (!this.isAvailable()) {
-      return
     }
 
     // Get or create the logged-in user's wishlist

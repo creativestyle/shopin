@@ -1,23 +1,16 @@
 import type {
   Category,
   ImageSource,
-  OptionalService,
   ProviderId,
   StorefrontSlots,
   StorefrontVariants,
 } from '../index'
-import {
-  OPTIONAL_SERVICES,
-  candidatesOf,
-  categoriesOf,
-  type ShopinConfig,
-} from './catalog'
+import { candidatesOf, categoriesOf, type ShopinConfig } from './catalog'
 
-/** What a storefront variant serves: the provider per category, the categories it cannot, its optional services. */
+/** What a storefront variant serves: the provider per category and the categories it cannot. */
 export interface Capabilities {
   providers: Partial<Record<Category, ProviderId>>
   unavailable: Partial<Record<Category, string>>
-  services: Record<OptionalService, boolean>
 }
 
 /** The storefront's view of the config: plain JSON, inlined by next.config.ts. */
@@ -40,7 +33,6 @@ export interface StorefrontData {
    * combination, `""`.
    */
   variants: {
-    chooser?: StorefrontVariants['chooser']
     dimensions: StorefrontVariants['dimensions']
     combinations: Record<string, { to: string } | Capabilities>
   }
@@ -86,20 +78,10 @@ export function storefrontData(config: ShopinConfig): StorefrontData {
   const capabilities = (
     providers: Partial<Record<Category, string>>,
     unavailable: Partial<Record<Category, string>>
-  ): Capabilities => {
-    const all = { ...fixed, ...providers } as Capabilities['providers']
-    const commerce = all.commerce ? byId.get(all.commerce) : undefined
-    return {
-      providers: all,
-      unavailable,
-      services: Object.fromEntries(
-        (Object.keys(OPTIONAL_SERVICES) as OptionalService[]).map((s) => [
-          s,
-          Boolean(commerce) && !commerce!.omits?.includes(s),
-        ])
-      ) as Capabilities['services'],
-    }
-  }
+  ): Capabilities => ({
+    providers: { ...fixed, ...providers } as Capabilities['providers'],
+    unavailable,
+  })
   return {
     labels: Object.fromEntries(
       config.integrations.map((i) => [i.id, i.label ?? i.id])
@@ -129,7 +111,6 @@ export function storefrontData(config: ShopinConfig): StorefrontData {
         .reverse()
     ),
     variants: {
-      ...(declared.chooser ? { chooser: declared.chooser } : {}),
       dimensions: declared.dimensions,
       combinations: Object.fromEntries(
         Object.entries(declared.combinations).map(([key, c]) => [

@@ -35,10 +35,8 @@ export interface StorefrontSlots {
       }>
     | undefined
   /**
-   * The shop's own pages, by path (`{ 'company-register': CompanyRegisterPage }` serves
-   * `/company-register`). A shop page wins over a CMS page of the same path. Its title and description: Next's
-   * own page exports, set on the component (`CompanyRegisterPage.metadata = { title }`, or
-   * `CompanyRegisterPage.generateMetadata = async (props) => ({ title })` with the page's props).
+   * The shop's own pages, by path (`{ setup: SetupPage }` serves `/setup`). A shop page wins over a CMS page of the
+   * same path.
    */
   Pages?: Readonly<Record<string, ShopPage>> | undefined
   /**
@@ -57,21 +55,13 @@ export interface StorefrontSlots {
     | undefined
 }
 
-/** A shop page: a component, with Next's own `metadata` or `generateMetadata` when it has a title. */
-type ShopPage = SlotComponent<ShopPageProps> & {
-  metadata?: object
-  generateMetadata?(props: ShopPageProps): object | Promise<object>
-}
+/** A shop page: a component. */
+type ShopPage = SlotComponent<ShopPageProps>
 
 /**
  * What a page of the shop (`Pages` slot, a React Server Component) gets. `bff(path)` reads the shop's BFF route
- * in this request's language and providers (`bff('company-register?q=…')`) and returns its JSON; it throws on a
- * 4xx/5xx.
+ * in this request's language and providers (`bff('switch')`) and returns its JSON; it throws on a 4xx/5xx.
  */
 export interface ShopPageProps {
-  /** The path segments after the page's own path. */
-  path: string[]
-  searchParams: Readonly<Record<string, string | string[] | undefined>>
-  locale: string
   bff: (path: string) => Promise<unknown>
 }

@@ -821,13 +821,11 @@ export function envFor(
 ) {
   const form = (id, n) => (forms[id]?.[n] ? `; its form: ${forms[id][n]}` : "");
   const note = (id, n) =>
-    defaults[id]?.[n]?.includes("{BFF_URL}")
-      ? `#  ${n}: {BFF_URL} is the BFF's public URL (BFF_URL, else http://localhost:<PORT>/bff); set another value to override`
-      : required[id]?.includes(n)
-        ? `#  ${n}: required${reasons[id]?.[n] ? `: ${reasons[id][n]}` : ""}${form(id, n)}`
-        : optional[id]?.[n]
-          ? `#  ${n}: ${optional[id][n]}${form(id, n)}`
-          : undefined;
+    required[id]?.includes(n)
+      ? `#  ${n}: required${reasons[id]?.[n] ? `: ${reasons[id][n]}` : ""}${form(id, n)}`
+      : optional[id]?.[n]
+        ? `#  ${n}: ${optional[id][n]}${form(id, n)}`
+        : undefined;
   const lines = envText.split("\n");
   const out = [];
   for (let i = 0; i < lines.length; i++) {

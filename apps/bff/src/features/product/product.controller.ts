@@ -8,12 +8,12 @@ import {
 } from '@nestjs/swagger'
 import {
   ProductPageResponse,
+  ProductPageResponseSchema,
   ProductSlugSchema,
   VariantIdSchema,
 } from '@core/contracts/product/product-page'
 import { ZodParam, ZodQuery } from '../../common/validation'
 import { Reads } from '@core/integration-kit'
-import { Contracts } from '../../data-source/contracts'
 
 @Reads('commerce')
 @Controller('product')
@@ -38,7 +38,7 @@ export class ProductController {
     @ZodParam(ProductSlugSchema, 'productSlug') productSlug: string,
     @ZodQuery(VariantIdSchema, 'variantId') variantId?: string
   ): Promise<ProductPageResponse> {
-    return Contracts.productPage.parse(
+    return ProductPageResponseSchema.strip().parse(
       await this.productService.getProductPage(productSlug, variantId)
     )
   }

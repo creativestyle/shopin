@@ -6,8 +6,8 @@ own code under `apps/`, `core/` and `integrations/` stays untouched, so the shop
 
 ## Your own fields on a contract
 
-A shop adds fields to the cart, a product card or the product page by extending the contract and filling the fields
-in a mapper hook of each integration that produces it:
+A shop adds fields to the cart by extending the contract and filling the fields in a mapper hook of each integration
+that produces it:
 
 ```ts
 // config/shop/shopin.config.ts
@@ -34,9 +34,9 @@ export const config = defineConfig({
 ```
 
 The BFF parses every cart response with the extended schema. `defineConfig` refuses a config where an integration
-that fills the cart has no `mappers.cart` hook, so switching platforms cannot silently drop the field. The extendable
-contracts are `cart`, `productCard` and `product`. Each integration documents what its hook receives (for
-commercetools: `integrations/commercetools/commerce/src/mapper-hooks.ts`; for the mock: its `options.ts`).
+that fills the cart has no `mappers.cart` hook, so switching platforms cannot silently drop the field. Each
+integration documents what its hook receives (for commercetools: `integrations/commercetools/commerce/src/mapper-hooks.ts`;
+for the mock: its `options.ts`).
 
 ## A field the shopper sets
 
@@ -111,7 +111,6 @@ export const config = defineConfig({
 
 - `@Reads(...categories)` names the categories a controller needs. Its routes exist only when those categories are
   served, so a shop without them has no half-working route.
-- Every state-changing route of a feature module gets the CSRF check, including routes of the modules it imports.
 - A feature reaches commerce data through SHOPin's injectable services, never through a vendor SDK; the boundary lint
   enforces that.
 
@@ -135,10 +134,8 @@ SHOPin's integrations serve theirs (`core/integration-kit/README.md`).
 
 `config/storefront/storefront.mts` exports the shop's storefront slots:
 
-- **`Pages`:** the shop's own pages by path. `{ 'company-register': CompanyRegisterPage }` serves
-  `/company-register`, and a shop page wins over a CMS page of the same path. A page gets `path`, `searchParams`,
-  `locale` and `bff`, a GET helper for the BFF. Its title and description come from Next's `metadata` or
-  `generateMetadata` set on the component.
+- **`Pages`:** the shop's own pages by path. `{ setup: SetupPage }` serves `/setup`, and a shop page wins over a CMS
+  page of the same path. A page gets `bff`, a GET helper for the BFF.
 - **`SiteNotice`, `TrackingTags`, `PaymentStep`, `CartExtra`:** slot components, described in
   `core/integration-kit/src/author/storefront.ts`.
 - **`PreviewRequest`:** how the CMS's preview button calls `/api/draft`. The configured CMS integration fills it;

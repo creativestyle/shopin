@@ -65,14 +65,8 @@ export function clientSlot<K extends ClientSlotName>(
 /** The configured CMS's preview request reader (`/api/draft`); undefined when it has no preview. */
 export const PreviewRequest: StorefrontSlots['PreviewRequest'] =
   shop.PreviewRequest as never
-/**
- * A shop page: a component that gets its path, the search params, the locale and `bff`, with Next's own
- * `metadata` or `generateMetadata` when it has a title.
- */
-type ShopPage = ((props: ShopPageProps) => ReactNode | Promise<ReactNode>) & {
-  metadata?: object
-  generateMetadata?(props: ShopPageProps): object | Promise<object>
-}
+/** A shop page: a component that gets `bff`. */
+type ShopPage = (props: ShopPageProps) => ReactNode | Promise<ReactNode>
 
 /** The shop's own pages, by path. */
 export const Pages: Readonly<Partial<Record<string, ShopPage>>> = (shop.Pages ??
