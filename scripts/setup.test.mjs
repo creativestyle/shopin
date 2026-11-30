@@ -2097,218 +2097,392 @@ test("a generated JSON file is compared by content: a formatter's line breaks ne
     assert.equal(sameJson(join(dir, "missing.json"), generated), false);
   }));
 
-test(
-  "removing one part of a vendor (commercetools auth, another auth integration configured): switch away, delete the folder, setup; nothing of it is left, npm ci passes, its dependents are named, commerce and core keep working",
-  {
-    skip: without(
-      "integrations/commercetools/auth",
-      "integrations/commercetools/commerce",
-      "integrations/commercetools/core",
-      "demo/shop",
-    ),
-  },
-  () =>
-    temp("remove-part", (dir) => {
-      const { run, file } = repository(dir);
-      // npm install, as setup runs it, computes the lockfile with the real npm; lockfile only, since node_modules is
-      // the repository's own (linked into the copy): this test never installs into it. A dependency the shop config
-      // adds needs its registry metadata, which npm ci never caches: this test reaches the npm registry for it.
-      const npm = spawnSync("sh", ["-c", "command -v npm"], {
-        encoding: "utf8",
-      }).stdout.trim();
+/**
+ * A fixture vendor with the layout of a vendor of several parts, and no third-party SDK: `integrations/fxvendor/core`
+ * (shared code, no port), a commerce part and an auth part that import it, the auth part working only with the
+ * vendor's commerce (same id: one provider). Each part has its manifest, tsconfig, README and sources, and the
+ * JavaScript its build leaves, with the descriptors' declarations (`dist/shopin.d.ts`). The copy's node_modules is the repository's own
+ * (never written to), so each package is linked where the copy resolves it, as an install would link it.
+ */
+function fxVendor(dir) {
+  const ts = createRequire(join(ROOT, "package.json"))("typescript");
+  const link = (target, from) => {
+    mkdirSync(dirname(join(dir, from)), { recursive: true });
+    symlinkSync(join(dir, target), join(dir, from));
+  };
+  const part = (name, description, exports, dependencies, files) => {
+    const folder = `integrations/fxvendor/${name}`;
+    put(dir, `${folder}/package.json`, {
+      name: `@integrations/fxvendor-${name}`,
+      version: "0.0.0",
+      description,
+      private: true,
+      exports,
+      scripts: { build: "tsc", setup: "tsc", "check-types": "tsc --noEmit" },
+      dependencies: { "@core/integration-kit": "*", ...dependencies },
+      devDependencies: { "@core/typescript-config": "*" },
+    });
+    put(dir, `${folder}/tsconfig.json`, {
+      extends: "@core/typescript-config/nestjs.json",
+      compilerOptions: {
+        outDir: "dist",
+        rootDir: "src",
+        declarationDir: "dist/types",
+      },
+      include: ["src"],
+    });
+    put(dir, `${folder}/README.md`, `# fxvendor ${name}\n\n${description}\n`);
+    // the sources, and the JavaScript their build leaves (what the built shop config loads)
+    for (const [f, text] of Object.entries(files)) {
+      put(dir, `${folder}/src/${f}`, text);
       put(
         dir,
-        ".fake-bin/npm",
-        `#!/bin/sh\necho "npm $*" >> "${join(dir, ".calls")}"\nif [ "$1" = install ]; then exec "${npm}" install --package-lock-only --prefer-offline --cache "${join(dir, ".npm-cache")}" --ignore-scripts --no-audit --no-fund; fi\n`,
+        `${folder}/dist/${f.replace(/\.ts$/, ".js")}`,
+        ts.transpileModule(text, {
+          compilerOptions: { module: ts.ModuleKind.CommonJS },
+        }).outputText,
       );
-      // the builds setup runs (turbo's setup tasks): the shop config's is its tsc, here with the kit's own build; the
-      // apps' are not this test's subject
-      const tsc = createRequire(join(ROOT, "package.json")).resolve(
-        "typescript/bin/tsc",
-      );
-      cpSync(
-        join(ROOT, "core/integration-kit/dist"),
-        join(dir, "core/integration-kit/dist"),
-        { recursive: true },
-      );
-      put(
-        dir,
-        ".fake-bin/npx",
-        `#!/bin/sh\necho "npx $*" >> "${join(dir, ".calls")}"\ncase "$*" in *--filter=@shopin/config...*) exec "${process.execPath}" "${tsc}" -p config/shop ;; esac\n`,
-      );
-      // a stand-in identity provider that pairs with any commerce (as Auth0 would), built, and linked where the
-      // shop config resolves it (what npm install links; the stand-in npm above writes the lockfile only)
-      put(dir, "integrations/fx-idp/auth/package.json", {
-        name: "@integrations/fx-idp",
-        exports: { "./shopin": "./dist/shopin.js" },
-      });
-      const idp =
-        'defineIntegration({ id: "fx-idp", label: "Fixture identity", ports: { auth: () => require("./bff") } })';
-      put(
-        dir,
-        "integrations/fx-idp/auth/src/shopin.ts",
-        `import { defineIntegration } from "@core/integration-kit";\nexport const fxIdp = () => ${idp};\n`,
-      );
-      put(
-        dir,
-        "integrations/fx-idp/auth/dist/shopin.js",
-        `const { defineIntegration } = require("@core/integration-kit");\nexports.fxIdp = () => ${idp};\n`,
-      );
-      put(
-        dir,
-        "integrations/fx-idp/auth/dist/shopin.d.ts",
-        'export declare const fxIdp: () => import("@core/integration-kit").Integration<"fx-idp", "auth">;\n',
-      );
-      mkdirSync(join(dir, "config/shop/node_modules/@integrations"), {
-        recursive: true,
-      });
-      symlinkSync(
-        join(dir, "integrations/fx-idp/auth"),
-        join(dir, "config/shop/node_modules/@integrations/fx-idp"),
-      );
-      // a script of the shop's own that runs the part
-      const pj = JSON.parse(file("package.json"));
-      pj.scripts["ct-auth:test"] =
-        "npm test -w @integrations/commercetools-auth";
-      put(dir, "package.json", pj);
-      put(
-        dir,
-        "config/shop/shopin.config.ts",
-        `import { defineConfig } from "@core/integration-kit";
-import { commercetoolsAuth } from "@integrations/commercetools-auth/shopin";
-import { commercetools } from "@integrations/commercetools-commerce/shopin";
+    }
+    if (name === "core") return;
+    // the descriptor's declaration, and the vendor's core where the part resolves it
+    const factory = name === "auth" ? "fxvendorAuth" : "fxvendor";
+    put(
+      dir,
+      `${folder}/dist/shopin.d.ts`,
+      `export declare const ${factory}: () => import("@core/integration-kit").Integration<"fxvendor", "${name}">;\n`,
+    );
+    link(
+      "integrations/fxvendor/core",
+      `${folder}/node_modules/@integrations/fxvendor-core`,
+    );
+  };
+  const exports = {
+    ".": "./dist/index.js",
+    "./shopin": "./dist/shopin.js",
+  };
+  const dependencies = { "@integrations/fxvendor-core": "*" };
+  part(
+    "core",
+    "What the fixture vendor's parts share: the client and the variables. No category and no port of its own.",
+    {
+      ".": { types: "./dist/types/index.d.ts", default: "./dist/index.js" },
+      "./env": { types: "./dist/types/env.d.ts", default: "./dist/env.js" },
+    },
+    {},
+    {
+      "index.ts": [
+        "/** The fixture vendor's client, which every part uses. */",
+        "export const fxvendorClient = (key: string) => ({",
+        '  get: (path: string): string => "fxvendor " + key + path,',
+        "});",
+        "",
+      ].join("\n"),
+      "env.ts": [
+        'export const fxvendorClientEnv = { key: { env: "FXVENDOR_KEY" } };',
+        "export const fxvendorCommerceEnv = {",
+        "  ...fxvendorClientEnv,",
+        '  linkCustomers: { env: "FXVENDOR_LINK_CUSTOMERS", optional: true },',
+        "};",
+        "",
+      ].join("\n"),
+    },
+  );
+  part(
+    "commerce",
+    "The fixture vendor's catalog, carts and customers. Shares the client with the auth part through its core.",
+    exports,
+    dependencies,
+    {
+      "index.ts": [
+        'import { fxvendorClient } from "@integrations/fxvendor-core";',
+        "export const products = (key: string): string =>",
+        '  fxvendorClient(key).get("/products");',
+        "",
+      ].join("\n"),
+      "shopin.ts": [
+        'import { defineIntegration } from "@core/integration-kit";',
+        'import { fxvendorCommerceEnv } from "@integrations/fxvendor-core/env";',
+        "export const fxvendor = () =>",
+        "  defineIntegration({",
+        '    id: "fxvendor",',
+        '    label: "Fixture vendor",',
+        '    description: { en: "The fixture vendor\'s catalog, carts and customers" },',
+        "    env: {",
+        "      commerce: {",
+        "        ...fxvendorCommerceEnv,",
+        "        // sign-in through another identity provider links customers in this vendor",
+        "        linkCustomers: {",
+        "          ...fxvendorCommerceEnv.linkCustomers,",
+        "          requiredWhen: ({ providers }) => {",
+        '            const other = providers.auth?.find((id) => id !== "fxvendor");',
+        '            return other ? "sign-in is through " + other + ", so customers are linked here" : undefined;',
+        "          },",
+        "        },",
+        "      },",
+        "    },",
+        '    ports: { commerce: () => require("./index") },',
+        "  });",
+        "",
+      ].join("\n"),
+    },
+  );
+  part(
+    "auth",
+    "Sign-in with the fixture vendor's customer accounts (pairs with the fixture vendor's commerce).",
+    exports,
+    dependencies,
+    {
+      "index.ts": [
+        'import { fxvendorClient } from "@integrations/fxvendor-core";',
+        "export const signIn = (key: string, email: string): string =>",
+        '  fxvendorClient(key).get("/customers?email=" + email);',
+        "",
+      ].join("\n"),
+      "shopin.ts": [
+        'import { defineIntegration } from "@core/integration-kit";',
+        'import { fxvendorClientEnv } from "@integrations/fxvendor-core/env";',
+        "export const fxvendorAuth = () =>",
+        "  defineIntegration({",
+        '    id: "fxvendor",',
+        '    label: "Fixture vendor",',
+        '    description: { en: "Sign-in with the fixture vendor\'s customer accounts" },',
+        "    requires: {",
+        "      auth: {",
+        '        needs: { commerce: "fxvendor" },',
+        '        reason: { en: "its sign-in uses the fixture vendor\'s customers" },',
+        "      },",
+        "    },",
+        "    env: { auth: fxvendorClientEnv },",
+        '    ports: { auth: () => require("./index") },',
+        "  });",
+        "",
+      ].join("\n"),
+    },
+  );
+  for (const p of ["commerce", "auth"])
+    link(
+      `integrations/fxvendor/${p}`,
+      `config/shop/node_modules/@integrations/fxvendor-${p}`,
+    );
+}
+
+test("removing one part of a vendor (the fixture vendor's auth, another auth integration configured): switch away, delete the folder, setup; nothing of it is left, npm ci passes, its dependents are named, the vendor's commerce and core keep working", () =>
+  temp("remove-part", (dir) => {
+    const { run, file } = repository(dir);
+    // npm install, as setup runs it, computes the lockfile with the real npm; lockfile only, since node_modules is
+    // the repository's own (linked into the copy): this test never installs into it. Every package it adds is a
+    // workspace of the copy (no third-party SDK); npm may still reach the registry for metadata its empty cache lacks.
+    const npm = spawnSync("sh", ["-c", "command -v npm"], {
+      encoding: "utf8",
+    }).stdout.trim();
+    put(
+      dir,
+      ".fake-bin/npm",
+      `#!/bin/sh\necho "npm $*" >> "${join(dir, ".calls")}"\nif [ "$1" = install ]; then exec "${npm}" install --package-lock-only --prefer-offline --cache "${join(dir, ".npm-cache")}" --ignore-scripts --no-audit --no-fund; fi\n`,
+    );
+    // the builds setup runs (turbo's setup tasks): the shop config's is its tsc, here with the kit's own build; the
+    // apps' are not this test's subject
+    const tsc = createRequire(join(ROOT, "package.json")).resolve(
+      "typescript/bin/tsc",
+    );
+    cpSync(
+      join(ROOT, "core/integration-kit/dist"),
+      join(dir, "core/integration-kit/dist"),
+      { recursive: true },
+    );
+    put(
+      dir,
+      ".fake-bin/npx",
+      `#!/bin/sh\necho "npx $*" >> "${join(dir, ".calls")}"\ncase "$*" in *--filter=@shopin/config...*) exec "${process.execPath}" "${tsc}" -p config/shop ;; esac\n`,
+    );
+    fxVendor(dir);
+    // a stand-in identity provider that pairs with any commerce (as Auth0 would), built, and linked where the
+    // shop config resolves it (what npm install links; the stand-in npm above writes the lockfile only)
+    put(dir, "integrations/fx-idp/auth/package.json", {
+      name: "@integrations/fx-idp",
+      exports: { "./shopin": "./dist/shopin.js" },
+    });
+    const idp =
+      'defineIntegration({ id: "fx-idp", label: "Fixture identity", ports: { auth: () => require("./bff") } })';
+    put(
+      dir,
+      "integrations/fx-idp/auth/src/shopin.ts",
+      `import { defineIntegration } from "@core/integration-kit";\nexport const fxIdp = () => ${idp};\n`,
+    );
+    put(
+      dir,
+      "integrations/fx-idp/auth/dist/shopin.js",
+      `const { defineIntegration } = require("@core/integration-kit");\nexports.fxIdp = () => ${idp};\n`,
+    );
+    put(
+      dir,
+      "integrations/fx-idp/auth/dist/shopin.d.ts",
+      'export declare const fxIdp: () => import("@core/integration-kit").Integration<"fx-idp", "auth">;\n',
+    );
+    symlinkSync(
+      join(dir, "integrations/fx-idp/auth"),
+      join(dir, "config/shop/node_modules/@integrations/fx-idp"),
+    );
+    // a demo package of the shop's that depends on the part (a switch between the vendor's sign-in and another)
+    put(dir, "demo/fx-switcher/package.json", {
+      name: "@demo/fx-switcher",
+      version: "0.0.0",
+      private: true,
+      dependencies: { "@integrations/fxvendor-auth": "*" },
+    });
+    put(
+      dir,
+      "demo/fx-switcher/src/index.ts",
+      'export { fxvendorAuth } from "@integrations/fxvendor-auth/shopin";\n',
+    );
+    // a script of the shop's own that runs the part
+    const pj = JSON.parse(file("package.json"));
+    pj.scripts["fxvendor-auth:test"] =
+      "npm test -w @integrations/fxvendor-auth";
+    put(dir, "package.json", pj);
+    put(
+      dir,
+      "config/shop/shopin.config.ts",
+      `import { defineConfig } from "@core/integration-kit";
+import { fxvendorAuth } from "@integrations/fxvendor-auth/shopin";
+import { fxvendor } from "@integrations/fxvendor-commerce/shopin";
 export const config = defineConfig({
-  commerce: commercetools(),
-  auth: commercetoolsAuth(),
+  commerce: fxvendor(),
+  auth: fxvendorAuth(),
 });
 `,
-      );
-      const AUTH = /@integrations\/commercetools-auth|commercetools\/auth\b/;
-      // code may still mention the part in a comment; what must go is every import of it
-      const IMPORT =
-        /(from\s+|require\(\s*|import\(\s*)["']@integrations\/commercetools-auth\b/;
-      const first = run();
-      assert.equal(first.status, 0, first.stderr);
-      assert.match(file("config/shop/package.json"), AUTH, "installed first");
+    );
+    const AUTH = /@integrations\/fxvendor-auth|fxvendor\/auth\b/;
+    // code may still mention the part in a comment; what must go is every import of it
+    const IMPORT =
+      /(from\s+|require\(\s*|import\(\s*)["']@integrations\/fxvendor-auth\b/;
+    const first = run();
+    assert.equal(first.status, 0, first.stdout + first.stderr);
+    assert.match(file("config/shop/package.json"), AUTH, "installed first");
+    assert.match(file("package-lock.json"), AUTH, "locked first");
+    assert.match(file(".env"), AUTH, "its .env block names it first");
 
-      // 1. switch the category away
-      const switched = run("use", "auth", "fx-idp");
-      assert.equal(switched.status, 0, switched.stdout + switched.stderr);
-      assert.match(switched.stdout, /serves auth: fxIdp\(\)/, switched.stderr);
-      // 2. delete the folder
-      rmSync(join(dir, "integrations/commercetools/auth"), { recursive: true });
-      // 3. setup names the package that still depends on it, and changes nothing
-      const lockBefore = file("package-lock.json");
-      const named = run();
-      assert.equal(named.status, 1, named.stdout);
-      assert.match(
-        named.stderr,
-        /demo\/shop\/package\.json depends on @integrations\/commercetools-auth \(dependencies\), which integrations\/ no longer has/,
-      );
-      assert.equal(file("package-lock.json"), lockBefore);
-      // the shop takes the dependent away (here: the demo, which switches between commercetools' parts), then setup
-      const removed = run("use", "demo", "remove");
-      assert.match(removed.stdout, /deleted demo\//, removed.stderr);
-      const after = run();
-      assert.match(
-        `${removed.stdout}${after.stdout}`,
-        /removed the root script "ct-auth:test"/,
-      );
+    // 1. switch the category away
+    const switched = run("use", "auth", "fx-idp");
+    assert.equal(switched.status, 0, switched.stdout + switched.stderr);
+    assert.match(switched.stdout, /serves auth: fxIdp\(\)/, switched.stderr);
+    // 2. delete the folder
+    rmSync(join(dir, "integrations/fxvendor/auth"), { recursive: true });
+    // 3. setup names the package that still depends on it, and changes nothing
+    const lockBefore = file("package-lock.json");
+    const named = run();
+    assert.equal(named.status, 1, named.stdout);
+    assert.match(
+      named.stderr,
+      /demo\/fx-switcher\/package\.json depends on @integrations\/fxvendor-auth \(dependencies\), which integrations\/ no longer has/,
+    );
+    assert.equal(file("package-lock.json"), lockBefore);
+    // the shop takes the dependent away (here: the demo, with the package that switches the vendor's sign-in), then setup
+    const removed = run("use", "demo", "remove");
+    assert.match(removed.stdout, /deleted demo\//, removed.stderr);
+    const after = run();
+    assert.equal(after.status, 0, after.stdout + after.stderr);
+    assert.match(
+      `${removed.stdout}${after.stdout}`,
+      /removed the root script "fxvendor-auth:test"/,
+    );
 
-      // nothing of the part is left: no import, config line, package or lockfile entry, script or .env block
-      const left = [];
-      const walk = (d) => {
-        for (const e of readdirSync(join(dir, d), { withFileTypes: true })) {
-          const f = d ? `${d}/${e.name}` : e.name;
-          if (
-            [
-              "node_modules",
-              ".fake-bin",
-              ".calls",
-              ".git",
-              ".npm-cache",
-            ].includes(e.name) ||
-            // this test writes the import it removes
-            f === "scripts/setup.test.mjs"
-          )
-            continue;
-          if (e.isDirectory()) walk(f);
-          else if (
-            (/\.(m?[jt]sx?)$/.test(e.name) &&
-              IMPORT.test(readFileSync(join(dir, f), "utf8"))) ||
-            ((/\.json$/.test(e.name) || e.name === ".env") &&
-              AUTH.test(readFileSync(join(dir, f), "utf8")))
-          )
-            left.push(f);
-        }
-      };
-      walk("");
-      assert.deepEqual(left, [], `still naming commercetools auth: ${left}`);
-      assert.doesNotMatch(
-        file("config/shop/shopin.config.ts"),
-        /commercetoolsAuth/,
-      );
-      assert.match(
-        file("config/shop/shopin.config.ts"),
-        /^ {2}auth: fxIdp\(\),?$/m,
-      );
-      assert.doesNotMatch(
-        JSON.stringify(JSON.parse(file("package.json")).scripts),
-        AUTH,
-      );
-
-      // npm ci passes on the lockfile setup left (a copy of the manifests and the lockfile: a clean install)
-      // commerce and core keep working: the config reads with commercetools serving commerce next to the other
-      // sign-in (customers linked in the project)
-      const config = JSON.parse(run("--read-config").stdout);
-      assert.deepEqual(config.ids.sort(), ["commercetools", "fx-idp"]);
-      assert.ok(
-        config.required.commercetools.includes("COMMERCETOOLS_LINK_CUSTOMERS"),
-        JSON.stringify(config.required),
-      );
-
-      // npm ci passes on the lockfile setup left (the manifests and the lockfile in a clean folder), and in the tree it
-      // installs, commercetools commerce and core compile without the deleted part
-      temp("remove-part-ci", (ci) => {
-        manifests(dir, ci);
-        const r = spawnSync(
-          npm,
+    // nothing of the part is left: no import, config line, package or lockfile entry, script or .env block
+    const left = [];
+    const walk = (d) => {
+      for (const e of readdirSync(join(dir, d), { withFileTypes: true })) {
+        const f = d ? `${d}/${e.name}` : e.name;
+        if (
           [
-            "ci",
-            "--prefer-offline",
-            "--ignore-scripts",
-            "--no-audit",
-            "--no-fund",
-          ],
-          { cwd: ci, encoding: "utf8" },
+            "node_modules",
+            ".fake-bin",
+            ".calls",
+            ".git",
+            ".npm-cache",
+          ].includes(e.name) ||
+          // this test writes the import it removes
+          f === "scripts/setup.test.mjs"
+        )
+          continue;
+        if (e.isDirectory()) walk(f);
+        else if (
+          (/\.(m?[jt]sx?)$/.test(e.name) &&
+            IMPORT.test(readFileSync(join(dir, f), "utf8"))) ||
+          ((/\.json$/.test(e.name) || e.name === ".env") &&
+            AUTH.test(readFileSync(join(dir, f), "utf8")))
+        )
+          left.push(f);
+      }
+    };
+    walk("");
+    assert.deepEqual(
+      left,
+      [],
+      `still naming the fixture vendor's auth: ${left}`,
+    );
+    assert.doesNotMatch(file("config/shop/shopin.config.ts"), /fxvendorAuth/);
+    assert.match(
+      file("config/shop/shopin.config.ts"),
+      /^ {2}auth: fxIdp\(\),?$/m,
+    );
+    assert.doesNotMatch(
+      JSON.stringify(JSON.parse(file("package.json")).scripts),
+      AUTH,
+    );
+
+    // the vendor's commerce keeps working: the config reads with it serving commerce next to the other sign-in
+    // (customers linked in the vendor), and its block in .env stays
+    const config = JSON.parse(run("--read-config").stdout);
+    assert.deepEqual(config.ids.sort(), ["fx-idp", "fxvendor"]);
+    assert.ok(
+      config.required.fxvendor.includes("FXVENDOR_LINK_CUSTOMERS"),
+      JSON.stringify(config.required),
+    );
+    assert.match(file(".env"), /^FXVENDOR_KEY=/m);
+
+    // npm ci passes on the lockfile setup left (the manifests and the lockfile in a clean folder), and in the tree it
+    // installs, the vendor's commerce and core compile without the deleted part
+    temp("remove-part-ci", (ci) => {
+      manifests(dir, ci);
+      const r = spawnSync(
+        npm,
+        [
+          "ci",
+          "--prefer-offline",
+          "--ignore-scripts",
+          "--no-audit",
+          "--no-fund",
+        ],
+        { cwd: ci, encoding: "utf8" },
+      );
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(
+        existsSync(join(ci, "node_modules/@integrations/fxvendor-auth")),
+        false,
+      );
+      assert.equal(
+        existsSync(join(ci, "node_modules/@integrations/fxvendor-core")),
+        true,
+      );
+      // the sources of the two parts, and the built packages they import (SHOPin's core)
+      const copy = (from, f) =>
+        cpSync(join(from, f), join(ci, f), {
+          recursive: true,
+          filter: (src) => !/\/node_modules$/.test(src),
+        });
+      for (const f of readdirSync(join(ROOT, "core"))) copy(ROOT, `core/${f}`);
+      // core is built (commerce reads its types), commerce type-checked
+      for (const [part, emit] of [
+        ["core", []],
+        ["commerce", ["--noEmit"]],
+      ]) {
+        copy(dir, `integrations/fxvendor/${part}`);
+        const t = spawnSync(
+          process.execPath,
+          [tsc, ...emit, "-p", join(ci, "integrations/fxvendor", part)],
+          { encoding: "utf8" },
         );
-        assert.equal(r.status, 0, r.stderr);
-        assert.equal(
-          existsSync(join(ci, "node_modules/@integrations/commercetools-auth")),
-          false,
-        );
-        // the sources of the two parts, and the built packages they import (SHOPin's core and constants)
-        const copy = (from, f) =>
-          cpSync(join(from, f), join(ci, f), {
-            recursive: true,
-            filter: (src) => !/\/node_modules$/.test(src),
-          });
-        for (const f of readdirSync(join(ROOT, "core")))
-          copy(ROOT, `core/${f}`);
-        copy(ROOT, "config/constants");
-        // core is built (commerce reads its types), commerce type-checked
-        for (const [part, emit] of [
-          ["core", []],
-          ["commerce", ["--noEmit"]],
-        ]) {
-          copy(dir, `integrations/commercetools/${part}`);
-          const t = spawnSync(
-            process.execPath,
-            [tsc, ...emit, "-p", join(ci, "integrations/commercetools", part)],
-            { encoding: "utf8" },
-          );
-          assert.equal(t.status, 0, `${part}: ${t.stdout}${t.stderr}`);
-        }
-      });
-    }),
-);
+        assert.equal(t.status, 0, `${part}: ${t.stdout}${t.stderr}`);
+      }
+    });
+  }));
