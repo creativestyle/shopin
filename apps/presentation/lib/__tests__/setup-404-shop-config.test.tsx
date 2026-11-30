@@ -112,11 +112,15 @@ it(`/setup on the active config: 404 on the shop config, the demo's page with th
 
 describe("the demo's storefront entry, loaded directly", () => {
   it('its Pages slot mounts setup, and the catch-all renders it', async () => {
-    if (!existsSync(DEMO_STOREFRONT)) {
-      // `npm run use demo remove` deleted it: then the demo cannot be on
+    // removed (`npm run use demo remove`) or not built (CI runs on the shop config; the demo's own tests run locally
+    // after `npm run use demo`): then the demo cannot be on
+    const entry = existsSync(DEMO_STOREFRONT)
+      ? entryOf(DEMO_STOREFRONT, './storefront')
+      : undefined
+    if (!entry || !existsSync(entry)) {
       return expect(demoIsOn()).toBe(false)
     }
-    const r = routeWith(entryOf(DEMO_STOREFRONT, './storefront'))
+    const r = routeWith(entry)
     expect(Object.keys(r.Pages)).toContain('setup')
     expect((await renderSetup(r)).type).toBe(r.Pages.setup)
     expect(mockCms).not.toHaveBeenCalled()
