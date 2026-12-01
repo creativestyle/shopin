@@ -70,6 +70,7 @@ demo/               # The SHOPin demo (npm run use demo)
 | `npm run dev`                | Start all dev servers                                                          |
 | `npm run build`              | Production build                                                               |
 | `npm run test`               | Run all tests                                                                  |
+| `npm run test:setup`         | Setup's own tests (slow; after changing `scripts/setup.mjs`)                   |
 | `npm run lint`               | ESLint across all packages                                                     |
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)         |
 | `npm run format`             | Prettier across all packages                                                   |
@@ -119,7 +120,7 @@ Before any Next.js work, find and read the relevant doc in `node_modules/next/di
 ## Quality checklist (before committing)
 
 1. `npm run check-types` — TypeScript passes
-2. `npm run test` — all tests pass
+2. `npm run test` — all tests pass (`npm run test:setup` too when `scripts/setup.mjs` changed)
 3. `npm run lint` — no lint errors
 4. `npm run format` — apply formatting fixes (writes changes)
 

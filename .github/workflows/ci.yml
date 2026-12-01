@@ -56,6 +56,10 @@ jobs:
       - name: Test
         run: npm run test
 
+      # setup's own tests (about a minute: they run setup in copies of the repository); run locally after changing setup
+      - name: Setup tests
+        run: npm run test:setup
+
       # mock only: on the shop config the vendor SDKs are not installed, so integrations:check checks the mock
       # integrations and lists the vendors as skipped. The vendor and demo suites run locally (README, "Vendor and demo
       # tests"): they are not run in CI for now.

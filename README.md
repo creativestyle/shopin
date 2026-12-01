@@ -80,6 +80,7 @@ To remove the demo: delete demo/, then npm run setup (setup names any package th
 | `npm run dev`                | Start the storefront and the BFF (`npm run dev:all`: also Storybook, Typedoc). |
 | `npm run build`              | Production build for apps.                                                     |
 | `npm run test`               | Run tests.                                                                     |
+| `npm run test:setup`         | Setup's own tests (slow; after changing setup).                                |
 | `npm run lint`               | Lint the codebase.                                                             |
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)         |
 | `npm run format`             | Format the codebase.                                                           |
