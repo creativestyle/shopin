@@ -170,4 +170,79 @@ describe("S3 over mock commerce: another identity provider, no commerce code cha
       carolOrder,
     ]);
   });
+  it("account flows (sign-up with e-mail confirmation, password reset) run on the mock identity provider (as on the mock before the split), not 501", async () => {
+    const b = browser(server);
+    await b.csrf();
+
+    // e-mail confirmation: the token comes back instead of a mail, works once
+    const resent = await b.send("POST", "/bff/auth/resend-verification-email", {
+      email: "bob@example.com",
+    });
+    expect(resent.status).toBe(200);
+    expect(resent.body).toEqual({
+      success: true,
+      emailToken: expect.any(String),
+    });
+    const confirm = () =>
+      b.send("POST", "/bff/auth/confirm-email", {
+        tokenValue: resent.body.emailToken,
+      });
+    expect((await confirm()).body).toEqual({ success: true });
+    expect((await confirm()).body).toEqual({
+      success: false,
+      statusCode: 400,
+      message: "token_invalid",
+    });
+
+    // sign-up as on main's mock: unverified, the e-mail token comes back for the verify step; no sign-in before it
+    const signUp = await b.send("POST", "/bff/auth/register", {
+      firstName: "Dana",
+      lastName: "New",
+      email: "dana@example.com",
+      password: "secret-123",
+      acceptTerms: true,
+    });
+    expect(signUp.status).toBe(200);
+    expect(signUp.body).toEqual({
+      success: true,
+      emailToken: expect.any(String),
+    });
+    expect((await b.signIn("dana@example.com", "secret-123")).status).toBe(403);
+    const verified = await b.send("POST", "/bff/auth/confirm-email", {
+      tokenValue: signUp.body.emailToken,
+    });
+    expect(verified.body).toEqual({ success: true });
+    expect((await b.signIn("dana@example.com", "secret-123")).status).toBe(200);
+    expect((await b.send("GET", "/bff/customer/me")).body.email).toBe(
+      "dana@example.com",
+    );
+    await b.send("POST", "/bff/auth/logout");
+    await b.csrf();
+
+    // forgot password answers success for an unknown e-mail too, with no token
+    const unknown = await b.send("POST", "/bff/auth/forgot-password", {
+      email: "nobody@example.com",
+    });
+    expect(unknown.status).toBe(200);
+    expect(unknown.body).toEqual({ success: true });
+
+    // reset password: the new password signs in, the old one no longer does
+    const forgot = await b.send("POST", "/bff/auth/forgot-password", {
+      email: "carol@example.com",
+    });
+    expect(forgot.body).toEqual({
+      success: true,
+      passwordResetToken: expect.any(String),
+    });
+    const reset = await b.send("POST", "/bff/auth/reset-password", {
+      tokenValue: forgot.body.passwordResetToken,
+      newPassword: "new-secret-1",
+    });
+    expect(reset.status).toBe(200);
+    expect(reset.body).toEqual({ success: true });
+    expect((await b.signIn("carol@example.com", password)).status).toBe(401);
+    expect((await b.signIn("carol@example.com", "new-secret-1")).status).toBe(
+      200,
+    );
+  });
 });

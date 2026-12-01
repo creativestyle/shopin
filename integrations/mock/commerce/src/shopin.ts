@@ -12,10 +12,7 @@ export const mock = (options: MockOptions = {}) =>
     label: 'Sample data',
     description: 'Generated, works without any account',
     mappers: options.mappers,
-    storefront: {
-      // placeholder and sample-catalogue images of the mock data
-      productImages: { hosts: ['placehold.co', 'storage.googleapis.com'] },
-    },
+    // no productImages: the sample catalogue uses the storefront's own files (public/images)
     // lazy on purpose: reading the config must not load Nest (see Integration.ports in the kit)
     /* eslint-disable @typescript-eslint/no-require-imports */
     ports: {

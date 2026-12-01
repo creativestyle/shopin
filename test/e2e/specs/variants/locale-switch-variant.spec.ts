@@ -45,7 +45,7 @@ test.describe('Locale switch resolves the localized slug', () => {
       // resolver used the BFF.
       expect(page.url()).toMatch(/\/de\/p\/de-probe-locale-switch/)
       await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
-      await expect(page.getByText(/de-probe-locale-switch/)).toBeVisible()
+      await expect(page.getByRole('main').getByText(/de-probe-locale-switch/)).toBeVisible()
     })
   }
 )

@@ -51,7 +51,15 @@
       "env": ["NEXT_*"]
     },
     "e2e": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": [
+        "CI",
+        "GITHUB_*",
+        "E2E_*",
+        "PLAYWRIGHT_*",
+        "DEBUG",
+        "LOG_LEVEL"
+      ]
     }
   },
   "concurrency": "20"

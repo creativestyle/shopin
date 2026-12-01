@@ -1,6 +1,6 @@
 /**
  * The mock identity provider implements Port<'auth'>: it returns who signed in (never a password), rejects a
- * wrong password, signs up new identities, refuses a duplicate e-mail and refuses to refresh an identity it no
+ * wrong password, signs up new (unverified) identities, refuses a duplicate e-mail and refuses to refresh an identity it no
  * longer knows. The descriptor wires it as the auth port and only pairs it with mock commerce.
  */
 import { test } from 'node:test'
@@ -52,7 +52,7 @@ test('signUp creates an identity that can then sign in; a second sign-up with th
   assert.deepEqual(created, {
     subject: 'mock-idp|new.user@example.com',
     email: 'new.user@example.com',
-    emailVerified: true,
+    emailVerified: false,
     name: 'New User',
   })
   const { identity: signedIn } = await idp.signIn({

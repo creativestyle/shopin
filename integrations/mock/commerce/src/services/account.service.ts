@@ -373,7 +373,11 @@ export class MockOrderService extends ForCustomer {
         grandTotal: o.grandTotal,
         currency: o.currency,
         itemCount: o.itemCount,
-        lineItemImages: [],
+        // the order list shows when it arrives and what is in it, as the commercetools summary does
+        deliveryTime: o.shippingInfo?.deliveryTime,
+        lineItemImages: o.lineItems.flatMap((item) =>
+          item.imageUrl ? [{ url: item.imageUrl, alt: item.name }] : []
+        ),
       })),
       total: all.length,
       offset,

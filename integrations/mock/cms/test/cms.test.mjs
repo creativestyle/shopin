@@ -67,7 +67,9 @@ function images(value, found = []) {
 }
 
 test('every image host the sample pages use is declared, so the storefront resizes and preconnects it (criterion 20)', async () => {
-  const sources = [descriptor.mockCms().storefront.contentImages].flat()
+  const sources = [descriptor.mockCms().storefront.contentImages]
+    .flat()
+    .filter(Boolean)
   const sourceOf = (url) => {
     const host = new URL(url).hostname
     return sources.find((s) =>
@@ -84,19 +86,12 @@ test('every image host the sample pages use is declared, so the storefront resiz
     pages,
     await layout.getHeader(),
     await layout.getFooter(),
-  ]).filter((url) => /^https?:\/\//.test(url))
+  ])
   assert.ok(urls.length > 0)
+  // a storefront file needs no host; any remote image must come from a declared host
   assert.deepEqual(
-    urls.filter((url) => !sourceOf(url)),
+    urls.filter((url) => /^https?:\/\//.test(url) && !sourceOf(url)),
     [],
     'image hosts the descriptor does not declare'
   )
-  // the hero image's host is an image API: resized by query, as before the integrations moved out of the storefront
-  const hero = urls.find((url) => url.includes('cloudfront.net'))
-  assert.deepEqual(sourceOf(hero).resize, {
-    kind: 'query',
-    width: 'w',
-    quality: 'q',
-    fixed: { fm: 'webp' },
-  })
 })

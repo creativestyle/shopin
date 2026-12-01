@@ -165,7 +165,7 @@ export class AuthService {
 
   /**
    * A platform's own register flow when it offers one (it keeps salutation and birth date), otherwise the
-   * port's `signUp`: an identity provider without account flows (the mock) verifies at once and needs no token.
+   * port's `signUp`: an identity provider without a register flow verifies at once and needs no token.
    */
   async register(registerRequest: RegisterRequest): Promise<RegisterResponse> {
     if (!this.auth.accountFlows?.registerService) {
@@ -200,8 +200,9 @@ export class AuthService {
       : undefined
     this.session.signOut()
     this.vault.clearAll()
-    await this.cartIdService.deleteAllCartIds()
-    await this.wishlistIdService.deleteAllWishlistIds()
+    // sign-out ends the session at every commerce provider, so their cart and wishlist ids go too
+    await this.cartIdService.deleteCartIdsOfEveryProvider()
+    await this.wishlistIdService.deleteWishlistIdsOfEveryProvider()
     if (!identity) {
       return
     }

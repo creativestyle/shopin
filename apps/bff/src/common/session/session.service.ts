@@ -9,6 +9,8 @@ import {
   CSRF_TOKEN_COOKIE_NAME,
   CSRF_TOKEN_MAX_AGE_MS,
   WISHLIST_ID_COOKIE_CONFIG,
+  WISHLIST_ID_COOKIE_PREFIX_GUEST,
+  WISHLIST_ID_COOKIE_PREFIX_LOGGED,
 } from '@config/constants'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
@@ -299,6 +301,23 @@ export class SessionService {
     const logged = scopedName(CART_ID_COOKIE_PREFIX_LOGGED, this.commerce) + '-'
     for (const key of this.cookies.getAllCookieNames()) {
       if (key.startsWith(guest) || key.startsWith(logged)) {
+        this.cookies.clearCookie(key)
+      }
+    }
+  }
+
+  /**
+   * Sign-out: the cart (or wishlist) ids of every commerce provider, not only this request's. Sign-out ends the
+   * shopper's session at every provider (the vault is cleared whole), so no provider keeps its ids either.
+   */
+  deleteIdsOfEveryProvider(kind: 'cart' | 'wishlist'): void {
+    const prefixes = (
+      kind === 'cart'
+        ? [CART_ID_COOKIE_PREFIX_GUEST, CART_ID_COOKIE_PREFIX_LOGGED]
+        : [WISHLIST_ID_COOKIE_PREFIX_GUEST, WISHLIST_ID_COOKIE_PREFIX_LOGGED]
+    ).map((prefix) => scopedName(prefix, ''))
+    for (const key of this.cookies.getAllCookieNames()) {
+      if (prefixes.some((prefix) => key.startsWith(prefix))) {
         this.cookies.clearCookie(key)
       }
     }

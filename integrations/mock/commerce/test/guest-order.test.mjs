@@ -92,3 +92,43 @@ test('a guest finds the order made from its cart (findOrderByCart); a cart witho
     undefined
   )
 })
+
+test("a customer's order list shows each order's delivery time and line item images", async () => {
+  const orders = new MockOrderService({
+    customerId: async () => 'mock-customer-history',
+  })
+  guestCart('mock-cart-history')
+  cartStore.set('mock-cart-history', {
+    ...cartStore.get('mock-cart-history'),
+    lineItems: [
+      {
+        id: 'li-1',
+        productId: 'p-1',
+        quantity: 1,
+        price: price(1000),
+        name: 'Shirt',
+        imageUrl: '/images/shirt.png',
+      },
+      {
+        id: 'li-2',
+        productId: 'p-2',
+        quantity: 1,
+        price: price(500),
+        name: 'No image',
+      },
+    ],
+    shippingInfo: {
+      shippingMethodId: 'standard',
+      shippingMethodName: 'Standard',
+      deliveryTime: '2-3 days',
+      price: price(0),
+    },
+  })
+  const placed = await orders.createOrder({ cartId: 'mock-cart-history' })
+  const { orders: list } = await orders.getOrders()
+  const summary = list.find((o) => o.id === placed.id)
+  assert.equal(summary?.deliveryTime, '2-3 days')
+  assert.deepEqual(summary?.lineItemImages, [
+    { url: '/images/shirt.png', alt: 'Shirt' },
+  ])
+})

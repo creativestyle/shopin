@@ -34,10 +34,7 @@ test.describe('Root fallback shell on 404', () => {
     await expect(htmlEl).toBeVisible()
     await expect(page.locator('body')).toBeVisible()
 
-    const lang = await htmlEl.getAttribute('lang')
-    expect(lang, 'html lang attribute must be set by RootFallbackShell').toBeTruthy()
-    expect(lang!.length).toBeGreaterThan(0)
-    expect(lang).toMatch(/^en/)
+    await expect(htmlEl, 'html lang attribute must be set by RootFallbackShell').toHaveAttribute('lang', /^en/)
     await expect(page.getByText('Page not found')).toBeVisible()
   })
 
@@ -60,9 +57,7 @@ test.describe('Root fallback shell on 404', () => {
     expect(response?.status()).toBe(404)
     await expect(page.locator('html')).toBeVisible()
     // lang may be "de" or "de-DE" depending on the shell; either is acceptable
-    const lang = await page.locator('html').getAttribute('lang')
-    expect(lang).toBeTruthy()
-    expect(lang).toMatch(/^de/)
+    await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
     await expect(page.getByText('Seite nicht gefunden')).toBeVisible()
   })
 })

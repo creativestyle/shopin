@@ -84,13 +84,9 @@ test('malformed cookie does not prevent subsequent valid cookie from working', a
   const res1 = await page.goto('/en/about-us')
   expect(res1?.status()).toBeLessThan(500)
 
-  // Now clear and set a valid alt cookie.
-  // Re-add demo-disclaimer-acknowledged so the modal doesn't interfere.
-  await context.clearCookies()
+  // Now replace it with a valid alt cookie; consent and demo cookies stay
+  await context.clearCookies({ name: 'shopin-search' })
   await setProviderCookie(context, 'search', 'algolia')
-  await context.addCookies([
-    { name: 'demo-disclaimer-acknowledged', value: 'true', domain: 'localhost', path: '/', sameSite: 'Lax', httpOnly: false },
-  ])
 
   await resetRequests()
   // Use a unique probe slug — locale-switch tests warm the ISR cache for 'red-shoes'
@@ -105,5 +101,5 @@ test('malformed cookie does not prevent subsequent valid cookie from working', a
     expect(call.headers['x-search-provider']).toBe('algolia')
   }
 
-  await expect(page.getByText('algolia — probe-malformed-alt-valid')).toBeVisible()
+  await expect(page.getByRole('main').getByText('algolia — probe-malformed-alt-valid')).toBeVisible()
 })

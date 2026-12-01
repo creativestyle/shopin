@@ -9,6 +9,7 @@ import {
   type Port,
   type SignedIn,
 } from '@core/integration-kit'
+import { randomBytes } from 'node:crypto'
 import { MOCK_IDENTITY_PASSWORD, MOCK_IDENTITY_USERS } from './fixtures'
 
 /** Identities and their passwords by e-mail, kept apart so an identity never carries a password. */
@@ -19,9 +20,136 @@ const passwords = new Map<string, string>(
   MOCK_IDENTITY_USERS.map((u) => [u.email, MOCK_IDENTITY_PASSWORD])
 )
 
+type Flows = Required<NonNullable<Port<'auth'>['accountFlows']>>
+type AccountFlows = Pick<
+  Flows,
+  | 'registerService'
+  | 'generateEmailTokenService'
+  | 'confirmEmailService'
+  | 'forgotPasswordService'
+  | 'resetPasswordService'
+>
+
+const ONE_TIME_TOKEN_TTL_MS = 60 * 60 * 1000
+// any caller can ask for a token, so no store may grow without limit: the oldest token goes first
+const MAX_TOKENS_PER_STORE = 10_000
+
+/** One-time tokens (e-mail confirmation, password reset) → the e-mail they were issued for. */
+const emailTokens = new Map<string, { email: string; expiresAt: number }>()
+const passwordTokens = new Map<string, { email: string; expiresAt: number }>()
+
+function issueToken(
+  store: Map<string, { email: string; expiresAt: number }>,
+  email: string
+): string {
+  if (store.size >= MAX_TOKENS_PER_STORE) {
+    store.delete(store.keys().next().value!)
+  }
+  const token = randomBytes(24).toString('base64url')
+  store.set(token, { email, expiresAt: Date.now() + ONE_TIME_TOKEN_TTL_MS })
+  return token
+}
+
+/** Redeems a token once: unknown (or its identity gone) → `token_invalid`, past its hour → `token_expired`. */
+function redeemToken(
+  store: Map<string, { email: string; expiresAt: number }>,
+  token: string
+): SignedIn | 'token_invalid' | 'token_expired' {
+  const entry = store.get(token)
+  if (!entry) {
+    return 'token_invalid'
+  }
+  store.delete(token)
+  if (entry.expiresAt < Date.now()) {
+    return 'token_expired'
+  }
+  return users.get(entry.email) ?? 'token_invalid'
+}
+
+/**
+ * A new identity, unverified until its e-mail is confirmed (sign-in links no customer before that). A real IdP
+ * would send the verification mail; the mock hands the token to the caller instead.
+ */
+function createIdentity(
+  request: Credentials & { firstName?: string; lastName?: string }
+): SignedIn {
+  const email = request.email.trim().toLowerCase()
+  if (users.has(email)) {
+    throw new ConflictException('An account with this e-mail exists')
+  }
+  const identity: SignedIn = {
+    subject: `mock-idp|${email}`,
+    email,
+    emailVerified: false,
+    name:
+      [request.firstName, request.lastName].filter(Boolean).join(' ') || email,
+  }
+  users.set(email, identity)
+  passwords.set(email, request.password)
+  return identity
+}
+
+/**
+ * Account flows as the mock commerce ran them before the identity split: sign-up leaves the e-mail unverified (the
+ * BFF then asks for the e-mail token the storefront shows); tokens are returned to the caller instead of mailed,
+ * live an hour and work once; forgot password answers `success: false` for an unknown e-mail (the BFF answers
+ * success either way).
+ */
+const accountFlows: AccountFlows = {
+  registerService: {
+    async register(request) {
+      createIdentity(request)
+      return { success: true }
+    },
+  },
+  generateEmailTokenService: {
+    async generateEmailToken({ email }) {
+      const key = email.trim().toLowerCase()
+      return {
+        emailToken: users.has(key) ? issueToken(emailTokens, key) : undefined,
+      }
+    },
+  },
+  confirmEmailService: {
+    async confirmEmail({ tokenValue }) {
+      const identity = redeemToken(emailTokens, tokenValue)
+      if (typeof identity === 'string') {
+        return { success: false, statusCode: 400, message: identity }
+      }
+      identity.emailVerified = true
+      return { success: true }
+    },
+  },
+  forgotPasswordService: {
+    async forgotPassword({ email }) {
+      const key = email.trim().toLowerCase()
+      if (!users.has(key)) {
+        return { success: false }
+      }
+      return {
+        success: true,
+        passwordResetToken: issueToken(passwordTokens, key),
+      }
+    },
+  },
+  resetPasswordService: {
+    async resetPassword({ tokenValue, newPassword }) {
+      const identity = redeemToken(passwordTokens, tokenValue)
+      if (typeof identity === 'string') {
+        return { success: false, statusCode: 400, message: identity }
+      }
+      passwords.set(identity.email, newPassword)
+      return { success: true, subject: identity.subject }
+    },
+  },
+}
+
 /** Identity only: returns who signed in, knows nothing about customers, carts or orders. */
 @Injectable()
 export class MockIdentityProvider implements Port<'auth'> {
+  /** Sign-up with e-mail confirmation, forgot and reset password, as main's mock ran them. */
+  readonly accountFlows = accountFlows
+
   async signIn({ email, password }: Credentials) {
     const key = email.toLowerCase()
     const identity = users.get(key)
@@ -31,25 +159,11 @@ export class MockIdentityProvider implements Port<'auth'> {
     return { identity: { ...identity } }
   }
 
+  /** The port's sign-up (the BFF signs up through `accountFlows.registerService`): the same unverified identity. */
   async signUp(
     request: Parameters<Port<'auth'>['signUp']>[0]
   ): Promise<{ identity: SignedIn }> {
-    const email = request.email.toLowerCase()
-    if (users.has(email)) {
-      throw new ConflictException('An account with this e-mail exists')
-    }
-    const identity: SignedIn = {
-      subject: `mock-idp|${email}`,
-      email,
-      // a real IdP would send a verification mail; the mock verifies at once
-      emailVerified: true,
-      name:
-        [request.firstName, request.lastName].filter(Boolean).join(' ') ||
-        email,
-    }
-    users.set(email, identity)
-    passwords.set(email, request.password)
-    return { identity: { ...identity } }
+    return { identity: { ...createIdentity(request) } }
   }
 
   async signOut(): Promise<void> {}

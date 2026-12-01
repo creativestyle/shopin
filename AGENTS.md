@@ -48,6 +48,8 @@ integrations/       # One package per vendor and category: integrations/<vendor>
   mock/auth/                # Mock identity provider (stand-in for an external IdP)
   mock/cms/                 # CMS pages, header and footer from fixtures
   mock/psp/                 # Mock payment provider and the demo payment page it redirects to
+test/
+  e2e/              # Playwright: platform specs, journey stack, smoke specs
 demo/               # The SHOPin demo (npm run use demo; npm run use demo remove deletes it)
   shop/             # The demo's shop config (as config/shop), behind the provider switch
   storefront/       # The demo's storefront slots: /setup page, demo notice, tracking tags
@@ -75,6 +77,7 @@ demo/               # The SHOPin demo (npm run use demo; npm run use demo remove
 | `npm run check-types`        | TypeScript type checking                                                       |
 | `npm run check-dependencies` | `npm audit --audit-level=critical`                                             |
 | `npm run start:local`        | Run production builds locally (build first)                                    |
+| `npm run e2e`                | Playwright E2E suite (see test/e2e/README)                                     |
 
 Dev server ports: presentation :3000, BFF :4000 (Swagger at /bff/api), Storybook :6006, Typedoc :5000.
 

@@ -3,35 +3,8 @@
     "mock": "Sample data",
     "mock-identity": "Sample sign-in"
   },
-  "productImages": [
-    {
-      "hosts": [
-        "placehold.co",
-        "storage.googleapis.com"
-      ]
-    }
-  ],
-  "contentImages": [
-    {
-      "hosts": [
-        "placehold.co",
-        "storage.googleapis.com"
-      ]
-    },
-    {
-      "hosts": [
-        "d187yychpee5t0.cloudfront.net"
-      ],
-      "resize": {
-        "kind": "query",
-        "width": "w",
-        "quality": "q",
-        "fixed": {
-          "fm": "webp"
-        }
-      }
-    }
-  ],
+  "productImages": [],
+  "contentImages": [],
   "previewOrigins": [],
   "slots": {
     "PaymentStep": {

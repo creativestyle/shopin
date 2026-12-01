@@ -34,4 +34,8 @@ export class CartIdService {
   async deleteAllCartIds(): Promise<void> {
     this.session.deleteAllCartIds()
   }
+  /** Sign-out: the carts of every commerce provider. */
+  async deleteCartIdsOfEveryProvider(): Promise<void> {
+    this.session.deleteIdsOfEveryProvider('cart')
+  }
 }
