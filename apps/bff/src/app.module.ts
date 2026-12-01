@@ -32,7 +32,6 @@ import { StorageModule } from './common/storage/storage.module'
 import { VaultModule } from './common/vault/vault.module'
 import { SessionModule } from './common/session/session.module'
 import { SessionCheckMiddleware } from './common/session/session-check.middleware'
-import { revocations } from './common/session/session.service'
 import { TokenManagementModule } from './common/token-management/token-management.module'
 import { StoreConfigModule } from './features/store-config/store-config.module'
 import { WishlistModule } from './features/wishlist/wishlist.module'
@@ -46,7 +45,6 @@ import { bootable } from './common/boot/boot'
 
 // the ports read their variables; every problem of the core's and the integrations' variables stops the boot at once
 const ports = bootable(() => PortsModule.forRoot())
-revocations.load()
 
 /** Mounted only when the categories their controllers read (`@Reads`) are served. */
 const FEATURES: Type[] = [

@@ -215,7 +215,7 @@ const accountFlows: AccountFlows = {
         return { success: false, statusCode: 400, message: identity }
       }
       passwords.set(identity.email, await hashPassword(newPassword))
-      return { success: true, subject: identity.subject }
+      return { success: true }
     },
   },
   changePasswordService: {

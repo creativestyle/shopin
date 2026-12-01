@@ -28,7 +28,6 @@ import { SESSION_COOKIE_NAME } from '@config/constants'
 import { TokenEncryptionService } from '../token-management/token-encryption.service'
 import {
   readSession,
-  revocations,
   SessionService,
   SESSION_IDLE_MS,
   SESSION_MAX_AGE_MS,
@@ -268,23 +267,20 @@ describe('idle lifetime', () => {
   })
 })
 
-describe('server-side revocation', () => {
-  it('logout revokes the session: a copy of the cookie no longer signs anyone in', async () => {
+describe('sign-out and a new sign-in on this device', () => {
+  it('sign-out clears the session cookie', async () => {
     const jar = await signedIn()
-    const copy = { ...jar }
-    const r = request(jar)
-    expect(await r.session.identity()).toEqual(identity)
-    r.session.signOut()
-    expect(await request(copy).session.identity()).toBeUndefined()
+    const { session } = request(jar)
+    expect(await session.identity()).toEqual(identity)
+    session.signOut()
+    expect(jar['shopin-session']).toBeUndefined()
+    expect(await session.identity()).toBeUndefined()
   })
 
-  it('a password change revokes every other session of the identity, and keeps this one', async () => {
-    const here = await signedIn()
-    const elsewhere = await signedIn()
-    jest.advanceTimersByTime(1000)
-    await request(here).session.revokeOtherSessions()
-    expect(await request(elsewhere).session.identity()).toBeUndefined()
-    expect(await request(here).session.identity()).toEqual(identity)
+  it('a new sign-in over a signed-in session replaces it', async () => {
+    const jar = await signedIn()
+    await request(jar).session.signIn(identity, 'c-2')
+    expect(await request(jar).session.linkedCustomer()).toBe('c-2')
   })
 })
 
@@ -392,55 +388,6 @@ describe('cart and wishlist id cookies are sealed by the core', () => {
     await request(jar).session.setCartId(true, 'cart-1')
     return jar[GUEST_CART]!
   }
-})
-
-describe('a failing revocation store never undoes what the shopper asked for', () => {
-  afterEach(() => jest.restoreAllMocks())
-  // an identity of its own: earlier cases revoke the shared one at clock times far ahead
-  const own = { ...identity, subject: 'u-store-failure' }
-  const signedIn = async (): Promise<Jar> => {
-    const jar: Jar = {}
-    await request(jar).session.signIn(own, 'c-1')
-    return jar
-  }
-  const failing = () => {
-    jest.spyOn(revocations, 'revoke').mockImplementation(() => {
-      throw new Error('EROFS: read-only file system')
-    })
-    jest.spyOn(revocations, 'revokeIdentity').mockImplementation(() => {
-      throw new Error('EROFS: read-only file system')
-    })
-  }
-
-  it('sign-out still clears the session cookie', async () => {
-    const jar = await signedIn()
-    failing()
-    const { session } = request(jar)
-    await session.identity()
-    expect(() => session.signOut()).not.toThrow()
-    expect(jar['shopin-session']).toBeUndefined()
-    expect(await session.identity()).toBeUndefined()
-  })
-
-  it('a password change fails closed: other sessions not cut off is an error, never a silent success', async () => {
-    const jar = await signedIn()
-    const before = jar['shopin-session']
-    failing()
-    await expect(request(jar).session.revokeOtherSessions()).rejects.toThrow(
-      /EROFS/
-    )
-    // this device stays signed in on its current session
-    expect(jar['shopin-session']).toBe(before)
-  })
-
-  it('a new sign-in over a signed-in session still signs in', async () => {
-    const jar = await signedIn()
-    failing()
-    await expect(
-      request(jar).session.signIn(own, 'c-2')
-    ).resolves.toBeUndefined()
-    expect(await request(jar).session.linkedCustomer()).toBe('c-2')
-  })
 })
 
 describe("the commerce platform's own sign-in: the session lives only with the customer's commerce token", () => {

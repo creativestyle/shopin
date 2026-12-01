@@ -1,7 +1,7 @@
 /**
  * The mock identity provider's account flows keep what the mock commerce did before the identity split: one-time
  * tokens returned to the caller (no mail), valid for an hour and once; confirm e-mail verifies the identity; forgot
- * password answers `success: false` for an unknown e-mail; reset password changes the password and names the subject
+ * password answers `success: false` for an unknown e-mail; reset password changes the password
  * whose sessions the BFF revokes; register leaves the e-mail unverified until it is confirmed.
  */
 import { test } from 'node:test'
@@ -79,7 +79,7 @@ test('forgot password: a reset token for a known e-mail, success false for an un
   )
 })
 
-test('reset password sets the new password, returns the subject, and works once', async () => {
+test('reset password sets the new password and works once', async () => {
   const idp = new MockIdentityProvider()
   const { passwordResetToken } =
     await flows.forgotPasswordService.forgotPassword({
@@ -90,7 +90,7 @@ test('reset password sets the new password, returns the subject, and works once'
       tokenValue: passwordResetToken,
       newPassword: 'new-secret-1',
     }),
-    { success: true, subject: 'mock-idp|carol' }
+    { success: true }
   )
   const { identity: signedIn } = await idp.signIn({
     email: 'carol@example.com',

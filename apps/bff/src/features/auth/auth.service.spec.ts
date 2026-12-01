@@ -9,7 +9,6 @@ jest.mock('../../data-source/providers', () => ({
   currentProviders: () => ({ providers, unavailable: {} }),
 }))
 import { AuthService } from './auth.service'
-import { revocations } from '../../common/session/session.service'
 
 describe('AuthService.login: the BFF names the identity provider', () => {
   it('ignores the provider a part reports and stamps the integration serving auth', async () => {
@@ -60,36 +59,6 @@ describe('AuthService.login: the BFF names the identity provider', () => {
     ])
     expect(lookups).toEqual(['idp:victim-customer'])
     expect(tokens.setTokens).not.toHaveBeenCalled()
-  })
-})
-
-describe('AuthService.resetPassword: a reset revokes the earlier sessions of the identity', () => {
-  it('sessions of that identity issued before the reset stop working; the subject never reaches the client', async () => {
-    const flows = {
-      resetPasswordService: {
-        resetPassword: async () => ({ success: true, subject: 'u-42' }),
-      },
-    }
-    const auth = new AuthService(
-      { commerce: {}, auth: { accountFlows: flows } } as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never
-    )
-    const issuedBefore = Date.now() - 1000
-    const result = await auth.resetPassword({
-      tokenValue: 't',
-      newPassword: 'new-secret-1',
-    })
-    expect(result).toEqual({ success: true })
-    expect(
-      revocations.isRevoked({ iat: issuedBefore, identityKey: 'idp:u-42' })
-    ).toBe(true)
-    expect(
-      revocations.isRevoked({ iat: Date.now() + 1000, identityKey: 'idp:u-42' })
-    ).toBe(false)
   })
 })
 

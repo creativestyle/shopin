@@ -15,7 +15,6 @@ describe('boot: a configuration problem is told apart from a bug by its type', (
       process.env[name] = Buffer.alloc(32, 1).toString('base64')
     }
     delete process.env.NODE_ENV
-    delete process.env.BFF_SESSION_REVOCATIONS_FILE
   })
   afterEach(() => {
     process.env = { ...saved }

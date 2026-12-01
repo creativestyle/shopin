@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import { Inject, Injectable, Logger, Scope } from '@nestjs/common'
+import { Inject, Injectable, Scope } from '@nestjs/common'
 import { REQUEST } from '@nestjs/core'
 import { z } from 'zod'
 import {
@@ -25,15 +24,12 @@ import { TokenEncryptionService } from '../token-management/token-encryption.ser
 import type { LanguageProvider } from '../language/language.provider'
 import { currentProviders, keyOf } from '../../data-source/providers'
 import { getCartKey, getWishlistKey, scopedName } from './keys'
-import { RevocationList, revocationFile } from './revocations'
 
 /** The SHOPin session: who signed in and the customer id linked at each commerce provider. */
 export interface SessionState {
   identity?: Identity
   links: Record<string, string>
-  /** Session id (server-side revocation on logout). */
-  sid?: string
-  /** Issued at (ms): a password change revokes every session of the identity issued before it. */
+  /** Signed in at (ms): the absolute lifetime (SESSION_MAX_AGE_MS) counts from it. */
   iat?: number
   /** Last time the identity provider confirmed the identity (ms); re-checked after SESSION_RECHECK_MS. */
   checkedAt?: number
@@ -51,30 +47,6 @@ export const SESSION_MAX_AGE_MS = 90 * 24 * 60 * MINUTE
  * long after the provider last confirmed it; each request tries again. A refusal signs out at once.
  */
 export const SESSION_REFRESH_GRACE_MS = 60 * MINUTE
-
-/** Revoked sessions and identities, server-side (this process). */
-export const revocations = new RevocationList(SESSION_IDLE_MS, revocationFile)
-
-const log = new Logger('SessionService')
-
-/**
- * A revocation that fails (store unwritable, lock timeout) never undoes what the shopper asked for: the local
- * sign-out, sign-in or password change still completes; the failure is logged for the operator.
- */
-function revokeOrLog(what: string, revoke: () => void): void {
-  try {
-    revoke()
-  } catch (error) {
-    log.error(
-      `${what} could not be recorded in the revocation store`,
-      error as Error
-    )
-  }
-}
-
-/** The revocation key of an identity: `<provider>:<subject>`. */
-export const identityKey = (i: Pick<Identity, 'provider' | 'subject'>) =>
-  `${i.provider}:${i.subject}`
 
 const SESSION_AUDIENCE = 'shopin-session'
 
@@ -113,7 +85,6 @@ const SessionSchema = z.object({
     })
     .optional(),
   links: z.record(z.string(), z.string()),
-  sid: z.string().optional(),
   iat: z.number().optional(),
   checkedAt: z.number().optional(),
 })
@@ -164,17 +135,14 @@ export class SessionService {
   }
 
   /**
-   * Signs in: a new session (new id, issued and checked now) with the identity and its link at this
-   * request's commerce provider. The prior session id is revoked.
+   * Signs in: a new session (signed in and checked now) with the identity and its link at this request's
+   * commerce provider.
    */
   async signIn(identity: Identity, customerId: string): Promise<void> {
     const prior = await this.state()
     const sameIdentity =
       prior.identity?.provider === identity.provider &&
       prior.identity.subject === identity.subject
-    if (prior.sid) {
-      revokeOrLog('the prior session', () => revocations.revoke(prior.sid!))
-    }
     const now = Date.now()
     await this.write({
       identity,
@@ -182,31 +150,8 @@ export class SessionService {
         ...(sameIdentity ? prior.links : {}),
         [this.commerce]: customerId,
       },
-      sid: randomUUID(),
       iat: now,
       checkedAt: now,
-    })
-  }
-
-  /**
-   * After a password change: every other session of this identity is revoked server-side; this one is
-   * re-issued (new id, issued after the cut-off), so the shopper stays signed in here only.
-   */
-  async revokeOtherSessions(): Promise<void> {
-    const state = await this.state()
-    if (!state.identity) {
-      return
-    }
-    const cutOff = Date.now()
-    // fails closed: the shopper changes the password to cut other sessions off, so a revocation that could not be
-    // recorded is an error they see (as a password reset's), never a silent success. The cut-off covers this
-    // session's old id too; it is re-issued below.
-    revocations.revokeIdentity(identityKey(state.identity), cutOff)
-    await this.write({
-      ...state,
-      sid: randomUUID(),
-      iat: cutOff + 1,
-      checkedAt: cutOff + 1,
     })
   }
 
@@ -219,16 +164,11 @@ export class SessionService {
     return (await this.state()).identity
   }
 
-  /** Signs out here, and revokes this session server-side (a copied cookie stops working too). */
+  /** Signs out on this device: the session cookie is cleared (the session is stateless; nothing is kept on the server). */
   signOut(): void {
-    const sid = (this.cached ?? writtenThisRequest.get(this.request))?.sid
-    // signed out here first: a failing revocation store must not keep the shopper signed in on this device
     this.cached = { links: {} }
     writtenThisRequest.set(this.request, this.cached)
     this.cookies.clearCookie(SESSION_COOKIE_NAME)
-    if (sid) {
-      revokeOrLog('the signed-out session', () => revocations.revoke(sid))
-    }
   }
 
   // ─── the guest's last order (order confirmation) ──────────────────────────────────────────
@@ -476,12 +416,7 @@ export async function readSession(
     if (state.identity && Date.now() - (state.iat ?? 0) > SESSION_MAX_AGE_MS) {
       return {}
     }
-    const revoked = revocations.isRevoked({
-      sid: state.sid,
-      iat: state.iat,
-      ...(state.identity ? { identityKey: identityKey(state.identity) } : {}),
-    })
-    return revoked ? {} : state
+    return state
   } catch {
     return {}
   }

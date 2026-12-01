@@ -31,11 +31,7 @@ import {
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
 import { CartIdService } from '../cart-id/cart-id.service'
 import { WishlistIdService } from '../wishlist-id/wishlist-id.service'
-import {
-  identityKey,
-  revocations,
-  SessionService,
-} from '../../common/session/session.service'
+import { SessionService } from '../../common/session/session.service'
 import { VaultService } from '../../common/vault/vault.service'
 import { linkCustomer } from './customer-link'
 import type { Identity } from '../../common/session/session.service'
@@ -236,20 +232,7 @@ export class AuthService {
   async resetPassword(
     resetPasswordRequest: ResetPasswordRequest
   ): Promise<ResetPasswordResponse> {
-    const { subject, ...result } = await this.flow(
-      'resetPasswordService'
-    ).resetPassword(resetPasswordRequest)
-    // every session of that identity, issued before now, stops working (it may be the attacker's)
-    if (result.success && subject) {
-      revocations.revokeIdentity(
-        identityKey({
-          provider: keyOf(currentProviders().providers.auth!),
-          subject,
-        }),
-        Date.now()
-      )
-    }
-    return result
+    return this.flow('resetPasswordService').resetPassword(resetPasswordRequest)
   }
 
   async resendVerificationEmail(

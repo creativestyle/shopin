@@ -1,5 +1,4 @@
 import { ConfigError } from '@core/integration-kit'
-import { revocationFile, revocationFileProblem } from '../session/revocations'
 
 const REQUIRED_SECRETS = [
   'JWT_ENCRYPTION_KEY',
@@ -8,10 +7,7 @@ const REQUIRED_SECRETS = [
   'CSRF_TOKEN_SIGNING_KEY',
 ]
 
-/**
- * Every problem with the core's own variables, one line each: missing secrets and, in production, the revocation
- * file.
- */
+/** Every problem with the core's own variables, one line each: missing secrets. */
 export function coreEnvProblems(
   env: Record<string, string | undefined> = process.env
 ): string[] {
@@ -21,15 +17,6 @@ export function coreEnvProblems(
     problems.push(
       `missing core secrets: ${missing.join(', ')} (each a base64 32-byte key: openssl rand -base64 32; npm run setup creates local ones in a new .env)`
     )
-  }
-  try {
-    const file = revocationFile(env)
-    const unwritable = file && revocationFileProblem(file)
-    if (unwritable) {
-      problems.push(unwritable)
-    }
-  } catch (error) {
-    problems.push((error as Error).message)
   }
   return problems
 }

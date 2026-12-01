@@ -335,10 +335,9 @@ export interface ForgotPasswordService {
 }
 
 export interface ResetPasswordService {
-  /** `subject`: the identity whose password changed (the BFF revokes its sessions; never sent to the client). */
   resetPassword(
     resetPasswordRequest: ResetPasswordRequest
-  ): Promise<ResetPasswordResponse & { subject?: string }>
+  ): Promise<ResetPasswordResponse>
 }
 
 /**

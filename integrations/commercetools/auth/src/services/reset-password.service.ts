@@ -24,11 +24,11 @@ export class CommercetoolsResetPasswordService {
    */
   async resetPassword(
     request: ResetPasswordRequest
-  ): Promise<ResetPasswordResponse & { subject?: string }> {
+  ): Promise<ResetPasswordResponse> {
     const serverClient = this.serverClientService.getClient()
 
     try {
-      const { body } = await serverClient
+      await serverClient
         .customers()
         .passwordReset()
         .post({
@@ -39,8 +39,7 @@ export class CommercetoolsResetPasswordService {
         })
         .execute()
 
-      // the customer id is the subject of commercetools' own sign-in: the BFF revokes its sessions
-      return { success: true, subject: body.id }
+      return { success: true }
     } catch (error) {
       if (this.errorMatcher.isExpiredPasswordTokenError(error)) {
         return { success: false, statusCode: 400, message: 'token_expired' }

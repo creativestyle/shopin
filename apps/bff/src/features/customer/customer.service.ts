@@ -69,8 +69,6 @@ export class CustomerService {
         changeCustomerPasswordRequest
       )
     }
-    // every other session of this shopper stops working (server-side); this one is re-issued
-    await this.session.revokeOtherSessions()
   }
 
   async changeCustomerEmail(
