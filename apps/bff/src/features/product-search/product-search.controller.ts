@@ -18,9 +18,11 @@ import {
 import { ZodQuery } from '../../common/validation'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import { Reads } from '@core/integration-kit'
+import { ReadsIfServed } from '../../data-source/serving.guard'
 
 // search is optional: without a search integration the commerce port's product search serves it (PortsModule)
 @Reads('commerce')
+@ReadsIfServed('search')
 @Controller('productSearch')
 @ApiTags('productSearch')
 export class ProductSearchController {

@@ -252,6 +252,62 @@ describe("credentials at start", () => {
       });
     });
 
+    it("a configured search failed its check: product search answers 503 naming search, never the commerce search", async () => {
+      await jest.isolateModulesAsync(async () => {
+        const kit: Kit = require("@core/integration-kit");
+        const searchReached = jest.fn();
+        const commerceReached = jest.fn();
+        const reaching = (reached: jest.Mock) =>
+          new Proxy({}, { get: (_, key) => (reached(key), undefined) });
+        useConfig(() =>
+          kit.defineConfig({
+            commerce: kit.defineIntegration({
+              id: "fine-shop",
+              label: "fine-shop",
+              description: "test fixture",
+              ports: {
+                commerce: () =>
+                  kit.port("commerce", {
+                    useFactory: () => reaching(commerceReached) as never,
+                    probe: async () => {},
+                  }),
+              },
+            }),
+            search: kit.defineIntegration({
+              id: "broken-search",
+              label: "broken-search",
+              description: "test fixture",
+              ports: {
+                search: () =>
+                  kit.port("search", {
+                    useFactory: () => reaching(searchReached) as never,
+                    probe: async () => {
+                      throw new Error("401 Unauthorized");
+                    },
+                  }),
+              },
+            }),
+          }),
+        );
+        exactEnv({ ...CORE_ENV });
+        const server = await http(await boot());
+        try {
+          searchReached.mockClear();
+          commerceReached.mockClear();
+          const search = await server.fetch("/bff/productSearch?query=shirt");
+          expect(search.status).toBe(503);
+          expect(search.body).toEqual({
+            statusCode: 503,
+            message: "search unavailable",
+          });
+          expect(searchReached).not.toHaveBeenCalled();
+          expect(commerceReached).not.toHaveBeenCalled();
+        } finally {
+          await server.close();
+        }
+      });
+    });
+
     it("sign-in failed its check: a sign-in route answers 503 before anything else (no CSRF refusal, no port call); sign-out still works", async () => {
       await jest.isolateModulesAsync(async () => {
         const kit: Kit = require("@core/integration-kit");

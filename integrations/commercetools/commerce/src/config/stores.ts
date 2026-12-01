@@ -56,7 +56,9 @@ export function storeKeysFor(
 ): StoreKeyMap {
   const map = new Map<string, string>(
     Object.entries(storeKeys).filter(
-      (e): e is [string, string] => typeof e[1] === 'string'
+      // a blank key is missing, as the descriptor's env check reads it (shopin.ts)
+      (e): e is [string, string] =>
+        typeof e[1] === 'string' && e[1].trim() !== ''
     )
   )
   for (const [lang, key] of parseStoreKeys(env ?? '')) {

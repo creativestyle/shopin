@@ -60,6 +60,9 @@ export class CommercetoolsCustomerService {
     changeCustomerEmailRequest: ChangeCustomerEmailRequest
   ): Promise<CustomerResponse> {
     const { email, currentPassword } = changeCustomerEmailRequest
+    // a customer of another identity provider has no password here to check
+    const api = await this.scope.api()
+    api.customer.assertOwnPassword()
     const currentCustomer = await this.getCurrentCustomer()
 
     await this.verifyPassword(currentCustomer.email, currentPassword)

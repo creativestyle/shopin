@@ -14,6 +14,7 @@ import {
   exactEnv,
   boot,
   request,
+  http,
   useConfig,
   bff,
   type Jar,
@@ -87,6 +88,28 @@ describe("a field the shopper sets, through SHOPin's cart fields route", () => {
       CartController.prototype.setFields,
     );
     expect(guards).toContain(CsrfGuard);
+  });
+
+  it("PUT /bff/cart/fields refuses a field the shop did not open (400) before any cart is looked up", async () => {
+    const server = await http(await boot());
+    try {
+      const csrf = await server.fetch("/bff/csrf/token");
+      const put = (body: unknown) =>
+        server.fetch("/bff/cart/fields", {
+          method: "PUT",
+          headers: {
+            "content-type": "application/json",
+            "x-csrf-token": csrf.body.token,
+            cookie: csrf.cookies.join("; "),
+          },
+          body: JSON.stringify(body),
+        });
+      expect((await put({ loyaltyTier: "gold" })).status).toBe(400);
+      // an opened field passes the schema and reaches the cart lookup: this visitor has no cart
+      expect((await put({ giftMessage: "Hi" })).status).toBe(404);
+    } finally {
+      await server.close();
+    }
   });
 
   it("without a cart there is nothing to write to (404)", async () => {

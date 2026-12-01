@@ -10,6 +10,7 @@ import {
 } from '@nestjs/throttler'
 import type { Request } from 'express'
 import { isTrustedInternalRequest } from './internal-request'
+import { coreSecret } from '../env/env-file'
 
 /** Skip key: @SecureRateLimit() sets SkipThrottle({ default: true }), so only secure routes have this true. */
 const THROTTLER_SKIP = 'THROTTLER:SKIP'
@@ -59,7 +60,7 @@ export class OptionalThrottlerGuard extends ThrottlerGuard {
       !isSecureRoute &&
       isTrustedInternalRequest(
         request.headers,
-        this.config.get<string>('BFF_INTERNAL_SECRET')
+        coreSecret('BFF_INTERNAL_SECRET')
       )
     ) {
       return true

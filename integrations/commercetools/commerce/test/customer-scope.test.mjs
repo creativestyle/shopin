@@ -13,11 +13,13 @@ import shopin from '../dist/shopin.js'
 import core from '@integrations/commercetools-core'
 import { FakeMeClient, FakeProjectClient } from '@integrations/commercetools-core/testing'
 import storeChannels from '../dist/services/store-channels.service.js'
+import customerService from '../dist/services/customer.service.js'
 
 const { CustomerScope } = customerScope
 const { commercetools } = shopin
 const { COMMERCETOOLS_CLIENT, UserClientService } = core
 const { STORE_CHANNELS } = storeChannels
+const { CommercetoolsCustomerService } = customerService
 
 /** `customerToken`: the vault holds the customer's own commercetools token (commercetools' own sign-in). */
 function scope(customerId, customerToken = false) {
@@ -146,6 +148,126 @@ describe('commercetools CustomerScope for a linked customer', () => {
       { status: 404 }
     )
     assert.deepEqual(server.cartCalls, ['GET carts/ct-cart-of-someone-else'])
+  })
+
+  it('a payment is created for the customer; one on another customer’s cart or on no cart of theirs is refused before any write', async () => {
+    const { server, scope: s } = scope('ct-customer-1')
+    // the fake project client has no payments: record what reaches the project API
+    const paymentCalls = []
+    server.payments = () => ({
+      post: ({ body }) => ({
+        execute: async () => {
+          paymentCalls.push({ call: 'POST payments', body })
+          return { body: { id: 'ct-payment-new' } }
+        },
+      }),
+      withId: ({ ID }) => ({
+        post: () => ({
+          execute: async () => {
+            paymentCalls.push({ call: `POST payments/${ID}` })
+            return { body: { id: ID } }
+          },
+        }),
+      }),
+    })
+    server.carts_.push(
+      {
+        id: 'ct-cart-own',
+        version: 1,
+        customerId: 'ct-customer-1',
+        paymentInfo: { payments: [{ typeId: 'payment', id: 'ct-payment-own' }] },
+      },
+      {
+        id: 'ct-cart-of-someone-else',
+        version: 1,
+        customerId: 'ct-customer-99',
+        paymentInfo: {
+          payments: [{ typeId: 'payment', id: 'ct-payment-other' }],
+        },
+      }
+    )
+    const api = await s.api()
+    assert.equal(
+      await api.payments.create({
+        amountPlanned: { currencyCode: 'EUR', centAmount: 100 },
+      }),
+      'ct-payment-new'
+    )
+    assert.deepEqual(paymentCalls, [
+      {
+        call: 'POST payments',
+        body: {
+          amountPlanned: { currencyCode: 'EUR', centAmount: 100 },
+          customer: { typeId: 'customer', id: 'ct-customer-1' },
+        },
+      },
+    ])
+    paymentCalls.length = 0
+    // a payment on another customer's cart
+    await assert.rejects(
+      api.payments.update('ct-cart-of-someone-else', 'ct-payment-other', 1, [
+        { action: 'setStatusInterfaceCode', interfaceCode: 'paid' },
+      ]),
+      { status: 404 }
+    )
+    // a payment on no cart of theirs (not attached to the customer's own cart)
+    await assert.rejects(
+      api.payments.update('ct-cart-own', 'ct-payment-other', 1, [
+        { action: 'setStatusInterfaceCode', interfaceCode: 'paid' },
+      ]),
+      { status: 404 }
+    )
+    assert.deepEqual(paymentCalls, [])
+    // the customer's own payment on the customer's own cart goes through
+    await api.payments.update('ct-cart-own', 'ct-payment-own', 1, [
+      { action: 'setStatusInterfaceCode', interfaceCode: 'paid' },
+    ])
+    assert.deepEqual(paymentCalls, [{ call: 'POST payments/ct-payment-own' }])
+  })
+})
+
+describe('commercetools CustomerScope: a customer of another identity provider has no commercetools password', () => {
+  it('a password change or an e-mail change (which checks the password) is refused with 409, before any call to commercetools', async () => {
+    const { server, meCalls, scope: s } = scope('ct-customer-1')
+    server.customers_.push({
+      id: 'ct-customer-1',
+      version: 1,
+      email: 'alice@example.com',
+      authenticationMode: 'ExternalAuth',
+    })
+    const logins = []
+    server.login = () => ({
+      post: (args) => ({
+        execute: async () => {
+          logins.push(args)
+          return { body: {} }
+        },
+      }),
+    })
+    const service = new CommercetoolsCustomerService(s, server)
+    const refused = (e) => {
+      assert.equal(e.getStatus(), 409)
+      assert.match(e.message, /managed by your sign-in provider/)
+      return true
+    }
+    await assert.rejects(
+      service.changeCustomerPassword({
+        currentPassword: 'x',
+        newPassword: 'newpass123',
+      }),
+      refused
+    )
+    await assert.rejects(
+      service.changeCustomerEmail({
+        email: 'new@example.com',
+        currentPassword: 'x',
+      }),
+      refused
+    )
+    // only the customer read before the password change; no password call, no sign-in, no me()
+    assert.deepEqual(server.calls, ['GET customers/ct-customer-1'])
+    assert.deepEqual(logins, [])
+    assert.deepEqual(meCalls, [])
   })
 })
 

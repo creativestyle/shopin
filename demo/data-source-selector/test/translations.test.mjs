@@ -15,7 +15,14 @@ const locales = {
 for (const [locale, messages] of Object.entries(locales)) {
   test(`${locale}: has the /setup texts and a heading for every category`, () => {
     const t = messages.dataSourceSelector
-    for (const key of ['title', 'intro', 'select', 'selected', 'unavailable']) {
+    for (const key of [
+      'title',
+      'intro',
+      'select',
+      'selected',
+      'unavailable',
+      'commerceSearch',
+    ]) {
       assert.ok(typeof t[key] === 'string' && t[key] !== '', key)
     }
     for (const category of categories) {

@@ -19,3 +19,14 @@ export function createShopinColorOptions(
   }
   return Array.from(uniqueByLabel.values())
 }
+
+export function createShopinColorSwatchesFromColorOptions(
+  colorOptions: ColorOptionItemResponse[],
+  maxVisible: number = 3
+): { colors: string[]; additionalCount: number } {
+  const colors = colorOptions.map((c) => c.swatch)
+  return {
+    colors: colors.slice(0, maxVisible),
+    additionalCount: Math.max(0, colors.length - maxVisible),
+  }
+}

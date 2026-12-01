@@ -112,6 +112,25 @@ describe('session revocations survive a restart', () => {
     expect(readdirSync(sub).filter((f) => f.endsWith('.tmp'))).toEqual([])
   })
 
+  it('a lock that cannot be created: the revocation fails, and this instance still refuses the session', () => {
+    const readOnly = join(dir, 'read-only-lock')
+    mkdirSync(readOnly)
+    const file = join(readOnly, 'revocations.json')
+    const list = new RevocationList(30 * DAY, () => file)
+    list.load()
+    chmodSync(readOnly, 0o500)
+    try {
+      expect(() => list.revoke('copied-sid')).toThrow(/EACCES/)
+      expect(list.isRevoked({ sid: 'copied-sid' })).toBe(true)
+      expect(() => list.revokeIdentity('idp:u-2', 1_000)).toThrow(/EACCES/)
+      expect(
+        list.isRevoked({ sid: 'other', iat: 999, identityKey: 'idp:u-2' })
+      ).toBe(true)
+    } finally {
+      chmodSync(readOnly, 0o700)
+    }
+  })
+
   it('a check looks at the file at most once a second (one stat per process, not per request)', () => {
     const file = join(dir, 'throttle.json')
     const a = new RevocationList(30 * DAY, () => file)

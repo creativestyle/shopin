@@ -25,9 +25,9 @@ export interface PortDefinition<C extends Category = Category> {
   useFactory: (...deps: never[]) => Port<C> | Promise<Port<C>>
   /**
    * Optional: checks the credentials once while the BFF starts (one cheap call, e.g. a token request) and throws
-   * when they do not work. The provider is then unavailable, with the error's message as the reason, in
-   * `/bff/capabilities` and to an integration serving through it; the BFF starts all the same (a category nobody
-   * can serve shows the storefront's "not available" page).
+   * when they do not work. The provider is then unavailable in `/bff/capabilities` and to an integration serving
+   * through it, with a fixed short code as the public reason; the error's message goes only to the server log. The
+   * BFF starts all the same (a category nobody can serve shows the storefront's "not available" page).
    */
   probe?: (port: Port<C>, options: PortOptions) => Promise<void>
   /**
@@ -39,7 +39,8 @@ export interface PortDefinition<C extends Category = Category> {
   errors?: (error: unknown) => PortError | undefined
   /**
    * Only for a port of an integration that serves through others (`delegates`): which of them serves the request
-   * in progress (the BFF keys the shopper's tokens, customer link and sign-in by it), or why none can.
+   * in progress (the BFF keys the shopper's tokens, customer link and sign-in by it), or why none can. That reason
+   * is published as it is in `/bff/capabilities`: a fixed short reason, never a host, a variable name or a status.
    */
   servedBy?: (port: Port<C>) => { id: string } | { unavailable: string }
 }

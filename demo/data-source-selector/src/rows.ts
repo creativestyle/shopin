@@ -1,4 +1,5 @@
 import {
+  COMMERCE_SEARCH,
   switcherOptions,
   type ProviderView,
   type Selection,
@@ -34,9 +35,14 @@ export interface SetupCategory {
   options: SetupOption[]
 }
 
+/**
+ * `commerceSearch`: the name of the search row's `COMMERCE_SEARCH` option (no integration, so no descriptor names
+ * it) in the page's language; without it, the switch's English name.
+ */
 export function setupRows(
   view: ProviderView,
-  selected: Selection
+  selected: Selection,
+  commerceSearch?: string
 ): SetupCategory[] {
   return switcherOptions(view, selected).map((c) => ({
     category: c.category,
@@ -44,7 +50,10 @@ export function setupRows(
     ...(c.unavailable ? { unavailable: c.unavailable } : {}),
     options: c.options.map((o) => ({
       id: o.id,
-      name: o.label,
+      name:
+        commerceSearch && c.category === 'search' && o.id === COMMERCE_SEARCH
+          ? commerceSearch
+          : o.label,
       description: o.description,
       selected: o.selected,
       ...(o.disabledReason ? { disabledReason: o.disabledReason } : {}),

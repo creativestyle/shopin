@@ -5,7 +5,7 @@
  * - is handed the guest's commerce token,
  * - has the commerce session it returns kept in the commerce vault entry,
  * - signs in with the customer id as subject (no linking),
- * - merges the guest cart itself (the BFF asks for its active cart before any take-over through `attachGuestCart`),
+ * - merges the guest cart itself (the BFF never takes it over through `attachGuestCart`),
  * - has its session end when that commerce session is gone.
  * Every other sign-in is identity only, linked through the commerce port's `customers`: an external identity provider
  * (the stand-in for Auth0), one whose descriptor only lets it pair with this commerce under another id (like the mock
@@ -39,8 +39,8 @@ type Seen = {
   vaultToken: string | undefined;
   linked: string | undefined;
   linkCalls: string[];
-  /** The first cart call after sign-in: `attachGuestCart` (the BFF takes the guest cart over) or `getActiveCart`. */
-  firstCartCall: string | undefined;
+  /** The BFF took the guest cart over after sign-in (`attachGuestCart`). */
+  tookGuestCartOver: boolean;
   /** Signed in still after the commerce vault entry is gone (the session check ran). */
   keptWithoutCommerceSession: boolean;
 };
@@ -90,12 +90,17 @@ async function signInWith(
         email: "alice@example.com",
         password: fx.IDP_PASSWORD,
       });
+      // the customer already has an active cart (for the platform's own sign-in: the one it merged the guest cart into)
+      remote.state.carts.push({
+        id: "customer-cart",
+        customerId: await (await r.get(SessionService)).linkedCustomer(),
+        lineItems: [{ id: "l1", productId: "p1", quantity: 1 }],
+      });
       const before = remote.state.calls.length;
       await (await r.get(CartService)).setupCartAfterLogin(guestCartId);
-      const firstCartCall = remote.state.calls
+      const tookGuestCartOver = remote.state.calls
         .slice(before)
-        .map((c) => c.split(" ")[0])
-        .find((c) => c === "attachGuestCart" || c === "getActiveCart");
+        .some((c) => c.split(" ")[0] === "attachGuestCart");
       await service.dropGuestSession();
       const after = await request(app, jar);
       const vaultToken = await (
@@ -126,7 +131,7 @@ async function signInWith(
         vaultToken,
         linked,
         linkCalls: [...remote.state.customerCalls],
-        firstCartCall,
+        tookGuestCartOver,
         keptWithoutCommerceSession: jar["shopin-session"] !== undefined,
       };
     } finally {
@@ -142,7 +147,7 @@ const identityOnly: Seen = {
   vaultToken: undefined,
   linked: "remote-customer-1",
   linkCalls: expect.arrayContaining([expect.stringMatching(/^create /)]),
-  firstCartCall: "attachGuestCart",
+  tookGuestCartOver: true,
   keptWithoutCommerceSession: true,
 };
 
@@ -170,8 +175,8 @@ describe("the hand-over between sign-in and commerce: one rule", () => {
       // the subject is the customer id: nothing is looked up or written
       linked: "idp|alice",
       linkCalls: [],
-      // the platform merged the guest cart at sign-in: its active cart is asked for first
-      firstCartCall: "getActiveCart",
+      // the platform merged the guest cart at sign-in: no take-over
+      tookGuestCartOver: false,
       keptWithoutCommerceSession: false,
     });
   });

@@ -30,6 +30,27 @@ describe('Contentful errors', () => {
     })
   }
 
+  it('GraphQL errors in a 200 answer (an unresolvable link) → 502 with the fixed message', () => {
+    const error = Object.assign(
+      new Error('GraphQL Error (Code: 200): detail'),
+      {
+        response: {
+          status: 200,
+          errors: [
+            {
+              message: 'detail',
+              extensions: { contentful: { code: 'UNRESOLVABLE_LINK' } },
+            },
+          ],
+        },
+      }
+    )
+    assert.deepEqual(contentfulErrorMeaning(error), {
+      status: 502,
+      message: 'The content platform refused the request',
+    })
+  })
+
   it('a network failure or a bug is left to the BFF', () => {
     assert.equal(
       contentfulErrorMeaning(new TypeError('fetch failed')),

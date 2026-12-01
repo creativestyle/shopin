@@ -30,9 +30,12 @@ export class ServingGuard implements CanActivate {
       return true
     }
     const { unavailable } = currentProviders()
-    const down = (readsOf(context.getClass()) ?? []).filter(
-      (category) => unavailable[category]
-    )
+    const reads = [
+      ...(readsOf(context.getClass()) ?? []),
+      ...(this.reflector.get<string[]>(READS_IF_SERVED, context.getClass()) ??
+        []),
+    ]
+    const down = reads.filter((category) => unavailable[category])
     if (down.length) {
       // the error filter names the categories in the body (HttpErrorFilter)
       throw new ServiceUnavailableException({
@@ -45,6 +48,15 @@ export class ServingGuard implements CanActivate {
 }
 
 const SERVES_WHILE_UNAVAILABLE = 'shopin:serves-while-unavailable'
+const READS_IF_SERVED = 'shopin:reads-if-served'
+
+/**
+ * A category a controller reads only when the shop configures it (product search reads `search` when a search
+ * integration is configured, else the commerce port's own search). `ServingGuard` answers 503 when it is unavailable;
+ * unlike `@Reads`, it does not keep the controller from mounting on a shop without it.
+ */
+export const ReadsIfServed = (...categories: string[]) =>
+  SetMetadata(READS_IF_SERVED, categories)
 
 /**
  * Marks a handler that works while a category it reads is unavailable, so `ServingGuard` lets it through. Only for a

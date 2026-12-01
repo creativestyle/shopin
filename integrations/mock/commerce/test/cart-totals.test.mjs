@@ -38,3 +38,18 @@ test('mock CartService totals: keeps shipping and the discount in the total acro
   )
   assert.equal(undiscounted.grandTotal.regularPriceInCents, 1300)
 })
+
+test("mock CartService getActiveCart: the customer's cart only in the current locale's currency", async () => {
+  let language = 'de-DE'
+  const customer = { customerId: async () => 'customer-currency-1' }
+  const service = new CartService(
+    { getCurrentLanguage: () => language },
+    { setContext: () => {}, warn: () => {} },
+    customer
+  )
+  const { id, currency } = await service.createCart()
+  assert.equal(currency, 'EUR')
+  assert.equal((await service.getActiveCart())?.id, id)
+  language = 'en-US'
+  assert.equal(await service.getActiveCart(), null)
+})

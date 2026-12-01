@@ -35,8 +35,8 @@ client cannot be changed: create a new one.
 A customer of commercetools' own sign-in (`auth: commercetoolsAuth()`) needs none of the order, payment and
 shopping-list scopes: the BFF acts with that customer's own token (the `me` endpoints), so commercetools itself limits
 every call to the customer, and the guest cart is merged into the customer's at sign-in. The sign-in itself needs
-`manage_customers` (sign-up creates customers; sign-in and the session re-check read them); the BFF checks it at
-start.
+`manage_customers` (sign-up creates customers; sign-in and the session re-check read them). The BFF does not check
+it at start: without it, sign-up and sign-in fail on the request.
 
 Every configuration needs `view_stores` (or `manage_stores`) beyond the shopper scopes: the start-up check reads each
 configured Store (its distribution channel, below). Without it that read answers 403, the check fails naming the
@@ -45,7 +45,7 @@ scope, and the `commerce` category is unavailable (its routes answer 503).
 | Configuration                                  | API client scopes beyond the shopper ones                                                      | Checked at start |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------- |
 | commercetools commerce, no sign-in             | `view_stores` (`view_types` when the shop has cart fields)                                     | `view_stores`    |
-| commercetools commerce + commercetools sign-in | `view_stores`, `manage_customers`                                                              | yes              |
+| commercetools commerce + commercetools sign-in | `view_stores`, `manage_customers`                                                              | `view_stores`    |
 | commercetools commerce + another sign-in       | `view_stores`, `manage_orders`, `manage_customers`, `manage_payments`, `manage_shopping_lists` | yes              |
 
 `manage_project` (an admin client) grants all of them.

@@ -13,6 +13,8 @@ import { ContentPage } from '@/features/content/content-page'
 import { getContentPage } from '@/features/content/get-content-page'
 import { ProductPage } from '@/features/product/product-page'
 import { ProductCollectionPage } from '@/features/productCollection/product-collection-page'
+import { bffForPage, findShopPage } from '@/lib/shop-pages'
+import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
 export const dynamic = 'force-dynamic'
 
 const asString = (v: string | string[] | undefined) =>
@@ -92,6 +94,14 @@ export default async function PreviewPage({
         isDraft
       />
     )
+  }
+
+  // The shop's own page (slot Pages) is not CMS content: the proxy sends it here during a draft session, and it
+  // renders as it does outside one.
+  const shopPage = findShopPage(path)
+  if (shopPage) {
+    const { fetch } = await createBffFetchServer()
+    return <shopPage.Page bff={bffForPage(fetch)} />
   }
 
   // Any other path is a content slug. Unknown slugs resolve to the 404 page rather than a soft

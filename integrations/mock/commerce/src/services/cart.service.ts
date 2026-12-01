@@ -270,11 +270,17 @@ export class CartService {
   }
 
   async getActiveCart(): Promise<CartResponse | null> {
-    // The signed-in customer's cart; a guest has no active cart outside the cart cookie
+    // The signed-in customer's cart in the current locale's currency (as commercetools filters it); a guest has no
+    // active cart outside the cart cookie
     const customerId = await this.customer?.customerId()
     const cartId = customerId ? customerCarts.get(customerId) : undefined
     const cart = cartId ? cartStore.get(cartId) : undefined
-    return cart ? CartResponseSchema.parse(cart) : null
+    const currency = resolveCurrencyFromLanguage(
+      this.languageProvider.getCurrentLanguage()
+    )
+    return cart && cart.currency === currency
+      ? CartResponseSchema.parse(cart)
+      : null
   }
 
   async setBillingAddress(

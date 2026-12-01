@@ -39,7 +39,10 @@ export function problemsIn(body) {
     body.unavailableProviders ?? {},
   )) {
     for (const [id, reason] of Object.entries(ids ?? {})) {
-      problems.push(`${category}: "${id}" cannot serve (${reason})`);
+      // a delegate whose optional variables are unset (the demo without a vendor's): the mock serves, not a failure
+      if (reason !== NOT_CONFIGURED) {
+        problems.push(`${category}: "${id}" cannot serve (${reason})`);
+      }
     }
   }
   return problems;

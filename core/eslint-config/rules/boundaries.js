@@ -504,8 +504,9 @@ export const noRelativeIntegrationPath = {
  * An integration's code reads no environment variable: the BFF reads the variables its descriptor declares (`env`)
  * and hands them to its ports as options, so the options are the only source. Applies to the files under `src/` of
  * a package at `integrations/<vendor>/<category>` (or `<vendor>/core`); elsewhere it does nothing. Reports
- * `process.env` in any form (`process.env.X`, `process['env']`, `globalThis.process.env`, `const { env } = process`)
- * and `import.meta.env`.
+ * `process.env` in any form (`process.env.X`, `process['env']`, `globalThis.process.env`, `const { env } = process`,
+ * `import { env } from 'node:process'`, `require('process').env`, `const { env } = require('node:process')`) and
+ * `import.meta.env`.
  */
 export const integrationEnv = {
   meta: {
@@ -529,14 +530,38 @@ export const integrationEnv = {
 
     const propertyName = (node) =>
       node.computed ? literal(node.property) : node.property.name;
+    const processModules = new Set(["process", "node:process"]);
+    // local names a namespace or default import of the process module binds (`import * as p from 'node:process'`)
+    const processNames = new Set(["process"]);
     const isProcess = (node) =>
-      (node.type === "Identifier" && node.name === "process") ||
+      (node.type === "Identifier" && processNames.has(node.name)) ||
       (node.type === "MemberExpression" &&
         node.object.type === "Identifier" &&
         node.object.name === "globalThis" &&
-        propertyName(node) === "process");
+        propertyName(node) === "process") ||
+      (node.type === "CallExpression" &&
+        node.callee.type === "Identifier" &&
+        node.callee.name === "require" &&
+        processModules.has(literal(node.arguments[0])));
 
     return {
+      ImportDeclaration(node) {
+        if (!processModules.has(node.source.value)) return;
+        for (const s of node.specifiers) {
+          if (s.type === "ImportSpecifier") {
+            const imported = s.imported.name ?? s.imported.value;
+            if (imported === "env") {
+              context.report({
+                node: s,
+                messageId: "env",
+                data: { what: "process.env" },
+              });
+            }
+          } else {
+            processNames.add(s.local.name);
+          }
+        }
+      },
       MemberExpression(node) {
         if (propertyName(node) !== "env") return;
         if (isProcess(node.object)) {

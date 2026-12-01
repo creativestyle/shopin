@@ -819,6 +819,7 @@
     "select": "Select",
     "selected": "Selected",
     "unavailable": "Not available now:",
+    "commerceSearch": "The commerce platform's own product search",
     "categories": {
       "commerce": "Commerce",
       "search": "Search",

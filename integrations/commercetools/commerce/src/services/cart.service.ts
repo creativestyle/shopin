@@ -210,13 +210,6 @@ export class CartService {
     }
   }
 
-  private mapValidatedCart(
-    cart: CartApiResponse,
-    currentLanguage: string
-  ): CartResponse {
-    return CartResponseSchema.parse(mapCartToResponse(cart, currentLanguage))
-  }
-
   /** Returns the raw CT response so callers can read fields the mapped shape drops. */
   private async updateCartWithActionsRaw(
     cartId: string,
@@ -558,7 +551,11 @@ export class CartService {
       throw new DiscountCodeError(rejection.reason)
     }
 
-    return this.mapValidatedCart(rawCart, await this.getCurrentLanguage())
+    // through the shop's cart hook, as every other cart response
+    return this.processCartResponse(
+      responseBody,
+      await this.getCurrentLanguage()
+    )
   }
 
   async removeDiscountCode(

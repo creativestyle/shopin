@@ -818,6 +818,7 @@
     "select": "Auswählen",
     "selected": "Ausgewählt",
     "unavailable": "Derzeit nicht verfügbar:",
+    "commerceSearch": "Die eigene Produktsuche der Commerce-Plattform",
     "categories": {
       "commerce": "Commerce",
       "search": "Suche",

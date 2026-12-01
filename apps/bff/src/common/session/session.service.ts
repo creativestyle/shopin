@@ -218,15 +218,6 @@ export class SessionService {
     })
   }
 
-  /** A link at another commerce provider (read-only order history during a platform migration). */
-  async addLink(provider: string, customerId: string): Promise<void> {
-    const prior = await this.state()
-    await this.write({
-      ...prior,
-      links: { ...prior.links, [provider]: customerId },
-    })
-  }
-
   /** The customer this request acts for at its commerce provider; undefined for a guest. */
   async linkedCustomer(): Promise<string | undefined> {
     return (await this.state()).links[this.commerce]

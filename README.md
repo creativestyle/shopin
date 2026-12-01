@@ -84,20 +84,20 @@ it). Git brings the folder back if you need it again.
 
 ## Scripts
 
-| Script                       | Description                                                                  |
-| ---------------------------- | ---------------------------------------------------------------------------- |
-| `npm run setup`              | Create `.env`, install and build what `config/shop/shopin.config.ts` names.  |
-| `npm run use`                | Switch, add or remove (`off`) an integration in the shop config, then setup. |
-| `npm run config:check`       | Fail when the config, its packages and the lockfile disagree (CI).           |
-| `npm run dev`                | Start all development servers (presentation, BFF, Storybook, Typedoc).       |
-| `npm run build`              | Production build for apps.                                                   |
-| `npm run test`               | Run tests.                                                                   |
-| `npm run lint`               | Lint the codebase.                                                           |
-| `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)       |
-| `npm run format`             | Format the codebase.                                                         |
-| `npm run check-types`        | Type-check TypeScript.                                                       |
-| `npm run check-dependencies` | `npm audit --audit-level=high`.                                              |
-| `npm run start:local`        | Run production builds locally (run `npm run build` first).                   |
+| Script                       | Description                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| `npm run setup`              | Create `.env`, install and build what `config/shop/shopin.config.ts` names.    |
+| `npm run use`                | Switch, add or remove (`off`) an integration in the shop config, then setup.   |
+| `npm run config:check`       | Fail when the config, its packages and the lockfile disagree (CI).             |
+| `npm run dev`                | Start the storefront and the BFF (`npm run dev:all`: also Storybook, Typedoc). |
+| `npm run build`              | Production build for apps.                                                     |
+| `npm run test`               | Run tests.                                                                     |
+| `npm run lint`               | Lint the codebase.                                                             |
+| `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)         |
+| `npm run format`             | Format the codebase.                                                           |
+| `npm run check-types`        | Type-check TypeScript.                                                         |
+| `npm run check-dependencies` | `npm audit --audit-level=high`.                                                |
+| `npm run start:local`        | Run production builds locally (run `npm run build` first).                     |
 
 **Vendor and demo tests** — CI checks the mock integrations only (`npm run integrations:check` on the shop config:
 a vendor whose SDK is not installed is listed and skipped). The commercetools, Contentful and Algolia suites and the

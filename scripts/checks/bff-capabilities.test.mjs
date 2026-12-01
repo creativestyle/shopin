@@ -96,6 +96,21 @@ test("an integration behind another that cannot serve: exit 1, named with its ca
   );
 });
 
+test("an integration behind another that is not configured (the demo without a vendor's variables): exit 0", async () => {
+  answer = {
+    status: 200,
+    body: {
+      ...served,
+      unavailableProviders: {
+        commerce: { commercetools: "not configured" },
+        search: { algolia: "not configured" },
+      },
+    },
+  };
+  const { code, stderr } = await run(base);
+  assert.equal(code, 0, stderr);
+});
+
 test("no readable answer (an error status, no JSON, another shape): exit 2, never a pass", async () => {
   for (const [status, body] of [
     [503, served],

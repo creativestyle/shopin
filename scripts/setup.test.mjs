@@ -875,7 +875,7 @@ test(
       );
       assert.equal(
         useCommand(["serach", "mock"], dir)[0],
-        'unknown category "serach": no installed integration serves it (they serve: auth, cms, commerce, psp, search)',
+        'unknown category "serach" (known: auth, cms, commerce, psp, search)',
       );
       assert.equal(
         readFileSync(join(dir, "config/shop/shopin.config.ts"), "utf8"),
@@ -885,8 +885,9 @@ test(
         existsSync(join(dir, "config/shop/.use-check.shopin.config.ts")),
         false,
       );
-      // the categories named are the installed integrations', not the kit's list: with the payment and search
-      // integrations deleted, psp is no longer one, and a kit category nothing installed serves (email) never is
+      // the kit's categories stay known when nothing installed serves them: with the payment and search
+      // integrations deleted, psp (and a kit category nothing ever served, email) is answered with what is missing,
+      // `off` goes through, and the known ones listed are the kit's plus the installed integrations'
       put(dir, "core/integration-kit/src/categories.json", [
         "commerce",
         "search",
@@ -901,16 +902,83 @@ test(
         ...new Set(integrationsFromSource(dir).flatMap((i) => i.categories)),
       ].sort();
       assert.equal(served.includes("psp"), false, served.join(", "));
-      for (const category of ["psp", "email", "serach"]) {
-        const [problem] = useCommand([category, "mock"], dir);
+      for (const category of ["psp", "email"])
         assert.equal(
-          problem,
-          `unknown category "${category}": no installed integration serves it (they serve: ${served.join(", ")})`,
+          useCommand([category, "mock"], dir)[0],
+          `nothing installed serves ${category}: add an integration that serves it, or npm run use ${category} off`,
         );
-      }
+      assert.equal(
+        useIntegration("psp", "off", dir).problems.length,
+        0,
+        "a kit category nothing serves can still be switched off",
+      );
+      const known = [
+        ...new Set([
+          "commerce",
+          "search",
+          "cms",
+          "psp",
+          "auth",
+          "email",
+          ...served,
+        ]),
+      ].sort();
+      assert.equal(
+        useCommand(["serach", "mock"], dir)[0],
+        `unknown category "serach" (known: ${known.join(", ")})`,
+      );
       assert.equal(
         readFileSync(join(dir, "config/shop/shopin.config.ts"), "utf8"),
         mockShop,
+      );
+    }),
+);
+
+test(
+  "npm run use on a fresh clone (no TypeScript yet): refused before it writes or installs, naming npm run setup",
+  { skip: without("integrations/algolia/search") },
+  () =>
+    temp("use-fresh", (dir) => {
+      // the repository's integrations (their sources), no node_modules: the config cannot be read from its sources
+      cpSync(join(ROOT, "integrations"), join(dir, "integrations"), {
+        recursive: true,
+        filter: (src) => !/\/(node_modules|dist)$/.test(src),
+      });
+      put(
+        dir,
+        "package.json",
+        JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")),
+      );
+      put(
+        dir,
+        "config/shop/package.json",
+        JSON.parse(
+          readFileSync(join(ROOT, "config/shop/package.json"), "utf8"),
+        ),
+      );
+      const mockShop = [
+        'import { defineConfig } from "@core/integration-kit";',
+        'import { mock } from "@integrations/mock-commerce/shopin";',
+        "export const config = defineConfig({",
+        "  commerce: mock(),",
+        "});",
+        "",
+      ].join("\n");
+      put(dir, "config/shop/shopin.config.ts", mockShop);
+      assert.ok(configFromSource(dir).skipped, "the fixture is a fresh clone");
+      const problems = useCommand(["search", "algolia"], dir);
+      assert.match(
+        problems[0],
+        /^cannot read the shop config yet \(.+\): run npm run setup first, then npm run use again$/,
+      );
+      assert.equal(problems.at(-1), "shopin.config.ts is unchanged");
+      assert.equal(
+        readFileSync(join(dir, "config/shop/shopin.config.ts"), "utf8"),
+        mockShop,
+      );
+      assert.equal(
+        existsSync(join(dir, "config/shop/.use-check.shopin.config.ts")),
+        false,
       );
     }),
 );
@@ -1310,7 +1378,7 @@ test("npm run use: a wrong key lists only the keys of that category", () =>
     );
     assert.match(
       useCommand(["serch", "mock"], dir)[0],
-      /^unknown category "serch": no installed integration serves it \(they serve: [^)]*\)$/,
+      /^unknown category "serch" \(known: [^)]*\)$/,
     );
     assert.deepEqual(useCommand(["auth", "mock-identiy"], dir).slice(0, 1), [
       `no integration "mock-identiy" for auth (auth takes: ${keys("auth")})`,

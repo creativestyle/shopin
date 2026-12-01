@@ -28,9 +28,14 @@ export abstract class BaseAuthenticatedService {
    * Used by cart and wishlist services when creating resources for guests.
    */
   protected async ensureSession(): Promise<void> {
-    // A commerce part that needs a guest session (an anonymous token) supplies one; others need none.
+    // A commerce part that needs a guest session (an anonymous token) supplies one; others need none. A signed-in
+    // shopper never gets one (sign-in through another identity provider leaves them without a commerce token).
     const commerceSession = this.ports.commerce.guestSession
-    if (!commerceSession || (await this.tokenStorageService.hasAccessToken())) {
+    if (
+      !commerceSession ||
+      (await this.isLoggedIn()) ||
+      (await this.tokenStorageService.hasAccessToken())
+    ) {
       return
     }
     const tokens = await commerceSession.createGuestSession()

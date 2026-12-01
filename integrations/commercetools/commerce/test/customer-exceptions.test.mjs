@@ -46,3 +46,12 @@ describe('customer exceptions carry the contract code the BFF reads', () => {
     })
   }
 })
+
+describe('the package root', () => {
+  it('exports the descriptor and the exceptions, never the vendor core (one entry point for it)', () => {
+    assert.equal(typeof commerce.commercetools, 'function')
+    for (const name of ['ServerClientService', 'OAuthTokenService']) {
+      assert.equal(name in commerce, false, `${name} is re-exported`)
+    }
+  })
+})

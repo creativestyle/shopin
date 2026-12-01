@@ -92,3 +92,32 @@ test('switching commerce to the alternative leaves categories it rules out unava
     ]
   )
 })
+
+test('the result does not depend on list order: a category listed before the one it needs still resolves', () => {
+  const reversed = providerView({
+    auth: [shop],
+    search: [shop, index],
+    cms: [local],
+    commerce: [shop, local],
+  })
+  for (const chosen of [{}, { commerce: 'local' }, { search: 'index' }]) {
+    assert.deepEqual(
+      resolveProviders(reversed, chosen),
+      resolveProviders(view, chosen)
+    )
+  }
+  assert.deepEqual(resolveProviders(reversed, {}), {
+    providers: { auth: 'shop', search: 'shop', cms: 'local', commerce: 'shop' },
+    unavailable: {},
+  })
+  // the rows keep the list order
+  assert.deepEqual(
+    switcherOptions(reversed, {}).map((r) => [r.category, r.unavailable]),
+    [
+      ['auth', undefined],
+      ['search', undefined],
+      ['cms', undefined],
+      ['commerce', undefined],
+    ]
+  )
+})

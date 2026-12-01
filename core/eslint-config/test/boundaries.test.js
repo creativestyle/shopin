@@ -763,6 +763,32 @@ ruleTester.run("integration-env", integrationEnv, {
       code: "const key = import.meta.env.ACME_TOKEN",
       errors: [{ messageId: "env" }],
     },
+    // the process module imported or required instead of the global
+    {
+      filename: commerce("src/client.ts"),
+      code: "import { env } from 'node:process'\nconst key = env.ACME_TOKEN",
+      errors: [{ messageId: "env" }],
+    },
+    {
+      filename: commerce("src/client.ts"),
+      code: "import * as proc from 'process'\nconst key = proc.env.ACME_TOKEN",
+      errors: [{ messageId: "env" }],
+    },
+    {
+      filename: commerce("src/client.ts"),
+      code: "import proc from 'node:process'\nconst key = proc.env.ACME_TOKEN",
+      errors: [{ messageId: "env" }],
+    },
+    {
+      filename: commerce("src/client.ts"),
+      code: "const { env } = require('node:process')",
+      errors: [{ messageId: "env" }],
+    },
+    {
+      filename: commerce("src/client.ts"),
+      code: "const key = require('process').env.ACME_TOKEN",
+      errors: [{ messageId: "env" }],
+    },
     // a vendor's shared core too, at any depth, below a nested package.json as well
     {
       filename: acmeCore("src/env.ts"),

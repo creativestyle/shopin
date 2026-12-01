@@ -19,7 +19,7 @@ export function DataSourcePanel({
   selected: Selection
 }) {
   const t = useTranslations('dataSourceSelector')
-  const rows = setupRows(providers, selected)
+  const rows = setupRows(providers, selected, t('commerceSearch'))
 
   return (
     <DataSourceSelector

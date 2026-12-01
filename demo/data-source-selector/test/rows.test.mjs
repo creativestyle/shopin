@@ -88,3 +88,20 @@ test('a descriptor without a description shows its name only; one without a labe
     ]
   )
 })
+
+test("the commerce platform's own search (no descriptor) takes the name the page gives in its language", () => {
+  const name = 'Die eigene Produktsuche der Commerce-Plattform'
+  const rows = setupRows(view, { commerce: 'fx-platform' }, name)
+  assert.deepEqual(
+    rows[1].options.map((o) => [o.id, o.name]),
+    [
+      ['commerce', name],
+      ['fx-index', 'Fixture index'],
+    ]
+  )
+  // only that option: the commerce row keeps its descriptor names
+  assert.deepEqual(
+    rows[0].options.map((o) => o.name),
+    ['Fixture platform', 'Sample: data']
+  )
+})

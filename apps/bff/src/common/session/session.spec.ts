@@ -291,6 +291,24 @@ describe('server-side revocation', () => {
   })
 })
 
+describe('a customer id is linked per commerce integration', () => {
+  it('a customer linked at one commerce integration is never used with another', async () => {
+    const jar: Jar = {}
+    await request(jar).session.signIn(
+      { ...identity, subject: 'u-per-commerce' },
+      'c-shop'
+    )
+    expect(await request(jar).session.linkedCustomer()).toBe('c-shop')
+    mockProviders.commerce = 'other'
+    try {
+      expect(await request(jar).session.linkedCustomer()).toBeUndefined()
+    } finally {
+      mockProviders.commerce = 'shop'
+    }
+    expect(await request(jar).session.linkedCustomer()).toBe('c-shop')
+  })
+})
+
 describe('cart and wishlist id cookies are sealed by the core', () => {
   const GUEST_CART = 'cart-guest.shop-USD'
   const LOGGED_CART = 'cart-logged.shop-USD'

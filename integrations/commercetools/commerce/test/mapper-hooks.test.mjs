@@ -51,6 +51,38 @@ describe('commercetools mapper hooks', () => {
     assert.equal(cart.giftMessage, 'Happy birthday')
   })
 
+  it('the cart a discount code returns also goes through the cart hook', async () => {
+    const service = new CartService(
+      {},
+      {},
+      { getCurrentLanguage: () => 'en-US' },
+      noChannel,
+      {
+        cart: (raw, mapped) => ({
+          ...mapped,
+          giftMessage: raw.custom?.fields?.giftMessage,
+        }),
+      }
+    )
+    // the cart commercetools answers the update with: the code applies
+    service.updateCartWithActionsRaw = async () => ({
+      ...cartBody,
+      discountCodes: [
+        {
+          discountCode: {
+            typeId: 'discount-code',
+            id: 'dc-1',
+            obj: { code: 'SAVE10' },
+          },
+          state: 'MatchesCart',
+        },
+      ],
+    })
+    const cart = await service.addDiscountCode('cart-1', 'SAVE10')
+    assert.equal(cart.id, 'cart-1')
+    assert.equal(cart.giftMessage, 'Happy birthday')
+  })
+
   it('without a hook the cart has no shop field', async () => {
     const cart = await processCart()
     assert.equal('giftMessage' in cart, false)

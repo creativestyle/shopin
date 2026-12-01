@@ -248,6 +248,59 @@ describe('commercetools sign-in (auth port)', () => {
     assert.deepEqual(requests, [])
   })
 
+  it('an unverified e-mail is refused after the password flow when the pre-check lookup fails, and the tokens are revoked', async () => {
+    const { customers, meCalls } = provider()
+    customers.push({
+      id: 'ct-alice',
+      version: 1,
+      email: 'alice@example.com',
+      isEmailVerified: false,
+    })
+    // the pre-check's customer lookup fails, so the login service lets the password flow go ahead
+    const failing = {
+      getClient: () => {
+        throw new Error('lookup down')
+      },
+    }
+    const user = {
+      forToken: (t) =>
+        new FakeMeClient(
+          t,
+          {
+            carts: new Set(),
+            customer: customers.find((c) => c.id === 'ct-alice'),
+          },
+          meCalls
+        ),
+    }
+    const login = new CommercetoolsLoginService(
+      new OAuthTokenService(OPTIONS),
+      new CommercetoolsErrorMatcher(),
+      failing,
+      user
+    )
+    const revoked = []
+    const idp = new CommercetoolsIdentityProvider(
+      login,
+      {},
+      { logout: async (tokens) => revoked.push(tokens) },
+      failing,
+      user
+    )
+    global.fetch = fakeOAuthFetch([], () => token('customer'))
+    await assert.rejects(
+      idp.signIn({ email: 'alice@example.com', password: 'pw' }),
+      (e) => {
+        assert.equal(e.status, 403)
+        return true
+      }
+    )
+    assert.deepEqual(meCalls, ['customer-access GET me'])
+    assert.deepEqual(revoked, [
+      { accessToken: 'customer-access', refreshToken: 'customer-refresh' },
+    ])
+  })
+
   it('wrong credentials are 401', async () => {
     const { idp } = provider()
     global.fetch = fakeOAuthFetch([], () => ({

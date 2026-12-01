@@ -102,6 +102,18 @@ export class SessionCheckMiddleware implements NestMiddleware {
     }
     const { identity } = state
     const auth = this.ports.auth
+    // switched away (the demo's provider switch): this request's sign-in is another provider's and no customer is
+    // linked at its commerce, so the session acts for nobody here. It is re-checked on a request of its own
+    // provider, and switching back finds it.
+    const { providers } = currentProviders()
+    if (
+      providers.auth &&
+      keyOf(providers.auth) !== identity.provider &&
+      providers.commerce &&
+      !state.links[keyOf(providers.commerce)]
+    ) {
+      return
+    }
     try {
       if (currentProviders().unavailable.auth) {
         // sign-in is configured but cannot serve (its credentials check failed): an outage, not a refusal, so the

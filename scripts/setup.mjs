@@ -957,7 +957,7 @@ export function envInit(root = ".") {
   console.log("setup: created .env with random local keys (from .env.example)");
 }
 
-/** Why setup stops: its lines, printed by the command (so `npm run use` can undo its writes first). */
+/** Why setup stops: its lines, printed by the command (`npm run use` puts demo/ back first after a failed `demo remove`). */
 class Stop extends Error {
   constructor(problems, status = 1) {
     super(problems.join("\n"));
@@ -965,13 +965,11 @@ class Stop extends Error {
     this.status = status;
   }
 }
-/** While `npm run use` puts things back: no command output and no summary, only what failed. */
-let quiet = false;
 /** Required variables still empty after this run of setup (printed with its last lines). */
 let stillEmpty = [];
 const run = (cmd, args) => {
   const r = spawnSync(cmd, args, {
-    stdio: quiet ? "pipe" : "inherit",
+    stdio: "inherit",
     encoding: "utf8",
   });
   if (r.status !== 0)
@@ -1078,10 +1076,9 @@ function configAndEnv() {
   stillEmpty = emptyRequired(after, config, Object.keys(process.env));
   if (after !== original) {
     write(".env", after);
-    if (!quiet)
-      console.log(
-        `setup: .env lists the variables of the configured integrations${stillEmpty.length ? `; fill in: ${stillEmpty.join(", ")}` : ""}`,
-      );
+    console.log(
+      `setup: .env lists the variables of the configured integrations${stillEmpty.length ? `; fill in: ${stillEmpty.join(", ")}` : ""}`,
+    );
   }
   if (config.wired) update(WIRED, config.wired);
   return true;
@@ -1293,8 +1290,7 @@ function setup() {
   if (data.problems.length) fail(data.problems);
   if (!sameJson(STOREFRONT_DATA, data.text))
     writeFileSync(STOREFRONT_DATA, data.text);
-  // the summary last, where the reader looks (not while a failed `npm run use` is put back)
-  if (quiet) return;
+  // the summary last, where the reader looks
   const all = new Set(allUsed(used));
   console.log(
     `config: ${demoOn() ? "the SHOPin demo (npm run use demo off: your own files)" : Object.values(ENTRY).join(", ")}`,
@@ -1441,9 +1437,19 @@ export function useIntegration(
         "the SHOPin demo is on: npm run use demo off first (or edit demo/shop/config/shopin.config.ts)",
       ],
     };
-  const unknown = unknownCategory(category, integrations);
+  const unknown = unknownCategory(category, integrations, kitCategories(root));
   if (unknown) return { problems: [unknown] };
   if (name === "off") return useOff(category, root, given);
+  // a kit category nothing installed serves (its integrations deleted): there is no key to name
+  if (
+    integrations.length &&
+    !integrations.some((i) => i.categories.includes(category))
+  )
+    return {
+      problems: [
+        `nothing installed serves ${category}: add an integration that serves it, or npm run use ${category} off`,
+      ],
+    };
   const packages = [...integrationPackages(root).packages];
   const named = packages.filter(
     ([pkg, { dir }]) =>
@@ -1675,16 +1681,18 @@ function dropUnused(source) {
 }
 
 /**
- * A category no installed integration serves, named with the ones that are served (the categories of the installed
- * integrations' descriptors, a shop's own kinds included; not the kit's list, which names categories nothing here
- * serves); undefined for a served one, or when no descriptor could be read.
+ * A category that is neither the kit's (commerce, search, cms, psp, auth) nor a shop's own kind (a category an
+ * installed integration's descriptor serves), named with the known ones; undefined for a known one, or when no
+ * descriptor could be read.
  */
-function unknownCategory(category, integrations) {
+function unknownCategory(category, integrations, kit) {
   // nothing read (no descriptor could be loaded): the config check that follows names the key
   if (!integrations.length) return undefined;
-  const served = [...new Set(integrations.flatMap((i) => i.categories))].sort();
-  if (served.includes(category)) return undefined;
-  return `unknown category "${category}": no installed integration serves it (they serve: ${served.join(", ") || "nothing"})`;
+  const known = [
+    ...new Set([...kit, ...integrations.flatMap((i) => i.categories)]),
+  ].sort();
+  if (known.includes(category)) return undefined;
+  return `unknown category "${category}" (known: ${known.join(", ")})`;
 }
 
 /**
@@ -1731,7 +1739,14 @@ export function useCommand(args, root = ".") {
     const candidate = ".use-check.shopin.config.ts";
     writeFileSync(join(root, "config/shop", candidate), source);
     try {
-      const { problems } = configFromSource(root, candidate);
+      const { problems, skipped } = configFromSource(root, candidate);
+      // the config cannot be read yet (a fresh clone: no TypeScript): refused, so nothing is written or installed
+      if (skipped)
+        return {
+          problems: [
+            `cannot read the shop config yet (${skipped}): run npm run setup first, then npm run use again`,
+          ],
+        };
       return {
         problems: problems?.map((p) =>
           p.replace(candidate, ENTRY["config/shop"]),

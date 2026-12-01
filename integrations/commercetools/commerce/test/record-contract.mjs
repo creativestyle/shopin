@@ -1,8 +1,8 @@
 /**
  * Records the commerce contract suite against a real commercetools project, for the replay
  * (replay-contract.mjs, `npm run replay:contract`). Run by hand, never in CI: `npm run record:contract` (reads the repository's
- * .env; the package must be built). It creates carts, customers and orders in that project (e-mails
- * `contract-…@example.com`).
+ * .env; the package must be built). It creates carts in that project; with customer linking off it runs no
+ * customer or order case.
  *
  * It runs the way the shop runs by default: shoppers act with their own commercetools tokens (`me()`), customer linking
  * off, so the API client needs no project scopes.

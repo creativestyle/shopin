@@ -10,6 +10,8 @@ const SECRETS = {
   JWT_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   JWT_SIGNING_KEY: randomBytes(32).toString('base64'),
   CSRF_TOKEN_SIGNING_KEY: randomBytes(32).toString('base64'),
+  CSRF_TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  BFF_INTERNAL_SECRET: 'internal-secret',
   NEXT_DRAFT_MODE_SECRET: 'draft-secret',
 }
 

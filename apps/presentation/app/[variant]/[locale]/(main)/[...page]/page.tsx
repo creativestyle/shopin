@@ -31,6 +31,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { variant, locale, page } = await params
   initRouteContext({ variant, locale })
+  // the shop's own page is served without the CMS (as in Page below): no CMS lookup, no CMS metadata
+  if (findShopPage(page)) {
+    return {}
+  }
   const cmsSlug = getCmsSlug(page)
   if (!cmsSlug) {
     return {}

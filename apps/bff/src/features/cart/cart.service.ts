@@ -257,6 +257,8 @@ export class CartService extends BaseAuthenticatedService {
   async setupCartAfterLogin(guestCartId?: string): Promise<void> {
     const commerce = this.ports.commerce
     if (guestCartId && commerce.attachGuestCart && !isOwnSignIn()) {
+      // read before the take-over: taking a cart over may update it, which makes it the customer's latest cart
+      const active = await this.getCartService().getActiveCart()
       let attached: CartResponse | undefined
       try {
         attached = await commerce.attachGuestCart(guestCartId)
@@ -271,7 +273,6 @@ export class CartService extends BaseAuthenticatedService {
         await this.cartIdService.setLoggedInCartId(attached.id)
         return
       }
-      const active = await this.getCartService().getActiveCart()
       const cartId = active?.id ?? attached?.id
       if (cartId) {
         await this.cartIdService.setLoggedInCartId(cartId)

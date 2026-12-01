@@ -109,6 +109,7 @@ test("a vendor's parts (one package per category, one id) are merged into one pr
   const auth = integ('acme', ['auth'], {
     label: 'acme sign-in',
     env: { auth: { key: { env: 'ACME_KEY' } } },
+    storefront: { previewOrigins: ['https://app.acme.test'] },
     requires: {
       auth: { needs: { commerce: 'acme' }, reason: 'acme customers' },
     },
@@ -121,6 +122,7 @@ test("a vendor's parts (one package per category, one id) are merged into one pr
   assert.equal(acme[0].mappers.cart, card)
   assert.equal(acme[0].label, 'acme')
   assert.deepEqual(acme[0].storefront.productImages, ['img.acme.test'])
+  assert.deepEqual(acme[0].storefront.previewOrigins, ['https://app.acme.test'])
   assert.deepEqual(config.providers, {
     commerce: 'acme',
     cms: 'other',

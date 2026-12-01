@@ -41,6 +41,17 @@ describe('commercetools store keys', () => {
     }
   })
 
+  it('a blank key in the option counts as missing: COMMERCETOOLS_STORE_KEYS fills that locale', () => {
+    const blank = { ...all, [first]: '' }
+    assert.equal(
+      keysFor(`${first}:from-env`, blank).forLanguage(first),
+      'from-env'
+    )
+    assert.throws(() => keysFor(undefined, { ...all, [first]: '  ' }), {
+      message: new RegExp(`no store key for ${first}: add it to commercetools`),
+    })
+  })
+
   it('a locale without a store stops the boot and names the option to set', () => {
     const partial = { [first]: 'only-one' }
     assert.throws(() => keysFor(undefined, partial), {

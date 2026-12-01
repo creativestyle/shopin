@@ -206,3 +206,77 @@ describe('commerce = remote and commerce = local, one browser', () => {
     expect(remote.state.customerCalls).toEqual([])
   })
 })
+
+describe('switching away and back keeps the visitor signed in, with their cart', () => {
+  it('signed in on remote, a local request after the re-check interval, then remote again: same session, same cart', async () => {
+    const { CartService } = bff('features/cart/cart.service')
+    const { CartIdService } = bff('features/cart-id/cart-id.service')
+    const { AuthService } = bff('features/auth/auth.service')
+    const { SessionService, SESSION_COOKIE, SESSION_RECHECK_MS } = bff(
+      'common/session/session.service'
+    )
+    const { SessionCheckMiddleware } = bff(
+      'common/session/session-check.middleware'
+    )
+    const { Ports } = bff('data-source/ports.module')
+    const { TokenEncryptionService } = bff(
+      'common/token-management/token-encryption.service'
+    )
+    const browser: Jar = {}
+    await (
+      await (await request(app, browser, header('remote'))).get(CartService)
+    ).createCart()
+    const signIn = await request(app, browser, header('remote'))
+    const guestCartId = await (await signIn.get(CartIdService)).getGuestCartId()
+    await signIn.serve(async () => {
+      await (
+        await signIn.get(AuthService)
+      ).login({ email: 'alice@example.com', password: 'idp-password' })
+      await (await signIn.get(CartService)).setupCartAfterLogin(guestCartId)
+    })
+    const signedIn = await request(app, browser, header('remote'))
+    const customer = await (await signedIn.get(SessionService)).linkedCustomer()
+    const cart = await (await signedIn.get(CartService)).getCart()
+    expect(customer).toBeDefined()
+    expect(cart?.id).toBeDefined()
+
+    // the session check (it runs before every handler) on a request with `provider`
+    const check = async (provider: string) => {
+      const r = await request(app, browser, header(provider))
+      const middleware = new SessionCheckMiddleware(
+        app.get(Ports, { strict: false }),
+        app.get(TokenEncryptionService, { strict: false })
+      )
+      let failed: unknown
+      await r.serve(() =>
+        middleware.use(r.req, r.req.res, (error?: unknown) => (failed = error))
+      )
+      expect(failed).toBeUndefined()
+    }
+    const now = Date.now()
+    const clock = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(now + SESSION_RECHECK_MS + 1000)
+    try {
+      // on local the sign-in is local-idp's: the session's identity (remote-auth) cannot be re-checked here, and
+      // no local customer is linked, so the visitor is a guest on local
+      await check('local')
+      expect(browser[SESSION_COOKIE]).toBeDefined()
+      const onLocal = await request(app, browser, header('local'))
+      expect(
+        await (await onLocal.get(SessionService)).linkedCustomer()
+      ).toBeUndefined()
+      // back on remote: re-checked with remote-auth, still signed in, the same customer and cart
+      remoteAuth.state.calls.length = 0
+      await check('remote')
+      expect(browser[SESSION_COOKIE]).toBeDefined()
+      const back = await request(app, browser, header('remote'))
+      expect(await (await back.get(SessionService)).linkedCustomer()).toBe(
+        customer
+      )
+      expect((await (await back.get(CartService)).getCart())?.id).toBe(cart!.id)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+})

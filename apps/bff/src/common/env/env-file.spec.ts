@@ -15,6 +15,9 @@ describe('core secrets and port variables leave process.env before any port load
     process.env.FRONTEND_URL = 'http://shop.example'
     process.env.ACME_TOKEN = 'acme'
     process.env.UNDECLARED_VENDOR_KEY = 'stray'
+    // operator and tool variables the process itself reads (Nest's logger checks NO_COLOR on every line)
+    process.env.NO_COLOR = '1'
+    process.env.FORCE_COLOR = '0'
     {
       loadEnvFile()
       // what a port (or an SDK in the same process) can still read
@@ -43,6 +46,9 @@ describe('core secrets and port variables leave process.env before any port load
       // non-secret core and system variables stay for the core
       expect(process.env.FRONTEND_URL).toBe('http://shop.example')
       expect(process.env.PATH).toBe(saved.PATH)
+      expect(process.env.NO_COLOR).toBe('1')
+      expect(process.env.FORCE_COLOR).toBe('0')
+      expect(partEnv('NO_COLOR')).toBeUndefined()
     }
   })
 })

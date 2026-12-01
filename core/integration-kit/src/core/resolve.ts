@@ -63,6 +63,7 @@ export function mergeParts(a: Integration, b: Integration): Integration {
   const storefront = defined({
     productImages: sa.productImages ?? sb.productImages,
     contentImages: sa.contentImages ?? sb.contentImages,
+    previewOrigins: sa.previewOrigins ?? sb.previewOrigins,
     slots: sa.slots || sb.slots ? { ...sa.slots, ...sb.slots } : undefined,
     variants: sa.variants ?? sb.variants,
   })

@@ -1,4 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common'
+import {
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common'
 import type { Credentials, Port, SignedIn } from '@core/integration-kit'
 import type { Customer } from '@commercetools/platform-sdk'
 import { ServerClientService } from '@integrations/commercetools-core'
@@ -64,6 +68,16 @@ export class CommercetoolsIdentityProvider implements Omit<
       .me()
       .get()
       .execute()
+    // The login pre-check lets a sign-in through when its lookup fails: refuse an unverified e-mail here too.
+    if (body.isEmailVerified === false) {
+      await this.logout.logout({
+        accessToken: r.accessToken,
+        refreshToken: r.refreshToken,
+      })
+      throw new ForbiddenException(
+        'Please verify your email address before logging in'
+      )
+    }
     return {
       identity: this.toIdentity(body),
       commerceSession: {

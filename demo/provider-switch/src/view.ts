@@ -109,6 +109,26 @@ function ownUnavailability(option: ProviderOption): string | undefined {
     : undefined
 }
 
+/**
+ * The categories in an order where each comes after the switched categories its options need (`auth` after
+ * `commerce` whichever comes first in the lists); otherwise, and for a cycle, in list order.
+ */
+function needsFirst(view: ProviderView): ProviderView {
+  const pending = [...view]
+  const ordered: CategoryView[] = []
+  while (pending.length) {
+    const ready = pending.findIndex((c) =>
+      c.options.every((o) =>
+        Object.keys(o.requires?.needs ?? {}).every(
+          (n) => n === c.category || !pending.some((p) => p.category === n)
+        )
+      )
+    )
+    ordered.push(...pending.splice(Math.max(ready, 0), 1))
+  }
+  return ordered
+}
+
 /** The chosen provider if its requirements are met, else the first one whose are. */
 export function resolveProviders(
   view: ProviderView,
@@ -117,7 +137,7 @@ export function resolveProviders(
   const providers: Selection = {}
   const unavailable: Partial<Record<Category, string>> = {}
   const switched = new Set(view.map((c) => c.category))
-  for (const c of view) {
+  for (const c of needsFirst(view)) {
     const wanted = c.options.find((o) => o.id === chosen[c.category])
     const ordered = wanted
       ? [wanted, ...c.options.filter((o) => o !== wanted)]

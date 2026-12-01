@@ -1,4 +1,10 @@
-import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common'
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common'
 import { CustomerContext, TokenVault } from '@core/integration-kit'
 import type {
   Cart,
@@ -50,6 +56,8 @@ export interface ShopperApi {
       currentPassword: string,
       newPassword: string
     ): Promise<void>
+    /** Throws when the customer has no commercetools password (another identity provider manages it). */
+    assertOwnPassword(): void
   }
   carts: {
     /** The shopper's cart; any other id answers 404. */
@@ -93,6 +101,12 @@ export interface ShopperApi {
       expand?: string[]
     ): Promise<ShoppingList>
   }
+}
+
+const passwordManagedElsewhere = (): never => {
+  throw new ConflictException(
+    'The password of this account is managed by your sign-in provider'
+  )
 }
 
 const notFound = (what: string, id: string) =>
@@ -178,6 +192,7 @@ export class CustomerScope {
             .post({ body: { version, currentPassword, newPassword } })
             .execute()
         },
+        assertOwnPassword: () => undefined,
       },
       carts: {
         get: (id, expand) =>
@@ -407,15 +422,9 @@ export class CustomerScope {
               })
               .execute()
           ).body,
-        changePassword: async (version, currentPassword, newPassword) => {
-          await c
-            .customers()
-            .password()
-            .post({
-              body: { id: customerId, version, currentPassword, newPassword },
-            })
-            .execute()
-        },
+        // the customer is ExternalAuth (or linked without a password): commercetools holds no password to check
+        changePassword: async () => passwordManagedElsewhere(),
+        assertOwnPassword: passwordManagedElsewhere,
       },
       carts: {
         get: ownCart,

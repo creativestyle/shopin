@@ -7,7 +7,14 @@ import { SecureRateLimit } from '../secure-rate-limit.decorator'
 
 const SECRET = 'internal-secret'
 
+// the internal secret is a core secret: read by import, never through ConfigService
+let mockEnv: Record<string, string | undefined> = {}
+jest.mock('../../env/env-file', () => ({
+  coreSecret: (name: string) => mockEnv[name],
+}))
+
 function createGuard(env: Record<string, string | undefined>) {
+  mockEnv = env
   const config = {
     get: jest.fn((key: string) => env[key]),
   } as unknown as ConfigService

@@ -200,11 +200,13 @@ export class RevocationList {
 
   /**
    * One revocation, under the file's lock (`<file>.lock`, created exclusively, so two instances never write at the
-   * same time): merge what the other instances wrote, apply it, write.
+   * same time): merge what the other instances wrote, apply it, write. It is applied in memory first, so this
+   * instance refuses the session even when the shared file cannot be locked or written (the merge keeps the later
+   * entry, so applying it again under the lock changes nothing).
    */
   private change(now: number, apply: () => void): void {
+    apply()
     if (!this.file) {
-      apply()
       this.prune(now)
       return
     }
