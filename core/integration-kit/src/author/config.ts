@@ -7,6 +7,7 @@ import { validateConfig } from '../core/resolve'
 import type { Category } from './categories'
 import type { Integration } from './descriptor'
 import type { ServingPorts } from './port-types'
+import { ConfigError } from './config-error'
 
 /** What `defineConfig` returns (the BFF and the storefront build read it; a shop only exports it). */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -60,7 +61,7 @@ export function defineConfig(config: ShopConfig): ShopinConfig {
     config as unknown as Parameters<typeof validateConfig>[0]
   )
   if (errors.length) {
-    throw new Error(`shopin.config:\n  - ${errors.join('\n  - ')}`)
+    throw new ConfigError(`shopin.config:\n  - ${errors.join('\n  - ')}`)
   }
   return resolved
 }

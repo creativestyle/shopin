@@ -1,5 +1,6 @@
 import { Logger, Module, type DynamicModule, type Type } from '@nestjs/common'
 import {
+  ConfigError,
   CustomerContext,
   Delegates,
   PortOptions,
@@ -113,7 +114,7 @@ export function mountable(modules: Type[]): Type[] {
     })
   )
   if (undeclared.length) {
-    throw new Error(
+    throw new ConfigError(
       `BFF: controllers without @Reads(...) (from @core/integration-kit): ${undeclared.join(', ')}`
     )
   }
@@ -310,7 +311,7 @@ function assertLinkable(ports: ServingPorts): void {
   }
   // the commerce platform's own sign-in links nothing; every other sign-in links through `customers`
   if (!isOwnSignIn() && !ports.commerce.customers) {
-    throw new Error(
+    throw new ConfigError(
       `shopin.config: sign-in through "${providers.auth}" needs the commerce integration to link customer accounts, and "${providers.commerce}" does not (its README says whether a setting allows it)`
     )
   }

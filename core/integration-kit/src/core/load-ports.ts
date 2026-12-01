@@ -1,6 +1,7 @@
 import type { Category, EnvSchema, PortDefinition, ProviderId } from '../index'
 import { textOf, type ShopinConfig } from './catalog'
 import { chosenPorts, neededOf } from './env'
+import { ConfigError } from '../author/config-error'
 
 export interface LoadedPort {
   category: Category
@@ -81,7 +82,7 @@ export function loadPorts(
     return [{ category, integration, options, via }]
   })
   if (missing.size) {
-    throw new Error(
+    throw new ConfigError(
       `shopin.config: missing env for the chosen providers:\n${[...missing]
         .map(
           ([id, names]) =>
@@ -103,12 +104,12 @@ export function loadPorts(
       if ((error as { code?: string }).code !== 'MODULE_NOT_FOUND') {
         throw error
       }
-      throw new Error(
+      throw new ConfigError(
         `shopin.config: "${integration.id}" (${category}) cannot load: ${(error as Error).message.split('\n')[0]}. Its packages are not installed for this config: run npm run setup`
       )
     }
     if (port?.category !== category) {
-      throw new Error(
+      throw new ConfigError(
         `shopin.config: "${integration.id}" ports.${category} must return port('${category}', …)`
       )
     }

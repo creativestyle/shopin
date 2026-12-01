@@ -10,9 +10,6 @@ import {
 import cookieParser from 'cookie-parser'
 import { plainBootError } from './common/boot/boot'
 
-/** True until Nest has built every module and port: an error then is a boot problem (main's catch). */
-let building = true
-
 async function bootstrap() {
   // loaded here, not imported above: a configuration problem while it loads is reported plainly (below)
   /* eslint-disable @typescript-eslint/no-require-imports */
@@ -27,7 +24,6 @@ async function bootstrap() {
     bufferLogs: true,
     autoFlushLogs: false,
   })
-  building = false
 
   app.useLogger(app.get(Logger))
   app.flushLogs()
@@ -58,7 +54,7 @@ async function bootstrap() {
   await app.listen(process.env.PORT ?? 4000)
 }
 bootstrap().catch((error: unknown) => {
-  const plain = plainBootError(error, building)
+  const plain = plainBootError(error)
   if (plain === undefined) {
     throw error
   }

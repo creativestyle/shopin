@@ -5,11 +5,11 @@ serves, and how a shop chooses integrations in one config.
 
 ## Entry points
 
-| Import                          | For                        | What it holds                                                                                                                                                                  |
-| ------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@core/integration-kit`         | integration authors, shops | `defineIntegration`, `port`, `defineConfig`, the port types, and the injectables a port receives: `PortOptions`, `RequestContext`, `TokenVault`, `CustomerContext`             |
-| `@core/integration-kit/testing` | integration authors        | `commerceContract` (the commerce contract suite), `buildPort` (builds a port as the BFF does; needs `@nestjs/testing`) and `recordedFetch` (replays recorded vendor responses) |
-| `@core/integration-kit/core`    | the framework              | `loadPorts`, `requiredEnv`, `validateConfig`, `storefrontData`. Its types are exported only under the `shopin-framework` export condition: not an API for integrations         |
+| Import                          | For                        | What it holds                                                                                                                                                                                                                                         |
+| ------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@core/integration-kit`         | integration authors, shops | `defineIntegration`, `port`, `defineConfig`, `ConfigError` (a configuration problem: the BFF stops with its message, no stack), the port types, and the injectables a port receives: `PortOptions`, `RequestContext`, `TokenVault`, `CustomerContext` |
+| `@core/integration-kit/testing` | integration authors        | `commerceContract` (the commerce contract suite), `buildPort` (builds a port as the BFF does; needs `@nestjs/testing`) and `recordedFetch` (replays recorded vendor responses)                                                                        |
+| `@core/integration-kit/core`    | the framework              | `loadPorts`, `requiredEnv`, `validateConfig`, `storefrontData`. Its types are exported only under the `shopin-framework` export condition: not an API for integrations                                                                                |
 
 ## Extending
 

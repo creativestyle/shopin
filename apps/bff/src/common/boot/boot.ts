@@ -1,3 +1,4 @@
+import { ConfigError } from '@core/integration-kit'
 import { revocationFile, revocationFileProblem } from '../session/revocations'
 
 const REQUIRED_SECRETS = [
@@ -36,9 +37,12 @@ export function coreEnvProblems(
 const BOOT_HINT =
   "The core's variables are in .env.example (npm run setup creates a local .env); each integration's README lists its own (integrations/README.md links them)."
 
+/** The boot stopped: every problem at once, already in the form `plainBootError` prints. */
+class CannotStart extends ConfigError {}
+
 /**
  * Runs `load` (the ports, which read their variables) and stops the boot once, listing every problem of the
- * core's variables and of the integrations' together. A problem that is not about configuration is thrown as it is.
+ * core's variables and of the integrations' together. Any other error is thrown as it is.
  */
 export function bootable<T>(load: () => T): T {
   const problems = coreEnvProblems()
@@ -46,41 +50,29 @@ export function bootable<T>(load: () => T): T {
   try {
     loaded = load()
   } catch (error) {
-    if (!isConfigProblem(error)) {
+    if (!(error instanceof ConfigError)) {
       throw error
     }
-    problems.push((error as Error).message.replace(/^shopin\.config: /, ''))
+    problems.push(error.message.replace(/^shopin\.config: /, ''))
   }
   if (problems.length) {
-    throw new Error(cannotStart(problems))
+    throw new CannotStart(cannotStart(problems))
   }
   return loaded as T
 }
-
-/** A boot error about the shop config or the environment (shown without a stack), not a bug. */
-const isConfigProblem = (error: unknown): boolean =>
-  error instanceof Error && /^(shopin\.config|BFF):/.test(error.message)
 
 /** How a boot problem is shown: one line per problem, then where the variables are documented. */
 const cannotStart = (problems: string[]): string =>
   `BFF: cannot start:\n${problems.map((p) => `  - ${p.replace(/\n/g, '\n  ')}`).join('\n')}\n${BOOT_HINT}`
 
 /**
- * What the BFF prints when it cannot start: a configuration or environment problem as its plain message (no Node
- * stack; the person who reads it edits .env or shopin.config.ts, not the code). While the ports are built
- * (`building`), a plain `Error` an integration throws (a locale without a store key) is such a
- * problem too; a `TypeError` or Nest's own errors stay bugs. Undefined for any other error.
+ * What the BFF prints when it cannot start: a `ConfigError` (from the shop config, the kit or an integration's
+ * port) as its plain message, without a Node stack; the person who reads it edits .env or shopin.config.ts, not the
+ * code. Undefined for any other error: a bug keeps its stack.
  */
-export function plainBootError(
-  error: unknown,
-  building = false
-): string | undefined {
-  if (isConfigProblem(error)) {
-    return (error as Error).message
+export function plainBootError(error: unknown): string | undefined {
+  if (error instanceof CannotStart) {
+    return error.message
   }
-  const integrationProblem =
-    building &&
-    error instanceof Error &&
-    Object.getPrototypeOf(error) === Error.prototype
-  return integrationProblem ? cannotStart([error.message]) : undefined
+  return error instanceof ConfigError ? cannotStart([error.message]) : undefined
 }

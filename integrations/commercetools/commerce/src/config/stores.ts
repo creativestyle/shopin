@@ -1,3 +1,5 @@
+import { ConfigError } from '@core/integration-kit'
+
 /** The shop's store key per locale (`commercetools({ storeKeys })` in shopin.config.ts). */
 export type StoreKeys = Readonly<Record<string, string>>
 
@@ -82,7 +84,7 @@ export function storeKeysFor(
       : []),
   ]
   if (problems.length) {
-    throw new Error(`commercetools: ${problems.join('; ')}`)
+    throw new ConfigError(`commercetools: ${problems.join('; ')}`)
   }
   return new StoreKeyMap(map, locales[0])
 }

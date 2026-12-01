@@ -1,4 +1,9 @@
-import { defineConfig, defineIntegration, port } from '@core/integration-kit'
+import {
+  ConfigError,
+  defineConfig,
+  defineIntegration,
+  port,
+} from '@core/integration-kit'
 
 /**
  * A shop config whose commerce port throws while the BFF builds it (as a commerce port does for a locale
@@ -12,7 +17,7 @@ const broken = defineIntegration({
     commerce: () =>
       port('commerce', {
         useFactory: () => {
-          throw new Error(
+          throw new ConfigError(
             'broken: no store key for fr-FR: add it to broken({ storeKeys })'
           )
         },
