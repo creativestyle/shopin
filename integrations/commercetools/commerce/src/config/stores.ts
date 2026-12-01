@@ -1,7 +1,8 @@
 /** The shop's store key per locale (`commercetools({ storeKeys })` in shopin.config.ts). */
 export type StoreKeys = Readonly<Record<string, string>>
 
-function parseStoreKeys(raw: string): Map<string, string> {
+/** `en-US:us-store,de-DE:eu-store` (COMMERCETOOLS_STORE_KEYS) as store key per locale; malformed pairs are skipped. */
+export function parseStoreKeys(raw: string): Map<string, string> {
   const map = new Map<string, string>()
   for (const pair of raw.split(',')) {
     const idx = pair.indexOf(':')

@@ -50,7 +50,7 @@ integrations/       # One package per vendor and category: integrations/<vendor>
   mock/psp/                 # Mock payment provider and the demo payment page it redirects to
 test/
   e2e/              # Playwright: platform specs, journey stack, smoke specs
-demo/               # The SHOPin demo (npm run use demo; npm run use demo remove deletes it)
+demo/               # The SHOPin demo (npm run use demo)
   shop/             # The demo's shop config (as config/shop), behind the provider switch
   storefront/       # The demo's storefront slots: /setup page, demo notice, tracking tags
   provider-switch/  # Per-request provider per category (X-<Category>-Provider headers); demo and dev only
@@ -98,7 +98,7 @@ Presentation (Next.js) → BFF (NestJS) → Integration adapters → External AP
 
 ## Conventions
 
-- **Integrations are self-contained** — a package under `integrations/<vendor>/<category>` imports no other integration (only its vendor's `integrations/<vendor>/core`), nothing from `apps/`, `demo/` or `test/`, and no relative path outside its folder. Code outside `integrations/` imports no integration package or vendor SDK (exceptions only in the `ALLOW` list of `eslint.boundaries.config.mjs`), and no relative import path goes through an `integrations/` folder. `npm run lint:boundaries` (part of `npm run lint`) enforces both. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into `integrations/<vendor>/core`.
+- **Integrations are self-contained** — a package under `integrations/<vendor>/<category>` imports no other integration (only its vendor's `integrations/<vendor>/core`), nothing from `apps/`, `demo/` or `test/`, and no relative path outside its folder. Code outside `integrations/` imports no integration package or vendor SDK, and no relative import path goes through an `integrations/` folder. `npm run lint:boundaries` (part of `npm run lint`) enforces both. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into `integrations/<vendor>/core`.
 - **Feature-based directories** in `apps/presentation/features/` — one dir per domain (account, auth, cart, checkout, etc.). Internal imports are ESLint-enforced.
 - **Contracts first** — define Zod schemas in `core/contracts` before implementing. Naming: `*Schema` for Zod, `*Response`/`*Request` for types.
 - **UI components** use shadcn/ui patterns with `cva` for variants. Design tokens via Tailwind — no hardcoded color/spacing values.

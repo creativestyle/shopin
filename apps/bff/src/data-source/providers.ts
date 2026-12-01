@@ -49,9 +49,6 @@ interface Resolved extends Serving {
 }
 const perRequest = new WeakMap<object, Resolved>()
 
-/** `ownSignIn` per provider serving both auth and commerce, decided once (the demo switches providers per request). */
-const ownSignInByProvider = new Map<ProviderId, boolean>()
-
 /**
  * Whether sign-in is the commerce platform's own (the platform's sign-in over the same platform's commerce): one provider
  * serves auth and commerce (a vendor's parts share one id), and its descriptor requires exactly this commerce
@@ -65,13 +62,8 @@ function ownSignInOf({ auth, commerce }: Serving['providers']): boolean {
   if (!auth || auth !== commerce) {
     return false
   }
-  let own = ownSignInByProvider.get(auth)
-  if (own === undefined) {
-    const needs = byId.get(auth)?.requires?.auth?.needs.commerce
-    own = needs !== undefined && needs === keyOf(commerce)
-    ownSignInByProvider.set(auth, own)
-  }
-  return own
+  const needs = byId.get(auth)?.requires?.auth?.needs.commerce
+  return needs !== undefined && needs === keyOf(commerce)
 }
 
 function resolve(): Resolved {

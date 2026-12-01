@@ -5,9 +5,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import view_ from '@demo/provider-switch/view'
-import { setupRows } from '../dist/rows.js'
 
-const { providerView, COMMERCE_SEARCH } = view_
+const { providerView, switcherOptions, COMMERCE_SEARCH } = view_
 const integ = (id, label, description, requires) => ({
   id,
   label,
@@ -33,7 +32,10 @@ const view = providerView({
 })
 
 test('a row per switched category, an option per integration, named by its descriptor label', () => {
-  const rows = setupRows(view, { commerce: 'fx-platform', search: 'fx-index' })
+  const rows = switcherOptions(view, {
+    commerce: 'fx-platform',
+    search: 'fx-index',
+  })
   assert.deepEqual(
     rows.map((r) => [r.category, r.cookie]),
     [
@@ -44,19 +46,19 @@ test('a row per switched category, an option per integration, named by its descr
   assert.deepEqual(rows[0].options, [
     {
       id: 'fx-platform',
-      name: 'Fixture platform',
+      label: 'Fixture platform',
       description: 'catalog and carts of the project',
       selected: true,
     },
     {
       id: 'fx-sample',
-      name: 'Sample: data',
+      label: 'Sample: data',
       description: 'generated, no account',
       selected: false,
     },
   ])
   assert.deepEqual(
-    rows[1].options.map((o) => [o.id, o.name, o.selected]),
+    rows[1].options.map((o) => [o.id, o.label, o.selected]),
     [
       ['commerce', "The commerce platform's own product search", false],
       ['fx-index', 'Fixture index', true],
@@ -65,7 +67,10 @@ test('a row per switched category, an option per integration, named by its descr
 })
 
 test('a pairing that does not work together is disabled with the reason its descriptor declares', () => {
-  const rows = setupRows(view, { commerce: 'fx-sample', search: 'fx-index' })
+  const rows = switcherOptions(view, {
+    commerce: 'fx-sample',
+    search: 'fx-index',
+  })
   const search = rows.find((r) => r.category === 'search')
   assert.equal(search.options.find((o) => o.id === 'commerce').selected, true)
   const disabled = search.options.find((o) => o.id === 'fx-index')
@@ -74,34 +79,17 @@ test('a pairing that does not work together is disabled with the reason its desc
 })
 
 test('a descriptor without a description shows its name only; one without a label, its id', () => {
-  const rows = setupRows(
+  const rows = switcherOptions(
     providerView({
       cms: [integ('fx-plain', 'Plain CMS'), { id: 'fx-bare', ports: {} }],
     }),
     {}
   )
   assert.deepEqual(
-    rows[0].options.map((o) => [o.name, o.description]),
+    rows[0].options.map((o) => [o.label, o.description]),
     [
       ['Plain CMS', ''],
       ['fx-bare', ''],
     ]
-  )
-})
-
-test("the commerce platform's own search (no descriptor) takes the name the page gives in its language", () => {
-  const name = 'Die eigene Produktsuche der Commerce-Plattform'
-  const rows = setupRows(view, { commerce: 'fx-platform' }, name)
-  assert.deepEqual(
-    rows[1].options.map((o) => [o.id, o.name]),
-    [
-      ['commerce', name],
-      ['fx-index', 'Fixture index'],
-    ]
-  )
-  // only that option: the commerce row keeps its descriptor names
-  assert.deepEqual(
-    rows[0].options.map((o) => o.name),
-    ['Fixture platform', 'Sample: data']
   )
 })

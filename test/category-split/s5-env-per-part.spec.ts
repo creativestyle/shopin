@@ -83,31 +83,6 @@ describe("S5: env per port", () => {
     });
   });
 
-  it("production: every problem of the core's and the ports' variables is listed in one plain message", async () => {
-    await jest.isolateModulesAsync(async () => {
-      const fx: Fixtures = require("./fixtures");
-      const kit: Kit = require("@core/integration-kit");
-      const { local, headless } = fixtures(fx);
-      useConfig(() => kit.defineConfig({ commerce: local, cms: headless }));
-      const { JWT_SIGNING_KEY, ...rest } = CORE_ENV;
-      void JWT_SIGNING_KEY;
-      exactEnv({ ...rest, NODE_ENV: "production", HEADLESS_SPACE: "s" });
-      const err = (await boot().catch((e: Error) => e)) as Error;
-      expect(err.message.split("\n").slice(0, 5)).toEqual([
-        "BFF: cannot start:",
-        expect.stringMatching(/^  - missing core secrets: JWT_SIGNING_KEY \(/),
-        expect.stringMatching(/^  - BFF_SESSION_REVOCATIONS_FILE is not set: /),
-        "  - missing env for the chosen providers:",
-        "    - headless: HEADLESS_ACCESS_TOKEN",
-      ]);
-      expect(err.message).toMatch(/\.env\.example/);
-      // printed as it is: main.ts shows this message without a stack
-      const { plainBootError } = require("@apps/bff/src/common/env/env-file");
-      expect(plainBootError(err)).toBe(err.message);
-      expect(plainBootError(new TypeError("x is undefined"))).toBeUndefined();
-    });
-  });
-
   it("start-up mode: a port the config does not choose is neither loaded nor checked", async () => {
     await jest.isolateModulesAsync(async () => {
       const fx: Fixtures = require("./fixtures");

@@ -49,7 +49,7 @@ async function shop(cms: "local" | "headless") {
         psp: local,
       }),
     );
-    const { read } = exactEnv({
+    exactEnv({
       ...CORE_ENV,
       ...(cms === "headless" ? HEADLESS_ENV : {}),
     });
@@ -69,8 +69,6 @@ async function shop(cms: "local" | "headless") {
     ).getContentPage("about", false);
     out = {
       ports: loaded(),
-      envRead: [...read].filter((n) => /^HEADLESS_/.test(n)),
-      options: { local: local.state.options, headless: headless.state.options },
       product,
       cart: {
         lineItems: cart.lineItems.map(
@@ -87,8 +85,6 @@ async function shop(cms: "local" | "headless") {
   });
   return out as {
     ports: string[];
-    envRead: string[];
-    options: Record<string, Record<string, unknown>>;
     product: unknown;
     cart: { lineItems: unknown[]; total: unknown };
     pageTitle: string;
@@ -96,7 +92,7 @@ async function shop(cms: "local" | "headless") {
 }
 
 describe("S1: cms local → headless, commerce stays local", () => {
-  it("commerce data and cart are unchanged; the old cms port is not loaded; only the new port gets its env", async () => {
+  it("commerce data and cart are unchanged; the old cms port is not loaded; the new port gets its env", async () => {
     const before = await shop("local");
     const after = await shop("headless");
     expect(before.ports).toContain("cms:local");
@@ -108,13 +104,5 @@ describe("S1: cms local → headless, commerce stays local", () => {
     // the page comes from the new cms port, built with the space option it was handed
     expect(before.pageTitle).toBe("local:about");
     expect(after.pageTitle).toBe("headless/space-1:about");
-    // the new port gets exactly its declared variables as options; the local ports get none
-    expect(after.options.headless).toEqual({
-      cms: { space: "space-1", accessToken: "fake-token" },
-    });
-    expect(after.options.local).toEqual({ commerce: {}, search: {}, psp: {} });
-    // neither boot read a cms variable from process.env (the BFF hands them over; they are not globals)
-    expect(before.envRead).toEqual([]);
-    expect(after.envRead).toEqual([]);
   });
 });

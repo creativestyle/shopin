@@ -18,7 +18,7 @@ type ConfigInput = { readonly [key: string]: unknown } & {
 }
 
 /** Keys of the shop config that are settings, not categories. */
-export const SETTINGS = ['contracts', 'cartFields', 'features']
+const SETTINGS = ['contracts', 'cartFields', 'features']
 
 /** The contracts a shop may extend (keys of `ContractExtensions`). */
 const CONTRACTS = ['cart']
@@ -50,7 +50,7 @@ const sharesPorts = (a: Integration, b: Integration) =>
  * first part's label, description and options (`mappers`) where a later part has none. A part serves only its own
  * category, so nothing of one part replaces another's.
  */
-export function mergeParts(a: Integration, b: Integration): Integration {
+function mergeParts(a: Integration, b: Integration): Integration {
   if (a === b || sharesPorts(a, b)) {
     return a
   }
@@ -149,7 +149,7 @@ export function validateConfig(config: ConfigInput): {
  * A category's integrations, deduplicated by id (one integration may serve several categories; a vendor's parts,
  * one package per category, are merged into one provider of that id).
  */
-export function resolveConfig(config: ConfigInput): ShopinConfig {
+function resolveConfig(config: ConfigInput): ShopinConfig {
   const integrations = new Map<string, Provider>()
   const providers: Partial<Record<Category, ProviderId>> = {}
   const kinds = Object.keys(config).filter((k) =>

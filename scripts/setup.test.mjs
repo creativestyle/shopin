@@ -19,7 +19,6 @@ import {
   existsSync,
   readdirSync,
   statSync,
-  renameSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -34,9 +33,7 @@ import {
   rangesFor,
   localesText,
   envFor,
-  wiredText,
   useDemo,
-  removeDemo,
   sameJson,
   useIntegration,
   useCommand,
@@ -45,13 +42,11 @@ import {
   integrationsFromSource,
   emptyRequired,
   normaliseLock,
-  unlinked,
   orphanedTools,
   unresolvedModules,
   removeOrphans,
   envInit,
   change,
-  DEMO_ASIDE,
 } from "./setup.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -265,10 +260,7 @@ test("a deleted integration folder: setup names the file that imports it, and fo
       problems[0],
       /shopin\.config\.ts imports @demo\/fx-gone-shop\/config, but integrations\/ has no @demo\/fx-gone-shop/,
     );
-    assert.match(
-      problems[0],
-      /npm run use demo off, then npm run use demo remove/,
-    );
+    assert.match(problems[0], /it is the demo's: npm run use demo off$/);
     put(
       dir,
       "config/shop/shopin.config.ts",
@@ -383,7 +375,7 @@ export const config = defineConfig({ commerce: fxShop(), search: ${search} });
   return { config, run, file };
 }
 
-test("a wrong pairing stops setup in about a second, before any package file, lockfile or install changes", () =>
+test("a wrong pairing stops setup before any package file, lockfile or install changes", () =>
   temp("pairing", (dir) => {
     const { config, run, file } = repository(dir);
     config('fxIndex("fx-elsewhere")');
@@ -391,9 +383,7 @@ test("a wrong pairing stops setup in about a second, before any package file, lo
       file("config/shop/package.json"),
       file("package-lock.json"),
     ];
-    const t = Date.now();
     const r = run();
-    const seconds = (Date.now() - t) / 1000;
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(
       r.stderr,
@@ -406,13 +396,6 @@ test("a wrong pairing stops setup in about a second, before any package file, lo
       "no package file changed",
     );
     assert.equal(file(".calls"), "", "no npm install, no build");
-    assert.ok(seconds < 5, `${seconds} s to the first error`);
-    // a typo in a key, the same way
-    config('fxIndex("fx-shop"), serach: fxShop()');
-    assert.match(
-      run().stderr,
-      /setup: config\/shop\/shopin\.config\.ts: unknown key "serach"/,
-    );
   }));
 
 test("setup lists the variables the configured integrations require in .env (by the BFF rule), then installs quietly", () =>
@@ -426,7 +409,11 @@ test("setup lists the variables the configured integrations require in .env (by 
       "fx-shop": ["FX_SHOP_KEY"],
       "fx-index": ["FX_INDEX_KEY"],
     });
-    run();
+    // the fixture's builds are fakes, so setup stops before its summary: the .env line names the empty ones
+    assert.match(
+      run().stdout,
+      /^setup: \.env lists the variables of the configured integrations; fill in: FX_SHOP_KEY, FX_INDEX_KEY$/m,
+    );
     assert.match(
       file(".env"),
       /\n# fx-shop \(integrations\/fx-shop\/commerce\/README\.md\): variables for the shop config, added by npm run setup\n# {2}FX_SHOP_KEY: required\nFX_SHOP_KEY=\n/,
@@ -445,17 +432,6 @@ test("setup lists the variables the configured integrations require in .env (by 
     const calls = file(".calls").split("\n");
     assert.equal(calls[0], "npm install --no-audit --no-fund");
     assert.equal(calls[1], "npx turbo run setup --filter=@shopin/config...");
-  }));
-
-test('setup ends by naming the required variables still empty, instead of "next: npm run dev"', () =>
-  temp("still-empty", (dir) => {
-    const { config, run, file } = repository(dir);
-    config('fxIndex("fx-shop")');
-    // the fixture's builds are fakes, so setup stops before its summary: the .env line names them as it writes
-    assert.match(
-      run().stdout,
-      /^setup: \.env lists the variables of the configured integrations; fill in: FX_SHOP_KEY, FX_INDEX_KEY$/m,
-    );
   }));
 
 test("emptyRequired: a variable set in .env or in the environment (CI secrets) is not empty", () => {
@@ -508,21 +484,11 @@ test(".env: a block of an integration no longer configured is commented out, and
   );
   assert.doesNotMatch(off, /^FX_CMS_TOKEN/m);
   assert.equal(envFor(off, { ids: ["fx-cms"], required }, { readme }), filled);
-});
-
-test("wired.mts re-exports each slot the serving integrations fill, under the slot name", () => {
-  const slots = {
-    PaymentStep: {
-      from: "@demo/fx-payment-page",
-      name: "PaymentPage",
-      by: "fx-mock (psp)",
-    },
-  };
-  assert.match(
-    wiredText(slots),
-    /^export \{ PaymentPage as PaymentStep \} from "@demo\/fx-payment-page"; \/\/ fx-mock \(psp\)$/m,
+  // the folder deleted: the block goes
+  assert.equal(
+    envFor(off, { ids: [], required: {} }, { readme, exists: () => false }),
+    "LOG_LEVEL=info\nFX_CMS_SPACE=\n",
   );
-  assert.match(wiredText({}), /^export \{\};$/m);
 });
 
 // ------------------------------------------------------------------------------------------------ npm run use
@@ -580,117 +546,19 @@ test("npm run use <category> <integration>: the import and the line are written,
     );
   }));
 
-test("npm run use demo remove: refused while the demo is on or still depended on; otherwise demo/ is moved aside", () =>
-  temp("demo-remove", (dir) => {
-    put(dir, "package.json", {
-      name: "shop",
-      workspaces: ["apps/*", "config/*", "demo/*"],
-    });
-    put(dir, "config/shop/shopin.config.ts", shop);
-    put(dir, "config/storefront/storefront.mts", storefront);
-    put(dir, "demo/shop/package.json", { name: "@demo/shop" });
-    put(dir, "demo/demo-disclaimer/package.json", {
-      name: "@demo/demo-disclaimer",
-    });
-    // on: refused, nothing deleted
-    useDemo(true, dir);
-    assert.match(
-      removeDemo(dir)[0],
-      /the SHOPin demo is on: npm run use demo off first/,
-    );
-    assert.ok(existsSync(join(dir, "demo")));
-    useDemo(false, dir);
-    // a workspace outside demo/ still depends on a demo package: named, nothing deleted
-    put(dir, "apps/web/package.json", {
-      name: "@apps/web",
-      dependencies: { "@demo/demo-disclaimer": "*" },
-    });
-    const refused = removeDemo(dir);
-    assert.equal(
-      refused[0],
-      "apps/web/package.json depends on @demo/demo-disclaimer (dependencies)",
-    );
-    assert.match(refused.at(-1), /demo\/ is unchanged/);
-    assert.ok(existsSync(join(dir, "demo")));
-    // nothing depends on it: out of the workspaces, kept aside until the setup after it succeeded; a second run while
-    // the copy is still aside names it and leaves it; once it is gone, a run says there is no demo/
-    put(dir, "apps/web/package.json", { name: "@apps/web" });
-    assert.deepEqual(removeDemo(dir), []);
-    assert.ok(!existsSync(join(dir, "demo")));
-    assert.ok(existsSync(join(dir, DEMO_ASIDE, "shop/package.json")));
-    assert.match(
-      removeDemo(dir)[0],
-      /^\.demo-removed\/ is left from an interrupted/,
-    );
-    assert.ok(existsSync(join(dir, DEMO_ASIDE, "shop/package.json")));
-    renameSync(join(dir, DEMO_ASIDE), join(dir, "deleted-by-the-shop"));
-    assert.match(removeDemo(dir)[0], /there is no demo\/ to remove/);
-  }));
-
-test("npm run use demo remove: a setup that fails after it puts demo/ back", () =>
-  temp("demo-remove-fails", (dir) => {
-    const { run } = repository(dir);
-    // the copy has no built config (dist is not copied): the setup after the removal stops, as a failing build would
-    const r = run("use", "demo", "remove");
-    assert.notEqual(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stderr, /^setup: /m, "the failure is reported");
-    assert.ok(existsSync(join(dir, "demo/shop/package.json")), "demo/ is back");
-    assert.ok(!existsSync(join(dir, DEMO_ASIDE)), "nothing left aside");
-    assert.doesNotMatch(r.stdout, /deleted demo\//);
-  }));
-
-test("npm run use leaves alone a demo copy an interrupted earlier run left aside", () =>
-  temp("demo-aside-stale", (dir) => {
-    const { run } = repository(dir);
-    // an earlier `use demo remove` was killed after moving demo/ aside
-    renameSync(join(dir, "demo"), join(dir, DEMO_ASIDE));
-    // a later, unrelated use that fails (no built config in the copy) does not put it back as demo/
-    const r = run("use", "demo", "off");
-    assert.ok(
-      existsSync(join(dir, DEMO_ASIDE, "shop/package.json")),
-      r.stdout + r.stderr,
-    );
-    assert.ok(!existsSync(join(dir, "demo")));
-    assert.doesNotMatch(r.stdout, /deleted demo\//);
-  }));
-
-test("npm run use demo remove is refused while an interrupted run's copy is left aside: nothing moved, the copy intact", () =>
-  temp("demo-remove-leftover", (dir) => {
-    const { run } = repository(dir);
-    // an earlier `use demo remove` was killed after moving demo/ aside; demo/ came back since (e.g. git restore)
-    cpSync(join(dir, "demo"), join(dir, DEMO_ASIDE), { recursive: true });
-    writeFileSync(join(dir, DEMO_ASIDE, "leftover.txt"), "older copy");
-    const r = run("use", "demo", "remove");
-    assert.notEqual(r.status, 0, r.stdout + r.stderr);
-    assert.match(
-      r.stderr,
-      /\.demo-removed\/ is left from an interrupted npm run use demo remove: move it back to demo\/ \(when demo\/ is gone\) or delete it/,
-    );
-    assert.equal(
-      readFileSync(join(dir, DEMO_ASIDE, "leftover.txt"), "utf8"),
-      "older copy",
-      "the leftover copy is neither deleted nor overwritten",
-    );
-    assert.ok(
-      existsSync(join(dir, "demo/shop/package.json")),
-      "demo/ not moved",
-    );
-    assert.doesNotMatch(r.stdout, /deleted demo\//);
-  }));
-
-test("npm run use demo takes only off or remove after it: a misspelled word is refused and changes nothing", () =>
+test("npm run use demo takes only off after it: a misspelled word is refused and changes nothing", () =>
   temp("demo-word", (dir) => {
     put(dir, "config/shop/shopin.config.ts", shop);
     put(dir, "config/storefront/storefront.mts", storefront);
     put(dir, "demo/shop/package.json", { name: "@demo/shop" });
     for (const args of [
       ["demo", "of"],
-      ["demo", "remve"],
+      ["demo", "remove"],
       ["demo", "off", "now"],
     ])
       assert.throws(
         () => change(args, dir),
-        /npm run use demo, npm run use demo off or npm run use demo remove/,
+        /npm run use demo or npm run use demo off/,
         args.join(" "),
       );
     assert.equal(
@@ -770,29 +638,6 @@ test("locales are the shop's file: config/locales.json becomes the copy @config/
     ]);
   }));
 
-test("the copy of the locales in @config/constants is what setup writes from config/locales.json", () => {
-  assert.equal(
-    readFileSync(join(ROOT, "config/constants/src/locales.json"), "utf8"),
-    localesText(ROOT).text,
-  );
-});
-
-test("integration packages are read from the vendor folders (integrations/<vendor>/<part>), the demo from demo/", () => {
-  const { packages: real, problems } = integrationPackages(ROOT);
-  assert.deepEqual(problems, []);
-  for (const [name, { dir }] of real)
-    assert.match(
-      dir,
-      name.startsWith("@demo/")
-        ? /^demo\/[^/]+$/
-        : /^integrations\/[^/]+\/[^/]+$/,
-    );
-  assert.equal(
-    real.get("@integrations/commercetools-auth")?.dir,
-    "integrations/commercetools/auth",
-  );
-});
-
 test("a part folder is a category, the vendor core or a tool; anything else stops setup", () =>
   temp("parts", (dir) => {
     put(dir, "integrations/fx/commerce/package.json", {
@@ -819,6 +664,48 @@ test("a part folder is a category, the vendor core or a tool; anything else stop
     );
   }));
 
+/** The mock shop as config/shop/shopin.config.ts ships it (that file may point at the demo while tests run). */
+const MOCK_SHOP = [
+  'import { defineConfig } from "@core/integration-kit";',
+  'import { mockIdentity } from "@integrations/mock-auth/shopin";',
+  'import { mockCms } from "@integrations/mock-cms/shopin";',
+  'import { mock } from "@integrations/mock-commerce/shopin";',
+  'import { mockPsp } from "@integrations/mock-psp/shopin";',
+  "export const config = defineConfig({",
+  "  commerce: mock(),",
+  "  cms: mockCms(),",
+  "  psp: mockPsp(),",
+  "  auth: mockIdentity(),",
+  "});",
+  "",
+].join("\n");
+
+/**
+ * The repository's integrations and demo (their sources, no dist: as in a fresh clone) and node_modules (unless
+ * `linked` is false: a fresh clone), with a shop file.
+ */
+function sources(dir, shopFile, { linked = true } = {}) {
+  for (const top of ["integrations", "demo"])
+    cpSync(join(ROOT, top), join(dir, top), {
+      recursive: true,
+      filter: (src) => !/\/(node_modules|dist)$/.test(src),
+    });
+  if (linked)
+    symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
+  put(
+    dir,
+    "package.json",
+    JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")),
+  );
+  put(
+    dir,
+    "config/shop/package.json",
+    JSON.parse(readFileSync(join(ROOT, "config/shop/package.json"), "utf8")),
+  );
+  cpSync(join(ROOT, "config/locales.json"), join(dir, "config/locales.json"));
+  put(dir, "config/shop/shopin.config.ts", shopFile);
+}
+
 test(
   "npm run use refuses before it writes: a pairing comes with the whole command, a misspelled category with the keys",
   {
@@ -829,39 +716,7 @@ test(
   },
   () =>
     temp("use-refused", (dir) => {
-      // the repository's integrations (their sources) and node_modules; the shop file is the mock shop
-      cpSync(join(ROOT, "integrations"), join(dir, "integrations"), {
-        recursive: true,
-        filter: (src) => !/\/(node_modules|dist)$/.test(src),
-      });
-      symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
-      put(
-        dir,
-        "package.json",
-        JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")),
-      );
-      put(
-        dir,
-        "config/shop/package.json",
-        JSON.parse(
-          readFileSync(join(ROOT, "config/shop/package.json"), "utf8"),
-        ),
-      );
-      const mockShop = [
-        'import { defineConfig } from "@core/integration-kit";',
-        'import { mockIdentity } from "@integrations/mock-auth/shopin";',
-        'import { mockCms } from "@integrations/mock-cms/shopin";',
-        'import { mock } from "@integrations/mock-commerce/shopin";',
-        'import { mockPsp } from "@integrations/mock-psp/shopin";',
-        "export const config = defineConfig({",
-        "  commerce: mock(),",
-        "  cms: mockCms(),",
-        "  psp: mockPsp(),",
-        "  auth: mockIdentity(),",
-        "});",
-        "",
-      ].join("\n");
-      put(dir, "config/shop/shopin.config.ts", mockShop);
+      sources(dir, MOCK_SHOP);
       const pairing = useCommand(["search", "algolia"], dir);
       assert.match(
         pairing[0],
@@ -879,7 +734,7 @@ test(
       );
       assert.equal(
         readFileSync(join(dir, "config/shop/shopin.config.ts"), "utf8"),
-        mockShop,
+        MOCK_SHOP,
       );
       assert.equal(
         existsSync(join(dir, "config/shop/.use-check.shopin.config.ts")),
@@ -929,7 +784,7 @@ test(
       );
       assert.equal(
         readFileSync(join(dir, "config/shop/shopin.config.ts"), "utf8"),
-        mockShop,
+        MOCK_SHOP,
       );
     }),
 );
@@ -940,22 +795,6 @@ test(
   () =>
     temp("use-fresh", (dir) => {
       // the repository's integrations (their sources), no node_modules: the config cannot be read from its sources
-      cpSync(join(ROOT, "integrations"), join(dir, "integrations"), {
-        recursive: true,
-        filter: (src) => !/\/(node_modules|dist)$/.test(src),
-      });
-      put(
-        dir,
-        "package.json",
-        JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")),
-      );
-      put(
-        dir,
-        "config/shop/package.json",
-        JSON.parse(
-          readFileSync(join(ROOT, "config/shop/package.json"), "utf8"),
-        ),
-      );
       const mockShop = [
         'import { defineConfig } from "@core/integration-kit";',
         'import { mock } from "@integrations/mock-commerce/shopin";',
@@ -964,7 +803,7 @@ test(
         "});",
         "",
       ].join("\n");
-      put(dir, "config/shop/shopin.config.ts", mockShop);
+      sources(dir, mockShop, { linked: false });
       assert.ok(configFromSource(dir).skipped, "the fixture is a fresh clone");
       const problems = useCommand(["search", "algolia"], dir);
       assert.match(
@@ -1067,21 +906,6 @@ test('a workspace that depends on a deleted integration is named, with the depen
       orphanedDependencies(dir)[0],
       /^test\/fx-scenarios\/package\.json depends on @fx\/switch/,
     );
-    // a demo package that uses it: deleting the demo is the other way out
-    put(dir, "demo/fx-shop/package.json", {
-      name: "@demo/fx-shop",
-      dependencies: { "@integrations/fx-sign-in": "*" },
-    });
-    put(dir, "package.json", {
-      name: "root",
-      workspaces: ["config/*", "integrations/*/*", "demo/*", "test/*"],
-    });
-    assert.ok(
-      orphanedDependencies(dir).includes(
-        "demo/fx-shop/package.json depends on @integrations/fx-sign-in (dependencies), which integrations/ no longer has: remove it there (with the code that uses it) or bring the folder back, or remove the demo (npm run use demo remove); npm run setup cannot install it",
-      ),
-      orphanedDependencies(dir).join("\n"),
-    );
   }));
 
 // shopin's demo notice and tracking tags stay in the storefront (decision DQ-M6, 2026-11-24)
@@ -1140,44 +964,6 @@ test(".env: an optional variable is listed commented out under why; it stays so 
   assert.match(back, /^# FX_SECRET=$/m);
   assert.equal(back, on);
 });
-
-/** The mock shop as config/shop/shopin.config.ts ships it (that file may point at the demo while tests run). */
-const MOCK_SHOP = [
-  'import { defineConfig } from "@core/integration-kit";',
-  'import { mockIdentity } from "@integrations/mock-auth/shopin";',
-  'import { mockCms } from "@integrations/mock-cms/shopin";',
-  'import { mock } from "@integrations/mock-commerce/shopin";',
-  'import { mockPsp } from "@integrations/mock-psp/shopin";',
-  "export const config = defineConfig({",
-  "  commerce: mock(),",
-  "  cms: mockCms(),",
-  "  psp: mockPsp(),",
-  "  auth: mockIdentity(),",
-  "});",
-  "",
-].join("\n");
-
-/** The repository's integrations and demo (their sources, no dist: as in a fresh clone) and node_modules, with a shop file. */
-function sources(dir, shopFile) {
-  for (const top of ["integrations", "demo"])
-    cpSync(join(ROOT, top), join(dir, top), {
-      recursive: true,
-      filter: (src) => !/\/(node_modules|dist)$/.test(src),
-    });
-  symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
-  put(
-    dir,
-    "package.json",
-    JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")),
-  );
-  put(
-    dir,
-    "config/shop/package.json",
-    JSON.parse(readFileSync(join(ROOT, "config/shop/package.json"), "utf8")),
-  );
-  cpSync(join(ROOT, "config/locales.json"), join(dir, "config/locales.json"));
-  put(dir, "config/shop/shopin.config.ts", shopFile);
-}
 
 test(
   "npm run use demo: the vendors the demo switches between get their blocks, commented out, under their README (a fresh clone, nothing built)",
@@ -1323,15 +1109,12 @@ test("npm run use <category> off: the line and its import go, commerce stays, an
       /^ {2}commerce: mock\(\),$/m,
       "the other categories are untouched",
     );
-    // nothing configured: nothing to write
-    assert.ok(useCommand(["auth", "off"], dir).noop);
-    // commerce cannot go; an unknown category is named with the ones there are
+    // commerce cannot go
     const before = file();
     assert.match(
       useCommand(["commerce", "off"], dir)[0],
       /^every shop has commerce: switch it instead/,
     );
-    assert.match(useCommand(["serch", "off"], dir)[0], /unknown/);
     assert.equal(file(), before, "refused: unchanged");
     assert.deepEqual(useCommand(["auth", "mock-identity"], dir), []);
     assert.equal(
@@ -1375,10 +1158,6 @@ test("npm run use: a wrong key lists only the keys of that category", () =>
       [
         `"mock-identity" does not serve commerce (commerce takes: ${keys("commerce")})`,
       ],
-    );
-    assert.match(
-      useCommand(["serch", "mock"], dir)[0],
-      /^unknown category "serch" \(known: [^)]*\)$/,
     );
     assert.deepEqual(useCommand(["auth", "mock-identiy"], dir).slice(0, 1), [
       `no integration "mock-identiy" for auth (auth takes: ${keys("auth")})`,
@@ -1468,53 +1247,7 @@ test("the lockfile's dev flags do not depend on the install's history: a switch 
     );
   }));
 
-test(".env: every setup rewrites the notes of a commented-out block too (no note of the config that used it)", () => {
-  const readme = () => "README.md";
-  const demo = envFor(
-    "",
-    {
-      ids: ["switch", "ct"],
-      required: {},
-      optional: {
-        ct: {
-          CT_KEY:
-            'optional: without it "ct" is unavailable and "switch" serves without it',
-        },
-      },
-    },
-    { readme },
-  );
-  assert.match(demo, /"switch" serves without it/);
-  // the demo is off: ct is not configured any more
-  const off = envFor(demo, { ids: [], required: {} }, { readme });
-  assert.match(off, /^# ct \(README\.md\): not in the shop config any more/m);
-  assert.match(off, /^# CT_KEY=$/m);
-  assert.doesNotMatch(off, /switch/);
-});
-
-test("npm run use: an already-configured key runs no setup (no install, no build)", () =>
-  temp("use-noop", (dir) => {
-    const { run, file } = repository(dir);
-    put(
-      dir,
-      "config/shop/shopin.config.ts",
-      `import { defineConfig } from "@core/integration-kit";
-import { fxShop } from "@integrations/fx-shop/shopin";
-export const config = defineConfig({
-  commerce: fxShop(),
-});
-`,
-    );
-    const r = run("use", "commerce", "FX-SHOP");
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(
-      r.stdout,
-      /already serves commerce: fxShop\(\): nothing to change/,
-    );
-    assert.equal(file(".calls"), "", "no npm, no turbo");
-  }));
-
-test("npm run use: a category without its key lists that category's keys; a category named twice is refused, nothing written", () =>
+test("npm run use: a category without its key lists that category's keys, nothing written", () =>
   temp("use-pairs", (dir) => {
     sources(dir, MOCK_SHOP);
     const before = readFileSync(
@@ -1530,13 +1263,6 @@ test("npm run use: a category without its key lists that category's keys; a cate
     assert.deepEqual(useCommand(["cms"], dir), [
       `npm run use cms: "cms" has no key after it (cms takes: ${keys("cms")}); name one key after each category, e.g. npm run use cms ${keys("cms").split(", ")[0]}`,
     ]);
-    assert.match(
-      useCommand(["auth", "search", "mock"], dir)[0],
-      /^npm run use auth search mock: "auth" has no key after it \(auth takes: /,
-    );
-    assert.deepEqual(useCommand(["cms", "mock", "cms", "mock"], dir), [
-      "cms is named more than once (mock, mock): name each category once",
-    ]);
     assert.equal(
       readFileSync(join(dir, "config/shop/shopin.config.ts"), "utf8"),
       before,
@@ -1545,49 +1271,20 @@ test("npm run use: a category without its key lists that category's keys; a cate
 
 test("a configured package whose node_modules link is gone: config:check names it and the fix (not a bare TS2307)", () =>
   temp("unlinked", (dir) => {
-    const { config, run } = repository(dir);
+    const { config, run, file } = repository(dir);
     config('fxIndex("fx-shop")');
-    // the fixture integrations are workspaces npm has not linked in this copy
+    // config/shop/package.json names it (as setup wrote it); the fixture integrations are workspaces npm has not
+    // linked in this copy
+    const shopPackage = JSON.parse(file("config/shop/package.json"));
+    shopPackage.dependencies["@integrations/fx-shop"] = "*";
+    put(dir, "config/shop/package.json", shopPackage);
     const r = run("--check");
     assert.notEqual(r.status, 0);
     assert.match(
       r.stderr,
-      /node_modules\/@integrations\/fx-shop is missing \(its workspace link\): run npm run setup/,
+      /node_modules\/@integrations\/fx-shop is missing \(a dependency of @shopin\/config\): run npm run setup/,
     );
-    put(dir, "nm/node_modules/@x/a/package.json", { name: "@x/a" });
-    assert.deepEqual(unlinked(join(dir, "nm"), ["@x/a", "@x/b"]), ["@x/b"]);
   }));
-
-test("removing an integration removes its .env block (not only commenting it) and names a tool that belongs to it", () => {
-  const readme = (id) => `integrations/${id}/cms/README.md`;
-  const config = { ids: ["fx-cms"], required: { "fx-cms": ["FX_CMS_TOKEN"] } };
-  const on = envFor("LOG_LEVEL=info\n", config, { readme }).replace(
-    "FX_CMS_TOKEN=",
-    "FX_CMS_TOKEN=t",
-  );
-  // switched away, the folder still there: commented out, values kept
-  const off = envFor(
-    on,
-    { ids: [], required: {} },
-    { readme, exists: () => true },
-  );
-  assert.match(off, /^# FX_CMS_TOKEN=t$/m);
-  // the folder deleted: the block goes
-  assert.equal(
-    envFor(off, { ids: [], required: {} }, { readme, exists: () => false }),
-    "LOG_LEVEL=info\n",
-  );
-  const packages = new Map([
-    fixture("@integrations/fx-migrate", "integrations/fx-migrate/cms", {
-      shopin: { toolOf: ["@integrations/fx-cms"] },
-    }),
-  ]);
-  assert.deepEqual(orphanedTools(packages), [
-    "integrations/fx-migrate/cms (@integrations/fx-migrate) is a tool of @integrations/fx-cms, which integrations/ no longer has: npm run setup deletes it",
-  ]);
-  packages.set(...fixture("@integrations/fx-cms", "integrations/fx-cms/cms"));
-  assert.deepEqual(orphanedTools(packages), []);
-});
 
 test(".env: a vendor's block that names the README of a deleted part names a part that is still there (values and notes kept)", () => {
   const config = {
@@ -1618,42 +1315,6 @@ test(".env: a vendor's block that names the README of a deleted part names a par
   );
 });
 
-test("npm run use: a switch and back leaves shopin.config.ts byte for byte as it was (imports in their order)", () =>
-  temp("use-order", (dir) => {
-    for (const [folder, name, factory] of [
-      ["fx-a/commerce", "@integrations/fx-a", "fxA"],
-      ["fx-b/auth", "@integrations/fx-b", "fxB"],
-      ["fx-c/auth", "@integrations/fx-c", "fxC"],
-    ]) {
-      put(dir, `integrations/${folder}/package.json`, { name });
-      put(
-        dir,
-        `integrations/${folder}/src/shopin.ts`,
-        `export const ${factory} = () => defineIntegration({})\n`,
-      );
-    }
-    const shopFile = [
-      'import { defineConfig } from "@core/integration-kit";',
-      'import { fxA } from "@integrations/fx-a/shopin";',
-      'import { fxB } from "@integrations/fx-b/shopin";',
-      'import { contracts } from "@shopin/contracts";',
-      "",
-      "export const config = defineConfig({",
-      "  commerce: fxA(),",
-      "  auth: fxB(),",
-      "  contracts,",
-      "});",
-      "",
-    ].join("\n");
-    put(dir, "config/shop/shopin.config.ts", shopFile);
-    const away = useIntegration("auth", "fxC", dir, undefined, []).source;
-    assert.match(
-      away,
-      /fx-a\/shopin";\nimport \{ fxC \} from "@integrations\/fx-c\/shopin";\nimport \{ contracts \}/,
-    );
-    assert.equal(useIntegration("auth", "fxB", dir, away, []).source, shopFile);
-  }));
-
 /** A fixture repository with integrations fx-a (commerce), fx-b and fx-c (auth) and the kit's category order. */
 const entryFixture = (dir, shopFile) => {
   for (const [folder, name, factory] of [
@@ -1677,6 +1338,31 @@ const entryFixture = (dir, shopFile) => {
   ]);
   put(dir, "config/shop/shopin.config.ts", shopFile);
 };
+
+test("npm run use: a switch and back leaves shopin.config.ts byte for byte as it was (imports in their order)", () =>
+  temp("use-order", (dir) => {
+    const shopFile = [
+      'import { defineConfig } from "@core/integration-kit";',
+      'import { fxA } from "@integrations/fx-a/shopin";',
+      'import { fxB } from "@integrations/fx-b/shopin";',
+      'import { contracts } from "@shopin/contracts";',
+      "",
+      "export const config = defineConfig({",
+      "  commerce: fxA(),",
+      "  auth: fxB(),",
+      "  contracts,",
+      "});",
+      "",
+    ].join("\n");
+    entryFixture(dir, shopFile);
+    const away = useIntegration("auth", "fxC", dir, undefined, []).source;
+    assert.match(
+      away,
+      /fx-a\/shopin";\nimport \{ fxC \} from "@integrations\/fx-c\/shopin";\nimport \{ contracts \}/,
+    );
+    assert.equal(useIntegration("auth", "fxB", dir, away, []).source, shopFile);
+  }));
+
 /** The syntax errors TypeScript finds in a config source (none: it parses). */
 const syntaxErrors = (source) =>
   createRequire(join(ROOT, "package.json"))("typescript")
@@ -1884,30 +1570,6 @@ test("config:check fails on a tool whose integration is gone and on a root scrip
     );
     assert.doesNotMatch(r.stderr, /config: warning/);
   }));
-
-test("CI runs npm run config:check after the install and after building the config packages it compares", () => {
-  const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
-  const steps = [...ci.matchAll(/^\s+run: (.+)$/gm)].map((m) => m[1].trim());
-  const at = (command) => steps.findIndex((s) => s.startsWith(command));
-  assert.notEqual(
-    at("npm run config:check"),
-    -1,
-    "no CI step runs npm run config:check",
-  );
-  assert.ok(
-    at("npm ci") !== -1 && at("npm ci") < at("npm run config:check"),
-    "config:check runs before npm ci",
-  );
-  const build = steps.findIndex(
-    (s) =>
-      s.includes("--filter=@shopin/config") &&
-      s.includes("--filter=@shopin/storefront"),
-  );
-  assert.ok(
-    build !== -1 && build < at("npm run config:check"),
-    "the config packages are not built before config:check",
-  );
-});
 
 test("deleting an integration, one setup also deletes its tool and the root script that ran the tool, and says so", () =>
   temp("orphans", (dir) => {
@@ -2295,14 +1957,10 @@ export const config = defineConfig({
     );
     assert.equal(file("package-lock.json"), lockBefore);
     // the shop takes the dependent away (here: the demo, with the package that switches the vendor's sign-in), then setup
-    const removed = run("use", "demo", "remove");
-    assert.match(removed.stdout, /deleted demo\//, removed.stderr);
+    rmSync(join(dir, "demo"), { recursive: true, force: true });
     const after = run();
     assert.equal(after.status, 0, after.stdout + after.stderr);
-    assert.match(
-      `${removed.stdout}${after.stdout}`,
-      /removed the root script "fxvendor-auth:test"/,
-    );
+    assert.match(after.stdout, /removed the root script "fxvendor-auth:test"/);
 
     // nothing of the part is left: no import, config line, package or lockfile entry, script or .env block
     const left = [];

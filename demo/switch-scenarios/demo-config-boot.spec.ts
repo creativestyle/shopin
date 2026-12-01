@@ -37,10 +37,6 @@ describe('demo/shop/config boots', () => {
           category,
           reason: undefined,
         })
-        expect({ category, provider: body.providers[category] }).toEqual({
-          category,
-          provider: expect.any(String),
-        })
       }
       // no vendor variables: the mock data serves every category, the vendors are passed over and named
       expect(body.providers).toEqual({

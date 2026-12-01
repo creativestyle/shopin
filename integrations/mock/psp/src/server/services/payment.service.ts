@@ -47,14 +47,7 @@ export class PaymentService {
     })
   }
 
-  /**
-   * Generates a payment link for the demo payment provider.
-   * In a real scenario, this would call an external payment provider API.
-   *
-   * @param cartId - The cart ID to use as the payment identifier
-   * @param total - What the shopper pays: the pretend page carries it and reports it back as the confirmed amount
-   * @returns Payment link to redirect the user to
-   */
+  /** The pretend page for the cart (the payment id), carrying the total it reports back as the amount it "charged". */
   async getPaymentLink(
     cartId: string,
     total: PaymentAmount
@@ -77,9 +70,8 @@ export class PaymentService {
    * The mock provider's answer for a payment its pretend page finished: the page sends the shopper back to the
    * shop's return route with `result=<status>`, any payment status a provider reports (paid, authorized, pending,
    * failed, cancelled), so every outcome of the return route can be tried. No money moves: a missing or unknown
-   * result is a failed payment, never a paid one. The amount and currency are what the pretend page was opened for
-   * (its link) and sends back: the amount it "charged". No money moves, so the shopper may edit them; the BFF still
-   * orders only when they equal the cart's total.
+   * result is a failed payment, never a paid one, and the amount and currency the page sends back (what it was opened
+   * for) may be edited by the shopper; the BFF still orders only when they equal the cart's total.
    */
   async getPaymentResult({
     paymentId,

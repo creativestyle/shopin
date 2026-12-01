@@ -162,8 +162,6 @@ export function coreSecret(name: string): string | undefined {
 
 /** A port variable, read once by the BFF to build that port's options. Never a core variable. */
 export function partEnv(name: string): string | undefined {
-  if (CORE_ENV.test(name) || SYSTEM_ENV.test(name)) {
-    return undefined
-  }
+  // core and process variables never enter `held` (loadEnvFile)
   return held?.[name]
 }

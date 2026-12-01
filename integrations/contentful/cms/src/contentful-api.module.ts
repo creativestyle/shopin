@@ -1,29 +1,16 @@
 import { checkEndpoint, port } from '@core/integration-kit'
-import { type Provider } from '@nestjs/common'
 import { graphqlClientProviders } from './client/graphql-client.module'
-import * as services from './services'
-import { ContentfulServiceProviderImpl } from './contentful-service-provider'
+import { LayoutService, PageService } from './services'
 import { contentfulErrorMeaning } from './errors'
-
-const SERVICES = Object.values(services).filter(
-  (v) => typeof v === 'function'
-) as Provider[]
-
-/** Token of the service provider inside the port (tests replace it with a fake). */
-export const CONTENTFUL_SERVICE_PROVIDER = 'CONTENTFUL_SERVICE_PROVIDER'
 
 /** Contentful cms port. Options (space, environment, tokens) arrive as PortOptions. */
 export default port('cms', {
-  providers: [
-    ...graphqlClientProviders,
-    ...SERVICES,
-    {
-      provide: CONTENTFUL_SERVICE_PROVIDER,
-      useClass: ContentfulServiceProviderImpl,
-    },
-  ],
-  inject: [CONTENTFUL_SERVICE_PROVIDER],
-  useFactory: (p: ContentfulServiceProviderImpl) => p.getServices(),
+  providers: [...graphqlClientProviders, PageService, LayoutService],
+  inject: [PageService, LayoutService],
+  useFactory: (pageService: PageService, layoutService: LayoutService) => ({
+    pageService,
+    layoutService,
+  }),
   // Contentful's errors as the shopper gets them (its 4xx are the shop's setup: 502)
   errors: contentfulErrorMeaning,
   // once at boot: the space's environment answers a GraphQL query with the delivery token

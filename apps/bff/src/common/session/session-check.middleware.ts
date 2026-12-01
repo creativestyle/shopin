@@ -1,9 +1,6 @@
 import { Injectable, type NestMiddleware } from '@nestjs/common'
 import type { NextFunction, Request, Response } from 'express'
-import {
-  DEFAULT_COOKIE_PATH,
-  DEFAULT_COOKIE_SAME_SITE,
-} from '@config/constants'
+import { SESSION_COOKIE_NAME } from '@config/constants'
 import { Ports } from '../../data-source/ports.module'
 import {
   currentProviders,
@@ -12,10 +9,11 @@ import {
 } from '../../data-source/providers'
 import { TokenEncryptionService } from '../token-management/token-encryption.service'
 import { VaultService } from '../vault/vault.service'
+import { CookieService } from '../storage/cookie.service'
 import {
+  endSession,
   readSession,
   sealSession,
-  SESSION_COOKIE,
   SESSION_IDLE_MS,
   SESSION_RECHECK_MS,
   SESSION_REFRESH_GRACE_MS,
@@ -66,7 +64,7 @@ export class SessionCheckMiddleware implements NestMiddleware {
 
   async use(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      if (req.cookies?.[SESSION_COOKIE]) {
+      if (req.cookies?.[SESSION_COOKIE_NAME]) {
         await this.check(req, res)
       }
       next()
@@ -92,7 +90,7 @@ export class SessionCheckMiddleware implements NestMiddleware {
           commerce
         )
         if (!entry?.customer) {
-          this.signOut(req, res)
+          endSession(req, res)
           return
         }
       }
@@ -139,13 +137,11 @@ export class SessionCheckMiddleware implements NestMiddleware {
         checkedAt: Date.now(),
       }
       setRequestSession(req, next)
-      res.cookie(SESSION_COOKIE, await sealSession(next, this.encryption), {
-        httpOnly: true,
-        secure: true,
-        sameSite: DEFAULT_COOKIE_SAME_SITE,
-        maxAge: SESSION_IDLE_MS,
-        path: DEFAULT_COOKIE_PATH,
-      })
+      res.cookie(
+        SESSION_COOKIE_NAME,
+        await sealSession(next, this.encryption),
+        new CookieService(req).createCookieOptions(SESSION_IDLE_MS)
+      )
     } catch (error) {
       const outage = !(error instanceof Refused) && !isRefusal(error)
       if (
@@ -155,13 +151,8 @@ export class SessionCheckMiddleware implements NestMiddleware {
         // unreachable for now: keep the session as it is (not re-issued), the next request tries again
         return
       }
-      this.signOut(req, res)
+      endSession(req, res)
     }
-  }
-
-  private signOut(req: Request, res: Response): void {
-    setRequestSession(req, { links: {} })
-    res.clearCookie(SESSION_COOKIE, { path: DEFAULT_COOKIE_PATH })
   }
 }
 

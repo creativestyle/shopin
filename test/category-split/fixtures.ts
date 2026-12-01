@@ -55,7 +55,7 @@ function descriptor<P extends Category>(
 ): Integration<string, P> {
   return defineIntegration<string, P>({
     id: o.id,
-    label: o.label ?? o.id,
+    label: o.id,
     description: `${o.id} test fixture`,
     ...(o.env ? { env: o.env as Integration<string, P>["env"] } : {}),
     ...(o.requires
@@ -71,7 +71,6 @@ type Fixture<P extends Category> = Integration<string, P> & {
 
 interface Common {
   id: string;
-  label?: string;
   env?: Partial<Record<Category, EnvSchema>>;
   requires?: Partial<Record<Category, Requirement>>;
   /** Variables each port factory tries to read from `process.env` (it must find none of a port's). */
@@ -110,28 +109,9 @@ export interface FixtureCustomer {
   hasPassword: boolean;
 }
 
-export interface FixtureOrder {
-  id: string;
-  orderNumber: string;
-  customerId?: string;
-  /** The cart the order was made from (findOrderByCart). */
-  cartId: string;
-  createdAt: string;
-  orderState: string;
-  grandTotal: {
-    regularPriceInCents: number;
-    currency: string;
-    fractionDigits: number;
-  };
-  currency: string;
-  itemCount: number;
-  lineItemImages: unknown[];
-}
-
 export interface CommerceState extends FixtureState {
   carts: FixtureCart[];
   customers: FixtureCustomer[];
-  orders: FixtureOrder[];
   /** The vault access token each guest cart call acted with (guest-session platforms only). */
   actedWith: string[];
   /** Calls on the customer store only (the linking policy's lookups and writes). */
@@ -145,8 +125,6 @@ export interface CommerceOptions extends Common {
   guestSession?: boolean;
   /** The platform can link customers of another identity provider (`customers` port member). */
   customers?: boolean;
-  /** Prefix of order numbers, e.g. `L` → `L-00001`. */
-  orderPrefix?: string;
   /** The port has `attachGuestCart`. */
   attach?: boolean;
   /** The port has `setCartFields` (kept on the fixture cart as `fields`). */
@@ -156,7 +134,7 @@ export interface CommerceOptions extends Common {
 const PRICE = 1000;
 
 /**
- * An in-memory commerce platform. Carts and orders belong to the customer the BFF says this request acts
+ * An in-memory commerce platform. Carts belong to the customer the BFF says this request acts
  * for (CustomerContext); with `guestSession`, a guest cart needs the anonymous token in the port's own vault
  * entry, like a real platform's `me` API.
  */
@@ -167,7 +145,6 @@ export function inMemoryCommerce(
     ...newState(),
     carts: [],
     customers: [],
-    orders: [],
     actedWith: [],
     customerCalls: [],
   };
@@ -265,65 +242,10 @@ export function inMemoryCommerce(
         }),
         cartPaymentService: svc("cartPaymentService", {}),
         storeConfigService: svc("storeConfigService", {}),
-        wishlistService: svc("wishlistService", {
-          getOrCreateWishlist: async () => {
-            await actor("getOrCreateWishlist");
-            return { id: `${o.id}-wishlist`, items: [], itemCount: 0 };
-          },
-        }),
+        wishlistService: svc("wishlistService", {}),
         customerService: svc("customerService", {}),
         customerAddressService: svc("customerAddressService", {}),
-        orderService: svc("orderService", {
-          createOrder: async ({ cartId }: { cartId: string }) => {
-            const customerId = await actor(`createOrder ${cartId}`);
-            const c = cartOf(cartId, customerId);
-            const seq = state.orders.length + 1;
-            const order: FixtureOrder = {
-              id: `${o.id}-order-${seq}`,
-              orderNumber: `${o.orderPrefix ?? o.id.toUpperCase()}-${String(seq).padStart(5, "0")}`,
-              ...(customerId ? { customerId } : {}),
-              cartId,
-              createdAt: new Date().toISOString(),
-              orderState: "Open",
-              grandTotal: total(c),
-              currency: "USD",
-              itemCount: c.lineItems.length,
-              lineItemImages: [],
-            };
-            state.orders.push(order);
-            state.carts.splice(state.carts.indexOf(c), 1);
-            return order;
-          },
-          // like a platform that keeps all guest orders together: any guest may read any guest order here
-          getOrder: async (orderId: string) => {
-            const customerId = await actor(`getOrder ${orderId}`);
-            const order = state.orders.find(
-              (x) => x.id === orderId && x.customerId === customerId,
-            );
-            if (!order)
-              throw new NotFoundException(`Order not found: ${orderId}`);
-            return order;
-          },
-          // the same rule as getOrder: a customer's order for that customer, guest orders kept together
-          findOrderByCart: async (cartId: string) => {
-            const customerId = await actor(`findOrderByCart ${cartId}`);
-            return state.orders.find(
-              (x) => x.cartId === cartId && x.customerId === customerId,
-            );
-          },
-          getOrders: async () => {
-            const customerId = await actor("getOrders");
-            const orders = state.orders.filter(
-              (x) => customerId && x.customerId === customerId,
-            );
-            return {
-              orders,
-              total: orders.length,
-              offset: 0,
-              limit: orders.length,
-            };
-          },
-        }),
+        orderService: svc("orderService", {}),
       };
       const customers = o.customers && {
         findByExternalId: async (
@@ -477,13 +399,11 @@ export interface IdpUser {
   subject: string;
   email: string;
   emailVerified: boolean;
-  /** A misbehaving identity provider may claim any provider; the BFF must overwrite it. */
-  provider?: string;
 }
 
 export const IDP_PASSWORD = "idp-password";
 
-export const idpUsers = (): Map<string, IdpUser> =>
+const idpUsers = (): Map<string, IdpUser> =>
   new Map([
     [
       "alice@example.com",
@@ -501,22 +421,20 @@ export const idpUsers = (): Map<string, IdpUser> =>
 
 /**
  * A fake external identity provider (the stand-in for Auth0): returns who signed in, knows no customer.
- * `users` is shared with the spec, which may add users; `down` makes sign-out fail.
+ * `down` makes sign-out fail.
  */
 export function fakeIdp(
   o: Common & {
-    users?: Map<string, IdpUser>;
     /** Returned with every identity, as a commerce platform's own sign-in returns the customer's session. */
     commerceSession?: SessionTokens;
   },
 ): Fixture<"auth"> & {
-  users: Map<string, IdpUser>;
   down: { signOut: boolean };
   /** The guest's commerce token each sign-in was handed (undefined: none). */
   guests: (string | undefined)[];
 } {
   const state = newState();
-  const users = o.users ?? idpUsers();
+  const users = idpUsers();
   const down = { signOut: false };
   const guests: (string | undefined)[] = [];
   const auth = port("auth", {
@@ -550,7 +468,6 @@ export function fakeIdp(
   });
   return Object.assign(descriptor<"auth">(o, { auth: () => auth }), {
     state,
-    users,
     down,
     guests,
   });

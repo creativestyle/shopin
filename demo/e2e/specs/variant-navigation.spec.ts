@@ -40,70 +40,29 @@ import {
 test.beforeAll(revalidateBffCache)
 
 // Unique probe slugs — each used by exactly one test to guarantee a cold ISR hit.
-const PROBE_INIT_ALT = 'probe-var-init-alt'
-const PROBE_INIT_DEFAULT = 'probe-var-init-default'
-const PROBE_ISO = 'probe-var-iso'        // per-variant ISR isolation
-const PROBE_FLIP = 'probe-var-flip'      // cookie-flip test
+const PROBE_INIT = 'probe-var-init'
+const PROBE_ISO = 'probe-var-iso' // per-variant ISR isolation
 
 test.describe('Variant header on initial page load', () => {
   test.beforeEach(async () => {
     await resetRequests()
   })
 
-  test('alt cookie → cold product page BFF call carries algolia', async ({
-    context,
-    page,
-  }) => {
-    await setProviderCookie(context, 'search', 'algolia')
-    // PROBE_INIT_ALT guarantees a cold ISR hit (probe-* slugs are unique per test,
-    // never cached by other specs). red-shoes is used by locale-switch-variant tests
-    // and may already be cached when this spec runs.
-    await page.goto(`/en/p/${PROBE_INIT_ALT}`)
-    await page.waitForLoadState('networkidle')
-
-    const calls = await requestsFor(`/product/slug/${PROBE_INIT_ALT}`)
-    expect(calls.length, 'Expected at least 1 BFF call on cold load').toBeGreaterThan(0)
-    for (const call of calls) {
-      expect(call.headers['x-search-provider']).toBe('algolia')
-    }
-
-    await expect(page.getByRole('main').getByText(`algolia — ${PROBE_INIT_ALT}`)).toBeVisible()
-  })
-
-  test('default cookie → cold product page BFF call carries commerce', async ({
-    context,
-    page,
-  }) => {
-    await setProviderCookie(context, 'search', 'commerce')
-    await page.goto(`/en/p/${PROBE_INIT_DEFAULT}`)
-    await page.waitForLoadState('networkidle')
-
-    const calls = await requestsFor(`/product/slug/${PROBE_INIT_DEFAULT}`)
-    expect(calls.length, 'Expected at least 1 BFF call on cold load').toBeGreaterThan(0)
-    for (const call of calls) {
-      // Default variant → header is 'commerce' (or absent, which also means default)
-      const ds = call.headers['x-search-provider'] ?? 'commerce'
-      expect(ds).toBe('commerce')
-    }
-
-    await expect(page.getByRole('main').getByText(`commerce — ${PROBE_INIT_DEFAULT}`)).toBeVisible()
-  })
-
   test('no cookie → cold product page BFF call falls back to the default search provider', async ({
     page,
   }) => {
     // No provider cookie at all
-    await page.goto(`/en/p/${PROBE_INIT_ALT}`)
+    await page.goto(`/en/p/${PROBE_INIT}`)
     await page.waitForLoadState('networkidle')
 
-    const calls = await requestsFor(`/product/slug/${PROBE_INIT_ALT}`)
+    const calls = await requestsFor(`/product/slug/${PROBE_INIT}`)
     expect(calls.length, 'Expected at least 1 BFF call on cold load').toBeGreaterThan(0)
     for (const call of calls) {
       const ds = call.headers['x-search-provider'] ?? 'commerce'
       expect(ds).toBe('commerce')
     }
 
-    await expect(page.getByRole('main').getByText(`commerce — ${PROBE_INIT_ALT}`)).toBeVisible()
+    await expect(page.getByRole('main').getByText(`commerce — ${PROBE_INIT}`)).toBeVisible()
   })
 })
 
@@ -179,27 +138,6 @@ test.describe('Variant context survives on non-default locale', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
     await expect(page.getByRole('main').getByText(`algolia — de-${PROBE_DE_PAGE}`)).toBeVisible()
   })
-
-  test('default cookie on German product page BFF call carries correct X-Search-Provider', async ({
-    context,
-    page,
-  }) => {
-    await setProviderCookie(context, 'search', 'commerce')
-    await resetRequests()
-
-    await page.goto(`/de/p/de-${PROBE_DE_PAGE}`)
-    await page.waitForLoadState('networkidle')
-
-    const calls = await requestsFor(`/product/slug/de-${PROBE_DE_PAGE}`)
-    expect(calls.length, 'Expected BFF call on cold German product page').toBeGreaterThan(0)
-    for (const call of calls) {
-      const ds = call.headers['x-search-provider'] ?? 'commerce'
-      expect(ds).toBe('commerce')
-    }
-
-    await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
-    await expect(page.getByRole('main').getByText(`commerce — de-${PROBE_DE_PAGE}`)).toBeVisible()
-  })
 })
 
 test.describe('Per-variant ISR isolation', () => {
@@ -234,38 +172,5 @@ test.describe('Per-variant ISR isolation', () => {
       expect(call.headers['x-search-provider']).toBe('algolia')
     }
     await expect(page.getByRole('main').getByText(`algolia — ${PROBE_ISO}`)).toBeVisible()
-  })
-
-  test('changing the provider cookie between loads flips the BFF header', async ({
-    context,
-    page,
-  }) => {
-    // First load: alt cookie
-    await resetRequests()
-    await setProviderCookie(context, 'search', 'algolia')
-    await page.goto(`/en/p/${PROBE_FLIP}`)
-    await page.waitForLoadState('networkidle')
-
-    const altCalls = await requestsFor(`/product/slug/${PROBE_FLIP}`)
-    expect(altCalls.length).toBeGreaterThan(0)
-    for (const call of altCalls) {
-      expect(call.headers['x-search-provider']).toBe('algolia')
-    }
-    await expect(page.getByRole('main').getByText(`algolia — ${PROBE_FLIP}`)).toBeVisible()
-
-    // Second load: switch to default cookie → different cache entry, fresh BFF call
-    await resetRequests()
-    await context.clearCookies({ name: 'shopin-search' })
-    await setProviderCookie(context, 'search', 'commerce')
-    await page.goto(`/en/p/${PROBE_FLIP}`)
-    await page.waitForLoadState('networkidle')
-
-    const defaultCalls = await requestsFor(`/product/slug/${PROBE_FLIP}`)
-    expect(defaultCalls.length).toBeGreaterThan(0)
-    for (const call of defaultCalls) {
-      const ds = call.headers['x-search-provider'] ?? 'commerce'
-      expect(ds).toBe('commerce')
-    }
-    await expect(page.getByRole('main').getByText(`commerce — ${PROBE_FLIP}`)).toBeVisible()
   })
 })

@@ -15,8 +15,6 @@ export class CartPaymentService {
     const validatedRequest = SetPaymentMethodRequestSchema.parse(request)
     const cart = await this.cartService.getCart(cartId)
 
-    // Update cart with payment info using Payment resource structure
-    // In the mock API, we simulate a Payment resource with the payment method ID stored in method
     const updatedCart: CartResponse = {
       ...cart,
       // the mock's payment: the chosen method, pending until the mock payment page reports a result

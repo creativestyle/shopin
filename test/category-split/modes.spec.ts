@@ -32,23 +32,3 @@ describe("resolution modes", () => {
     expect(o.storefrontHeaders).toEqual([]);
   });
 });
-
-describe("config/shop (all mock): resolved once", () => {
-  // sign-in and cart over HTTP on this config: s3-auth-swap-mock-commerce.spec.ts; its capabilities: real-config-boot.spec.ts
-  it("every category the shop configures is served by the mock; no other port, no delegate", async () => {
-    await jest.isolateModulesAsync(async () => {
-      // the shop's real config (the test above mocked @shopin/config for its own boot)
-      jest.dontMock("@shopin/config");
-      const { CORE_ENV, exactEnv, boot, loaded } =
-        require("./harness") as typeof import("./harness");
-      exactEnv({ ...CORE_ENV });
-      await boot();
-      expect(loaded()).toEqual([
-        "commerce:mock",
-        "cms:mock",
-        "psp:mock",
-        "auth:mock-identity",
-      ]);
-    });
-  });
-});

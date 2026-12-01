@@ -36,13 +36,6 @@ describe("S3: a commerce platform that cannot link customers", () => {
     auth: { needs: { commerce: "plain" }, reason: "plain customers only" },
   };
 
-  it("refuses to boot with an external identity provider", async () => {
-    expect(await bootWith({ id: "fake-idp" })).toEqual({
-      error:
-        'shopin.config: sign-in through "fake-idp" needs the commerce integration to link customer accounts, and "plain" does not (its README says whether a setting allows it)',
-    });
-  });
-
   it("refuses to boot with a sign-in that may only pair with it under another id: it links like any other", async () => {
     expect(
       await bootWith({ id: "plain-idp", requires: pairsWithPlain }),

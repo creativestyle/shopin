@@ -3,8 +3,6 @@ import assert from 'node:assert/strict'
 import { ConflictException } from '@nestjs/common'
 import services from '../dist/services/index.js'
 import errorMatcher from '../dist/utils/commercetools-error-matcher.js'
-import confirmEmail from '@core/contracts/auth/confirm-email'
-import resetPassword from '@core/contracts/auth/reset-password'
 
 const {
   CommercetoolsConfirmEmailService,
@@ -12,8 +10,6 @@ const {
   CommercetoolsResetPasswordService,
 } = services
 const { CommercetoolsErrorMatcher } = errorMatcher
-const { ConfirmEmailResponseSchema } = confirmEmail
-const { ResetPasswordResponseSchema } = resetPassword
 
 /** A mock function whose every call rejects with `error`. */
 const rejecting = (error) =>
@@ -222,26 +218,3 @@ describe('CommercetoolsResetPasswordService.resetPassword', () => {
     assert.ok(logger.error.mock.callCount() > 0)
   })
 })
-
-for (const [name, schema] of [
-  ['ConfirmEmailResponseSchema', ConfirmEmailResponseSchema],
-  ['ResetPasswordResponseSchema', ResetPasswordResponseSchema],
-]) {
-  describe(`${name} message`, () => {
-    for (const message of ['token_expired', 'token_invalid']) {
-      it(`accepts ${message}`, () => {
-        assert.equal(
-          schema.safeParse({ success: false, message }).success,
-          true
-        )
-      })
-    }
-
-    it('rejects any other value', () => {
-      assert.equal(
-        schema.safeParse({ success: false, message: 'token_used' }).success,
-        false
-      )
-    })
-  })
-}

@@ -16,23 +16,19 @@ export function scopedName(base: string, provider: string): string {
  */
 export function getCartKey(
   currency: string,
-  isGuest: boolean = true,
-  provider?: string
+  isGuest: boolean,
+  provider: string
 ): string {
   const prefix = isGuest
     ? CART_ID_COOKIE_PREFIX_GUEST
     : CART_ID_COOKIE_PREFIX_LOGGED
-  const scoped = provider ? scopedName(prefix, provider) : prefix
-  return `${scoped}-${currency}`
+  return `${scopedName(prefix, provider)}-${currency}`
 }
 
 /** Wishlist cookie name, one per commerce provider: a wishlist id means nothing to another provider. */
-export function getWishlistKey(
-  isGuest: boolean = true,
-  provider?: string
-): string {
+export function getWishlistKey(isGuest: boolean, provider: string): string {
   const prefix = isGuest
     ? WISHLIST_ID_COOKIE_PREFIX_GUEST
     : WISHLIST_ID_COOKIE_PREFIX_LOGGED
-  return provider ? scopedName(prefix, provider) : prefix
+  return scopedName(prefix, provider)
 }

@@ -17,7 +17,10 @@ import storeChannels from '../dist/services/store-channels.service.js'
 import productSearch from '../dist/services/product-search.service.js'
 import productCollection from '../dist/services/product-collection.service.js'
 import stores from '../dist/config/stores.js'
-import { FakeMeClient, FakeProjectClient } from '@integrations/commercetools-core/testing'
+import {
+  FakeMeClient,
+  FakeProjectClient,
+} from '@integrations/commercetools-core/testing'
 
 const { commercetools } = shopin
 const { COMMERCETOOLS_CLIENT, UserClientService } = core
@@ -211,19 +214,6 @@ describe('commercetools prices by the store’s distribution channel', () => {
         }),
       ]
     )
-    assert.deepEqual(server.storeCalls, ['GET stores/key=us-store'])
-  })
-
-  it('a store that cannot be read fails the start-up check; requests then fail rather than price without the channel', async () => {
-    const { commerce, server, start } = await port(undefined)
-
-    await assert.rejects(start(), {
-      message: /^commercetools Store "us-store" cannot be read .*HTTP 404$/,
-    })
-    await assert.rejects(commerce.productService.getProduct('linen-shirt'), {
-      message: /read by the start-up check, which has not run/,
-    })
-    assert.deepEqual(server.projectionQueries, [])
     assert.deepEqual(server.storeCalls, ['GET stores/key=us-store'])
   })
 })

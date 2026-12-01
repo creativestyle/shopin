@@ -6,7 +6,7 @@ import { getLocale } from 'next-intl/server'
 import { logger } from '@/lib/logger'
 import { getDraftModeHeaderValue } from '@/lib/draft-mode'
 import { getRequestVariant } from '@/lib/request-context/variant'
-import { variantHeaders, variantCacheTags } from '@/lib/variant/variant-key'
+import { variantHeaders } from '@/lib/variant/variant-key'
 import {
   BffUnreachableError,
   getNetworkErrorCode,
@@ -56,15 +56,6 @@ export async function createBffFetchServer(opts?: {
         const extraOpts: Partial<BffFetchOptions> = {}
         if (requestVariant !== undefined) {
           extraOpts.variantHeaders = variantHeaders(requestVariant)
-          // Per-category tags next to the shared bff-data tag, on fetches that are ISR-cached.
-          const next = (options as { next?: { tags?: string[] } } | undefined)
-            ?.next
-          if (next?.tags) {
-            ;(extraOpts as { next?: object }).next = {
-              ...next,
-              tags: [...next.tags, ...variantCacheTags(requestVariant)],
-            }
-          }
         }
         if (opts?.isDraft === true) {
           extraOpts.draftToken = getDraftModeHeaderValue()

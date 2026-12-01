@@ -10,8 +10,8 @@ import { Toast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
 
 /** What the payment provider sent back to the return route: the payment id and its own parameters, as they came. */
-function returnRequest(search: URLSearchParams | null) {
-  const params = Object.fromEntries(search?.entries() ?? [])
+function returnRequest(search: URLSearchParams) {
+  const params = Object.fromEntries(search.entries())
   const { paymentId = '', ...rest } = params
   return { paymentId, params: rest }
 }

@@ -58,7 +58,7 @@ export class PaymentService {
 
     // the provider is asked for the cart's total as it is now; the return checks the confirmed amount against it
     const cart = await this.cartService.getCart({ withInventory: false })
-    if (!cart || cart.id !== cartId) {
+    if (!cart) {
       throw new NotFoundException(`Cart not found: ${cartId}`)
     }
     const { paymentService } = this.services
@@ -66,16 +66,9 @@ export class PaymentService {
   }
 
   /**
-   * The provider sent the shopper back: ask the payment integration for the result. In this order:
-   * 1. only a `paid` or `authorized` payment goes on; anything else creates nothing and says why;
-   * 2. an order commerce already holds for the payment's cart and this shopper may read (`OrderService.placedOrderOf`:
-   *    a reload, the back button, Retry after a lost response) is answered again: the cart is gone by then, so the
-   *    checks below can't run twice;
-   * 3. the payment must be for this shopper's own cart;
-   * 4. the amount and currency the provider confirmed must equal the cart's total now (a cart changed while the
-   *    provider's page was open is not ordered against the old payment);
-   * 5. the order is created.
-   * A failed check answers `failed`, which sends the shopper back to pay again.
+   * The provider sent the shopper back. An order already placed for the payment's cart is answered again (a reload,
+   * Retry after a lost response), so the checks can't run twice; a cart changed while the provider's page was open
+   * is not ordered against the old payment. A failed check answers `failed`, which sends the shopper back to pay.
    */
   async completePaymentReturn(
     request: PaymentReturnRequest

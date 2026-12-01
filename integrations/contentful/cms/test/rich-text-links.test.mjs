@@ -1,9 +1,11 @@
 import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { format } from 'node:util'
-import cms from '../dist/index.js'
+import services from '../dist/services/index.js'
+import graphql from '../dist/graphql/index.js'
 
-const { PageService, PageBySlugQuery, AssetsByIdQuery, EntriesByIdQuery } = cms
+const { PageService } = services
+const { PageBySlugQuery, AssetsByIdQuery, EntriesByIdQuery } = graphql
 
 /** Jest's toEqual: a property set to undefined counts as absent (recursively). */
 function defined(value) {

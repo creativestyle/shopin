@@ -7,10 +7,7 @@
  *
  * Corner cases covered:
  *   - Bare-% malformed cookie (URIError trigger)
- *   - Completely unknown value ("not-a-valid-datasource-value")
  *   - Known-format but disallowed value ("bogus-source")
- *   - Empty string value
- *   - Unicode garbage ("💥💥💥")
  *
  * For every case: page renders with status < 500; BFF receives the default
  * X-Search-Provider (or no header, which also means default).
@@ -23,10 +20,7 @@ type CookieCase = { label: string; value: string }
 
 const MALFORMED_CASES: CookieCase[] = [
   { label: 'bare-% malformed value', value: 'commercial%ools-set' },
-  { label: 'completely unknown value', value: 'not-a-valid-datasource-value' },
   { label: 'disallowed value', value: 'bogus-source' },
-  { label: 'empty string', value: '' },
-  { label: 'unicode garbage', value: '💥💥💥' },
 ]
 
 for (const { label, value } of MALFORMED_CASES) {

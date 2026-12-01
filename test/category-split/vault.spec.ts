@@ -18,7 +18,6 @@ const local = inMemoryCommerce({
   id: "local",
   also: ["search", "cms", "psp"],
   customers: true,
-  orderPrefix: "L",
 });
 const idp = fakeIdp({
   id: "local-idp",

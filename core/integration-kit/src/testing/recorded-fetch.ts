@@ -32,5 +32,3 @@ export function recordedFetch(
   }
   return Object.assign(replay as typeof fetch, { calls })
 }
-
-/** A token vault in memory (one shopper). */

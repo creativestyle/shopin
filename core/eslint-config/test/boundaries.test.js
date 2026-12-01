@@ -11,7 +11,6 @@ import {
   noIntegrationImports,
   noRelativeIntegrationPath,
   noVendorName,
-  integrationImportException,
 } from "../rules/boundaries.js";
 
 RuleTester.describe = describe;
@@ -315,17 +314,6 @@ ruleTester.run("integration-boundaries", integrationBoundaries, {
   ],
 });
 
-const allowWiring = {
-  allow: {
-    "@apps/web": {
-      "src/data-source/wiring.ts": [
-        "@integrations/acme-commerce",
-        "@integrations/acme-auth",
-      ],
-    },
-  },
-};
-
 // config files by their path from the fixture repo's root (its package.json has workspaces)
 const shopConfig = { config: { "apps/web/shop.config.ts": ["shopin"] } };
 // a repo with the real layout, plus a vendored folder whose package.json claims the shop config's package name
@@ -372,12 +360,6 @@ ruleTester.run("no-integration-imports", noIntegrationImports, {
     {
       filename: app("src/x.ts"),
       code: "import { Injectable } from '@nestjs/common'",
-    },
-    // exactly the packages the allow list names for exactly that file
-    {
-      filename: app("src/data-source/wiring.ts"),
-      code: "import { CommerceModule } from '@integrations/acme-commerce'\nimport { AuthModule } from '@integrations/acme-auth'",
-      options: [allowWiring],
     },
     // the demo reaches the storefront through the config/storefront files, which `npm run use demo` points at it
     {
@@ -456,27 +438,6 @@ ruleTester.run("no-integration-imports", noIntegrationImports, {
       code: "import { CartService } from '@integrations/acme-commerce'",
       errors: [{ messageId: "integration" }],
     },
-    // the allow list is per file: another file gets nothing
-    {
-      filename: app("src/features/cart.ts"),
-      code: "import { CommerceModule } from '@integrations/acme-commerce'",
-      options: [allowWiring],
-      errors: [{ messageId: "integration" }],
-    },
-    // and per package: the listed file gets only the packages listed for it
-    {
-      filename: app("src/data-source/wiring.ts"),
-      code: "import { SearchModule } from '@integrations/acme-search'",
-      options: [allowWiring],
-      errors: [{ messageId: "integration" }],
-    },
-    // and per package: the same file path in another package gets nothing
-    {
-      filename: core("src/data-source/wiring.ts"),
-      code: "import { CommerceModule } from '@integrations/acme-commerce'",
-      options: [allowWiring],
-      errors: [{ messageId: "integration" }],
-    },
     // the config list is per file: another file of that package gets nothing
     {
       filename: app("src/x.ts"),
@@ -544,7 +505,7 @@ ruleTester.run("no-integration-imports", noIntegrationImports, {
       options: [{ ...shopConfig, vendors }],
       errors: [{ messageId: "vendor" }],
     },
-    // vendor SDKs (a package named after a vendor, in any form): never, not even in an allowed file
+    // vendor SDKs (a package named after a vendor, in any form): never
     {
       filename: app("src/x.ts"),
       code: "import { createApiBuilderFromCtpClient } from '@acme/platform-sdk'",
@@ -572,12 +533,6 @@ ruleTester.run("no-integration-imports", noIntegrationImports, {
     {
       filename: core("src/x.ts"),
       code: "import { GraphQLClient } from 'graphql-request'",
-      errors: [{ messageId: "vendor" }],
-    },
-    {
-      filename: app("src/data-source/wiring.ts"),
-      code: "import { ClientBuilder } from '@acme/ts-client'",
-      options: [{ ...allowWiring, vendors }],
       errors: [{ messageId: "vendor" }],
     },
     // a relative path into an integration package
@@ -674,37 +629,6 @@ ruleTester.run("no-relative-integration-path", noRelativeIntegrationPath, {
       filename: app("src/x.ts"),
       code: "import { a } from '../../../node_modules/@integrations/acme-commerce'",
       errors: [{ messageId: "relativeIntegration" }],
-    },
-  ],
-});
-
-ruleTester.run("integration-import-exception", integrationImportException, {
-  valid: [
-    // nothing allowed, nothing listed (no-integration-imports reports those as errors)
-    {
-      filename: app("src/x.ts"),
-      code: "import { a } from '@integrations/acme-commerce'",
-    },
-    // an allowed file's other imports are not exceptions
-    {
-      filename: app("src/data-source/wiring.ts"),
-      code: "import { a } from '@core/contracts/cart/cart'",
-      options: [allowWiring],
-    },
-    // the same path in another package is not listed
-    {
-      filename: core("src/data-source/wiring.ts"),
-      code: "import { a } from '@integrations/acme-commerce'",
-      options: [allowWiring],
-    },
-  ],
-  invalid: [
-    // every allowed import is listed, one report each
-    {
-      filename: app("src/data-source/wiring.ts"),
-      code: "import { CommerceModule } from '@integrations/acme-commerce'\nimport type { AuthModule } from '@integrations/acme-auth'",
-      options: [allowWiring],
-      errors: [{ messageId: "exception" }, { messageId: "exception" }],
     },
   ],
 });

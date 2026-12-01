@@ -1,13 +1,8 @@
-import {
-  ForbiddenException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common'
+import { ForbiddenException, Injectable } from '@nestjs/common'
 import type { Credentials, Port, SignedIn } from '@core/integration-kit'
 import type { Customer } from '@commercetools/platform-sdk'
 import { ServerClientService } from '@integrations/commercetools-core'
 import { UserClientService } from '@integrations/commercetools-core'
-import { quoted } from '@integrations/commercetools-core'
 import { CommercetoolsLoginService } from './services/login.service'
 import { CommercetoolsRegisterService } from './services/register.service'
 import { CommercetoolsLogoutService } from './services/logout.service'
@@ -36,25 +31,6 @@ export class CommercetoolsIdentityProvider implements Omit<
       emailVerified: c.isEmailVerified !== false,
       name: [c.firstName, c.lastName].filter(Boolean).join(' ') || c.email,
     }
-  }
-
-  /** Only after a sign-up (no customer token yet): the new customer by e-mail. */
-  private async byEmail(email: string): Promise<SignedIn> {
-    const { body } = await this.server
-      .getClient()
-      .customers()
-      .get({
-        queryArgs: {
-          where: `lowercaseEmail=${quoted(email.toLowerCase())}`,
-          limit: 1,
-        },
-      })
-      .execute()
-    const c = body.results[0]
-    if (!c) {
-      throw new UnauthorizedException('Invalid email or password')
-    }
-    return this.toIdentity(c)
   }
 
   /** The identity is the customer the password flow authenticated: `me()` with the token it returned. */
@@ -91,13 +67,13 @@ export class CommercetoolsIdentityProvider implements Omit<
   async signUp(
     request: Parameters<Port<'auth'>['signUp']>[0]
   ): Promise<{ identity: SignedIn }> {
-    await this.register.register({
+    const { customer } = await this.register.register({
       email: request.email,
       password: request.password,
       firstName: request.firstName ?? '',
       lastName: request.lastName ?? '',
-    } as never)
-    return { identity: await this.byEmail(request.email) }
+    })
+    return { identity: this.toIdentity(customer) }
   }
 
   async signOut(

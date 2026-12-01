@@ -24,13 +24,13 @@ jest.mock('../../data-source/providers', () => ({
 // the session check needs only the serving auth port (no shop config is loaded)
 jest.mock('../../data-source/ports.module', () => ({ Ports: class {} }))
 
+import { SESSION_COOKIE_NAME } from '@config/constants'
 import { loadEnvFile } from '../env/env-file'
 import { TokenEncryptionService } from '../token-management/token-encryption.service'
 import {
   readSession,
   revocations,
   SessionService,
-  SESSION_COOKIE,
   SESSION_IDLE_MS,
   SESSION_MAX_AGE_MS,
   SESSION_RECHECK_MS,
@@ -132,7 +132,7 @@ describe('the identity is re-checked with its provider while the session is in u
     expect(refresh).toHaveBeenCalledTimes(1)
     expect(after.identity).toBeUndefined()
     expect(await after.r.session.linkedCustomer()).toBeUndefined()
-    expect(SESSION_COOKIE in jar).toBe(false)
+    expect(SESSION_COOKIE_NAME in jar).toBe(false)
   })
 
   it('keeps the shopper signed in, with the confirmed identity, when the provider confirms it', async () => {
@@ -226,7 +226,7 @@ describe('the identity provider cannot be reached during the re-check', () => {
     expect((await check(jar, down)).identity).toEqual(identity)
     jest.advanceTimersByTime(2000)
     expect((await check(jar, down)).identity).toBeUndefined()
-    expect(SESSION_COOKIE in jar).toBe(false)
+    expect(SESSION_COOKIE_NAME in jar).toBe(false)
   })
 
   it('a definite refusal still signs out at once', async () => {
@@ -264,7 +264,7 @@ describe('idle lifetime', () => {
     const first = request(jar)
     await first.session.signIn(identity, 'c-1')
     expect(SESSION_IDLE_MS).toBeLessThanOrEqual(30 * DAY)
-    expect(first.options[SESSION_COOKIE]!.maxAge).toBe(SESSION_IDLE_MS)
+    expect(first.options[SESSION_COOKIE_NAME]!.maxAge).toBe(SESSION_IDLE_MS)
     jest.advanceTimersByTime(SESSION_IDLE_MS + 1000)
     // a cookie kept past its max-age (or replayed) is rejected by the token's own expiry
     expect(await readSession(request(jar).req, encryption)).toEqual({})
@@ -478,7 +478,7 @@ describe("the commerce platform's own sign-in: the session lives only with the c
   it('without it (a dead refresh token cleared it, or the vault no longer trusts it): signed out, not half signed-in', async () => {
     const jar = await nativeSignedIn(undefined)
     expect((await check(jar, async () => own)).identity).toBeUndefined()
-    expect(SESSION_COOKIE in jar).toBe(false)
+    expect(SESSION_COOKIE_NAME in jar).toBe(false)
   })
 
   it('another identity provider keeps the session without a commerce token (the master-key path)', async () => {
@@ -513,7 +513,7 @@ describe('the re-check signs out when the identity no longer holds', () => {
     const jar = await signedInOwn()
     const other = jest.fn(async () => ({ ...own, subject: 'someone-else' }))
     expect((await check(jar, other)).identity).toBeUndefined()
-    expect(SESSION_COOKIE in jar).toBe(false)
+    expect(SESSION_COOKIE_NAME in jar).toBe(false)
   })
 
   it("the session's sign-in provider is no longer configured: signed out without asking anyone", async () => {
@@ -531,7 +531,7 @@ describe('the re-check signs out when the identity no longer holds', () => {
     try {
       const refresh = jest.fn(async () => own)
       expect((await check(jar, refresh)).identity).toEqual(own)
-      expect(SESSION_COOKIE in jar).toBe(true)
+      expect(SESSION_COOKIE_NAME in jar).toBe(true)
       expect(refresh).not.toHaveBeenCalled()
       // the grace still ends it: an outage that outlasts it signs out
       jest.advanceTimersByTime(SESSION_REFRESH_GRACE_MS)

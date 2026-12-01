@@ -1,4 +1,9 @@
-import type { Category, Integration, Requirement } from '@core/integration-kit'
+import type {
+  Category,
+  Integration,
+  Requirement,
+  ShopinCategory,
+} from '@core/integration-kit'
 
 /**
  * The switch's view of its lists, and the one place a choice becomes providers (BFF per request, storefront
@@ -47,12 +52,14 @@ const COMMERCE_SEARCH_LABEL = "The commerce platform's own product search"
 type Listed = Integration<string, any>
 
 /**
- * The categories to switch, in the order given, each with its integrations (the first is the default); the search
- * list may also name `COMMERCE_SEARCH` (`providerSwitch` refuses it in another list).
+ * The categories to switch, in the order given, each with its integrations (the first is the default); only the
+ * search list may also name `COMMERCE_SEARCH`.
  */
-export type Lists = Partial<
-  Record<Category, readonly (Listed | typeof COMMERCE_SEARCH)[]>
->
+export type Lists = {
+  [C in ShopinCategory]?: readonly (C extends 'search'
+    ? Listed | typeof COMMERCE_SEARCH
+    : Listed)[]
+}
 
 /** The integrations of a list (`COMMERCE_SEARCH` is none). */
 export const integrationsOf = (list: Lists[keyof Lists]): Listed[] =>
@@ -89,16 +96,16 @@ export function providerView(lists: Lists): ProviderView {
  * Whether `option` can serve next to `providers`. A need on a category the switch does not list (`switched`
  * leaves it out) is the shop config's: the kit checks it against the provider serving that category.
  */
-export function fits(
+function fits(
   option: ProviderOption,
   providers: Selection,
-  switched?: ReadonlySet<Category>
+  switched: ReadonlySet<Category>
 ): boolean {
   return (
     !option.unavailable &&
     (
       Object.entries(option.requires?.needs ?? {}) as [Category, string][]
-    ).every(([c, p]) => providers[c] === p || (switched && !switched.has(c)))
+    ).every(([c, p]) => providers[c] === p || !switched.has(c))
   )
 }
 

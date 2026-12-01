@@ -6,10 +6,7 @@ import {
   type AddressesResponse,
   AddressResponseSchema,
 } from '@core/contracts/customer/address'
-import {
-  CustomerScope,
-  type ShopperApi,
-} from '../shared/customer-scope.service'
+import { CustomerScope } from '../shared/customer-scope.service'
 import { MyCustomerApiResponseSchema } from '../schemas/customer'
 import {
   MyCustomerAddressApiResponse,
@@ -73,7 +70,7 @@ export class CommercetoolsCustomerAddressService {
       isDefaultBilling
     )
 
-    await this.executeCustomerUpdate(client, updatedCustomer.version, actions)
+    await client.customer.update(updatedCustomer.version, actions)
 
     return AddressResponseSchema.parse(newAddress)
   }
@@ -117,7 +114,7 @@ export class CommercetoolsCustomerAddressService {
   async deleteAddress(addressId: string): Promise<void> {
     const { client, customer } = await this.getCurrentCustomer()
 
-    await this.executeCustomerUpdate(client, customer.version, [
+    await client.customer.update(customer.version, [
       {
         action: 'removeAddress',
         addressId,
@@ -128,7 +125,7 @@ export class CommercetoolsCustomerAddressService {
   async setDefaultShippingAddress(addressId: string): Promise<void> {
     const { client, customer } = await this.getCurrentCustomer()
 
-    await this.executeCustomerUpdate(client, customer.version, [
+    await client.customer.update(customer.version, [
       {
         action: 'setDefaultShippingAddress',
         addressId,
@@ -139,7 +136,7 @@ export class CommercetoolsCustomerAddressService {
   async setDefaultBillingAddress(addressId: string): Promise<void> {
     const { client, customer } = await this.getCurrentCustomer()
 
-    await this.executeCustomerUpdate(client, customer.version, [
+    await client.customer.update(customer.version, [
       {
         action: 'setDefaultBillingAddress',
         addressId,
@@ -153,14 +150,6 @@ export class CommercetoolsCustomerAddressService {
       await client.customer.get()
     )
     return { client, customer }
-  }
-
-  private async executeCustomerUpdate(
-    client: ShopperApi,
-    version: number,
-    actions: MyCustomerUpdateAction[]
-  ): Promise<void> {
-    await client.customer.update(version, actions)
   }
 
   private addDefaultAddressActions(

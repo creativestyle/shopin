@@ -6,7 +6,6 @@ import { TokenRefreshInterceptor } from '../../common/token-management/token-ref
 import { Ports } from '../../data-source/ports.module'
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
 import { CartIdService } from '../cart-id/cart-id.service'
-import { TokenProvider } from '../../common/token-management/token-provider'
 import { AuthLoggerService } from '../../common/auth-logging'
 
 /**
@@ -20,18 +19,10 @@ export class CartTokenRefreshInterceptor extends TokenRefreshInterceptor {
     ports: Ports,
     tokenStorageService: TokenStorageService,
     cartIdService: CartIdService,
-    tokenProvider: TokenProvider,
     authLogger: AuthLoggerService,
     vault: VaultService
   ) {
-    super(
-      ports,
-      tokenStorageService,
-      cartIdService,
-      tokenProvider,
-      authLogger,
-      vault
-    )
+    super(ports, tokenStorageService, cartIdService, authLogger, vault)
   }
 
   protected override async proactiveRefresh(

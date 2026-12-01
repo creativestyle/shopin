@@ -27,7 +27,7 @@
     "format:check": "turbo run format:check",
     "check-types": "turbo run check-types --filter=./apps/*... --filter=./core/* --filter=./test/*...",
     "check-dependencies": "npm audit --audit-level=critical",
-    "test": "turbo run test --filter=./apps/*... --filter=./core/* --filter=./test/*... && node --test scripts/*.test.mjs",
+    "test": "turbo run test --filter=./apps/*... --filter=./core/* --filter=./test/*... && node --test scripts/*.test.mjs scripts/checks/*.test.mjs",
     "e2e": "turbo run e2e --",
     "e2e:demo": "npm run e2e:demo -w @test/e2e",
     "prepare": "husky install || true",

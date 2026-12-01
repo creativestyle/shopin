@@ -366,16 +366,6 @@ test('the shape case passes a complete port and names a missing service or metho
   )
 })
 
-test('optional members: attachGuestCart is only an optional method (no list names it); the wishlist must be complete', async () => {
-  const halfWishlist = stub()
-  delete halfWishlist.wishlistService.addToWishlist
-  await assert.rejects(
-    shapeCase(halfWishlist).run(),
-    /wishlistService.addToWishlist is missing/
-  )
-  await shapeCase({ ...stub(), attachGuestCart: async () => ({}) }).run()
-})
-
 test('the attach case is skipped for a port without attachGuestCart', async () => {
   const attach = commerceContract(async () => stub(), {
     product: { slug: 'p' },
@@ -457,8 +447,7 @@ test('buildPort: the port gets its options, the guest or signed-in customer, the
   assert.ok(Object.isFrozen(guest.options))
   assert.equal(await guest.customer.customerId(), undefined)
   assert.equal(guest.context.storefrontUrl, storefrontUrl)
-  assert.equal(guest.context.language, 'en-US')
-  assert.equal(guest.context.currency, 'USD')
+  assert.equal(guest.context.getCurrentLanguage(), 'en-US')
   assert.deepEqual(guest.context.locales, ['en-US'])
 
   assert.equal(await guest.vault.get(), undefined)

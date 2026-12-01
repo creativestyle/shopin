@@ -7,14 +7,5 @@
     "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
   },
   "include": ["scripts"],
-  "exclude": [
-    "dist",
-    "node_modules",
-    "**/__tests__/**",
-    "**/__fixtures__/**",
-    "**/__mocks__/**",
-    "**/*.spec.ts",
-    "**/*.test.ts",
-    "**/*.test.tsx"
-  ]
+  "exclude": ["dist", "node_modules"]
 }

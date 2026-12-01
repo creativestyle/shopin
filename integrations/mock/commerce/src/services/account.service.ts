@@ -123,8 +123,9 @@ export class MockCustomerStore implements NonNullable<
 }
 
 /** Base: every account call acts for the customer id the BFF took from the SHOPin session. */
+@Injectable()
 abstract class ForCustomer {
-  constructor(private readonly context?: CustomerContext) {}
+  constructor(@Optional() private readonly context?: CustomerContext) {}
 
   protected async customerId(): Promise<string> {
     const id = await this.context?.customerId()
@@ -149,10 +150,6 @@ abstract class ForCustomer {
 
 @Injectable()
 export class MockCustomerService extends ForCustomer {
-  constructor(@Optional() context?: CustomerContext) {
-    super(context)
-  }
-
   async getCurrentCustomer(): Promise<CustomerResponse> {
     const c = await this.customer()
     return {
@@ -202,10 +199,6 @@ const addressBooks = new Map<string, AddressBook>()
 
 @Injectable()
 export class MockCustomerAddressService extends ForCustomer {
-  constructor(@Optional() context?: CustomerContext) {
-    super(context)
-  }
-
   private async book(): Promise<AddressBook> {
     const { id } = await this.customer()
     let book = addressBooks.get(id)
@@ -309,10 +302,6 @@ export class MockCustomerAddressService extends ForCustomer {
 
 @Injectable()
 export class MockOrderService extends ForCustomer {
-  constructor(@Optional() context?: CustomerContext) {
-    super(context)
-  }
-
   async createOrder(request: CreateOrderRequest): Promise<OrderResponse> {
     if (orderedCarts.has(request.cartId)) {
       throw new ConflictException('Order already exists for this cart')

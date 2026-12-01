@@ -48,10 +48,6 @@ export const RULED_OUT: { raw: Resolved; resolved: Resolved } | undefined =
     })
   ).find(({ raw, resolved }) => segmentOf(raw) !== segmentOf(resolved))
 
-export const HAS_REQUIREMENTS = Object.values(
-  STOREFRONT.variants.combinations
-).some((c) => 'to' in c || Object.keys(c.unavailable).length > 0)
-
 /** Every allowed combination: the cartesian product of the dimensions, normalised and deduplicated. */
 export function allVariants(): string[] {
   let combos: Resolved[] = [{}]

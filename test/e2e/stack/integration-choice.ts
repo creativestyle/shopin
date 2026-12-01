@@ -16,7 +16,7 @@ import {
 
 const CATEGORIES = ['commerce', 'search', 'cms'] as const
 export type Category = (typeof CATEGORIES)[number]
-export type IntegrationChoices = Partial<Record<Category, string>>
+type IntegrationChoices = Partial<Record<Category, string>>
 
 /** Set by global setup from `/bff/capabilities`, inherited by the workers: the provider serving commerce. */
 const SERVED_COMMERCE_ENV = 'E2E_SERVED_COMMERCE'
@@ -52,7 +52,7 @@ export function integrationEnv(choices: IntegrationChoices) {
 }
 
 /** The run's choices; an unset category is served by whatever the shop config names. */
-export function chosenIntegrations(
+function chosenIntegrations(
   env: NodeJS.ProcessEnv = process.env
 ): IntegrationChoices {
   return Object.fromEntries(
@@ -62,9 +62,6 @@ export function chosenIntegrations(
     })
   )
 }
-
-const capitalized = (category: string) =>
-  category.charAt(0).toUpperCase() + category.slice(1)
 
 /** The demo switch's request headers for the choices (`X-Commerce-Provider: commercetools`). */
 export function providerHeaders(

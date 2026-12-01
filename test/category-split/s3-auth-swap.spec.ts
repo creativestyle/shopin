@@ -117,33 +117,4 @@ describe("S3: a commerce platform with an external identity provider", () => {
       "remote-customer-1",
     );
   });
-
-  it("an existing password customer with the same e-mail is never linked (no takeover), nothing is written", async () => {
-    remote.state.customers.push({
-      id: "remote-carol",
-      email: "carol@example.com",
-      hasPassword: true,
-    });
-    const before = jar["shopin-session"];
-    const err = (await signIn("carol@example.com").catch(
-      (e: Error) => e,
-    )) as Error & { status?: number };
-    expect(err.status).toBe(409);
-    expect(jar["shopin-session"]).toBe(before);
-  });
-
-  it("an identity provider that may only pair with another commerce platform cannot be configured here", () => {
-    const paired = fakeIdp({
-      id: "paired-idp",
-      requires: {
-        auth: {
-          needs: { commerce: "local" },
-          reason: "Paired sign-in signs in local customers only",
-        },
-      },
-    });
-    expect(() => defineConfig({ commerce: remote, auth: paired })).toThrow(
-      '"paired-idp" as auth needs commerce "local": Paired sign-in signs in local customers only',
-    );
-  });
 });

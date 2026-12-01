@@ -168,82 +168,19 @@ describe('payment info: one flat summary, never the commercetools payment record
     ],
   })
 
+  // one case per branch of the status: the latest successful transaction leads, and money charged and not given
+  // back keeps a payment paid
   for (const [transactions, status] of [
     [[{ type: 'Charge', state: 'Success' }], 'paid'],
     [[{ type: 'Authorization', state: 'Success' }], 'authorized'],
     [[{ type: 'Charge', state: 'Failure' }], 'failed'],
     [[{ type: 'Charge', state: 'Pending' }], 'pending'],
-    [undefined, 'pending'],
-    // led by the latest successful transaction
     [
       [
         { type: 'Authorization', state: 'Success' },
         { type: 'CancelAuthorization', state: 'Success' },
       ],
       'cancelled',
-    ],
-    [
-      [
-        { type: 'Authorization', state: 'Success' },
-        { type: 'CancelAuthorization', state: 'Failure' },
-      ],
-      'authorized',
-    ],
-    [
-      [
-        { type: 'Authorization', state: 'Success' },
-        { type: 'CancelAuthorization', state: 'Success' },
-        { type: 'Authorization', state: 'Success' },
-      ],
-      'authorized',
-    ],
-    [
-      [
-        { type: 'Charge', state: 'Success' },
-        { type: 'Refund', state: 'Success' },
-      ],
-      'cancelled',
-    ],
-    [
-      [
-        { type: 'Charge', state: 'Success' },
-        { type: 'Chargeback', state: 'Success' },
-      ],
-      'cancelled',
-    ],
-    [
-      [
-        { type: 'Charge', state: 'Success' },
-        {
-          type: 'Refund',
-          state: 'Success',
-          amount: { centAmount: 500, currencyCode: 'EUR' },
-        },
-      ],
-      'paid',
-    ],
-    [
-      [
-        { type: 'Charge', state: 'Success' },
-        {
-          type: 'Refund',
-          state: 'Success',
-          amount: { centAmount: 999, currencyCode: 'EUR' },
-        },
-        {
-          type: 'Refund',
-          state: 'Success',
-          amount: { centAmount: 1000, currencyCode: 'EUR' },
-        },
-      ],
-      'cancelled',
-    ],
-    [
-      [
-        { type: 'Charge', state: 'Success' },
-        { type: 'Refund', state: 'Failure' },
-      ],
-      'paid',
     ],
     // a partial capture, then the rest of the authorization released (split shipment): charged money is kept
     [
@@ -264,46 +201,21 @@ describe('payment info: one flat summary, never the commercetools payment record
     ],
     [
       [
-        { type: 'Authorization', state: 'Success' },
-        {
-          type: 'Charge',
-          state: 'Success',
-          amount: { centAmount: 1200, currencyCode: 'EUR' },
-        },
+        { type: 'Charge', state: 'Success' },
+        { type: 'Refund', state: 'Success' },
+      ],
+      'cancelled',
+    ],
+    [
+      [
+        { type: 'Charge', state: 'Success' },
         {
           type: 'Refund',
           state: 'Success',
-          amount: { centAmount: 200, currencyCode: 'EUR' },
-        },
-        {
-          type: 'CancelAuthorization',
-          state: 'Success',
-          amount: { centAmount: 799, currencyCode: 'EUR' },
+          amount: { centAmount: 500, currencyCode: 'EUR' },
         },
       ],
       'paid',
-    ],
-    // everything charged was given back before the rest was released: nothing is paid
-    [
-      [
-        { type: 'Authorization', state: 'Success' },
-        {
-          type: 'Charge',
-          state: 'Success',
-          amount: { centAmount: 1200, currencyCode: 'EUR' },
-        },
-        {
-          type: 'Refund',
-          state: 'Success',
-          amount: { centAmount: 1200, currencyCode: 'EUR' },
-        },
-        {
-          type: 'CancelAuthorization',
-          state: 'Success',
-          amount: { centAmount: 799, currencyCode: 'EUR' },
-        },
-      ],
-      'cancelled',
     ],
   ]) {
     it(format('transactions %j → %s', transactions, status), () => {

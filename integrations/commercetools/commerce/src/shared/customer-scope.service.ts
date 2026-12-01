@@ -152,14 +152,12 @@ export class CustomerScope {
     @Optional() private readonly context?: CustomerContext
   ) {}
 
-  /** The linked customer id at commercetools for this request; undefined for a guest. */
-  async customerId(): Promise<string | undefined> {
-    return (await this.context?.customerId()) || undefined
-  }
-
-  /** The server client only for a customer without a commercetools token of their own (another identity provider). */
+  /**
+   * The linked customer id (undefined for a guest), only for a customer without a commercetools token of their own
+   * (another identity provider): then the server client is used.
+   */
   private async useServer(): Promise<string | undefined> {
-    const id = await this.customerId()
+    const id = await this.context?.customerId()
     if (!id) {
       return undefined
     }

@@ -4,7 +4,7 @@
  * by an integration and none unavailable, the others "not configured". (The demo's config: demo/switch-scenarios.)
  */
 import type { ShopinConfig } from "@core/integration-kit/core";
-import { CORE_ENV, exactEnv, boot, http } from "./harness";
+import { CORE_ENV, exactEnv, boot, http, loaded } from "./harness";
 
 describe("config/shop boots", () => {
   it("/bff/capabilities: every configured category is served, the rest is not configured", async () => {
@@ -13,6 +13,13 @@ describe("config/shop boots", () => {
     exactEnv({ ...CORE_ENV });
     const server = await http(await boot());
     try {
+      // resolved once: every category the shop configures is served by the mock; no other port, no delegate
+      expect(loaded()).toEqual([
+        "commerce:mock",
+        "cms:mock",
+        "psp:mock",
+        "auth:mock-identity",
+      ]);
       const { status, body } = await server.fetch("/bff/capabilities");
       expect(status).toBe(200);
       const configured: string[] = categoriesOf(config);

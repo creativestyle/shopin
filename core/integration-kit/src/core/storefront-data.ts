@@ -8,7 +8,7 @@ import type {
 import { candidatesOf, categoriesOf, type ShopinConfig } from './catalog'
 
 /** What a storefront variant serves: the provider per category and the categories it cannot. */
-export interface Capabilities {
+interface Capabilities {
   providers: Partial<Record<Category, ProviderId>>
   unavailable: Partial<Record<Category, string>>
 }
@@ -36,16 +36,6 @@ export interface StorefrontData {
     dimensions: StorefrontVariants['dimensions']
     combinations: Record<string, { to: string } | Capabilities>
   }
-}
-
-/** An integration's image sources as a list: none, one, or several (hosts that resize differently). */
-function sourcesOf(
-  sources: ImageSource | readonly ImageSource[] | undefined
-): ImageSource[] {
-  if (!sources) {
-    return []
-  }
-  return 'hosts' in sources ? [sources] : [...sources]
 }
 
 export function storefrontData(config: ShopinConfig): StorefrontData {
@@ -86,8 +76,8 @@ export function storefrontData(config: ShopinConfig): StorefrontData {
     labels: Object.fromEntries(
       config.integrations.map((i) => [i.id, i.label ?? i.id])
     ),
-    productImages: parts.flatMap((p) => sourcesOf(p.productImages)),
-    contentImages: parts.flatMap((p) => sourcesOf(p.contentImages)),
+    productImages: parts.flatMap((p) => p.productImages ?? []),
+    contentImages: parts.flatMap((p) => p.contentImages ?? []),
     previewOrigins: [
       ...new Set(
         candidates

@@ -21,7 +21,7 @@ export const algolia = () => {
       search: () =>
         // lazy on purpose: reading the config must not load Nest or the Algolia client (see Integration.ports)
         // eslint-disable-next-line @typescript-eslint/no-require-imports
-        (require('./bff') as typeof import('./bff')).searchPort(),
+        (require('./bff') as typeof import('./bff')).default,
     },
   })
 }

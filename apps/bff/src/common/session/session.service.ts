@@ -19,7 +19,7 @@ import type { SignedIn } from '@core/integration-kit'
 /** Who signed in, with the provider the BFF stamped (the integration that served auth): never a port's word. */
 export type Identity = SignedIn & { provider: string }
 
-import { SESSION_COOKIE_NAME } from '@config/constants'
+import { DEFAULT_COOKIE_PATH, SESSION_COOKIE_NAME } from '@config/constants'
 import { CookieService } from '../storage/cookie.service'
 import { TokenEncryptionService } from '../token-management/token-encryption.service'
 import type { LanguageProvider } from '../language/language.provider'
@@ -53,15 +53,7 @@ export const SESSION_MAX_AGE_MS = 90 * 24 * 60 * MINUTE
 export const SESSION_REFRESH_GRACE_MS = 60 * MINUTE
 
 /** Revoked sessions and identities, server-side (this process). */
-export const revocations = new RevocationList(
-  SESSION_IDLE_MS,
-  revocationFile,
-  (error) =>
-    new Logger('SessionService').error(
-      'session revocations: the store could not be read; checking against the last loaded list',
-      error as Error
-    )
-)
+export const revocations = new RevocationList(SESSION_IDLE_MS, revocationFile)
 
 const log = new Logger('SessionService')
 
@@ -84,8 +76,6 @@ function revokeOrLog(what: string, revoke: () => void): void {
 export const identityKey = (i: Pick<Identity, 'provider' | 'subject'>) =>
   `${i.provider}:${i.subject}`
 
-/** The SHOPin session cookie: identity and the customer id linked at each commerce provider. */
-export const SESSION_COOKIE = SESSION_COOKIE_NAME
 const SESSION_AUDIENCE = 'shopin-session'
 
 /** How long a guest may read the order it placed (its confirmation page, a reload of it). */
@@ -158,7 +148,7 @@ export class SessionService {
     const read = await readSession(this.request, this.encryption)
     // an unreadable cookie (tampered, old key) is dropped
     if (!read.links) {
-      this.cookies.clearCookie(SESSION_COOKIE)
+      this.cookies.clearCookie(SESSION_COOKIE_NAME)
     }
     return (this.cached = { links: {}, ...read })
   }
@@ -167,7 +157,7 @@ export class SessionService {
     this.cached = state
     writtenThisRequest.set(this.request, state)
     this.cookies.setCookie(
-      SESSION_COOKIE,
+      SESSION_COOKIE_NAME,
       await sealSession(state, this.encryption),
       this.cookies.createCookieOptions(SESSION_IDLE_MS)
     )
@@ -235,7 +225,7 @@ export class SessionService {
     // signed out here first: a failing revocation store must not keep the shopper signed in on this device
     this.cached = { links: {} }
     writtenThisRequest.set(this.request, this.cached)
-    this.cookies.clearCookie(SESSION_COOKIE)
+    this.cookies.clearCookie(SESSION_COOKIE_NAME)
     if (sid) {
       revokeOrLog('the signed-out session', () => revocations.revoke(sid))
     }
@@ -345,18 +335,6 @@ export class SessionService {
     this.cookies.clearCookie(getWishlistKey(isGuest, this.commerce))
   }
 
-  deleteAllWishlistIds(): void {
-    const own = new Set([
-      getWishlistKey(true, this.commerce),
-      getWishlistKey(false, this.commerce),
-    ])
-    for (const key of this.cookies.getAllCookieNames()) {
-      if (own.has(key)) {
-        this.cookies.clearCookie(key)
-      }
-    }
-  }
-
   // ─── sealed ids: a connector never signs a cart or wishlist id ────────────────────────────
 
   /**
@@ -460,6 +438,15 @@ export function setRequestSession(req: object, state: SessionState): void {
   writtenThisRequest.set(req, state)
 }
 
+/** Signs this request's shopper out of the SHOPin session: no link, cookie cleared. */
+export function endSession(
+  req: object,
+  res: { clearCookie?: (name: string, options: object) => void } | undefined
+): void {
+  setRequestSession(req, { links: {} })
+  res?.clearCookie?.(SESSION_COOKIE_NAME, { path: DEFAULT_COOKIE_PATH })
+}
+
 /**
  * The session of `req`: the value written in this request, else the cookie it arrived with. An unreadable,
  * expired or revoked cookie reads as `{}` (no links). Used by SessionService, the session check and the
@@ -473,7 +460,7 @@ export async function readSession(
   if (written) {
     return written
   }
-  const raw = req.cookies?.[SESSION_COOKIE]
+  const raw = req.cookies?.[SESSION_COOKIE_NAME]
   if (!raw) {
     return { links: {} }
   }

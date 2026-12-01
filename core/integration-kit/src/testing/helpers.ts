@@ -34,9 +34,3 @@ export const ADDRESS = {
   city: 'Testville',
   country: 'US',
 }
-
-/**
- * The cases a commerce port must pass. `port` builds a fresh port (call `buildPort`); `data` names what its data
- * holds. Shape and contract parsing come from SHOPin's own schemas, so a port that maps a field wrong fails here,
- * not in the storefront.
- */

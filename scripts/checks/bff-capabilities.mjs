@@ -9,7 +9,7 @@
 import { pathToFileURL } from "node:url";
 
 /** The reason `/bff/capabilities` gives a category the shop config leaves out (the BFF's `UNAVAILABLE.notConfigured`). */
-export const NOT_CONFIGURED = "not configured";
+const NOT_CONFIGURED = "not configured";
 
 const isRecord = (v) =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -19,7 +19,7 @@ const isRecord = (v) =>
  * integration behind another; empty when everything configured is served. Throws when the answer has not the shape
  * the BFF serves (the check cannot tell, so it must not pass).
  */
-export function problemsIn(body) {
+function problemsIn(body) {
   if (
     !isRecord(body) ||
     !isRecord(body.providers) ||

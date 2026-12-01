@@ -2,10 +2,8 @@ import type { SessionTokens } from './port-types'
 
 // ─── What the BFF hands a port besides its options (abstract classes: inject them by type) ─────
 
-/** This request: language, currency, its headers, the storefront URL. */
+/** This request: its language, its headers, the storefront URL. */
 export abstract class RequestContext {
-  abstract readonly language: string
-  abstract readonly currency: string
   /** A request header (lower or any case), its first value; undefined when the request has none. */
   abstract header(name: string): string | undefined
   /** The storefront's base URL (core variable FRONTEND_URL), e.g. for a payment return link. */

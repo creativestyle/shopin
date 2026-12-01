@@ -10,7 +10,6 @@ import { useSetPaymentMethod } from './hooks/use-set-payment-method'
 import { usePaymentMethodSelection } from './hooks/use-payment-method-selection'
 import { useCart } from '@/features/cart/cart-use-cart'
 import { PaymentMethodOptions } from './components/payment/payment-method-options'
-import { getPaymentMethodId } from './lib/payment-utils'
 
 export function PaymentActive() {
   const t = useTranslations('checkout.payment')
@@ -24,9 +23,7 @@ export function PaymentActive() {
 
   const paymentMethods = paymentMethodsData?.paymentMethods || []
 
-  const cartPaymentMethodId = cart?.paymentInfo
-    ? getPaymentMethodId(cart.paymentInfo)
-    : undefined
+  const cartPaymentMethodId = cart?.paymentInfo?.method
 
   const { selectedMethod, setSelectedMethod } = usePaymentMethodSelection({
     paymentMethods,

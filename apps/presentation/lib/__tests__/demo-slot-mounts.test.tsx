@@ -87,22 +87,6 @@ const clientImportsShopFile = (text: string) =>
   /from ['"](@\/lib\/slots|@shopin\/storefront(\/[^'"]*)?)['"]/.test(text)
 
 describe('the shop storefront file stays on the server', () => {
-  it('the guard catches every entry of the storefront package and @/lib/slots, only in client modules', () => {
-    for (const from of [
-      '@/lib/slots',
-      '@shopin/storefront',
-      '@shopin/storefront/wired',
-    ]) {
-      expect(
-        clientImportsShopFile(`'use client'\nimport * as x from '${from}'`)
-      ).toBe(true)
-      expect(clientImportsShopFile(`import * as x from '${from}'`)).toBe(false)
-    }
-    expect(
-      clientImportsShopFile(`'use client'\nimport x from '@shopin/storefronts'`)
-    ).toBe(false)
-  })
-
   it("no 'use client' module imports @/lib/slots or @shopin/storefront", () => {
     const root = join(__dirname, '..', '..')
     const offenders: string[] = []

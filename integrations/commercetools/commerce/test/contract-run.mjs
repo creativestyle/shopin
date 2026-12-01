@@ -24,18 +24,6 @@ export const RECORDING = new URL(
 /** The stores of the demo project, per locale of config/locales.json: used when no other keys are given. */
 export const STORE_KEYS = { 'en-US': 'us-store', 'de-DE': 'eu-store' }
 
-/**
- * The store keys to record against: `COMMERCETOOLS_STORE_KEYS` (`en-US:key,de-DE:key`, as setup writes it) when set,
- * else the demo project's. The recording keeps them, so the replay builds the port with the same stores.
- */
-export function storeKeysFrom(value) {
-  const pairs = (value ?? '')
-    .split(',')
-    .map((pair) => pair.split(':').map((part) => part.trim()))
-    .filter(([locale, key]) => locale && key)
-  return pairs.length ? Object.fromEntries(pairs) : STORE_KEYS
-}
-
 /** What the recording shows instead of the project's own hosts and key (it is committed). */
 export const RECORDED = {
   apiUrl: 'https://api.recorded.invalid',

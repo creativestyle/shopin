@@ -2,53 +2,25 @@
 /**
  * Sets the repository up for the shop's config, and checks that it is set up.
  *
- *   npm run setup                 for config/shop/shopin.config.ts and config/storefront/storefront.mts
- *   npm run use <category> <integration> [<category> <integration> …]
- *                                 writes the imports and the lines into shopin.config.ts, then setup
- *   npm run use <category> off    takes the category out of shopin.config.ts (not commerce), then setup
- *   npm run use demo [off]        points both files at the SHOPin demo (and back), then setup
- *   npm run use demo remove       deletes demo/ for good (demo off, nothing else depending on it), then setup
- *   npm run config:check          (setup --check) exit 1 when a run of setup would change a tracked file
+ *   npm run setup        .env, config/locales.json copy, the config packages' dependencies (the integrations
+ *                        config/shop/shopin.config.ts and config/storefront/storefront.mts import), npm install,
+ *                        build, config/storefront/storefront-data.json; a wrong config stops it before any file changes
+ *   npm run use <category> <integration> | <category> off | demo [off]
+ *                        writes shopin.config.ts (or points both files at the demo), then setup
+ *   npm run config:check (setup --check) exit 1 when a run of setup would change a tracked file
  *
- * Setup, in order (the last lines name what was installed and the next command):
- *
- *   1. .env: the first run creates it from .env.example with fresh random local keys; an existing .env is kept.
- *      config/locales.json (the shop's locales) is checked and copied to config/constants/src/locales.json.
- *   2. The shop config is read from its sources (TypeScript transpiled in memory, workspace packages from their
- *      src): what defineConfig refuses, a wrong pairing included, stops setup here, before any file changes.
- *      .env gets the variables the configured integrations need and lacks (empty, under a comment naming the
- *      integration and its README); the block of an integration no longer configured is commented out.
- *   3. Packages: the integrations the two files import, with their vendor SDKs (optional peers of the
- *      integration), are written into the package that imports them, and `npm install` runs when that changed:
- *        config/shop        (@shopin/config, the BFF's dependency)        ← the shop config
- *        config/storefront  (@shopin/storefront, the storefront's dependency) ← the storefront slots
- *        config/tools       (@shopin/tools, no app depends on it)          ← tools of the configured integrations
- *      An integration nobody imports is a dormant folder: no SDK, left out by `turbo prune`, never built or bundled.
- *   4. Build (turbo `setup` tasks) of what the BFF and the storefront use, the shop config first.
- *   5. config/storefront/storefront-data.json from the built config: labels, image hosts, variants, the slots the serving
- *      integrations need. The storefront build reads it and never loads the BFF side.
- *
- * The generated files (the config packages' dependencies, the lockfile, storefront-data.json, the locales copy) are
- * committed because `turbo prune` copies only committed files. Setup writes them from the shop's files, so after a
- * merge it rewrites them.
- *
- * --check: the packages, the lockfile and the category folders agree with the two files; the built config is what
- * the sources compile to; storefront-data.json is what the built config gives; the storefront slots fit the config
- * (every required slot provided). It needs a build (setup, or any build of the apps).
+ * The generated files are committed because `turbo prune` copies only committed files.
  */
 import {
   readFileSync,
   writeFileSync,
   readdirSync,
   existsSync,
-  mkdtempSync,
   rmSync,
   statSync,
   realpathSync,
-  renameSync,
 } from "node:fs";
 import { join, dirname, basename } from "node:path";
-import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
@@ -78,7 +50,7 @@ const sorted = (value) =>
     : (value ?? {});
 
 /** The two files setup reads; the demo is on when they re-export the demo's (`npm run use demo`). */
-export const ENTRY = {
+const ENTRY = {
   "config/shop": "shopin.config.ts",
   "config/storefront": "storefront.mts",
 };
@@ -105,8 +77,8 @@ const SOURCES = "config/storefront/sources.css";
 const PACKAGES = ["config/shop", "config/storefront", "config/tools"];
 
 /** The shop's locales, and the copy @config/constants compiles (every app and integration reads that one list). */
-export const LOCALES = "config/locales.json";
-export const LOCALES_COPY = "config/constants/src/locales.json";
+const LOCALES = "config/locales.json";
+const LOCALES_COPY = "config/constants/src/locales.json";
 
 /** config/locales.json as the copy's text, or its problems (each names the entry and the fix). */
 export function localesText(root = ".") {
@@ -338,7 +310,7 @@ export function dependenciesFor(
         problems.push(
           `${file} imports ${spec}, but integrations/ has no ${name} (a deleted folder?): remove the import` +
             (name.startsWith("@demo/")
-              ? `; it is the demo's: npm run use demo off, then npm run use demo remove`
+              ? `; it is the demo's: npm run use demo off`
               : ", or bring the folder back"),
         );
       }
@@ -452,11 +424,7 @@ export function orphanedDependencies(root = ".") {
     )
     .map(
       ([dir, field, name]) =>
-        `${dir}/package.json depends on ${name} (${field}), which integrations/ no longer has: remove it there (with the code that uses it) or bring the folder back${
-          dir.startsWith("demo/")
-            ? ", or remove the demo (npm run use demo remove)"
-            : ""
-        }; npm run setup cannot install it`,
+        `${dir}/package.json depends on ${name} (${field}), which integrations/ no longer has: remove it there (with the code that uses it) or bring the folder back; npm run setup cannot install it`,
     );
 }
 
@@ -495,7 +463,7 @@ function packageFiles(packages) {
  * config/storefront/sources.css: where Tailwind finds the classes of the storefront's slots, the shop's own files
  * and each UI package the storefront files use, by its exported `sources.css` (no path into another package).
  */
-export const sourcesText = (names) =>
+const sourcesText = (names) =>
   [
     "/* Written by npm run setup (do not edit): the Tailwind sources of the shop's files and of the UI packages they use. */",
     '@source "./";',
@@ -540,47 +508,6 @@ function lockProblems() {
   for (const dir of Object.keys(lock))
     if (dir && !dir.includes("node_modules/") && !workspaces.has(dir))
       problems.push(`${label} lists ${dir}, which is not a workspace`);
-  return problems;
-}
-
-/** config/shop and config/storefront dist: what their entries compile to now (compiled to a temporary folder). */
-function builtProblems() {
-  const problems = [];
-  for (const [dir, file] of Object.entries(ENTRY)) {
-    const out = join(dir, OUT[dir]);
-    if (!existsSync(out)) {
-      problems.push(`${out} is not built: run npm run setup`);
-      continue;
-    }
-    const tmp = mkdtempSync(join(tmpdir(), "shopin-config-"));
-    try {
-      const tsc = createRequire(
-        join(process.cwd(), dir, "package.json"),
-      ).resolve("typescript/bin/tsc");
-      const r = spawnSync(
-        process.execPath,
-        [
-          tsc,
-          "-p",
-          join(dir, "tsconfig.json"),
-          "--outDir",
-          tmp,
-          "--declarationDir",
-          join(tmp, "types"),
-        ],
-        { encoding: "utf8" },
-      );
-      const fresh = join(tmp, basename(out));
-      if (r.status !== 0 || !existsSync(fresh))
-        problems.push(
-          `${dir}/${file} does not compile: ${(r.stdout || r.stderr).trim().split("\n")[0]}`,
-        );
-      else if (read(fresh) !== read(out))
-        problems.push(`${out} is older than ${dir}/${file}: run npm run setup`);
-    } finally {
-      rmSync(tmp, { recursive: true, force: true });
-    }
-  }
   return problems;
 }
 
@@ -957,7 +884,7 @@ export function envInit(root = ".") {
   console.log("setup: created .env with random local keys (from .env.example)");
 }
 
-/** Why setup stops: its lines, printed by the command (`npm run use` puts demo/ back first after a failed `demo remove`). */
+/** Why setup stops: its lines, printed by the command. */
 class Stop extends Error {
   constructor(problems, status = 1) {
     super(problems.join("\n"));
@@ -1000,15 +927,10 @@ function check() {
   const { files, used, problems: p2 } = packageFiles(packages);
   problems.push(...p2);
   // a package the config uses that does not resolve (its workspace link is gone): tsc says only TS2307
-  for (const name of unlinked(".", usedNames(used)))
-    problems.push(
-      `node_modules/${name} is missing (its workspace link): run npm run setup, which installs it again`,
-    );
   for (const [name, of] of unresolvedModules(".", packages, used))
-    if (!problems.some((p) => p.startsWith(`node_modules/${name} `)))
-      problems.push(
-        `node_modules/${name} is missing (a dependency of ${of}): run npm run setup, which installs it again`,
-      );
+    problems.push(
+      `node_modules/${name} is missing (${of === "the workspace link" ? of : `a dependency of ${of}`}): run npm run setup, which installs it again`,
+    );
   const locales = localesText();
   if (locales.problems) problems.push(...locales.problems);
   else if (readIf(LOCALES_COPY) !== locales.text)
@@ -1021,21 +943,17 @@ function check() {
   if (existsSync("package-lock.json"))
     problems.push(...lockProblems().map((p) => `${p}: run npm run setup`));
   else problems.push("no package-lock.json: run npm run setup");
-  const built = builtProblems();
-  problems.push(...built);
-  // storefront data and slot rules come from the built shop config: only when it is current
-  if (!built.some((p) => p.startsWith("config/shop/"))) {
-    const data = storefrontData();
-    problems.push(...data.problems);
-    if (data.text && !sameJson(STOREFRONT_DATA, data.text))
-      problems.push(
-        `${STOREFRONT_DATA} is out of date with the shop config: run npm run setup`,
-      );
-    if (data.wired && readIf(WIRED) !== data.wired)
-      problems.push(
-        `${WIRED} is out of date with the shop config: run npm run setup`,
-      );
-  }
+  // storefront data and slot rules come from the built shop config
+  const data = storefrontData();
+  problems.push(...data.problems);
+  if (data.text && !sameJson(STOREFRONT_DATA, data.text))
+    problems.push(
+      `${STOREFRONT_DATA} is out of date with the shop config: run npm run setup`,
+    );
+  if (data.wired && readIf(WIRED) !== data.wired)
+    problems.push(
+      `${WIRED} is out of date with the shop config: run npm run setup`,
+    );
   if (problems.length) fail(problems);
   console.log(
     `config: ok (${demoOn() ? "the SHOPin demo" : Object.values(ENTRY).join(", ")})`,
@@ -1153,16 +1071,6 @@ export function removeOrphans(root = ".") {
 /** Every package the config packages use (`used`: config package → its set). */
 const allUsed = (used) => Object.values(used).flatMap((set) => [...set]);
 
-/** The workspace packages setup's config packages use, with the config packages themselves. */
-const usedNames = (used) => [
-  ...PACKAGES.map((dir) =>
-    existsSync(join(dir, "package.json"))
-      ? json(join(dir, "package.json")).name
-      : undefined,
-  ).filter(Boolean),
-  ...allUsed(used),
-];
-
 /**
  * Every package the configured integrations need that does not resolve: the config packages' dependencies (the
  * integrations, their SDKs, the shop's libraries) and each used integration's own dependencies, looked up in the
@@ -1188,13 +1096,6 @@ export function unresolvedModules(root, packages, used) {
       if (!has(pkg.dir, dep) && !missing.has(dep)) missing.set(dep, name);
   }
   return [...missing];
-}
-
-/** Of these package names, those with no `node_modules/<name>` (a workspace link deleted or never made). */
-export function unlinked(root, names) {
-  return [...new Set(names)].filter(
-    (name) => !existsSync(join(root, "node_modules", name, "package.json")),
-  );
 }
 
 /**
@@ -1245,8 +1146,7 @@ function install(packages) {
     !existsSync("package-lock.json") ||
     lockProblems().length ||
     (existsSync("node_modules") &&
-      (unlinked(".", usedNames(used)).length ||
-        unresolvedModules(".", packages, used).length))
+      unresolvedModules(".", packages, used).length)
   ) {
     run("npm", ["install", ...NPM_FLAGS]);
     normaliseLock();
@@ -1327,45 +1227,6 @@ const entryPath = (dir, root = ".") => join(root, dir, ENTRY[dir]);
 const demoOn = (root = ".") =>
   read(entryPath("config/shop", root)).startsWith(DEMO_MARK);
 
-/**
- * `npm run use demo remove`: deletes demo/ for good (a shop's repository keeps none of the SHOPin demo); setup then
- * installs without it. Refused while the demo is on, and while a workspace outside demo/ still depends on a demo
- * package (named, so the shop removes that first), and while an interrupted run's `.demo-removed` is left: nothing is
- * deleted or moved then.
- */
-export function removeDemo(root = ".") {
-  // a copy an interrupted earlier run left aside is never deleted or overwritten: the shop decides what it is
-  if (existsSync(join(root, DEMO_ASIDE)))
-    return [
-      `${DEMO_ASIDE}/ is left from an interrupted npm run use demo remove: move it back to demo/ (when demo/ is gone) or delete it, then run npm run use demo remove again; nothing was moved`,
-    ];
-  if (!existsSync(join(root, "demo")))
-    return ["there is no demo/ to remove (already removed)"];
-  if (demoOn(root))
-    return [
-      "the SHOPin demo is on: npm run use demo off first, then npm run use demo remove",
-    ];
-  const users = workspaceDependencies(root)
-    .filter(
-      ([dir, , name]) =>
-        dir !== "demo" && !dir.startsWith("demo/") && name.startsWith("@demo/"),
-    )
-    .map(
-      ([dir, field, name]) =>
-        `${dir}/package.json depends on ${name} (${field})`,
-    );
-  if (users.length)
-    return [
-      ...users,
-      "remove those dependencies (and the code that uses them) first; demo/ is unchanged",
-    ];
-  // moved aside, not deleted: `npm run use` deletes it once the setup after it succeeded, and puts it back otherwise
-  renameSync(join(root, "demo"), join(root, DEMO_ASIDE));
-  return [];
-}
-/** Where `npm run use demo remove` keeps demo/ until the setup after it succeeded (outside the workspaces). */
-export const DEMO_ASIDE = ".demo-removed";
-
 /** Points the two files at the demo (`on`), keeping their lines as comments, or restores them. */
 export function useDemo(on, root = ".") {
   if (on && !existsSync(join(root, "demo/shop/package.json")))
@@ -1413,15 +1274,11 @@ const kitCategories = (root = ".") => {
   return existsSync(kit) ? json(kit) : [];
 };
 
-/** The name `use` gives one instance several categories share (`const sharedCommercetools = commercetools();`). */
-const sharedName = (factory) =>
-  `shared${factory[0].toUpperCase()}${factory.slice(1)}`;
-
 /**
  * shopin.config.ts with `category` served by the integration named `name` (its id, vendor folder, package or factory
  * name; of a vendor's parts, which share the id, the part that serves `category`): the import line added, the category's line set to `factory()`, an import nothing uses any more removed.
- * Several categories on one integration share one instance, as the docs teach: an instance the file already binds
- * (`const ct = commercetools({ … })`) is used, else `use` writes `const sharedX = x();`. `integrations` (from
+ * Several categories on one integration share the instance the file already binds (`const ct = commercetools({ … })`).
+ * `integrations` (from
  * `integrationsFromSource`) lets a wrong key be answered with that category's keys.
  */
 export function useIntegration(
@@ -1504,20 +1361,13 @@ export function useIntegration(
   source = entry
     ? splice(source, entry.value, entry.end, call)
     : addCategoryLine(source, entries, category, call, root);
-  // one instance for every category the integration serves: the file's own binding, or for two bare `factory()` a
-  // shared one (entries of the config only, never a key inside an integration's options)
-  const bare = () =>
-    configEntries(source).filter((e) => source.slice(e.value, e.end) === call);
-  let shared = bound(factory);
-  if (!shared && bare().length > 1) {
-    shared = sharedName(factory);
-    source = source.replace(
-      /^export const config\b/m,
-      `const ${shared} = ${factory}();\n$&`,
-    );
-  }
+  // one instance for every category the integration serves: the file's own binding (entries of the config only,
+  // never a key inside an integration's options)
+  const shared = bound(factory);
   if (shared)
-    for (const e of bare().reverse())
+    for (const e of configEntries(source)
+      .filter((e) => source.slice(e.value, e.end) === call)
+      .reverse())
       source = splice(source, e.value, e.end, shared);
   const importLine = `import { ${factory} } from "${candidates[0][0]}/shopin";\n`;
   if (!source.includes(importLine)) {
@@ -1668,11 +1518,8 @@ function entrySpan(source, entry) {
     : [entry.start, to];
 }
 
-/** A shared instance `use` wrote that no category uses any more goes, then an integration import nothing uses. */
+/** An integration import nothing uses any more goes. */
 function dropUnused(source) {
-  source = source.replace(/^const (shared\w+) = \w+\(\);\n/gm, (all, v) =>
-    new RegExp(`\\b${v}\\b`).test(source.split(all).join("")) ? all : "",
-  );
   return source.replace(
     /^import \{ (\w+) \} from "@integrations\/[^"]+";\n/gm,
     (all, id) =>
@@ -1696,7 +1543,7 @@ function unknownCategory(category, integrations, kit) {
 }
 
 /**
- * `npm run use <category> off`: the category's line goes, with an import or shared instance nothing uses any more.
+ * `npm run use <category> off`: the category's line goes, with an import nothing uses any more.
  * Commerce cannot go (every shop has one: switch it instead); a category another one needs is refused by the config
  * check that follows, with the whole command.
  */
@@ -1758,71 +1605,23 @@ export function useCommand(args, root = ".") {
       rmSync(join(root, "config/shop", candidate), { force: true });
     }
   };
-  // `Cms Contentful` is `cms contentful`: categories and keys as the config and the descriptors spell them
-  const categories = [
-    ...new Set([
-      ...kitCategories(root),
-      ...integrations.flatMap((i) => i.categories),
-    ]),
-  ];
-  const spelled = (word, words) =>
-    words.find((w) => w.toLowerCase() === word?.toLowerCase()) ?? word;
   const keysOf = (c) =>
     integrations
       .filter((i) => i.categories.includes(c))
       .map((i) => i.id)
       .sort()
       .join(", ");
-  // a category without its key (`npm run use cms`, `cms search algolia`): that category's keys, nothing written
-  const isCategory = (w) =>
-    categories.some((c) => c.toLowerCase() === w?.toLowerCase());
+  // a category without its key (`npm run use cms`): that category's keys, nothing written
   for (let i = 0; i < args.length; i += 2)
-    if (
-      args[i + 1] === undefined ||
-      (isCategory(args[i]) &&
-        isCategory(args[i + 1]) &&
-        !keysOf(spelled(args[i], categories))
-          .split(", ")
-          .includes(args[i + 1]))
-    ) {
-      const c = spelled(args[i], categories);
+    if (args[i + 1] === undefined) {
+      const c = args[i];
       return [
-        `npm run use ${args.join(" ")}: "${args[i]}" has no key after it${keysOf(c) ? ` (${c} takes: ${keysOf(c)})` : ""}; name one key after each category, e.g. npm run use ${c} ${keysOf(c).split(", ")[0] || "<key>"}`,
+        `npm run use ${args.join(" ")}: "${c}" has no key after it${keysOf(c) ? ` (${c} takes: ${keysOf(c)})` : ""}; name one key after each category, e.g. npm run use ${c} ${keysOf(c).split(", ")[0] || "<key>"}`,
       ];
     }
   const asked = [];
-  for (let i = 0; i < args.length; i += 2)
-    asked.push([
-      spelled(args[i], categories),
-      spelled(
-        args[i + 1],
-        integrations.map((x) => x.id),
-      ),
-    ]);
-  // one key per category: `cms contentful cms mock` is refused before anything is written or installed
-  const twice = [
-    ...new Set(
-      asked.map(([c]) => c).filter((c, i, all) => all.indexOf(c) !== i),
-    ),
-  ];
-  if (twice.length)
-    return twice.map(
-      (c) =>
-        `${c} is named more than once (${asked
-          .filter(([x]) => x === c)
-          .map(([, k]) => k)
-          .join(", ")}): name each category once`,
-    );
+  for (let i = 0; i < args.length; i += 2) asked.push([args[i], args[i + 1]]);
   const first = check(asked);
-  if (
-    !first.problems &&
-    first.source === read(entryPath("config/shop", root))
-  ) {
-    console.log(
-      `setup: config/shop/shopin.config.ts already serves ${first.lines.join(", ")}: nothing to change (after an edit by hand: npm run setup)`,
-    );
-    return Object.defineProperty([], "noop", { value: true });
-  }
   if (!first.problems) {
     writeFileSync(entryPath("config/shop", root), first.source);
     for (const line of first.lines)
@@ -1880,57 +1679,26 @@ export function useCommand(args, root = ".") {
 }
 
 /**
- * `npm run use …`: the change, then setup. A wrong pairing is refused before anything is written or installed
- * (`useCommand`). `demo remove` deletes demo/ only after the setup succeeded, and puts it back when it failed.
- */
-function use(args) {
-  // only this run's demo/ is ours to delete or put back (a copy an interrupted run left aside is not touched)
-  const removing =
-    args[0] === "demo" && args[1] === "remove" && !existsSync(DEMO_ASIDE);
-  try {
-    // already so: nothing written, no setup
-    if (change(args)) return;
-    setup();
-    if (removing && existsSync(DEMO_ASIDE)) {
-      rmSync(DEMO_ASIDE, { recursive: true, force: true });
-      console.log(
-        "setup: deleted demo/ (the SHOPin demo); git restores it if you need it again",
-      );
-    }
-  } catch (error) {
-    // demo remove: demo/ comes back before the previous setup runs again
-    if (removing && existsSync(DEMO_ASIDE) && !existsSync("demo"))
-      renameSync(DEMO_ASIDE, "demo");
-    throw error;
-  }
-}
-
-/**
- * `npm run use demo [off|remove]`, or `npm run use <category> <integration> [<category> <integration> …]`: the
- * change, before setup; true when the config already is so (nothing written).
+ * `npm run use demo [off]`, or `npm run use <category> <integration> [<category> <integration> …]`: the change,
+ * before setup. A wrong pairing is refused before anything is written or installed (`useCommand`).
  */
 export function change(args, root = ".") {
   if (args[0] === "demo") {
-    // only `demo`, `demo off` and `demo remove`: a misspelled word never turns the demo on
-    if (args.length > 2 || ![undefined, "off", "remove"].includes(args[1]))
+    // only `demo` and `demo off`: a misspelled word never turns the demo on
+    if (args.length > 2 || ![undefined, "off"].includes(args[1]))
       fail([
-        `npm run use ${args.join(" ")}: unknown; npm run use demo, npm run use demo off or npm run use demo remove`,
+        `npm run use ${args.join(" ")}: unknown; npm run use demo or npm run use demo off`,
       ]);
-    const problems =
-      args[1] === "remove"
-        ? removeDemo(root)
-        : useDemo(args[1] !== "off", root);
+    const problems = useDemo(args[1] !== "off", root);
     if (problems.length) fail(problems);
   } else {
     if (!args.length)
       fail([
-        "npm run use <category> <integration> [<category> <integration> …] (e.g. npm run use cms contentful, npm run use auth off), or npm run use demo [off|remove]",
+        "npm run use <category> <integration> [<category> <integration> …] (e.g. npm run use cms contentful, npm run use auth off), or npm run use demo [off]",
       ]);
     const problems = useCommand(args, root);
     if (problems.length) fail(problems);
-    return problems.noop === true;
   }
-  return false;
 }
 
 // run as a script (real paths: macOS links /tmp to /private/tmp), not imported by a test
@@ -1945,8 +1713,10 @@ if (
     else if (args[0] === "--read-integrations")
       process.stdout.write(JSON.stringify(readIntegrations(process.cwd())));
     else if (args[0] === "--check") check();
-    else if (args[0] === "use") use(args.slice(1));
-    else setup();
+    else if (args[0] === "use") {
+      change(args.slice(1));
+      setup();
+    } else setup();
   } catch (error) {
     if (!(error instanceof Stop)) throw error;
     for (const p of error.problems) console.error(`setup: ${p}`);

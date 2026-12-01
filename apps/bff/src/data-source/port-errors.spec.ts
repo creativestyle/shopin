@@ -6,7 +6,6 @@
  */
 import {
   BadRequestException,
-  GatewayTimeoutException,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common'
@@ -154,31 +153,6 @@ describe('the port errors the BFF answers with', () => {
     now.request = 'r1'
     await expect(served.customers.find()).rejects.toBeInstanceOf(
       ServiceUnavailableException
-    )
-  })
-
-  it('a network failure is translated without the integration: refused is 503, a timeout 504, also as the cause', async () => {
-    const refused = new TypeError('fetch failed', {
-      cause: Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:443'), {
-        code: 'ECONNREFUSED',
-      }),
-    })
-    const timeout = new DOMException('The operation timed out', 'TimeoutError')
-    const plain = withPortErrors(
-      {
-        xService: {
-          run: async (e: unknown) => Promise.reject(e),
-        },
-      },
-      'cms',
-      undefined
-    )
-    const asRefused = await plain.xService.run(refused).catch((e) => e)
-    expect(asRefused).toBeInstanceOf(ServiceUnavailableException)
-    expect(asRefused.message).toBe('The platform is unavailable')
-    expect(asRefused.cause).toBe(refused)
-    await expect(plain.xService.run(timeout)).rejects.toBeInstanceOf(
-      GatewayTimeoutException
     )
   })
 })

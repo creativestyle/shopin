@@ -21,12 +21,7 @@ import path from 'node:path'
 import { parseEnv } from 'node:util'
 import { BFF_PORT, FAULT_PROXY_PORT, JOURNEY_APP_PORT } from '../config'
 import { createFaultProxy } from '../fault-proxy/server'
-import {
-  acceptCapabilities,
-  fetchCapabilities,
-  formatCapabilitiesReport,
-  providerCookies,
-} from './integration-choice'
+import { providerCookies } from './integration-choice'
 
 const rootDir = path.resolve(__dirname, '../../..')
 const bffEntry = path.join(rootDir, 'apps/bff/dist/main.js')
@@ -183,10 +178,6 @@ async function main() {
     },
   })
 
-  const capabilities = await fetchCapabilities(PROXY_BFF_URL)
-  console.log(formatCapabilitiesReport(capabilities))
-  // A choice the BFF does not serve stops the stack before any spec runs
-  acceptCapabilities(capabilities)
   // Only now: once ready, global setup may restart the BFF for a mock reset
   ready = true
   console.log(

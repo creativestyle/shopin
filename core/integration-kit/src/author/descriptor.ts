@@ -5,7 +5,7 @@ import type { StorefrontSlots } from './storefront'
 
 // ─── The descriptor (`src/shopin.ts`: no Nest, no vendor SDK) ───────────────────────────────────
 
-export interface EnvVar {
+interface EnvVar {
   env: string
   optional?: boolean
   /** The value when the variable is not set; setup writes it into `.env` (`ACME_ENVIRONMENT=master`). */
@@ -21,7 +21,7 @@ export interface EnvVar {
 }
 
 /** What a variable's `requiredWhen` sees of the shop. */
-export interface ShopFacts {
+interface ShopFacts {
   /** The shop's locales (config/locales.json). */
   locales: readonly string[]
   /** Per category, the integrations that may serve it next to this one (with a provider switch: every candidate). */
@@ -94,10 +94,10 @@ export interface Integration<
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   delegates?: readonly Integration<string, any>[]
   storefront?: {
-    /** The product image hosts it serves: one source, or several when they resize differently. */
-    productImages?: ImageSource | readonly ImageSource[]
-    /** The content image hosts it serves: one source, or several when they resize differently. */
-    contentImages?: ImageSource | readonly ImageSource[]
+    /** The product image hosts it serves. */
+    productImages?: ImageSource
+    /** The content image hosts it serves. */
+    contentImages?: ImageSource
     /**
      * A CMS's origins that may show the preview (draft mode) in a frame, e.g. `https://app.cms.example`. The
      * storefront allows exactly these (and itself) as `frame-ancestors` on its preview routes; without any, it sets

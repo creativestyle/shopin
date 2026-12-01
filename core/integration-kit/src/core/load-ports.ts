@@ -16,7 +16,7 @@ export interface LoadedPort {
  * serves through, `delegates`), then loads the ports. Throws one error naming every missing variable before any
  * port is loaded; a delegate without its variables is left out and listed as unavailable instead.
  */
-export interface LoadPortsOptions {
+interface LoadPortsOptions {
   /** Reads one environment variable (the BFF passes its validated env). */
   get: (name: string) => string | undefined
   /** The shop's locales (config/locales.json). */

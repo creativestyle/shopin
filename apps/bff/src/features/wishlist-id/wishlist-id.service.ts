@@ -24,9 +24,6 @@ export class WishlistIdService {
   async deleteGuestWishlistId(): Promise<void> {
     this.session.deleteWishlistId(true)
   }
-  async deleteAllWishlistIds(): Promise<void> {
-    this.session.deleteAllWishlistIds()
-  }
   /** Sign-out: the wishlists of every commerce provider. */
   async deleteWishlistIdsOfEveryProvider(): Promise<void> {
     this.session.deleteIdsOfEveryProvider('wishlist')

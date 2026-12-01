@@ -6,14 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# Read-only token for every job: nothing here writes to the repository
+permissions:
+  contents: read
+
 # Ensures that if you push a new commit, the previous stale run is cancelled
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
-# read-only token: no job writes to the repository (setup-node's npm cache uses the Actions cache service, not this token)
-permissions:
-  contents: read
 
 jobs:
   lint-format-types-test:
@@ -28,8 +28,8 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           # This automatically reads the "engines" field in package.json
-          node-version-file: "package.json"
-          cache: "npm"
+          node-version-file: 'package.json'
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
@@ -56,11 +56,6 @@ jobs:
       - name: Test
         run: npm run test
 
-      # the deployment's /bff/capabilities check (the deployment runs it against the started BFF after every deploy;
-      # the category-split tests run it against the shop config's BFF)
-      - name: Test the deployment checks
-        run: node --test scripts/checks/*.test.mjs
-
       # mock only: on the shop config the vendor SDKs are not installed, so integrations:check checks the mock
       # integrations and lists the vendors as skipped. The vendor and demo suites run locally (README, "Vendor and demo
       # tests"): they are not run in CI for now.
@@ -79,8 +74,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version-file: "package.json"
-          cache: "npm"
+          node-version-file: 'package.json'
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci

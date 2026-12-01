@@ -25,7 +25,9 @@ export const commercetoolsAuth = () =>
     /* eslint-disable @typescript-eslint/no-require-imports */
     ports: {
       auth: () =>
-        (require('./parts/auth') as typeof import('./parts/auth')).default,
+        (
+          require('./commercetools-auth.module') as typeof import('./commercetools-auth.module')
+        ).default,
     },
     /* eslint-enable @typescript-eslint/no-require-imports */
   })

@@ -20,57 +20,57 @@ import {
   expect,
   type Browser,
   type BrowserContext,
-} from "@playwright/test";
-import { BFF_URL, STOREFRONT_URL, USES_EXTERNAL_STACK } from "../../config";
+} from '@playwright/test'
+import { BFF_URL, STOREFRONT_URL, USES_EXTERNAL_STACK } from '../../config'
 import {
   isMockRun,
   providerCookies,
   servedCommerce,
-} from "../../stack/integration-choice";
-import { bffApi, emptyCart, emptyWishlist } from "./bff-api";
-import { journeyStorageState } from "./cookies";
-import { faultProxy, type FaultProxy } from "./faults";
-import { logCreated } from "./run";
-import { uniqueEmail } from "./test-data";
+} from '../../stack/integration-choice'
+import { bffApi, emptyCart, emptyWishlist } from './bff-api'
+import { journeyStorageState } from './cookies'
+import { faultProxy, type FaultProxy } from './faults'
+import { logCreated } from './run'
+import { uniqueEmail } from './test-data'
 
-export const MOCK_ONLY_TAG = "@mock-only";
-export const LOCAL_ONLY_TAG = "@local-only";
+export const MOCK_ONLY_TAG = '@mock-only'
+export const LOCAL_ONLY_TAG = '@local-only'
 
-const IS_CI = !!process.env.CI;
-const CLEANS_UP = !isMockRun();
+const IS_CI = !!process.env.CI
+const CLEANS_UP = !isMockRun()
 
 const LOCAL_HOSTS = new Set([
-  "localhost",
-  "127.0.0.1",
+  'localhost',
+  '127.0.0.1',
   new URL(STOREFRONT_URL).hostname,
   new URL(BFF_URL).hostname,
-]);
+])
 
 export interface Account {
-  email: string;
-  password: string;
-  firstName: string;
-  lastName: string;
+  email: string
+  password: string
+  firstName: string
+  lastName: string
 }
 
-type StorageState = Awaited<ReturnType<typeof signIn>>;
+type StorageState = Awaited<ReturnType<typeof signIn>>
 
 type TestFixtures = {
-  faults: FaultProxy;
-  tagGuard: void;
-  outsideRequestGuard: void;
-  runDataCleanup: void;
-};
+  faults: FaultProxy
+  tagGuard: void
+  outsideRequestGuard: void
+  runDataCleanup: void
+}
 
 type WorkerFixtures = {
-  account: Account;
-};
+  account: Account
+}
 
 async function newApiContext(browser: Browser) {
   return browser.newContext({
     baseURL: STOREFRONT_URL,
     storageState: journeyStorageState(STOREFRONT_URL, providerCookies()),
-  });
+  })
 }
 
 /**
@@ -82,47 +82,47 @@ async function createAccount(browser: Browser, label: string) {
   const account: Account = {
     email: uniqueEmail(label),
     password: `E2e-${Math.random().toString(36).slice(2, 10)}`,
-    firstName: "E2E",
+    firstName: 'E2E',
     lastName: label,
-  };
-  const context = await newApiContext(browser);
-  const api = bffApi(context.request);
-  const { emailToken } = await api.post<{ emailToken?: string }>(
-    "auth/register",
-    { ...account, acceptTerms: true },
-  );
-  if (emailToken) {
-    await api.post("auth/confirm-email", { tokenValue: emailToken });
   }
-  await context.close();
+  const context = await newApiContext(browser)
+  const api = bffApi(context.request)
+  const { emailToken } = await api.post<{ emailToken?: string }>(
+    'auth/register',
+    { ...account, acceptTerms: true }
+  )
+  if (emailToken) {
+    await api.post('auth/confirm-email', { tokenValue: emailToken })
+  }
+  await context.close()
   if (CLEANS_UP) {
     logCreated({
-      kind: "account",
+      kind: 'account',
       id: account.email,
       cleaned: false,
-      reason: "the BFF has no endpoint to delete a customer",
-    });
+      reason: 'the BFF has no endpoint to delete a customer',
+    })
   }
-  return account;
+  return account
 }
 
 async function signIn(browser: Browser, account: Account) {
-  const context = await newApiContext(browser);
-  await bffApi(context.request).post("auth/login", {
+  const context = await newApiContext(browser)
+  await bffApi(context.request).post('auth/login', {
     email: account.email,
     password: account.password,
-  });
-  const state = await context.storageState();
-  await context.close();
-  return state;
+  })
+  const state = await context.storageState()
+  await context.close()
+  return state
 }
 
 async function emptyCustomerCartFixture(
   { context }: { context: BrowserContext },
-  use: () => Promise<void>,
+  use: () => Promise<void>
 ) {
-  await emptyCart(bffApi(context.request));
-  await use();
+  await emptyCart(bffApi(context.request))
+  await use()
 }
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
@@ -131,16 +131,16 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       if (testInfo.tags.includes(MOCK_ONLY_TAG) && !isMockRun()) {
         testInfo.skip(
           true,
-          `mock-only: not run on commerce ${servedCommerce()}, only the mock serves this step`,
-        );
+          `mock-only: not run on commerce ${servedCommerce()}, only the mock serves this step`
+        )
       }
       if (testInfo.tags.includes(LOCAL_ONLY_TAG) && IS_CI) {
         testInfo.skip(
           true,
-          "local-only: needs an outside test system, not run in CI",
-        );
+          'local-only: needs an outside test system, not run in CI'
+        )
       }
-      await use();
+      await use()
     },
     { auto: true },
   ],
@@ -148,47 +148,47 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   outsideRequestGuard: [
     async ({ context }, use) => {
       if (USES_EXTERNAL_STACK || !isMockRun()) {
-        await use();
-        return;
+        await use()
+        return
       }
-      const blocked: string[] = [];
+      const blocked: string[] = []
       await context.route(
         (url) => !LOCAL_HOSTS.has(url.hostname),
         (route) => {
-          blocked.push(route.request().url());
-          return route.abort("blockedbyclient");
-        },
-      );
-      await use();
-      expect(blocked, "Browser requests to outside hosts").toEqual([]);
+          blocked.push(route.request().url())
+          return route.abort('blockedbyclient')
+        }
+      )
+      await use()
+      expect(blocked, 'Browser requests to outside hosts').toEqual([])
     },
     { auto: true },
   ],
 
   runDataCleanup: [
     async ({ context }, use, testInfo) => {
-      await use();
+      await use()
       if (!CLEANS_UP) {
-        return;
+        return
       }
       // The mock forgets everything with its BFF; other backends keep it
-      const api = bffApi(context.request);
+      const api = bffApi(context.request)
       for (const [kind, empty] of [
-        ["cart", emptyCart],
-        ["wishlist", emptyWishlist],
+        ['cart', emptyCart],
+        ['wishlist', emptyWishlist],
       ] as const) {
         try {
-          const id = await empty(api);
+          const id = await empty(api)
           if (id) {
-            logCreated({ kind, id, cleaned: true });
+            logCreated({ kind, id, cleaned: true })
           }
         } catch (error) {
           logCreated({
             kind,
-            id: testInfo.titlePath.join(" › "),
+            id: testInfo.titlePath.join(' › '),
             cleaned: false,
             reason: String(error),
-          });
+          })
         }
       }
     },
@@ -196,21 +196,19 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   ],
 
   faults: async ({}, use, testInfo) => {
-    testInfo.skip(USES_EXTERNAL_STACK, "needs the local fault proxy");
-    await faultProxy.reset();
-    await use(faultProxy);
-    await faultProxy.reset();
+    testInfo.skip(USES_EXTERNAL_STACK, 'needs the local fault proxy')
+    await faultProxy.reset()
+    await use(faultProxy)
+    await faultProxy.reset()
   },
 
   account: [
     async ({ browser }, use, workerInfo) => {
-      await use(
-        await createAccount(browser, `worker${workerInfo.workerIndex}`),
-      );
+      await use(await createAccount(browser, `worker${workerInfo.workerIndex}`))
     },
-    { scope: "worker" },
+    { scope: 'worker' },
   ],
-});
+})
 
 /**
  * Signs in (per test) as the worker's account, with an empty cart. A test that
@@ -218,34 +216,34 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
  * e-mail uses `freshAccountTest` instead.
  */
 export const signedInTest = test.extend<{
-  signedInState: StorageState;
-  emptyCustomerCart: void;
+  signedInState: StorageState
+  emptyCustomerCart: void
 }>({
   signedInState: async ({ browser, account }, use) => {
-    await use(await signIn(browser, account));
+    await use(await signIn(browser, account))
   },
   storageState: async ({ signedInState }, use) => {
-    await use(signedInState);
+    await use(signedInState)
   },
   emptyCustomerCart: [emptyCustomerCartFixture, { auto: true }],
-});
+})
 
 /** Signs in as an account of its own: for tests that change or end the account's access. */
 export const freshAccountTest = test.extend<{
-  freshAccount: Account;
-  signedInState: StorageState;
-  emptyCustomerCart: void;
+  freshAccount: Account
+  signedInState: StorageState
+  emptyCustomerCart: void
 }>({
   freshAccount: async ({ browser }, use) => {
-    await use(await createAccount(browser, "fresh"));
+    await use(await createAccount(browser, 'fresh'))
   },
   signedInState: async ({ browser, freshAccount }, use) => {
-    await use(await signIn(browser, freshAccount));
+    await use(await signIn(browser, freshAccount))
   },
   storageState: async ({ signedInState }, use) => {
-    await use(signedInState);
+    await use(signedInState)
   },
   emptyCustomerCart: [emptyCustomerCartFixture, { auto: true }],
-});
+})
 
-export { expect };
+export { expect }

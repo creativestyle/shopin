@@ -1,4 +1,4 @@
-import type { Category, EnvSchema, ProviderId, ShopFacts } from '../index'
+import type { Category, EnvSchema, ProviderId } from '../index'
 import {
   candidatesOf,
   categoriesOf,
@@ -31,7 +31,7 @@ function factsFor(
   integration: Provider,
   category: Category,
   locales: readonly string[]
-): ShopFacts {
+) {
   const own = textOf(integration.id)!
   const providers: Partial<Record<Category, string[]>> = {}
   for (const other of categoriesOf(config)) {

@@ -37,23 +37,16 @@ const controller = () =>
   } as never)
 
 describe("discount code responses keep the shop's cart fields", () => {
-  it('POST discount-code', async () => {
-    const response = await controller().applyDiscountCode({ code: 'SAVE10' })
-    expect(response).toMatchObject({
-      id: 'c1',
-      giftMessage: 'Happy birthday',
-    })
-    expect(response).not.toHaveProperty('internalNote')
-  })
-
-  it('DELETE discount-code', async () => {
-    const response = await controller().removeDiscountCode({
-      discountCodeId: 'd1',
-    })
-    expect(response).toMatchObject({
-      id: 'c1',
-      giftMessage: 'Happy birthday',
-    })
-    expect(response).not.toHaveProperty('internalNote')
+  it('POST and DELETE discount-code', async () => {
+    for (const response of [
+      await controller().applyDiscountCode({ code: 'SAVE10' }),
+      await controller().removeDiscountCode({ discountCodeId: 'd1' }),
+    ]) {
+      expect(response).toMatchObject({
+        id: 'c1',
+        giftMessage: 'Happy birthday',
+      })
+      expect(response).not.toHaveProperty('internalNote')
+    }
   })
 })

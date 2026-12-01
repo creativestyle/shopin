@@ -23,7 +23,8 @@ export interface ContractExtensions {
   cart: ExtendedContract<CartResponse>
 }
 
-const READS = Symbol.for('shopin.reads')
+/** Where `@Reads` stores a controller's categories. */
+export const READS = Symbol.for('shopin.reads')
 
 /** The categories a controller declared with `@Reads`, or undefined. */
 export const readsOf = (controller: object): Category[] | undefined =>

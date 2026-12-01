@@ -9,7 +9,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  existsSync,
   mkdtempSync,
   mkdirSync,
   readdirSync,
@@ -21,6 +20,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { partsOf } from "./checks/categories.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SKIP = new Set([
@@ -32,21 +32,6 @@ const SKIP = new Set([
   ".claude",
 ]);
 const KEYS = ["env", "passThroughEnv", "globalEnv", "globalPassThroughEnv"];
-
-/** The vendors: every folder under integrations/ holding an integration package (`<vendor>/<part>/package.json`), mock excluded. */
-const vendorsIn = (root) => {
-  const dir = join(root, "integrations");
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((v) => v.isDirectory() && v.name !== "mock")
-    .filter((v) =>
-      readdirSync(join(dir, v.name), { withFileTypes: true }).some(
-        (p) =>
-          p.isDirectory() &&
-          existsSync(join(dir, v.name, p.name, "package.json")),
-      ),
-    )
-    .map((v) => v.name);
-};
 
 /** Every turbo.json under root (build output and dependencies left out). */
 const turboFiles = (root, dir = root) =>
@@ -62,10 +47,10 @@ const turboFiles = (root, dir = root) =>
 
 /** One line per environment entry of a turbo.json under root that names a vendor. */
 function vendorVariables(root) {
-  const vendors = vendorsIn(root).map((v) => [
-    v,
-    v.toUpperCase().replace(/[^A-Z0-9]/g, "_"),
-  ]);
+  // every vendor folder holding an integration package (`<vendor>/<part>/package.json`), mock excluded
+  const vendors = [...new Set(partsOf(root).map((p) => p.vendor))]
+    .filter((v) => v !== "mock")
+    .map((v) => [v, v.toUpperCase().replace(/[^A-Z0-9]/g, "_")]);
   const problems = [];
   for (const file of turboFiles(root)) {
     const turbo = JSON.parse(readFileSync(file, "utf8"));

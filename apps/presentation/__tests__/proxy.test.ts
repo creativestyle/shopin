@@ -54,7 +54,6 @@ import {
   DEFAULT_RESOLVED,
   DIMS,
   RULED_OUT,
-  HAS_REQUIREMENTS,
   segmentOf,
 } from '@/lib/variant/__fixtures__/variants'
 
@@ -648,7 +647,7 @@ describe('cookie-based variant (internal rewrite, clean URL)', () => {
   })
 
   it('combines one cookie per category, and rewrites a ruled-out choice to the variant it falls back to', () => {
-    expect(RULED_OUT !== undefined).toBe(HAS_REQUIREMENTS)
+    expect(RULED_OUT).toBeDefined()
     const cookie = DIMS.map(
       (d) => `${d.cookie}=${RULED_OUT!.raw[d.name]}`
     ).join('; ')

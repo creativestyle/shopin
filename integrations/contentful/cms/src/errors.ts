@@ -1,12 +1,8 @@
 import type { PortError } from '@core/integration-kit'
 
 /**
- * What a Contentful error means for the shopper (the CMS port's `errors`). Contentful's GraphQL API answers with an
- * HTTP status (graphql-request puts it on `response.status`). A 4xx there is the shop's setup (token, space,
- * environment, a query the content model does not support), never the shopper's request: 502 with a fixed message.
- * 429 (rate limit): 503. 500, 502: 502; 503: 503; 504: 504. A page that does not exist is already a 404 of the
- * port's own. GraphQL errors in a 200 answer (graphql-request throws them too): 502 with the same fixed message.
- * Anything else (a network failure, a bug) is left to the BFF.
+ * What a Contentful error means for the shopper (the CMS port's `errors`): a 4xx or GraphQL errors in a 200 are the
+ * shop's setup → 502 with a fixed message; 429, 503 → 503; 504 → 504; other 5xx → 502.
  */
 export function contentfulErrorMeaning(error: unknown): PortError | undefined {
   const response = (

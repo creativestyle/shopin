@@ -154,21 +154,6 @@ describe('Contentful credentials check at start', () => {
     globalThis.fetch = real
   })
 
-  it('an unreachable host: names it, and the network (the host is fixed, no variable sets it), never a bare "fetch failed"', async () => {
-    globalThis.fetch = async () => {
-      throw new TypeError('fetch failed', {
-        cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), {
-          code: 'ENOTFOUND',
-        }),
-      })
-    }
-    const definition = contentful().ports.cms()
-    await assert.rejects(definition.probe({}, OPTIONS), {
-      message:
-        /^graphql\.contentful\.com cannot be reached \(the vendor's fixed host: check this machine's network or proxy\): ENOTFOUND$/,
-    })
-  })
-
   it('a refused token names CONTENTFUL_ACCESS_TOKEN', async () => {
     globalThis.fetch = async () => new Response('', { status: 401 })
     const definition = contentful().ports.cms()

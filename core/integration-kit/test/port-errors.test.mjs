@@ -10,7 +10,7 @@ import kit from '../dist/index.js'
 import core from '../dist/core.js'
 import testing from '../dist/testing.js'
 
-const { networkFailure, translatePortErrors } = core
+const { translatePortErrors } = core
 
 /** As undici fails: fetch's TypeError with the socket's error (its `code`) as the cause. */
 const fetchFailed = (code) =>
@@ -18,20 +18,38 @@ const fetchFailed = (code) =>
     cause: Object.assign(new Error(`connect ${code}`), { code }),
   })
 
-test('networkFailure: refused or unreachable is 503, a timeout 504, also as the cause; anything else is not one', () => {
+/** The meaning a port without its own `errors` gives `error`: the network check alone; undefined when none. */
+const networkFailure = (error) =>
+  translatePortErrors(
+    { productService: { get: async () => Promise.reject(error) } },
+    'commerce',
+    { raise: (meaning) => meaning }
+  )
+    .productService.get()
+    .catch((x) => (x === error ? undefined : x))
+
+test('the network check: refused or unreachable is 503, a timeout 504, also as the cause; anything else is not one', async () => {
   for (const code of ['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN']) {
-    assert.deepEqual(networkFailure(fetchFailed(code)), { status: 503 }, code)
+    assert.deepEqual(
+      await networkFailure(fetchFailed(code)),
+      { status: 503 },
+      code
+    )
   }
   for (const code of ['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT']) {
-    assert.deepEqual(networkFailure(fetchFailed(code)), { status: 504 }, code)
+    assert.deepEqual(
+      await networkFailure(fetchFailed(code)),
+      { status: 504 },
+      code
+    )
   }
   assert.deepEqual(
-    networkFailure(new DOMException('timed out', 'TimeoutError')),
+    await networkFailure(new DOMException('timed out', 'TimeoutError')),
     { status: 504 }
   )
   // a bug, or fetch's error without the socket's code: not a network failure
-  assert.equal(networkFailure(new TypeError('a bug')), undefined)
-  assert.equal(networkFailure(new TypeError('fetch failed')), undefined)
+  assert.equal(await networkFailure(new TypeError('a bug')), undefined)
+  assert.equal(await networkFailure(new TypeError('fetch failed')), undefined)
 })
 
 test("translatePortErrors: the integration's meaning first (a 5xx is 502), then the network check; an unknown error stays as it was", async () => {

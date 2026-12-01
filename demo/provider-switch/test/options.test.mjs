@@ -45,43 +45,6 @@ const view = providerView(lists)
 const DEFAULT = resolveProviders(view, {}).providers
 const ALT = resolveProviders(view, { commerce: 'local' }).providers
 
-test('lists every configured category and provider with the label its integration declares', () => {
-  const rows = switcherOptions(view, DEFAULT)
-  assert.deepEqual(
-    rows.map((r) => r.category),
-    ['commerce', 'search', 'cms', 'auth']
-  )
-  for (const row of rows) {
-    assert.deepEqual(
-      row.options.map((o) => o.id),
-      lists[row.category].map((i) => i.id)
-    )
-    for (const o of row.options) {
-      assert.equal(
-        o.label,
-        [shop, local, index].find((i) => i.id === o.id).label
-      )
-    }
-    assert.equal(
-      row.options.filter((o) => o.selected).length,
-      row.unavailable ? 0 : 1
-    )
-  }
-})
-
-test('disables a provider whose requirement the selection does not meet, with the declared reason', () => {
-  const search = switcherOptions(view, ALT).find((r) => r.category === 'search')
-  assert.deepEqual(
-    search.options.map((o) => o.disabledReason),
-    ['Shop search reads the shop catalog', 'The index is fed from shop']
-  )
-  assert.ok(
-    switcherOptions(view, DEFAULT).every((r) =>
-      r.options.every((o) => !o.disabledReason)
-    )
-  )
-})
-
 test('switching commerce to the alternative leaves categories it rules out unavailable, with the reason', () => {
   const rows = switcherOptions(view, ALT)
   assert.deepEqual(

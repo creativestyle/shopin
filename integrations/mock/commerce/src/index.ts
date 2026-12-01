@@ -1,7 +1,0 @@
-export { ProductService } from './services/product.service'
-export { ProductCollectionService } from './services/product-collection.service'
-export { ProductSearchService } from './services/product-search.service'
-export { NavigationService } from './services/navigation.service'
-export { CartService } from './services/cart.service'
-export { MockApi } from './client/client.module'
-export * from './generators'

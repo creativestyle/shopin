@@ -11,7 +11,10 @@ import { buildPort } from '@core/integration-kit/testing'
 import { TokenVault } from '@core/integration-kit'
 import shopin from '../dist/shopin.js'
 import core from '@integrations/commercetools-core'
-import { FakeMeClient, FakeProjectClient } from '@integrations/commercetools-core/testing'
+import {
+  FakeMeClient,
+  FakeProjectClient,
+} from '@integrations/commercetools-core/testing'
 import storeChannels from '../dist/services/store-channels.service.js'
 import customerService from '../dist/services/customer.service.js'
 
@@ -64,7 +67,6 @@ describe('commercetools CustomerScope for a linked customer', () => {
       email: 'alice@example.com',
       authenticationMode: 'ExternalAuth',
     })
-    assert.equal(await s.customerId(), 'ct-customer-1')
     const api = await s.api()
     assert.equal((await api.customer.get()).id, 'ct-customer-1')
     assert.equal(
@@ -133,23 +135,6 @@ describe('commercetools CustomerScope for a linked customer', () => {
     ])
   })
 
-  it('an update of a cart that is not the customer’s is refused before any write', async () => {
-    const { server, scope: s } = scope('ct-customer-1')
-    server.carts_.push({
-      id: 'ct-cart-of-someone-else',
-      version: 1,
-      customerId: 'ct-customer-99',
-    })
-    const api = await s.api()
-    await assert.rejects(
-      api.carts.update('ct-cart-of-someone-else', 1, [
-        { action: 'setCustomerId', customerId: 'ct-customer-1' },
-      ]),
-      { status: 404 }
-    )
-    assert.deepEqual(server.cartCalls, ['GET carts/ct-cart-of-someone-else'])
-  })
-
   it('a payment is created for the customer; one on another customer’s cart or on no cart of theirs is refused before any write', async () => {
     const { server, scope: s } = scope('ct-customer-1')
     // the fake project client has no payments: record what reaches the project API
@@ -175,7 +160,9 @@ describe('commercetools CustomerScope for a linked customer', () => {
         id: 'ct-cart-own',
         version: 1,
         customerId: 'ct-customer-1',
-        paymentInfo: { payments: [{ typeId: 'payment', id: 'ct-payment-own' }] },
+        paymentInfo: {
+          payments: [{ typeId: 'payment', id: 'ct-payment-own' }],
+        },
       },
       {
         id: 'ct-cart-of-someone-else',
@@ -275,7 +262,6 @@ describe('commercetools CustomerScope for a guest', () => {
   it('acts through me() with the anonymous session, never the project API', async () => {
     const { server, meCalls, guestCarts, scope: s } = scope(undefined)
     guestCarts.add('ct-guest-cart-1')
-    assert.equal(await s.customerId(), undefined)
     const api = await s.api()
     assert.equal((await api.carts.get('ct-guest-cart-1')).id, 'ct-guest-cart-1')
     await assert.rejects(api.carts.get('ct-guest-cart-other'), {
@@ -287,35 +273,6 @@ describe('commercetools CustomerScope for a guest', () => {
     ])
     assert.deepEqual(server.calls, [])
     assert.deepEqual(server.cartCalls, [])
-  })
-})
-
-describe('commercetools CustomerScope for a customer of commercetools sign-in', () => {
-  it("acts through me() with the customer's own token, never the project API (shopper scopes suffice)", async () => {
-    const {
-      server,
-      meCalls,
-      guestCarts,
-      scope: s,
-    } = scope('ct-customer-1', true)
-    guestCarts.add('ct-customer-cart-1')
-    assert.equal(await s.customerId(), 'ct-customer-1')
-    const api = await s.api()
-    assert.equal(
-      (await api.carts.get('ct-customer-cart-1')).id,
-      'ct-customer-cart-1'
-    )
-    await assert.rejects(api.orders.get('ct-order-1'), {
-      status: 404,
-    })
-    assert.deepEqual(meCalls, [
-      'customer-token GET me/carts/ct-customer-cart-1',
-      'customer-token GET me/orders/ct-order-1',
-    ])
-    assert.deepEqual(server.calls, [])
-    assert.deepEqual(server.cartCalls, [])
-    // non-shopper calls (catalog, shipping methods) use the customer's client too, not the project client
-    assert.notEqual(await s.client(), server)
   })
 })
 

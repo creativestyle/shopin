@@ -167,14 +167,6 @@ function variants(lists: Lists): StorefrontVariants {
 export function providerSwitch<const L extends Lists>(
   lists: L
 ): Integration<'switch', keyof L & Category> {
-  const misplaced = Object.entries(lists).flatMap(([category, list]) =>
-    category !== 'search' && list?.includes(COMMERCE_SEARCH)
-      ? [`${category} lists "${COMMERCE_SEARCH}", which only search offers`]
-      : []
-  )
-  if (misplaced.length) {
-    throw new Error(`shopin.config:\n  - ${misplaced.join('\n  - ')}`)
-  }
   state.view = providerView(lists)
   const { providers, unavailable } = resolveProviders(state.view, {})
   // the defaults (first of each list) serve together: none is passed over for a later one

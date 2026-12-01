@@ -17,7 +17,6 @@
  */
 
 import { test, expect } from '../../fixtures'
-import { setProviderCookie } from '../../helpers'
 
 test.describe('Leaked ~variant URL guard', () => {
   test('~commercetools-set/en/... issues 308 to the clean path (no ~ prefix)', async ({
@@ -33,50 +32,12 @@ test.describe('Leaked ~variant URL guard', () => {
     expect(location).toContain('/en/about-us')
   })
 
-  test('~commercetools-algolia-set/en/... issues 308 to the clean path', async ({
-    request,
-  }) => {
-    const response = await request.get('/~commercetools-algolia-set/en/about-us', {
-      maxRedirects: 0,
-    })
-    expect(response.status()).toBe(308)
-    const location = response.headers()['location']
-    expect(location).toBeTruthy()
-    expect(location).not.toMatch(/^\/~/)
-    expect(location).toContain('/en/about-us')
-  })
-
-  test('~default URL with alt cookie → 308 Location is still clean /en/... (not /~alt/...)', async ({
-    context,
-    request,
-  }) => {
-    // Even with an alt provider cookie, the leaked-URL guard strips the prefix to a clean
-    // path; it does NOT re-add the alt variant prefix in the Location.  The subsequent follow
-    // request will carry the alt cookie and be rewritten internally (invisible to the address bar).
-    await setProviderCookie(context, 'search', 'algolia')
-    const response = await context.request.get('/~commercetools-set/en/about-us', {
-      maxRedirects: 0,
-    })
-    expect(response.status()).toBe(308)
-    const location = response.headers()['location']
-    expect(location).toBeTruthy()
-    expect(location).not.toMatch(/^\/~/)
-    expect(location).toContain('/en/about-us')
-  })
-
   test('following the 308 redirect renders the page (address bar has no ~ prefix)', async ({
     page,
   }) => {
     // Playwright follows redirects by default.
     await page.goto('/~commercetools-set/en/about-us')
     // Address bar must be clean (no ~ segment)
-    await expect(page).not.toHaveURL(/\/~/)
-    await expect(page.locator('body')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'About Us' })).toBeVisible()
-  })
-
-  test('following a leaked alt URL also renders with clean address bar', async ({ page }) => {
-    await page.goto('/~commercetools-algolia-set/en/about-us')
     await expect(page).not.toHaveURL(/\/~/)
     await expect(page.locator('body')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'About Us' })).toBeVisible()
@@ -99,14 +60,5 @@ test.describe('Any ~-prefixed segment 308-redirects to the clean path', () => {
     const location = response.headers()['location']
     expect(location).toContain('/en/about-us')
     expect(location).not.toMatch(/^\/~/)
-  })
-
-  test('~mock-set (a former variant value) also 308-redirects cleanly', async ({ request }) => {
-    const response = await request.get('/~mock-set/en/about-us', { maxRedirects: 0 })
-    expect(response.status()).toBe(308)
-    const location = response.headers()['location']
-    expect(location).toBeTruthy()
-    expect(location).not.toMatch(/^\/~/)
-    expect(location).toContain('/en/about-us')
   })
 })

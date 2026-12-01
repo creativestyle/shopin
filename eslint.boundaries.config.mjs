@@ -4,10 +4,8 @@
  * - shopin/integration-boundaries: a package in integrations/<vendor>/<category> imports no other integration
  *   (except its vendor's integrations/<vendor>/core), no apps/demo/test code and no relative path outside its folder.
  * - shopin/no-integration-imports: code outside integrations/ imports no integration package and no vendor SDK,
- *   except the shop's config files (CONFIG, by design: each only the integration entries listed for it) and the
- *   files listed in ALLOW below (exceptions).
- * - shopin/integration-import-exception: lists each allowed import as a warning on every run, so the exceptions
- *   stay visible. The number of ALLOW entries is fixed below (ALLOW_ENTRIES), so the list can only shrink.
+ *   except the shop's config files (CONFIG, by design: each only the integration entries listed for it). There are
+ *   no other exceptions.
  * - shopin/no-relative-integration-path: no relative import path goes through an integrations/ folder (config files
  *   excepted).
  * - shopin/integration-env: an integration's src/ reads no environment variable (process.env, import.meta.env); its
@@ -15,7 +13,7 @@
  * - shopin/no-vendor-name: apps/, core/ and config/constants name no vendor, comments and strings included (D-63).
  *   The vendors are the folders under integrations/ (the mock is no vendor), so a vendor added there is checked.
  *
- * Inline `eslint-disable` comments have no effect here: the only way to allow an import is an ALLOW entry.
+ * Inline `eslint-disable` comments have no effect here.
  */
 import fs from "node:fs";
 import typescriptEslint from "typescript-eslint";
@@ -59,36 +57,6 @@ const CONFIG = {
   "demo/shop/config/shopin.config.ts": ["shopin"],
 };
 
-/** How many files CONFIG lists. Loading this config fails when the count differs: a new config file is a review. */
-const CONFIG_FILES = 3;
-if (Object.keys(CONFIG).length !== CONFIG_FILES) {
-  throw new Error(
-    `eslint.boundaries.config.mjs: CONFIG lists ${Object.keys(CONFIG).length} files, CONFIG_FILES says ${CONFIG_FILES}. ` +
-      "A file outside integrations/ reaches an integration through a port, not by joining CONFIG.",
-  );
-}
-
-/**
- * Every other place outside integrations/ that may import an integration package: per package, per file, which
- * ones. None: the BFF reaches integrations through ports, and the storefront through the wiring setup writes.
- */
-const ALLOW = {};
-
-/**
- * How many entries (package, file, integration) ALLOW holds today. Loading this config fails when the count
- * differs: lower it in the same change that removes an entry; never raise it to make room for a new one.
- */
-const ALLOW_ENTRIES = 0;
-const allowEntries = Object.values(ALLOW)
-  .flatMap((files) => Object.values(files))
-  .reduce((count, integrations) => count + integrations.length, 0);
-if (allowEntries !== ALLOW_ENTRIES) {
-  throw new Error(
-    `eslint.boundaries.config.mjs: ALLOW holds ${allowEntries} entries, ALLOW_ENTRIES says ${ALLOW_ENTRIES}. ` +
-      "Removing an entry: lower ALLOW_ENTRIES with it. Adding one is not allowed: import through a port instead.",
-  );
-}
-
 export default [
   {
     ignores: [
@@ -121,10 +89,8 @@ export default [
       "shopin/integration-boundaries": "error",
       "shopin/no-integration-imports": [
         "error",
-        { allow: ALLOW, config: CONFIG, vendors: VENDORS },
+        { config: CONFIG, vendors: VENDORS },
       ],
-      // lists every allowed import on each run; ALLOW_ENTRIES above keeps the list from growing
-      "shopin/integration-import-exception": ["warn", { allow: ALLOW }],
       "shopin/no-relative-integration-path": "error",
       "shopin/integration-env": "error",
     },

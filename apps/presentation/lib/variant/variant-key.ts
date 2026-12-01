@@ -75,21 +75,11 @@ export function hasVariantPrefix(segment: string): boolean {
  *  Used by initRouteContext to validate the [variant] route param, and by
  *  use-locale-switcher to detect a variant prefix in the current pathname. */
 export function isVariantSegment(segment: string): boolean {
-  if (!segment.startsWith(VARIANT_PREFIX)) {
-    return false
-  }
-  const inner = segment.slice(VARIANT_PREFIX.length)
-  // no dimensions (switching off, or one provider per category): the only variant is the bare `~`
-  const parts = inner === '' ? [] : inner.split(SEP)
-  if (parts.length !== VARIANT_DIMENSIONS.length) {
-    return false
-  }
-  const known = VARIANT_DIMENSIONS.every((dim, i) => {
-    const val = parts[i]
-    return val !== undefined && dim.allowed.includes(val)
-  })
-  // a combination the config rules out is not a variant (it would duplicate the one it falls back to)
-  return known && encodeVariant(decodeVariant(segment)) === segment
+  // a known, allowed combination encodes back to itself; a ruled-out one falls back to another
+  return (
+    segment.startsWith(VARIANT_PREFIX) &&
+    encodeVariant(decodeVariant(segment)) === segment
+  )
 }
 
 /** One header per variant dimension (only with an integration that declares variants; without one there are none). */
@@ -101,14 +91,6 @@ export function variantHeaders(
     headers[dim.header] = resolved[dim.name] ?? dim.defaultValue
   }
   return headers
-}
-
-/** Cache tags `variant:<category>:<provider>`, so revalidateTag('variant:cms:<provider>') refreshes
- *  that provider's data in every variant using it. */
-export function variantCacheTags(resolved: Record<string, string>): string[] {
-  return VARIANT_DIMENSIONS.map(
-    (dim) => `variant:${dim.name}:${resolved[dim.name] ?? dim.defaultValue}`
-  )
 }
 
 /** Precomputed default variant segment — the internal URL prefix for the default providers.

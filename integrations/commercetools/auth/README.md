@@ -1,6 +1,6 @@
 # @integrations/commercetools-auth
 
-NestJS module that handles customer authentication and registration via [Commercetools](https://commercetools.com/) for the SHOPin storefront accelerator. Provides login, registration, password reset, email verification, and anonymous sessions.
+NestJS module that handles customer authentication and registration via [Commercetools](https://commercetools.com/) for the SHOPin storefront accelerator. Provides login, registration, password reset and email verification.
 
 ## Overview
 
@@ -24,7 +24,7 @@ next to `commercetools` under `commerce`, then `npm run setup`; or run `npm run 
 ## What the port does
 
 - `signIn`, `signUp`, `signOut`, `refresh`: the identity of the `auth` port, against the project's customers.
-- `accountFlows`: the account flows commercetools runs itself (password reset, email confirmation, anonymous session).
+- `accountFlows`: the account flows commercetools runs itself (registration, email confirmation, password reset).
 
 Errors reach the BFF as Nest exceptions: a wrong email or password is `401`, an email already in use is `409`.
 

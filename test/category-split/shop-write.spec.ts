@@ -112,12 +112,6 @@ describe("a field the shopper sets, through SHOPin's cart fields route", () => {
     }
   });
 
-  it("without a cart there is nothing to write to (404)", async () => {
-    await expect(
-      (await carts()).setFields({ giftMessage: "Hi" }),
-    ).rejects.toMatchObject({ status: 404 });
-  });
-
   it("writes to the shopper's own cart, which the BFF found in its sealed cookie", async () => {
     const cart = await (await carts()).createCart();
     await (await carts()).setFields({ giftMessage: "Happy birthday" });

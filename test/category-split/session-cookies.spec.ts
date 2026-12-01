@@ -1,5 +1,5 @@
 /**
- * #345 criterion 11: SHOPin's session cookie and every vault cookie (the provider tokens, sealed per port) are
+ * SHOPin's session cookie and every vault cookie (the provider tokens, sealed per port) are
  * HttpOnly and Secure, as every BFF write sets them (cookie.service.ts, session-check.middleware.ts): the browser's
  * scripts read no provider token, and the session never travels over plain HTTP.
  */

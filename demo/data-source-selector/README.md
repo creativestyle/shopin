@@ -7,11 +7,11 @@ provider switch per category. It lists, per category the switch has (`GET /bff/s
 the name and description their descriptors declare (`label`, `description`, as the descriptor writes them; only the
 commerce platform's own search, which has no descriptor, is named in the page's language); a provider the
 other categories' choice rules out is disabled with the reason its descriptor gives. Choosing one writes that category's switch cookie,
-and the storefront proxy reads it. No list of providers is written here (`setupRows` in `src/rows.ts`).
+and the storefront proxy reads it. No list of providers is written here (`switcherOptions` in `@demo/provider-switch/view`).
 
 ## Removal
 
-The demo lives under `demo/`: see the root README, "Removing the demo".
+The demo lives under `demo/`: to remove it, delete `demo/` and run `npm run setup`.
 
 ## License
 

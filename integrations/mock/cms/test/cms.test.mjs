@@ -1,6 +1,6 @@
 /**
- * Mock CMS: its descriptor serves cms only (a part of mock data, id `mock`), its port returns the page and layout
- * services, and those serve valid pages (their own and a default one), header and footer.
+ * Mock CMS: its descriptor serves cms only (a part of mock data, id `mock`), and its page and layout services serve
+ * valid pages (their own and a default one), header and footer.
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,7 +10,6 @@ import {
   HeaderResponseSchema,
 } from '@core/contracts/content/layout'
 import descriptor from '../dist/shopin.js'
-import cms from '../dist/parts/cms.js'
 import { PageService, LayoutService } from '../dist/index.js'
 
 test('the descriptor serves cms only, under the id of mock data', () => {
@@ -18,14 +17,6 @@ test('the descriptor serves cms only, under the id of mock data', () => {
   assert.equal(part.id, 'mock')
   assert.deepEqual(Object.keys(part.ports), ['cms'])
   assert.equal(part.ports.cms().category, 'cms')
-})
-
-test('the port factory returns the page and layout services under the port keys', () => {
-  const pageService = {}
-  const layoutService = {}
-  const result = cms.default.useFactory(pageService, layoutService)
-  assert.equal(result.pageService, pageService)
-  assert.equal(result.layoutService, layoutService)
 })
 
 for (const [slug, title] of [

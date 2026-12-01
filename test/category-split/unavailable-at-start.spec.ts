@@ -39,6 +39,21 @@ const failing = (
     } as never,
   });
 
+/** One vendor whose sign-in may only pair with its own commerce (`ports` as the test needs them). */
+const onePlatform = (kit: Kit, ports: Record<string, () => unknown>) =>
+  kit.defineIntegration<string, "commerce" | "search" | "auth">({
+    id: "one-platform",
+    label: "one-platform",
+    description: "test fixture",
+    requires: {
+      auth: {
+        needs: { commerce: "one-platform" },
+        reason: "its own customers",
+      },
+    },
+    ports: ports as never,
+  });
+
 describe("credentials at start", () => {
   it("a commerce provider whose credentials check fails is unavailable with the reason; the BFF starts", async () => {
     await jest.isolateModulesAsync(async () => {
@@ -80,32 +95,29 @@ describe("credentials at start", () => {
     });
   });
 
-  it("one instance serving several categories: its failed check makes each of them unavailable, with the same reason", async () => {
+  it("one instance serving several categories: its failed check makes each of them unavailable, with the same reason (its own sign-in too)", async () => {
     await jest.isolateModulesAsync(async () => {
       const kit: Kit = require("@core/integration-kit");
       const fx: Fixtures = require("./fixtures");
-      // commerce checks its credentials; search, the same platform, has no check of its own
-      const platform = kit.defineIntegration({
-        id: "one-platform",
-        label: "one-platform",
-        description: "test fixture",
-        ports: {
-          commerce: () =>
-            kit.port("commerce", {
-              useFactory: () => ({}) as never,
-              probe: async () => {
-                throw new Error(
-                  "platform.example.test cannot be reached (FX_URL): ENOTFOUND",
-                );
-              },
-            }),
-          search: () => kit.port("search", { useFactory: () => ({}) as never }),
-        },
+      // commerce checks its credentials; search and sign-in, the same platform, have no check of their own
+      const platform = onePlatform(kit, {
+        commerce: () =>
+          kit.port("commerce", {
+            useFactory: () => ({}) as never,
+            probe: async () => {
+              throw new Error(
+                "platform.example.test cannot be reached (FX_URL): ENOTFOUND",
+              );
+            },
+          }),
+        search: () => kit.port("search", { useFactory: () => ({}) as never }),
+        auth: () => kit.port("auth", { useFactory: () => ({}) as never }),
       });
       useConfig(() =>
         kit.defineConfig({
           commerce: platform,
           search: platform,
+          auth: platform,
           cms: fx.contentOnly({ id: "local-cms", serves: ["cms"] }),
         }),
       );
@@ -121,51 +133,8 @@ describe("credentials at start", () => {
         const reason = "credentials check failed";
         expect(unavailable.commerce).toBe(reason);
         expect(unavailable.search).toBe(reason);
+        expect(unavailable.auth).toBe(reason);
         expect(providers.cms).toBe("local-cms");
-      } finally {
-        await app.close();
-      }
-    });
-  });
-
-  it("its own sign-in too: the BFF starts with commerce and auth unavailable (no customer linking to check)", async () => {
-    await jest.isolateModulesAsync(async () => {
-      const kit: Kit = require("@core/integration-kit");
-      const platform = kit.defineIntegration({
-        id: "one-platform",
-        label: "one-platform",
-        description: "test fixture",
-        requires: {
-          auth: {
-            needs: { commerce: "one-platform" },
-            reason: "its own customers",
-          },
-        },
-        ports: {
-          commerce: () =>
-            kit.port("commerce", {
-              useFactory: () => ({}) as never,
-              probe: async () => {
-                throw new Error(
-                  "platform.example.test cannot be reached (FX_URL): ENOTFOUND",
-                );
-              },
-            }),
-          auth: () => kit.port("auth", { useFactory: () => ({}) as never }),
-        },
-      });
-      useConfig(() => kit.defineConfig({ commerce: platform, auth: platform }));
-      exactEnv({ ...CORE_ENV });
-      const app = await boot();
-      try {
-        const { CapabilitiesController } = bff(
-          "features/capabilities/capabilities.controller",
-        );
-        const { unavailable } = (
-          await (await request(app, {})).get(CapabilitiesController)
-        ).getCapabilities();
-        expect(unavailable.auth).toBe(unavailable.commerce);
-        expect(unavailable.auth).toMatch(/credentials check failed/);
       } finally {
         await app.close();
       }
@@ -175,32 +144,21 @@ describe("credentials at start", () => {
   it("a vendor's sign-in part failing its own check (missing scope) leaves its commerce part serving", async () => {
     await jest.isolateModulesAsync(async () => {
       const kit: Kit = require("@core/integration-kit");
-      const platform = kit.defineIntegration({
-        id: "one-platform",
-        label: "one-platform",
-        description: "test fixture",
-        requires: {
-          auth: {
-            needs: { commerce: "one-platform" },
-            reason: "its own customers",
-          },
-        },
-        ports: {
-          commerce: () =>
-            kit.port("commerce", {
-              useFactory: () => ({}) as never,
-              probe: async () => {},
-            }),
-          auth: () =>
-            kit.port("auth", {
-              useFactory: () => ({}) as never,
-              probe: async () => {
-                throw new Error(
-                  "the API client lacks the scopes: manage_customers",
-                );
-              },
-            }),
-        },
+      const platform = onePlatform(kit, {
+        commerce: () =>
+          kit.port("commerce", {
+            useFactory: () => ({}) as never,
+            probe: async () => {},
+          }),
+        auth: () =>
+          kit.port("auth", {
+            useFactory: () => ({}) as never,
+            probe: async () => {
+              throw new Error(
+                "the API client lacks the scopes: manage_customers",
+              );
+            },
+          }),
       });
       useConfig(() => kit.defineConfig({ commerce: platform, auth: platform }));
       exactEnv({ ...CORE_ENV });
@@ -312,34 +270,23 @@ describe("credentials at start", () => {
       await jest.isolateModulesAsync(async () => {
         const kit: Kit = require("@core/integration-kit");
         const reached = jest.fn();
-        const platform = kit.defineIntegration({
-          id: "one-platform",
-          label: "one-platform",
-          description: "test fixture",
-          requires: {
-            auth: {
-              needs: { commerce: "one-platform" },
-              reason: "its own customers",
-            },
-          },
-          ports: {
-            commerce: () =>
-              kit.port("commerce", {
-                useFactory: () => ({}) as never,
-                probe: async () => {},
-              }),
-            auth: () =>
-              kit.port("auth", {
-                useFactory: () =>
-                  new Proxy(
-                    {},
-                    { get: (_, key) => (reached(key), undefined) },
-                  ) as never,
-                probe: async () => {
-                  throw new Error("the API client lacks the scopes");
-                },
-              }),
-          },
+        const platform = onePlatform(kit, {
+          commerce: () =>
+            kit.port("commerce", {
+              useFactory: () => ({}) as never,
+              probe: async () => {},
+            }),
+          auth: () =>
+            kit.port("auth", {
+              useFactory: () =>
+                new Proxy(
+                  {},
+                  { get: (_, key) => (reached(key), undefined) },
+                ) as never,
+              probe: async () => {
+                throw new Error("the API client lacks the scopes");
+              },
+            }),
         });
         useConfig(() =>
           kit.defineConfig({ commerce: platform, auth: platform }),

@@ -22,24 +22,9 @@ function useSetFields(): (fields: Record<string, unknown>) => Promise<void> {
   )
 }
 
-function WithFields({
-  cart,
-  slot,
-}: {
-  cart: CartResponse
-  slot: NonNullable<ReturnType<typeof useClientSlots>['cartExtra']>
-}) {
-  const setFields = useSetFields()
-  return cloneElement(slot, { cart, setFields })
-}
-
 /** The shop's own cart fields (slot CartExtra) under the cart summary; nothing when the shop has none. */
 export function ShopCartExtra({ cart }: { cart: CartResponse }) {
   const { cartExtra } = useClientSlots()
-  return cartExtra ? (
-    <WithFields
-      cart={cart}
-      slot={cartExtra}
-    />
-  ) : null
+  const setFields = useSetFields()
+  return cartExtra ? cloneElement(cartExtra, { cart, setFields }) : null
 }

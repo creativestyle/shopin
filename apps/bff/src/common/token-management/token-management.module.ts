@@ -1,5 +1,4 @@
 import { Module, Global } from '@nestjs/common'
-import { ConfigModule } from '@nestjs/config'
 import { TokenStorageService } from './token-storage.service'
 import { TokenEncryptionService } from './token-encryption.service'
 import { TokenProvider } from './token-provider'
@@ -17,7 +16,7 @@ import { CartIdModule } from '../../features/cart-id/cart-id.module'
  */
 @Global()
 @Module({
-  imports: [ConfigModule, StorageModule, CartIdModule],
+  imports: [StorageModule, CartIdModule],
   providers: [
     TokenStorageService,
     TokenEncryptionService,

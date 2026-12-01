@@ -1,7 +1,0 @@
-export * from './contentful-api.module'
-export * from './constants/query-limits'
-export * from './services'
-export * from './interfaces'
-export * from './schemas'
-export * from './mappers'
-export * from './graphql'

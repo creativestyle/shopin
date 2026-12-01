@@ -4,6 +4,7 @@ import {
   type Client,
 } from '@integrations/commercetools-core'
 import { isDuplicateEmailError } from '@integrations/commercetools-core'
+import type { Customer } from '@commercetools/platform-sdk'
 import type {
   RegisterRequest,
   RegisterResponse,
@@ -13,7 +14,10 @@ import type {
 export class CommercetoolsRegisterService {
   constructor(@Inject(COMMERCETOOLS_CLIENT) private readonly client: Client) {}
 
-  async register(registerRequest: RegisterRequest): Promise<RegisterResponse> {
+  /** Also returns the created customer, so the port's sign-up maps it without another read. */
+  async register(
+    registerRequest: Omit<RegisterRequest, 'acceptTerms'>
+  ): Promise<RegisterResponse & { customer: Customer }> {
     const customerDraft: {
       email: string
       password: string
@@ -37,9 +41,12 @@ export class CommercetoolsRegisterService {
     }
 
     try {
-      await this.client.customers().post({ body: customerDraft }).execute()
+      const { body } = await this.client
+        .customers()
+        .post({ body: customerDraft })
+        .execute()
 
-      return { success: true }
+      return { success: true, customer: body.customer }
     } catch (error: unknown) {
       if (isDuplicateEmailError(error)) {
         throw new ConflictException('Email is already in use')

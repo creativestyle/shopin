@@ -134,6 +134,44 @@ export async function http(app: TestingModule) {
   };
 }
 
+/** One browser on `http(app)`: its cookies and CSRF token (`csrf()` fetches one), sent with every request it makes. */
+export function browser(server: Awaited<ReturnType<typeof http>>) {
+  const jar = new Map<string, string>();
+  let token = "";
+  const send = async (
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) => {
+    const res = await server.fetch(path, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        "accept-language": "en-US",
+        cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "),
+        ...(token ? { "x-csrf-token": token } : {}),
+        ...headers,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    for (const cookie of res.cookies) {
+      if (!cookie) continue;
+      const at = cookie.indexOf("=");
+      const value = cookie.slice(at + 1);
+      if (value) jar.set(cookie.slice(0, at), value);
+      else jar.delete(cookie.slice(0, at));
+    }
+    return res;
+  };
+  return {
+    send,
+    csrf: async () => {
+      token = (await send("GET", "/bff/csrf/token")).body.token;
+    },
+  };
+}
+
 /** The ports this BFF loaded, as `category:id`. */
 export const loaded = (): string[] =>
   bff("data-source/ports.module")

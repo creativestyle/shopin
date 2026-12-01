@@ -243,17 +243,6 @@ describe('the demo switch in the BFF', () => {
     })
   })
 
-  it('COMMERCE_SEARCH in a list other than search fails the config', () => {
-    const fx: Fixtures = jest.requireActual('@test/category-split/fixtures')
-    const { local } = fixtures(fx)
-    const { COMMERCE_SEARCH } = jest.requireActual('@demo/provider-switch/view')
-    expect(() =>
-      jest.requireActual('@demo/provider-switch').providerSwitch({
-        commerce: [local, COMMERCE_SEARCH],
-      })
-    ).toThrow('commerce lists "commerce", which only search offers')
-  })
-
   it('switcher on: per-request resolution by the demo switch; still no request-scoped provider in core or ports', async () => {
     const o = await inspect((fx, kit) => {
       const remote = fx.inMemoryCommerce({

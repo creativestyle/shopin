@@ -18,7 +18,7 @@ const NETWORK_CODES: Record<string, 503 | 504> = {
 const FETCH_ABORTS: Record<string, 504> = { TimeoutError: 504, AbortError: 504 }
 
 /** What a network failure means (503 unreachable, 504 timed out), looked up to four `cause`s deep; else undefined. */
-export function networkFailure(error: unknown): PortError | undefined {
+function networkFailure(error: unknown): PortError | undefined {
   let e = error
   for (let depth = 0; depth < 4 && e && typeof e === 'object'; depth++) {
     const { code, name, cause } = e as {
@@ -43,7 +43,7 @@ const PLATFORM_FAILURE = new Set<PortError['status']>([502, 503, 504])
 /** Members whose 4xx errors the session check and the token refresh read raw (`invalid_grant`, 404, 410). */
 const SIGN_IN_MEMBERS = new Set(['guestSession', 'customers'])
 
-export interface PortErrorHandling {
+interface PortErrorHandling {
   /** The integration's own translator (`errors` on its port), asked first. */
   errors?: (error: unknown) => PortError | undefined
   /** What is thrown for a meaning, the platform's error given as `cause` (the BFF: the matching Nest exception). */

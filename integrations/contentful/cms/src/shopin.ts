@@ -10,7 +10,12 @@ export const contentful = () =>
     env: { cms: contentfulEnv },
     // lazy: a port's Nest module and SDK load only when the config chooses it
     /* eslint-disable @typescript-eslint/no-require-imports */
-    ports: { cms: () => (require('./bff') as typeof import('./bff')).default },
+    ports: {
+      cms: () =>
+        (
+          require('./contentful-api.module') as typeof import('./contentful-api.module')
+        ).default,
+    },
     storefront: {
       // Contentful Images API: ?w=<width>&q=<quality>&fm=webp
       contentImages: {

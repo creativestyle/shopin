@@ -22,7 +22,6 @@ import {
   variantHeaders,
   getVariantSegmentFromPathname,
   DEFAULT_VARIANT_SEGMENT,
-  variantCacheTags,
 } from '../variant-key'
 import {
   DIMS,
@@ -32,7 +31,6 @@ import {
   ALT_RESOLVED,
   ALT_COOKIE,
   RULED_OUT,
-  HAS_REQUIREMENTS,
   segmentOf,
   allVariants,
 } from '../__fixtures__/variants'
@@ -46,7 +44,7 @@ const inner = (segment: string) => segment.slice(1)
 
 describe('resolveVariant', () => {
   it('replaces a choice the config rules out with a provider that fits', () => {
-    expect(RULED_OUT !== undefined).toBe(HAS_REQUIREMENTS)
+    expect(RULED_OUT).toBeDefined()
     const cookies = Object.fromEntries(
       DIMS.map((d) => [d.cookie, RULED_OUT!.raw[d.name]])
     )
@@ -194,14 +192,6 @@ describe('variantHeaders', () => {
 
   it('maps a non-default resolved variant', () => {
     expect(variantHeaders(ALT_RESOLVED)).toEqual(headersOf(ALT_RESOLVED))
-  })
-})
-
-describe('variantCacheTags', () => {
-  it('tags a fetch with variant:<category>:<provider> per dimension', () => {
-    expect(variantCacheTags(ALT_RESOLVED)).toEqual(
-      DIMS.map((d) => `variant:${d.name}:${ALT_RESOLVED[d.name]}`)
-    )
   })
 })
 

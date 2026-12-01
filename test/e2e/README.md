@@ -98,7 +98,7 @@ npm run e2e:demo            # test/e2e or the root: the shop's specs and the dem
 npm run use demo off        # back to the shop config, then npm run build again
 ```
 
-`npm run e2e:demo` refuses to start, with these steps, while the demo is off. Extra arguments go to Playwright
+Extra arguments of `npm run e2e:demo` go to Playwright
 (`npm run e2e:demo -- --project=demo`; the demo project waits for the platform projects, which share its mock BFF
 request log). It runs `playwright test` directly, so the fault specs are skipped there.
 

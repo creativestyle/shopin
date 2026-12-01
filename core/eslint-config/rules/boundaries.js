@@ -242,22 +242,15 @@ export const integrationBoundaries = {
 };
 
 /**
- * For a file outside integrations/: its package, its path inside that package, and the integration packages the
- * `allow` option lets it import. Null for a file inside an integration package (or outside any package).
+ * For a file outside integrations/: its package, its path from the monorepo root and the integration entries the
+ * `config` option lets it import. Null for a file inside an integration package (or outside any package).
  */
-function allowedFor(context) {
+function scopeOf(context) {
   const filename = context.filename ?? context.getFilename();
   if (!filename || !path.isAbsolute(filename)) return null;
   const dir = path.dirname(filename);
   const own = findPackage(dir);
   if (!own || findIntegrationPackage(dir)) return null;
-  const relativeFile = path
-    .relative(own.dir, filename)
-    .split(path.sep)
-    .join("/");
-  const allowed = new Set(
-    context.options[0]?.allow?.[own.name]?.[relativeFile] ?? [],
-  );
   // a config file is named by its path from the monorepo root, never by a package name: any folder can hold a
   // package.json with any name
   const repoFile = path
@@ -267,7 +260,7 @@ function allowedFor(context) {
   const config = Object.hasOwn(context.options[0]?.config ?? {}, repoFile)
     ? context.options[0].config[repoFile]
     : undefined;
-  return { filename, own, relativeFile, repoFile, allowed, config };
+  return { filename, own, repoFile, config };
 }
 
 /**
@@ -306,10 +299,8 @@ function isVendorSdk(name, vendors) {
 
 /**
  * The other direction: code outside `integrations/` (apps, core, config, demo, test) imports no integration
- * package, no vendor SDK and no file inside an integration package. The only exceptions are the ones the rule's
- * `allow` option lists: per package name, per file (path relative to that package), the integration packages
- * it may import, e.g. `{ "@apps/bff": { "src/data-source/ports.module.ts": ["@integrations/mock-commerce"] } }`.
- * The `config` option lists the shop's config files by their path from the monorepo root (the nearest package.json
+ * package, no vendor SDK and no file inside an integration package. The only exceptions are the shop's config files:
+ * the `config` option lists the shop's config files by their path from the monorepo root (the nearest package.json
  * with `workspaces`), each with the integration entries it may import: `{ "config/shop/shopin.config.ts": ["shopin"] }`
  * lets that file import `@integrations/<any>/shopin` and nothing else of an integration (not its root, not a deeper
  * path). These files name the configured integrations by design (`npm run use` and `npm run setup` write them). A
@@ -321,22 +312,12 @@ export const noIntegrationImports = {
     type: "problem",
     docs: {
       description:
-        "Framework code (apps, core, config, demo, test) imports no integration package, no vendor SDK and no file inside an integration, except the files the allow option lists",
+        "Framework code (apps, core, config, demo, test) imports no integration package, no vendor SDK and no file inside an integration, except the config files the config option lists",
     },
     schema: [
       {
         type: "object",
         properties: {
-          allow: {
-            type: "object",
-            additionalProperties: {
-              type: "object",
-              additionalProperties: {
-                type: "array",
-                items: { type: "string", pattern: "^@integrations/" },
-              },
-            },
-          },
           config: {
             type: "object",
             additionalProperties: {
@@ -354,7 +335,7 @@ export const noIntegrationImports = {
     ],
     messages: {
       integration:
-        "'{{source}}' is an integration package. Code outside integrations/ does not import integrations{{hint}}.",
+        "'{{source}}' is an integration package. Code outside integrations/ does not import integrations; it reaches them through the ports.",
       vendor:
         "'{{source}}' is a vendor SDK. It belongs inside an integration package under integrations/, never in {{pkg}}.",
       configEntry:
@@ -365,9 +346,9 @@ export const noIntegrationImports = {
     },
   },
   create(context) {
-    const scope = allowedFor(context);
+    const scope = scopeOf(context);
     if (!scope) return {};
-    const { filename, own, relativeFile, repoFile, allowed, config } = scope;
+    const { filename, own, repoFile, config } = scope;
 
     function check(node, source) {
       if (typeof source !== "string") return;
@@ -410,55 +391,12 @@ export const noIntegrationImports = {
             },
           });
         }
-      } else if (name.startsWith("@integrations/") && !allowed.has(name)) {
-        context.report({
-          node,
-          messageId: "integration",
-          data: {
-            source,
-            hint: allowed.size
-              ? ` (${relativeFile} may import only ${[...allowed].join(", ")})`
-              : "; only the files listed in ALLOW (eslint.boundaries.config.mjs) may",
-          },
-        });
+      } else if (name.startsWith("@integrations/")) {
+        context.report({ node, messageId: "integration", data: { source } });
       }
     }
 
     return importVisitors(check);
-  },
-};
-
-/**
- * The exceptions `no-integration-imports` lets through, reported as warnings so every run lists them: each is an
- * import outside integrations/ that the `allow` option names. The configuration that runs it keeps the number of
- * `allow` entries fixed, so the list can only shrink. Takes the same options as no-integration-imports.
- */
-export const integrationImportException = {
-  meta: {
-    type: "suggestion",
-    docs: {
-      description:
-        "Lists every allowed integration import outside integrations/ (the allow option of no-integration-imports), so the exceptions stay visible",
-    },
-    schema: noIntegrationImports.meta.schema,
-    messages: {
-      exception:
-        "'{{source}}' is an allowed exception (ALLOW in eslint.boundaries.config.mjs): {{file}} still imports an integration directly. Remove the entry once this file no longer needs the direct import.",
-    },
-  },
-  create(context) {
-    const scope = allowedFor(context);
-    if (!scope?.allowed.size) return {};
-    const { own, relativeFile, allowed } = scope;
-    return importVisitors((node, source) => {
-      if (typeof source === "string" && allowed.has(packageNameOf(source))) {
-        context.report({
-          node,
-          messageId: "exception",
-          data: { source, file: `${own.name}/${relativeFile}` },
-        });
-      }
-    });
   },
 };
 
@@ -662,7 +600,6 @@ export const shopinPlugin = {
   rules: {
     "integration-boundaries": integrationBoundaries,
     "no-integration-imports": noIntegrationImports,
-    "integration-import-exception": integrationImportException,
     "no-relative-integration-path": noRelativeIntegrationPath,
     "integration-env": integrationEnv,
     "no-vendor-name": noVendorName,

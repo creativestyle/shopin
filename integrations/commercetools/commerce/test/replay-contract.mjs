@@ -26,22 +26,6 @@ const OPTIONS = {
   clientSecret: 'recorded',
   linkCustomers: '',
 }
-/**
- * The guest session the harness creates before a cart or wishlist (as the BFF does): a recording made before it did
- * has no answer for it, so the replay gives the same placeholder token the recorder writes. A recording that has it
- * answers it itself.
- */
-const ANONYMOUS_TOKEN = {
-  [`POST ${RECORDED.authUrl}/oauth/${RECORDED.projectKey}/anonymous/token`]: {
-    body: {
-      access_token: 'recorded-access_token',
-      refresh_token: 'recorded-refresh_token',
-      expires_in: 172800,
-      token_type: 'Bearer',
-    },
-  },
-}
-
 describe('commercetools commerce port: the commerce contract (recorded responses)', () => {
   const cases = contractCases(OPTIONS, recording.data, recording.storeKeys)
   const passed = cases.filter(
@@ -56,10 +40,7 @@ describe('commercetools commerce port: the commerce contract (recorded responses
 
   for (const c of passed) {
     it(c.name, async () => {
-      const replay = recordedFetch({
-        ...ANONYMOUS_TOKEN,
-        ...recording.cases[c.name].responses,
-      })
+      const replay = recordedFetch(recording.cases[c.name].responses)
       const real = globalThis.fetch
       globalThis.fetch = replay
       try {

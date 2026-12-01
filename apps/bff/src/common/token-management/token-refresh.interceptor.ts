@@ -11,21 +11,9 @@ import { Ports } from '../../data-source/ports.module'
 import { currentProviders, keyOf } from '../../data-source/providers'
 import { TokenStorageService } from './token-storage.service'
 import { CartIdService } from '../../features/cart-id/cart-id.service'
-import { TokenProvider } from './token-provider'
 import { AuthLoggerService, authLogContextFromRequest } from '../auth-logging'
 import { VaultService } from '../vault/vault.service'
-import { DEFAULT_COOKIE_PATH } from '@config/constants'
-import { SESSION_COOKIE, setRequestSession } from '../session/session.service'
-
-/** Signs this request's shopper out of the SHOPin session (as the session check does): no link, cookie cleared. */
-function endSessionForRequest(context: ExecutionContext): void {
-  const http = context.switchToHttp()
-  const req = http.getRequest<object>()
-  setRequestSession(req, { links: {} })
-  http
-    .getResponse<{ clearCookie?: (n: string, o: object) => void }>()
-    ?.clearCookie?.(SESSION_COOKIE, { path: DEFAULT_COOKIE_PATH })
-}
+import { endSession } from '../session/session.service'
 
 @Injectable()
 export class TokenRefreshInterceptor implements NestInterceptor<
@@ -38,7 +26,6 @@ export class TokenRefreshInterceptor implements NestInterceptor<
     protected readonly ports: Ports,
     protected readonly tokenStorageService: TokenStorageService,
     protected readonly cartIdService: CartIdService,
-    protected readonly tokenProvider: TokenProvider,
     protected readonly authLogger: AuthLoggerService,
     protected readonly vault: VaultService
   ) {}
@@ -96,7 +83,8 @@ export class TokenRefreshInterceptor implements NestInterceptor<
           this.tokenStorageService.clearTokens()
           await this.cartIdService.deleteAllCartIds()
           if (wasCustomer && context) {
-            endSessionForRequest(context)
+            const http = context.switchToHttp()
+            endSession(http.getRequest(), http.getResponse())
           }
         }
       }

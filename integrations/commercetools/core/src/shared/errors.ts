@@ -1,21 +1,8 @@
 import type { PortError } from '@core/integration-kit'
 
 /**
- * What a commercetools API error means for the shopper (the port's `errors`). commercetools answers with an HTTP
- * status and, for some, an OAuth `error` or a message:
- * - 400: the request caused it (a page beyond the searchable range, a value the platform refuses): 400.
- * - 401: the shopper's token expired or was revoked: 401, which the BFF renews.
- * - 403 for a token of the wrong grant ("Resource Owner Password Credentials Grant", an anonymous token on a
- *   customer-only endpoint): 403. Any other 403 (the API client lacks a scope): 502, the shop's setup, not the shopper.
- * - 404, 409: as they are.
- * - 500, 502: 502; 503: 503; 504: 504.
- * - The SDK's `HttpError` without a status: the token request (a server or shopper token) got an answer that is not
- *   commercetools' JSON, an outage page or `{}` from a proxy; the SDK takes the status from that body only
- *   (@commercetools/ts-client, `executeRequest`), so the HTTP status is lost: 502, the platform answered unusably.
- * - The SDK's network failure on an API call (fetch's own error inside the SDK's): 504 when the request was aborted
- *   or timed out (also a connection timeout code), 503 when fetch failed on the connection (its error has a `cause`
- *   with a system `code`). The token request's failed connection is fetch's error as it is, which the BFF translates.
- * Anything else (a bug) is left to the BFF.
+ * What a commercetools API error means for the shopper (the port's `errors`): its HTTP status, 403 of a wrong grant
+ * kept, any other 403 → 502. The SDK's `HttpError` without a status (a token answer that is not JSON) → 502.
  */
 export function commercetoolsErrorMeaning(
   error: unknown

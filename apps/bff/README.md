@@ -24,9 +24,8 @@ The BFF sits between the Next.js storefront and e-commerce/CMS back ends. It pro
 - **Sessions** (`src/common/session/`): the encrypted session cookie (SameSite=Strict) holds the identity and its
   customer links; the identity is re-checked with the auth port every 5 minutes, the session dies after 30 idle
   days, and logout and password change revoke it server-side. The
-  revocations live in `BFF_SESSION_REVOCATIONS_FILE`; several BFF instances share that file on shared storage: each
-  reads it again when it changed (at most one `stat` a second) and writes under an exclusive lock file after merging
-  it (a lock left by a dead instance is taken over by one instance only, by an atomic rename).
+  revocations live in `BFF_SESSION_REVOCATIONS_FILE`: one BFF instance; a shared store for several instances is a
+  follow-up.
 - **Cart, wishlist and guest-order cookies** hold the platform's id sealed with the session's keys (encrypted and
   signed, named for their cookie, expiring with it; a customer's also names the customer). A planted, altered,
   expired or foreign value reads as no cart. A guest reads only the order it placed in this browser, for an hour.
@@ -53,10 +52,8 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 - **`BFF_RATE_LIMIT_*`** – Rate limiting (optional)
 - **`BFF_INTERNAL_SECRET`** – Shared secret for the presentation server's per-shopper calls (checkout guard, and the session check on every account, sign-in and sign-up page view); requests carrying it skip rate limiting. Set the same value for **both** the presentation and BFF apps; when unset, those calls are rate-limited by the Next.js server's IP and share one bucket, and once it runs out the account and auth pages fall back to the client-side guard
 - **`BFF_SESSION_REVOCATIONS_FILE`** – where logouts and password changes are remembered (a path on persistent
-  storage). Required in production. Several BFF instances use one file on shared storage (on Upsun a network
-  storage mount); with NFS, keep attribute caching short (`actimeo`), since an instance sees another's revocation
-  when its `stat` of the file changes (it looks at most once a second). The boot stops when the file's folder is
-  not writable
+  storage). Required in production. One BFF instance; a shared store for several instances is a follow-up. The boot
+  stops when the file's folder is not writable
 - **`JWT_ENCRYPTION_KEY`**, **`JWT_SIGNING_KEY`** – Token encryption/signing
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling
 - **`NEXT_DRAFT_MODE_SECRET`** – signs preview (draft mode) tokens, shared with the storefront

@@ -1,4 +1,3 @@
-import { Injectable, Scope } from '@nestjs/common'
 import type { Request } from 'express'
 import { z } from 'zod'
 import { REFRESH_TOKEN_MAX_AGE, VAULT_COOKIE_PREFIX } from '@config/constants'
@@ -30,10 +29,9 @@ const refreshing = new Map<string, Promise<SessionTokens>>()
 /**
  * The core token vault (injected into ports as TokenVault). One encrypted HttpOnly cookie per part and shopper:
  * name `vault.<category>.<provider>`, JWS audience the same string, so an entry copied to another part's
- * name fails verification. A part receives only its own entry.
+ * name fails verification. A part receives only its own entry. VaultModule builds one per request through
+ * `forRequest`.
  */
-/** Not injected by class: VaultModule builds one per request through `forRequest`. */
-@Injectable({ scope: Scope.REQUEST })
 export class VaultService {
   constructor(
     private readonly cookies: CookieService,
@@ -138,12 +136,6 @@ export class VaultService {
       customer,
       ...(customer && customerId ? { customerId } : {}),
     })
-  }
-
-  has(category: Category, provider: string): boolean {
-    return this.cookies.hasCookie(
-      `${VAULT_COOKIE_PREFIX}${VaultService.keyOf(category, provider)}`
-    )
   }
 
   clear(category: Category, provider: string): void {

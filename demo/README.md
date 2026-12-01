@@ -26,8 +26,8 @@ harness in `test/e2e` on the demo config: `npm run e2e:demo` (test/e2e README, "
 
 ## Removing the demo from a shop's repository
 
-`npm run use demo off` (if it is on), then `npm run use demo remove`: it deletes this folder and runs setup. Details in
-the root README, "Removing the demo" (it stays when this folder goes).
+`npm run use demo off` (if it is on), then delete this folder and run `npm run setup` (it names any package that still
+depends on it).
 
 ## License
 

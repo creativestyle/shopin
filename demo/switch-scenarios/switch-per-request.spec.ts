@@ -14,6 +14,7 @@ import {
   idIn,
   type Jar,
 } from '@test/category-split/harness'
+import { SESSION_COOKIE_NAME } from '@config/constants'
 import { defineConfig } from '@core/integration-kit'
 import { providerSwitch } from '@demo/provider-switch'
 import { fakeIdp, inMemoryCommerce } from '@test/category-split/fixtures'
@@ -61,27 +62,8 @@ beforeAll(async () => {
 afterAll(() => app?.close())
 
 const header = (provider: string) => ({ 'x-commerce-provider': provider })
-const current = (r: Awaited<ReturnType<typeof request>>) =>
-  r.serve(() => bff('data-source/providers').currentProviders())
 
 describe('commerce = remote and commerce = local, one browser', () => {
-  it('each request is served by the provider its header names', async () => {
-    const { ProductService } = bff('features/product/product.service')
-    const a = await request(app, jar, header('remote'))
-    const b = await request(app, jar, header('local'))
-    const fromRemote = await (
-      await a.get(ProductService)
-    ).getProductPage('shoe')
-    const fromLocal = await (await b.get(ProductService)).getProductPage('shoe')
-    expect(current(a).providers.commerce).toBe('remote')
-    expect(current(b).providers.commerce).toBe('local')
-    expect(fromRemote.product.name).toBe('remote:shoe')
-    expect(fromLocal.product.name).toBe('local:shoe')
-    // no header: the first listed provider
-    const none = await request(app, jar)
-    expect(current(none).providers.commerce).toBe('remote')
-  })
-
   it('carts and sessions get cookie names per provider', async () => {
     const { CartService } = bff('features/cart/cart.service')
     const { TokenStorageService } = bff(
@@ -144,7 +126,6 @@ describe('commerce = remote and commerce = local, one browser', () => {
       'common/token-management/token-storage.service'
     )
     const { CartIdService } = bff('features/cart-id/cart-id.service')
-    const { TokenProvider } = bff('common/token-management/token-provider')
     const { VaultService } = bff('common/vault/vault.service')
     const { AuthLoggerService } = bff('common/auth-logging/index')
     const interceptor = async (r: Awaited<ReturnType<typeof request>>) =>
@@ -152,7 +133,6 @@ describe('commerce = remote and commerce = local, one browser', () => {
         app.get(Ports, { strict: false }),
         await r.get(TokenStorageService),
         await r.get(CartIdService),
-        await r.get(TokenProvider),
         app.get(AuthLoggerService, { strict: false }),
         await r.get(VaultService)
       ) as unknown as {
@@ -212,7 +192,7 @@ describe('switching away and back keeps the visitor signed in, with their cart',
     const { CartService } = bff('features/cart/cart.service')
     const { CartIdService } = bff('features/cart-id/cart-id.service')
     const { AuthService } = bff('features/auth/auth.service')
-    const { SessionService, SESSION_COOKIE, SESSION_RECHECK_MS } = bff(
+    const { SessionService, SESSION_RECHECK_MS } = bff(
       'common/session/session.service'
     )
     const { SessionCheckMiddleware } = bff(
@@ -261,7 +241,7 @@ describe('switching away and back keeps the visitor signed in, with their cart',
       // on local the sign-in is local-idp's: the session's identity (remote-auth) cannot be re-checked here, and
       // no local customer is linked, so the visitor is a guest on local
       await check('local')
-      expect(browser[SESSION_COOKIE]).toBeDefined()
+      expect(browser[SESSION_COOKIE_NAME]).toBeDefined()
       const onLocal = await request(app, browser, header('local'))
       expect(
         await (await onLocal.get(SessionService)).linkedCustomer()
@@ -269,7 +249,7 @@ describe('switching away and back keeps the visitor signed in, with their cart',
       // back on remote: re-checked with remote-auth, still signed in, the same customer and cart
       remoteAuth.state.calls.length = 0
       await check('remote')
-      expect(browser[SESSION_COOKIE]).toBeDefined()
+      expect(browser[SESSION_COOKIE_NAME]).toBeDefined()
       const back = await request(app, browser, header('remote'))
       expect(await (await back.get(SessionService)).linkedCustomer()).toBe(
         customer

@@ -12,6 +12,7 @@
     "format:check": "prettier --check --ignore-unknown ."
   },
   "devDependencies": {
+    "@config/constants": "*",
     "@core/eslint-config": "*",
     "@core/integration-kit": "*",
     "@core/prettier-config": "*",

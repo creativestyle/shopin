@@ -6,6 +6,7 @@ import type {
 } from '@core/contracts/core/data-source-interfaces'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { Category, ShopinCategory } from './categories'
+import { READS } from '../core/catalog'
 
 // ─── Ports: the interface an integration implements for one category ──────────────────────────
 
@@ -173,8 +174,6 @@ export abstract class ServingPorts {
   abstract readonly psp?: PortTypes['psp']
   abstract readonly auth?: PortTypes['auth']
 }
-
-const READS = Symbol.for('shopin.reads')
 
 /**
  * The categories a BFF controller's routes read (SHOPin's or the shop's own kinds). The BFF mounts the

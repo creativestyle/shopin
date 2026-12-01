@@ -92,14 +92,6 @@ describe('commercetools customer store (linking)', () => {
     store = port.customers
   })
 
-  it('with COMMERCETOOLS_LINK_CUSTOMERS=1 the port supplies the customer lookups', async () => {
-    const port = await commercePort(new FakeProjectClient(), {
-      ...OPTIONS,
-      linkCustomers: '1',
-    })
-    assert.notEqual(port.customers, undefined)
-  })
-
   it('finds a customer by external id with one query, quoting the predicate', async () => {
     ct.customers_.push({
       id: 'ct-1',
@@ -213,7 +205,6 @@ describe('commercetools customer store without COMMERCETOOLS_LINK_CUSTOMERS=1', 
           linkCustomers,
         })
         assert.equal(port.customers, undefined)
-        assert.equal(typeof port.guestSession.createGuestSession, 'function')
       }
     )
   }

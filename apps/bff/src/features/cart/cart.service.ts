@@ -244,15 +244,8 @@ export class CartService extends BaseAuthenticatedService {
 
   /**
    * Sets up the cart after sign-in. Runs before the guest's commerce token is dropped, so a take-over can still prove
-   * the guest cart is this shopper's.
-   * - Sign-in through another identity provider, on a platform with `attachGuestCart`: the guest cart is taken over
-   *   first. With items, it becomes the customer's cart (the shopper's latest intent; an older active cart stays in
-   *   the account). An empty one leaves the customer's active cart in charge.
-   * - The platform's own sign-in merges the guest cart itself (its own customer sign-in): its active cart wins.
-   * - A platform that cannot list a customer's carts keeps the guest cart id for the customer.
-   * The guest cart cookie goes only once the cart is settled, or when the platform refuses the cart as another
-   * shopper's (403, 404). Any other error is rethrown with the cookie kept (sign-in still succeeds).
-   * @param guestCartId - the guest cart id read before sign-in
+   * the guest cart is this shopper's; a guest cart with items wins (the shopper's latest intent). The platform's own
+   * sign-in merges the guest cart itself, so its active cart wins.
    */
   async setupCartAfterLogin(guestCartId?: string): Promise<void> {
     const commerce = this.ports.commerce
@@ -291,22 +284,9 @@ export class CartService extends BaseAuthenticatedService {
       await this.cartIdService.setLoggedInCartId(activeCart.id)
       return
     }
-    if (!guestCartId) {
-      return
-    }
-    if (!commerce.attachGuestCart) {
+    if (guestCartId && !commerce.attachGuestCart) {
       // the platform finds the customer's cart itself, or keeps the guest cart for the customer on first use
       await this.cartIdService.setLoggedInCartId(guestCartId)
-      return
-    }
-    try {
-      const attached = await commerce.attachGuestCart(guestCartId)
-      await this.cartIdService.setLoggedInCartId(attached.id)
-    } catch (error) {
-      const status = (error as { getStatus?: () => number }).getStatus?.()
-      if (status !== 403 && status !== 404) {
-        throw error
-      }
     }
   }
 

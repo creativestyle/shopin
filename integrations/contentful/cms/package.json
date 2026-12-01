@@ -5,13 +5,6 @@
   "author": "creativestyle GmbH",
   "private": true,
   "exports": {
-    ".": {
-      "shopin-shop": {
-        "types": "./dist/types/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "default": "./dist/index.js"
-    },
     "./shopin": {
       "shopin-shop": {
         "types": "./dist/types/shopin.d.ts",

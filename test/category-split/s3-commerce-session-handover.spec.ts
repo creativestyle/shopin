@@ -1,5 +1,5 @@
 /**
- * The one hand-over between sign-in and commerce (#345 criterion 23, D-84), decided by one rule (`isOwnSignIn`): the
+ * The one hand-over between sign-in and commerce, decided by one rule (`isOwnSignIn`): the
  * sign-in is the commerce platform's own when one provider serves auth and commerce and its descriptor requires this
  * commerce (`requires: { auth: { needs: { commerce } } }`). Only that sign-in
  * - is handed the guest's commerce token,
@@ -152,10 +152,6 @@ const identityOnly: Seen = {
 };
 
 describe("the hand-over between sign-in and commerce: one rule", () => {
-  it("an external identity provider (another id, no requirement): identity only", async () => {
-    expect(await signInWith({ id: "fake-idp" })).toEqual(identityOnly);
-  });
-
   it("a sign-in that may only pair with this commerce, under another id (like the mock identity): identity only", async () => {
     expect(
       await signInWith({ id: "remote-idp", requires: pairsWithRemote }),

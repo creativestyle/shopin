@@ -95,7 +95,7 @@ class Pages {
   ) {}
   async page(): Promise<string> {
     const tokens = await this.vault.get()
-    return [this.options.token, this.request.language, tokens?.accessToken, await this.customer.customerId()].join()
+    return [this.options.token, this.request.getCurrentLanguage(), tokens?.accessToken, await this.customer.customerId()].join()
   }
 }
 

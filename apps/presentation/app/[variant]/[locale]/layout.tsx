@@ -92,15 +92,7 @@ export default async function LocaleLayout({
               <AddToCartModalProvider>
                 <ClientSlotsProvider
                   siteNotice={SiteNotice ? <SiteNotice /> : undefined}
-                  trackingTags={
-                    TrackingTags ? (
-                      <TrackingTags
-                        ready={false}
-                        analytics={false}
-                        marketing={false}
-                      />
-                    ) : undefined
-                  }
+                  trackingTags={TrackingTags ? <TrackingTags /> : undefined}
                   cartExtra={CartExtra ? <CartExtra /> : undefined}
                 >
                   <ConsentProvider>

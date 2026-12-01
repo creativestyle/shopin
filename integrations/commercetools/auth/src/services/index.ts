@@ -1,10 +1,6 @@
 export * from './login.service'
 export * from './register.service'
 export * from './logout.service'
-export * from './refresh-token.service'
-// only the OAuth token service: the module registers every function exported here as a Nest provider
-export { OAuthTokenService } from '@integrations/commercetools-core'
-export * from './anonymous-session.service'
 export * from './confirm-email.service'
 export * from './generate-email-token.service'
 export * from './generate-password-token.service'

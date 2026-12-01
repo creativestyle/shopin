@@ -1,5 +1,5 @@
 /**
- * Version fields are optional (issue #345, criterion 25): a platform without versions returns cart, order, wishlist
+ * Version fields are optional: a platform without versions returns cart, order, wishlist
  * and customer without one, and the BFF's response contracts accept them; a version that is there is kept.
  */
 import { CustomerResponseSchema } from '@core/contracts/customer/customer'

@@ -113,8 +113,6 @@ export const COMMERCE: Record<string, { methods: readonly string[] }> = {
   },
 }
 
-/** The HTTP status an error stands for (Nest's `getStatus()`, or a `status`/`statusCode` field). */
-
 /** What each group of cases gets: the port under test, the data it runs with, and where to add its cases. */
 export interface CaseContext {
   port: (as?: ActingAs) => Promise<Port<'commerce'>>

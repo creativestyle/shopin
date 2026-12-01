@@ -10,8 +10,7 @@ npm run use search algolia
 ```
 
 writes the import and `search: algolia()` into `config/shop/shopin.config.ts`, then runs setup. `algolia()` takes no
-required option; its descriptor requires commercetools commerce (`requires.search.needs`), whose catalog feeds the
-index:
+required option:
 
 ```ts
 import { defineConfig } from '@core/integration-kit'
@@ -25,9 +24,9 @@ export const config = defineConfig({
 })
 ```
 
-Algolia serves over commercetools commerce only (the sync tool feeds the index from it). Over another commerce
-integration setup refuses before it installs anything, and prints the command that fixes it
-(`npm run use commerce commercetools search algolia`).
+Algolia serves over commercetools commerce only (`requires.search.needs`: the sync tool feeds the index from its
+catalog). Over another commerce integration setup refuses before it installs anything, and prints the command that
+fixes it (`npm run use commerce commercetools search algolia`).
 
 ## Environment variables
 

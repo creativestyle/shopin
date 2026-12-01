@@ -7,7 +7,6 @@ import assert from 'node:assert/strict'
 import { PaymentMethodsResponseSchema } from '@core/contracts/cart/payment-method'
 import { PAYMENT_STEP_PATH } from '@core/contracts/core/data-source-interfaces'
 import descriptor from '../dist/shopin.js'
-import payment from '../dist/server/parts/payment.js'
 import { PaymentService } from '../dist/server/index.js'
 
 const context = (storefrontUrl = 'https://shop.example') => ({
@@ -23,14 +22,6 @@ test('the descriptor serves psp only and fills the PaymentStep slot with its own
   assert.deepEqual(part.storefront.slots, {
     psp: { PaymentStep: '@integrations/mock-psp/page#PaymentDemo' },
   })
-})
-
-test('the port factory returns the payment service under the port key', () => {
-  const paymentService = {}
-  assert.equal(
-    payment.default.useFactory(paymentService).paymentService,
-    paymentService
-  )
 })
 
 test('offers invoice (the default) and prepayment as valid payment methods', async () => {

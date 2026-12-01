@@ -4,7 +4,7 @@ Next.js (App Router) storefront UI for the SHOPin storefront accelerator. Render
 
 ## Environment Variables
 
-The app reads env from the **repo root `.env`** (via `dotenv -e ../../.env` in scripts). Do not commit real values; use [root `.env.example`](../../.env.example) as the template.
+The app reads env from the **repo root `.env`**: `next.config.ts` loads the storefront's own names from it (never a BFF or integration variable), and the real environment wins. Do not commit real values; use [root `.env.example`](../../.env.example) as the template.
 
 Variables used by this app:
 

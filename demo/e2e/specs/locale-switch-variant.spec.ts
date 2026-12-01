@@ -13,13 +13,7 @@
  *   - BFF request to /product/slug/red-shoes/page carries X-Search-Provider: algolia
  *   - Browser lands on /de/p/rote-schuhe (the German slug from alt catalog)
  *
- * Locale-switcher DOM (verified against real component):
- *   Trigger: <button role="button" aria-label="Select language"> (icon-only — flag SVG)
- *     Located in the <header> (role="banner") via UserMenuWrapper.
- *     Also rendered in the footer — scope to banner to avoid ambiguity.
- *   Options: <div role="option"> with visible text = nativeName (e.g. "Deutsch", "English")
- *     Rendered inline in a listbox (NOT portaled); opened when the trigger is clicked.
- *   Selection: calls window.location.assign() → full page navigation.
+ * Locale-switcher DOM: test/e2e/specs/variants/locale-switch-variant.spec.ts.
  *
  * Fixture setup:
  *   - ALT_PRODUCTS["red-shoes"].slugByLocale = { "en-US": "red-shoes", "de-DE": "rote-schuhe" }
@@ -28,7 +22,7 @@
  */
 
 import { test, expect } from '../../../test/e2e/fixtures'
-import { setProviderCookie, resetRequests } from '../../../test/e2e/helpers'
+import { setProviderCookie } from '../../../test/e2e/helpers'
 
 test.describe('Locale switch on alt-provider page resolves correct catalog', () => {
     test.beforeEach(async ({ context }) => {
@@ -40,7 +34,6 @@ test.describe('Locale switch on alt-provider page resolves correct catalog', () 
     }) => {
       await page.goto('/en/p/red-shoes')
       await page.waitForLoadState('networkidle')
-      await resetRequests()
 
       // The trigger is an icon-only button scoped to the header
       const langTrigger = page

@@ -1,36 +1,35 @@
 'use client'
 
 import { useId } from 'react'
-import type { SetupCategory } from '../rows'
+import { useTranslations } from 'next-intl'
+import {
+  COMMERCE_SEARCH,
+  type SwitcherCategory,
+  type SwitcherOption,
+} from '@demo/provider-switch/view'
+import { writeProviderCookie } from '../cookies'
 
-export interface DataSourceSelectorLabels {
-  title: string
-  intro: string
-  select: string
-  selected: string
-  /** Before the reason a category has no provider now. */
-  unavailable: string
-  /** A category's heading. */
-  category: (category: string) => string
-}
-
-interface DataSourceSelectorProps {
-  labels: DataSourceSelectorLabels
-  rows: readonly SetupCategory[]
-  /** Applies a provider choice (writes the category's switch cookie). */
-  onSelect: (cookie: string, provider: string) => void
-}
-
+/**
+ * The provider switch with its texts (`dataSourceSelector` in the storefront texts): per category the installed
+ * integrations by their descriptors' names; choosing one writes that category's switch cookie.
+ */
 export function DataSourceSelector({
-  labels,
   rows,
-  onSelect,
-}: DataSourceSelectorProps) {
+}: {
+  rows: readonly SwitcherCategory[]
+}) {
+  const t = useTranslations('dataSourceSelector')
   const id = useId()
   const headingId = `${id}-heading`
 
+  // the commerce platform's own search has no descriptor: it is named in the page's language
+  const name = (category: string, option: SwitcherOption) =>
+    category === 'search' && option.id === COMMERCE_SEARCH
+      ? t('commerceSearch')
+      : option.label
+
   const choose = (cookie: string, provider: string) => {
-    onSelect(cookie, provider)
+    writeProviderCookie(cookie, provider)
     // Reload the page to apply the new provider
     window.location.reload()
   }
@@ -41,9 +40,9 @@ export function DataSourceSelector({
         id={headingId}
         className='text-xl font-semibold mb-4'
       >
-        {labels.title}
+        {t('title')}
       </h2>
-      <p className='text-gray-600 mb-4'>{labels.intro}</p>
+      <p className='text-gray-600 mb-4'>{t('intro')}</p>
 
       {rows.map((row) => {
         const rowId = `${id}-${row.category}`
@@ -57,11 +56,13 @@ export function DataSourceSelector({
               id={`${rowId}-heading`}
               className='text-lg font-semibold mb-2'
             >
-              {labels.category(row.category)}
+              {t.has(`categories.${row.category}`)
+                ? t(`categories.${row.category}`)
+                : row.category}
             </h3>
             {row.unavailable && (
               <p className='text-sm text-red-700 mb-2'>
-                {labels.unavailable} {row.unavailable}
+                {t('unavailable')} {row.unavailable}
               </p>
             )}
             <div
@@ -85,7 +86,7 @@ export function DataSourceSelector({
                         id={nameId}
                         className='font-medium'
                       >
-                        {option.name}
+                        {name(row.category, option)}
                       </h4>
                       {option.description && (
                         <p
@@ -129,7 +130,7 @@ export function DataSourceSelector({
                         !option.selected && choose(row.cookie, option.id)
                       }
                     >
-                      {option.selected ? labels.selected : labels.select}
+                      {option.selected ? t('selected') : t('select')}
                     </button>
                   </div>
                 )

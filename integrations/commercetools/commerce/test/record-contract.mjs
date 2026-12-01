@@ -18,11 +18,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import testing from '@core/integration-kit/testing'
 import descriptor from '../dist/shopin.js'
+import stores from '../dist/config/stores.js'
 import {
   contractCases,
   RECORDED,
   RECORDING,
-  storeKeysFrom,
+  STORE_KEYS,
 } from './contract-run.mjs'
 import { recordingProblems } from './recording-guard.mjs'
 
@@ -43,7 +44,12 @@ const real = {
   linkCustomers: '',
 }
 // the project's own stores (COMMERCETOOLS_STORE_KEYS), else the demo's; kept in the recording for the replay
-const storeKeys = storeKeysFrom(process.env.COMMERCETOOLS_STORE_KEYS)
+const projectKeys = stores.parseStoreKeys(
+  process.env.COMMERCETOOLS_STORE_KEYS ?? ''
+)
+const storeKeys = projectKeys.size
+  ? Object.fromEntries(projectKeys)
+  : STORE_KEYS
 
 /** The recorded form of a text: the project's hosts and key replaced. */
 const scrub = (text) =>

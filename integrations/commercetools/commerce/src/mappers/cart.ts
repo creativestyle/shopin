@@ -314,11 +314,10 @@ export function mapPaymentInfo(
     status,
     ...(planned
       ? {
-          amount: {
-            regularPriceInCents: planned.centAmount,
+          amount: createBasicPrice(planned.centAmount, {
             currency: planned.currencyCode,
-            fractionDigits: planned.fractionDigits ?? 2,
-          },
+            fractionDigits: planned.fractionDigits,
+          })!,
         }
       : {}),
   }

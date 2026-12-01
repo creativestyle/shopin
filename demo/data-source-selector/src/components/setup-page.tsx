@@ -1,6 +1,10 @@
 import type { ShopPageProps } from '@core/integration-kit'
-import type { ProviderView, Selection } from '@demo/provider-switch/view'
-import { DataSourcePanel } from './data-source-panel'
+import {
+  switcherOptions,
+  type ProviderView,
+  type Selection,
+} from '@demo/provider-switch/view'
+import { DataSourceSelector } from './data-source-selector'
 
 /**
  * The /setup page (the storefront's `Pages` slot, key `setup`): the switch's view and this request's providers
@@ -14,10 +18,7 @@ export async function SetupPage({ bff }: ShopPageProps) {
   }
   return (
     <div className='ui-container ui-max-width-container py-8'>
-      <DataSourcePanel
-        providers={providers}
-        selected={selected}
-      />
+      <DataSourceSelector rows={switcherOptions(providers, selected)} />
     </div>
   )
 }

@@ -51,7 +51,6 @@ function setup() {
     { commerce: { guestSession: { refresh: refreshToken } } } as never,
     tokenStorageService as never,
     cartIdService as never,
-    {} as never,
     { log: jest.fn() } as never,
     vault as never
   )
@@ -183,7 +182,6 @@ describe('TokenRefreshInterceptor: no refresh across providers', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
       vault as never
     )
     await expect(
@@ -207,7 +205,6 @@ describe('TokenRefreshInterceptor: no refresh across providers', () => {
     const ports = { commerce: { services: {}, guestSession: { refresh } } }
     const interceptor = new TokenRefreshInterceptor(
       ports as never,
-      {} as never,
       {} as never,
       {} as never,
       {} as never,

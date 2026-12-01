@@ -13,7 +13,10 @@ import assert from 'node:assert/strict'
 import { buildPort, commerceContract } from '@core/integration-kit/testing'
 import shopin from '../dist/shopin.js'
 import core from '@integrations/commercetools-core'
-import { FakeMeClient, FakeProjectClient } from '@integrations/commercetools-core/testing'
+import {
+  FakeMeClient,
+  FakeProjectClient,
+} from '@integrations/commercetools-core/testing'
 import storeChannels from '../dist/services/store-channels.service.js'
 
 const { commercetools } = shopin
@@ -72,12 +75,11 @@ describe('commercetools commerce port: the commerce contract (fake API client)',
       ],
     },
   })
-  const meCalls = []
   // a guest's anonymous session: its `me` API reads only the carts a test puts here
   const guestCarts = new Set()
   const guest = {
     getClient: async () =>
-      new FakeMeClient('anon-token', { carts: guestCarts }, meCalls),
+      new FakeMeClient('anon-token', { carts: guestCarts }, []),
   }
   /** The port as the BFF has it after its start-up check: the stores' distribution channels read. */
   const port = async (as = {}) => {
@@ -150,22 +152,5 @@ describe('commercetools commerce port: the commerce contract (fake API client)',
     await assert.rejects(theirs.attachGuestCart(made.id), {
       status: 404,
     })
-  })
-
-  it('the order and cart cases went through the project API scoped to each customer, and the guest through me() (reads only)', () => {
-    const containsMatch = (list, pattern) =>
-      assert.ok(
-        list.some((c) => pattern.test(c)),
-        `no entry matches ${pattern}: ${JSON.stringify(list)}`
-      )
-    containsMatch(client.cartCalls, /^POST orders from carts\//)
-    containsMatch(client.cartCalls, /^GET orders\/ct-order-/)
-    // the guest only ever reads through me() (and is refused): another customer's order and carts
-    containsMatch(meCalls, /^anon-token GET me\/orders\/ct-order-/)
-    containsMatch(meCalls, /^anon-token GET me\/carts\/ct-cart-/)
-    assert.equal(
-      meCalls.every((c) => c.startsWith('anon-token GET me/')),
-      true
-    )
   })
 })

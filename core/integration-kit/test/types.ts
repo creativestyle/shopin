@@ -150,24 +150,12 @@ defineIntegration({
   ports: { cms: () => port('cms', { useFactory: () => ({}) as never }) },
 })
 
-// Several image sources when their hosts resize differently; each is still an ImageSource.
-defineIntegration({
-  id: 'two-hosts',
-  ...about,
-  ports: { cms: () => port('cms', { useFactory: () => ({}) as never }) },
-  storefront: {
-    contentImages: [
-      { hosts: ['plain.example'] },
-      { hosts: ['api.example'], resize: { kind: 'query', width: 'w' } },
-    ],
-  },
-})
 defineIntegration({
   id: 'bad-hosts',
   ...about,
   ports: { cms: () => port('cms', { useFactory: () => ({}) as never }) },
   // @ts-expect-error Property 'hosts' is missing
-  storefront: { contentImages: [{ resize: { kind: 'query', width: 'w' } }] },
+  storefront: { contentImages: { resize: { kind: 'query', width: 'w' } } },
 })
 
 // Storefront slots are optional: a shop file written before a slot existed (here: only the first three) still
@@ -180,11 +168,3 @@ const PaymentPage = () => null
 }) satisfies StorefrontSlots
 // @ts-expect-error Object literal may only specify known properties ('PaymnetStep')
 ;({ PaymnetStep: PaymentPage }) satisfies StorefrontSlots
-// Only slots the storefront mounts exist: a slot nothing renders is not offered (no product extra, payment
-// note or shop texts until the storefront wires them).
-// @ts-expect-error Object literal may only specify known properties ('ProductExtra')
-;({ ProductExtra: PaymentPage }) satisfies StorefrontSlots
-// @ts-expect-error Object literal may only specify known properties ('PaymentNote')
-;({ PaymentNote: PaymentPage }) satisfies StorefrontSlots
-// @ts-expect-error Object literal may only specify known properties ('Messages')
-;({ Messages: {} }) satisfies StorefrontSlots

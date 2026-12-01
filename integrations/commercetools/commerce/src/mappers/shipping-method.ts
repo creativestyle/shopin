@@ -10,6 +10,7 @@ import {
   ShippingMethodCustomApiResponseSchema,
 } from '../schemas/shipping-method-custom'
 import { getLocalizedString } from '../helpers/get-localized-string'
+import { createBasicPrice } from '../helpers/create-basic-price'
 
 const TypedMoneyApiResponseSchema = z.object({
   centAmount: z.number(),
@@ -40,13 +41,6 @@ export const ShippingMethodApiResponseSchema = z.object({
 export type ShippingMethodApiResponse = z.infer<
   typeof ShippingMethodApiResponseSchema
 >
-
-/** commercetools money as the shared price type (in cents, with its currency). */
-const toBasicPrice = (money: z.infer<typeof TypedMoneyApiResponseSchema>) => ({
-  regularPriceInCents: money.centAmount,
-  currency: money.currencyCode,
-  fractionDigits: money.fractionDigits ?? 2,
-})
 
 /**
  * Maps commercetools shipping method API response to contract format
@@ -90,8 +84,16 @@ function mapShippingMethodToResponse(
     name,
     description,
     deliveryTime,
-    price: toBasicPrice(price),
-    freeAbove: freeAbove ? toBasicPrice(freeAbove) : undefined,
+    price: createBasicPrice(price.centAmount, {
+      currency: price.currencyCode,
+      fractionDigits: price.fractionDigits,
+    })!,
+    freeAbove: freeAbove
+      ? createBasicPrice(freeAbove.centAmount, {
+          currency: freeAbove.currencyCode,
+          fractionDigits: freeAbove.fractionDigits,
+        })
+      : undefined,
     isDefault: shippingMethod.isDefault ?? false,
   }
 }

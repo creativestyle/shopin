@@ -1,9 +1,5 @@
 import { RequestContext } from '@core/integration-kit'
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-} from '@nestjs/common'
+import { Injectable, ConflictException } from '@nestjs/common'
 import type {
   CreateOrderRequest,
   GetOrdersRequest,
@@ -21,7 +17,7 @@ import {
   OrderApiResponseSchema,
   OrdersListApiResponseSchema,
 } from '../schemas/order'
-import { isNotFoundError, isConflictError } from '../helpers/is-not-found-error'
+import { isConflictError } from '../helpers/is-not-found-error'
 import { quoted } from '@integrations/commercetools-core'
 
 @Injectable()
@@ -92,19 +88,11 @@ export class OrderService {
   }
 
   async getOrder(orderId: string): Promise<OrderResponse> {
-    const currentLanguage = this.getCurrentLanguage()
-    try {
-      const order = await (
-        await this.scope.api()
-      ).orders.get(orderId, OrderService.ORDER_DETAIL_EXPAND)
-
-      return this.processOrderResponse(order, currentLanguage)
-    } catch (error) {
-      if (isNotFoundError(error)) {
-        throw new NotFoundException(`Order not found: ${orderId}`)
-      }
-      throw error
-    }
+    // the scope answers 404 for a missing order or another shopper's
+    const order = await (
+      await this.scope.api()
+    ).orders.get(orderId, OrderService.ORDER_DETAIL_EXPAND)
+    return this.processOrderResponse(order, this.getCurrentLanguage())
   }
 
   /**

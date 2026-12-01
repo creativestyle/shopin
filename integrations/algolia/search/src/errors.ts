@@ -1,12 +1,8 @@
 import type { PortError } from '@core/integration-kit'
 
 /**
- * What an Algolia error means for the shopper (the search port's `errors`). The client's API errors carry the HTTP
- * `status`; when every host failed it throws a `RetryError`.
- * - 400: the request caused it (a query or filter Algolia refuses): 400.
- * - 401, 403, 404: the shop's setup (API key, index name), not the shopper: 502 with a fixed message.
- * - 429 (rate limit), 503, and a RetryError (no host reachable): 503. 500, 502: 502; 504: 504.
- * Anything else (a bug) is left to the BFF.
+ * What an Algolia error means for the shopper (the search port's `errors`): 400 stays; 401, 403, 404 are the shop's
+ * setup → 502 with a fixed message; 429, 503 and a RetryError (no host reachable) → 503; 504 → 504; other 5xx → 502.
  */
 export function algoliaErrorMeaning(error: unknown): PortError | undefined {
   const e = error as { status?: unknown; name?: unknown }

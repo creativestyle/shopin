@@ -12,8 +12,8 @@ const load = (config, get, locales = []) =>
   core.loadPorts(config, { get, locales })
 
 const { defineConfig, Reads } = kit
-const { configErrors, requiredEnv, resolveConfig, storefrontData, readsOf } =
-  core
+const { configErrors, requiredEnv, storefrontData, readsOf } = core
+const resolveConfig = (config) => core.validateConfig(config).resolved
 
 const port = (category) => () => ({ category, useFactory: () => ({}) })
 const integ = (id, provides, extra = {}) => ({
@@ -654,14 +654,6 @@ test('requiredEnv: declared-optional variables and those of an integration that 
   })
 })
 
-test('an unknown config key is refused, naming the categories', () => {
-  const shop = integ('shop', ['commerce', 'search'])
-  assert.throws(
-    () => defineConfig({ commerce: shop, zzzz: shop }),
-    (e) => /unknown key "zzzz" \(categories/.test(e.message)
-  )
-})
-
 test("checkEndpoint: a vendor's fixed host names no variable when unreachable, it points at the network", async () => {
   await assert.rejects(
     kit.checkEndpoint(
@@ -674,15 +666,6 @@ test("checkEndpoint: a vendor's fixed host names no variable when unreachable, i
         e.message
       )
   )
-})
-
-test('port() tags a definition with its category; defineIntegration returns the descriptor as given', () => {
-  const definition = kit.port('cms', { useFactory: () => ({}) })
-  assert.equal(definition.category, 'cms')
-  assert.equal(typeof definition.useFactory, 'function')
-  const descriptor = { id: 'acme', ports: { cms: () => definition } }
-  assert.equal(kit.defineIntegration(descriptor), descriptor)
-  assert.equal(descriptor.ports.cms().category, 'cms')
 })
 
 test('loadPorts: a port whose package is not installed says to run setup; any other error passes through unchanged', () => {
@@ -743,24 +726,6 @@ test('storefrontData: image hosts come only from integrations that serve a categ
   })
   assert.deepEqual(data.productImages, [{ hosts: ['used.test'] }])
   assert.deepEqual(data.contentImages, [{ hosts: ['cdn.used.test'] }])
-})
-
-test('storefrontData: an integration may declare several image sources (hosts that resize differently)', () => {
-  const plain = { hosts: ['plain.test'] }
-  const api = {
-    hosts: ['api.test'],
-    resize: { kind: 'query', width: 'w' },
-  }
-  const data = storefrontData({
-    integrations: [
-      integ('pages', ['commerce', 'cms'], {
-        storefront: { productImages: plain, contentImages: [plain, api] },
-      }),
-    ],
-    providers: { commerce: 'pages', cms: 'pages' },
-  })
-  assert.deepEqual(data.productImages, [plain])
-  assert.deepEqual(data.contentImages, [plain, api])
 })
 
 test('storefrontData: preview origins come only from the integration serving cms', () => {

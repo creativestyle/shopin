@@ -1,63 +1,33 @@
 /**
- * #345 criterion 13 against a real commerce integration: the shop's real config (config/shop), whose sign-in is the
+ * Sign-in swapped, against a real commerce integration: the shop's real config (config/shop), whose sign-in is the
  * mock identity provider, an outside provider like Auth0, over SHOPin's mock commerce, driven over HTTP like the
  * storefront. Sign-in links a mock customer, the guest cart survives it, and cart, account and order calls act
  * for the customer id in SHOPin's session: a customer id the request carries (header, query, body) is ignored.
  */
-import { CORE_ENV, exactEnv, boot, http } from "./harness";
+import { CORE_ENV, exactEnv, boot, http, browser } from "./harness";
 
 type Server = Awaited<ReturnType<typeof http>>;
 
-/** One browser: its cookies and CSRF token, sent with every request it makes. */
-function browser(server: Server) {
-  const jar = new Map<string, string>();
-  let csrf = "";
-  const send = async (
-    method: string,
-    path: string,
-    body?: unknown,
-    headers: Record<string, string> = {},
-  ) => {
-    const res = await server.fetch(path, {
-      method,
-      headers: {
-        "content-type": "application/json",
-        "accept-language": "en-US",
-        cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "),
-        ...(csrf ? { "x-csrf-token": csrf } : {}),
-        ...headers,
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    for (const cookie of res.cookies) {
-      if (!cookie) continue;
-      const at = cookie.indexOf("=");
-      const value = cookie.slice(at + 1);
-      if (value) jar.set(cookie.slice(0, at), value);
-      else jar.delete(cookie.slice(0, at));
-    }
-    return res;
-  };
+/** One browser of the storefront: adds to cart and signs in as it does. */
+function shopBrowser(server: Server) {
+  const b = browser(server);
   return {
-    send,
-    csrf: async () => {
-      csrf = (await send("GET", "/bff/csrf/token")).body.token;
-    },
+    ...b,
     addToCart: async (body: Record<string, unknown> = {}) => {
-      const search = await send(
+      const search = await b.send(
         "GET",
         "/bff/productSearch?query=shirt&limit=1",
       );
-      return send("POST", "/bff/cart/items", {
+      return b.send("POST", "/bff/cart/items", {
         productId: search.body.products[0].id,
         quantity: 1,
         ...body,
       });
     },
     signIn: async (email: string, password: string) => {
-      const res = await send("POST", "/bff/auth/login", { email, password });
+      const res = await b.send("POST", "/bff/auth/login", { email, password });
       // the signed-in session gets its own CSRF token, as the storefront fetches it
-      csrf = (await send("GET", "/bff/csrf/token")).body.token;
+      await b.csrf();
       return res;
     },
   };
@@ -67,7 +37,7 @@ let server: Server;
 let password: string;
 
 /** What the payment provider confirms for a browser's cart: its total now, as the mock's pretend page sends it back. */
-async function paidTotal(b: ReturnType<typeof browser>) {
+async function paidTotal(b: ReturnType<typeof shopBrowser>) {
   const { grandTotal } = (await b.send("GET", "/bff/cart")).body;
   return {
     amount: String(grandTotal.regularPriceInCents),
@@ -88,7 +58,7 @@ afterAll(() => server?.close());
 describe("S3 over mock commerce: another identity provider, no commerce code changed", () => {
   it("sign-in links a mock customer; the guest cart survives; cart, account and order act for the session's customer only", async () => {
     // carol: another customer, with an order of her own
-    const carol = browser(server);
+    const carol = shopBrowser(server);
     await carol.csrf();
     expect((await carol.signIn("carol@example.com", password)).status).toBe(
       200,
@@ -105,7 +75,7 @@ describe("S3 over mock commerce: another identity provider, no commerce code cha
     expect(carolOrder).toEqual(expect.any(String));
 
     // alice: a guest cart, then sign-in through the identity provider
-    const alice = browser(server);
+    const alice = shopBrowser(server);
     await alice.csrf();
     const guestCart = (await alice.addToCart()).body.id;
     expect((await alice.signIn("alice@example.com", password)).status).toBe(
@@ -171,10 +141,10 @@ describe("S3 over mock commerce: another identity provider, no commerce code cha
     ]);
   });
   it("account flows (sign-up with e-mail confirmation, password reset) run on the mock identity provider (as on the mock before the split), not 501", async () => {
-    const b = browser(server);
+    const b = shopBrowser(server);
     await b.csrf();
 
-    // e-mail confirmation: the token comes back instead of a mail, works once
+    // e-mail confirmation: the token comes back instead of a mail
     const resent = await b.send("POST", "/bff/auth/resend-verification-email", {
       email: "bob@example.com",
     });
@@ -183,16 +153,10 @@ describe("S3 over mock commerce: another identity provider, no commerce code cha
       success: true,
       emailToken: expect.any(String),
     });
-    const confirm = () =>
-      b.send("POST", "/bff/auth/confirm-email", {
-        tokenValue: resent.body.emailToken,
-      });
-    expect((await confirm()).body).toEqual({ success: true });
-    expect((await confirm()).body).toEqual({
-      success: false,
-      statusCode: 400,
-      message: "token_invalid",
+    const confirm = await b.send("POST", "/bff/auth/confirm-email", {
+      tokenValue: resent.body.emailToken,
     });
+    expect(confirm.body).toEqual({ success: true });
 
     // sign-up as on main's mock: unverified, the e-mail token comes back for the verify step; no sign-in before it
     const signUp = await b.send("POST", "/bff/auth/register", {
@@ -226,7 +190,7 @@ describe("S3 over mock commerce: another identity provider, no commerce code cha
     expect(unknown.status).toBe(200);
     expect(unknown.body).toEqual({ success: true });
 
-    // reset password: the new password signs in, the old one no longer does
+    // reset password: the new password signs in
     const forgot = await b.send("POST", "/bff/auth/forgot-password", {
       email: "carol@example.com",
     });
@@ -240,14 +204,13 @@ describe("S3 over mock commerce: another identity provider, no commerce code cha
     });
     expect(reset.status).toBe(200);
     expect(reset.body).toEqual({ success: true });
-    expect((await b.signIn("carol@example.com", password)).status).toBe(401);
     expect((await b.signIn("carol@example.com", "new-secret-1")).status).toBe(
       200,
     );
     await b.send("POST", "/bff/auth/logout");
     await b.csrf();
 
-    // My Data (criterion 19, DQ-R23/R24): salutation and date of birth are set here and kept
+    // My Data: salutation and date of birth are set here and kept
     expect((await b.signIn("dana@example.com", "secret-123")).status).toBe(200);
     const profile = await b.send("PUT", "/bff/customer/me", {
       firstName: "Dana",

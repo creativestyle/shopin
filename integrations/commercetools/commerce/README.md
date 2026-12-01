@@ -26,21 +26,9 @@ each signed-in identity to a commercetools customer (`externalId`), creating the
 writes customers into the project, so it needs `COMMERCETOOLS_LINK_CUSTOMERS=1`; without it the BFF does not start
 and says so.
 
-Such a customer has no commercetools token of their own, so their cart, orders, payments and shopping lists are read
-and written through the project API with the API client, always filtered by that customer. The API client then needs
-the scopes `manage_orders`, `manage_customers`, `manage_payments` and `manage_shopping_lists`. With
-`COMMERCETOOLS_LINK_CUSTOMERS=1` the BFF checks them at start and names the missing ones. Scopes of an existing API
-client cannot be changed: create a new one.
-
-A customer of commercetools' own sign-in (`auth: commercetoolsAuth()`) needs none of the order, payment and
-shopping-list scopes: the BFF acts with that customer's own token (the `me` endpoints), so commercetools itself limits
-every call to the customer, and the guest cart is merged into the customer's at sign-in. The sign-in itself needs
-`manage_customers` (sign-up creates customers; sign-in and the session re-check read them). The BFF does not check
-it at start: without it, sign-up and sign-in fail on the request.
-
-Every configuration needs `view_stores` (or `manage_stores`) beyond the shopper scopes: the start-up check reads each
-configured Store (its distribution channel, below). Without it that read answers 403, the check fails naming the
-scope, and the `commerce` category is unavailable (its routes answer 503).
+Such a customer has no commercetools token of their own, so their data goes through the project API filtered by that
+customer, and the API client needs the scopes in this table (an existing client's scopes cannot be changed: create a
+new one):
 
 | Configuration                                  | API client scopes beyond the shopper ones                                                      | Checked at start |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------- |

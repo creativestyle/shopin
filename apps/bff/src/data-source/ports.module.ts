@@ -17,7 +17,6 @@ import {
 } from '@core/integration-kit/core'
 import type { AllServices } from '@core/contracts/core/data-source-interfaces'
 import { I18N_CONFIG } from '@config/constants'
-import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
 import { config as project } from '@shopin/config'
 import { linkedCustomerOf } from '../common/session/session.service'
 import { VaultService } from '../common/vault/vault.service'
@@ -123,12 +122,6 @@ export function mountable(modules: Type[]): Type[] {
 
 /** RequestContext: a singleton accessor of the request in progress. */
 const requestContext = (): RequestContext => ({
-  get language() {
-    return (currentRequest().language as string) || I18N_CONFIG.defaultLocale
-  },
-  get currency() {
-    return resolveCurrencyFromLanguage(this.language)
-  },
   header(name: string) {
     const value = currentRequest().headers[name.toLowerCase()]
     return Array.isArray(value) ? value[0] : value
@@ -137,7 +130,7 @@ const requestContext = (): RequestContext => ({
     return frontendUrl()
   },
   getCurrentLanguage() {
-    return this.language
+    return (currentRequest().language as string) || I18N_CONFIG.defaultLocale
   },
   locales: I18N_CONFIG.supportedLocales,
 })
@@ -330,11 +323,9 @@ function assertLinkable(ports: ServingPorts): void {
  */
 @Module({})
 export class PortsModule {
-  static forRoot(
-    env: (name: string) => string | undefined = partEnv
-  ): DynamicModule {
+  static forRoot(): DynamicModule {
     const found = loadPorts(project, {
-      get: env,
+      get: partEnv,
       locales: I18N_CONFIG.supportedLocales,
     })
     loaded = found.ports

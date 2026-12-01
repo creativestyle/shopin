@@ -1,11 +1,9 @@
 import { Injectable, Inject, ServiceUnavailableException } from '@nestjs/common'
 import type { RequestDocument } from 'graphql-request'
 import type { GraphQLClient } from 'graphql-request'
-import {
-  GRAPHQL_CLIENT,
-  CONTENTFUL_TOKENS,
-  type ContentfulTokens,
-} from './graphql-client.tokens'
+import { PortOptions } from '@core/integration-kit'
+import type { ContentfulOptions } from '../env'
+import { GRAPHQL_CLIENT } from './graphql-client.tokens'
 
 export interface ContentfulRequestOptions {
   preview?: boolean
@@ -19,7 +17,7 @@ export interface ContentfulRequestOptions {
 export class ContentfulGraphQLClientService {
   constructor(
     @Inject(GRAPHQL_CLIENT) private readonly client: GraphQLClient,
-    @Inject(CONTENTFUL_TOKENS) private readonly tokens: ContentfulTokens
+    @Inject(PortOptions) private readonly tokens: ContentfulOptions
   ) {}
 
   async request<T>(

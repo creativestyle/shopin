@@ -49,7 +49,7 @@ class PortFailure extends Error {
 
 /**
  * Builds a port as the BFF does: its own Nest providers and imports, `PortOptions`, an in-memory `TokenVault`, a
- * `CustomerContext` (a guest unless `customerId` is given) and an en-US/USD `RequestContext` (`locales` sets the
+ * `CustomerContext` (a guest unless `customerId` is given) and an en-US `RequestContext` (`locales` sets the
  * shop's locales it lists). `providers` adds or
  * replaces providers (a fake API client, a logger). Its errors are translated as the BFF translates them (the port's
  * `errors`, then the network check: `translatePortErrors`), a meaning thrown with its `status`; an error that already
@@ -71,8 +71,6 @@ export async function buildPort<C extends Category>(
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { Test } = require('@nestjs/testing') as NestTesting
   const context: RequestContext = {
-    language: 'en-US',
-    currency: 'USD',
     header: () => undefined,
     storefrontUrl: setup.storefrontUrl,
     getCurrentLanguage: () => 'en-US',

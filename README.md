@@ -54,19 +54,7 @@ A modular storefront accelerator with a NestJS Backend for Frontend (BFF), Next.
 4. **Commit** `config/` and `package-lock.json`: setup writes the shop's packages from the config, and CI runs
    `npm run config:check` to keep them in step.
 
-## Removing the demo
-
-The SHOPin demo (the "Demo Store Notice", sample tracking tags, the `/setup` switcher and the demo config) lives in
-`demo/` and reaches the storefront only through the slots of `config/storefront` while `npm run use demo` is on. A
-shop's own config carries none of it, so a shop build shows no demo notice. To drop the folder from your repository:
-
-```bash
-npm run use demo off     # only if the demo is on: back to your own config
-npm run use demo remove  # deletes demo/, then setup installs without it
-```
-
-`remove` refuses while the demo is on, and while a package outside `demo/` still depends on a demo package (it names
-it). Git brings the folder back if you need it again.
+To remove the demo: delete demo/, then npm run setup (setup names any package that still depends on it).
 
 ## Project structure
 
