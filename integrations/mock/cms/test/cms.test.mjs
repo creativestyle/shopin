@@ -31,11 +31,21 @@ for (const [slug, title] of [
   })
 }
 
-test('serves a default content page for any other slug, under that slug', async () => {
-  const page = await new PageService().getPage('any-other-page')
-  ContentPageResponseSchema.parse(page)
-  assert.equal(page.slug, 'any-other-page')
-  assert.ok(!JSON.stringify(page).includes('"title":"Hero slider"'))
+test('serves the legal pages the storefront links to, under their slug', async () => {
+  for (const slug of ['imprint', 'terms', 'privacy']) {
+    const page = await new PageService().getPage(slug)
+    ContentPageResponseSchema.parse(page)
+    assert.equal(page.slug, slug)
+  }
+})
+
+test('a page it does not have is not found (404), never a filler page: /setup on the shop config', async () => {
+  for (const slug of ['setup', 'any-other-page']) {
+    await assert.rejects(
+      new PageService().getPage(slug),
+      (e) => e.getStatus() === 404
+    )
+  }
 })
 
 test('serves a valid header and footer', async () => {
@@ -68,7 +78,7 @@ test('every image host the sample pages use is declared, so the storefront resiz
     )
   }
   const pages = await Promise.all(
-    ['homepage', 'about', 'support', 'any-other-page'].map((slug) =>
+    ['homepage', 'about', 'support', 'imprint'].map((slug) =>
       new PageService().getPage(slug)
     )
   )

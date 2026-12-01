@@ -33,11 +33,11 @@ export function getDefaultPage(
         title: 'Featured',
         image: placeholder(400, 300, 'Featured'),
         caption: 'Discover more.',
-        link: { label: 'Featured', url: '/new' },
+        link: { label: 'Featured', url: '/c/new' },
       },
       {
         type: 'text',
-        body: 'This page is served by the mock content API. Switch to Contentful in the data source selector to use CMS content.',
+        body: 'Sample content from the mock content API.',
       },
     ],
   }
