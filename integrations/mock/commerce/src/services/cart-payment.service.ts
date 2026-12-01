@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common'
+import { Inject, Injectable } from '@nestjs/common'
+import { LANGUAGE_TOKEN } from '@core/i18n'
+import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
 import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
@@ -6,7 +8,10 @@ import { CartService, cartStore } from './cart.service'
 
 @Injectable()
 export class CartPaymentService {
-  constructor(private readonly cartService: CartService) {}
+  constructor(
+    private readonly cartService: CartService,
+    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider
+  ) {}
 
   async setPaymentMethod(
     cartId: string,
@@ -27,6 +32,11 @@ export class CartPaymentService {
             paymentMethodInfo: {
               method: validatedRequest.paymentMethodId,
               paymentInterface: validatedRequest.paymentInterface,
+              // Like commercetools: the localized names, else the sent name in the current language
+              name: validatedRequest.localizedDescription ?? {
+                [this.languageProvider.getCurrentLanguage()]:
+                  validatedRequest.paymentMethodName,
+              },
             },
           },
         ],
