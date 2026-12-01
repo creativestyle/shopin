@@ -31,6 +31,11 @@ export function customerCases(ctx: CaseContext): void {
           (await customers.findByExternalId(`${externalId}-2`))?.id,
           id
         )
+        // the sign-in e-mail changed at the identity provider: the customer follows it
+        const moved = `moved-${email}`
+        await customers.setEmail(id, moved)
+        assert.equal((await customers.findByEmail(moved))?.id, id)
+        assert.equal(await customers.findByEmail(email), undefined)
       },
     })
   }

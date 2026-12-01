@@ -25,6 +25,7 @@ describe('AuthService.login: the BFF names the identity provider', () => {
       findByExternalId: async (x) => (lookups.push(x), undefined),
       findByEmail: async () => undefined,
       setExternalId: async () => undefined,
+      setEmail: async () => undefined,
       create: async () => 'eve-customer',
     }
     const ports = {
@@ -148,6 +149,7 @@ describe("AuthService.login: the guest's commerce session goes only to the platf
       findByExternalId: async () => ({ id: 'c-1', hasPassword: true }),
       findByEmail: async () => undefined,
       setExternalId: async () => undefined,
+      setEmail: async () => undefined,
       create: async () => 'c-1',
     }
     const tokens = {

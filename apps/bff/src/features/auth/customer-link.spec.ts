@@ -16,6 +16,7 @@ function store(customers: (CustomerRecord & { email: string })[]) {
       customers.find((c) => c.email === e)
     ),
     setExternalId: async (id, x) => void calls.push(`set ${id} ${x}`),
+    setEmail: async (id, e) => void calls.push(`email ${id} ${e}`),
     create: async (_i, x) => (calls.push(`create ${x}`), 'new-1'),
   }
   return { s, calls }
@@ -110,6 +111,7 @@ describe('linkCustomer: two first sign-ins of the same identity at once', () => 
         created ? { id: 'c-first', hasPassword: false } : undefined,
       findByEmail: async () => undefined,
       setExternalId: async () => undefined,
+      setEmail: async () => undefined,
       create: async () => {
         created = true // the other request won the race
         throw new ConflictException('A customer with this e-mail exists')
@@ -124,6 +126,7 @@ describe('linkCustomer: two first sign-ins of the same identity at once', () => 
       findByExternalId: async () => undefined,
       findByEmail: async () => undefined,
       setExternalId: async () => undefined,
+      setEmail: async () => undefined,
       create: async () => {
         throw new ConflictException('A customer with this e-mail exists')
       },

@@ -244,5 +244,68 @@ describe("S3 over mock commerce: another identity provider, no commerce code cha
     expect((await b.signIn("carol@example.com", "new-secret-1")).status).toBe(
       200,
     );
+    await b.send("POST", "/bff/auth/logout");
+    await b.csrf();
+
+    // My Data (criterion 19, DQ-R23/R24): salutation and date of birth are set here and kept
+    expect((await b.signIn("dana@example.com", "secret-123")).status).toBe(200);
+    const profile = await b.send("PUT", "/bff/customer/me", {
+      firstName: "Dana",
+      lastName: "New",
+      salutation: "Ms",
+      dateOfBirth: "1990-05-04",
+    });
+    expect(profile.status).toBe(200);
+    expect((await b.send("GET", "/bff/customer/me")).body).toMatchObject({
+      salutation: "Ms",
+      dateOfBirth: "1990-05-04",
+    });
+
+    // password change goes to the identity provider (an outside sign-in owns passwords), not 501
+    const wrongPassword = await b.send("PUT", "/bff/customer/me/password", {
+      currentPassword: "wrong",
+      newPassword: "secret-456",
+    });
+    expect(wrongPassword.status).toBe(400);
+    expect(wrongPassword.body.code).toBe("INVALID_CURRENT_PASSWORD");
+    const changed = await b.send("PUT", "/bff/customer/me/password", {
+      currentPassword: "secret-123",
+      newPassword: "secret-456",
+    });
+    expect(changed.status).toBe(200);
+
+    // e-mail change: the identity moves (unverified), the customer follows, the e-mail token comes back
+    const taken = await b.send("PUT", "/bff/customer/me/email", {
+      email: "carol@example.com",
+      currentPassword: "secret-456",
+    });
+    expect(taken.status).toBe(409);
+    expect(taken.body.code).toBe("EMAIL_IN_USE");
+    const moved = await b.send("PUT", "/bff/customer/me/email", {
+      email: "dana.new@example.com",
+      currentPassword: "secret-456",
+    });
+    expect(moved.status).toBe(200);
+    expect(moved.body).toMatchObject({
+      customer: { email: "dana.new@example.com", isEmailVerified: false },
+      emailToken: expect.any(String),
+    });
+    await b.send("POST", "/bff/auth/logout");
+    await b.csrf();
+    expect((await b.signIn("dana@example.com", "secret-456")).status).toBe(401);
+    expect((await b.signIn("dana.new@example.com", "secret-456")).status).toBe(
+      403,
+    );
+    await b.send("POST", "/bff/auth/confirm-email", {
+      tokenValue: moved.body.emailToken,
+    });
+    expect((await b.signIn("dana.new@example.com", "secret-456")).status).toBe(
+      200,
+    );
+    // the same customer: the link is by subject, which the e-mail change kept
+    expect((await b.send("GET", "/bff/customer/me")).body).toMatchObject({
+      email: "dana.new@example.com",
+      salutation: "Ms",
+    });
   });
 });

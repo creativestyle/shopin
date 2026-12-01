@@ -341,6 +341,28 @@ export interface ResetPasswordService {
   ): Promise<ResetPasswordResponse & { subject?: string }>
 }
 
+/**
+ * My Data's password change at an identity provider that owns passwords (an outside sign-in). `subject` names
+ * the signed-in identity; a wrong current password is refused (400), never changed.
+ */
+export interface ChangePasswordService {
+  changePassword(
+    subject: string,
+    changePasswordRequest: ChangeCustomerPasswordRequest
+  ): Promise<void>
+}
+
+/**
+ * My Data's sign-in e-mail change at an identity provider that owns it: checks the current password, moves the
+ * identity to the new e-mail, unverified until confirmed (409 when the e-mail is taken).
+ */
+export interface ChangeEmailService {
+  changeEmail(
+    subject: string,
+    changeEmailRequest: ChangeCustomerEmailRequest
+  ): Promise<void>
+}
+
 // All main services record - add new services here and they'll be available to all providers
 export interface AllServices {
   productService: ProductService

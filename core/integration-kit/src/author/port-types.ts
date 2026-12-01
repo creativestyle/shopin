@@ -1,6 +1,8 @@
 import type {
   AllAuthServices,
   AllServices,
+  ChangeEmailService,
+  ChangePasswordService,
 } from '@core/contracts/core/data-source-interfaces'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { Category, ShopinCategory } from './categories'
@@ -87,6 +89,8 @@ export interface PortTypes {
       findByExternalId(externalId: string): Promise<CustomerRecord | undefined>
       findByEmail(email: string): Promise<CustomerRecord | undefined>
       setExternalId(customerId: string, externalId: string): Promise<void>
+      /** After the identity provider changed the sign-in e-mail (My Data): the customer's copy follows it. */
+      setEmail(customerId: string, email: string): Promise<void>
       create(identity: SignedIn, externalId: string): Promise<string>
     }
     guestSession?: {
@@ -132,8 +136,14 @@ export interface PortTypes {
      * up to an hour since the last confirmation, and the next request tries again.
      */
     refresh(identity: SignedIn): Promise<SignedIn>
-    /** Password reset, e-mail verification, password change: only a platform that runs them itself. */
-    accountFlows?: Partial<AllAuthServices>
+    /**
+     * Password reset, e-mail verification: only a platform that runs them itself. Password and e-mail change
+     * (My Data): an outside sign-in that owns them; the commerce platform's own sign-in keeps its customer API.
+     */
+    accountFlows?: Partial<AllAuthServices> & {
+      changePasswordService?: ChangePasswordService
+      changeEmailService?: ChangeEmailService
+    }
   }
 }
 

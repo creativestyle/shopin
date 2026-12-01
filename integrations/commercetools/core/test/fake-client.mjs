@@ -178,10 +178,13 @@ export class FakeProjectClient {
             const c = this.customers_.find((x) => x.id === ID)
             for (const a of body.actions) {
               this.calls.push(
-                `POST customers/${ID} v${body.version} ${a.action} ${a.externalId}`
+                `POST customers/${ID} v${body.version} ${a.action} ${a.externalId ?? a.email}`
               )
               if (a.action === 'setExternalId') {
                 c.externalId = a.externalId
+              }
+              if (a.action === 'changeEmail') {
+                c.email = a.email
               }
             }
             c.version++

@@ -4,7 +4,10 @@ import {
   Injectable,
   NotImplementedException,
 } from '@nestjs/common'
-import type { Customer } from '@commercetools/platform-sdk'
+import type {
+  Customer,
+  CustomerUpdateAction,
+} from '@commercetools/platform-sdk'
 import {
   PortOptions,
   type CustomerRecord,
@@ -72,7 +75,18 @@ export class CommercetoolsCustomerStore implements NonNullable<
     }
   }
 
-  async setExternalId(customerId: string, externalId: string): Promise<void> {
+  setExternalId(customerId: string, externalId: string): Promise<void> {
+    return this.update(customerId, { action: 'setExternalId', externalId })
+  }
+
+  setEmail(customerId: string, email: string): Promise<void> {
+    return this.update(customerId, { action: 'changeEmail', email })
+  }
+
+  private async update(
+    customerId: string,
+    action: CustomerUpdateAction
+  ): Promise<void> {
     this.guardWrites()
     const { body } = await this.client
       .customers()
@@ -82,12 +96,7 @@ export class CommercetoolsCustomerStore implements NonNullable<
     await this.client
       .customers()
       .withId({ ID: customerId })
-      .post({
-        body: {
-          version: body.version,
-          actions: [{ action: 'setExternalId', externalId }],
-        },
-      })
+      .post({ body: { version: body.version, actions: [action] } })
       .execute()
   }
 

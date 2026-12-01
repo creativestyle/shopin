@@ -1,8 +1,15 @@
 import {
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common'
+import {
+  EMAIL_IN_USE_CODE,
+  EMAIL_UNCHANGED_CODE,
+  INVALID_CURRENT_PASSWORD_CODE,
+} from '@core/contracts/customer/customer'
 import {
   port,
   type Credentials,
@@ -28,6 +35,8 @@ type AccountFlows = Pick<
   | 'confirmEmailService'
   | 'forgotPasswordService'
   | 'resetPasswordService'
+  | 'changePasswordService'
+  | 'changeEmailService'
 >
 
 const ONE_TIME_TOKEN_TTL_MS = 60 * 60 * 1000
@@ -89,6 +98,31 @@ function createIdentity(
   return identity
 }
 
+/** The identity with this subject: an e-mail change moves the identity, its subject stays. */
+function bySubject(subject: string): SignedIn | undefined {
+  return [...users.values()].find((u) => u.subject === subject)
+}
+
+/** My Data's errors, with the codes the storefront shows (as main's mock answered them). */
+const accountError = (status: HttpStatus, message: string, code: string) =>
+  new HttpException({ statusCode: status, message, code }, status)
+
+/** The signed-in identity, when the current password is right (My Data asks for it before a change). */
+function withCurrentPassword(subject: string, password: string): SignedIn {
+  const identity = bySubject(subject)
+  if (!identity) {
+    throw new UnauthorizedException('Identity no longer exists')
+  }
+  if (passwords.get(identity.email) !== password) {
+    throw accountError(
+      HttpStatus.BAD_REQUEST,
+      'Invalid current password',
+      INVALID_CURRENT_PASSWORD_CODE
+    )
+  }
+  return identity
+}
+
 /**
  * Account flows as the mock commerce ran them before the identity split: sign-up leaves the e-mail unverified (the
  * BFF then asks for the e-mail token the storefront shows); tokens are returned to the caller instead of mailed,
@@ -142,12 +176,46 @@ const accountFlows: AccountFlows = {
       return { success: true, subject: identity.subject }
     },
   },
+  changePasswordService: {
+    async changePassword(subject, { currentPassword, newPassword }) {
+      const identity = withCurrentPassword(subject, currentPassword)
+      passwords.set(identity.email, newPassword)
+    },
+  },
+  changeEmailService: {
+    async changeEmail(subject, { email, currentPassword }) {
+      const identity = withCurrentPassword(subject, currentPassword)
+      const key = email.trim().toLowerCase()
+      if (key === identity.email) {
+        throw accountError(
+          HttpStatus.BAD_REQUEST,
+          'Email is unchanged',
+          EMAIL_UNCHANGED_CODE
+        )
+      }
+      if (users.has(key)) {
+        throw accountError(
+          HttpStatus.CONFLICT,
+          'Email is already in use',
+          EMAIL_IN_USE_CODE
+        )
+      }
+      // the same entry moves to the new key: unverified until confirmed, its password and subject kept
+      const password = passwords.get(identity.email)!
+      users.delete(identity.email)
+      passwords.delete(identity.email)
+      identity.email = key
+      identity.emailVerified = false
+      users.set(key, identity)
+      passwords.set(key, password)
+    },
+  },
 }
 
 /** Identity only: returns who signed in, knows nothing about customers, carts or orders. */
 @Injectable()
 export class MockIdentityProvider implements Port<'auth'> {
-  /** Sign-up with e-mail confirmation, forgot and reset password, as main's mock ran them. */
+  /** Sign-up with e-mail confirmation, forgot, reset and change password, e-mail change, as main's mock ran them. */
   readonly accountFlows = accountFlows
 
   async signIn({ email, password }: Credentials) {
@@ -168,9 +236,10 @@ export class MockIdentityProvider implements Port<'auth'> {
 
   async signOut(): Promise<void> {}
 
+  /** By subject: after an e-mail change the session gets the new address (unverified until confirmed). */
   async refresh(identity: SignedIn): Promise<SignedIn> {
-    const user = users.get(identity.email.toLowerCase())
-    if (!user || user.subject !== identity.subject) {
+    const user = bySubject(identity.subject)
+    if (!user) {
       throw new UnauthorizedException('Identity no longer exists')
     }
     return { ...user }

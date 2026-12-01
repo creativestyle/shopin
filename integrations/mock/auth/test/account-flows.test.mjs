@@ -146,3 +146,73 @@ test('register creates an unverified identity; its e-mail token confirms it; a d
     ConflictException
   )
 })
+
+test('change password (My Data): the current password is checked; the new one signs in, the old one no longer', async () => {
+  const provider = new MockIdentityProvider()
+  await flows.registerService.register({
+    email: 'gil@example.com',
+    password: 'first-pass-1',
+  })
+  const subject = 'mock-idp|gil@example.com'
+  await assert.rejects(
+    flows.changePasswordService.changePassword(subject, {
+      currentPassword: 'wrong',
+      newPassword: 'second-pass-2',
+    }),
+    (e) =>
+      e.getStatus() === 400 &&
+      e.getResponse().code === 'INVALID_CURRENT_PASSWORD'
+  )
+  await flows.changePasswordService.changePassword(subject, {
+    currentPassword: 'first-pass-1',
+    newPassword: 'second-pass-2',
+  })
+  await assert.rejects(
+    provider.signIn({ email: 'gil@example.com', password: 'first-pass-1' })
+  )
+  const { identity: signedIn } = await provider.signIn({
+    email: 'gil@example.com',
+    password: 'second-pass-2',
+  })
+  assert.equal(signedIn.subject, subject)
+})
+
+test('change e-mail (My Data): moves the identity, unverified, password and subject kept; unchanged or taken e-mails refused', async () => {
+  const provider = new MockIdentityProvider()
+  await flows.registerService.register({
+    email: 'hal@example.com',
+    password: 'hal-pass-1',
+  })
+  const subject = 'mock-idp|hal@example.com'
+  const change = (email, currentPassword = 'hal-pass-1') =>
+    flows.changeEmailService.changeEmail(subject, { email, currentPassword })
+  const code = (c, status) => (e) =>
+    e.getStatus() === status && e.getResponse().code === c
+  await assert.rejects(change('Hal@Example.com'), code('EMAIL_UNCHANGED', 400))
+  await assert.rejects(change('bob@example.com'), code('EMAIL_IN_USE', 409))
+  await assert.rejects(
+    change('hal.new@example.com', 'wrong'),
+    code('INVALID_CURRENT_PASSWORD', 400)
+  )
+  await change('Hal.New@example.com')
+  await assert.rejects(
+    provider.signIn({ email: 'hal@example.com', password: 'hal-pass-1' })
+  )
+  const { identity: moved } = await provider.signIn({
+    email: 'hal.new@example.com',
+    password: 'hal-pass-1',
+  })
+  assert.deepEqual(
+    {
+      subject: moved.subject,
+      email: moved.email,
+      verified: moved.emailVerified,
+    },
+    { subject, email: 'hal.new@example.com', verified: false }
+  )
+  // the session's re-check finds the identity by subject and gets the new address
+  assert.equal(
+    (await provider.refresh({ ...moved, email: 'hal@example.com' })).email,
+    'hal.new@example.com'
+  )
+})

@@ -41,6 +41,9 @@ interface MockCustomer {
   email: string
   firstName?: string
   lastName?: string
+  /** Set in My Data; the identity provider never sends them (it knows only name and e-mail). */
+  salutation?: CustomerResponse['salutation']
+  dateOfBirth?: string
   /** `<identity provider>:<subject>` of every identity linked to this customer. */
   externalIds: string[]
   version: number
@@ -92,6 +95,15 @@ export class MockCustomerStore implements NonNullable<
       throw new NotFoundException('Customer not found')
     }
     c.externalIds.push(externalId)
+    c.version++
+  }
+
+  async setEmail(customerId: string, email: string): Promise<void> {
+    const c = customerStore.get(customerId)
+    if (!c) {
+      throw new NotFoundException('Customer not found')
+    }
+    c.email = email
     c.version++
   }
 
@@ -150,6 +162,8 @@ export class MockCustomerService extends ForCustomer {
       isEmailVerified: true,
       ...(c.firstName ? { firstName: c.firstName } : {}),
       ...(c.lastName ? { lastName: c.lastName } : {}),
+      ...(c.salutation ? { salutation: c.salutation } : {}),
+      ...(c.dateOfBirth ? { dateOfBirth: c.dateOfBirth } : {}),
     }
   }
 
@@ -159,6 +173,8 @@ export class MockCustomerService extends ForCustomer {
     const c = await this.customer()
     c.firstName = request.firstName
     c.lastName = request.lastName
+    c.salutation = request.salutation || undefined
+    c.dateOfBirth = request.dateOfBirth || undefined
     c.version++
     return this.getCurrentCustomer()
   }

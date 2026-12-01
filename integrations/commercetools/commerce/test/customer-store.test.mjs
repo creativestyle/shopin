@@ -183,6 +183,21 @@ describe('commercetools customer store (linking)', () => {
     ])
     assert.equal(ct.customers_[0].externalId, 'auth0:idp|erin')
   })
+
+  it('follows a sign-in e-mail change on the current version of the customer', async () => {
+    ct.customers_.push({
+      id: 'ct-fay',
+      version: 2,
+      email: 'fay@example.com',
+      authenticationMode: 'ExternalAuth',
+    })
+    await store.setEmail('ct-fay', 'fay.new@example.com')
+    assert.deepEqual(ct.calls, [
+      'GET customers/ct-fay',
+      'POST customers/ct-fay v2 changeEmail fay.new@example.com',
+    ])
+    assert.equal(ct.customers_[0].email, 'fay.new@example.com')
+  })
 })
 
 describe('commercetools customer store without COMMERCETOOLS_LINK_CUSTOMERS=1', () => {
