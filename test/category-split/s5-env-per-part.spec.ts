@@ -1,7 +1,7 @@
 /**
  * S5 env per port: each integration declares its variables per category; the BFF reads only the serving
  * ports' variables and hands them over as PortOptions; a missing one fails boot naming integration,
- * category and variable; no port variable stays a global.
+ * category and variable. That a port reads no variable itself is the boundary lint's (shopin/integration-env).
  */
 import { CORE_ENV, exactEnv, boot, bff, loaded, useConfig } from "./harness";
 
@@ -30,8 +30,6 @@ function fixtures(fx: Fixtures) {
       },
       search: { searchKey: { env: "REMOTE_SEARCH_KEY" } },
     },
-    // a port (or its SDK) reading a variable from process.env itself finds nothing
-    snoop: ["REMOTE_CLIENT_SECRET", "FINDER_API_KEY", "JWT_SIGNING_KEY"],
     requires: {
       search: {
         needs: { commerce: "remote" },
@@ -141,12 +139,6 @@ describe("S5: env per port", () => {
         loadedPorts().map((p: { options: unknown }) => p.options),
       );
       expect(handed).not.toMatch(/"x"/);
-      // a port reading process.env itself finds neither its own, another port's, nor a core secret
-      expect(remote.state.snooped).toEqual({
-        REMOTE_CLIENT_SECRET: undefined,
-        FINDER_API_KEY: undefined,
-        JWT_SIGNING_KEY: undefined,
-      });
       await app.close();
     });
   });

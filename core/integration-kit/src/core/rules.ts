@@ -18,13 +18,9 @@ const FILLED_BY: Record<keyof ContractExtensions, readonly Category[]> = {
 export const CORE_ENV =
   /^(NODE_ENV|PORT|HOST|TZ|FRONTEND_URL|NEXT_DRAFT_MODE_SECRET|BFF_[A-Z0-9_]+|JWT_[A-Z0-9_]+|CSRF_[A-Z0-9_]+|SESSION_[A-Z0-9_]+|SHOPIN_[A-Z0-9_]+|LOG_[A-Z0-9_]+|CORS_[A-Z0-9_]+)$/
 
-/** Process and tool variables: no port may declare (and so remove) them. */
+/** Process and tool variables: no port may declare them. */
 export const SYSTEM_ENV =
   /^(PATH|HOME|USER|SHELL|PWD|TMPDIR|TMP|TEMP|LANG|LC_[A-Z_]+|TERM|CI|NODE_[A-Z0-9_]+|NPM_[A-Z0-9_]+|npm_[a-z0-9_]+|TURBO_[A-Z0-9_]+|NEXT_[A-Z0-9_]+|NO_COLOR|FORCE_COLOR)$/
-
-/** Core secrets: read once into the core-only config, then removed from `process.env`. */
-export const CORE_SECRETS =
-  /^(JWT_|CSRF_|SESSION_)[A-Z0-9_]+$|^NEXT_DRAFT_MODE_SECRET$|^BFF_INTERNAL_SECRET$/
 
 export function configErrors(config: ShopinConfig): string[] {
   const errors: string[] = []

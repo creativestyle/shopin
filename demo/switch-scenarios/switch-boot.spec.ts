@@ -57,8 +57,6 @@ function fixtures(fx: Fixtures) {
       },
       search: { searchKey: { env: 'REMOTE_SEARCH_KEY' } },
     },
-    // a port (or its SDK) reading a variable from process.env itself finds nothing
-    snoop: ['REMOTE_CLIENT_SECRET', 'FINDER_API_KEY', 'JWT_SIGNING_KEY'],
     requires: {
       search: {
         needs: { commerce: 'remote' },

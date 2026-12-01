@@ -8,9 +8,9 @@
  *
  * The BFF serves what the shop config names (config/shop); with the demo's
  * provider switch on, a run's choices (stack/integration-choice.ts) pick a
- * provider per category through the switch's cookie and header. The BFF reads
- * the root .env itself; only the core secrets get random values where it has
- * none. An integration the shop config names without its variables stops the
+ * provider per category through the switch's cookie and header. Node loads
+ * the root .env into the BFF (--env-file-if-exists; the variables set here
+ * win); only the core secrets get random values where it has none. An integration the shop config names without its variables stops the
  * BFF at start, naming them; the mock integrations need none.
  */
 
@@ -131,7 +131,13 @@ async function main() {
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
     ...bffFallbackEnv(readRootEnv()),
   }
-  const startBff = () => start('BFF', process.execPath, [bffEntry], bffEnv)
+  const startBff = () =>
+    start(
+      'BFF',
+      process.execPath,
+      [`--env-file-if-exists=${path.join(rootDir, '.env')}`, bffEntry],
+      bffEnv
+    )
   let bff = startBff()
 
   // The mock keeps its stores in BFF memory: a new BFF process starts it empty

@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto'
-import { loadEnvFile } from '../env/env-file'
 import { TokenEncryptionService } from '../token-management/token-encryption.service'
 import { VaultService } from './vault.service'
 import { TokenStorageService } from '../token-management/token-storage.service'
@@ -11,11 +10,9 @@ jest.mock('../../data-source/providers', () => ({
 
 const key = () => randomBytes(32).toString('base64')
 Object.assign(process.env, {
-  SHOPIN_IGNORE_ENV_FILE: '1',
   JWT_ENCRYPTION_KEY: key(),
   JWT_SIGNING_KEY: key(),
 })
-loadEnvFile()
 const encryption = new TokenEncryptionService({
   setContext() {},
   error() {},

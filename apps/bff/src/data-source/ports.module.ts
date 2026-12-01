@@ -22,7 +22,7 @@ import { linkedCustomerOf } from '../common/session/session.service'
 import { VaultService } from '../common/vault/vault.service'
 import { TokenEncryptionService } from '../common/token-management/token-encryption.service'
 import { currentRequest } from '../common/request-store/request-store'
-import { frontendUrl, partEnv } from '../common/env/env-file'
+import { frontendUrl } from '../common/frontend-url'
 import {
   currentProviders,
   isOwnSignIn,
@@ -325,7 +325,7 @@ function assertLinkable(ports: ServingPorts): void {
 export class PortsModule {
   static forRoot(): DynamicModule {
     const found = loadPorts(project, {
-      get: partEnv,
+      get: (name) => process.env[name],
       locales: I18N_CONFIG.supportedLocales,
     })
     loaded = found.ports

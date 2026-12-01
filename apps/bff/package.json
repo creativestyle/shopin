@@ -6,7 +6,7 @@
   "scripts": {
     "build": "nest build",
     "dev": "nodemon --config nodemon.config.json",
-    "start:local": "npm run build && node dist/main.js",
+    "start:local": "npm run build && node --env-file-if-exists=../../.env dist/main.js",
     "format": "prettier --write --ignore-unknown .",
     "format:check": "prettier --check --ignore-unknown .",
     "lint": "eslint --fix . --max-warnings=0",

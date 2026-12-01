@@ -40,13 +40,11 @@ function service<T extends object>(owner: string, name: string, impl: T): T {
 export interface FixtureState {
   /** The options each port of this integration was handed, per category. */
   options: Partial<Record<Category, Record<string, string | undefined>>>;
-  /** `process.env[name]` as each port factory saw it (names from `snoop`). */
-  snooped: Record<string, string | undefined>;
   /** Every call the ports served, in order. */
   calls: string[];
 }
 
-const newState = (): FixtureState => ({ options: {}, snooped: {}, calls: [] });
+const newState = (): FixtureState => ({ options: {}, calls: [] });
 
 /** The descriptor, declared with the kit like a real integration's `shopin.ts`. */
 function descriptor<P extends Category>(
@@ -73,18 +71,10 @@ interface Common {
   id: string;
   env?: Partial<Record<Category, EnvSchema>>;
   requires?: Partial<Record<Category, Requirement>>;
-  /** Variables each port factory tries to read from `process.env` (it must find none of a port's). */
-  snoop?: string[];
 }
 
-function record(
-  state: FixtureState,
-  category: Category,
-  options: object,
-  snoop: string[] = [],
-) {
+function record(state: FixtureState, category: Category, options: object) {
   state.options[category] = { ...(options as Record<string, string>) };
-  for (const name of snoop) state.snooped[name] = process.env[name];
 }
 
 // ─── Commerce ────────────────────────────────────────────────────────────────────────────────
@@ -156,7 +146,7 @@ export function inMemoryCommerce(
       vault: TokenVault,
       who: CustomerContext,
     ) => {
-      record(state, "commerce", options, o.snoop);
+      record(state, "commerce", options);
       const svc = <T extends object>(name: string, impl: T) =>
         service(o.id, name, impl);
       const total = (c: FixtureCart) => ({
@@ -344,7 +334,7 @@ function portsOf(o: Common, state: FixtureState) {
     port(category, {
       inject: [PortOptions],
       useFactory: (options: PortOptions) => {
-        record(state, category, options, o.snoop);
+        record(state, category, options);
         // only the members the scenarios call; any other fails loudly (see `service`)
         return build(options) as Port<C>;
       },
@@ -440,7 +430,7 @@ export function fakeIdp(
   const auth = port("auth", {
     inject: [PortOptions],
     useFactory: (options: PortOptions): Port<"auth"> => {
-      record(state, "auth", options, o.snoop);
+      record(state, "auth", options);
       return {
         signIn: async ({ email, password }, guest) => {
           state.calls.push(`signIn ${email}`);

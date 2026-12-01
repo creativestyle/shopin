@@ -58,12 +58,11 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling
 - **`NEXT_DRAFT_MODE_SECRET`** – signs preview (draft mode) tokens, shared with the storefront
 
-Unlike the usual NestJS setup, Nest does not load `.env` (`ignoreEnvFile`); `src/common/env/env-file.ts` does. The
-secrets (`JWT_*`, `CSRF_*`, `SESSION_*`, `NEXT_DRAFT_MODE_SECRET`) go to a core-only map that core code imports
-(never through dependency injection); integration variables (`COMMERCETOOLS_*`, `CONTENTFUL_*`, `ALGOLIA_*`, …)
-reach only the port that declares them, as its options. Neither stays in `process.env` or `ConfigService`, which
-keeps them out of logs, child processes and accidental reads; it is not isolation from code in the same process (a
-compromised dependency can still read `.env`). Prefer your platform's secret store where it offers one
+Node loads the root `.env` into `process.env` (`--env-file-if-exists` in `npm run dev` and `start:local`; a
+variable already set in the environment wins), so Nest's `ConfigService` does not load it again (`ignoreEnvFile`).
+An integration's variables (`COMMERCETOOLS_*`, `CONTENTFUL_*`, `ALGOLIA_*`, …) are declared in its descriptor and
+reach its port as options: the BFF reads them, the integration never reads `process.env` (the boundary lint's
+`shopin/integration-env` rule fails the build otherwise). Prefer your platform's secret store where it offers one
 ([OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)). Full list:
 [root `.env.example`](../../.env.example).
 

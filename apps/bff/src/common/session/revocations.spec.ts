@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { RevocationList, revocationFile } from './revocations'
-import { coreEnvProblems, loadEnvFile } from '../env/env-file'
+import { coreEnvProblems } from '../boot/boot'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -60,8 +60,6 @@ describe('session revocations survive a restart', () => {
   })
 
   it("the boot stops when the revocation file's folder is not writable", () => {
-    process.env.SHOPIN_IGNORE_ENV_FILE = '1'
-    loadEnvFile()
     const readOnly = join(dir, 'read-only')
     mkdirSync(readOnly)
     chmodSync(readOnly, 0o500)

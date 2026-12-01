@@ -8,7 +8,7 @@ import {
   DEFAULT_CORS_HEADERS,
 } from '@config/constants'
 import cookieParser from 'cookie-parser'
-import { plainBootError } from './common/env/env-file'
+import { plainBootError } from './common/boot/boot'
 
 /** True until Nest has built every module and port: an error then is a boot problem (main's catch). */
 let building = true

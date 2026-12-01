@@ -15,7 +15,6 @@ it('a configuration problem stops the boot with a plain message, not a stack', (
       timeout: 60_000,
       env: {
         PATH: process.env.PATH,
-        SHOPIN_IGNORE_ENV_FILE: '1',
         NODE_ENV: 'production',
         TS_NODE_TRANSPILE_ONLY: '1',
       },
@@ -45,7 +44,6 @@ it('a port that throws while the BFF builds it stops the boot with the same plai
       timeout: 60_000,
       env: {
         PATH: process.env.PATH,
-        SHOPIN_IGNORE_ENV_FILE: '1',
         TS_NODE_TRANSPILE_ONLY: '1',
         PORT: '0',
         ...Object.fromEntries(

@@ -25,7 +25,6 @@ jest.mock('../../data-source/providers', () => ({
 jest.mock('../../data-source/ports.module', () => ({ Ports: class {} }))
 
 import { SESSION_COOKIE_NAME } from '@config/constants'
-import { loadEnvFile } from '../env/env-file'
 import { TokenEncryptionService } from '../token-management/token-encryption.service'
 import {
   readSession,
@@ -41,11 +40,9 @@ import { VaultService } from '../vault/vault.service'
 
 const key = () => randomBytes(32).toString('base64')
 Object.assign(process.env, {
-  SHOPIN_IGNORE_ENV_FILE: '1',
   JWT_ENCRYPTION_KEY: key(),
   JWT_SIGNING_KEY: key(),
 })
-loadEnvFile()
 const logger = { setContext() {}, error() {}, warn() {}, debug() {} }
 const encryption = new TokenEncryptionService(logger as never)
 

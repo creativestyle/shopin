@@ -42,12 +42,8 @@ import { createLoggerConfig } from './common'
 import { AuthLoggingModule } from './common/auth-logging'
 import { ContentModule } from './features/content/content.module'
 import { CapabilitiesModule } from './features/capabilities/capabilities.module'
-import { bootable, loadEnvFile } from './common/env/env-file'
-import { configModule } from './common/env/config-module'
+import { bootable } from './common/boot/boot'
 
-// before any port module is required: core secrets into a core-only map, every port variable out of
-// process.env (handed to its port as PortOptions)
-loadEnvFile()
 // the ports read their variables; every problem of the core's and the integrations' variables stops the boot at once
 const ports = bootable(() => PortsModule.forRoot())
 revocations.load()
@@ -73,7 +69,8 @@ const FEATURES: Type[] = [
 
 @Module({
   imports: [
-    configModule(),
+    // .env is loaded by Node (--env-file-if-exists in the start scripts), before the ports read their variables
+    ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
     // the chosen ports of the configured integrations; the BFF never names one
     ports,
     LoggerModule.forRoot(createLoggerConfig()),

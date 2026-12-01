@@ -1,7 +1,8 @@
 /**
  * Boots the real BFF AppModule (no listen()) against the shop config a spec mocks (`@shopin/config`, built
  * from the fixture integrations in ./fixtures), with an explicit environment: the BFF core's own variables
- * plus whatever the test passes. The .env file is ignored. Nothing here names an integration package.
+ * plus whatever the test passes. No .env file is read (Node loads it only in the start scripts). Nothing here
+ * names an integration package.
  */
 import { randomBytes } from "crypto";
 import type { TestingModule } from "@nestjs/testing";
@@ -12,7 +13,6 @@ export const key = () => randomBytes(32).toString("base64");
 
 /** The BFF core's own env (no port variable). */
 export const CORE_ENV: Record<string, string> = {
-  SHOPIN_IGNORE_ENV_FILE: "1",
   JWT_ENCRYPTION_KEY: key(),
   JWT_SIGNING_KEY: key(),
   CSRF_TOKEN_ENCRYPTION_KEY: key(),
@@ -21,23 +21,9 @@ export const CORE_ENV: Record<string, string> = {
   LOG_LEVEL: "silent",
 };
 
-let reads: Set<string> | undefined;
-
-/**
- * Replaces process.env with exactly these variables. `read` collects every name read from process.env
- * after the BFF has moved the port variables out of it (boot clears it then), i.e. what the core, the
- * ports and their libraries read while booting and serving.
- */
-export function exactEnv(vars: Record<string, string>): { read: Set<string> } {
-  const read = (reads = new Set<string>());
-  const store = { ...vars };
-  process.env = new Proxy(store, {
-    get: (t, p) => {
-      if (typeof p === "string") read.add(p);
-      return (t as Record<string, string>)[p as string];
-    },
-  }) as NodeJS.ProcessEnv;
-  return { read };
+/** Replaces process.env with exactly these variables. */
+export function exactEnv(vars: Record<string, string>): void {
+  process.env = { ...vars };
 }
 
 /** Mocks `@shopin/config` with this config for the next boot (call before `boot`, in the same registry). */
@@ -90,9 +76,6 @@ export async function idIn(
 }
 
 export async function boot(): Promise<TestingModule> {
-  // the env split runs first (app.module also calls it at import; it runs once)
-  bff("common/env/env-file").loadEnvFile();
-  reads?.clear();
   const { Test } = require("@nestjs/testing");
   const { AppModule } = bff("app.module");
   // AppModule's PortsModule.forRoot() reads the port env and loads the ports while the module compiles

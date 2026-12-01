@@ -1,51 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { parseEnv } from 'node:util'
-import { CORE_ENV, CORE_SECRETS, SYSTEM_ENV } from '@core/integration-kit/core'
 import { revocationFile, revocationFileProblem } from '../session/revocations'
-
-const ENV_FILE = join(__dirname, '../../../../../.env')
-
-let held: Record<string, string> | undefined
-let secrets: Readonly<Record<string, string>> | undefined
-
-/**
- * Runs once, before any port module is required (app.module.ts calls it at import):
- * - reads the repository `.env` without loading it into `process.env` (SHOPIN_IGNORE_ENV_FILE=1 skips it);
- * - moves the core secrets (JWT, CSRF, session keys, draft secret) into a frozen core-only map;
- * - leaves in `process.env` only the core's non-secret variables and process/tool variables. Every other
- *   variable (each integration's, and any stray one) moves into a private map that only `partEnv` reads,
- *   so a port, an SDK or a module-level `process.env` read finds nothing it was not handed as options.
- */
-export function loadEnvFile(): void {
-  if (secrets) {
-    return
-  }
-  const file =
-    process.env.SHOPIN_IGNORE_ENV_FILE === '1' || !existsSync(ENV_FILE)
-      ? {}
-      : (parseEnv(readFileSync(ENV_FILE, 'utf8')) as Record<string, string>)
-  const core: Record<string, string> = {}
-  held = {}
-  // the real environment wins over the file
-  for (const [name, value] of Object.entries({ ...file, ...process.env })) {
-    if (value === undefined) {
-      continue
-    }
-    if (CORE_SECRETS.test(name)) {
-      core[name] = value
-    } else if (CORE_ENV.test(name) || SYSTEM_ENV.test(name)) {
-      if (process.env[name] === undefined) {
-        process.env[name] = value
-      }
-      continue
-    } else {
-      held[name] = value
-    }
-    delete process.env[name]
-  }
-  secrets = Object.freeze(core)
-}
 
 const REQUIRED_SECRETS = [
   'JWT_ENCRYPTION_KEY',
@@ -61,11 +14,8 @@ const REQUIRED_SECRETS = [
 export function coreEnvProblems(
   env: Record<string, string | undefined> = process.env
 ): string[] {
-  if (!secrets) {
-    throw new Error('loadEnvFile() has not run')
-  }
   const problems: string[] = []
-  const missing = REQUIRED_SECRETS.filter((name) => !secrets![name]?.trim())
+  const missing = REQUIRED_SECRETS.filter((name) => !env[name]?.trim())
   if (missing.length) {
     problems.push(
       `missing core secrets: ${missing.join(', ')} (each a base64 32-byte key: openssl rand -base64 32; npm run setup creates local ones in a new .env)`
@@ -133,35 +83,4 @@ export function plainBootError(
     error instanceof Error &&
     Object.getPrototypeOf(error) === Error.prototype
   return integrationProblem ? cannotStart([error.message]) : undefined
-}
-
-/**
- * The storefront's origin (`FRONTEND_URL`). Outside production it defaults to the local storefront; in production a
- * request that needs it (a link back to the storefront) fails while it is unset.
- */
-export function frontendUrl(
-  env: Record<string, string | undefined> = process.env
-): string {
-  const url = env.FRONTEND_URL?.trim()
-  if (url) {
-    return url
-  }
-  if (env.NODE_ENV === 'production') {
-    throw new Error('BFF: FRONTEND_URL is not set')
-  }
-  return 'http://localhost:3000'
-}
-
-/** A core secret (core code only: imported, never injected, so no module can resolve it through DI). */
-export function coreSecret(name: string): string | undefined {
-  if (!secrets) {
-    throw new Error('loadEnvFile() has not run')
-  }
-  return secrets[name]
-}
-
-/** A port variable, read once by the BFF to build that port's options. Never a core variable. */
-export function partEnv(name: string): string | undefined {
-  // core and process variables never enter `held` (loadEnvFile)
-  return held?.[name]
 }

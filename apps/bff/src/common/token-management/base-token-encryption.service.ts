@@ -1,5 +1,4 @@
 import { UnauthorizedException } from '@nestjs/common'
-import { coreSecret } from '../env/env-file'
 import { PinoLogger } from 'nestjs-pino'
 // This is ESM only package, and we have commonjs
 import type * as Jose from 'jose' with { 'resolution-mode': 'import' }
@@ -38,8 +37,7 @@ export abstract class BaseTokenEncryptionService {
   }
 
   private loadKey(configKey: string, algorithm: string): Uint8Array {
-    // core secrets are imported, never injected: no module can resolve them through DI
-    const keyBase64 = coreSecret(configKey)
+    const keyBase64 = process.env[configKey]
     if (!keyBase64) {
       throw new Error(`${configKey} is not set`)
     }
