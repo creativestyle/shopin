@@ -61,27 +61,10 @@ jobs:
       - name: Test the deployment checks
         run: node --test scripts/checks/*.test.mjs
 
-  integrations:
-    # mock only: on the shop config the vendor SDKs are not installed, so integrations:check checks the mock
-    # integrations and lists the vendors as skipped. The vendor and demo suites run locally (README, "Vendor and demo
-    # tests"): they are not run in CI for now.
-    name: Integrations (mock)
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: "package.json"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint, format check, type-check and test the mock integrations
+      # mock only: on the shop config the vendor SDKs are not installed, so integrations:check checks the mock
+      # integrations and lists the vendors as skipped. The vendor and demo suites run locally (README, "Vendor and demo
+      # tests"): they are not run in CI for now.
+      - name: Integrations (mock)
         run: npm run integrations:check
 
   e2e:
