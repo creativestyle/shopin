@@ -216,3 +216,25 @@ test('change e-mail (My Data): moves the identity, unverified, password and subj
     'hal.new@example.com'
   )
 })
+
+test('passwords are kept only as salted scrypt hashes (OWASP Password Storage), never as typed', async () => {
+  const { passwords } = identity
+  await flows.registerService.register({
+    email: 'ida@example.com',
+    password: 'ida-pass-1',
+  })
+  await flows.changePasswordService.changePassword('mock-idp|ida@example.com', {
+    currentPassword: 'ida-pass-1',
+    newPassword: 'ida-pass-2',
+  })
+  const typed = [MOCK_IDENTITY_PASSWORD, 'ida-pass-1', 'ida-pass-2']
+  for (const [email, stored] of passwords) {
+    assert.match(stored, /^[0-9a-f]{32}:[0-9a-f]{64}$/, email)
+    assert.ok(!typed.some((p) => stored.includes(p)), email)
+  }
+  // the same password gets a different salt, so equal passwords do not show as equal hashes
+  assert.notEqual(
+    passwords.get('alice@example.com'),
+    passwords.get('bob@example.com')
+  )
+})

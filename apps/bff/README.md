@@ -61,10 +61,13 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling
 - **`NEXT_DRAFT_MODE_SECRET`** – signs preview (draft mode) tokens, shared with the storefront
 
-The secrets (`JWT_*`, `CSRF_*`, `SESSION_*`, `NEXT_DRAFT_MODE_SECRET`) are read once into a core-only map that core
-code imports (never through dependency injection) and deleted from `process.env` before any port loads
-(`src/common/env/env-file.ts`). Every other non-core variable leaves `process.env` too; integration variables
-(`COMMERCETOOLS_*`, `CONTENTFUL_*`, `ALGOLIA_*`, …) reach only the port that declares them. For the full list, see
+Unlike the usual NestJS setup, Nest does not load `.env` (`ignoreEnvFile`); `src/common/env/env-file.ts` does. The
+secrets (`JWT_*`, `CSRF_*`, `SESSION_*`, `NEXT_DRAFT_MODE_SECRET`) go to a core-only map that core code imports
+(never through dependency injection); integration variables (`COMMERCETOOLS_*`, `CONTENTFUL_*`, `ALGOLIA_*`, …)
+reach only the port that declares them, as its options. Neither stays in `process.env` or `ConfigService`, which
+keeps them out of logs, child processes and accidental reads; it is not isolation from code in the same process (a
+compromised dependency can still read `.env`). Prefer your platform's secret store where it offers one
+([OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)). Full list:
 [root `.env.example`](../../.env.example).
 
 ## License

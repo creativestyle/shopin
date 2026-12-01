@@ -16,15 +16,49 @@ import {
   type Port,
   type SignedIn,
 } from '@core/integration-kit'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
 import { MOCK_IDENTITY_PASSWORD, MOCK_IDENTITY_USERS } from './fixtures'
 
-/** Identities and their passwords by e-mail, kept apart so an identity never carries a password. */
+// Salted scrypt hashes stored as `salt:hash` (OWASP Password Storage), never the password itself; async at runtime,
+// because scrypt is slow on purpose and must not block the BFF's event loop
+const scryptAsync = promisify(scrypt) as (
+  password: string,
+  salt: string,
+  keyLength: number
+) => Promise<Buffer>
+const KEY_LENGTH = 32
+
+async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex')
+  return `${salt}:${(await scryptAsync(password, salt, KEY_LENGTH)).toString('hex')}`
+}
+
+/** Compares in constant time; an unknown account is checked against a dummy hash, so it takes as long. */
+async function verifyPassword(
+  stored: string | undefined,
+  password: string
+): Promise<boolean> {
+  const [salt, hash] = (stored ?? DUMMY_HASH).split(':')
+  const expected = Buffer.from(hash!, 'hex')
+  const actual = await scryptAsync(password, salt!, expected.length)
+  return timingSafeEqual(expected, actual) && stored !== undefined
+}
+
+/** The fixture users' hashes, made once at start (three users). */
+function hashSync(password: string): string {
+  const salt = randomBytes(16).toString('hex')
+  return `${salt}:${scryptSync(password, salt, KEY_LENGTH).toString('hex')}`
+}
+const DUMMY_HASH = hashSync(randomBytes(16).toString('hex'))
+
+/** Identities and their password hashes by e-mail, kept apart so an identity never carries a password. */
 const users = new Map<string, SignedIn>(
   MOCK_IDENTITY_USERS.map((u) => [u.email, { ...u }])
 )
-const passwords = new Map<string, string>(
-  MOCK_IDENTITY_USERS.map((u) => [u.email, MOCK_IDENTITY_PASSWORD])
+/** Exported for the package's tests (they check that only hashes are kept). */
+export const passwords = new Map<string, string>(
+  MOCK_IDENTITY_USERS.map((u) => [u.email, hashSync(MOCK_IDENTITY_PASSWORD)])
 )
 
 type Flows = Required<NonNullable<Port<'auth'>['accountFlows']>>
@@ -79,9 +113,9 @@ function redeemToken(
  * A new identity, unverified until its e-mail is confirmed (sign-in links no customer before that). A real IdP
  * would send the verification mail; the mock hands the token to the caller instead.
  */
-function createIdentity(
+async function createIdentity(
   request: Credentials & { firstName?: string; lastName?: string }
-): SignedIn {
+): Promise<SignedIn> {
   const email = request.email.trim().toLowerCase()
   if (users.has(email)) {
     throw new ConflictException('An account with this e-mail exists')
@@ -93,8 +127,13 @@ function createIdentity(
     name:
       [request.firstName, request.lastName].filter(Boolean).join(' ') || email,
   }
+  const hash = await hashPassword(request.password)
+  // checked again after the await: a sign-up of the same e-mail may have finished meanwhile
+  if (users.has(email)) {
+    throw new ConflictException('An account with this e-mail exists')
+  }
   users.set(email, identity)
-  passwords.set(email, request.password)
+  passwords.set(email, hash)
   return identity
 }
 
@@ -108,12 +147,15 @@ const accountError = (status: HttpStatus, message: string, code: string) =>
   new HttpException({ statusCode: status, message, code }, status)
 
 /** The signed-in identity, when the current password is right (My Data asks for it before a change). */
-function withCurrentPassword(subject: string, password: string): SignedIn {
+async function withCurrentPassword(
+  subject: string,
+  password: string
+): Promise<SignedIn> {
   const identity = bySubject(subject)
   if (!identity) {
     throw new UnauthorizedException('Identity no longer exists')
   }
-  if (passwords.get(identity.email) !== password) {
+  if (!(await verifyPassword(passwords.get(identity.email), password))) {
     throw accountError(
       HttpStatus.BAD_REQUEST,
       'Invalid current password',
@@ -132,7 +174,7 @@ function withCurrentPassword(subject: string, password: string): SignedIn {
 const accountFlows: AccountFlows = {
   registerService: {
     async register(request) {
-      createIdentity(request)
+      await createIdentity(request)
       return { success: true }
     },
   },
@@ -172,19 +214,19 @@ const accountFlows: AccountFlows = {
       if (typeof identity === 'string') {
         return { success: false, statusCode: 400, message: identity }
       }
-      passwords.set(identity.email, newPassword)
+      passwords.set(identity.email, await hashPassword(newPassword))
       return { success: true, subject: identity.subject }
     },
   },
   changePasswordService: {
     async changePassword(subject, { currentPassword, newPassword }) {
-      const identity = withCurrentPassword(subject, currentPassword)
-      passwords.set(identity.email, newPassword)
+      const identity = await withCurrentPassword(subject, currentPassword)
+      passwords.set(identity.email, await hashPassword(newPassword))
     },
   },
   changeEmailService: {
     async changeEmail(subject, { email, currentPassword }) {
-      const identity = withCurrentPassword(subject, currentPassword)
+      const identity = await withCurrentPassword(subject, currentPassword)
       const key = email.trim().toLowerCase()
       if (key === identity.email) {
         throw accountError(
@@ -221,7 +263,7 @@ export class MockIdentityProvider implements Port<'auth'> {
   async signIn({ email, password }: Credentials) {
     const key = email.toLowerCase()
     const identity = users.get(key)
-    if (!identity || passwords.get(key) !== password) {
+    if (!(await verifyPassword(passwords.get(key), password)) || !identity) {
       throw new UnauthorizedException('Invalid email or password')
     }
     return { identity: { ...identity } }
@@ -231,7 +273,7 @@ export class MockIdentityProvider implements Port<'auth'> {
   async signUp(
     request: Parameters<Port<'auth'>['signUp']>[0]
   ): Promise<{ identity: SignedIn }> {
-    return { identity: { ...createIdentity(request) } }
+    return { identity: { ...(await createIdentity(request)) } }
   }
 
   async signOut(): Promise<void> {}
