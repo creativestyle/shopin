@@ -171,8 +171,13 @@ export const orderCompletePage = {
     layout
       .main(page)
       .getByText(tPattern('checkout.complete.confirmationMessage', values)),
-  /** The order's product links, one per order line: the page's only links in main. */
-  items: (page: Page) => layout.main(page).getByRole('link'),
+  summary: (page: Page) =>
+    page.getByRole('region', {
+      name: t('checkout.complete.orderSummary'),
+      exact: true,
+    }),
+  /** The order's product links in the order summary, one per order line. */
+  items: (page: Page) => orderCompletePage.summary(page).getByRole('link'),
   item: (page: Page, name: string) =>
     layout.main(page).getByRole('link', { name, exact: true }),
   /** A line of the order details, such as the delivery method or an address line. */
@@ -207,7 +212,7 @@ const countryName = (countryCode: string) =>
   new Intl.DisplayNames([LOCALE], { type: 'region' }).of(countryCode) ??
   countryCode
 
-export const addressForm = {
+const addressForm = {
   field: (scope: Locator, key: string) =>
     scope.getByRole('textbox', { name: addressFieldName(key) }),
   country: (scope: Locator) =>
@@ -290,7 +295,7 @@ export const setupPage = {
 
 // The demo payment provider page is not translated
 export const mockedPaymentPage = {
-  payNow: (page: Page) => page.getByRole('button', { name: 'Pay Now' }),
+  payNow: (page: Page) => page.getByRole('link', { name: 'Pay Now' }),
 }
 
 /** Pays on the demo payment page and waits for the order confirmation route. */

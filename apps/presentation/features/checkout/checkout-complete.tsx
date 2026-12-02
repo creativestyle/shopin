@@ -19,6 +19,7 @@ export function CheckoutComplete({ orderId, token }: CheckoutCompleteProps) {
   const t = useTranslations('checkout.complete')
   const tAll = useTranslations()
   const locale = useLocale()
+  const summaryHeadingId = 'checkout-complete-order-summary-heading'
   const { order, isLoading, error, isValid } = useCheckoutCompleteOrder({
     orderId,
     token,
@@ -135,9 +136,15 @@ export function CheckoutComplete({ orderId, token }: CheckoutCompleteProps) {
         </div>
 
         {/* Right Column - Order Summary */}
-        <div className='lg:sticky lg:top-8 lg:h-fit'>
+        <section
+          aria-labelledby={summaryHeadingId}
+          className='lg:sticky lg:top-8 lg:h-fit'
+        >
           <div className='w-full rounded-lg border border-gray-200 bg-white p-6 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto'>
-            <h2 className='mb-6 text-lg/[1.1] font-bold text-gray-950'>
+            <h2
+              id={summaryHeadingId}
+              className='mb-6 text-lg/[1.1] font-bold text-gray-950'
+            >
               {t('orderSummary')}
             </h2>
             <CartPreview
@@ -145,7 +152,7 @@ export function CheckoutComplete({ orderId, token }: CheckoutCompleteProps) {
               showPromoCode={false}
             />
           </div>
-        </div>
+        </section>
       </div>
     </div>
   )

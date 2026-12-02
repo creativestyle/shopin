@@ -84,7 +84,9 @@ test.describe('Guest checkout', { tag: '@checkout' }, () => {
       ).toBeVisible()
       await expect(orderCompletePage.items(page)).toHaveCount(1)
       await expect(orderCompletePage.item(page, itemName)).toBeVisible()
-      await expect(summaryTotal(layout.main(page), total)).toBeVisible()
+      await expect(
+        summaryTotal(orderCompletePage.summary(page), total)
+      ).toBeVisible()
       await expect(
         orderCompletePage.detail(page, deliveryMethod.name)
       ).toBeVisible()
