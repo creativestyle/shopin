@@ -87,7 +87,9 @@ describe('resolveLocalizedPath', () => {
 
   it('sets variant context via ALS so getRequestVariant() reads it inside the loader when variantSegment is provided', async () => {
     const m = mocks()
-    const decodedVariant = { dataSource: 'commercetools-algolia-set' }
+    const decodedVariant = {
+      integrations: 'commercetools_algolia_contentful_none_commercetools',
+    }
     m.decodeVariant.mockReturnValue(decodedVariant)
 
     let capturedVariant: Record<string, string> | undefined
@@ -99,10 +101,12 @@ describe('resolveLocalizedPath', () => {
     await resolveLocalizedPath({
       path: '/en/p/product-slug',
       targetUrlPrefix: 'de',
-      variantSegment: '~commercetools-algolia-set',
+      variantSegment: '~commercetools_algolia_contentful_none_commercetools',
     })
 
-    expect(m.decodeVariant).toHaveBeenCalledWith('~commercetools-algolia-set')
+    expect(m.decodeVariant).toHaveBeenCalledWith(
+      '~commercetools_algolia_contentful_none_commercetools'
+    )
     expect(capturedVariant).toEqual(decodedVariant)
   })
 

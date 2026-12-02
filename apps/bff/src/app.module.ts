@@ -28,6 +28,7 @@ import { OptionalThrottlerGuard } from './common/throttler/throttler'
 import { createLoggerConfig } from './common'
 import { AuthLoggingModule } from './common/auth-logging'
 import { ContentModule } from './features/content/content.module'
+import { serves } from './shop/shop'
 
 @Module({
   imports: [
@@ -52,15 +53,16 @@ import { ContentModule } from './features/content/content.module'
     LanguageModule,
     CsrfModule,
     TokenManagementModule,
-    AuthModule,
     CustomerModule,
     CartModule,
-    PaymentModule,
     OrderModule,
     StoreConfigModule,
     CapabilitiesModule,
     WishlistModule,
-    ContentModule,
+    // A category the shop config leaves out mounts no routes
+    ...(serves('auth') ? [AuthModule] : []),
+    ...(serves('psp') ? [PaymentModule] : []),
+    ...(serves('cms') ? [ContentModule] : []),
   ],
   controllers: [],
   providers: [{ provide: APP_GUARD, useClass: OptionalThrottlerGuard }],

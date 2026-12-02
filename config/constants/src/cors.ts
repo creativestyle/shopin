@@ -1,3 +1,5 @@
+import { INTEGRATIONS_HEADER } from './data-source'
+
 /**
  * CORS configuration constants
  */
@@ -14,7 +16,8 @@ export const DEFAULT_CORS_HEADERS = [
   'Content-Type',
   'Authorization',
   'Accept-Language',
-  'X-Data-Source',
+  // a demo visitor's selection (the storefront's variant dimension)
+  INTEGRATIONS_HEADER,
   'X-CSRF-Token',
   'x-correlation-id',
   'x-next-draft-mode',

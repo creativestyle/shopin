@@ -3,7 +3,7 @@
  */
 /**
  * variant-key.ts provides the pure encode/decode/resolve helpers that power the
- * data-source ISR cache partitioning strategy. The proxy rewrites every
+ * integrations ISR cache partitioning strategy. The proxy rewrites every
  * incoming clean URL to /~<variantKey>/<locale>/…, and the proxy canonicalizes
  * any ~-segment back to the clean URL via 308.
  *
@@ -25,29 +25,29 @@ import {
 } from '../variant-key'
 
 // Real constants — no mocking needed for pure functions.
-const DEFAULT = 'commercetools-set'
-const ALT = 'commercetools-algolia-set'
-const COOKIE = 'data-source'
-const HEADER = 'X-Data-Source'
+const DEFAULT = 'commercetools_none_contentful_none_commercetools'
+const ALT = 'commercetools_algolia_contentful_none_commercetools'
+const COOKIE = 'integrations'
+const HEADER = 'X-Integrations'
 
 // ─── resolveVariant ──────────────────────────────────────────────────────────
 
 describe('resolveVariant', () => {
   it('uses the cookie value when it is in the allowed list', () => {
     const result = resolveVariant((name) => (name === COOKIE ? ALT : undefined))
-    expect(result.dataSource).toBe(ALT)
+    expect(result.integrations).toBe(ALT)
   })
 
   it('falls back to defaultValue when cookie value is not allowed', () => {
     const result = resolveVariant((name) =>
       name === COOKIE ? 'bogus' : undefined
     )
-    expect(result.dataSource).toBe(DEFAULT)
+    expect(result.integrations).toBe(DEFAULT)
   })
 
   it('falls back to defaultValue when cookie is absent', () => {
     const result = resolveVariant(() => undefined)
-    expect(result.dataSource).toBe(DEFAULT)
+    expect(result.integrations).toBe(DEFAULT)
   })
 })
 
@@ -55,11 +55,11 @@ describe('resolveVariant', () => {
 
 describe('encodeVariant', () => {
   it('encodes default resolved object with ~ prefix', () => {
-    expect(encodeVariant({ dataSource: DEFAULT })).toBe(`~${DEFAULT}`)
+    expect(encodeVariant({ integrations: DEFAULT })).toBe(`~${DEFAULT}`)
   })
 
   it('encodes non-default resolved object', () => {
-    expect(encodeVariant({ dataSource: ALT })).toBe(`~${ALT}`)
+    expect(encodeVariant({ integrations: ALT })).toBe(`~${ALT}`)
   })
 })
 
@@ -67,20 +67,22 @@ describe('encodeVariant', () => {
 
 describe('decodeVariant', () => {
   it('decodes a valid ~ prefixed segment', () => {
-    expect(decodeVariant(`~${DEFAULT}`)).toEqual({ dataSource: DEFAULT })
+    expect(decodeVariant(`~${DEFAULT}`)).toEqual({ integrations: DEFAULT })
   })
 
   it('decodes without ~ prefix (lenient)', () => {
-    expect(decodeVariant(DEFAULT)).toEqual({ dataSource: DEFAULT })
+    expect(decodeVariant(DEFAULT)).toEqual({ integrations: DEFAULT })
   })
 
   it('returns defaultValue when part value is not allowed', () => {
-    expect(decodeVariant('~bogus')).toEqual({ dataSource: DEFAULT })
+    expect(decodeVariant('~bogus')).toEqual({ integrations: DEFAULT })
   })
 
   it('returns defaultValue when part count is wrong', () => {
     // With a single dimension, two parts separated by __ is too many
-    expect(decodeVariant(`~${DEFAULT}__extra`)).toEqual({ dataSource: DEFAULT })
+    expect(decodeVariant(`~${DEFAULT}__extra`)).toEqual({
+      integrations: DEFAULT,
+    })
   })
 })
 
@@ -144,14 +146,14 @@ describe('hasVariantPrefix', () => {
 // ─── variantHeaders ──────────────────────────────────────────────────────────
 
 describe('variantHeaders', () => {
-  it('maps resolved dataSource to the X-Data-Source header', () => {
-    expect(variantHeaders({ dataSource: DEFAULT })).toEqual({
+  it('maps resolved integrations to the X-Integrations header', () => {
+    expect(variantHeaders({ integrations: DEFAULT })).toEqual({
       [HEADER]: DEFAULT,
     })
   })
 
-  it('maps non-default resolved dataSource', () => {
-    expect(variantHeaders({ dataSource: ALT })).toEqual({ [HEADER]: ALT })
+  it('maps non-default resolved integrations', () => {
+    expect(variantHeaders({ integrations: ALT })).toEqual({ [HEADER]: ALT })
   })
 })
 
@@ -186,7 +188,7 @@ describe('isDefaultVariantSegment', () => {
 })
 
 // ─── variantHeadersFromSegment ───────────────────────────────────────────────
-// Client BFF derives X-Data-Source from the URL segment instead of a cookie.
+// Client BFF derives X-Integrations from the URL segment instead of a cookie.
 
 describe('variantHeadersFromSegment', () => {
   it('returns the correct header for the default segment', () => {

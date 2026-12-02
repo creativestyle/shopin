@@ -248,7 +248,9 @@ function allowedFor(context) {
   const allowed = new Set(
     context.options[0]?.allow?.[own.name]?.[relativeFile] ?? [],
   );
-  return { filename, own, relativeFile, allowed };
+  // the composition root: the one file setup writes, which wires the configured integrations
+  const wiring = context.options[0]?.wiring?.[own.name] === relativeFile;
+  return { filename, own, relativeFile, allowed, wiring };
 }
 
 /** Vendor SDKs: they belong inside an integration package, never in framework code. */
@@ -283,6 +285,11 @@ export const noIntegrationImports = {
               },
             },
           },
+          // per package name, the one file (path relative to the package) that may import any integration package
+          wiring: {
+            type: "object",
+            additionalProperties: { type: "string" },
+          },
         },
         additionalProperties: false,
       },
@@ -299,7 +306,7 @@ export const noIntegrationImports = {
   create(context) {
     const scope = allowedFor(context);
     if (!scope) return {};
-    const { filename, own, relativeFile, allowed } = scope;
+    const { filename, own, relativeFile, allowed, wiring } = scope;
 
     function check(node, source) {
       if (typeof source !== "string") return;
@@ -324,7 +331,12 @@ export const noIntegrationImports = {
           messageId: "vendor",
           data: { source, pkg: own.name ?? path.basename(own.dir) },
         });
-      } else if (name.startsWith("@integrations/") && !allowed.has(name)) {
+      } else if (
+        name.startsWith("@integrations/") &&
+        !allowed.has(name) &&
+        // the wiring file imports integration packages by name only (their `integration` export)
+        !(wiring && name === source)
+      ) {
         context.report({
           node,
           messageId: "integration",

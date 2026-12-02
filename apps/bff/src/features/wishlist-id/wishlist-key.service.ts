@@ -1,6 +1,5 @@
 import { Inject, Injectable, Scope } from '@nestjs/common'
-import type { DataSource } from '@config/constants'
-import { DATA_SOURCE } from '../../data-source/tokens'
+import { SELECTION, type RequestSelection } from '../../shop/shop'
 import { getWishlistKey } from './wishlist.utils'
 
 /**
@@ -15,14 +14,14 @@ import { getWishlistKey } from './wishlist.utils'
   scope: Scope.REQUEST,
 })
 export class WishlistKeyService {
-  constructor(@Inject(DATA_SOURCE) private readonly dataSource: DataSource) {}
+  constructor(@Inject(SELECTION) private readonly request: RequestSelection) {}
 
   /**
    * Gets wishlist key for logged-in user
    * @returns Wishlist key for logged-in user
    */
   getLoggedInWishlistKey(): string {
-    return getWishlistKey(false, this.dataSource)
+    return getWishlistKey(false, this.request.cookieSuffix)
   }
 
   /**
@@ -30,6 +29,6 @@ export class WishlistKeyService {
    * @returns Wishlist key for guest user
    */
   getGuestWishlistKey(): string {
-    return getWishlistKey(true, this.dataSource)
+    return getWishlistKey(true, this.request.cookieSuffix)
   }
 }

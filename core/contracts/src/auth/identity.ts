@@ -1,0 +1,33 @@
+/**
+ * Who signed in, as any auth integration reports it. The BFF links it to the commerce customer; nothing here is
+ * specific to a provider.
+ */
+export interface Identity {
+  /** The identity provider, e.g. `mock`, `commercetools`, `auth0`. */
+  provider: string
+  /** The person's stable id at that provider. */
+  subject: string
+  email: string
+  emailVerified: boolean
+  firstName?: string
+  lastName?: string
+}
+
+/**
+ * A platform's own sign-in may bring the customer's commerce session with it (the guest session taken over).
+ * The BFF accepts it only from an auth integration whose descriptor requires the active commerce.
+ */
+export interface CommerceHandover {
+  customerId: string
+}
+
+/** What an auth integration's sign-in returns. Provider tokens are kept, encrypted, in the session cookie only. */
+export interface SignInResult {
+  success: boolean
+  statusCode?: number
+  identity: Identity
+  accessToken?: string
+  refreshToken?: string
+  expiresIn?: number
+  handover?: CommerceHandover
+}

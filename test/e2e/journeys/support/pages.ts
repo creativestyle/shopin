@@ -6,6 +6,7 @@
 import {
   expect,
   type APIRequestContext,
+  type BrowserContext,
   type Locator,
   type Page,
 } from '@playwright/test'
@@ -273,6 +274,21 @@ export const authSubpages = {
 }
 
 // The demo payment provider page is not translated
+/** The demo's provider switcher at /setup: one group per category, one option per installed integration. */
+export const setupPage = {
+  category: (page: Page, category: string) =>
+    layout.main(page).getByRole('group', {
+      name: t(`integrationSelector.categories.${category}`),
+    }),
+  /** An option by its declared name; its button reads "<name> Select" or "<name> Selected" */
+  option: (page: Page, category: string, name: string) =>
+    setupPage.category(page, category).getByRole('button', {
+      name: new RegExp(
+        `^${escapeRegExp(name)} (${escapeRegExp(t('integrationSelector.select'))}|${escapeRegExp(t('integrationSelector.selected'))})$`
+      ),
+    }),
+}
+
 export const mockedPaymentPage = {
   payNow: (page: Page) => page.getByRole('button', { name: 'Pay Now' }),
 }
@@ -329,4 +345,29 @@ export async function storefrontStatus(
   path: string
 ) {
   return (await request.get(`${STOREFRONT_URL}${path}`)).status()
+}
+
+/** Opens the demo's provider switcher. */
+export async function openSetup(page: Page) {
+  await openRoute(page, ROUTES.setup, { heading: false })
+  await expect(setupPage.category(page, 'commerce')).toBeVisible()
+}
+
+/** Chooses an integration at /setup and waits until the page, reloaded with the new selection, shows it chosen. */
+export async function chooseIntegration(
+  page: Page,
+  category: string,
+  name: string
+) {
+  await setupPage.option(page, category, name).click()
+  await expect(setupPage.option(page, category, name)).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+}
+
+/** The visitor's selection (the integrations cookie /setup sets); undefined on the config's defaults. */
+export async function visitorSelection(context: BrowserContext) {
+  const cookies = await context.cookies()
+  return cookies.find(({ name }) => name === 'integrations')?.value
 }

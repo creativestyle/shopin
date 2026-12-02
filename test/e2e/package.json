@@ -9,9 +9,12 @@
     "e2e:headed": "ts-node --project tsconfig.json scripts/e2e.ts --headed",
     "e2e:ui": "ts-node --project tsconfig.json scripts/e2e.ts --ui",
     "report": "playwright show-report",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "e2e:demo": "ts-node --project tsconfig.json scripts/e2e.ts --demo"
   },
   "devDependencies": {
+    "@config/shop": "*",
+    "@core/integration-kit": "*",
     "@config/constants": "*",
     "@core/contracts": "*",
     "@playwright/test": "^1.51.0",

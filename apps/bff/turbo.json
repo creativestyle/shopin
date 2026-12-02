@@ -3,29 +3,13 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "dependsOn": [
-        "^build",
-        "@config/constants#build",
-        "@core/i18n#build",
-        "@integrations/mock-commerce#build",
-        "@integrations/commercetools-core#build",
-        "@integrations/commercetools-commerce#build",
-        "@integrations/commercetools-auth#build",
-        "@integrations/contentful-cms#build",
-        "@integrations/algolia-search#build"
-      ]
+      "dependsOn": ["^build", "@config/constants#build", "@core/i18n#build"]
+    },
+    "test": {
+      "dependsOn": ["^build", "^test", "@demo/data-source-header-reader#build"]
     },
     "dev": {
-      "with": [
-        "@config/constants#dev",
-        "@core/i18n#dev",
-        "@integrations/mock-commerce#dev",
-        "@integrations/commercetools-core#dev",
-        "@integrations/commercetools-commerce#dev",
-        "@integrations/commercetools-auth#dev",
-        "@integrations/contentful-cms#dev",
-        "@integrations/algolia-search#dev"
-      ]
+      "with": ["@config/constants#dev", "@core/i18n#dev"]
     }
   }
 }

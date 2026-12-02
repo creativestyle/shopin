@@ -25,7 +25,6 @@ npx playwright install chromium     # CI: npx playwright install --with-deps chr
 # from the repo root or test/e2e
 npm run e2e                                    # every project, mock for every category
 npm run e2e -- --project desktop               # Playwright args pass through
-npm run e2e -- commerce=commercetools          # another integration (see below)
 
 # from test/e2e
 npm run e2e:headed                             # visible browser
@@ -57,22 +56,17 @@ Both storefronts run from the same `build:e2e` output and share its on-disk cach
 
 ### Integrations
 
-Every category is served by the mock by default. Choose another integration per category with `category=integration`, or with the env variable behind it (for CI jobs or a direct `npx playwright test`):
-
-| Category | Argument                 | Env variable   | Default |
-| -------- | ------------------------ | -------------- | ------- |
-| commerce | `commerce=commercetools` | `E2E_COMMERCE` | `mock`  |
-| search   | `search=algolia`         | `E2E_SEARCH`   | `mock`  |
-| cms      | `cms=contentful`         | `E2E_CMS`      | `mock`  |
+A run uses the integrations the shop config installed (`config/shop/shopin.config.ts`; the committed config is mock for every category). Another integration is a config change, then setup and a new build:
 
 ```bash
-npm run e2e -- commerce=commercetools                   # commercetools-set
-npm run e2e -- commerce=commercetools search=algolia    # commercetools-algolia-set
+npm run use commerce commercetools auth commercetools   # from the repo root
+npm run setup && npm run build                          # build in test/e2e
+npm run e2e
 ```
 
-Today the BFF offers fixed data sources, so a choice maps to one of them; an unsupported combination is rejected with the list of supported ones. Each run prints which integration served each category, as the BFF reports it from `GET /bff/capabilities`.
+Each run prints which integration served each category, as the BFF reports it from `GET /bff/capabilities`. With the demo off the platform project leaves out `specs/variants/`: a shop has a single variant (`~shop`), and no visitor can choose integrations.
 
-Credentials come from the root `.env`. Where it has none, the stack sets dummy values: commercetools then points at a dead local port and fails loudly, but Contentful's URL is fixed, so its calls still leave the machine and fail with 401. The mock data source calls neither.
+Credentials come from the root `.env`. Where it has none, the stack sets dummy values: commercetools then points at a dead local port and fails loudly, but Contentful's URL is fixed, so its calls still leave the machine and fail with 401. The mock calls neither.
 
 Tests tagged `@mock-only` cover steps only the mock can serve (a reset-token inbox, a declined payment). On another integration they are skipped with the reason. Tests tagged `@local-only` need an outside test system (Mollie test mode, a commercetools project with standalone variants); CI skips them with the reason. Both are reported as not run.
 

@@ -6,7 +6,10 @@ React components that simulate payment flows in the storefront (e.g. success/fai
 
 ## What’s included
 
-- `PaymentDemo` - A demo payment page component with two buttons that simulate payment options
+- `@integrations/mock-psp` — the psp port the BFF serves: the mock payment methods and the payment link to the demo
+  payment page (`src/port`, built to CommonJS for the BFF).
+- `@integrations/mock-psp/page` — `PaymentDemo`, the demo payment page component with two buttons that simulate
+  payment options.
 
 ## Usage
 

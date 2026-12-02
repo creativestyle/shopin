@@ -17,7 +17,8 @@ describe('AuthService.logout', () => {
       { getAuthServices: () => ({ logoutService }) } as never,
       tokenStorageService as never,
       cartIdService as never,
-      wishlistIdService as never
+      wishlistIdService as never,
+      {} as never
     )
 
     await service.logout()

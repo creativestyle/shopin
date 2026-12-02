@@ -1,9 +1,12 @@
+import type { Port } from '@core/integration-kit'
 import { Injectable } from '@nestjs/common'
 import type { ContentfulServiceProvider } from './interfaces'
 import { PageService, LayoutService } from './services'
 
 @Injectable()
-export class ContentfulServiceProviderImpl implements ContentfulServiceProvider {
+export class ContentfulServiceProviderImpl
+  implements ContentfulServiceProvider, Port<'cms'>
+{
   constructor(
     private readonly pageService: PageService,
     private readonly layoutService: LayoutService

@@ -22,7 +22,7 @@ const commerce = resolveIntegrations().serves.commerce
 
 export const TEST_DATA = DATA_BY_COMMERCE[commerce][LOCALE]
 
-/** Non-default payment method, as the mock payment service (used by every data source) labels it. */
+/** Non-default payment method, as the mock psp (the only payment integration) labels it. */
 export const PAYMENT_METHOD = {
   'en-US': 'Prepayment (Bank transfer in advance)',
   'de-DE': 'Vorkasse (Überweisung im Voraus)',
@@ -71,6 +71,8 @@ export const ROUTES = {
   paymentFailure: (paymentId: string) =>
     `${localePath('/checkout/payment/failure')}?paymentId=${encodeURIComponent(paymentId)}`,
   checkoutComplete: localePath('/checkout/complete'),
+  /** The demo's provider switcher (demo config only) */
+  setup: localePath('/setup'),
   accountOrder: (orderId: string) =>
     localePath(`/account/orders/${encodeURIComponent(orderId)}`),
   resetPassword: localePath('/reset-password'),
@@ -88,3 +90,13 @@ export function uniqueEmail(label = 'shopper') {
   const pass = process.env.E2E_FAULT_RUN === '1' ? 'faults-' : ''
   return `e2e+${RUN_ID}-${pass}${workerLabel()}-${label}-${++counter}@example.com`
 }
+
+/**
+ * The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows
+ * them as declared). Only what the demo e2e specs switch between.
+ */
+export const DEMO_INTEGRATIONS = {
+  commerce: { mock: 'Mock', commercetools: 'commercetools' },
+  cms: { mock: 'Mock content', contentful: 'Contentful' },
+  auth: { mock: 'Mock sign-in', commercetools: 'commercetools' },
+} as const

@@ -205,6 +205,8 @@ describe('CartService stale cart recovery', () => {
     }
     const dataSourceFactory = {
       getServices: () => ({ cartService: dataSourceCartService }),
+      // the commerce platform's own sign-in: guest sessions come from the auth integration
+      isPlatformSignIn: () => true,
     }
     tokenProvider = { getAuthStatus: jest.fn().mockResolvedValue(false) }
     const tokenStorageService = { hasAccessToken: () => true }

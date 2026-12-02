@@ -12,6 +12,13 @@ jest.mock('@/lib/bff/core/bff-fetch-server', () => ({
   createBffFetchServer: jest.fn(),
 }))
 jest.mock('@/lib/logger', () => ({ logger: { warn: jest.fn() } }))
+// A shop by default; one test runs with the demo on
+let mockDemo: unknown = null
+jest.mock('@/lib/demo.generated', () => ({
+  get demo() {
+    return mockDemo
+  },
+}))
 jest.mock('@/lib/logger/logger-context', () => ({
   getCorrelationId: jest.fn(async () => 'corr-1'),
 }))
@@ -54,9 +61,13 @@ const COMPLETE_CART: CartResponse = {
   paymentInfo: { payments: [{ typeId: 'payment', id: 'payment-1' }] },
 }
 
+// The session cookie: `<access expiry in seconds>_<auth integration that wrote it>.<encrypted session>`
+const LIVE_SESSION = `${Math.floor(Date.now() / 1000) + 3600}_mock.sealed`
+const EXPIRED_SESSION = `${Math.floor(Date.now() / 1000) - 60}_mock.sealed`
+
 const SESSION_COOKIES = [
   { name: 'cart-guest-en', value: 'c1' },
-  { name: 'access_token', value: 't1' },
+  { name: 'session', value: LIVE_SESSION },
 ]
 
 const baseFetch = jest.fn()
@@ -129,6 +140,8 @@ describe('ensureCheckoutStep', () => {
   it('forwards only BFF cookies, unchanged, plus the correlation id', async () => {
     setCookies([
       { name: 'cart-guest-en', value: 'c1' },
+      { name: 'session', value: LIVE_SESSION },
+      // left in browsers by the token cookies before the session cookie: not the BFF's any more
       { name: 'access_token', value: 't1' },
       { name: 'refresh_token', value: 'r1' },
       { name: 'wishlist-logged-en', value: 'w1' },
@@ -142,28 +155,27 @@ describe('ensureCheckoutStep', () => {
 
     const headers = new Headers(baseFetch.mock.calls[0][1].headers)
     expect(headers.get('Cookie')).toBe(
-      'cart-guest-en=c1; access_token=t1; refresh_token=r1; wishlist-logged-en=w1'
+      `cart-guest-en=c1; session=${LIVE_SESSION}; wishlist-logged-en=w1`
     )
     expect(headers.get('x-correlation-id')).toBe('corr-1')
   })
 
-  it('resolves the cart with mock-set token cookies and forwards them', async () => {
+  it("resolves the cart with mock_none_mock_mock_mock's cart cookie and forwards it", async () => {
     setCookies([
       { name: 'cart-guest-USD-mock', value: 'c1' },
-      { name: 'access_token-mock', value: 't1' },
-      { name: 'refresh_token-mock', value: 'r1' },
+      { name: 'session', value: LIVE_SESSION },
     ])
     respondWithCart({ ...BASE_CART, billingAddress: ADDRESS })
 
     await expect(
-      runWithRequestVariant({ dataSource: 'mock-set' }, () =>
+      runWithRequestVariant({ integrations: 'mock_none_mock_mock_mock' }, () =>
         ensureCheckoutStep('shipping')
       )
     ).resolves.not.toBeNull()
 
     const headers = new Headers(baseFetch.mock.calls[0][1].headers)
     expect(headers.get('Cookie')).toBe(
-      'cart-guest-USD-mock=c1; access_token-mock=t1; refresh_token-mock=r1'
+      `cart-guest-USD-mock=c1; session=${LIVE_SESSION}`
     )
   })
 
@@ -203,8 +215,15 @@ describe('ensureCheckoutStep', () => {
   })
 
   it.each([
-    ['no cart id cookie', [{ name: 'access_token', value: 't1' }]],
-    ['no access token cookie', [{ name: 'cart-guest-en', value: 'c1' }]],
+    ['no cart id cookie', [{ name: 'session', value: LIVE_SESSION }]],
+    ['no session cookie', [{ name: 'cart-guest-en', value: 'c1' }]],
+    [
+      'a session whose access token expired',
+      [
+        { name: 'cart-guest-en', value: 'c1' },
+        { name: 'session', value: EXPIRED_SESSION },
+      ],
+    ],
   ])(
     'skips the server check and defers to the client guard with %s',
     async (_, list) => {
@@ -216,19 +235,20 @@ describe('ensureCheckoutStep', () => {
     }
   )
 
-  it("defers to the client guard with only another data source's access token", async () => {
-    setCookies([
-      { name: 'cart-guest-USD-mock', value: 'c1' },
-      { name: 'access_token', value: 't1' },
-      { name: 'refresh_token-mock', value: 'r1' },
-    ])
-
-    await expect(
-      runWithRequestVariant({ dataSource: 'mock-set' }, () =>
-        ensureCheckoutStep('payment')
-      )
-    ).resolves.toBeNull()
-    expect(baseFetch).not.toHaveBeenCalled()
+  it("defers to the client guard with only another auth integration's access token", async () => {
+    // demo: the visitor switched to commercetools' sign-in; the live token in the cookie is the mock's
+    mockDemo = { defaultSelection: 'mock_none_mock_mock_mock' }
+    try {
+      await expect(
+        runWithRequestVariant(
+          { integrations: 'commercetools_none_mock_mock_commercetools' },
+          () => ensureCheckoutStep('payment')
+        )
+      ).resolves.toBeNull()
+      expect(baseFetch).not.toHaveBeenCalled()
+    } finally {
+      mockDemo = null
+    }
   })
 })
 

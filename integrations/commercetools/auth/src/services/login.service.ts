@@ -7,19 +7,13 @@ import {
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { ACCESS_TOKEN_TOKEN } from '@config/constants'
-import type {
-  LoginRequest,
-  LoginResponse,
-  TokenFields,
-} from '@core/contracts/auth/login'
+import type { LoginRequest, TokenFields } from '@core/contracts/auth/login'
+import type { SignInResult } from '@core/contracts/auth/identity'
 import { createCustomerScope } from '../scopes'
 import { CommercetoolsErrorMatcher } from '../utils/commercetools-error-matcher'
 import { OAuthTokenService } from './oauth-token.service'
 import type { TokenProvider } from '@core/contracts/core/request-providers'
-import {
-  createTokenClient,
-  ServerClientService,
-} from '@integrations/commercetools-core'
+import { createTokenClient } from '@integrations/commercetools-core'
 
 @Injectable()
 export class CommercetoolsLoginService {
@@ -27,73 +21,54 @@ export class CommercetoolsLoginService {
     private readonly oauthTokenService: OAuthTokenService,
     private readonly errorMatcher: CommercetoolsErrorMatcher,
     private readonly configService: ConfigService,
-    private readonly serverClientService: ServerClientService,
     @Optional()
     @Inject(ACCESS_TOKEN_TOKEN)
     private readonly accessTokenProvider?: TokenProvider
   ) {}
 
-  async login(
-    loginRequest: LoginRequest
-  ): Promise<LoginResponse & TokenFields> {
+  async login(loginRequest: LoginRequest): Promise<SignInResult & TokenFields> {
     try {
-      await this.checkEmailVerification(loginRequest.email)
-
       const projectKey = this.oauthTokenService.getProjectKey()
-      await this.mergeAnonymousCart(loginRequest, projectKey)
-
       const tokenData = await this.requestOAuthTokens(loginRequest, projectKey)
+      // The customer the password grant signed in, read with their own token: no e-mail lookup, which could
+      // miss on letter case
+      const { body: customer } = await createTokenClient({
+        accessToken: tokenData.accessToken,
+        apiUrl: this.configService.getOrThrow<string>('COMMERCETOOLS_API_URL'),
+        projectKey,
+      })
+        .me()
+        .get()
+        .execute()
+      // Refused before the guest cart is taken over
+      if (customer.isEmailVerified === false) {
+        throw new ForbiddenException(
+          'Please verify your email address before logging in'
+        )
+      }
+      await this.mergeAnonymousCart(loginRequest, projectKey)
 
       return {
         success: true,
         accessToken: tokenData.accessToken,
         refreshToken: tokenData.refreshToken,
         expiresIn: tokenData.expiresIn,
+        identity: {
+          provider: 'commercetools',
+          subject: customer.id,
+          email: customer.email,
+          emailVerified: true, // an unverified e-mail was refused above
+          firstName: customer.firstName,
+          lastName: customer.lastName,
+        },
+        // commercetools' own sign-in: the guest session was taken over (mergeAnonymousCart)
+        handover: { customerId: customer.id },
       }
     } catch (error: unknown) {
       if (this.errorMatcher.isInvalidCredentialsError(error)) {
         throw new UnauthorizedException('Invalid email or password')
       }
       throw error
-    }
-  }
-
-  /**
-   * Checks if the customer's email is verified before allowing login.
-   * Only blocks login if isEmailVerified is explicitly false (not undefined/null).
-   */
-  private async checkEmailVerification(email: string): Promise<void> {
-    try {
-      const serverClient = this.serverClientService.getClient()
-      const customersResponse = await serverClient
-        .customers()
-        .get({
-          queryArgs: {
-            where: `email="${email}"`,
-            limit: 1,
-          },
-        })
-        .execute()
-
-      if (
-        customersResponse.body.results?.length &&
-        customersResponse.body.results[0]
-      ) {
-        const customer = customersResponse.body.results[0]
-        // Explicitly check for false - undefined/null means verification status is unknown, allow login
-        if (customer.isEmailVerified === false) {
-          throw new ForbiddenException(
-            'Please verify your email address before logging in'
-          )
-        }
-      }
-    } catch (error) {
-      // If email is not verified, re-throw the error to be handled by outer catch
-      if (error instanceof ForbiddenException) {
-        throw error
-      }
-      // For other errors (like customer not found or network issues), allow login to proceed
-      // Customer fetch might fail for various reasons, don't block login in those cases
     }
   }
 

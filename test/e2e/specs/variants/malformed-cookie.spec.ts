@@ -1,8 +1,8 @@
 /**
- * Malformed / disallowed data-source cookie falls back to default without crashing.
+ * Malformed / disallowed integrations cookie falls back to default without crashing.
  *
  * resolveVariant() treats any unknown or undecodable cookie value as the default
- * data source. safeDecodeUriComponent wraps any decodeURIComponent call and returns
+ * selection. safeDecodeUriComponent wraps any decodeURIComponent call and returns
  * null on URIError so a bare-% cookie never propagates out of bffFetch.
  *
  * Corner cases covered:
@@ -12,12 +12,13 @@
  *   - Empty string value
  *   - Unicode garbage ("💥💥💥")
  *
- * For every case: page renders with status < 500; BFF receives default X-Data-Source
+ * For every case: page renders with status < 500; BFF receives default X-Integrations
  * (or no header, which also means default).
  */
 
 import { test, expect } from '../../fixtures'
 import { resetRequests, requestsFor } from '../../helpers'
+import { DEMO_ALT, DEMO_DEFAULT } from '../../helpers/demo-selections'
 
 type CookieCase = { label: string; value: string }
 
@@ -38,7 +39,7 @@ for (const { label, value } of MALFORMED_CASES) {
 
     await context.addCookies([
       {
-        name: 'data-source',
+        name: 'integrations',
         value,
         domain: 'localhost',
         path: '/',
@@ -58,16 +59,16 @@ for (const { label, value } of MALFORMED_CASES) {
     // Page content must render (not an error boundary)
     await expect(page.getByRole('heading', { name: 'About Us' })).toBeVisible()
 
-    // BFF calls must use the default data source (or carry no X-Data-Source, which also means default)
+    // BFF calls must use the default selection (or carry no X-Integrations, which also means default)
     const allCalls = await requestsFor('/')
     const contentCalls = allCalls.filter(
       (r) => !r.path.startsWith('/__') && !r.path.startsWith('/navigation')
     )
     for (const call of contentCalls) {
-      const ds = call.headers['x-data-source']
+      const ds = call.headers['x-integrations']
       expect(
-        ds === undefined || ds === 'commercetools-set',
-        `${label}: BFF call to ${call.path} had unexpected X-Data-Source: ${ds}`
+        ds === undefined || ds === DEMO_DEFAULT,
+        `${label}: BFF call to ${call.path} had unexpected X-Integrations: ${ds}`
       ).toBeTruthy()
     }
   })
@@ -79,15 +80,15 @@ test('malformed cookie does not prevent subsequent valid cookie from working', a
 }) => {
   // Set a bad cookie first
   await context.addCookies([
-    { name: 'data-source', value: 'bad%value', domain: 'localhost', path: '/', sameSite: 'Lax' },
+    { name: 'integrations', value: 'bad%value', domain: 'localhost', path: '/', sameSite: 'Lax' },
   ])
   const res1 = await page.goto('/en/about-us')
   expect(res1?.status()).toBeLessThan(500)
 
   // Now replace it with a valid alt cookie; consent and demo cookies stay
-  await context.clearCookies({ name: 'data-source' })
+  await context.clearCookies({ name: 'integrations' })
   await context.addCookies([
-    { name: 'data-source', value: 'commercetools-algolia-set', domain: 'localhost', path: '/', sameSite: 'Lax', httpOnly: false },
+    { name: 'integrations', value: DEMO_ALT, domain: 'localhost', path: '/', sameSite: 'Lax', httpOnly: false },
   ])
 
   await resetRequests()
@@ -96,12 +97,12 @@ test('malformed cookie does not prevent subsequent valid cookie from working', a
   await page.goto('/en/p/probe-malformed-alt-valid')
   await page.waitForLoadState('networkidle')
 
-  // Should now use alt data source correctly
+  // Should now use alternative selection correctly
   const calls = await requestsFor('/product/slug/probe-malformed-alt-valid')
   expect(calls.length).toBeGreaterThan(0)
   for (const call of calls) {
-    expect(call.headers['x-data-source']).toBe('commercetools-algolia-set')
+    expect(call.headers['x-integrations']).toBe(DEMO_ALT)
   }
 
-  await expect(page.getByRole('main').getByText('commercetools-algolia-set — probe-malformed-alt-valid')).toBeVisible()
+  await expect(page.getByRole('main').getByText(`${DEMO_ALT} — probe-malformed-alt-valid`)).toBeVisible()
 })

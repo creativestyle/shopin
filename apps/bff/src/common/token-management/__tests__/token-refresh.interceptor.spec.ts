@@ -21,7 +21,7 @@ function setup() {
     getAuthStatus: jest.fn().mockResolvedValue(true),
     setAccessToken: jest.fn(),
     setRefreshToken: jest.fn(),
-    clearTokens: jest.fn(),
+    clearTokens: jest.fn().mockResolvedValue(undefined),
   }
   const cartIdService = { deleteAllCartIds: jest.fn() }
   const interceptor = new TokenRefreshInterceptor(
@@ -46,16 +46,18 @@ function failingHandler(error: unknown) {
 }
 
 describe('TokenRefreshInterceptor.intercept', () => {
-  it('refreshes and replays the request on an expired session', async () => {
-    const { interceptor, context, refreshTokenService } = setup()
+  it('refreshes and replays the request on an expired session; when the replay fails too, ends the session with a 401', async () => {
+    const { interceptor, context, refreshTokenService, tokenStorageService } =
+      setup()
     const next = failingHandler(new UnauthorizedException())
 
     await expect(
       firstValueFrom(await interceptor.intercept(context, next))
-    ).rejects.toBeDefined()
+    ).rejects.toBeInstanceOf(UnauthorizedException)
 
     expect(refreshTokenService.refreshToken).toHaveBeenCalledTimes(1)
     expect(next.handle).toHaveBeenCalledTimes(2)
+    expect(tokenStorageService.clearTokens).toHaveBeenCalledTimes(1)
   })
 
   it('passes a wrong current password through without refresh, replay or logout', async () => {

@@ -153,18 +153,21 @@ describe('bffFetch', () => {
       // When the [variant] layout (server) or usePathname (client) provides
       // explicit headers, they are forwarded verbatim to the BFF.
       await bffFetch('http://bff', 'nav', {
-        variantHeaders: { 'X-Data-Source': 'commercetools-algolia-set' },
+        variantHeaders: {
+          'X-Integrations':
+            'commercetools_algolia_contentful_none_commercetools',
+        },
       })
-      expect(lastCallHeaders()['x-data-source']).toBe(
-        'commercetools-algolia-set'
+      expect(lastCallHeaders()['x-integrations']).toBe(
+        'commercetools_algolia_contentful_none_commercetools'
       )
     })
 
-    it('omits X-Data-Source when variantHeaders is not provided', async () => {
-      // No explicit header → BFF defaults to its own default (commercetools-set).
-      // The data-source cookie is no longer read; variant is URL-based now.
+    it('omits X-Integrations when variantHeaders is not provided', async () => {
+      // No explicit header → BFF defaults to its own default (commercetools_none_contentful_none_commercetools).
+      // The integrations cookie is not read; variant is URL-based now.
       await bffFetch('http://bff', 'nav')
-      expect(lastCallHeaders()['x-data-source']).toBeUndefined()
+      expect(lastCallHeaders()['x-integrations']).toBeUndefined()
     })
   })
 })

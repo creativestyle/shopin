@@ -183,7 +183,7 @@ The storefront runs in English and German, so a selector never contains English 
   text is dynamic.
 - **Text from outside `core/i18n`** (product names, delivery methods) comes from the integration's
   test-data file, per locale. Payment labels sit in `test-data/index.ts` (`PAYMENT_METHOD`), because
-  every data source uses the mock payment service.
+  the mock psp is the only payment integration.
 - **Ids and attributes** only where no role and name identify the element, with a comment when the
   reason is not obvious. No `data-testid` so far; if one is needed, it is added to the app component
   and used through a named locator.
@@ -207,8 +207,8 @@ The storefront runs in English and German, so a selector never contains English 
 ### Test data
 
 - `journeys/support/test-data/` is the one place for routes, categories, search terms, CMS pages,
-  addresses and delivery methods, one file per integration. Specs find products and orders through the storefront, never
-  through ids only the mock knows.
+  addresses and delivery methods, one file per integration. Specs find products and orders through
+  the storefront, never through ids only the mock knows.
 - Credentials come only from the root `.env` or CI variables.
 - Everything a test creates carries the run id and worker: e-mail addresses come from
   `uniqueEmail()` (`e2e+<run id>-w<worker>-<label>-<n>@example.com`), never written by hand.
