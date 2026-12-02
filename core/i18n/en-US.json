@@ -820,6 +820,8 @@
     "selected": "Selected",
     "currentSelection": "Current selection:",
     "alsoSwitches": "Also switches:",
+    "notAvailable": "Not available",
+    "requires": "requires",
     "categories": {
       "commerce": "Commerce",
       "search": "Search",

@@ -45,7 +45,7 @@ async function browser(session) {
   if (session) {
     jar.set(
       'session',
-      `0.${await encryption.encrypt({ customers: {}, guests: {}, ...session }, DAY)}`
+      `0_mock.${await encryption.encrypt({ customers: {}, guests: {}, ...session }, DAY)}`
     )
   }
   const cookies = {

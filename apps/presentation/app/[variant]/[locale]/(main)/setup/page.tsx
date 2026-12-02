@@ -25,7 +25,7 @@ export default async function Page({
     <StandardContainer className='py-8'>
       <Selector
         build={demo}
-        current={decodeVariant(variant).integrations ?? demo.defaultSelection}
+        current={decodeVariant(variant).integrations!}
         labels={{
           title: t('title'),
           intro: t('intro'),
@@ -33,6 +33,8 @@ export default async function Page({
           selected: t('selected'),
           currentSelection: t('currentSelection'),
           alsoSwitches: t('alsoSwitches'),
+          notAvailable: t('notAvailable'),
+          requires: t('requires'),
           categories: Object.fromEntries(
             CATEGORIES.map((category) => [
               category,

@@ -44,6 +44,11 @@ export class AuthService {
     if (!loginResult.success) {
       return { success: false, statusCode: loginResult.statusCode }
     }
+    const { accessToken, refreshToken, expiresIn } = loginResult
+    // A success without the tokens to keep would sign nobody in: the provider failed, before anything is linked
+    if (!accessToken || !refreshToken || !expiresIn) {
+      return { success: false, statusCode: 502 }
+    }
     const customerId = await this.customerLinkService.customerFor(loginResult)
     // A sign-in that is not the platform's own: the guest's cart becomes the customer's
     const anonymousId = await this.tokenStorageService.getAnonymousId()
@@ -54,20 +59,10 @@ export class AuthService {
     }
 
     // Provider tokens go into the encrypted session cookie only (never an ID token)
-    if (
-      loginResult.accessToken &&
-      loginResult.refreshToken &&
-      loginResult.expiresIn
-    ) {
-      await this.tokenStorageService.setTokens(
-        {
-          accessToken: loginResult.accessToken,
-          refreshToken: loginResult.refreshToken,
-          expiresIn: loginResult.expiresIn,
-        },
-        true // User is authenticated (logged in)
-      )
-    }
+    await this.tokenStorageService.setTokens(
+      { accessToken, refreshToken, expiresIn },
+      true // User is authenticated (logged in)
+    )
     await this.tokenStorageService.linkCustomer(customerId)
 
     return {

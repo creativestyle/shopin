@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common'
 import { TokenStorageService } from '../token-storage.service'
 
 // Reversible stand-in for the JWE (jose is ESM-only and not loadable here); the boot test uses the real one
@@ -38,7 +39,7 @@ function createService(
 
 /** A session cookie as the BFF writes it, for a given payload. */
 function sessionCookie(payload: object, accessExpiresAtSeconds = 0) {
-  return `${accessExpiresAtSeconds}.${seal(JSON.stringify(payload))}`
+  return `${accessExpiresAtSeconds}_mock.${seal(JSON.stringify(payload))}`
 }
 
 const sessionOf = (jar: Map<string, string>) =>
@@ -47,7 +48,7 @@ const sessionOf = (jar: Map<string, string>) =>
   )
 
 describe('TokenStorageService: one session cookie', () => {
-  it('keeps the tokens in the one session cookie, sealed, with the access expiry in front', async () => {
+  it('keeps the tokens in the one session cookie, sealed, with the access expiry and its auth integration in front', async () => {
     const { service, jar, cookieService } = createService()
 
     await service.setTokens(
@@ -56,8 +57,10 @@ describe('TokenStorageService: one session cookie', () => {
     )
 
     expect([...jar.keys()]).toEqual(['session'])
-    const [expiry, sealed] = jar.get('session')!.split('.')
+    const [prefix, sealed] = jar.get('session')!.split('.')
+    const [expiry, authId] = prefix!.split('_')
     expect(Number(expiry)).toBeGreaterThanOrEqual(nowSeconds() + 59)
+    expect(authId).toBe('mock')
     expect(sealed).not.toContain('a1')
     expect(sessionOf(jar).vault.mock).toMatchObject({
       accessToken: 'a1',
@@ -151,7 +154,7 @@ describe('TokenStorageService: one session cookie', () => {
   })
 
   it.each([
-    ['a tampered cookie', `${nowSeconds() + 60}.not+sealed`],
+    ['a tampered cookie', `${nowSeconds() + 60}_mock.not+sealed`],
     ['a payload of another shape', sessionCookie({ tokens: ['a1'] })],
   ])('treats %s as no session and clears it', async (_, cookie) => {
     const { service, cookieService } = createService(cookie)
@@ -161,6 +164,40 @@ describe('TokenStorageService: one session cookie', () => {
       refreshToken: undefined,
     })
     expect(cookieService.clearCookie).toHaveBeenCalledWith('session')
+  })
+
+  it('clears the token cookies of before the session cookie once, and only those present', async () => {
+    const { service, jar, cookieService } = createService()
+    for (const name of [
+      'access_token',
+      'refresh_token-mock',
+      'cart-guest-en',
+    ]) {
+      jar.set(name, 'old')
+    }
+
+    await service.getTokens()
+    await service.getTokens()
+
+    expect(cookieService.clearCookie.mock.calls).toEqual([
+      ['access_token'],
+      ['refresh_token-mock'],
+    ])
+    expect([...jar.keys()]).toEqual(['cart-guest-en'])
+  })
+
+  it('logs why it cleared an unreadable cookie, never the cookie itself', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
+    const cookie = `${nowSeconds() + 60}_mock.not+sealed`
+    const { service } = createService(cookie)
+
+    await service.getTokens()
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    const [line] = warn.mock.calls[0]!
+    expect(line).toContain('tampered')
+    expect(line).not.toContain('not+sealed')
+    warn.mockRestore()
   })
 
   it('never hands a customer linked on one commerce integration to another', async () => {

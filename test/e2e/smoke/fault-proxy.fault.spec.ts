@@ -4,7 +4,7 @@
  */
 
 import { bffStatus } from '../journeys/support/bff-api'
-import { SELECTION, expect, test } from '../journeys/support/fixtures'
+import { expect, test } from '../journeys/support/fixtures'
 import {
   expireStorefrontCache,
   storefrontStatus,
@@ -21,9 +21,7 @@ test.describe('Fault proxy', { tag: '@smoke' }, () => {
       await faults.fail('csrf/token', { status: 503 })
 
       expect(await bffStatus(request, 'csrf/token')).toBe(503)
-      expect(
-        await bffStatus(request, 'store-config', { selection: SELECTION })
-      ).toBe(200)
+      expect(await bffStatus(request, 'store-config')).toBe(200)
 
       await faults.reset()
       expect(await bffStatus(request, 'csrf/token')).toBe(200)

@@ -70,7 +70,7 @@ test('lists each category with integrations by declared name and description, th
   )
 })
 
-test('a choice no installed combination supports is disabled, with the reason', () => {
+test('a choice no installed combination supports is disabled, with the facts of why (the page words them)', () => {
   const [commerce] = buildRows(
     build,
     'commercetools_algolia_none_none_commercetools'
@@ -79,10 +79,13 @@ test('a choice no installed combination supports is disabled, with the reason', 
 
   // Algolia (the only search) requires commercetools: mock commerce can never work here
   assert.equal(mock.selection, undefined)
-  assert.match(
-    mock.reason,
-    /search "algolia" requires commerce "commercetools"/
-  )
+  assert.deepEqual(mock.unavailable, {
+    category: 'search',
+    name: 'Algolia',
+    requires: { category: 'commerce', name: 'commercetools' },
+  })
+  // no developer text (setup commands, English) for a visitor
+  assert.equal('reason' in mock, false)
 })
 
 test('a choice that works only with another category switched says so before it is chosen', () => {

@@ -82,7 +82,7 @@ Presentation (Next.js) → BFF (NestJS) → Integration adapters → External AP
 ```
 
 - **Presentation** only talks to the BFF, never directly to external APIs.
-- **BFF** serves each category from the integration the shop config (`config/shop/shopin.config.ts`) chooses; `npm run setup` installs only those and writes the BFF's wiring (`apps/bff/src/integrations.generated.ts`).
+- **BFF** serves each category from the integration the shop config (`config/shop/shopin.config.ts`) chooses; `npm run setup` installs only those and writes the BFF's wiring (`config/shop/src/integrations.generated.ts`).
 - **Integrations** implement contract interfaces, fetching in the backend's format and mapping to shared types.
 - **Integrations can be mixed:** one line per category in the shop config, e.g. commercetools for commerce + Algolia for search + Contentful for CMS + mock for payment. A pairing that cannot work (an integration's `requires` in its descriptor) is refused by setup.
 

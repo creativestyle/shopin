@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { createBffFetchWithCookies } from '@/lib/bff/core/bff-fetch-server-with-cookies'
 import { logger } from '@/lib/logger'
+import { requestAuthId } from '@/lib/variant/request-auth'
 import { SESSION_COOKIE_NAME, hasLiveAccessToken } from '@config/constants'
 import { CustomerService } from './lib/customer-bff-service'
 
@@ -17,7 +18,7 @@ export async function getServerSession(): Promise<ServerSession> {
   if (!session) {
     return 'signed-out'
   }
-  if (!hasLiveAccessToken(session.value)) {
+  if (!hasLiveAccessToken(session.value, requestAuthId())) {
     // Refresh-only session: the BFF would refresh via a Set-Cookie the browser never gets
     return 'unknown'
   }

@@ -38,8 +38,15 @@ export class CommercetoolsLoginService {
       await this.mergeAnonymousCart(loginRequest, projectKey)
 
       const tokenData = await this.requestOAuthTokens(loginRequest, projectKey)
-      // The password was right: the customer exists
-      const customer = (await this.findCustomer(loginRequest.email))!
+      // The customer the password grant signed in, read with their own token: no second lookup that can miss
+      const { body: customer } = await createTokenClient({
+        accessToken: tokenData.accessToken,
+        apiUrl: this.configService.getOrThrow<string>('COMMERCETOOLS_API_URL'),
+        projectKey,
+      })
+        .me()
+        .get()
+        .execute()
 
       return {
         success: true,

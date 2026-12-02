@@ -10,6 +10,8 @@ const LABELS = [
   'selected',
   'currentSelection',
   'alsoSwitches',
+  'notAvailable',
+  'requires',
 ]
 
 // Integration names and descriptions come from their descriptors; the switcher's own labels are translated

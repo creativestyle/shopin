@@ -12,9 +12,9 @@ import { createBffFetchWithCookies } from '@/lib/bff/core/bff-fetch-server-with-
 import { logger } from '@/lib/logger'
 import { getServerSession } from '../customer-server-session'
 
-// The session cookie: `<access expiry in seconds>.<encrypted session>`
-const LIVE = `${Math.floor(Date.now() / 1000) + 3600}.sealed`
-const EXPIRED = `${Math.floor(Date.now() / 1000) - 60}.sealed`
+// The session cookie: `<access expiry in seconds>_<auth integration that wrote it>.<encrypted session>`
+const LIVE = `${Math.floor(Date.now() / 1000) + 3600}_mock.sealed`
+const EXPIRED = `${Math.floor(Date.now() / 1000) - 60}_mock.sealed`
 
 const fetchMock = jest.fn()
 

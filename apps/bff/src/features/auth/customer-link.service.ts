@@ -39,6 +39,15 @@ export class CustomerLinkService {
       await customerLinkService.attachExternalId(byEmail.id, externalId)
       return byEmail.id
     }
-    return (await customerLinkService.create(identity, externalId)).id
+    try {
+      return (await customerLinkService.create(identity, externalId)).id
+    } catch (error) {
+      // Two first sign-ins at once: the other one may have created the customer meanwhile
+      const created = await customerLinkService.findByExternalId(externalId)
+      if (created) {
+        return created.id
+      }
+      throw error
+    }
   }
 }

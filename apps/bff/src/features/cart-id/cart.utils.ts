@@ -40,8 +40,7 @@ export function isCartKeyOfCommerce(
   suffix: string | undefined,
   otherSuffixes: string[]
 ): boolean {
-  if (suffix) {
-    return key.endsWith(`-${suffix}`)
-  }
-  return !otherSuffixes.some((other) => key.endsWith(`-${other}`))
+  // What follows `<prefix>-<currency>`: currencies hold no `-`, integration ids may
+  const keySuffix = key.split('-').slice(3).join('-')
+  return suffix ? keySuffix === suffix : !otherSuffixes.includes(keySuffix)
 }

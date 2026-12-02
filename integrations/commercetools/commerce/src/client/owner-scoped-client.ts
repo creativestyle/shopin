@@ -10,7 +10,8 @@ import type { Client } from '@integrations/commercetools-core'
  *   it is sent
  * - list: the session's owner is part of the predicate
  * - create: the session's owner is written into the draft, whatever the body says
- * - no update may change the owner (`setCustomerId`, `setAnonymousId`, `setCustomer`)
+ * - an update may send only the actions commerce's services send (below): the project API takes more than `me()`
+ *   does, such as a cart's `setCustomerGroup` or a customer's `setExternalId`, and anything that changes the owner
  */
 
 type Body = Record<string, unknown> & { actions?: { action: string }[] }
@@ -26,11 +27,34 @@ type Api = {
   post(args: Args): Request
 }
 
-const OWNER_ACTIONS = new Set([
-  'setCustomerId',
-  'setAnonymousId',
-  'setCustomer',
-])
+/** The update actions commerce's services send through `me()`, per resource; anything else answers 400. */
+const ACTIONS = {
+  carts: new Set([
+    'addLineItem',
+    'changeLineItemQuantity',
+    'removeLineItem',
+    'addDiscountCode',
+    'removeDiscountCode',
+    'setShippingAddress',
+    'setBillingAddress',
+    'setShippingMethod',
+    'addPayment',
+    'removePayment',
+  ]),
+  orders: new Set<string>(),
+  shoppingLists: new Set(['addLineItem', 'removeLineItem']),
+  payments: new Set(['changeAmountPlanned']),
+  customer: new Set([
+    'addAddress',
+    'changeAddress',
+    'removeAddress',
+    'addShippingAddressId',
+    'addBillingAddressId',
+    'setDefaultShippingAddress',
+    'setDefaultBillingAddress',
+    'changeEmail',
+  ]),
+}
 
 const error = (statusCode: number, message: string) =>
   Object.assign(new Error(message), { statusCode })
@@ -55,13 +79,21 @@ function ownedBy(body: unknown, owner: CommerceOwner): boolean {
       !customerId && resource.anonymousId === owner.anonymousId
 }
 
-function refuseOwnerChange(args: Args) {
-  if (args?.body?.actions?.some(({ action }) => OWNER_ACTIONS.has(action))) {
-    throw error(400, 'The owner of a resource cannot be changed')
+function allowOnly(allowed: Set<string>, args: Args) {
+  const refused = args?.body?.actions?.find(
+    ({ action }) => !allowed.has(action)
+  )
+  if (refused) {
+    throw error(400, `Update action ${refused.action} is not allowed`)
   }
 }
 
-function owned(api: Api, owner: CommerceOwner, field: OwnerField) {
+function owned(
+  api: Api,
+  owner: CommerceOwner,
+  field: OwnerField,
+  allowed: Set<string>
+) {
   const draftOwner =
     'customerId' in owner
       ? field === 'customerId'
@@ -91,7 +123,7 @@ function owned(api: Api, owner: CommerceOwner, field: OwnerField) {
       get: (args?: Args) => request(() => check(ID, args)),
       post: (args: Args) =>
         request(async () => {
-          refuseOwnerChange(args)
+          allowOnly(allowed, args)
           await check(ID)
           return api.withId({ ID }).post(args).execute()
         }),
@@ -136,8 +168,18 @@ export function ownerScopedClient(
   server: Client,
   owner: CommerceOwner
 ): Client {
-  const carts = owned(server.carts() as unknown as Api, owner, 'customerId')
-  const orders = owned(server.orders() as unknown as Api, owner, 'customerId')
+  const carts = owned(
+    server.carts() as unknown as Api,
+    owner,
+    'customerId',
+    ACTIONS.carts
+  )
+  const orders = owned(
+    server.orders() as unknown as Api,
+    owner,
+    'customerId',
+    ACTIONS.orders
+  )
   const customer = () => {
     if (!('customerId' in owner)) {
       throw error(401, 'No customer session')
@@ -148,7 +190,7 @@ export function ownerScopedClient(
   const me = () => ({
     get: () => customer().get(),
     post: (args: Args) => {
-      refuseOwnerChange(args)
+      allowOnly(ACTIONS.customer, args)
       return customer().post(args as never)
     },
     password: () => ({
@@ -183,9 +225,19 @@ export function ownerScopedClient(
         }) as Request,
     }),
     shoppingLists: () =>
-      owned(server.shoppingLists() as unknown as Api, owner, 'customer'),
+      owned(
+        server.shoppingLists() as unknown as Api,
+        owner,
+        'customer',
+        ACTIONS.shoppingLists
+      ),
     payments: () =>
-      owned(server.payments() as unknown as Api, owner, 'customer'),
+      owned(
+        server.payments() as unknown as Api,
+        owner,
+        'customer',
+        ACTIONS.payments
+      ),
   })
 
   // Only what commerce reaches through the user client: me(), and the shipping methods of the owner's own cart.

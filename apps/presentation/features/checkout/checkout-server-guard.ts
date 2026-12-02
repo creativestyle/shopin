@@ -12,6 +12,7 @@ import {
   type RequestCookie,
 } from '@/lib/bff/core/bff-fetch-server-with-cookies'
 import { logger } from '@/lib/logger'
+import { requestAuthId } from '@/lib/variant/request-auth'
 import { CartService } from '@/features/cart/cart-service'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import {
@@ -36,7 +37,9 @@ function canResolveCartOnServer(requestCookies: RequestCookie[]): boolean {
   const session = requestCookies.find(
     ({ name }) => name === SESSION_COOKIE_NAME
   )
-  return hasCartId && !!session && hasLiveAccessToken(session.value)
+  return (
+    hasCartId && !!session && hasLiveAccessToken(session.value, requestAuthId())
+  )
 }
 
 /** Returns the cart, or null when the server cannot resolve it and the client guard decides. */

@@ -80,7 +80,15 @@ async function nextConfig(root, config, args) {
   return { next };
 }
 
-/** Rewrites only the lines of the keys that changed; a key that is not on one line has to be edited by hand. */
+// A whole value on its key's line: a string, a one-line array, a boolean or null, then an optional comma and comment
+const ONE_LINE_VALUE = String.raw`(?:'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|true|false|null)[ \t]*,?[ \t]*(?:\/\/.*)?`;
+const keyLine = (key) =>
+  new RegExp(`^(\\s*)${key}:[ \\t]*${ONE_LINE_VALUE}$`, "m");
+const notOnOneLine = (key) => ({
+  error: `${CONFIG_FILE}: "${key}" is not on one line; edit it by hand.`,
+});
+
+/** Rewrites only the lines of the keys that changed; a key whose value is not whole on one line is left to a person. */
 function editConfigText(text, config, next) {
   let out = text;
   const quote = quoteOf(text);
@@ -88,19 +96,19 @@ function editConfigText(text, config, next) {
     if (literal(next[key]) === literal(config[key])) {
       continue;
     }
-    const line = new RegExp(`^(\\s*)${key}:.*$`, "m");
-    const replacement = `$1${key}: ${literal(next[key], quote)},`;
+    const line = keyLine(key);
     if (line.test(out)) {
-      out = out.replace(line, replacement);
+      out = out.replace(line, `$1${key}: ${literal(next[key], quote)},`);
     } else if (key in config) {
-      return {
-        error: `${CONFIG_FILE}: "${key}" is not on one line; change it there by hand.`,
-      };
-    } else {
+      return notOnOneLine(key);
+    } else if (keyLine("commerce").test(out)) {
+      // a new key goes after commerce, which must be whole on its line not to land inside it
       out = out.replace(
-        /^(\s*)commerce:.*$/m,
+        keyLine("commerce"),
         `$&\n$1${key}: ${literal(next[key], quote)},`,
       );
+    } else {
+      return notOnOneLine("commerce");
     }
   }
   return { text: out };

@@ -30,8 +30,6 @@ import { logCreated } from './run'
 import { uniqueEmail } from './test-data'
 
 const INTEGRATIONS = resolveIntegrations()
-/** A demo visitor's selection; none on a shop config (the BFF takes the config's integrations) */
-export const SELECTION: string | undefined = undefined
 
 export const MOCK_ONLY_TAG = '@mock-only'
 export const LOCAL_ONLY_TAG = '@local-only'
@@ -69,7 +67,7 @@ type WorkerFixtures = {
 async function newApiContext(browser: Browser) {
   return browser.newContext({
     baseURL: STOREFRONT_URL,
-    storageState: journeyStorageState(STOREFRONT_URL, SELECTION),
+    storageState: journeyStorageState(STOREFRONT_URL),
   })
 }
 
@@ -82,7 +80,7 @@ async function createAccount(browser: Browser, label: string) {
     lastName: label,
   }
   const context = await newApiContext(browser)
-  const api = bffApi(context.request, SELECTION)
+  const api = bffApi(context.request)
   const { emailToken } = await api.post<{ emailToken?: string }>(
     'auth/register',
     { ...account, acceptTerms: true }
@@ -103,7 +101,7 @@ async function createAccount(browser: Browser, label: string) {
 
 async function signIn(browser: Browser, account: Account) {
   const context = await newApiContext(browser)
-  await bffApi(context.request, SELECTION).post('auth/login', {
+  await bffApi(context.request).post('auth/login', {
     email: account.email,
     password: account.password,
   })
@@ -116,7 +114,7 @@ async function emptyCustomerCartFixture(
   { context }: { context: BrowserContext },
   use: () => Promise<void>
 ) {
-  await emptyCart(bffApi(context.request, SELECTION))
+  await emptyCart(bffApi(context.request))
   await use()
 }
 
@@ -167,7 +165,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
         return
       }
       // The mock forgets everything with its BFF; other backends keep it
-      const api = bffApi(context.request, SELECTION)
+      const api = bffApi(context.request)
       for (const [kind, empty] of [
         ['cart', emptyCart],
         ['wishlist', emptyWishlist],

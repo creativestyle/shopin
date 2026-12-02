@@ -189,8 +189,8 @@ test('the browser gets one HttpOnly session cookie, and never a provider token',
   assert.match(session, /; HttpOnly/)
   assert.match(session, /; SameSite=Strict/)
   const value = session.split(';')[0].slice('session='.length)
-  assert.match(value, /^\d+\.[\w-]+(\.[\w-]*)+$/)
-  // `<access expiry>.<JWE>`: no part of it reads as the session's content
+  assert.match(value, /^\d+_mock\.[\w-]+(\.[\w-]*)+$/)
+  // `<access expiry>_<auth id>.<JWE>`: no part of it reads as the session's content
   for (const part of value.split('.')) {
     assert.doesNotMatch(
       Buffer.from(part, 'base64url').toString(),

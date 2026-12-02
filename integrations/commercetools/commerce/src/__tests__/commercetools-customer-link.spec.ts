@@ -8,6 +8,18 @@ function fakeClient(results: { id: string; version?: number }[] = []) {
   }
   const execute = <T>(body: T) => ({ execute: async () => ({ body }) })
   const client = {
+    carts: () => ({
+      get: (args: unknown) => {
+        calls.get.push(args)
+        return execute({ results })
+      },
+      withId: ({ ID }: { ID: string }) => ({
+        post: (args: { body: unknown }) => {
+          calls.updates.push({ ID, ...(args.body as object) })
+          return execute({})
+        },
+      }),
+    }),
     customers: () => ({
       get: (args: unknown) => {
         calls.get.push(args)
@@ -33,6 +45,38 @@ function fakeClient(results: { id: string; version?: number }[] = []) {
 }
 
 describe('commercetools customer link (project API)', () => {
+  it("adopts the guest's active carts, found by the quoted anonymous id, each at its own version", async () => {
+    const { service, calls } = fakeClient([
+      { id: 'cart-1', version: 3 },
+      { id: 'cart-2', version: 8 },
+    ])
+
+    await service.adoptGuest('guest" or customerId="x', 'ct-1')
+
+    expect(calls.get).toEqual([
+      {
+        queryArgs: {
+          where: [
+            'anonymousId="guest\\" or customerId=\\"x"',
+            'cartState="Active"',
+          ],
+        },
+      },
+    ])
+    expect(calls.updates).toEqual([
+      {
+        ID: 'cart-1',
+        version: 3,
+        actions: [{ action: 'setCustomerId', customerId: 'ct-1' }],
+      },
+      {
+        ID: 'cart-2',
+        version: 8,
+        actions: [{ action: 'setCustomerId', customerId: 'ct-1' }],
+      },
+    ])
+  })
+
   it('finds a customer by external id, with the value quoted in the predicate', async () => {
     const { service, calls } = fakeClient([{ id: 'ct-1' }])
 

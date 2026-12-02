@@ -36,7 +36,7 @@ The storefront still imports `mock/psp`'s demo payment page (`@integrations/mock
 
 ## How the BFF uses them
 
-One line per category in `config/shop/shopin.config.ts` (`npm run use <category> <integration> …` changes it; pairs that need each other go in one call, e.g. `npm run use commerce commercetools auth commercetools`), then `npm run setup`. Setup refuses an unknown category or integration and a pairing that cannot work, before it changes anything. It writes the root workspaces, the BFF's dependencies and [`apps/bff/src/integrations.generated.ts`](../apps/bff/src/integrations.generated.ts), the one BFF file that imports integration packages. See the [BFF README – How it works](../apps/bff/README.md#how-it-works).
+One line per category in `config/shop/shopin.config.ts` (`npm run use <category> <integration> …` changes it; pairs that need each other go in one call, e.g. `npm run use commerce commercetools auth commercetools`), then `npm run setup`. Setup refuses an unknown category or integration and a pairing that cannot work, before it changes anything. It writes the root workspaces, the BFF's dependencies and [`config/shop/src/integrations.generated.ts`](../config/shop/src/integrations.generated.ts), the one BFF file that imports integration packages. See the [BFF README – How it works](../apps/bff/README.md#how-it-works).
 
 ## Package READMEs
 

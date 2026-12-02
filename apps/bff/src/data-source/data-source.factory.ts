@@ -47,16 +47,15 @@ export class DataSourceFactory {
 
   getServices(): AllServices {
     const commerce = this.port('commerce')!.getServices()
+    const cms = this.port('cms')?.getServices()
     return {
       ...commerce,
       // No search integration: the commerce integration's own product search
       searchService:
         this.port('search')?.getServices().searchService ??
         new CommerceSearchAdapter(commerce.productSearchService),
-      ...(this.port('cms')?.getServices() ?? {
-        pageService: notConfigured('cms'),
-        layoutService: notConfigured('cms'),
-      }),
+      pageService: cms?.pageService ?? notConfigured('cms'),
+      layoutService: cms?.layoutService ?? notConfigured('cms'),
       paymentService:
         this.port('psp')?.getServices().paymentService ?? notConfigured('psp'),
     }

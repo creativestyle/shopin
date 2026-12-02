@@ -192,6 +192,75 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     }
   )
 
+  /** me() as a map of resources, for the tables below. */
+  const resources = (server: never) =>
+    ownerScopedClient(server, ME).me() as never as Record<
+      string,
+      () => {
+        withId(i: { ID: string }): {
+          post(a: unknown): { execute(): Promise<unknown> }
+        }
+      }
+    >
+
+  // Actions the project API takes but me() does not: only what the services send passes
+  it.each([
+    ['carts', 'my-cart', 'setCustomerGroup'],
+    ['carts', 'my-cart', 'setLineItemPrice'],
+    ['orders', 'my-order', 'changeOrderState'],
+    ['shoppingLists', 'my-list', 'setKey'],
+    ['payments', 'my-payment', 'addTransaction'],
+  ] as const)(
+    '%s: %s is not an action commerce sends, so it is refused',
+    async (resource, id, action) => {
+      const { server, writes } = fakeProject()
+
+      await expect(
+        resources(server)[resource]!()
+          .withId({ ID: id })
+          .post({ body: { version: 1, actions: [{ action }] } })
+          .execute()
+      ).rejects.toMatchObject({ statusCode: 400 })
+      expect(writes).toEqual([])
+    }
+  )
+
+  it.each([
+    'setExternalId',
+    'setStores',
+    'setAuthenticationMode',
+    'setCustomerGroup',
+  ])('the customer: %s is refused', async (action) => {
+    const { server, writes } = fakeProject()
+
+    await expect(
+      Promise.resolve().then(() =>
+        ownerScopedClient(server, ME)
+          .me()
+          .post({ body: { version: 3, actions: [{ action } as never] } })
+          .execute()
+      )
+    ).rejects.toMatchObject({ statusCode: 400 })
+    expect(writes).toEqual([])
+  })
+
+  it.each([
+    ['carts', 'my-cart', 'addLineItem'],
+    ['shoppingLists', 'my-list', 'removeLineItem'],
+    ['payments', 'my-payment', 'changeAmountPlanned'],
+  ] as const)(
+    '%s: %s, which commerce sends, goes through',
+    async (resource, id, action) => {
+      const { server, writes } = fakeProject()
+
+      await resources(server)[resource]!()
+        .withId({ ID: id })
+        .post({ body: { version: 1, actions: [{ action }] } })
+        .execute()
+      expect(writes).toEqual([`${resource}/${id}`])
+    }
+  )
+
   it('lists only the session owner’s resources', async () => {
     const { server, queries } = fakeProject()
     await ownerScopedClient(server, ME)

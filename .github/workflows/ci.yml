@@ -76,6 +76,10 @@ jobs:
       - name: Build for E2E
         run: npm run build -w @test/e2e
 
+      # The shop config has the demo off: its storefront build carries none of the demo
+      - name: Check the shop build has no demo code
+        run: npm run check:shop-build
+
       # Only the browser the projects use
       - name: Install Chromium
         working-directory: test/e2e

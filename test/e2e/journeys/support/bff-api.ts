@@ -79,13 +79,10 @@ export async function emptyWishlist(api: ReturnType<typeof bffApi>) {
 export async function bffStatus(
   request: APIRequestContext,
   route: string,
-  options: { selection?: string; timeout?: number } = {}
+  options: { timeout?: number } = {}
 ) {
   const res = await request.get(`${BFF_URL}/${route}`, {
-    headers: {
-      'accept-language': LOCALE,
-      ...(options.selection && { 'x-integrations': options.selection }),
-    },
+    headers: { 'accept-language': LOCALE },
     timeout: options.timeout,
   })
   return res.status()

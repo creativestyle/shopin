@@ -20,7 +20,7 @@ The module includes `CommercetoolsAuthServiceProvider` that provides access to a
 
 ## Usage
 
-This module is used by the BFF (Backend for Frontend) when the shop config (`config/shop/shopin.config.ts`) chooses it: `npm run setup` wires its `integration` export into `apps/bff/src/integrations.generated.ts`.
+This module is used by the BFF (Backend for Frontend) when the shop config (`config/shop/shopin.config.ts`) chooses it: `npm run setup` wires its `integration` export into `config/shop/src/integrations.generated.ts`.
 
 ### Using the Service Provider
 
@@ -79,7 +79,7 @@ The services throw appropriate NestJS exceptions:
 
 ## Integration
 
-The shop config (`config/shop/shopin.config.ts`) chooses it for its category; `npm run setup` then wires its `integration` export into the BFF (`apps/bff/src/integrations.generated.ts`). Its descriptor requires the commercetools commerce: setup refuses any other pairing.
+The shop config (`config/shop/shopin.config.ts`) chooses it for its category; `npm run setup` then wires its `integration` export into the BFF's wiring (`config/shop/src/integrations.generated.ts`). Its descriptor requires the commercetools commerce: setup refuses any other pairing.
 
 ## License
 

@@ -2,16 +2,21 @@ import { jest } from '@jest/globals'
 import '@testing-library/jest-dom'
 import type { ReactNode } from 'react'
 
-// The variant mechanism (proxy rewrites, variant keys, BFF headers) is tested with a two-valued fixture dimension:
-// a shop config has a single variant. The real registry has its own test (lib/variant/__tests__/registry.test.ts).
+// The variant mechanism (proxy rewrites, variant keys, BFF headers) is tested with the real dimension and a few demo
+// selections: a shop config has a single variant. The real registry has its own test
+// (lib/variant/__tests__/registry.test.ts).
 jest.mock('@/lib/variant/registry', () => ({
   VARIANT_DIMENSIONS: [
     {
-      name: 'dataSource',
-      cookie: 'data-source',
-      header: 'X-Data-Source',
-      allowed: ['commercetools-set', 'mock-set', 'commercetools-algolia-set'],
-      defaultValue: 'commercetools-set',
+      name: 'integrations',
+      cookie: 'integrations',
+      header: 'X-Integrations',
+      allowed: [
+        'commercetools_none_contentful_none_commercetools',
+        'mock_none_mock_mock_mock',
+        'commercetools_algolia_contentful_none_commercetools',
+      ],
+      defaultValue: 'commercetools_none_contentful_none_commercetools',
     },
   ],
 }))

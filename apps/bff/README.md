@@ -20,9 +20,9 @@ The BFF serves each category (commerce, search, cms, psp, auth) from the integra
 
 #### How it works
 
-- `npm run setup` writes [`src/integrations.generated.ts`](src/integrations.generated.ts): the config, and the
-  `integration` export (descriptor, Nest module, port token) of each configured package. It is the only file in the
-  BFF that imports integration packages.
+- `npm run setup` writes [`config/shop/src/integrations.generated.ts`](../../config/shop/src/integrations.generated.ts)
+  (package `@config/shop`): the config, and the `integration` export (descriptor, Nest module, port token) of each
+  configured package. It is the only file that imports integration packages; the BFF reads it through `@config/shop`.
 - [`src/shop/shop.ts`](src/shop/shop.ts) checks that config against the installed descriptors once, at start
   (`SHOP_INTEGRATIONS`); a config changed without running setup stops the BFF with the fix.
 - [`DataSourceModule`](src/data-source/data-source.module.ts) imports the configured modules and builds

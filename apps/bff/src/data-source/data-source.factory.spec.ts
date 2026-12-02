@@ -1,6 +1,7 @@
 import type { Category } from '@core/integration-kit'
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
 import {
+  outsideSignIn,
   resolveIntegrations,
   selectionFor,
   type InstalledIntegration,
@@ -88,6 +89,19 @@ describe('DataSourceFactory', () => {
     })
   })
 
+  it("takes only its category's services from each port: a cms port cannot replace commerce's", () => {
+    const cms = ports['mock-cms'] as { getServices: () => object }
+    const own = cms.getServices
+    cms.getServices = () => ({ ...own(), cartService: { name: 'cms-cart' } })
+    try {
+      expect(createFactory(allMock).getServices().cartService).toEqual({
+        name: 'mock-cart',
+      })
+    } finally {
+      cms.getServices = own
+    }
+  })
+
   it('serves search from the search integration when one is configured', () => {
     const factory = createFactory({ ...allMock, search: 'acme' })
 
@@ -150,5 +164,30 @@ describe('DataSourceFactory', () => {
     ).toThrow(
       /run npm run setup\.\n {2}- No commerce integration "commercetools"\. Available for commerce: mock\./
     )
+  })
+})
+
+describe('whether the shop can sign in outside the commerce platform (fixed at start)', () => {
+  const platformAuth: InstalledIntegration = {
+    id: 'acme',
+    integration: {
+      ...stubPackage('acme', 'auth').integration,
+      descriptor: {
+        ...stubPackage('acme', 'auth').integration.descriptor,
+        requires: { commerce: 'acme' },
+      },
+    },
+  }
+  const shop = [stubPackage('acme', 'commerce'), platformAuth, ...installed]
+  const config = { demo: false, commerce: 'acme' }
+
+  it.each([
+    ["the platform's own sign-in only", { auth: 'acme' }, false],
+    ['a sign-in that is no platform’s own', { auth: 'mock' }, true],
+    ['no sign-in at all (guests only)', {}, true],
+  ])('%s', (_, auth, expected) => {
+    expect(
+      outsideSignIn(resolveIntegrations({ ...config, ...auth }, shop))
+    ).toBe(expected)
   })
 })

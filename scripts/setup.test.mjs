@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cpSync,
@@ -22,6 +22,7 @@ import {
   STOREFRONT_GENERATED,
   findIntegrations,
   loadConfig,
+  report,
   setup,
 } from "./setup.mjs";
 import { use } from "./use.mjs";
@@ -174,6 +175,65 @@ test("an unknown category is refused with the known ones", () => {
     'Unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
   ]);
 });
+
+test(
+  "an integration package declaring an unknown category is refused with the known ones, before anything is written",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    const pkg = join(root, "integrations/acme/payments");
+    mkdirSync(join(pkg, "src"), { recursive: true });
+    writeFileSync(
+      join(pkg, "package.json"),
+      JSON.stringify({ name: "@integrations/acme-payments" }),
+    );
+    writeFileSync(
+      join(pkg, "src/descriptor.ts"),
+      "export const descriptor = { category: 'payments', name: 'Acme', description: '', env: [], options: {} }\n",
+    );
+    const before = snapshot(root);
+
+    const result = await setup(root, { install: false });
+
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.errors, [
+      'integrations/acme/payments/src/descriptor.ts declares the unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
+    ]);
+    assert.deepEqual(changed(before, snapshot(root)), []);
+  }),
+);
+
+test(
+  "a failing install after the files are written says which files changed and how to finish or undo, no stack trace",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    const ran = [];
+    const result = await setup(root, {
+      exec: (command, args) => {
+        ran.push([command, ...args].join(" "));
+        throw Object.assign(new Error("Command failed: npm install"), {
+          status: 1,
+        });
+      },
+    });
+
+    assert.deepEqual(ran, ["npm install"]);
+    assert.equal(result.ok, false);
+    assert.equal(result.failed, "npm install");
+    assert.ok(result.written.includes(GENERATED), result.written.join(", "));
+
+    const error = mock.method(console, "error", () => {});
+    try {
+      report(result);
+    } finally {
+      error.mock.restore();
+      process.exitCode = undefined;
+    }
+    const [message] = error.mock.calls[0].arguments;
+    assert.match(message, /npm install. failed/);
+    assert.ok(message.includes(GENERATED), message);
+    assert.match(message, /run npm run setup again/);
+    assert.match(message, /undo/i);
+    assert.doesNotMatch(message, /\n\s+at /);
+  }),
+);
 
 test("commerce is required", () => {
   const result = resolveShop({ demo: false, auth: "mock" }, available);
@@ -330,6 +390,27 @@ test(
       'Unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
     ]);
   }),
+);
+
+test(
+  "use refuses a value wrapped over several lines (hand-formatted) and changes nothing",
+  withShop(
+    "  demo: true,\n  commerce: [\n    'mock',\n    'commercetools',\n  ],\n  auth: [\n    'mock',\n  ],",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      // switching a wrapped key, and adding a key next to a wrapped commerce
+      for (const args of [
+        ["commerce", "commercetools", "auth", "commercetools"],
+        ["cms", "mock"],
+      ]) {
+        const result = await use(root, args);
+        assert.equal(result.ok, false, args.join(" "));
+        assert.match(result.errors[0], /not on one line; edit it by hand/);
+      }
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
 );
 
 test(

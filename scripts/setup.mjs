@@ -52,6 +52,7 @@ const kit = () => import("@core/integration-kit");
  * (a vendor's core, migration tools) are support folders that come with any integration of that vendor.
  */
 export async function findIntegrations(root) {
+  const { CATEGORIES } = await kit();
   const available = [];
   const support = [];
   const errors = [];
@@ -68,7 +69,13 @@ export async function findIntegrations(root) {
         continue;
       }
       const { descriptor } = await import(pathToFileURL(file).href);
-      if (descriptor?.category !== folder) {
+      if (!CATEGORIES.includes(descriptor?.category)) {
+        errors.push(
+          `${path}/src/descriptor.ts declares the unknown category "${descriptor?.category}". Known categories: ${CATEGORIES.join(", ")}.`,
+        );
+        continue;
+      }
+      if (descriptor.category !== folder) {
         errors.push(
           `${path}/src/descriptor.ts declares category "${descriptor?.category}"; the folder must be named after its category.`,
         );
@@ -245,7 +252,7 @@ const quoted = (ids) =>
     ? `"${ids[0]}"`
     : `[${ids.map((id) => `"${id}"`).join(", ")}]`;
 
-/** apps/bff/src/integrations.generated.ts: the resolved config, and the `integration` export of each package. */
+/** config/shop/src/integrations.generated.ts: the resolved config, and the `integration` export of each package. */
 function generatedWiring(shop, selected) {
   const lines = [
     "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
@@ -371,7 +378,7 @@ export function writeFiles(root, files) {
 const run = (command, args, cwd) =>
   execFileSync(command, args, { cwd, stdio: "inherit" });
 
-export async function setup(root = REPO, { install = true } = {}) {
+export async function setup(root = REPO, { install = true, exec = run } = {}) {
   const config = await loadConfig(root);
   const checked = await checkShop(root, config);
   if (!checked.ok) {
@@ -379,17 +386,33 @@ export async function setup(root = REPO, { install = true } = {}) {
   }
   const files = await planFiles(root, checked);
   writeFiles(root, files);
+  const written = Object.keys(files);
   if (install) {
-    run("npm", ["install"], root);
-    run("npx", ["turbo", "run", "setup"], root);
+    for (const [command, ...args] of [
+      ["npm", "install"],
+      ["npx", "turbo", "run", "setup"],
+    ]) {
+      try {
+        exec(command, args, root);
+      } catch {
+        // The step printed its own error above; the files are written, so say how to finish or undo
+        return { ok: false, written, failed: [command, ...args].join(" ") };
+      }
+    }
   }
-  return { ok: true, shop: checked.shop, written: Object.keys(files) };
+  return { ok: true, shop: checked.shop, written };
 }
 
 export function report(result) {
   if (!result.ok) {
     console.error(
-      `Setup stopped, nothing was changed:\n${result.errors.map((e) => `  - ${e}`).join("\n")}`,
+      result.failed
+        ? [
+            `Setup wrote ${result.written.length ? result.written.join(", ") : "no files"}, then \`${result.failed}\` failed (its output is above).`,
+            "To finish: fix the cause and run npm run setup again.",
+            "To undo: restore those files and package-lock.json from version control.",
+          ].join("\n")
+        : `Setup stopped, nothing was changed:\n${result.errors.map((e) => `  - ${e}`).join("\n")}`,
     );
     process.exitCode = 1;
     return;

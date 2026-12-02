@@ -2,7 +2,7 @@ import {
   CATEGORIES,
   decodeSelection,
   encodeSelection,
-  pairingError,
+  unmetRequirement,
   type Category,
   type Selection,
 } from '@core/integration-kit'
@@ -28,8 +28,12 @@ export interface Option extends InstalledChoice {
   selection?: string
   /** Other categories that switch with it, so the pairing holds (shown before choosing) */
   alsoSwitches: Category[]
-  /** Why it cannot be chosen */
-  reason?: string
+  /** Why it cannot be chosen: the integration whose requirement no installed combination meets (names as declared) */
+  unavailable?: {
+    category: Category
+    name: string
+    requires: { category: Category; name: string }
+  }
 }
 
 export interface Row {
@@ -39,6 +43,28 @@ export interface Row {
 
 const changed = (from: Selection, to: Selection) =>
   CATEGORIES.filter((category) => from[category] !== to[category])
+
+const nameOf = (build: SwitcherBuild, category: Category, id: string) =>
+  build.integrations[category].find((choice) => choice.id === id)?.name ?? id
+
+function unavailable(
+  build: SwitcherBuild,
+  wanted: Selection,
+  available: Parameters<typeof unmetRequirement>[1]
+): Option['unavailable'] {
+  const unmet = unmetRequirement(wanted, available)
+  if (!unmet) {
+    return undefined
+  }
+  return {
+    category: unmet.category,
+    name: nameOf(build, unmet.category, unmet.id),
+    requires: {
+      category: unmet.needed,
+      name: nameOf(build, unmet.needed, unmet.neededId),
+    },
+  }
+}
 
 /** The switcher's rows for a visitor on `current` (an encoded selection). */
 export function buildRows(build: SwitcherBuild, current: string): Row[] {
@@ -70,7 +96,7 @@ export function buildRows(build: SwitcherBuild, current: string): Row[] {
             }
           : {
               alsoSwitches: [],
-              reason: pairingError(wanted, available) ?? 'Not available',
+              unavailable: unavailable(build, wanted, available),
             }),
       }
     }),

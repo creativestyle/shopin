@@ -69,7 +69,8 @@ export const SHOP_INTEGRATIONS = resolveIntegrations(config, installed)
 /** The integrations one request uses: the config's defaults, or (demo only) the visitor's valid choice. */
 export interface RequestSelection {
   selection: Selection
-  /** `shop` on the config's defaults, else the encoded selection (the variant the storefront rendered) */
+  /** `shop` on the config's defaults, else the encoded selection (with the demo on, the storefront's variant is the
+   * encoded selection even on the defaults) */
   key: string
   /** Cart and wishlist cookies of a commerce other than the config's default carry its id */
   cookieSuffix: string | undefined
@@ -132,3 +133,13 @@ export const PLATFORM_SIGN_IN = 'PLATFORM_SIGN_IN'
 /** Whether the shop serves a category at all (its routes are mounted only then). */
 export const serves = (category: Category) =>
   SHOP_INTEGRATIONS.byCategory[category].length > 0
+
+/**
+ * Whether a request can be served without the commerce platform's own sign-in: the shop has no sign-in (guests
+ * only), or one that is no platform's own. An auth that requires another commerce cannot pair with this one.
+ */
+export const outsideSignIn = ({ byCategory }: ResolvedIntegrations) =>
+  !byCategory.auth.length ||
+  byCategory.auth.some(
+    ({ integration }) => !integration.descriptor.requires?.commerce
+  )

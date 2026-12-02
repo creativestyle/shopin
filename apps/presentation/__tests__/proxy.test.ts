@@ -50,8 +50,8 @@ import { encodeSelection } from '@core/integration-kit'
 import { APP_ROUTE_SEGMENTS } from '@/lib/app-route-segments'
 
 // ─── Constants (real values from @config/constants) ──────────────────────────
-const DEFAULT_VARIANT = '~commercetools-set'
-const ALT_VARIANT = '~commercetools-algolia-set'
+const DEFAULT_VARIANT = '~commercetools_none_contentful_none_commercetools'
+const ALT_VARIANT = '~commercetools_algolia_contentful_none_commercetools'
 const BASE = 'http://localhost'
 
 // Preview tokens used across preview tests, minted with the real signer so they pass
@@ -218,10 +218,11 @@ describe('preview path routing — default locale', () => {
     expect(rewritePath(res)).toBe(`/${DEFAULT_VARIANT}/en/preview/slug`)
   })
 
-  it('uses default variant even when a data-source cookie is present', () => {
+  it('uses default variant even when a integrations cookie is present', () => {
     const res = proxy(
       makeRequest('/preview/slug', {
-        cookie: 'data-source=commercetools-algolia-set',
+        cookie:
+          'integrations=commercetools_algolia_contentful_none_commercetools',
       })
     )
     expect(rewritePath(res)).toBe(`/${DEFAULT_VARIANT}/en/preview/slug`)
@@ -587,7 +588,7 @@ describe('correlation ID', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 // 6. Cookie-based variant — internal rewrite, clean public URL
 // ─────────────────────────────────────────────────────────────────────────────
-// The data-source cookie (written by /setup) drives variant selection.
+// The integrations cookie (written by /setup) drives variant selection.
 // The proxy rewrites internally to the variant route but keeps the browser URL
 // clean — no redirect, just an internal Next.js rewrite that partitions the ISR cache.
 
@@ -595,30 +596,35 @@ describe('cookie-based variant (internal rewrite, clean URL)', () => {
   it('rewrites to alt-variant internally when the non-default cookie is present', () => {
     const res = proxy(
       makeRequest('/en/product', {
-        cookie: 'data-source=commercetools-algolia-set',
+        cookie:
+          'integrations=commercetools_algolia_contentful_none_commercetools',
       })
     )
     expect(res.status).not.toBe(302)
     expect(rewritePath(res)).toBe(`/${ALT_VARIANT}/en/product`)
   })
 
-  it('rewrites to the mock-set variant when the mock data-source cookie is present', () => {
+  it('rewrites to the mock_none_mock_mock_mock variant when the mock integrations cookie is present', () => {
     const res = proxy(
-      makeRequest('/en/product', { cookie: 'data-source=mock-set' })
+      makeRequest('/en/product', {
+        cookie: 'integrations=mock_none_mock_mock_mock',
+      })
     )
     expect(res.status).not.toBe(302)
-    expect(rewritePath(res)).toBe('/~mock-set/en/product')
+    expect(rewritePath(res)).toBe('/~mock_none_mock_mock_mock/en/product')
   })
 
-  it('rewrites to default-variant when the default data-source cookie is present', () => {
+  it('rewrites to default-variant when the default integrations cookie is present', () => {
     const res = proxy(
-      makeRequest('/en/product', { cookie: 'data-source=commercetools-set' })
+      makeRequest('/en/product', {
+        cookie: 'integrations=commercetools_none_contentful_none_commercetools',
+      })
     )
     expect(res.status).not.toBe(302)
     expect(rewritePath(res)).toBe(`/${DEFAULT_VARIANT}/en/product`)
   })
 
-  it('rewrites to default-variant when no data-source cookie is present', () => {
+  it('rewrites to default-variant when no integrations cookie is present', () => {
     const res = proxy(makeRequest('/en/product'))
     expect(res.status).not.toBe(302)
     expect(rewritePath(res)).toBe(`/${DEFAULT_VARIANT}/en/product`)
@@ -626,7 +632,10 @@ describe('cookie-based variant (internal rewrite, clean URL)', () => {
 
   it('rewrites a default-locale unprefixed path to the alt-variant internal route', () => {
     const res = proxy(
-      makeRequest('/setup', { cookie: 'data-source=commercetools-algolia-set' })
+      makeRequest('/setup', {
+        cookie:
+          'integrations=commercetools_algolia_contentful_none_commercetools',
+      })
     )
     expect(res.status).not.toBe(302)
     expect(rewritePath(res)).toBe(`/${ALT_VARIANT}/en/setup`)

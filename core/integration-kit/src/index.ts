@@ -111,11 +111,13 @@ export type PairingInfo = {
   descriptor: Pick<IntegrationDescriptor, 'category' | 'requires'>
 }
 
-/** The first integration whose `requires` the given choice breaks, as an error that names the fix. */
-export function pairingError(
+/** The first integration whose `requires` the given choice breaks: which one, and what it needs instead. */
+export function unmetRequirement(
   choice: Partial<Record<Category, string>>,
   available: readonly PairingInfo[]
-): string | undefined {
+):
+  | { category: Category; id: string; needed: Category; neededId: string }
+  | undefined {
   for (const category of CATEGORIES) {
     const id = choice[category]
     const descriptor = available.find(
@@ -124,34 +126,42 @@ export function pairingError(
     for (const [needed, neededId] of Object.entries(
       descriptor?.requires ?? {}
     )) {
-      const actual = choice[needed as Category]
-      if (actual !== neededId) {
-        // Both ways out, each one command: keep the partner and switch this category to one that works with it,
-        // or switch the partner too
-        const keep = available
-          .filter(
-            (a) =>
-              a.descriptor.category === category &&
-              [undefined, actual].includes(
-                a.descriptor.requires?.[needed as Category]
-              )
-          )
-          .map(
-            (a) =>
-              `npm run use ${actual ? `${needed} ${actual} ` : ''}${category} ${a.id}`
-          )
-        const fixes = [
-          ...keep,
-          `npm run use ${category} ${id} ${needed} ${neededId}`,
-        ]
-        return (
-          `${category} "${id}" requires ${needed} "${neededId}" (configured: ${actual ? `"${actual}"` : 'none'}). ` +
-          `Fix: ${fixes.join(', or ')}.`
-        )
+      if (choice[needed as Category] !== neededId) {
+        return { category, id: id!, needed: needed as Category, neededId }
       }
     }
   }
   return undefined
+}
+
+/** The first integration whose `requires` the given choice breaks, as an error that names the fix. */
+export function pairingError(
+  choice: Partial<Record<Category, string>>,
+  available: readonly PairingInfo[]
+): string | undefined {
+  const unmet = unmetRequirement(choice, available)
+  if (!unmet) {
+    return undefined
+  }
+  const { category, id, needed, neededId } = unmet
+  const actual = choice[needed]
+  // Both ways out, each one command: keep the partner and switch this category to one that works with it,
+  // or switch the partner too
+  const keep = available
+    .filter(
+      (a) =>
+        a.descriptor.category === category &&
+        [undefined, actual].includes(a.descriptor.requires?.[needed])
+    )
+    .map(
+      (a) =>
+        `npm run use ${actual ? `${needed} ${actual} ` : ''}${category} ${a.id}`
+    )
+  const fixes = [...keep, `npm run use ${category} ${id} ${needed} ${neededId}`]
+  return (
+    `${category} "${id}" requires ${needed} "${neededId}" (configured: ${actual ? `"${actual}"` : 'none'}). ` +
+    `Fix: ${fixes.join(', or ')}.`
+  )
 }
 
 /**

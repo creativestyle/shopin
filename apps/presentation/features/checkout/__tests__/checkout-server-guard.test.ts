@@ -12,6 +12,13 @@ jest.mock('@/lib/bff/core/bff-fetch-server', () => ({
   createBffFetchServer: jest.fn(),
 }))
 jest.mock('@/lib/logger', () => ({ logger: { warn: jest.fn() } }))
+// A shop by default; one test runs with the demo on
+let mockDemo: unknown = null
+jest.mock('@/lib/demo.generated', () => ({
+  get demo() {
+    return mockDemo
+  },
+}))
 jest.mock('@/lib/logger/logger-context', () => ({
   getCorrelationId: jest.fn(async () => 'corr-1'),
 }))
@@ -54,9 +61,9 @@ const COMPLETE_CART: CartResponse = {
   paymentInfo: { payments: [{ typeId: 'payment', id: 'payment-1' }] },
 }
 
-// The session cookie: `<access expiry in seconds>.<encrypted session>`
-const LIVE_SESSION = `${Math.floor(Date.now() / 1000) + 3600}.sealed`
-const EXPIRED_SESSION = `${Math.floor(Date.now() / 1000) - 60}.sealed`
+// The session cookie: `<access expiry in seconds>_<auth integration that wrote it>.<encrypted session>`
+const LIVE_SESSION = `${Math.floor(Date.now() / 1000) + 3600}_mock.sealed`
+const EXPIRED_SESSION = `${Math.floor(Date.now() / 1000) - 60}_mock.sealed`
 
 const SESSION_COOKIES = [
   { name: 'cart-guest-en', value: 'c1' },
@@ -153,7 +160,7 @@ describe('ensureCheckoutStep', () => {
     expect(headers.get('x-correlation-id')).toBe('corr-1')
   })
 
-  it("resolves the cart with mock-set's cart cookie and forwards it", async () => {
+  it("resolves the cart with mock_none_mock_mock_mock's cart cookie and forwards it", async () => {
     setCookies([
       { name: 'cart-guest-USD-mock', value: 'c1' },
       { name: 'session', value: LIVE_SESSION },
@@ -161,7 +168,7 @@ describe('ensureCheckoutStep', () => {
     respondWithCart({ ...BASE_CART, billingAddress: ADDRESS })
 
     await expect(
-      runWithRequestVariant({ dataSource: 'mock-set' }, () =>
+      runWithRequestVariant({ integrations: 'mock_none_mock_mock_mock' }, () =>
         ensureCheckoutStep('shipping')
       )
     ).resolves.not.toBeNull()
@@ -227,6 +234,22 @@ describe('ensureCheckoutStep', () => {
       expect(redirect).not.toHaveBeenCalled()
     }
   )
+
+  it("defers to the client guard with only another auth integration's access token", async () => {
+    // demo: the visitor switched to commercetools' sign-in; the live token in the cookie is the mock's
+    mockDemo = { defaultSelection: 'mock_none_mock_mock_mock' }
+    try {
+      await expect(
+        runWithRequestVariant(
+          { integrations: 'commercetools_none_mock_mock_commercetools' },
+          () => ensureCheckoutStep('payment')
+        )
+      ).resolves.toBeNull()
+      expect(baseFetch).not.toHaveBeenCalled()
+    } finally {
+      mockDemo = null
+    }
+  })
 })
 
 describe('ensureCheckoutEntry', () => {

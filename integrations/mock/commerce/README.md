@@ -12,11 +12,11 @@ Implements the commerce port, like `@integrations/commercetools-commerce`. Its p
 
 ## Usage
 
-This module is used by the BFF (Backend for Frontend) when the shop config (`config/shop/shopin.config.ts`) chooses it: `npm run setup` wires its `integration` export into `apps/bff/src/integrations.generated.ts`.
+This module is used by the BFF (Backend for Frontend) when the shop config (`config/shop/shopin.config.ts`) chooses it: `npm run setup` wires its `integration` export into `config/shop/src/integrations.generated.ts`.
 
 ## Integration
 
-The shop config (`config/shop/shopin.config.ts`) chooses it for its category; `npm run setup` then wires its `integration` export into the BFF (`apps/bff/src/integrations.generated.ts`).
+The shop config (`config/shop/shopin.config.ts`) chooses it for its category; `npm run setup` then wires its `integration` export into the BFF's wiring (`config/shop/src/integrations.generated.ts`).
 
 ## License
 

@@ -38,6 +38,14 @@ type Session = z.infer<typeof SessionSchema>
 export const SESSION_COOKIE_MAX_BYTES = 4096
 // The attributes the BFF sets (Max-Age, Path, Expires, HttpOnly, Secure, SameSite), generously
 const COOKIE_ATTRIBUTE_BYTES = 120
+
+/** The token cookies of before the session cookie (refresh tokens lived 200 days): cleared where they are left. */
+const OLD_TOKEN_COOKIES = [
+  'access_token',
+  'refresh_token',
+  'access_token-mock',
+  'refresh_token-mock',
+]
 const cookieBytes = (value: string) =>
   Buffer.byteLength(`${SESSION_COOKIE_NAME}=${value}`) + COOKIE_ATTRIBUTE_BYTES
 
@@ -78,6 +86,11 @@ export class TokenStorageService {
   /** Read once per request; a missing, tampered or old-format cookie is an empty session. */
   private load(): Promise<Session> {
     this.session ??= (async () => {
+      for (const name of OLD_TOKEN_COOKIES) {
+        if (this.cookieService.getCookie(name) !== undefined) {
+          this.cookieService.clearCookie(name)
+        }
+      }
       const value = this.cookieService.getCookie(SESSION_COOKIE_NAME)
       const parsed = value && parseSessionCookie(value)
       if (!parsed) {
@@ -87,7 +100,11 @@ export class TokenStorageService {
         return SessionSchema.parse(
           await this.tokenEncryptionService.decrypt(parsed.encrypted)
         )
-      } catch {
+      } catch (error) {
+        // The reason only: the cookie value stays out of the logs
+        this.logger.warn(
+          `Session cookie cleared: decryption or validation failed (${error instanceof Error ? error.message : 'unknown error'})`
+        )
         this.cookieService.clearCookie(SESSION_COOKIE_NAME)
         return { vault: {}, customers: {}, guests: {} }
       }
@@ -147,11 +164,12 @@ export class TokenStorageService {
       session,
       REFRESH_TOKEN_MAX_AGE
     )
-    // The plain expiry in front is not secret and not trusted: the storefront reads it only to decide whether to
-    // call the BFF (a server-side call must not refresh tokens the browser never receives). The BFF reads only the
-    // encrypted part (load), so changing the prefix changes nothing here.
+    // The plain expiry in front, and the auth integration it belongs to, are not secret and not trusted: the
+    // storefront reads them only to decide whether to call the BFF (a server-side call must not refresh tokens the
+    // browser never receives, e.g. after a demo switch to another sign-in). The BFF reads only the encrypted part
+    // (load), so changing the prefix changes nothing here.
     const accessExpiresAt = session.vault[this.authId]?.accessExpiresAt ?? 0
-    return formatSessionCookie(accessExpiresAt / 1000, encrypted)
+    return formatSessionCookie(accessExpiresAt / 1000, this.authId, encrypted)
   }
 
   /** The active auth integration's tokens, with the access token only while it lives. */

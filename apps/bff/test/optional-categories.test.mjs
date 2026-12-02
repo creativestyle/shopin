@@ -1,4 +1,4 @@
-// A shop that leaves out the optional categories cms and psp (patched into the built wiring before it loads):
+// A shop that leaves out the optional categories cms, psp and auth (patched into the built wiring before it loads):
 // their routes are not mounted, and capabilities report no integration for them.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -18,7 +18,7 @@ Object.assign(process.env, {
   LOG_LEVEL: 'silent',
 })
 
-const LEFT_OUT = ['cms', 'psp']
+const LEFT_OUT = ['cms', 'psp', 'auth']
 const wiring = createRequire(import.meta.url)('@config/shop')
 for (const category of LEFT_OUT) {
   delete wiring.config[category]
@@ -47,6 +47,11 @@ test('the routes of a left-out category answer 404', async () => {
   ]) {
     assert.equal((await request(server).get(path)).status, 404, path)
   }
+  assert.equal(
+    (await request(server).post('/bff/auth/login').send({})).status,
+    404,
+    '/bff/auth/login'
+  )
   // the commerce routes stay
   assert.equal((await request(server).get('/bff/capabilities')).status, 200)
 })
@@ -60,6 +65,6 @@ test('capabilities report no integration for a left-out category', async () => {
     search: null,
     cms: null,
     psp: null,
-    auth: 'mock',
+    auth: null,
   })
 })

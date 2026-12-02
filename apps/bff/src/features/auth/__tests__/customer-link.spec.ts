@@ -131,6 +131,28 @@ describe('customer linking for an outside identity provider', () => {
     )
   })
 
+  it('two first sign-ins at once: the one whose create fails takes the customer the other created', async () => {
+    const { link, customerLinkService } = createLink(outsideAuth)
+    customerLinkService.findByExternalId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'created-by-the-other' })
+    customerLinkService.create.mockRejectedValueOnce(
+      new Error('DuplicateField: externalId')
+    )
+
+    await expect(link.customerFor(signIn())).resolves.toBe(
+      'created-by-the-other'
+    )
+  })
+
+  it('a failed create with no customer to find afterwards is still a failure', async () => {
+    const { link, customerLinkService } = createLink(outsideAuth)
+    const failure = new Error('commerce unavailable')
+    customerLinkService.create.mockRejectedValueOnce(failure)
+
+    await expect(link.customerFor(signIn())).rejects.toBe(failure)
+  })
+
   it('refuses an unverified email before looking anything up', async () => {
     const { link, customerLinkService } = createLink(outsideAuth)
 

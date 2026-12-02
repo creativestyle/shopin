@@ -4,34 +4,55 @@
 export const CSRF_TOKEN_COOKIE_NAME = 'csrf_token'
 
 /**
- * The one session cookie (HttpOnly, encrypted by the BFF): `<access expiry>.<encrypted session>`. The expiry
- * (seconds since epoch, 0 without an access token) is not secret: the storefront reads it to know whether the BFF
- * could answer without refreshing; the BFF trusts only the encrypted part.
+ * The one session cookie (HttpOnly, encrypted by the BFF): `<access expiry>_<auth id>.<encrypted session>`. The
+ * expiry (seconds since epoch, 0 without an access token) and the auth integration it belongs to are not secret:
+ * the storefront reads them to know whether the BFF could answer without refreshing; the BFF trusts only the
+ * encrypted part. Integration ids hold no `_`.
  */
 export const SESSION_COOKIE_NAME = 'session'
 
 export function formatSessionCookie(
   accessExpiresAtSeconds: number,
+  authId: string,
   encrypted: string
 ): string {
-  return `${Math.max(0, Math.floor(accessExpiresAtSeconds))}.${encrypted}`
+  return `${Math.max(0, Math.floor(accessExpiresAtSeconds))}_${authId}.${encrypted}`
 }
 
 export function parseSessionCookie(
   value: string
-): { accessExpiresAtSeconds: number; encrypted: string } | undefined {
+):
+  | { accessExpiresAtSeconds: number; authId: string; encrypted: string }
+  | undefined {
   const dot = value.indexOf('.')
-  const accessExpiresAtSeconds = Number(value.slice(0, dot))
-  if (dot <= 0 || !Number.isInteger(accessExpiresAtSeconds)) {
+  const [expiry, authId, ...rest] = value.slice(0, Math.max(dot, 0)).split('_')
+  const accessExpiresAtSeconds = Number(expiry)
+  if (
+    dot <= 0 ||
+    !authId ||
+    rest.length ||
+    !Number.isInteger(accessExpiresAtSeconds)
+  ) {
     return undefined
   }
-  return { accessExpiresAtSeconds, encrypted: value.slice(dot + 1) }
+  return { accessExpiresAtSeconds, authId, encrypted: value.slice(dot + 1) }
 }
 
-/** Whether a session cookie carries an access token the BFF can use without refreshing it. */
-export function hasLiveAccessToken(value: string, nowMs = Date.now()) {
+/**
+ * Whether a session cookie carries an access token the BFF can use without refreshing it: a live one, of the auth
+ * integration the request uses (`authId`; leave it out when every request has the same).
+ */
+export function hasLiveAccessToken(
+  value: string,
+  authId?: string,
+  nowMs = Date.now()
+) {
   const parsed = parseSessionCookie(value)
-  return !!parsed && parsed.accessExpiresAtSeconds * 1000 > nowMs
+  return (
+    !!parsed &&
+    (authId === undefined || parsed.authId === authId) &&
+    parsed.accessExpiresAtSeconds * 1000 > nowMs
+  )
 }
 
 /**
@@ -70,6 +91,12 @@ export const ACCESS_TOKEN_TOKEN = 'ACCESS_TOKEN_TOKEN'
  * commerce platform's own (an outside identity provider, or its guests)
  */
 export const COMMERCE_SESSION_TOKEN = 'COMMERCE_SESSION_TOKEN'
+
+/**
+ * Dependency injection token, fixed at start: whether the shop can serve a request without the commerce platform's
+ * own sign-in (no sign-in at all, or one that is no platform's own), so commerce acts through its session owner
+ */
+export const OUTSIDE_SIGN_IN_TOKEN = 'OUTSIDE_SIGN_IN_TOKEN'
 
 /**
  * TTL for email verification tokens (in minutes)

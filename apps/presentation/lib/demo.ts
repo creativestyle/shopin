@@ -15,6 +15,8 @@ export interface DemoSelectorLabels {
   selected: string
   currentSelection: string
   alsoSwitches: string
+  notAvailable: string
+  requires: string
   categories: Record<string, string>
 }
 

@@ -13,6 +13,9 @@ export interface IntegrationSelectorLabels {
   currentSelection: string
   /** e.g. "Also switches: auth" */
   alsoSwitches: string
+  /** e.g. "Not available: Algolia (Search) requires commercetools (Commerce)" */
+  notAvailable: string
+  requires: string
   categories: Record<Category, string>
 }
 
@@ -66,11 +69,21 @@ export function IntegrationSelector({
                 const nameId = `${headingId}-${option.id}-name`
                 const buttonId = `${headingId}-${option.id}-button`
                 const descriptionId = `${headingId}-${option.id}-description`
-                const note =
-                  option.reason ??
-                  (option.alsoSwitches.length
+                const named = ({
+                  name,
+                  category: c,
+                }: {
+                  name: string
+                  category: Category
+                }) => `${name} (${labels.categories[c]})`
+                const { unavailable } = option
+                const note = !option.selection
+                  ? unavailable
+                    ? `${labels.notAvailable}: ${named(unavailable)} ${labels.requires} ${named(unavailable.requires)}`
+                    : labels.notAvailable
+                  : option.alsoSwitches.length
                     ? `${labels.alsoSwitches} ${option.alsoSwitches.map((c) => labels.categories[c]).join(', ')}`
-                    : undefined)
+                    : undefined
                 return (
                   <div
                     key={option.id}

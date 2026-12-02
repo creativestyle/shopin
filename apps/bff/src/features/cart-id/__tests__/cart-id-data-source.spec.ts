@@ -1,7 +1,7 @@
 import type { Category } from '@core/integration-kit'
 import { CartIdService } from '../cart-id.service'
 import { CartKeyService } from '../cart-key.service'
-import { getCartKey } from '../cart.utils'
+import { getCartKey, isCartKeyOfCommerce } from '../cart.utils'
 import {
   resolveIntegrations,
   selectionFor,
@@ -147,5 +147,26 @@ describe('CartIdService across commerce integrations', () => {
     await createCartIdService(cookies, 'mock').deleteCartIdsOfAllDataSources()
 
     expect(cookies.jar.size).toBe(0)
+  })
+})
+
+describe('isCartKeyOfCommerce', () => {
+  it('matches the whole suffix: an id ending like another does not claim its cart', () => {
+    expect(isCartKeyOfCommerce('cart-guest-USD-other-mock', 'mock', [])).toBe(
+      false
+    )
+    expect(
+      isCartKeyOfCommerce('cart-guest-USD-other-mock', 'other-mock', [])
+    ).toBe(true)
+    // the default commerce: no suffix, and none of the others'
+    expect(isCartKeyOfCommerce('cart-guest-USD', undefined, ['mock'])).toBe(
+      true
+    )
+    expect(
+      isCartKeyOfCommerce('cart-guest-USD-other-mock', undefined, ['mock'])
+    ).toBe(true)
+    expect(
+      isCartKeyOfCommerce('cart-guest-USD-mock', undefined, ['mock'])
+    ).toBe(false)
   })
 })

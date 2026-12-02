@@ -16,7 +16,7 @@ The demo lets a visitor switch integrations per category at `/setup`, at once, w
 `npm run setup` adds these packages to the apps only with the demo on, and writes what the apps use from them:
 
 - `apps/presentation/lib/demo.generated.ts` — the demo components and what the switcher offers; `null` with the demo off (then `/setup` answers 404 and the notice and tags render nothing).
-- `apps/bff/src/integrations.generated.ts` — `readSelection`; `undefined` with the demo off, so no request can choose its integrations.
+- `config/shop/src/integrations.generated.ts` — `readSelection`; `undefined` with the demo off, so no request can choose its integrations.
 
 A shop build (demo off) therefore contains none of the demo. To drop the workspace altogether, turn the demo off, run setup, then delete `demo/` and the `@source '../../../demo/…'` lines in `apps/presentation/app/globals.css`.
 
