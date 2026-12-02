@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CATEGORIES } from "@core/integration-kit";
+import { CATEGORIES, knownCategories } from "@core/integration-kit";
 import {
   CONFIG_FILE,
   checkShop,
@@ -13,8 +13,11 @@ import {
   findIntegrations,
 } from "./setup.mjs";
 
+/** `npm run use <category> none` leaves the category out (the kit's reserved id: no integration is named so) */
+const NONE = "none";
+
 const USAGE =
-  "Usage: npm run use <category> <integration> [<category> <integration> ...]\n" +
+  "Usage: npm run use <category> <integration|none> [<category> <integration|none> ...]\n" +
   "       (e.g. npm run use commerce commercetools auth commercetools)\n" +
   "       npm run use demo [off]";
 
@@ -39,7 +42,7 @@ async function nextConfig(root, config, args) {
       return { error: USAGE };
     }
     const on = second === undefined;
-    const { available } = await findIntegrations(root);
+    const { available } = await findIntegrations(root, config);
     const next = { ...config, demo: on };
     for (const category of CATEGORIES) {
       const current = config[category];
@@ -68,47 +71,71 @@ async function nextConfig(root, config, args) {
   const next = { ...config };
   for (let i = 0; i < args.length; i += 2) {
     const [category, id] = [args[i], args[i + 1]];
-    if (!CATEGORIES.includes(category)) {
+    if (!knownCategories(config).includes(category)) {
       return {
-        error: `Unknown category "${category}". Known categories: ${CATEGORIES.join(", ")}.`,
+        error: `Unknown category "${category}". Known categories: ${knownCategories(config).join(", ")}.`,
       };
     }
+    if (id === NONE) {
+      delete next[category];
+      continue;
+    }
     const current = [config[category] ?? []].flat();
-    // Demo keeps the others installed and makes this one the default
-    next[category] = config.demo ? [...new Set([id, ...current])] : id;
+    // Demo keeps the others installed and makes this one the default; a shop's own category is not in the demo
+    next[category] =
+      config.demo && CATEGORIES.includes(category)
+        ? [...new Set([id, ...current])]
+        : id;
   }
   return { next };
 }
 
-// A whole value on its key's line: a string, a one-line array, a boolean or null, then an optional comma and comment
-const ONE_LINE_VALUE = String.raw`(?:'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|true|false|null)[ \t]*,?[ \t]*(?:\/\/.*)?`;
+// A whole value on its key's line (a string, a one-line array, a boolean or null), between the key and an optional
+// comma and comment, and its newline. Only the value is replaced, so switching back gives the line back.
+const VALUE = String.raw`'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|true|false|null`;
 const keyLine = (key) =>
-  new RegExp(`^(\\s*)${key}:[ \\t]*${ONE_LINE_VALUE}$`, "m");
+  new RegExp(
+    String.raw`^([ \t]*)(${key}:[ \t]*)(${VALUE})([ \t]*,?[ \t]*(?:\/\/.*)?)$(\n?)`,
+    "m",
+  );
 const notOnOneLine = (key) => ({
   error: `${CONFIG_FILE}: "${key}" is not on one line; edit it by hand.`,
 });
 
-/** Rewrites only the lines of the keys that changed; a key whose value is not whole on one line is left to a person. */
+/** Rewrites only the values of the keys that changed (a key left out: its line); a key whose value is not whole on one line is left to a person. */
 function editConfigText(text, config, next) {
   let out = text;
   const quote = quoteOf(text);
-  for (const key of Object.keys(next)) {
+  for (const key of new Set([...Object.keys(config), ...Object.keys(next)])) {
     if (literal(next[key]) === literal(config[key])) {
       continue;
     }
     const line = keyLine(key);
     if (line.test(out)) {
-      out = out.replace(line, `$1${key}: ${literal(next[key], quote)},`);
+      out = out.replace(line, (_line, indent, name, _value, rest, newline) =>
+        key in next
+          ? `${indent}${name}${literal(next[key], quote)}${rest}${newline}`
+          : "",
+      );
     } else if (key in config) {
       return notOnOneLine(key);
-    } else if (keyLine("commerce").test(out)) {
-      // a new key goes after commerce, which must be whole on its line not to land inside it
-      out = out.replace(
-        keyLine("commerce"),
-        `$&\n$1${key}: ${literal(next[key], quote)},`,
-      );
     } else {
-      return notOnOneLine("commerce");
+      // a new key goes where it was left out: after the nearest category before it that the file has (commerce at
+      // least), whose line must be whole not to land inside it, and gets a comma if it was the last
+      const known = knownCategories(next);
+      const after = known
+        .slice(0, known.indexOf(key))
+        .reverse()
+        .find((k) => keyLine(k).test(out));
+      if (!after) {
+        return notOnOneLine("commerce");
+      }
+      out = out.replace(
+        keyLine(after),
+        (_line, indent, name, value, rest, newline) =>
+          `${indent}${name}${value}${/^[ \t]*,/.test(rest) ? rest : `,${rest}`}${newline || "\n"}` +
+          `${indent}${key}: ${literal(next[key], quote)},\n`,
+      );
     }
   }
   return { text: out };

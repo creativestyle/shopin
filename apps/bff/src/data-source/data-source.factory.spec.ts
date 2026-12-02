@@ -1,4 +1,3 @@
-import type { Category } from '@core/integration-kit'
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
 import {
   outsideSignIn,
@@ -8,7 +7,7 @@ import {
 } from '../shop/shop'
 import { DataSourceFactory } from './data-source.factory'
 
-function stubPackage(id: string, category: Category): InstalledIntegration {
+function stubPackage(id: string, category: string): InstalledIntegration {
   return {
     id,
     integration: {
@@ -156,6 +155,15 @@ describe('DataSourceFactory', () => {
       psp: null,
       auth: null,
     })
+  })
+
+  it("loads the integration of a shop's own category with the others (its Nest module is imported)", () => {
+    const reviews = stubPackage('acme', 'reviews')
+    const { all } = resolveIntegrations(
+      { ...allMock, categories: ['reviews'], reviews: 'acme' },
+      [...installed, reviews]
+    )
+    expect(all).toContain(reviews)
   })
 
   it('stops at start when the config names an integration setup did not install', () => {

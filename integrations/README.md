@@ -38,6 +38,10 @@ The storefront still imports `mock/psp`'s demo payment page (`@integrations/mock
 
 One line per category in `config/shop/shopin.config.ts` (`npm run use <category> <integration> …` changes it; pairs that need each other go in one call, e.g. `npm run use commerce commercetools auth commercetools`), then `npm run setup`. Setup refuses an unknown category or integration and a pairing that cannot work, before it changes anything. It writes the root workspaces, the BFF's dependencies and [`config/shop/src/integrations.generated.ts`](../config/shop/src/integrations.generated.ts), the one BFF file that imports integration packages. See the [BFF README – How it works](../apps/bff/README.md#how-it-works).
 
+`npm run use <category> none` leaves a category out again. Switching and switching back gives the config, the files setup writes and `package-lock.json` back byte for byte; the lock only while no newer version matching an integration's dependency ranges was published in between (npm resolves them again). Setup never writes `.env`: it lists the variables the configured integrations read that `.env` does not name yet.
+
+A shop can add its own kinds of category next to SHOPin's: declare them in the config and give each a line (`categories: ['reviews'], reviews: 'acme'`, with `satisfies ShopConfig<'reviews'>`). Its integrations live in `integrations/<vendor>/<category>` like SHOPin's; the BFF imports their Nest module, so its port can be injected. Routes for the category go into a BFF feature module (controller → service → port), behind the BFF's guards (CSRF, throttling) like every other route; an integration declares no controllers. A category neither SHOPin's nor declared is still refused.
+
 ## Package READMEs
 
 - [@integrations/commercetools-core](./commercetools/core/README.md)

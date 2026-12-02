@@ -14,7 +14,7 @@ import { config, installed } from '@config/shop'
 
 export interface InstalledIntegration {
   id: string
-  integration: IntegrationPackage
+  integration: IntegrationPackage<string>
 }
 
 export interface ResolvedIntegrations {
@@ -46,21 +46,29 @@ export function resolveIntegrations(
       `The shop config does not match the installed integrations; run npm run setup.\n${result.errors.map((e) => `  - ${e}`).join('\n')}`
     )
   }
+  const installed = (category: string, ids: string[]) =>
+    ids.map(
+      (id) =>
+        packages.find(
+          (p) => p.id === id && p.integration.descriptor.category === category
+        )!
+    )
   const byCategory = Object.fromEntries(
     CATEGORIES.map((category) => [
       category,
-      result.shop.categories[category].map(
-        (id) =>
-          packages.find(
-            (p) => p.id === id && p.integration.descriptor.category === category
-          )!
-      ),
+      installed(category, result.shop.categories[category]),
     ])
   ) as Record<Category, InstalledIntegration[]>
   return {
     shop: result.shop,
     byCategory,
-    all: CATEGORIES.flatMap((category) => byCategory[category]),
+    // the shop's own categories too: the BFF imports their modules (their port); their routes are a BFF feature module
+    all: [
+      ...CATEGORIES.flatMap((category) => byCategory[category]),
+      ...Object.entries(result.shop.own).flatMap(([category, ids]) =>
+        installed(category, ids)
+      ),
+    ],
   }
 }
 
