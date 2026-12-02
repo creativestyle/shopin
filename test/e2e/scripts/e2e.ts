@@ -1,9 +1,7 @@
 /**
- * `npm run e2e -- [category=integration ...] [playwright args]`
- * e.g. `npm run e2e -- commerce=commercetools search=algolia --project desktop`
+ * `npm run e2e -- [playwright args]`, e.g. `npm run e2e -- --project desktop`
  *
- * Categories default to mock. The choice is validated here, then passed to
- * Playwright (and the stack it starts) as E2E_<CATEGORY> env vars.
+ * Runs on the integrations the shop config installed (npm run setup); see stack/integration-choice.ts.
  *
  * Runs in two passes with one run id: every project but `faults`, then the
  * fault specs alone (E2E_FAULT_RUN=1), so their global fault rules never reach
@@ -13,23 +11,28 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import {
-  integrationEnv,
-  resolveIntegrations,
-  splitIntegrationArgs,
-} from '../stack/integration-choice'
+import { resolveIntegrations } from '../stack/integration-choice'
 
 const FAULTS_PROJECT = 'faults'
 
-const { choices, rest } = splitIntegrationArgs(process.argv.slice(2))
-const env: NodeJS.ProcessEnv = { ...process.env, ...integrationEnv(choices) }
+const args = process.argv.slice(2)
 
-try {
-  resolveIntegrations(env)
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error)
+// `npm run e2e:demo`: the variant and provider-switch specs, on the demo config only
+const isDemoRun = args.includes('--demo')
+if (isDemoRun && !resolveIntegrations().demo) {
+  console.error(
+    '[e2e] e2e:demo needs the demo config: npm run use demo && npm run setup (repo root), then npm run build here'
+  )
   process.exit(1)
 }
+const rest = isDemoRun
+  ? [
+      ...args.filter((arg) => arg !== '--demo'),
+      '--project=platform',
+      '--project=demo',
+    ]
+  : args
+const env: NodeJS.ProcessEnv = { ...process.env }
 
 env.E2E_RUN_ID ??= `${new Date()
   .toISOString()

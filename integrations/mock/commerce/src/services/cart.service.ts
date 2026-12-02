@@ -31,8 +31,12 @@ import {
   createShopinPrice,
   createShopinLineItem,
 } from '../generators/shopin-cart'
-import { MockSessionService } from '../session/mock-session.service'
-import { customerOwner, guestOwner } from '../session/mock-session-store'
+import {
+  MockSessionService,
+  customerOwner,
+  guestOwner,
+  onSignIn,
+} from '@integrations/mock-core'
 
 // Mirrors the commercetools `deliveryTime` custom field; pickup methods have none
 const MOCK_DELIVERY_TIMES: Record<string, Record<string, string>> = {
@@ -115,6 +119,8 @@ export function moveGuestCartsToCustomer(
     cartOwnerStore.delete(guestCartId)
   }
 }
+
+onSignIn(moveGuestCartsToCustomer)
 
 @Injectable()
 export class CartService {

@@ -7,11 +7,8 @@ import {
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { ACCESS_TOKEN_TOKEN } from '@config/constants'
-import type {
-  LoginRequest,
-  LoginResponse,
-  TokenFields,
-} from '@core/contracts/auth/login'
+import type { LoginRequest, TokenFields } from '@core/contracts/auth/login'
+import type { SignInResult } from '@core/contracts/auth/identity'
 import { createCustomerScope } from '../scopes'
 import { CommercetoolsErrorMatcher } from '../utils/commercetools-error-matcher'
 import { OAuthTokenService } from './oauth-token.service'
@@ -33,9 +30,7 @@ export class CommercetoolsLoginService {
     private readonly accessTokenProvider?: TokenProvider
   ) {}
 
-  async login(
-    loginRequest: LoginRequest
-  ): Promise<LoginResponse & TokenFields> {
+  async login(loginRequest: LoginRequest): Promise<SignInResult & TokenFields> {
     try {
       await this.checkEmailVerification(loginRequest.email)
 
@@ -43,12 +38,24 @@ export class CommercetoolsLoginService {
       await this.mergeAnonymousCart(loginRequest, projectKey)
 
       const tokenData = await this.requestOAuthTokens(loginRequest, projectKey)
+      // The password was right: the customer exists
+      const customer = (await this.findCustomer(loginRequest.email))!
 
       return {
         success: true,
         accessToken: tokenData.accessToken,
         refreshToken: tokenData.refreshToken,
         expiresIn: tokenData.expiresIn,
+        identity: {
+          provider: 'commercetools',
+          subject: customer.id,
+          email: customer.email,
+          emailVerified: customer.isEmailVerified !== false,
+          firstName: customer.firstName,
+          lastName: customer.lastName,
+        },
+        // commercetools' own sign-in: the guest session was taken over (mergeAnonymousCart)
+        handover: { customerId: customer.id },
       }
     } catch (error: unknown) {
       if (this.errorMatcher.isInvalidCredentialsError(error)) {
@@ -58,28 +65,29 @@ export class CommercetoolsLoginService {
     }
   }
 
+  private async findCustomer(email: string) {
+    const customersResponse = await this.serverClientService
+      .getClient()
+      .customers()
+      .get({
+        queryArgs: {
+          // JSON quoting escapes quotes and backslashes in the predicate's string literal
+          where: `email=${JSON.stringify(email)}`,
+          limit: 1,
+        },
+      })
+      .execute()
+    return customersResponse.body.results?.[0]
+  }
+
   /**
    * Checks if the customer's email is verified before allowing login.
    * Only blocks login if isEmailVerified is explicitly false (not undefined/null).
    */
   private async checkEmailVerification(email: string): Promise<void> {
     try {
-      const serverClient = this.serverClientService.getClient()
-      const customersResponse = await serverClient
-        .customers()
-        .get({
-          queryArgs: {
-            where: `email="${email}"`,
-            limit: 1,
-          },
-        })
-        .execute()
-
-      if (
-        customersResponse.body.results?.length &&
-        customersResponse.body.results[0]
-      ) {
-        const customer = customersResponse.body.results[0]
+      const customer = await this.findCustomer(email)
+      if (customer) {
         // Explicitly check for false - undefined/null means verification status is unknown, allow login
         if (customer.isEmailVerified === false) {
           throw new ForbiddenException(

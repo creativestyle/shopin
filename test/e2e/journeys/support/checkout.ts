@@ -5,7 +5,7 @@
 
 import { expect, type Page } from '@playwright/test'
 import { bffApi } from './bff-api'
-import { DATA_SOURCE } from './fixtures'
+import { SELECTION } from './fixtures'
 import { findProductUrl, openRoute, productPage } from './pages'
 import { TEST_DATA, uniqueEmail } from './test-data'
 
@@ -23,7 +23,7 @@ async function addProductToCart(page: Page) {
 /** A cart with a product and every checkout step completed, ready for review. */
 export async function prepareCheckout(page: Page) {
   await addProductToCart(page)
-  const api = bffApi(page.context().request, DATA_SOURCE)
+  const api = bffApi(page.context().request, SELECTION)
   const { countryCode, ...address } = TEST_DATA.address
   const fullAddress = {
     ...address,

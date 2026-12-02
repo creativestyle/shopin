@@ -1,0 +1,412 @@
+// npm run setup: checks config/shop/shopin.config.ts against the integrations in integrations/<id>/<category>,
+// and only when everything holds writes the files that make exactly those integrations part of the shop
+// (root workspaces, app dependencies, missing env names in .env), then installs and builds the core packages.
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
+export const CONFIG_FILE = "config/shop/shopin.config.ts";
+const INTEGRATIONS = "integrations";
+const APPS = "apps";
+const INTEGRATION_SCOPE = "@integrations/";
+export const GENERATED = "config/shop/src/integrations.generated.ts";
+/** The package that holds the wiring: it depends on the configured integrations, the BFF on it */
+const WIRING_PACKAGE = "config/shop/package.json";
+export const DEMO_GENERATED = "apps/presentation/lib/demo.generated.ts";
+/** The storefront's own wiring: pages an integration brings (the psp's payment page) */
+export const STOREFRONT_GENERATED =
+  "apps/presentation/lib/integrations.generated.ts";
+const DEMO_SCOPE = "@demo/";
+/** The demo packages each app gets with the demo on, and only then */
+const DEMO_DEPENDENCIES = {
+  presentation: [
+    "@demo/data-source-selector",
+    "@demo/demo-disclaimer",
+    "@demo/mock-tracking-tags",
+  ],
+};
+
+const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
+const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
+const dirs = (dir) =>
+  existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => d.name)
+        .sort()
+    : [];
+
+/** The kit is a built package: the npm scripts build it before running this file. */
+const kit = () => import("@core/integration-kit");
+
+/**
+ * Every package under integrations/<id>/<folder>: those with src/descriptor.ts are integrations, the rest
+ * (a vendor's core, migration tools) are support folders that come with any integration of that vendor.
+ */
+export async function findIntegrations(root) {
+  const available = [];
+  const support = [];
+  const errors = [];
+  for (const id of dirs(join(root, INTEGRATIONS))) {
+    for (const folder of dirs(join(root, INTEGRATIONS, id))) {
+      const path = `${INTEGRATIONS}/${id}/${folder}`;
+      if (!existsSync(join(root, path, "package.json"))) {
+        continue;
+      }
+      const packageName = readJson(join(root, path, "package.json")).name;
+      const file = join(root, path, "src/descriptor.ts");
+      if (!existsSync(file)) {
+        support.push({ id, path, packageName });
+        continue;
+      }
+      const { descriptor } = await import(pathToFileURL(file).href);
+      if (descriptor?.category !== folder) {
+        errors.push(
+          `${path}/src/descriptor.ts declares category "${descriptor?.category}"; the folder must be named after its category.`,
+        );
+        continue;
+      }
+      available.push({ id, path, packageName, descriptor });
+    }
+  }
+  return { available, support, errors };
+}
+
+let configLoads = 0;
+
+export async function loadConfig(root) {
+  const file = join(root, CONFIG_FILE);
+  // A new query string per load (a timestamp repeats within a millisecond): `npm run use` reads the config again after changing it
+  const url = `${pathToFileURL(file).href}?load=${++configLoads}`;
+  return (await import(url)).default;
+}
+
+/** Config + integrations → the resolved shop, or the errors that stop setup before it writes anything. */
+export async function checkShop(root, config) {
+  const { resolveShop } = await kit();
+  const found = await findIntegrations(root);
+  const result = resolveShop(config, found.available);
+  const errors = [...found.errors, ...(result.ok ? [] : result.errors)];
+  return errors.length
+    ? { ok: false, errors }
+    : { ok: true, shop: result.shop, ...found };
+}
+
+function parseEnvNames(text) {
+  return new Set(
+    text
+      .split("\n")
+      .map((line) => /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1])
+      .filter(Boolean),
+  );
+}
+
+/** The files setup writes for a resolved shop: { relative path: new content }, only those that change. */
+export async function planFiles(root, { shop, available, support }) {
+  const selected = available.filter((a) =>
+    shop.categories[a.descriptor.category].includes(a.id),
+  );
+  const vendors = new Set(selected.map((a) => a.id));
+  // The configured (default) psp, when its package brings a storefront page (`exports["./page"]`)
+  const psp = selected.find(
+    (a) => a.descriptor.category === "psp" && a.id === shop.categories.psp[0],
+  );
+  const pspPage =
+    psp && readJson(join(root, psp.path, "package.json")).exports?.["./page"]
+      ? psp
+      : undefined;
+  const packages = [...selected, ...support.filter((s) => vendors.has(s.id))];
+  const names = new Set(packages.map((p) => p.packageName));
+  const files = {};
+  const update = (path, content) => {
+    const file = join(root, path);
+    if (!existsSync(file) || readFileSync(file, "utf8") !== content) {
+      files[path] = content;
+    }
+  };
+
+  // Root workspaces: only the configured integrations are part of the shop
+  const rootJson = readJson(join(root, "package.json"));
+  rootJson.workspaces = [
+    ...rootJson.workspaces.filter((w) => !w.startsWith(`${INTEGRATIONS}/`)),
+    ...packages.map((p) => p.path).sort(),
+  ];
+  update("package.json", json(rootJson));
+
+  // Apps: no dependency on an integration that is not configured (npm would look for it on the registry)
+  for (const app of dirs(join(root, APPS))) {
+    const path = `${APPS}/${app}/package.json`;
+    if (!existsSync(join(root, path))) {
+      continue;
+    }
+    const pkg = readJson(join(root, path));
+    for (const field of ["dependencies", "devDependencies"]) {
+      for (const dep of Object.keys(pkg[field] ?? {})) {
+        if (
+          (dep.startsWith(INTEGRATION_SCOPE) && !names.has(dep)) ||
+          dep.startsWith(DEMO_SCOPE)
+        ) {
+          delete pkg[field][dep];
+        }
+      }
+    }
+    pkg.dependencies ??= {};
+    if (app === "presentation" && pspPage) {
+      pkg.dependencies[pspPage.packageName] = "*";
+    }
+    // The demo's packages only in the demo: a shop build contains none of it
+    for (const dep of shop.demo ? (DEMO_DEPENDENCIES[app] ?? []) : []) {
+      pkg.dependencies[dep] = "*";
+    }
+    // Sorted like npm writes them, so switching back gives the same file
+    pkg.dependencies = Object.fromEntries(
+      Object.entries(pkg.dependencies).sort(([a], [b]) => a.localeCompare(b)),
+    );
+    update(path, json(pkg));
+  }
+
+  // The wiring package depends on exactly the configured integrations (and the demo's selection reader)
+  const wiringPath = join(root, WIRING_PACKAGE);
+  if (existsSync(wiringPath)) {
+    const wiring = readJson(wiringPath);
+    const dependencies = Object.fromEntries(
+      Object.entries(wiring.dependencies ?? {}).filter(
+        ([dep]) =>
+          !dep.startsWith(INTEGRATION_SCOPE) && !dep.startsWith(DEMO_SCOPE),
+      ),
+    );
+    for (const { packageName } of selected) {
+      dependencies[packageName] = "*";
+    }
+    if (shop.demo) {
+      dependencies["@demo/data-source-header-reader"] = "*";
+    }
+    wiring.dependencies = Object.fromEntries(
+      Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b)),
+    );
+    update(WIRING_PACKAGE, json(wiring));
+  }
+
+  // The BFF's wiring: the config and one import per installed integration
+  update(
+    GENERATED,
+    await formatted(root, GENERATED, generatedWiring(shop, selected)),
+  );
+  if (existsSync(join(root, "apps/presentation"))) {
+    update(
+      STOREFRONT_GENERATED,
+      await formatted(root, STOREFRONT_GENERATED, generatedStorefront(pspPage)),
+    );
+    update(
+      DEMO_GENERATED,
+      await formatted(
+        root,
+        DEMO_GENERATED,
+        await generatedDemo(shop, selected),
+      ),
+    );
+  }
+
+  // .env (when there is one): every variable the configured integrations read is at least named
+  const envFile = join(root, ".env");
+  if (existsSync(envFile)) {
+    const env = readFileSync(envFile, "utf8");
+    const present = parseEnvNames(env);
+    const missing = [
+      ...new Set(selected.flatMap(({ descriptor }) => descriptor.env)),
+    ].filter((name) => !present.has(name));
+    if (missing.length) {
+      files[".env"] =
+        `${env.replace(/\n*$/, "\n")}\n# Added by npm run setup: read by the configured integrations, set their values\n${missing.map((n) => `${n}=`).join("\n")}\n`;
+    }
+  }
+  return files;
+}
+
+/** Formatted like the rest of the folder it lands in (its Prettier config). */
+async function formatted(root, path, text) {
+  const prettier = await import("prettier");
+  const filepath = join(root, path);
+  const options = await prettier.resolveConfig(filepath);
+  return prettier.format(text, { ...options, filepath });
+}
+
+const camel = (text) => text.replace(/[-_/]+(\w)/g, (_, c) => c.toUpperCase());
+const quoted = (ids) =>
+  ids.length === 1
+    ? `"${ids[0]}"`
+    : `[${ids.map((id) => `"${id}"`).join(", ")}]`;
+
+/** apps/bff/src/integrations.generated.ts: the resolved config, and the `integration` export of each package. */
+function generatedWiring(shop, selected) {
+  const lines = [
+    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
+    'import type { IntegrationPackage } from "@core/integration-kit";',
+    ...selected.map(
+      (a) =>
+        `import { integration as ${camel(`${a.id}-${a.descriptor.category}`)} } from "${a.packageName}";`,
+    ),
+    "",
+    "export const config = {",
+    `  demo: ${shop.demo},`,
+    ...Object.entries(shop.categories)
+      .filter(([, ids]) => ids.length)
+      .map(([category, ids]) => `  ${category}: ${quoted(ids)},`),
+    "};",
+    "",
+    ...(shop.demo
+      ? [
+          "// The demo: a visitor's choice of integrations, from the x-integrations header",
+          'export { readSelection } from "@demo/data-source-header-reader";',
+        ]
+      : [
+          "// No demo: no request can choose its integrations",
+          "export const readSelection: ((request: { headers: Record<string, unknown> }) => string | undefined) | undefined = undefined;",
+        ]),
+    "",
+    "export const installed: { id: string; integration: IntegrationPackage }[] = [",
+    ...selected.map(
+      (a) =>
+        `  { id: "${a.id}", integration: ${camel(`${a.id}-${a.descriptor.category}`)} },`,
+    ),
+    "];",
+    "",
+  ];
+  return lines.join("\n");
+}
+
+/** apps/presentation/lib/integrations.generated.ts: the psp's payment page, or null without one. */
+function generatedStorefront(pspPage) {
+  const header =
+    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.";
+  return (
+    (pspPage
+      ? [header, `export { PaymentPage } from "${pspPage.packageName}/page";`]
+      : [
+          header,
+          'import type { ComponentType } from "react";',
+          "",
+          "// No psp with a storefront page: the payment page route answers 404",
+          "export const PaymentPage: ComponentType | null = null;",
+        ]
+    ).join("\n") + "\n"
+  );
+}
+
+/**
+ * apps/presentation/lib/demo.generated.ts: with the demo on, its components and what the switcher offers (the
+ * installed integrations by their declared name and description, and every selection that can work); else null.
+ */
+async function generatedDemo(shop, selected) {
+  const header = [
+    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
+  ];
+  if (!shop.demo) {
+    return [
+      ...header,
+      'import type { DemoBuild } from "./demo";',
+      "",
+      "export const demo: DemoBuild | null = null;",
+      "",
+    ].join("\n");
+  }
+  const { CATEGORIES, encodeSelection, defaultSelection, isValidSelection } =
+    await kit();
+  const available = selected.map(({ id, descriptor }) => ({ id, descriptor }));
+  let selections = [{}];
+  for (const category of CATEGORIES) {
+    const ids = shop.categories[category];
+    selections = ids.length
+      ? selections.flatMap((s) => ids.map((id) => ({ ...s, [category]: id })))
+      : selections;
+  }
+  const integrations = Object.fromEntries(
+    CATEGORIES.map((category) => [
+      category,
+      shop.categories[category].map((id) => {
+        const { name, description, requires } = available.find(
+          (a) => a.id === id && a.descriptor.category === category,
+        ).descriptor;
+        return { id, name, description, ...(requires ? { requires } : {}) };
+      }),
+    ]),
+  );
+  const build = {
+    integrations,
+    defaultSelection: encodeSelection(defaultSelection(shop)),
+    selections: selections
+      .filter((s) => isValidSelection(s, shop, available))
+      .map(encodeSelection),
+  };
+  return [
+    ...header,
+    'import { DemoDisclaimerModal } from "@demo/demo-disclaimer";',
+    'import { MockTrackingTags } from "@demo/mock-tracking-tags";',
+    'import { IntegrationSelector } from "@demo/data-source-selector";',
+    'import type { DemoBuild } from "./demo";',
+    "",
+    "export const demo: DemoBuild | null = {",
+    "  components: { DisclaimerModal: DemoDisclaimerModal, TrackingTags: MockTrackingTags, Selector: IntegrationSelector },",
+    `  ...${JSON.stringify(build)},`,
+    "};",
+    "",
+  ].join("\n");
+}
+
+export function writeFiles(root, files) {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  }
+}
+
+const run = (command, args, cwd) =>
+  execFileSync(command, args, { cwd, stdio: "inherit" });
+
+export async function setup(root = REPO, { install = true } = {}) {
+  const config = await loadConfig(root);
+  const checked = await checkShop(root, config);
+  if (!checked.ok) {
+    return checked;
+  }
+  const files = await planFiles(root, checked);
+  writeFiles(root, files);
+  if (install) {
+    run("npm", ["install"], root);
+    run("npx", ["turbo", "run", "setup"], root);
+  }
+  return { ok: true, shop: checked.shop, written: Object.keys(files) };
+}
+
+export function report(result) {
+  if (!result.ok) {
+    console.error(
+      `Setup stopped, nothing was changed:\n${result.errors.map((e) => `  - ${e}`).join("\n")}`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+  const lines = Object.entries(result.shop.categories).map(
+    ([category, ids]) => `  ${category}: ${ids.length ? ids.join(", ") : "-"}`,
+  );
+  console.log(
+    `Shop${result.shop.demo ? " (demo on)" : ""}:\n${lines.join("\n")}`,
+  );
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // SHOPIN_SETUP_NO_INSTALL: check and write only (used by the setup tests)
+  report(
+    await setup(process.env.SHOPIN_ROOT ?? REPO, {
+      install: !process.env.SHOPIN_SETUP_NO_INSTALL,
+    }),
+  );
+}

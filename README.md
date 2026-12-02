@@ -61,18 +61,19 @@ A modular storefront accelerator with a NestJS Backend for Frontend (BFF), Next.
 
 ## Scripts
 
-| Script                       | Description                                                            |
-| ---------------------------- | ---------------------------------------------------------------------- |
-| `npm run setup`              | Build core packages and prepare the monorepo.                          |
-| `npm run dev`                | Start all development servers (presentation, BFF, Storybook, Typedoc). |
-| `npm run build`              | Production build for apps.                                             |
-| `npm run test`               | Run tests.                                                             |
-| `npm run lint`               | Lint the codebase.                                                     |
-| `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`) |
-| `npm run format`             | Format the codebase.                                                   |
-| `npm run check-types`        | Type-check TypeScript.                                                 |
-| `npm run check-dependencies` | `npm audit --audit-level=high`.                                        |
-| `npm run start:local`        | Run production builds locally (run `npm run build` first).             |
+| Script                       | Description                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| `npm run setup`              | Check `config/shop/shopin.config.ts`, install only its integrations.               |
+| `npm run use <cat> <name> …` | Switch categories' integrations in the shop config (checked together), then setup. |
+| `npm run dev`                | Start all development servers (presentation, BFF, Storybook, Typedoc).             |
+| `npm run build`              | Production build for apps.                                                         |
+| `npm run test`               | Run tests.                                                                         |
+| `npm run lint`               | Lint the codebase.                                                                 |
+| `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)             |
+| `npm run format`             | Format the codebase.                                                               |
+| `npm run check-types`        | Type-check TypeScript.                                                             |
+| `npm run check-dependencies` | `npm audit --audit-level=high`.                                                    |
+| `npm run start:local`        | Run production builds locally (run `npm run build` first).                         |
 
 **Contentful migrations** — Run from the package: `npm run migrate -w @integrations/contentful-migration --` (from root) or `npm run migrate --` from [integrations/contentful/migration](integrations/contentful/migration/README.md). See that README for subcommands.
 

@@ -4,7 +4,7 @@ NestJS module that integrates [Commercetools](https://commercetools.com/) with t
 
 ## Overview
 
-This module implements the data-source service interfaces used by the BFF. When the data source is `commercetools-set`, the BFF routes product, cart, order, and navigation requests through this integration.
+This module implements the commerce port (`Port<'commerce'>` from `@core/integration-kit`): product, search, cart, order, customer and navigation requests go through it when the shop config chooses commercetools for commerce.
 
 ## Environment Variables
 
@@ -52,11 +52,11 @@ The module includes `CommercetoolsServiceProvider` that implements the `DataSour
 
 ## Usage
 
-This module is used by the BFF (Backend for Frontend) service. It's imported and configured in `apps/bff/src/data-source/data-source.module.ts` and used by the `DataSourceFactory` to route requests to Commercetools when the data source is set to `commercetools-set`.
+This module is used by the BFF (Backend for Frontend) when the shop config (`config/shop/shopin.config.ts`) chooses it: `npm run setup` wires its `integration` export into `apps/bff/src/integrations.generated.ts`.
 
 ## Integration
 
-The module is automatically loaded by the BFF's `DataSourceModule` and provides services when the `commercetools-set` data source is selected.
+The shop config (`config/shop/shopin.config.ts`) chooses it for its category; `npm run setup` then wires its `integration` export into the BFF (`apps/bff/src/integrations.generated.ts`).
 
 ## License
 

@@ -39,8 +39,11 @@ integrations/       # One package per vendor and category: integrations/<vendor>
   algolia/search/           # Product search (Algolia) — wired via the commercetools-algolia-set data source
   contentful/cms/           # CMS content (pages, layout) via GraphQL
   contentful/migration/     # CMS-as-code content model migrations
-  mock/commerce/            # Mock implementations for local dev
-  mock/psp/                 # Demo payment page the mock payment redirects to
+  mock/core/                # What the mock parts share: in-memory customers and sessions (no category)
+  mock/commerce/            # Mock catalog, cart, customers, orders and product search
+  mock/cms/                 # Mock pages, header and footer
+  mock/auth/                # Mock sign-in, kept in BFF memory
+  mock/psp/                 # Mock payment port and the demo payment page it redirects to
 test/
   e2e/              # Playwright: platform specs, journey stack, smoke specs
 demo/               # Optional demo packages (removable for production)
@@ -52,20 +55,21 @@ demo/               # Optional demo packages (removable for production)
 
 ## Key commands
 
-| Command                      | What it does                                                           |
-| ---------------------------- | ---------------------------------------------------------------------- |
-| `npm run setup`              | Build core packages, prepare monorepo                                  |
-| `npm run dev`                | Start all dev servers                                                  |
-| `npm run build`              | Production build                                                       |
-| `npm run test`               | Run all tests                                                          |
-| `npm run lint`               | ESLint across all packages                                             |
-| `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`) |
-| `npm run format`             | Prettier across all packages                                           |
-| `npm run format:check`       | Prettier check (non-mutating, CI gate)                                 |
-| `npm run check-types`        | TypeScript type checking                                               |
-| `npm run check-dependencies` | `npm audit --audit-level=critical`                                     |
-| `npm run start:local`        | Run production builds locally (build first)                            |
-| `npm run e2e`                | Playwright E2E suite (see test/e2e/README)                             |
+| Command                      | What it does                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `npm run setup`              | Check `config/shop/shopin.config.ts`, install only its integrations               |
+| `npm run use <cat> <name> …` | Switch categories' integrations in the shop config (checked together), then setup |
+| `npm run dev`                | Start all dev servers                                                             |
+| `npm run build`              | Production build                                                                  |
+| `npm run test`               | Run all tests                                                                     |
+| `npm run lint`               | ESLint across all packages                                                        |
+| `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)            |
+| `npm run format`             | Prettier across all packages                                                      |
+| `npm run format:check`       | Prettier check (non-mutating, CI gate)                                            |
+| `npm run check-types`        | TypeScript type checking                                                          |
+| `npm run check-dependencies` | `npm audit --audit-level=critical`                                                |
+| `npm run start:local`        | Run production builds locally (build first)                                       |
+| `npm run e2e`                | Playwright E2E suite (see test/e2e/README)                                        |
 
 Dev server ports: presentation :3000, BFF :4000 (Swagger at /bff/api), Storybook :6006, Typedoc :5000.
 
@@ -78,9 +82,9 @@ Presentation (Next.js) → BFF (NestJS) → Integration adapters → External AP
 ```
 
 - **Presentation** only talks to the BFF, never directly to external APIs.
-- **BFF** uses `DataSourceFactory` to select the right integration per request.
+- **BFF** serves each category from the integration the shop config (`config/shop/shopin.config.ts`) chooses; `npm run setup` installs only those and writes the BFF's wiring (`apps/bff/src/integrations.generated.ts`).
 - **Integrations** implement contract interfaces, fetching in the backend's format and mapping to shared types.
-- **Data sources can be mixed:** e.g. Commercetools for commerce + Algolia for product search + Contentful for CMS + mock for payment (see the `commercetools-algolia-set` data source in `DataSourceFactory`).
+- **Integrations can be mixed:** one line per category in the shop config, e.g. commercetools for commerce + Algolia for search + Contentful for CMS + mock for payment. A pairing that cannot work (an integration's `requires` in its descriptor) is refused by setup.
 
 ## Conventions
 

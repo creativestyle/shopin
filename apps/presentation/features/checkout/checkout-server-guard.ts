@@ -4,13 +4,14 @@ import { cookies } from 'next/headers'
 import {
   CART_ID_COOKIE_PREFIX_GUEST,
   CART_ID_COOKIE_PREFIX_LOGGED,
+  SESSION_COOKIE_NAME,
+  hasLiveAccessToken,
 } from '@config/constants'
 import {
   createBffFetchWithCookies,
   type RequestCookie,
 } from '@/lib/bff/core/bff-fetch-server-with-cookies'
 import { logger } from '@/lib/logger'
-import { getRequestTokenCookieNames } from '@/lib/request-context/token-cookie-names'
 import { CartService } from '@/features/cart/cart-service'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import {
@@ -31,10 +32,11 @@ function canResolveCartOnServer(requestCookies: RequestCookie[]): boolean {
       name.startsWith(CART_ID_COOKIE_PREFIX_GUEST) ||
       name.startsWith(CART_ID_COOKIE_PREFIX_LOGGED)
   )
-  // Only the token the BFF reads for this data source counts
-  const { accessToken } = getRequestTokenCookieNames()
-  const hasAccessToken = requestCookies.some(({ name }) => name === accessToken)
-  return hasCartId && hasAccessToken
+  // A session whose access token still lives: the BFF answers without refreshing
+  const session = requestCookies.find(
+    ({ name }) => name === SESSION_COOKIE_NAME
+  )
+  return hasCartId && !!session && hasLiveAccessToken(session.value)
 }
 
 /** Returns the cart, or null when the server cannot resolve it and the client guard decides. */

@@ -1,0 +1,238 @@
+import {
+  MockAnonymousSessionService,
+  MockConfirmEmailService,
+  MockForgotPasswordService,
+  MockGenerateEmailTokenService,
+  MockLoginService,
+  MockLogoutService,
+  MockRefreshTokenService,
+  MockRegisterService,
+  MockResetPasswordService,
+} from '..'
+import {
+  MockSessionService,
+  findCustomerByEmail,
+  getSessionCustomerId,
+  getSessionId,
+  onSignIn,
+} from '@integrations/mock-core'
+
+const PASSWORD = 'Secret123!'
+
+function createServices() {
+  let accessToken: string | undefined
+  const sessions = new MockSessionService({
+    getAccessToken: async () => accessToken,
+  } as never)
+
+  return {
+    useToken: (token?: string) => {
+      accessToken = token
+    },
+    anonymous: new MockAnonymousSessionService(),
+    register: new MockRegisterService(),
+    emailToken: new MockGenerateEmailTokenService(),
+    confirm: new MockConfirmEmailService(),
+    login: new MockLoginService(sessions),
+    logout: new MockLogoutService(),
+    refresh: new MockRefreshTokenService(),
+    forgot: new MockForgotPasswordService(),
+    reset: new MockResetPasswordService(),
+  }
+}
+
+/** The customer a token's session belongs to, read from the shared mock store. */
+const customerOf = (accessToken?: string) =>
+  getSessionCustomerId(getSessionId(accessToken))
+
+let counter = 0
+const uniqueEmail = () => `mock-auth-${Date.now()}-${counter++}@example.com`
+
+async function registerVerified(
+  services: ReturnType<typeof createServices>,
+  email: string
+) {
+  await services.register.register({
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email,
+    password: PASSWORD,
+    acceptTerms: true,
+  })
+  const { emailToken } = await services.emailToken.generateEmailToken({ email })
+  await services.confirm.confirmEmail({ tokenValue: emailToken ?? '' })
+}
+
+describe('mock auth services', () => {
+  it('blocks sign-in until the email is confirmed', async () => {
+    const services = createServices()
+    const email = uniqueEmail()
+    await services.register.register({
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email,
+      password: PASSWORD,
+      acceptTerms: true,
+    })
+
+    await expect(
+      services.login.login({ email, password: PASSWORD })
+    ).rejects.toMatchObject({ status: 403 })
+
+    const { emailToken } = await services.emailToken.generateEmailToken({
+      email,
+    })
+    await expect(
+      services.confirm.confirmEmail({ tokenValue: emailToken ?? '' })
+    ).resolves.toEqual({ success: true })
+    await expect(
+      services.login.login({ email, password: PASSWORD })
+    ).resolves.toMatchObject({ success: true })
+  })
+
+  it('rejects a wrong password and a taken email', async () => {
+    const services = createServices()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+
+    await expect(
+      services.login.login({ email, password: 'wrong' })
+    ).rejects.toMatchObject({ status: 401 })
+    await expect(
+      services.register.register({
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        email: email.toUpperCase(),
+        password: PASSWORD,
+        acceptTerms: true,
+      })
+    ).rejects.toMatchObject({ status: 409 })
+  })
+
+  it('registers one customer when two sign-ups for an email arrive together', async () => {
+    const services = createServices()
+    const signUp = {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email: uniqueEmail(),
+      password: PASSWORD,
+      acceptTerms: true,
+    }
+
+    const results = await Promise.allSettled([
+      services.register.register(signUp),
+      services.register.register(signUp),
+    ])
+
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ])
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { status: 409 },
+    })
+  })
+
+  it('reports an unknown confirmation token as invalid', async () => {
+    const services = createServices()
+
+    await expect(
+      services.confirm.confirmEmail({ tokenValue: 'nope' })
+    ).resolves.toEqual({
+      success: false,
+      statusCode: 400,
+      message: 'token_invalid',
+    })
+  })
+
+  it('keeps the customer signed in across a token refresh', async () => {
+    const services = createServices()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+    const { refreshToken } = await services.login.login({
+      email,
+      password: PASSWORD,
+    })
+
+    const refreshed = await services.refresh.refreshToken({ refreshToken })
+
+    expect(customerOf(refreshed.accessToken)).toBe(
+      findCustomerByEmail(email)?.id
+    )
+    await expect(
+      services.refresh.refreshToken({ refreshToken })
+    ).rejects.toMatchObject({ status: 401 })
+  })
+
+  it('resets the password with a reset token', async () => {
+    const services = createServices()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+
+    const { passwordResetToken } = await services.forgot.forgotPassword({
+      email,
+    })
+    await services.reset.resetPassword({
+      tokenValue: passwordResetToken ?? '',
+      newPassword: 'NewSecret456!',
+    })
+
+    await expect(
+      services.login.login({ email, password: 'NewSecret456!' })
+    ).resolves.toMatchObject({ success: true })
+  })
+})
+
+describe('mock sessions at sign-in and sign-out', () => {
+  it('hands what the guest owns over to the customer at sign-in', async () => {
+    const services = createServices()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+    const handedOver: [string, string][] = []
+    onSignIn((guestSessionId, customerId) =>
+      handedOver.push([guestSessionId, customerId])
+    )
+    const guest = await services.anonymous.createAnonymousSession()
+    const guestSessionId = getSessionId(guest.accessToken)
+    services.useToken(guest.accessToken)
+
+    const signedIn = await services.login.login({ email, password: PASSWORD })
+
+    expect(handedOver).toEqual([
+      [guestSessionId, findCustomerByEmail(email)?.id],
+    ])
+    expect(customerOf(signedIn.accessToken)).toBe(
+      findCustomerByEmail(email)?.id
+    )
+  })
+
+  it('stops the guest token from working after sign-in', async () => {
+    const services = createServices()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+    const guest = await services.anonymous.createAnonymousSession()
+    services.useToken(guest.accessToken)
+
+    await services.login.login({ email, password: PASSWORD })
+
+    expect(getSessionId(guest.accessToken)).toBeUndefined()
+    await expect(
+      services.refresh.refreshToken({ refreshToken: guest.refreshToken })
+    ).rejects.toMatchObject({ status: 401 })
+  })
+
+  it('ends the whole session at sign-out', async () => {
+    const services = createServices()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+    const signedIn = await services.login.login({ email, password: PASSWORD })
+    services.useToken(signedIn.accessToken)
+
+    await services.logout.logout(signedIn)
+
+    expect(getSessionId(signedIn.accessToken)).toBeUndefined()
+    await expect(
+      services.refresh.refreshToken({ refreshToken: signedIn.refreshToken })
+    ).rejects.toMatchObject({ status: 401 })
+  })
+})

@@ -1,45 +1,38 @@
-import { DATA_SOURCE_COOKIE_SUFFIX } from './data-source'
-import type { DataSource } from './data-source'
-
 /**
  * Authentication cookie name constants
  */
-export const ACCESS_TOKEN_COOKIE_NAME = 'access_token'
-export const REFRESH_TOKEN_COOKIE_NAME = 'refresh_token'
 export const CSRF_TOKEN_COOKIE_NAME = 'csrf_token'
 
 /**
- * Token cookie names for a data source: `access_token` / `refresh_token`, with
- * a suffix for data sources whose auth keeps its own sessions (e.g.
- * `access_token-mock`). Switching data source then keeps each session intact.
+ * The one session cookie (HttpOnly, encrypted by the BFF): `<access expiry>.<encrypted session>`. The expiry
+ * (seconds since epoch, 0 without an access token) is not secret: the storefront reads it to know whether the BFF
+ * could answer without refreshing; the BFF trusts only the encrypted part.
  */
-export function getTokenCookieNames(dataSource?: DataSource) {
-  const suffix = dataSource && DATA_SOURCE_COOKIE_SUFFIX[dataSource]
-  return {
-    accessToken: suffix
-      ? `${ACCESS_TOKEN_COOKIE_NAME}-${suffix}`
-      : ACCESS_TOKEN_COOKIE_NAME,
-    refreshToken: suffix
-      ? `${REFRESH_TOKEN_COOKIE_NAME}-${suffix}`
-      : REFRESH_TOKEN_COOKIE_NAME,
-  }
+export const SESSION_COOKIE_NAME = 'session'
+
+export function formatSessionCookie(
+  accessExpiresAtSeconds: number,
+  encrypted: string
+): string {
+  return `${Math.max(0, Math.floor(accessExpiresAtSeconds))}.${encrypted}`
 }
 
-/** Every access token cookie name, whatever the data source. */
-export const ACCESS_TOKEN_COOKIE_NAMES = [
-  ACCESS_TOKEN_COOKIE_NAME,
-  ...Object.values(DATA_SOURCE_COOKIE_SUFFIX).map(
-    (suffix) => `${ACCESS_TOKEN_COOKIE_NAME}-${suffix}`
-  ),
-]
+export function parseSessionCookie(
+  value: string
+): { accessExpiresAtSeconds: number; encrypted: string } | undefined {
+  const dot = value.indexOf('.')
+  const accessExpiresAtSeconds = Number(value.slice(0, dot))
+  if (dot <= 0 || !Number.isInteger(accessExpiresAtSeconds)) {
+    return undefined
+  }
+  return { accessExpiresAtSeconds, encrypted: value.slice(dot + 1) }
+}
 
-/** Every refresh token cookie name, whatever the data source. */
-export const REFRESH_TOKEN_COOKIE_NAMES = [
-  REFRESH_TOKEN_COOKIE_NAME,
-  ...Object.values(DATA_SOURCE_COOKIE_SUFFIX).map(
-    (suffix) => `${REFRESH_TOKEN_COOKIE_NAME}-${suffix}`
-  ),
-]
+/** Whether a session cookie carries an access token the BFF can use without refreshing it. */
+export function hasLiveAccessToken(value: string, nowMs = Date.now()) {
+  const parsed = parseSessionCookie(value)
+  return !!parsed && parsed.accessExpiresAtSeconds * 1000 > nowMs
+}
 
 /**
  * CSRF token header name
@@ -71,6 +64,12 @@ export const CSRF_TOKEN_CONFIG = {
  * Dependency injection token for access token provider
  */
 export const ACCESS_TOKEN_TOKEN = 'ACCESS_TOKEN_TOKEN'
+
+/**
+ * Dependency injection token for the commerce session: the owner commerce acts for when the sign-in is not the
+ * commerce platform's own (an outside identity provider, or its guests)
+ */
+export const COMMERCE_SESSION_TOKEN = 'COMMERCE_SESSION_TOKEN'
 
 /**
  * TTL for email verification tokens (in minutes)

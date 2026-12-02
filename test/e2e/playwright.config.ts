@@ -36,7 +36,7 @@ const journeyUse = {
   baseURL: STOREFRONT_URL,
   locale: process.env.E2E_LOCALE ?? 'en-US',
   timezoneId: 'Europe/Berlin',
-  storageState: journeyStorageState(STOREFRONT_URL, integrations.dataSource),
+  storageState: journeyStorageState(STOREFRONT_URL),
 }
 const journeyFiles = ['journeys/**/*.spec.ts', 'smoke/**/*.spec.ts']
 const faultFiles = '**/*.fault.spec.ts'
@@ -70,6 +70,18 @@ const journeyProjects: Project[] = [
     workers: 1,
     use: { ...devices['Desktop Chrome'], ...journeyUse },
   },
+  // The demo's provider switch (npm run e2e:demo): only on the demo config
+  ...(integrations.demo
+    ? [
+        {
+          name: 'demo',
+          testDir: '.',
+          grep: /@desktop/,
+          testMatch: 'demo/**/*.spec.ts',
+          use: { ...devices['Desktop Chrome'], ...journeyUse },
+        },
+      ]
+    : []),
 ]
 
 export default defineConfig({
@@ -111,7 +123,11 @@ export default defineConfig({
       // Its single shared request log needs one worker (resetRequests() races otherwise).
       name: 'platform',
       testDir: './specs',
-      testIgnore: '**/preview-iframe.spec.ts',
+      // Variant routing needs switchable variants: a shop config has one (~shop); the demo config runs them
+      testIgnore: [
+        '**/preview-iframe.spec.ts',
+        ...(integrations.demo ? [] : ['variants/**']),
+      ],
       workers: 1,
       use: {
         ...devices['Desktop Chrome'],

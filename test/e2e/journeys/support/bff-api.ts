@@ -1,5 +1,5 @@
 /**
- * Calls to the BFF the way the storefront makes them (CSRF token, data source,
+ * Calls to the BFF the way the storefront makes them (CSRF token, a demo selection,
  * language), for setting up state a test does not walk through itself.
  */
 
@@ -7,10 +7,10 @@ import { expect, type APIRequestContext } from '@playwright/test'
 import { BFF_URL } from '../../config'
 import { LOCALE } from './i18n'
 
-export function bffApi(request: APIRequestContext, dataSource?: string) {
+export function bffApi(request: APIRequestContext, selection?: string) {
   const headers = {
     'accept-language': LOCALE,
-    ...(dataSource && { 'x-data-source': dataSource }),
+    ...(selection && { 'x-integrations': selection }),
   }
   const url = (path: string) => `${BFF_URL}/${path}`
 
@@ -79,14 +79,22 @@ export async function emptyWishlist(api: ReturnType<typeof bffApi>) {
 export async function bffStatus(
   request: APIRequestContext,
   route: string,
-  options: { dataSource?: string; timeout?: number } = {}
+  options: { selection?: string; timeout?: number } = {}
 ) {
   const res = await request.get(`${BFF_URL}/${route}`, {
     headers: {
       'accept-language': LOCALE,
-      ...(options.dataSource && { 'x-data-source': options.dataSource }),
+      ...(options.selection && { 'x-integrations': options.selection }),
     },
     timeout: options.timeout,
   })
   return res.status()
+}
+
+/** The product ids in the session's cart, in order (none without a cart). */
+export async function cartProductIds(api: ReturnType<typeof bffApi>) {
+  const cart = await api.get<{ lineItems: { productId: string }[] } | null>(
+    'cart'
+  )
+  return (cart?.lineItems ?? []).map(({ productId }) => productId)
 }

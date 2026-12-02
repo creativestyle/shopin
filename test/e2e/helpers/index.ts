@@ -5,7 +5,7 @@
  *                           Uses the same HMAC-SHA256(exp, secret) format as @core/draft-token
  *                           without importing that package, keeping the e2e workspace standalone.
  *
- * setDataSourceCookie()   — writes the data-source cookie the same way the demo selector does.
+ * setIntegrationsCookie() — writes the integrations cookie the same way the demo's /setup switcher does.
  *
  * resetRequests()         — clears the mock BFF's recorded request list.
  *
@@ -36,15 +36,15 @@ export function mintPreviewToken(
 
 // ─── Cookie helpers ───────────────────────────────────────────────────────────
 
-/** Writes the data-source cookie in exactly the same format as demo/data-source-selector. */
-export async function setDataSourceCookie(
+/** Writes the integrations cookie in exactly the same format as the demo's /setup switcher (an encoded selection). */
+export async function setIntegrationsCookie(
   context: BrowserContext,
-  value: 'commercetools-set' | 'commercetools-algolia-set',
+  value: string,
   domain = 'localhost'
 ) {
   await context.addCookies([
     {
-      name: 'data-source',
+      name: 'integrations',
       value,
       domain,
       path: '/',

@@ -10,16 +10,15 @@ jest.mock('@/lib/logger', () => ({ logger: { warn: jest.fn() } }))
 import { cookies } from 'next/headers'
 import { createBffFetchWithCookies } from '@/lib/bff/core/bff-fetch-server-with-cookies'
 import { logger } from '@/lib/logger'
-import { runWithRequestVariant } from '@/lib/request-context/variant'
 import { getServerSession } from '../customer-server-session'
 
-const onMock = <T>(fn: () => T) =>
-  runWithRequestVariant({ dataSource: 'mock-set' }, fn)
+// The session cookie: `<access expiry in seconds>.<encrypted session>`
+const LIVE = `${Math.floor(Date.now() / 1000) + 3600}.sealed`
+const EXPIRED = `${Math.floor(Date.now() / 1000) - 60}.sealed`
 
 const fetchMock = jest.fn()
 
-function setCookies(names: string[]) {
-  const list = names.map((name) => ({ name, value: 'v' }))
+function setCookies(list: { name: string; value: string }[]) {
   jest.mocked(cookies).mockResolvedValue({
     getAll: () => list,
   } as unknown as Awaited<ReturnType<typeof cookies>>)
@@ -42,22 +41,26 @@ describe('getServerSession', () => {
     })
   })
 
-  it('is signed out without any token cookie', async () => {
-    setCookies([])
+  it('is signed out without a session cookie', async () => {
+    setCookies([
+      // left in browsers by the token cookies before the session cookie
+      { name: 'access_token', value: 't1' },
+      { name: 'refresh_token', value: 'r1' },
+    ])
 
     await expect(getServerSession()).resolves.toBe('signed-out')
     expect(createBffFetchWithCookies).not.toHaveBeenCalled()
   })
 
-  it('is unknown with only a refresh token, without calling the BFF', async () => {
-    setCookies(['refresh_token'])
+  it('is unknown when the access token expired, without calling the BFF', async () => {
+    setCookies([{ name: 'session', value: EXPIRED }])
 
     await expect(getServerSession()).resolves.toBe('unknown')
     expect(createBffFetchWithCookies).not.toHaveBeenCalled()
   })
 
   it('is signed in when the BFF returns a customer', async () => {
-    setCookies(['access_token', 'refresh_token'])
+    setCookies([{ name: 'session', value: LIVE }])
     respond(200, { id: 'c1', email: 'jane@example.com' })
 
     await expect(getServerSession()).resolves.toBe('signed-in')
@@ -67,31 +70,10 @@ describe('getServerSession', () => {
     )
   })
 
-  it('reads the token cookies of a data source with its own sessions', async () => {
-    setCookies(['access_token-mock', 'refresh_token-mock'])
-    respond(200, { id: 'c1', email: 'jane@example.com' })
-
-    await expect(onMock(getServerSession)).resolves.toBe('signed-in')
-  })
-
-  it('is unknown with only a data source refresh token', async () => {
-    setCookies(['refresh_token-mock'])
-
-    await expect(onMock(getServerSession)).resolves.toBe('unknown')
-    expect(createBffFetchWithCookies).not.toHaveBeenCalled()
-  })
-
-  it("ignores another data source's access token", async () => {
-    setCookies(['access_token', 'refresh_token-mock'])
-
-    await expect(onMock(getServerSession)).resolves.toBe('unknown')
-    expect(createBffFetchWithCookies).not.toHaveBeenCalled()
-  })
-
   it.each([401, 403])(
     'is signed out when the BFF answers %i (guest token)',
     async (status) => {
-      setCookies(['access_token'])
+      setCookies([{ name: 'session', value: LIVE }])
       respond(status)
 
       await expect(getServerSession()).resolves.toBe('signed-out')
@@ -99,7 +81,7 @@ describe('getServerSession', () => {
   )
 
   it('is unknown and logs when the BFF call fails', async () => {
-    setCookies(['access_token'])
+    setCookies([{ name: 'session', value: LIVE }])
     respond(500)
 
     await expect(getServerSession()).resolves.toBe('unknown')

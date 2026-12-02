@@ -1,0 +1,212 @@
+// Sign-in swapped for an outside identity provider: a stand-in defined here, wired in place of the mock's own
+// sign-in before the built BFF loads. The mock commerce code is the same as on the shop config.
+import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { createRequire } from 'node:module'
+import { Module } from '@nestjs/common'
+import { NestFactory } from '@nestjs/core'
+import cookieParser from 'cookie-parser'
+import request from 'supertest'
+
+const key = () => randomBytes(32).toString('base64')
+Object.assign(process.env, {
+  JWT_ENCRYPTION_KEY: key(),
+  JWT_SIGNING_KEY: key(),
+  CSRF_TOKEN_ENCRYPTION_KEY: key(),
+  CSRF_TOKEN_SIGNING_KEY: key(),
+  FRONTEND_URL: 'http://localhost:3000',
+  BFF_RATE_LIMIT_ENABLED: 'false',
+  LOG_LEVEL: 'silent',
+})
+
+const PEOPLE = {
+  'ada@example.com': { subject: 'auth0|ada', emailVerified: true },
+  'eve@example.com': { subject: 'auth0|eve', emailVerified: false },
+  // an access token that expires a second after sign-in, so the next request refreshes it
+  'kay@example.com': {
+    subject: 'auth0|kay',
+    emailVerified: true,
+    expiresIn: 1,
+  },
+}
+const refreshes = []
+const tokens = () => ({
+  accessToken: randomBytes(600).toString('base64url'),
+  refreshToken: randomBytes(48).toString('base64url'),
+  expiresIn: 3600,
+})
+const standInPort = {
+  getAuthServices: () => ({
+    loginService: {
+      login: async ({ email, password }) => {
+        const person = PEOPLE[email]
+        assert.ok(
+          person && password === 'Secret123!',
+          'stand-in: wrong credentials'
+        )
+        const { expiresIn = 3600, ...identity } = person
+        return {
+          success: true,
+          ...tokens(),
+          expiresIn,
+          idToken: randomBytes(600).toString('base64url'),
+          identity: {
+            provider: 'standin',
+            email,
+            firstName: 'Ada',
+            lastName: 'Lovelace',
+            ...identity,
+          },
+          // a forged handover: only the platform's own sign-in may hand a customer over
+          handover: { customerId: 'victim' },
+        }
+      },
+    },
+    logoutService: { logout: async () => undefined },
+    refreshTokenService: {
+      refreshToken: async ({ refreshToken }) => {
+        refreshes.push(refreshToken)
+        return tokens()
+      },
+    },
+  }),
+}
+class StandInAuthModule {}
+Module({
+  providers: [{ provide: 'STANDIN_AUTH', useValue: standInPort }],
+  exports: ['STANDIN_AUTH'],
+})(StandInAuthModule)
+
+// The shop config with the stand-in as its auth integration (requires no commerce: not a platform sign-in)
+const wiring = createRequire(import.meta.url)('@config/shop')
+wiring.config.auth = 'standin'
+wiring.installed.splice(
+  wiring.installed.findIndex(
+    ({ integration }) => integration.descriptor.category === 'auth'
+  ),
+  1,
+  {
+    id: 'standin',
+    integration: {
+      descriptor: {
+        category: 'auth',
+        name: 'Stand-in',
+        description: 'test',
+        env: [],
+        options: {},
+      },
+      module: StandInAuthModule,
+      port: 'STANDIN_AUTH',
+    },
+  }
+)
+const { AppModule } = await import('../dist/app.module.js')
+
+let app
+before(async () => {
+  app = await NestFactory.create(AppModule, { logger: false })
+  app.use(cookieParser())
+  app.setGlobalPrefix('bff')
+  await app.init()
+})
+after(() => app?.close())
+
+function browser() {
+  const jar = new Map()
+  const keep = (response) => {
+    for (const cookie of response.headers['set-cookie'] ?? []) {
+      const [name, value] = cookie.split(';')[0].split('=')
+      jar.set(name, value)
+    }
+    return response
+  }
+  const cookies = () => [...jar].map(([n, v]) => `${n}=${v}`).join('; ')
+  const send = (method, path, csrf, body) =>
+    request(app.getHttpServer())
+      [method](path)
+      .set('Cookie', cookies())
+      .set('X-CSRF-Token', csrf ?? '')
+      .send(body)
+      .then(keep)
+  return {
+    get: (path) => send('get', path),
+    post: async (path, body) =>
+      send(
+        'post',
+        path,
+        (await send('get', '/bff/csrf/token')).body.token,
+        body
+      ),
+  }
+}
+
+test("the guest's cart survives sign-in with the stand-in; the customer is the mock commerce's, never a handed-over one", async () => {
+  const shopper = browser()
+  assert.equal(
+    (
+      await shopper.post('/bff/cart/items', {
+        productId: 'swap-product',
+        quantity: 3,
+      })
+    ).status,
+    201
+  )
+
+  assert.equal(
+    (
+      await shopper.post('/bff/auth/login', {
+        email: 'ada@example.com',
+        password: 'Secret123!',
+      })
+    ).status,
+    200
+  )
+
+  const me = await shopper.get('/bff/customer/me')
+  assert.equal(me.body.email, 'ada@example.com')
+  assert.match(me.body.id, /^mock-customer-/)
+  const cart = await shopper.get('/bff/cart')
+  assert.deepEqual(
+    cart.body.lineItems.map((i) => [i.productId, i.quantity]),
+    [['swap-product', 3]]
+  )
+
+  // signing in again (another browser) finds the same customer by the external id
+  const again = browser()
+  await again.post('/bff/auth/login', {
+    email: 'ada@example.com',
+    password: 'Secret123!',
+  })
+  assert.equal((await again.get('/bff/customer/me')).body.id, me.body.id)
+
+  // sign-out ends it
+  await shopper.post('/bff/auth/logout', {})
+  assert.equal((await shopper.get('/bff/customer/me')).body.email, undefined)
+})
+
+test('an unverified email from the stand-in is refused', async () => {
+  const response = await browser().post('/bff/auth/login', {
+    email: 'eve@example.com',
+    password: 'Secret123!',
+  })
+  assert.equal(response.status, 403)
+})
+
+test("the stand-in's refresh over HTTP keeps the same customer", async () => {
+  const shopper = browser()
+  await shopper.post('/bff/auth/login', {
+    email: 'kay@example.com',
+    password: 'Secret123!',
+  })
+  const signedIn = (await shopper.get('/bff/customer/me')).body.id
+  assert.match(signedIn, /^mock-customer-/)
+
+  // past the one-second access token: the next request refreshes through the stand-in
+  await new Promise((resolve) => setTimeout(resolve, 1100))
+  const after = await shopper.get('/bff/customer/me')
+
+  assert.equal(refreshes.length, 1)
+  assert.equal(after.body.id, signedIn)
+  assert.equal(after.body.email, 'kay@example.com')
+})

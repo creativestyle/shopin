@@ -1,0 +1,10 @@
+import { defineIntegration } from '@core/integration-kit'
+
+export const descriptor = defineIntegration({
+  category: 'psp',
+  name: 'Mock payment',
+  description:
+    'A demo payment page that lets you approve or decline the payment. No account needed.',
+  env: ['FRONTEND_URL'],
+  options: {},
+})

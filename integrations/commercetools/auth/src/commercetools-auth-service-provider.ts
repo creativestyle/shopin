@@ -1,3 +1,4 @@
+import type { Port } from '@core/integration-kit'
 import { Injectable } from '@nestjs/common'
 import { CommercetoolsAuthServiceProvider } from './interfaces'
 import {
@@ -13,7 +14,9 @@ import {
 } from './services'
 
 @Injectable()
-export class CommercetoolsAuthServiceProviderImpl implements CommercetoolsAuthServiceProvider {
+export class CommercetoolsAuthServiceProviderImpl
+  implements CommercetoolsAuthServiceProvider, Port<'auth'>
+{
   constructor(
     private readonly loginService: CommercetoolsLoginService,
     private readonly registerService: CommercetoolsRegisterService,

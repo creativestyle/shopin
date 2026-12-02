@@ -1,6 +1,6 @@
 /**
  * Cookies every journey context starts with: the consent banner and the demo
- * notice are answered, and the storefront uses the run's data source.
+ * notice are answered, and the storefront uses a demo run's selection.
  */
 
 type StorageState = {
@@ -29,7 +29,8 @@ function consentCookieValue() {
 
 export function journeyStorageState(
   storefrontUrl: string,
-  dataSource?: string
+  /** A demo visitor's selection (the integrations cookie the /setup page sets) */
+  selection?: string
 ): StorageState {
   const domain = new URL(storefrontUrl).hostname
   const cookie = (name: string, value: string) => ({
@@ -47,7 +48,7 @@ export function journeyStorageState(
     cookies: [
       cookie('cookie_consent', consentCookieValue()),
       cookie('demo-disclaimer-acknowledged', 'true'),
-      ...(dataSource ? [cookie('data-source', dataSource)] : []),
+      ...(selection ? [cookie('integrations', selection)] : []),
     ],
     origins: [],
   }

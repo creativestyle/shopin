@@ -40,6 +40,11 @@ jobs:
       - name: Format check
         run: npm run format:check
 
+      # A fresh checkout has no dist/: setup must build what config/shop compiles against.
+      # After the format check, which would otherwise read the built files.
+      - name: Setup
+        run: npm run setup
+
       - name: Check types
         run: npm run check-types
 

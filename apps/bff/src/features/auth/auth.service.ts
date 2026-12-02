@@ -25,6 +25,7 @@ import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
 import { CartIdService } from '../cart-id/cart-id.service'
 import { WishlistIdService } from '../wishlist-id/wishlist-id.service'
+import { CustomerLinkService } from './customer-link.service'
 
 @Injectable()
 export class AuthService {
@@ -32,15 +33,32 @@ export class AuthService {
     private readonly dataSourceFactory: DataSourceFactory,
     private readonly tokenStorageService: TokenStorageService,
     private readonly cartIdService: CartIdService,
-    private readonly wishlistIdService: WishlistIdService
+    private readonly wishlistIdService: WishlistIdService,
+    private readonly customerLinkService: CustomerLinkService
   ) {}
 
   async login(loginRequest: LoginRequest): Promise<LoginResponse> {
     const { loginService } = this.dataSourceFactory.getAuthServices()
     const loginResult = await loginService.login(loginRequest)
+    // A sign-in that did not succeed links, adopts and stores nothing
+    if (!loginResult.success) {
+      return { success: false, statusCode: loginResult.statusCode }
+    }
+    const customerId = await this.customerLinkService.customerFor(loginResult)
+    // A sign-in that is not the platform's own: the guest's cart becomes the customer's
+    const anonymousId = await this.tokenStorageService.getAnonymousId()
+    if (anonymousId && !this.dataSourceFactory.isPlatformSignIn()) {
+      await this.dataSourceFactory
+        .getServices()
+        .customerLinkService.adoptGuest(anonymousId, customerId)
+    }
 
-    // Store access token and refresh token in HTTP-only cookies
-    if (loginResult.accessToken && loginResult.refreshToken) {
+    // Provider tokens go into the encrypted session cookie only (never an ID token)
+    if (
+      loginResult.accessToken &&
+      loginResult.refreshToken &&
+      loginResult.expiresIn
+    ) {
       await this.tokenStorageService.setTokens(
         {
           accessToken: loginResult.accessToken,
@@ -50,6 +68,7 @@ export class AuthService {
         true // User is authenticated (logged in)
       )
     }
+    await this.tokenStorageService.linkCustomer(customerId)
 
     return {
       success: loginResult.success,

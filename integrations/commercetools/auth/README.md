@@ -20,7 +20,7 @@ The module includes `CommercetoolsAuthServiceProvider` that provides access to a
 
 ## Usage
 
-This module is used by the BFF (Backend for Frontend) service. It's imported and configured in `apps/bff/src/data-source/data-source.module.ts` and used by the `DataSourceFactory` to route auth requests to Commercetools.
+This module is used by the BFF (Backend for Frontend) when the shop config (`config/shop/shopin.config.ts`) chooses it: `npm run setup` wires its `integration` export into `apps/bff/src/integrations.generated.ts`.
 
 ### Using the Service Provider
 
@@ -79,7 +79,7 @@ The services throw appropriate NestJS exceptions:
 
 ## Integration
 
-The module is automatically loaded by the BFF's `DataSourceModule` and provides auth services when the `commercetools-set` data source is selected. The `DataSourceFactory.getAuthServices()` method returns the appropriate auth services based on the configured data source.
+The shop config (`config/shop/shopin.config.ts`) chooses it for its category; `npm run setup` then wires its `integration` export into the BFF (`apps/bff/src/integrations.generated.ts`). Its descriptor requires the commercetools commerce: setup refuses any other pairing.
 
 ## License
 

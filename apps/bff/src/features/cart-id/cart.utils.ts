@@ -1,9 +1,7 @@
 import {
   CART_ID_COOKIE_PREFIX_GUEST,
   CART_ID_COOKIE_PREFIX_LOGGED,
-  DATA_SOURCE_COOKIE_SUFFIX,
 } from '@config/constants'
-import type { DataSource } from '@config/constants'
 
 /**
  * Generate a cart cookie key based on currency and user type.
@@ -18,35 +16,32 @@ import type { DataSource } from '@config/constants'
  * Examples:
  * - Guest cart on the US store:     `cart-guest-USD`
  * - Logged-in cart on the EU store: `cart-logged-EUR`
- * - Guest cart on mock-set:         `cart-guest-USD-mock`
+ * - Guest cart of a demo visitor on another commerce (mock): `cart-guest-USD-mock`
  *
  * @param currency - The ISO 4217 currency code (e.g. 'USD', 'EUR')
  * @param isGuest - Whether the cart is for a guest user (default: true)
- * @param dataSource - Active data source; sources with their own cart backend get a suffix
+ * @param suffix - The commerce integration's id when it is not the config's default (a demo visitor's choice)
  * @returns The cart cookie key
  */
 export function getCartKey(
   currency: string,
   isGuest: boolean = true,
-  dataSource?: DataSource
+  suffix?: string
 ): string {
   const prefix = isGuest
     ? CART_ID_COOKIE_PREFIX_GUEST
     : CART_ID_COOKIE_PREFIX_LOGGED
-  const suffix = dataSource && DATA_SOURCE_COOKIE_SUFFIX[dataSource]
   return suffix ? `${prefix}-${currency}-${suffix}` : `${prefix}-${currency}`
 }
 
-/** Whether a cart cookie key belongs to the data source (its suffix, or none). */
-export function isCartKeyOfDataSource(
+/** Whether a cart cookie key belongs to this commerce (its suffix, or none of the others'). */
+export function isCartKeyOfCommerce(
   key: string,
-  dataSource?: DataSource
+  suffix: string | undefined,
+  otherSuffixes: string[]
 ): boolean {
-  const suffix = dataSource && DATA_SOURCE_COOKIE_SUFFIX[dataSource]
   if (suffix) {
     return key.endsWith(`-${suffix}`)
   }
-  return !Object.values(DATA_SOURCE_COOKIE_SUFFIX).some((other) =>
-    key.endsWith(`-${other}`)
-  )
+  return !otherSuffixes.some((other) => key.endsWith(`-${other}`))
 }

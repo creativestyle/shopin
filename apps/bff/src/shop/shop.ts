@@ -1,0 +1,134 @@
+import {
+  CATEGORIES,
+  decodeSelection,
+  defaultSelection,
+  encodeSelection,
+  isValidSelection,
+  resolveShop,
+  type Category,
+  type IntegrationPackage,
+  type ResolvedShop,
+  type Selection,
+} from '@core/integration-kit'
+import { config, installed } from '@config/shop'
+
+export interface InstalledIntegration {
+  id: string
+  integration: IntegrationPackage
+}
+
+export interface ResolvedIntegrations {
+  shop: ResolvedShop
+  /** Per category, the installed integrations in config order (first = default); empty when left out. */
+  byCategory: Record<Category, InstalledIntegration[]>
+  /** Every installed integration, once. */
+  all: InstalledIntegration[]
+}
+
+/**
+ * The copy of the shop config that setup writes into the wiring (`@config/shop`), checked once at start against the
+ * integrations setup installed. The BFF reads that copy only, never config/shop/shopin.config.ts: a config changed
+ * without running setup takes effect after the next setup and build.
+ */
+export function resolveIntegrations(
+  shopConfig: unknown,
+  packages: readonly InstalledIntegration[]
+): ResolvedIntegrations {
+  const result = resolveShop(
+    shopConfig,
+    packages.map(({ id, integration }) => ({
+      id,
+      descriptor: integration.descriptor,
+    }))
+  )
+  if (!result.ok) {
+    throw new Error(
+      `The shop config does not match the installed integrations; run npm run setup.\n${result.errors.map((e) => `  - ${e}`).join('\n')}`
+    )
+  }
+  const byCategory = Object.fromEntries(
+    CATEGORIES.map((category) => [
+      category,
+      result.shop.categories[category].map(
+        (id) =>
+          packages.find(
+            (p) => p.id === id && p.integration.descriptor.category === category
+          )!
+      ),
+    ])
+  ) as Record<Category, InstalledIntegration[]>
+  return {
+    shop: result.shop,
+    byCategory,
+    all: CATEGORIES.flatMap((category) => byCategory[category]),
+  }
+}
+
+export const SHOP_INTEGRATIONS = resolveIntegrations(config, installed)
+
+/** The integrations one request uses: the config's defaults, or (demo only) the visitor's valid choice. */
+export interface RequestSelection {
+  selection: Selection
+  /** `shop` on the config's defaults, else the encoded selection (the variant the storefront rendered) */
+  key: string
+  /** Cart and wishlist cookies of a commerce other than the config's default carry its id */
+  cookieSuffix: string | undefined
+  /** Every installed commerce's suffix, to tell this request's cookies from the others' */
+  otherCookieSuffixes: string[]
+}
+
+export const SELECTION = 'SELECTION'
+
+export function selectionFor(
+  integrations: ResolvedIntegrations,
+  requested: string | undefined
+): RequestSelection {
+  const defaults = defaultSelection(integrations.shop)
+  const available = integrations.all.map(({ id, integration }) => ({
+    id,
+    descriptor: integration.descriptor,
+  }))
+  const chosen =
+    requested === undefined ? undefined : decodeSelection(requested)
+  // anything a visitor cannot use (not installed, a broken pairing) is the defaults
+  const selection =
+    chosen && isValidSelection(chosen, integrations.shop, available)
+      ? chosen
+      : defaults
+  const suffixOf = (commerce?: string) =>
+    commerce === defaults.commerce ? undefined : commerce
+  const key = encodeSelection(selection)
+  return {
+    selection,
+    key: key === encodeSelection(defaults) ? 'shop' : key,
+    cookieSuffix: suffixOf(selection.commerce),
+    otherCookieSuffixes: integrations.byCategory.commerce
+      .map(({ id }) => suffixOf(id))
+      .filter((suffix): suffix is string => !!suffix),
+  }
+}
+
+/**
+ * A platform's own sign-in: the selected auth integration's descriptor requires the selected commerce. Only then
+ * may sign-in hand over a commerce session, and only then do provider tokens reach commerce code.
+ */
+export function isPlatformSignIn(
+  { all }: ResolvedIntegrations,
+  { selection }: RequestSelection
+) {
+  const auth = all.find(
+    ({ id, integration }) =>
+      id === selection.auth && integration.descriptor.category === 'auth'
+  )
+  return (
+    !!auth &&
+    auth.integration.descriptor.requires?.commerce === selection.commerce
+  )
+}
+
+/** Injection token: whether this request's sign-in is the selected commerce platform's own. */
+export const PLATFORM_SIGN_IN = 'PLATFORM_SIGN_IN'
+
+/** Whether the shop serves a category at all (its routes are mounted only then). */
+export const serves = (category: Category) =>
+  SHOP_INTEGRATIONS.byCategory[category].length > 0

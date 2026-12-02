@@ -45,7 +45,8 @@ jest.mock('@core/logger-config', () => ({
 
 // ─── System under test ───────────────────────────────────────────────────────
 // Import AFTER mocks so the module picks up our mock for createMiddleware.
-import proxy from '../proxy'
+import proxy, { config as proxyConfig } from '../proxy'
+import { encodeSelection } from '@core/integration-kit'
 import { APP_ROUTE_SEGMENTS } from '@/lib/app-route-segments'
 
 // ─── Constants (real values from @config/constants) ──────────────────────────
@@ -734,5 +735,23 @@ describe('request path forwarding', () => {
       })
     )
     expect(res.headers.get(header)).toBeNull()
+  })
+})
+
+describe('proxy matcher', () => {
+  // The demo's variant segment is an encoded selection: the proxy must see it, or neither the leaked-~ guard nor
+  // the variant rewrite runs (the matcher skips paths with a dot, as static files)
+  it('reaches every path with a demo selection as its variant segment', () => {
+    const selection = encodeSelection({
+      commerce: 'commercetools',
+      cms: 'contentful',
+      psp: 'mock',
+      auth: 'commercetools',
+    })
+    const matchers = proxyConfig.matcher.map((m) => new RegExp(`^${m}$`))
+
+    for (const path of [`/~${selection}`, `/~${selection}/en/about-us`]) {
+      expect(matchers.some((matcher) => matcher.test(path))).toBe(true)
+    }
   })
 })
