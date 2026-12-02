@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { CATEGORIES, knownCategories } from "@core/integration-kit";
 import {
   CONFIG_FILE,
@@ -91,11 +92,12 @@ async function nextConfig(root, config, args) {
 }
 
 // A whole value on its key's line (a string, a one-line array, a boolean or null), between the key and an optional
-// comma and comment, and its newline. Only the value is replaced, so switching back gives the line back.
+// comma and comment, and its line ending (LF or CRLF). Only the value is replaced, so switching back gives the line
+// back; `none` removes the whole line, its comment included.
 const VALUE = String.raw`'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|true|false|null`;
 const keyLine = (key) =>
   new RegExp(
-    String.raw`^([ \t]*)(${key}:[ \t]*)(${VALUE})([ \t]*,?[ \t]*(?:\/\/.*)?)$(\n?)`,
+    String.raw`^([ \t]*)(${key}:[ \t]*)(${VALUE})([ \t]*,?[ \t]*(?:\/\/.*)?)$(\r?\n|)`,
     "m",
   );
 const notOnOneLine = (key) => ({
@@ -106,6 +108,7 @@ const notOnOneLine = (key) => ({
 function editConfigText(text, config, next) {
   let out = text;
   const quote = quoteOf(text);
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
   for (const key of new Set([...Object.keys(config), ...Object.keys(next)])) {
     if (literal(next[key]) === literal(config[key])) {
       continue;
@@ -121,7 +124,8 @@ function editConfigText(text, config, next) {
       return notOnOneLine(key);
     } else {
       // a new key goes where it was left out: after the nearest category before it that the file has (commerce at
-      // least), whose line must be whole not to land inside it, and gets a comma if it was the last
+      // least), whose line must be whole not to land inside it. That line gets a comma if it was the last, and
+      // keeps it when the key is removed again: byte for byte holds for configs with trailing commas (Prettier's)
       const known = knownCategories(next);
       const after = known
         .slice(0, known.indexOf(key))
@@ -133,8 +137,8 @@ function editConfigText(text, config, next) {
       out = out.replace(
         keyLine(after),
         (_line, indent, name, value, rest, newline) =>
-          `${indent}${name}${value}${/^[ \t]*,/.test(rest) ? rest : `,${rest}`}${newline || "\n"}` +
-          `${indent}${key}: ${literal(next[key], quote)},\n`,
+          `${indent}${name}${value}${/^[ \t]*,/.test(rest) ? rest : `,${rest}`}${newline || eol}` +
+          `${indent}${key}: ${literal(next[key], quote)},${eol}`,
       );
     }
   }
@@ -152,11 +156,22 @@ export async function use(root, args) {
     return checked;
   }
   const file = join(root, CONFIG_FILE);
-  const edited = editConfigText(readFileSync(file, "utf8"), config, next);
+  const original = readFileSync(file, "utf8");
+  const edited = editConfigText(original, config, next);
   if (edited.error) {
     return { ok: false, errors: [edited.error] };
   }
   writeFileSync(file, edited.text);
+  // The text edit found the lines by pattern: only the config it was meant to give counts (not a key in a comment)
+  if (!isDeepStrictEqual(await loadConfig(root), next)) {
+    writeFileSync(file, original);
+    return {
+      ok: false,
+      errors: [
+        `${CONFIG_FILE}: the edit would not give the intended config (is a key inside a comment?); edit it by hand.`,
+      ],
+    };
+  }
   return { ok: true };
 }
 

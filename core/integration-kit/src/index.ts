@@ -256,7 +256,11 @@ export function resolveShop(
       )
       continue
     }
-    if (ids.length > 1 && !demo) {
+    if (ids.length > 1 && !isCategory(key)) {
+      errors.push(
+        `${key} lists ${ids.length} integrations; a shop's own category uses one, also with the demo. Fix: keep one.`
+      )
+    } else if (ids.length > 1 && !demo) {
       errors.push(
         `${key} lists ${ids.length} integrations; a shop uses one per category. Fix: keep one, or npm run use demo.`
       )

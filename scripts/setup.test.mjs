@@ -1,20 +1,13 @@
-import { execFileSync } from "node:child_process";
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
-  rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { resolveShop } from "@core/integration-kit";
 import {
   CONFIG_FILE,
@@ -29,105 +22,17 @@ import {
 } from "./setup.mjs";
 import { use } from "./use.mjs";
 
-const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-/** A shop with the repository's real descriptors and package files, and the given config text. */
-/** Pass as the config body to start from the committed config/shop/shopin.config.ts itself, as written. */
-const COMMITTED = Symbol("the committed shop config");
-
-function tempShop(configBody, { env } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "shopin-setup-"));
-  const copy = (path) => {
-    if (existsSync(join(REPO, path))) {
-      cpSync(join(REPO, path), join(root, path), { recursive: true });
-    }
-  };
-  copy("package.json");
-  copy("config/shop/package.json");
-  for (const app of readdirSync(join(REPO, "apps"))) {
-    copy(`apps/${app}/package.json`);
-  }
-  const subdirs = (path) =>
-    readdirSync(join(REPO, path), { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name);
-  for (const id of subdirs("integrations")) {
-    for (const folder of subdirs(`integrations/${id}`)) {
-      copy(`integrations/${id}/${folder}/package.json`);
-      copy(`integrations/${id}/${folder}/src/descriptor.ts`);
-    }
-  }
-  mkdirSync(join(root, dirname(CONFIG_FILE)), { recursive: true });
-  if (configBody === COMMITTED) {
-    copy(CONFIG_FILE);
-  } else {
-    writeConfig(root, configBody);
-  }
-  if (env !== undefined) {
-    writeFileSync(join(root, ".env"), env);
-  }
-  // Descriptors import the kit from node_modules
-  symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"));
-  return root;
-}
-
-function writeConfig(root, body) {
-  writeFileSync(
-    join(root, CONFIG_FILE),
-    `import type { ShopConfig } from '@core/integration-kit'\n\nexport default {\n${body}\n} satisfies ShopConfig\n`,
-  );
-}
-
-/** Every file in the temp shop (outside node_modules) with its content. */
-function snapshot(root) {
-  const files = {};
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.name === "node_modules") {
-        continue;
-      }
-      if (entry.isDirectory()) {
-        walk(path);
-      } else {
-        files[relative(root, path)] = readFileSync(path, "utf8");
-      }
-    }
-  };
-  walk(root);
-  return files;
-}
-
-const changed = (before, after) =>
-  [...new Set([...Object.keys(before), ...Object.keys(after)])]
-    .filter((f) => before[f] !== after[f])
-    .sort();
-
-const readJson = (root, path) =>
-  JSON.parse(readFileSync(join(root, path), "utf8"));
-
-const integrationWorkspaces = (root) =>
-  readJson(root, "package.json").workspaces.filter((w) =>
-    w.startsWith("integrations/"),
-  );
-
-/** The integration packages a package.json depends on: an app's (`bff`), or the wiring's (`config/shop`). */
-const integrationDeps = (root, app) =>
-  Object.keys(
-    readJson(root, `${app.includes("/") ? app : `apps/${app}`}/package.json`)
-      .dependencies ?? {},
-  )
-    .filter((d) => d.startsWith("@integrations/"))
-    .sort();
-
-const withShop = (configBody, options, fn) => async () => {
-  const root = tempShop(configBody, options);
-  try {
-    await fn(root);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-};
+import {
+  COMMITTED,
+  REPO,
+  changed,
+  integrationDeps,
+  integrationWorkspaces,
+  readJson,
+  snapshot,
+  withShop,
+  writeConfig,
+} from "./test-shop.mjs";
 
 // --- the committed config ---
 
@@ -232,6 +137,20 @@ test("a shop cannot declare one of SHOPin's categories, or a name that cannot be
   );
 });
 
+test("a shop's own category holds one integration, also with the demo on", () => {
+  const other = { id: "other", descriptor: { category: "reviews", env: [] } };
+  const config = { categories: ["reviews"], commerce: "mock" };
+  for (const demo of [false, true]) {
+    const result = resolveShop(
+      { ...config, demo, reviews: ["acme", "other"] },
+      [...available, reviews, other],
+    );
+    assert.deepEqual(result.errors, [
+      "reviews lists 2 integrations; a shop's own category uses one, also with the demo. Fix: keep one.",
+    ]);
+  }
+});
+
 /** An integration package of the temp shop: integrations/<vendor>/<category>, with its descriptor. */
 function addIntegration(root, vendor, category) {
   const pkg = join(root, "integrations", vendor, category);
@@ -315,6 +234,27 @@ test(
       assert.equal((await loadConfig(root)).reviews, "acme");
       assert.deepEqual(await use(root, ["demo", "off"]), { ok: true });
       assert.equal((await setup(root, { install: false })).ok, true);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "with a category declared, use and setup still refuse an unknown one and list SHOPin's categories and the shop's",
+  withShop(
+    "  demo: false,\n  categories: ['reviews'],\n  commerce: 'mock',",
+    {},
+    async (root) => {
+      const known =
+        "Known categories: commerce, search, cms, psp, auth, reviews.";
+      assert.deepEqual((await use(root, ["payments", "mock"])).errors, [
+        `Unknown category "payments". ${known}`,
+      ]);
+      addIntegration(root, "acme", "payments");
+      const before = snapshot(root);
+      assert.deepEqual((await setup(root, { install: false })).errors, [
+        `integrations/acme/payments/src/descriptor.ts declares the unknown category "payments". ${known}`,
+      ]);
       assert.deepEqual(changed(before, snapshot(root)), []);
     },
   ),
@@ -759,6 +699,35 @@ test(
 );
 
 test(
+  "a config with CRLF line endings keeps them: a category left out and switched back gives the file back",
+  withShop(COMMITTED, {}, async (root) => {
+    const file = join(root, CONFIG_FILE);
+    const original = readFileSync(file, "utf8").replace(/\n/g, "\r\n");
+    writeFileSync(file, original);
+    assert.deepEqual(await use(root, ["cms", "none"]), { ok: true });
+    assert.doesNotMatch(readFileSync(file, "utf8"), /(^|[^\r])\n/);
+    assert.deepEqual(await use(root, ["cms", "mock"]), { ok: true });
+    assert.equal(readFileSync(file, "utf8"), original);
+  }),
+);
+
+test(
+  "use refuses, writing nothing, when its edit would not give the intended config (a key inside a block comment)",
+  withShop(
+    "  demo: false,\n  /*\n  psp: 'mock',\n  */\n  commerce: 'mock',\n  psp: 'mock',",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      const result = await use(root, ["psp", "none"]);
+      assert.deepEqual(result.errors, [
+        `${CONFIG_FILE}: the edit would not give the intended config (is a key inside a comment?); edit it by hand.`,
+      ]);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
   "use commerce none is refused: commerce is required",
   withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
     const before = snapshot(root);
@@ -766,58 +735,6 @@ test(
     assert.equal(result.ok, false);
     assert.match(result.errors[0], /^commerce is required/);
     assert.deepEqual(changed(before, snapshot(root)), []);
-  }),
-);
-
-test(
-  "switching commerce and auth to commercetools and back leaves package-lock.json byte for byte, with npm's real resolution (needs the npm registry)",
-  { timeout: 180_000 },
-  withShop(COMMITTED, {}, async (root) => {
-    // every workspace's package.json, the lock and npm's settings: what npm resolves the lock from
-    for (const path of ["package-lock.json", ".npmrc"]) {
-      cpSync(join(REPO, path), join(root, path));
-    }
-    for (const dir of ["core", "config", "demo", "test"]) {
-      for (const name of readdirSync(join(REPO, dir))) {
-        const path = `${dir}/${name}/package.json`;
-        if (existsSync(join(REPO, path))) {
-          mkdirSync(join(root, dir, name), { recursive: true });
-          cpSync(join(REPO, path), join(root, path));
-        }
-      }
-    }
-    const exec = (command, _args, cwd) => {
-      if (command === "npm") {
-        execFileSync(
-          "npm",
-          [
-            ...["install", "--package-lock-only", "--ignore-scripts"],
-            ...["--no-audit", "--no-fund"],
-          ],
-          { cwd, stdio: ["ignore", "ignore", "inherit"] },
-        );
-      }
-    };
-    const lock = readFileSync(join(root, "package-lock.json"), "utf8");
-    const { commerce, auth } = await loadConfig(root);
-    assert.deepEqual(
-      await use(root, ["commerce", "commercetools", "auth", "commercetools"]),
-      { ok: true },
-    );
-    assert.equal((await setup(root, { exec })).ok, true);
-    assert.match(
-      readFileSync(join(root, "package-lock.json"), "utf8"),
-      /"node_modules\/@commercetools\/platform-sdk"/,
-    );
-    assert.deepEqual(await use(root, ["commerce", commerce, "auth", auth]), {
-      ok: true,
-    });
-    assert.equal((await setup(root, { exec })).ok, true);
-    // not assert.equal: a diff of the whole lock would bury the message
-    assert.ok(
-      readFileSync(join(root, "package-lock.json"), "utf8") === lock,
-      "package-lock.json differs after switching back",
-    );
   }),
 );
 

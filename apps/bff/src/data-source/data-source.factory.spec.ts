@@ -54,10 +54,11 @@ const ports: Record<string, unknown> = {
   'acme-search': {
     getServices: () => ({ searchService: { name: 'acme-search' } }),
   },
+  'acme-reviews': { name: 'acme-reviews-port' },
 }
 
-function createFactory(config: Record<string, unknown>) {
-  const integrations = resolveIntegrations(config, installed)
+function createFactory(config: Record<string, unknown>, packages = installed) {
+  const integrations = resolveIntegrations(config, packages)
   return new DataSourceFactory(
     integrations,
     new Map(
@@ -164,6 +165,19 @@ describe('DataSourceFactory', () => {
       [...installed, reviews]
     )
     expect(all).toContain(reviews)
+  })
+
+  it("hands out a shop's own category's port by its name; a category the shop does not declare is refused", () => {
+    const shop = [...installed, stubPackage('acme', 'reviews')]
+    const declared = { ...allMock, categories: ['reviews'] }
+    const factory = createFactory({ ...declared, reviews: 'acme' }, shop)
+    expect(factory.own('reviews')).toBe(ports['acme-reviews'])
+    expect(() => factory.own('ratings')).toThrow(
+      'No shop category "ratings" is declared.'
+    )
+    expect(() => createFactory(declared, shop).own('reviews')).toThrow(
+      'No reviews integration is configured.'
+    )
   })
 
   it('stops at start when the config names an integration setup did not install', () => {

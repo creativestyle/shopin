@@ -41,6 +41,22 @@ export class DataSourceFactory {
     return chosen && (this.ports.get(chosen) as Port<C>)
   }
 
+  /** The port of a shop's own category (declared in the shop config's `categories`), from its configured integration. */
+  own<P>(category: string): P {
+    const ids = this.integrations.shop.own
+    if (!Object.hasOwn(ids, category)) {
+      throw new Error(`No shop category "${category}" is declared.`)
+    }
+    const chosen = this.integrations.all.find(
+      ({ id, integration }) =>
+        id === ids[category]![0] && integration.descriptor.category === category
+    )
+    if (!chosen) {
+      throw new Error(`No ${category} integration is configured.`)
+    }
+    return this.ports.get(chosen) as P
+  }
+
   private id(category: Category): string | undefined {
     return this.request.selection[category]
   }
