@@ -37,7 +37,7 @@ export class CustomerLinkService implements CustomerLinkPort {
       passwordHash: '',
       isEmailVerified: identity.emailVerified,
       addresses: [],
-      externalIds: [externalId],
+      externalId,
     })
     return { id }
   }
@@ -52,11 +52,7 @@ export class CustomerLinkService implements CustomerLinkPort {
     if (!customer) {
       throw new NotFoundException('Customer not found')
     }
-    if (!customer.externalIds?.includes(externalId)) {
-      saveCustomer({
-        ...customer,
-        externalIds: [...(customer.externalIds ?? []), externalId],
-      })
-    }
+    // One external id per customer, as on commercetools: linking another provider replaces the first
+    saveCustomer({ ...customer, externalId })
   }
 }

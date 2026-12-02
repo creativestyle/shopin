@@ -471,11 +471,14 @@ test(
       await setup(root, { install: false });
       const before = snapshot(root);
       const original = before[CONFIG_FILE];
+      const { commerce: current } = await loadConfig(root);
       assert.equal((await use(root, ["demo"])).ok, true);
       assert.equal((await setup(root, { install: false })).ok, true);
       const demo = await loadConfig(root);
       assert.equal(demo.demo, true);
-      assert.deepEqual(demo.commerce, ["mock", "commercetools"]);
+      // every commerce integration in the repository, the config's own first
+      assert.equal(demo.commerce[0], current);
+      assert.deepEqual([...demo.commerce].sort(), ["commercetools", "mock"]);
       assert.equal((await use(root, ["demo", "off"])).ok, true);
       assert.equal(readFileSync(join(root, CONFIG_FILE), "utf8"), original);
       // and setup after switching back writes every file as it was

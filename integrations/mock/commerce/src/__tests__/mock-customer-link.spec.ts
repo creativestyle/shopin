@@ -38,20 +38,19 @@ describe('mock customer link', () => {
     await expect(verifyPassword(customer.passwordHash, '')).resolves.toBe(false)
   })
 
-  it('attaches an external id to an existing customer once', async () => {
+  it("keeps one external id per customer, as commercetools does: a second provider's link replaces the first", async () => {
     const who = identity()
     const { id } = await link.create(who, 'other|1')
 
-    await link.attachExternalId(id, `standin|${who.subject}`)
     await link.attachExternalId(id, `standin|${who.subject}`)
 
     await expect(
       link.findByExternalId(`standin|${who.subject}`)
     ).resolves.toEqual({ id })
-    expect(findCustomerByEmail(who.email)?.externalIds).toEqual([
-      'other|1',
-      `standin|${who.subject}`,
-    ])
+    await expect(link.findByExternalId('other|1')).resolves.toBeNull()
+    expect(findCustomerByEmail(who.email)?.externalId).toBe(
+      `standin|${who.subject}`
+    )
   })
 
   it('finds by email with whether that customer verified it', async () => {

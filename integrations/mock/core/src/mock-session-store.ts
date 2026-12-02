@@ -28,8 +28,8 @@ export interface MockCustomer extends Omit<
   addresses: MockAddress[]
   defaultShippingAddressId?: string
   defaultBillingAddressId?: string
-  /** `<provider>|<subject>` of the outside identities linked to this customer */
-  externalIds?: string[]
+  /** `<provider>|<subject>` of the outside identity linked to this customer: one, as on commercetools */
+  externalId?: string
 }
 
 interface MockSession {
@@ -217,7 +217,7 @@ export function findCustomerByExternalId(
   externalId: string
 ): MockCustomer | undefined {
   for (const customer of customers.values()) {
-    if (customer.externalIds?.includes(externalId)) {
+    if (customer.externalId === externalId) {
       return customer
     }
   }

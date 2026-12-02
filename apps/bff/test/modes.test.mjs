@@ -1,6 +1,15 @@
 // The built BFF on the shop config setup last wrote (the committed one: every category on the mock), booted
-// in-process: no commercetools, Contentful or Algolia variable is set, nothing is stubbed. What it expects comes
-// from that config. Run after `nest build` (npm run test:boot).
+// in-process, nothing stubbed. What it expects comes from that config. A configured vendor gets the E2E stack's
+// stand-in values, so it boots and nothing reaches a real project (not even with credentials in the root .env).
+// Run after `nest build` (npm run test:boot).
+//
+// Which cases run on which config:
+// - every config: the stand-ins, start-up resolution, choosing integrations, capabilities, a first visit's cookies
+// - commerce and auth on the mock (the committed config): sign-up and sign-in, the guest cart, the session cookie
+//   after sign-in, sign-out
+// - commerce on the mock and no search integration: search through the commerce's own product search
+// A case that needs the mock where the config serves a vendor is reported as skipped, with the categories it needs:
+// against the stand-ins it could only fail.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -9,9 +18,34 @@ import cookieParser from 'cookie-parser'
 import request from 'supertest'
 
 const key = () => randomBytes(32).toString('base64')
+// The E2E stack's stand-ins (test/e2e/stack/start-stack.ts, bffFallbackEnv): a vendor boots, a request fails fast
+const DEAD_URL = 'http://127.0.0.1:9'
+const STAND_INS = {
+  COMMERCETOOLS_CLIENT_ID: 'e2e',
+  COMMERCETOOLS_CLIENT_SECRET: 'e2e',
+  COMMERCETOOLS_PROJECT_KEY: 'e2e',
+  COMMERCETOOLS_API_URL: DEAD_URL,
+  COMMERCETOOLS_AUTH_URL: DEAD_URL,
+  CONTENTFUL_SPACE: 'e2e',
+  CONTENTFUL_ENVIRONMENT: 'e2e',
+  CONTENTFUL_ACCESS_TOKEN: 'e2e',
+  CONTENTFUL_PREVIEW_ACCESS_TOKEN: 'e2e',
+}
+const { installed } = await import('@config/shop')
+// The variables of the vendors the config serves (the mock reads none); set here, they win over the root .env
+const vendorEnv = new Set(
+  installed
+    .filter(({ id }) => id !== 'mock')
+    .flatMap(({ integration }) => integration.descriptor.env)
+)
 for (const name of Object.keys(process.env)) {
   if (/^(COMMERCETOOLS|CONTENTFUL|ALGOLIA)_/.test(name)) {
     delete process.env[name]
+  }
+}
+for (const name of vendorEnv) {
+  if (name in STAND_INS) {
+    process.env[name] = STAND_INS[name]
   }
 }
 Object.assign(process.env, {
@@ -35,6 +69,16 @@ const DEFAULTS = Object.fromEntries(
 )
 const CSRF_HEADER = 'X-CSRF-Token'
 
+/** Run only where the config's default for each category is the mock (else skipped, saying why). */
+const onTheMock = (...categories) => {
+  const served = categories.filter((category) => DEFAULTS[category] !== 'mock')
+  return served.length
+    ? {
+        skip: `needs the mock for ${served.map((c) => `${c} (configured: ${DEFAULTS[c] ?? 'none'})`).join(', ')}`,
+      }
+    : {}
+}
+
 let app
 before(async () => {
   app = await NestFactory.create(AppModule, { logger: false })
@@ -43,6 +87,16 @@ before(async () => {
   await app.init()
 })
 after(() => app?.close())
+
+test('a configured vendor runs on the stand-ins, never on credentials from the root .env', async () => {
+  const { ConfigService } = await import('@nestjs/config')
+  const configService = app.get(ConfigService)
+  for (const name of vendorEnv) {
+    if (name in STAND_INS) {
+      assert.equal(configService.get(name), STAND_INS[name], name)
+    }
+  }
+})
 
 test('every configured integration resolves once, at start', () => {
   assert.deepEqual(
@@ -147,65 +201,94 @@ async function shopperWithAccount() {
   return { shopper, csrf, email, password, signIn }
 }
 
-test('sign-up, confirmation and sign-in run on the mock, end to end', async () => {
-  const { shopper, email, signIn } = await shopperWithAccount()
-  await signIn()
+test(
+  'sign-up, confirmation and sign-in run on the mock, end to end',
+  onTheMock('commerce', 'auth'),
+  async () => {
+    const { shopper, email, signIn } = await shopperWithAccount()
+    await signIn()
 
-  const me = await shopper.get('/bff/customer/me')
-  assert.equal(me.status, 200)
-  assert.equal(me.body.email, email)
-  assert.match(me.body.id, /^mock-customer-/)
-})
+    const me = await shopper.get('/bff/customer/me')
+    assert.equal(me.status, 200)
+    assert.equal(me.body.email, email)
+    assert.match(me.body.id, /^mock-customer-/)
+  }
+)
 
-test("the guest's cart survives sign-in", async () => {
-  const { shopper, csrf, signIn } = await shopperWithAccount()
-  const added = await shopper.post('/bff/cart/items', csrf, {
-    productId: 'boot-product',
-    variantId: 'boot-variant',
-    quantity: 2,
-  })
-  assert.equal(added.status, 201)
+test(
+  "the guest's cart survives sign-in",
+  onTheMock('commerce', 'auth'),
+  async () => {
+    const { shopper, csrf, signIn } = await shopperWithAccount()
+    const added = await shopper.post('/bff/cart/items', csrf, {
+      productId: 'boot-product',
+      variantId: 'boot-variant',
+      quantity: 2,
+    })
+    assert.equal(added.status, 201)
 
-  await signIn()
+    await signIn()
 
-  const cart = await shopper.get('/bff/cart')
-  assert.equal(cart.status, 200)
-  assert.deepEqual(
-    cart.body.lineItems.map(({ productId, quantity }) => [productId, quantity]),
-    [['boot-product', 2]]
-  )
-})
-
-test('the browser gets one HttpOnly session cookie, and never a provider token', async () => {
-  const { shopper, csrf, signIn } = await shopperWithAccount()
-  await shopper.post('/bff/cart/items', csrf, { productId: 'boot-product' })
-  await signIn()
-
-  const set = shopper.received.filter(
-    (c) => !/Expires=Thu, 01 Jan 1970/.test(c)
-  )
-  const names = [...new Set(set.map((c) => c.split('=')[0]))].sort()
-  // the cart and wishlist cookies keep their names from before the session cookie
-  assert.deepEqual(
-    names.filter((n) => !/^(cart|wishlist)-(guest|logged)(-|$)/.test(n)),
-    ['csrf_token', 'session']
-  )
-  assert.ok(names.some((n) => n.startsWith('cart-')))
-  const session = set.filter((c) => c.startsWith('session=')).at(-1)
-  assert.match(session, /; HttpOnly/)
-  assert.match(session, /; SameSite=Strict/)
-  const value = session.split(';')[0].slice('session='.length)
-  assert.match(value, /^\d+_mock\.[\w-]+(\.[\w-]*)+$/)
-  // `<access expiry>_<auth id>.<JWE>`: no part of it reads as the session's content
-  for (const part of value.split('.')) {
-    assert.doesNotMatch(
-      Buffer.from(part, 'base64url').toString(),
-      /accessToken|refreshToken|vault/
+    const cart = await shopper.get('/bff/cart')
+    assert.equal(cart.status, 200)
+    assert.deepEqual(
+      cart.body.lineItems.map(({ productId, quantity }) => [
+        productId,
+        quantity,
+      ]),
+      [['boot-product', 2]]
     )
   }
+)
+
+test('a first visit gets only the CSRF cookie: no session cookie, no provider token', async () => {
+  const shopper = browser()
+  assert.equal((await shopper.get('/bff/csrf/token')).status, 200)
+
+  assert.deepEqual(
+    shopper.received.map((c) => c.split('=')[0]),
+    ['csrf_token']
+  )
+  assert.match(shopper.received[0], /; HttpOnly/)
 })
 
-test('sign-out ends the session', async () => {
+test(
+  'after sign-in the browser gets one HttpOnly session cookie, and never a provider token',
+  onTheMock('commerce', 'auth'),
+  async () => {
+    const { shopper, csrf, signIn } = await shopperWithAccount()
+    await shopper.post('/bff/cart/items', csrf, { productId: 'boot-product' })
+    await signIn()
+
+    const set = shopper.received.filter(
+      (c) => !/Expires=Thu, 01 Jan 1970/.test(c)
+    )
+    const names = [...new Set(set.map((c) => c.split('=')[0]))].sort()
+    // the cart and wishlist cookies keep their names from before the session cookie
+    assert.deepEqual(
+      names.filter((n) => !/^(cart|wishlist)-(guest|logged)(-|$)/.test(n)),
+      ['csrf_token', 'session']
+    )
+    assert.ok(names.some((n) => n.startsWith('cart-')))
+    const session = set.filter((c) => c.startsWith('session=')).at(-1)
+    assert.match(session, /; HttpOnly/)
+    assert.match(session, /; SameSite=Strict/)
+    const value = session.split(';')[0].slice('session='.length)
+    assert.match(
+      value,
+      new RegExp(`^\\d+_${DEFAULTS.auth}\\.[\\w-]+(\\.[\\w-]*)+$`)
+    )
+    // `<access expiry>_<auth id>.<JWE>`: no part of it reads as the session's content
+    for (const part of value.split('.')) {
+      assert.doesNotMatch(
+        Buffer.from(part, 'base64url').toString(),
+        /accessToken|refreshToken|vault/
+      )
+    }
+  }
+)
+
+test('sign-out ends the session', onTheMock('commerce', 'auth'), async () => {
   const { shopper, email, signIn } = await shopperWithAccount()
   await signIn()
   assert.equal((await shopper.get('/bff/customer/me')).body.email, email)
@@ -221,10 +304,18 @@ test('sign-out ends the session', async () => {
   assert.equal(after.body.email, undefined)
 })
 
-test('search falls back to the mock commerce product search', async () => {
-  const response = await request(app.getHttpServer())
-    .get('/bff/productSearch')
-    .query({ query: 'shirt' })
-    .expect(200)
-  assert.ok(response.body.total > 0)
-})
+test(
+  'search falls back to the mock commerce product search',
+  DEFAULTS.search
+    ? {
+        skip: `a search integration serves search (configured: ${DEFAULTS.search})`,
+      }
+    : onTheMock('commerce'),
+  async () => {
+    const response = await request(app.getHttpServer())
+      .get('/bff/productSearch')
+      .query({ query: 'shirt' })
+      .expect(200)
+    assert.ok(response.body.total > 0)
+  }
+)

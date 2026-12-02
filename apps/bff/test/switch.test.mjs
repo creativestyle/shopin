@@ -8,6 +8,7 @@ import { Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
+import { onlyTheMock } from './support/mock-shop.mjs'
 
 const key = () => randomBytes(32).toString('base64')
 Object.assign(process.env, {
@@ -45,41 +46,47 @@ Module({
 })(StandInAuthModule)
 
 const wiring = createRequire(import.meta.url)('@config/shop')
-// A second commerce: the mock's own package again, whatever else the config installed
-const mockCommerce = wiring.installed.find(
-  ({ id, integration }) =>
-    id === 'mock' && integration.descriptor.category === 'commerce'
-)
-Object.assign(wiring.config, {
-  demo: true,
-  commerce: ['mock', 'mock-b'],
-  auth: ['mock', 'standin'],
-})
-wiring.installed.push(
-  { id: 'mock-b', integration: mockCommerce.integration },
-  {
-    id: 'standin',
-    integration: {
-      descriptor: {
-        category: 'auth',
-        name: 'Stand-in',
-        description: 'test',
-        env: [],
-        options: {},
+// The mock in every category it has, then a second mock commerce (its own package again) and the stand-in sign-in
+const CASES = onlyTheMock(wiring, ['commerce', 'cms', 'psp', 'auth'])
+if (!CASES.skip) {
+  const mockCommerce = wiring.installed.find(
+    ({ integration }) => integration.descriptor.category === 'commerce'
+  )
+  Object.assign(wiring.config, {
+    demo: true,
+    commerce: ['mock', 'mock-b'],
+    auth: ['mock', 'standin'],
+  })
+  wiring.installed.push(
+    { id: 'mock-b', integration: mockCommerce.integration },
+    {
+      id: 'standin',
+      integration: {
+        descriptor: {
+          category: 'auth',
+          name: 'Stand-in',
+          description: 'test',
+          env: [],
+          options: {},
+        },
+        module: StandInAuthModule,
+        port: 'STANDIN_AUTH',
       },
-      module: StandInAuthModule,
-      port: 'STANDIN_AUTH',
-    },
-  }
-)
+    }
+  )
+}
 // The demo's header reader: already the wiring's own with the demo on (a read-only export there)
 wiring.readSelection ??= (
   await import('@demo/data-source-header-reader')
 ).readSelection
-const { AppModule } = await import('../dist/app.module.js')
+// Not built at all when a case cannot run: nothing starts
+const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
 
 let app
 before(async () => {
+  if (CASES.skip) {
+    return
+  }
   app = await NestFactory.create(AppModule, { logger: false })
   app.use(cookieParser())
   app.setGlobalPrefix('bff')
@@ -139,47 +146,55 @@ function visitor() {
   }
 }
 
-test("switching integrations and back returns the visitor's cart and session, at once", async () => {
-  const shopper = visitor()
-  const onDefaults = `defaults-${Date.now()}@example.com`
-  const onOther = `other-${Date.now()}@example.com`
+test(
+  "switching integrations and back returns the visitor's cart and session, at once",
+  CASES,
+  async () => {
+    const shopper = visitor()
+    const onDefaults = `defaults-${Date.now()}@example.com`
+    const onOther = `other-${Date.now()}@example.com`
 
-  // a guest cart on each commerce
-  await shopper.post('/bff/cart/items', { productId: 'on-defaults' })
-  shopper.switchTo(OTHER)
-  assert.equal(
-    (await shopper.get('/bff/capabilities')).body.integrations.commerce,
-    'mock-b'
-  )
-  assert.deepEqual(await shopper.cart(), [], "the other commerce's cart, empty")
-  await shopper.post('/bff/cart/items', { productId: 'on-other' })
-  shopper.switchTo(DEFAULTS)
-  assert.deepEqual(await shopper.cart(), ['on-defaults'])
+    // a guest cart on each commerce
+    await shopper.post('/bff/cart/items', { productId: 'on-defaults' })
+    shopper.switchTo(OTHER)
+    assert.equal(
+      (await shopper.get('/bff/capabilities')).body.integrations.commerce,
+      'mock-b'
+    )
+    assert.deepEqual(
+      await shopper.cart(),
+      [],
+      "the other commerce's cart, empty"
+    )
+    await shopper.post('/bff/cart/items', { productId: 'on-other' })
+    shopper.switchTo(DEFAULTS)
+    assert.deepEqual(await shopper.cart(), ['on-defaults'])
 
-  // signed in on each side, with each side's sign-in
-  await shopper.signUpAndIn(onDefaults)
-  shopper.switchTo(OTHER)
-  assert.equal(
-    await shopper.me(),
-    undefined,
-    'not signed in with the other sign-in yet'
-  )
-  assert.equal(
-    (await shopper.post('/bff/auth/login', { email: onOther, password: 'x' }))
-      .status,
-    200
-  )
-  assert.equal(await shopper.me(), onOther)
+    // signed in on each side, with each side's sign-in
+    await shopper.signUpAndIn(onDefaults)
+    shopper.switchTo(OTHER)
+    assert.equal(
+      await shopper.me(),
+      undefined,
+      'not signed in with the other sign-in yet'
+    )
+    assert.equal(
+      (await shopper.post('/bff/auth/login', { email: onOther, password: 'x' }))
+        .status,
+      200
+    )
+    assert.equal(await shopper.me(), onOther)
 
-  shopper.switchTo(DEFAULTS)
-  assert.equal(await shopper.me(), onDefaults)
-  assert.deepEqual(await shopper.cart(), ['on-defaults'])
-  shopper.switchTo(OTHER)
-  assert.equal(await shopper.me(), onOther)
-  assert.deepEqual(await shopper.cart(), ['on-other'])
-})
+    shopper.switchTo(DEFAULTS)
+    assert.equal(await shopper.me(), onDefaults)
+    assert.deepEqual(await shopper.cart(), ['on-defaults'])
+    shopper.switchTo(OTHER)
+    assert.equal(await shopper.me(), onOther)
+    assert.deepEqual(await shopper.cart(), ['on-other'])
+  }
+)
 
-test('a selection that cannot work is the defaults', async () => {
+test('a selection that cannot work is the defaults', CASES, async () => {
   const shopper = visitor()
   // mock sign-in requires the mock commerce
   shopper.switchTo('mock-b_none_mock_mock_mock')

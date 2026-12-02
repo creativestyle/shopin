@@ -8,6 +8,7 @@ import { Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
+import { onlyTheMock } from './support/mock-shop.mjs'
 
 const key = () => randomBytes(32).toString('base64')
 Object.assign(process.env, {
@@ -78,15 +79,13 @@ Module({
   exports: ['STANDIN_AUTH'],
 })(StandInAuthModule)
 
-// The shop config with the stand-in as its auth integration (requires no commerce: not a platform sign-in)
+// The mock's commerce, cms and psp, with the stand-in as the auth integration (requires no commerce: not a platform
+// sign-in)
 const wiring = createRequire(import.meta.url)('@config/shop')
-wiring.config.auth = 'standin'
-wiring.installed.splice(
-  wiring.installed.findIndex(
-    ({ integration }) => integration.descriptor.category === 'auth'
-  ),
-  1,
-  {
+const CASES = onlyTheMock(wiring, ['commerce', 'cms', 'psp'])
+if (!CASES.skip) {
+  wiring.config.auth = 'standin'
+  wiring.installed.push({
     id: 'standin',
     integration: {
       descriptor: {
@@ -99,12 +98,16 @@ wiring.installed.splice(
       module: StandInAuthModule,
       port: 'STANDIN_AUTH',
     },
-  }
-)
-const { AppModule } = await import('../dist/app.module.js')
+  })
+}
+// Not built at all when a case cannot run: nothing starts
+const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
 
 let app
 before(async () => {
+  if (CASES.skip) {
+    return
+  }
   app = await NestFactory.create(AppModule, { logger: false })
   app.use(cookieParser())
   app.setGlobalPrefix('bff')
@@ -141,51 +144,55 @@ function browser() {
   }
 }
 
-test("the guest's cart survives sign-in with the stand-in; the customer is the mock commerce's, never a handed-over one", async () => {
-  const shopper = browser()
-  assert.equal(
-    (
-      await shopper.post('/bff/cart/items', {
-        productId: 'swap-product',
-        quantity: 3,
-      })
-    ).status,
-    201
-  )
+test(
+  "the guest's cart survives sign-in with the stand-in; the customer is the mock commerce's, never a handed-over one",
+  CASES,
+  async () => {
+    const shopper = browser()
+    assert.equal(
+      (
+        await shopper.post('/bff/cart/items', {
+          productId: 'swap-product',
+          quantity: 3,
+        })
+      ).status,
+      201
+    )
 
-  assert.equal(
-    (
-      await shopper.post('/bff/auth/login', {
-        email: 'ada@example.com',
-        password: 'Secret123!',
-      })
-    ).status,
-    200
-  )
+    assert.equal(
+      (
+        await shopper.post('/bff/auth/login', {
+          email: 'ada@example.com',
+          password: 'Secret123!',
+        })
+      ).status,
+      200
+    )
 
-  const me = await shopper.get('/bff/customer/me')
-  assert.equal(me.body.email, 'ada@example.com')
-  assert.match(me.body.id, /^mock-customer-/)
-  const cart = await shopper.get('/bff/cart')
-  assert.deepEqual(
-    cart.body.lineItems.map((i) => [i.productId, i.quantity]),
-    [['swap-product', 3]]
-  )
+    const me = await shopper.get('/bff/customer/me')
+    assert.equal(me.body.email, 'ada@example.com')
+    assert.match(me.body.id, /^mock-customer-/)
+    const cart = await shopper.get('/bff/cart')
+    assert.deepEqual(
+      cart.body.lineItems.map((i) => [i.productId, i.quantity]),
+      [['swap-product', 3]]
+    )
 
-  // signing in again (another browser) finds the same customer by the external id
-  const again = browser()
-  await again.post('/bff/auth/login', {
-    email: 'ada@example.com',
-    password: 'Secret123!',
-  })
-  assert.equal((await again.get('/bff/customer/me')).body.id, me.body.id)
+    // signing in again (another browser) finds the same customer by the external id
+    const again = browser()
+    await again.post('/bff/auth/login', {
+      email: 'ada@example.com',
+      password: 'Secret123!',
+    })
+    assert.equal((await again.get('/bff/customer/me')).body.id, me.body.id)
 
-  // sign-out ends it
-  await shopper.post('/bff/auth/logout', {})
-  assert.equal((await shopper.get('/bff/customer/me')).body.email, undefined)
-})
+    // sign-out ends it
+    await shopper.post('/bff/auth/logout', {})
+    assert.equal((await shopper.get('/bff/customer/me')).body.email, undefined)
+  }
+)
 
-test('an unverified email from the stand-in is refused', async () => {
+test('an unverified email from the stand-in is refused', CASES, async () => {
   const response = await browser().post('/bff/auth/login', {
     email: 'eve@example.com',
     password: 'Secret123!',
@@ -198,22 +205,26 @@ const sessionCookies = (response) =>
   (response.headers['set-cookie'] ?? []).filter((c) => c.startsWith('session='))
     .length
 
-test("the stand-in's refresh over HTTP keeps the same customer", async () => {
-  const shopper = browser()
-  const login = await shopper.post('/bff/auth/login', {
-    email: 'kay@example.com',
-    password: 'Secret123!',
-  })
-  assert.equal(sessionCookies(login), 1, 'sign-in sends one session cookie')
-  const signedIn = (await shopper.get('/bff/customer/me')).body.id
-  assert.match(signedIn, /^mock-customer-/)
+test(
+  "the stand-in's refresh over HTTP keeps the same customer",
+  CASES,
+  async () => {
+    const shopper = browser()
+    const login = await shopper.post('/bff/auth/login', {
+      email: 'kay@example.com',
+      password: 'Secret123!',
+    })
+    assert.equal(sessionCookies(login), 1, 'sign-in sends one session cookie')
+    const signedIn = (await shopper.get('/bff/customer/me')).body.id
+    assert.match(signedIn, /^mock-customer-/)
 
-  // past the one-second access token: the next request refreshes through the stand-in
-  await new Promise((resolve) => setTimeout(resolve, 1100))
-  const after = await shopper.get('/bff/customer/me')
+    // past the one-second access token: the next request refreshes through the stand-in
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    const after = await shopper.get('/bff/customer/me')
 
-  assert.equal(refreshes.length, 1)
-  assert.equal(sessionCookies(after), 1, 'a refresh sends one session cookie')
-  assert.equal(after.body.id, signedIn)
-  assert.equal(after.body.email, 'kay@example.com')
-})
+    assert.equal(refreshes.length, 1)
+    assert.equal(sessionCookies(after), 1, 'a refresh sends one session cookie')
+    assert.equal(after.body.id, signedIn)
+    assert.equal(after.body.email, 'kay@example.com')
+  }
+)
