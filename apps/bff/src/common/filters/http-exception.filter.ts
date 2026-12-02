@@ -25,6 +25,9 @@ type ErrorBody = ErrorCode &
     | { statusCode: 409; message: string }
     | { statusCode: 429; message: string }
     | { statusCode: 500; message: string }
+    | { statusCode: 502; message: string }
+    | { statusCode: 503; message: string }
+    | { statusCode: 504; message: string }
   )
 
 const STATUS_BODY_MAP: Record<number, ErrorBody> = {
@@ -47,6 +50,13 @@ const STATUS_BODY_MAP: Record<number, ErrorBody> = {
     statusCode: 429,
     message: 'Too many requests',
   },
+  // Platform failures an integration translated; the platform's message is only logged
+  [HttpStatus.BAD_GATEWAY]: { statusCode: 502, message: 'Bad gateway' },
+  [HttpStatus.SERVICE_UNAVAILABLE]: {
+    statusCode: 503,
+    message: 'Service unavailable',
+  },
+  [HttpStatus.GATEWAY_TIMEOUT]: { statusCode: 504, message: 'Gateway timeout' },
 }
 
 const DEFAULT_ERROR_BODY: ErrorBody = {
@@ -155,7 +165,7 @@ export class HttpErrorFilter implements ExceptionFilter {
     status: number
   ): void {
     const isError = exception instanceof Error
-    const isClientError = status in STATUS_BODY_MAP
+    const isClientError = status < HttpStatus.INTERNAL_SERVER_ERROR
     request.__nestException = {
       name: isError ? exception.name : 'Error',
       message: isError ? exception.message : 'Unhandled exception',

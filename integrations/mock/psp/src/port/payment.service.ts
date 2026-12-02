@@ -22,7 +22,7 @@ export class PaymentService {
           en: 'Invoice (Payment within 14 days)',
         },
         method: 'invoice',
-        paymentInterface: 'mocked',
+        provider: 'mocked',
         isDefault: true,
       },
       {
@@ -33,7 +33,7 @@ export class PaymentService {
           en: 'Prepayment (Bank transfer in advance)',
         },
         method: 'bank-transfer',
-        paymentInterface: 'mocked',
+        provider: 'mocked',
         isDefault: false,
       },
     ]

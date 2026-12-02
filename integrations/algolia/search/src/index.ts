@@ -1,6 +1,7 @@
 import type { IntegrationPackage } from '@core/integration-kit'
 import { descriptor } from './descriptor'
 import { AlgoliaApiModule } from './algolia-api.module'
+import { classifyAlgoliaError } from './errors'
 
 export {
   type AlgoliaClientConfig,
@@ -48,4 +49,5 @@ export const integration: IntegrationPackage<'search'> = {
   descriptor,
   module: AlgoliaApiModule,
   port: 'ALGOLIA_SERVICE_PROVIDER',
+  classifyError: classifyAlgoliaError,
 }

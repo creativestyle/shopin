@@ -36,10 +36,12 @@ export type CreateOrderRequest = z.infer<typeof CreateOrderRequestSchema>
  */
 export const OrderResponseSchema = z.object({
   id: z.string(),
-  version: z.number(),
+  version: z.number().optional(),
   orderNumber: z.string(),
   createdAt: z.string(),
   orderState: OrderStateSchema,
+  // The platform's own states behind orderState, e.g. { shipmentState: 'Delayed' }
+  providerStatus: z.record(z.string(), z.string()).optional(),
   lineItems: z.array(LineItemResponseSchema),
   subtotal: BasicPriceResponseSchema,
   tax: BasicPriceResponseSchema.optional(),

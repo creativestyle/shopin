@@ -54,44 +54,17 @@ export const ShippingInfoResponseSchema = z
   })
   .optional()
 
+export const PAYMENT_STATUSES = ['pending', 'paid', 'failed'] as const
+
+/** The cart's payment, as the shopper sees it: `paid` only once money was charged. */
 export const PaymentInfoResponseSchema = z
   .object({
-    // Payments array - flat structure with all payment data at top level
-    payments: z
-      .array(
-        z.object({
-          typeId: z.literal('payment'),
-          id: z.string(),
-          version: z.number().optional(),
-          paymentMethodInfo: z
-            .object({
-              method: z.string().optional(),
-              paymentInterface: z.string().optional(),
-              name: z.record(z.string(), z.string()).optional(),
-            })
-            .optional(),
-          transactions: z
-            .array(
-              z.object({
-                id: z.string(),
-                type: z.string(),
-                amount: z.object({
-                  centAmount: z.number(),
-                  currencyCode: z.string(),
-                }),
-                state: z.string(),
-              })
-            )
-            .optional(),
-          amountPlanned: z
-            .object({
-              centAmount: z.number(),
-              currencyCode: z.string(),
-            })
-            .optional(),
-        })
-      )
-      .optional(),
+    method: z.string().min(1),
+    provider: z.string().min(1),
+    // In the request's language
+    name: z.string().optional(),
+    status: z.enum(PAYMENT_STATUSES),
+    amount: BasicPriceResponseSchema,
   })
   .optional()
 
@@ -109,7 +82,7 @@ export type DiscountCodeResponse = z.infer<typeof DiscountCodeResponseSchema>
 
 export const CartResponseSchema = z.object({
   id: z.string(),
-  version: z.number(),
+  version: z.number().optional(),
   lineItems: z.array(LineItemResponseSchema),
   subtotal: BasicPriceResponseSchema,
   tax: BasicPriceResponseSchema.optional(),

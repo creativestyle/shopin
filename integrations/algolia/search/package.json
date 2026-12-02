@@ -14,7 +14,8 @@
     "lint": "eslint --fix ./src ./scripts --max-warnings=0",
     "format": "prettier --write ./src ./scripts",
     "format:check": "prettier --check --ignore-unknown ./src ./scripts",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "jest"
   },
   "dependencies": {
     "@config/constants": "*",
@@ -30,7 +31,32 @@
     "@core/eslint-config": "*",
     "@core/prettier-config": "*",
     "@core/typescript-config": "*",
+    "@types/jest": "^30.0.0",
     "commander": "14.0.3",
-    "dotenv-cli": "^8.0.0"
+    "dotenv-cli": "^8.0.0",
+    "jest": "^30.0.5",
+    "ts-jest": "^29.4.9"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "diagnostics": {
+            "ignoreCodes": [
+              151002
+            ]
+          }
+        }
+      ]
+    },
+    "testEnvironment": "node"
   }
 }

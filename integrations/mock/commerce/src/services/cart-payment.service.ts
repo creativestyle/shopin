@@ -15,21 +15,14 @@ export class CartPaymentService {
     const validatedRequest = SetPaymentMethodRequestSchema.parse(request)
     const cart = await this.cartService.getCart(cartId)
 
-    // Update cart with payment info using Payment resource structure
-    // In the mock API, we simulate a Payment resource with the payment method ID stored in method
+    // The mock has no payment provider behind it: nothing is charged yet
     const updatedCart: CartResponse = {
       ...cart,
       paymentInfo: {
-        payments: [
-          {
-            typeId: 'payment',
-            id: `mock-payment-${cartId}-${Date.now()}`,
-            paymentMethodInfo: {
-              method: validatedRequest.paymentMethodId,
-              paymentInterface: validatedRequest.paymentInterface,
-            },
-          },
-        ],
+        method: validatedRequest.paymentMethodId,
+        provider: validatedRequest.provider,
+        status: 'pending',
+        amount: cart.grandTotal,
       },
     }
 
@@ -43,7 +36,7 @@ export class CartPaymentService {
     const cart = await this.cartService.getCart(cartId)
 
     // Verify that payment exists and cart has items
-    if (!cart.paymentInfo?.payments || cart.paymentInfo.payments.length === 0) {
+    if (!cart.paymentInfo) {
       throw new Error('No payment method set for cart')
     }
 

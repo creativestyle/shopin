@@ -1,0 +1,102 @@
+import { HttpException } from '@nestjs/common'
+import type { PortErrorKind } from '@core/integration-kit'
+import { portError, translateErrors } from './port-errors'
+
+const platformError = Object.assign(new Error('upstream said no'), {
+  statusCode: 503,
+})
+
+describe('portError', () => {
+  it.each<[PortErrorKind, number]>([
+    ['not-found', 404],
+    ['conflict', 409],
+    ['bad-request', 400],
+    ['bad-gateway', 502],
+    ['unavailable', 503],
+    ['timeout', 504],
+  ])(
+    'turns %s into %i, keeping the platform error as the cause',
+    (kind, status) => {
+      const error = portError(kind, platformError)
+
+      expect(error).toBeInstanceOf(HttpException)
+      expect(error.getStatus()).toBe(status)
+      expect(error.cause).toBe(platformError)
+    }
+  )
+  it('logs the platform message of a client that throws a wrapper, not the wrapper', () => {
+    // What a platform client may throw when no answer came back
+    const noAnswer = { body: null, error: new Error('fetch failed') }
+
+    expect(portError('unavailable', noAnswer).message).toBe('fetch failed')
+  })
+})
+
+describe('translateErrors', () => {
+  class Service {
+    calls = 0
+    async fail(error: unknown): Promise<never> {
+      this.calls++
+      throw error
+    }
+    failNow(error: unknown): never {
+      throw error
+    }
+    async ok() {
+      return this.inner()
+    }
+    private inner() {
+      return 'ok'
+    }
+  }
+
+  const classify = (error: unknown): PortErrorKind | undefined =>
+    (error as { statusCode?: number }).statusCode === 503
+      ? 'unavailable'
+      : undefined
+
+  function wrapped() {
+    const service = new Service()
+    return { service, port: translateErrors({ service }, classify).service }
+  }
+
+  it('translates a rejected call the classifier recognises', async () => {
+    const { port } = wrapped()
+
+    await expect(port.fail(platformError)).rejects.toMatchObject({
+      status: 503,
+      cause: platformError,
+    })
+  })
+
+  it('translates a synchronous throw too', () => {
+    const { port } = wrapped()
+
+    expect(() => port.failNow(platformError)).toThrow(
+      expect.objectContaining({ status: 503, cause: platformError })
+    )
+  })
+
+  it('rethrows an error the classifier does not recognise unchanged', async () => {
+    const { port } = wrapped()
+    const ownBug = Object.assign(new Error('bad call'), { statusCode: 400 })
+
+    await expect(port.fail(ownBug)).rejects.toBe(ownBug)
+  })
+
+  it('leaves an exception the integration already chose alone', async () => {
+    const { port } = wrapped()
+    const chosen = new HttpException('gone', 410)
+
+    await expect(port.fail(chosen)).rejects.toBe(chosen)
+  })
+
+  it('keeps results, state and private calls of the service', async () => {
+    const { service, port } = wrapped()
+
+    await expect(port.ok()).resolves.toBe('ok')
+    await port.fail(new Error('x')).catch(() => undefined)
+    expect(service.calls).toBe(1)
+    expect(port.calls).toBe(1)
+  })
+})
