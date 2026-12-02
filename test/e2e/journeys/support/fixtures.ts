@@ -8,6 +8,7 @@
  *   skipped with a reason in CI. Both are reported as not run.
  * - On the local mock stack, any browser request to an outside host fails the test.
  * - `faults` drives the fault proxy and resets it after the test.
+ * - `newAccount` registers an account the test signs in to itself.
  * - `signedInTest` signs in (per test) as an account only its worker uses, with
  *   an empty cart. `freshAccountTest` signs in as an account of its own, for
  *   tests that sign out or change the password or e-mail.
@@ -23,7 +24,7 @@ import {
 } from '@playwright/test'
 import { BFF_URL, STOREFRONT_URL, USES_EXTERNAL_STACK } from '../../config'
 import { isMockRun, resolveIntegrations } from '../../stack/integration-choice'
-import { bffApi, emptyCart, emptyWishlist } from './bff-api'
+import { bffApi, emptyCart, emptyWishlist, signInThroughBff } from './bff-api'
 import { journeyStorageState } from './cookies'
 import { faultProxy, type FaultProxy } from './faults'
 import { logCreated } from './run'
@@ -56,6 +57,7 @@ type StorageState = Awaited<ReturnType<typeof signIn>>
 
 type TestFixtures = {
   faults: FaultProxy
+  newAccount: Account
   tagGuard: void
   outsideRequestGuard: void
   runDataCleanup: void
@@ -102,10 +104,7 @@ async function createAccount(browser: Browser, label: string) {
 
 async function signIn(browser: Browser, account: Account) {
   const context = await newApiContext(browser)
-  await bffApi(context.request, DATA_SOURCE).post('auth/login', {
-    email: account.email,
-    password: account.password,
-  })
+  await signInThroughBff(bffApi(context.request, DATA_SOURCE), account)
   const state = await context.storageState()
   await context.close()
   return state
@@ -194,6 +193,11 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await faultProxy.reset()
     await use(faultProxy)
     await faultProxy.reset()
+  },
+
+  /** An account of its own, not signed in: for a guest who signs in later. */
+  newAccount: async ({ browser }, use) => {
+    await use(await createAccount(browser, 'new'))
   },
 
   account: [

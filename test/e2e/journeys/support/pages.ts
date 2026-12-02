@@ -11,7 +11,12 @@ import {
 } from '@playwright/test'
 import { STOREFRONT_URL } from '../../config'
 import { escapeRegExp, LOCALE, t, tPattern } from './i18n'
-import { ROUTES, TEST_DATA, type CheckoutStep } from './test-data'
+import {
+  ADDRESS_LINES,
+  ROUTES,
+  TEST_DATA,
+  type CheckoutStep,
+} from './test-data'
 
 export const layout = {
   header: (page: Page) => page.getByRole('banner'),
@@ -112,9 +117,15 @@ export const accountPages = {
 }
 
 export const checkoutPages = {
-  /** The active step, a region named after the step. */
-  activeStep: (page: Page, step: string) =>
-    page.getByRole('region', { name: t(`checkout.steps.${step}.title`) }),
+  /** A step's region, named after the step: the active one or one done above it. */
+  step: (page: Page, step: CheckoutStep) =>
+    page.getByRole('region', {
+      name: t(`checkout.steps.${step}.title`),
+      exact: true,
+    }),
+  /** The step being filled in; each step has one region, so `step()` finds it. */
+  activeStep: (page: Page, step: CheckoutStep) =>
+    checkoutPages.step(page, step),
   paymentCallbackHeading: (page: Page) =>
     h1(page, t('checkout.paymentProcessing')),
   orderAsGuest: (page: Page) =>
@@ -152,6 +163,22 @@ export const checkoutPages = {
     checkoutPages
       .activeStep(page, 'review')
       .getByRole('button', { name: t('checkout.steps.review.buyNow') }),
+  /** A line of a done step's summary, such as an address line. */
+  doneStepDetail: (page: Page, step: CheckoutStep, text: string) =>
+    checkoutPages.step(page, step).getByText(text, { exact: true }),
+  /** The edit link of a done step. */
+  editStep: (page: Page, step: CheckoutStep) =>
+    checkoutPages.step(page, step).getByRole('link', {
+      name: `${t('checkout.complete.edit')} ${t(`checkout.steps.${step}.title`)}`,
+      exact: true,
+    }),
+  /** The error toast the review step shows after a declined payment. */
+  paymentFailedMessage: (page: Page) =>
+    page.getByRole('alert').filter({
+      has: page.getByText(t('checkout.steps.review.paymentFailure'), {
+        exact: true,
+      }),
+    }),
   /** The cart summary beside the steps. */
   orderSummary: (page: Page) =>
     page.getByRole('region', { name: t('cart.summary.title'), exact: true }),
@@ -177,6 +204,58 @@ export const orderCompletePage = {
   /** A line of the order details, such as the delivery method or an address line. */
   detail: (page: Page, text: string) =>
     layout.main(page).getByText(text, { exact: true }),
+}
+
+/** Checks the done billing and shipping steps still show the test-data address. */
+export async function expectAddressesKept(page: Page) {
+  for (const step of ['billing', 'shipping'] as const) {
+    for (const line of ADDRESS_LINES) {
+      await expect(checkoutPages.doneStepDetail(page, step, line)).toBeVisible()
+    }
+  }
+}
+
+/** Accepts the terms on the review step and buys, which opens the payment page. */
+export async function placeOrder(page: Page) {
+  await checkoutPages.acceptTerms(page).click()
+  await checkoutPages.buyNow(page).click()
+}
+
+/** Reads the one cart line's name and the total from the checkout summary. */
+export async function readOneLineSummary(page: Page) {
+  await expect(checkoutPages.orderSummaryItems(page)).toHaveCount(1)
+  const itemName = await checkoutPages.orderSummaryItems(page).innerText()
+  return { itemName, total: await readSummaryTotal(page) }
+}
+
+/** Checks the confirmation of a one-line order to the test-data address; returns its number. */
+export async function expectOrderConfirmation(
+  page: Page,
+  order: {
+    email: string
+    itemName: string
+    total: string
+    paymentMethod: string
+  }
+): Promise<string> {
+  await expect(orderCompletePage.heading(page)).toBeVisible()
+  const orderNumber = await readOrderNumber(page)
+  await expect(
+    orderCompletePage.confirmation(page, { orderNumber, email: order.email })
+  ).toBeVisible()
+  await expect(orderCompletePage.items(page)).toHaveCount(1)
+  await expect(orderCompletePage.item(page, order.itemName)).toBeVisible()
+  await expect(summaryTotal(layout.main(page), order.total)).toBeVisible()
+  await expect(
+    orderCompletePage.detail(page, TEST_DATA.deliveryMethod.name)
+  ).toBeVisible()
+  await expect(
+    orderCompletePage.detail(page, order.paymentMethod)
+  ).toBeVisible()
+  for (const line of ADDRESS_LINES) {
+    await expect(orderCompletePage.detail(page, line)).toBeVisible()
+  }
+  return orderNumber
 }
 
 /** Reads the order number from the confirmation's order-number line. */
@@ -275,12 +354,20 @@ export const authSubpages = {
 // The demo payment provider page is not translated
 export const mockedPaymentPage = {
   payNow: (page: Page) => page.getByRole('button', { name: 'Pay Now' }),
+  failPayment: (page: Page) =>
+    page.getByRole('button', { name: 'Simulate Failed Payment' }),
 }
 
 /** Pays on the demo payment page and waits for the order confirmation route. */
 export async function payOnMockedPaymentPage(page: Page) {
   await mockedPaymentPage.payNow(page).click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutComplete))
+}
+
+/** Declines the payment on the demo payment page and waits for the review step. */
+export async function declineOnMockedPaymentPage(page: Page) {
+  await mockedPaymentPage.failPayment(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('review')))
 }
 
 /** Matches the page URL once it is at this storefront path (query string allowed). */

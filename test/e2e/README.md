@@ -88,19 +88,19 @@ Fault specs need the local proxy and are skipped there.
 
 ## Where things live
 
-| What                                                                       | Where                                                                                                              |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Fixtures (`test`, `signedInTest`, `freshAccountTest`, `faults`, `account`) | `journeys/support/fixtures.ts`                                                                                     |
-| Adding a product to the cart, checkout preparation (every step filled)     | `journeys/support/checkout.ts`: `addProductToCart()`, `prepareCheckout()`                                          |
-| Run id and the run's cleanup log                                           | `journeys/support/run.ts`                                                                                          |
-| Named locators and page steps                                              | `journeys/support/pages.ts` (add selectors here, not in specs)                                                     |
-| Translated text for locators                                               | `journeys/support/i18n.ts`: `t()` / `tPattern()` over `core/i18n`; `E2E_LOCALE=de-DE` runs in German               |
-| Test data per integration                                                  | `journeys/support/test-data/` (`mock.ts`, `commercetools.ts`), plus `ROUTES`, `uniqueEmail()` and `PAYMENT_METHOD` |
-| BFF calls for test setup                                                   | `journeys/support/bff-api.ts`                                                                                      |
-| Fault proxy and its control                                                | `fault-proxy/server.ts`, `journeys/support/faults.ts`                                                              |
-| Stack and integration choice                                               | `stack/start-stack.ts`, `stack/integration-choice.ts`                                                              |
-| Platform helpers and mock BFF fixtures                                     | `helpers/`, `fixtures.ts`, `mock-bff/`                                                                             |
-| CI job summary reporter                                                    | `reporters/ci-summary.ts`                                                                                          |
+| What                                                                                                             | Where                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fixtures (`test`, `signedInTest`, `freshAccountTest`, `faults`, `account`, `newAccount`)                         | `journeys/support/fixtures.ts`                                                                                                                                    |
+| Adding to the cart, walking a guest to review, choosing a payment method, checkout preparation, a guest's orders | `journeys/support/checkout.ts`: `addProductToCart()`, `walkGuestCheckoutToReview()`, `choosePaymentMethodAndReview()`, `prepareCheckout()`, `ordersAfterSignIn()` |
+| Run id and the run's cleanup log                                                                                 | `journeys/support/run.ts`                                                                                                                                         |
+| Named locators and page steps (`openRoute()`, `placeOrder()`, `expectOrderConfirmation()`, …)                    | `journeys/support/pages.ts` (add selectors here, not in specs)                                                                                                    |
+| Translated text for locators                                                                                     | `journeys/support/i18n.ts`: `t()` / `tPattern()` over `core/i18n`; `E2E_LOCALE=de-DE` runs in German                                                              |
+| Test data per integration                                                                                        | `journeys/support/test-data/` (`mock.ts`, `commercetools.ts`), plus `ROUTES`, `uniqueEmail()`, `ADDRESS_LINES`, `PAYMENT_METHOD`, `OTHER_PAYMENT_METHOD`          |
+| BFF calls for test setup and for reading an outcome (`listOrders()`)                                             | `journeys/support/bff-api.ts`                                                                                                                                     |
+| Fault proxy and its control                                                                                      | `fault-proxy/server.ts`, `journeys/support/faults.ts`                                                                                                             |
+| Stack and integration choice                                                                                     | `stack/start-stack.ts`, `stack/integration-choice.ts`                                                                                                             |
+| Platform helpers and mock BFF fixtures                                                                           | `helpers/`, `fixtures.ts`, `mock-bff/`                                                                                                                            |
+| CI job summary reporter                                                                                          | `reporters/ci-summary.ts`                                                                                                                                         |
 
 ## Writing journey specs
 
@@ -108,6 +108,7 @@ Fault specs need the local proxy and are skipped there.
 - Every test starts in its own browser context with its own guest cart; consent banner and demo notice are already answered.
 - `signedInTest` signs in per test as an account only its worker uses (registered and confirmed through the BFF once per worker), with its cart emptied. Signing out ends only that test's session.
 - A test that changes the password or e-mail uses `freshAccountTest`: an account of its own, so later tests of the worker can still sign in.
+- A guest who signs in later (for example, to find the guest's orders in the account) uses the `newAccount` fixture: an account of its own, not signed in.
 - Wait for a state (URL, count, total, visible element), never for a fixed time.
 - Find test data through the storefront or the test-data file of the integration, never through ids only the mock knows.
 - On the local mock stack, any browser request to an outside host fails the test.
