@@ -6,7 +6,7 @@
 
 import { expect, type Page } from '@playwright/test'
 import { bffApi, listOrders, signInThroughBff } from './bff-api'
-import { DATA_SOURCE, type Account } from './fixtures'
+import type { Account } from './fixtures'
 import {
   addToCartDialog,
   atPath,
@@ -76,7 +76,7 @@ export async function choosePaymentMethodAndReview(
 
 /** Signs the page's guest session in as `account` and lists its orders, the guest's included. */
 export async function ordersAfterSignIn(page: Page, account: Account) {
-  const api = bffApi(page.context().request, DATA_SOURCE)
+  const api = bffApi(page.context().request)
   await signInThroughBff(api, account)
   return listOrders(api)
 }
@@ -84,7 +84,7 @@ export async function ordersAfterSignIn(page: Page, account: Account) {
 /** A cart with a product and every checkout step completed, ready for review. */
 export async function prepareCheckout(page: Page) {
   await addProductToCart(page)
-  const api = bffApi(page.context().request, DATA_SOURCE)
+  const api = bffApi(page.context().request)
   const { countryCode, ...address } = TEST_DATA.address
   const fullAddress = {
     ...address,

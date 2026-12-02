@@ -1,11 +1,11 @@
 /**
  * Canned BFF response fixtures for e2e tests.
  *
- * Fixtures are keyed on the X-Data-Source header value so the mock BFF can
+ * Fixtures are keyed on the X-Integrations header value so the mock BFF can
  * return distinguishable responses per variant, making header-correctness
  * observable via content (not just via the /__requests inspection endpoint).
  *
- * Slug catalogs deliberately diverge between data sources so that the
+ * Slug catalogs deliberately diverge between selections so that the
  * locale-switch variant produces a wrong/fallback URL when the variant context is
  * can catch.
  *
@@ -14,15 +14,15 @@
  * Alt catalog:      product  en="red-shoes"   de="rote-schuhe"   (NOT in default)
  *                   category en="summer-sale"  de="sommerschlussverkauf" (NOT in default)
  *
- * Probe catalog:    ANY slug starting with "probe-" is served for ALL data sources
+ * Probe catalog:    ANY slug starting with "probe-" is served for ALL selections
  *                   and all draft states.  Product/collection names embed the data
  *                   source + draft state so content-level assertions are still possible.
  *                   These slugs are used by specs that need cold, unique URLs with no
  *                   cross-test ISR cache pollution.
  */
 
-export const DEFAULT_SOURCE = 'commercetools-set'
-export const ALT_SOURCE = 'commercetools-algolia-set'
+// The demo config's two selections the variant specs switch between
+export { DEMO_DEFAULT as DEFAULT_SOURCE, DEMO_ALT as ALT_SOURCE } from '../helpers/demo-selections'
 
 // ─── Shared (source-agnostic) ────────────────────────────────────────────────
 
@@ -290,7 +290,7 @@ function makeContentPage(
   }
 }
 
-// Content pages are shared across data sources (CMS is not per-variant)
+// Content pages are shared across selections (CMS is not per-variant)
 export const CONTENT_PAGES: Record<string, object> = {
   homepage: makeContentPage('homepage', 'Home', { 'en-US': 'homepage', 'de-DE': 'startseite' }),
   startseite: makeContentPage('startseite', 'Startseite', { 'en-US': 'homepage', 'de-DE': 'startseite' }),

@@ -1,0 +1,35 @@
+{
+  "name": "@config/shop",
+  "version": "1.0.0",
+  "description": "The shop config (which integration serves each category) and the wiring npm run setup writes from it: the BFF imports the configured integrations from here.",
+  "author": "creativestyle GmbH",
+  "private": true,
+  "main": "./dist/integrations.generated.js",
+  "types": "./dist/integrations.generated.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/integrations.generated.d.ts",
+      "default": "./dist/integrations.generated.js"
+    },
+    "./config": {
+      "types": "./dist/config.generated.d.ts",
+      "default": "./dist/config.generated.js"
+    }
+  },
+  "scripts": {
+    "setup": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@core/integration-kit": "*",
+    "@integrations/mock-auth": "*",
+    "@integrations/mock-cms": "*",
+    "@integrations/mock-commerce": "*",
+    "@integrations/mock-psp": "*"
+  },
+  "devDependencies": {
+    "@core/typescript-config": "*",
+    "typescript": "^5.7.3"
+  }
+}

@@ -38,23 +38,32 @@ describe('initRouteContext', () => {
   it('calls setRequestLocale with the provided locale', () => {
     const m = mocks()
     m.isVariantSegment.mockReturnValue(true)
-    initRouteContext({ variant: '~commercetools-set', locale: 'en' })
+    initRouteContext({
+      variant: '~commercetools_none_contentful_none_commercetools',
+      locale: 'en',
+    })
     expect(m.setRequestLocale).toHaveBeenCalledWith('en')
   })
 
   it('calls setRequestVariantFromSegment with the raw variant segment', () => {
     const m = mocks()
     m.isVariantSegment.mockReturnValue(true)
-    initRouteContext({ variant: '~commercetools-set', locale: 'en' })
+    initRouteContext({
+      variant: '~commercetools_none_contentful_none_commercetools',
+      locale: 'en',
+    })
     expect(m.setRequestVariantFromSegment).toHaveBeenCalledWith(
-      '~commercetools-set'
+      '~commercetools_none_contentful_none_commercetools'
     )
   })
 
   it('sets both locale and variant on every call — neither is conditional', () => {
     const m = mocks()
     m.isVariantSegment.mockReturnValue(true)
-    initRouteContext({ variant: '~commercetools-set', locale: 'de' })
+    initRouteContext({
+      variant: '~commercetools_none_contentful_none_commercetools',
+      locale: 'de',
+    })
     expect(m.setRequestLocale).toHaveBeenCalledTimes(1)
     expect(m.setRequestVariantFromSegment).toHaveBeenCalledTimes(1)
   })

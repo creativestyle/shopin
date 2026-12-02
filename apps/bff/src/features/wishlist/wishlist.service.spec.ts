@@ -45,6 +45,8 @@ describe('WishlistService', () => {
     }
     const dataSourceFactory = {
       getServices: () => ({ wishlistService: dataSourceWishlistService }),
+      // the commerce platform's own sign-in: guest sessions come from the auth integration
+      isPlatformSignIn: () => true,
     }
     tokenProvider = { getAuthStatus: jest.fn().mockResolvedValue(false) }
     const tokenStorageService = { hasAccessToken: () => true }

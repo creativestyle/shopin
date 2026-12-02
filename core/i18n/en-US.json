@@ -64,7 +64,6 @@
     "scrollRight": "Scroll right",
     "hidePassword": "Hide password",
     "showPassword": "Show password",
-
     "viewAll": "View all",
     "temporaryEmailServiceNotice": "Button and link are temporary until email service provider is set up",
     "logoAlt": "Shopin logo",
@@ -814,25 +813,21 @@
     "linkAriaLabel": "View details for {name}",
     "omnibusPrice": "30-day best price:"
   },
-  "dataSourceSelector": {
-    "title": "Data Source Configuration",
-    "intro": "Select which data source the application should use for fetching products, categories and content.",
+  "integrationSelector": {
+    "title": "Integrations",
+    "intro": "Choose the integration that serves each category. Your choice applies to this browser at once.",
     "select": "Select",
     "selected": "Selected",
     "currentSelection": "Current selection:",
-    "sources": {
-      "mock-set": {
-        "name": "Mock API",
-        "description": "Use mock data for development and testing"
-      },
-      "commercetools-set": {
-        "name": "commercetools API",
-        "description": "Use commercetools API for product data"
-      },
-      "commercetools-algolia-set": {
-        "name": "commercetools API + Algolia",
-        "description": "Use commercetools API with Algolia-powered search"
-      }
+    "alsoSwitches": "Also switches:",
+    "notAvailable": "Not available",
+    "requires": "requires",
+    "categories": {
+      "commerce": "Commerce",
+      "search": "Search",
+      "cms": "Content",
+      "psp": "Payment",
+      "auth": "Sign-in"
     }
   }
 }

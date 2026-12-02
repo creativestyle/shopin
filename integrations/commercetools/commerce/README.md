@@ -4,11 +4,37 @@ NestJS module that integrates [Commercetools](https://commercetools.com/) with t
 
 ## Overview
 
-This module implements the data-source service interfaces used by the BFF. When the data source is `commercetools-set`, the BFF routes product, cart, order, and navigation requests through this integration.
+This module implements the commerce port (`Port<'commerce'>` from `@core/integration-kit`): product, search, cart, order, customer and navigation requests go through it when the shop config chooses commercetools for commerce.
 
 ## Environment Variables
 
 Env are set in the **repo root `.env`**. See [root `.env.example`](../../../.env.example) for descriptions. This module uses: `COMMERCETOOLS_CLIENT_ID`, `COMMERCETOOLS_CLIENT_SECRET`, `COMMERCETOOLS_PROJECT_KEY`, `COMMERCETOOLS_API_URL`, `COMMERCETOOLS_AUTH_URL`, `COMMERCETOOLS_STORE_KEYS`.
+
+## API client scopes
+
+Create the API client in **Merchant Center → Settings → Developer settings → API clients** (its key becomes `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET`). At start the BFF asks commercetools which scopes the client has and logs any it lacks; `manage_project` covers all of them.
+
+Every commercetools shop:
+
+| Scopes                                                                                                               | Used for                                                                  |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)  |
+| `create_anonymous_token`                                                                                             | Guest tokens                                                              |
+| `view_categories`                                                                                                    | Categories                                                                |
+| `view_products`                                                                                                      | Product types, inventory                                                  |
+| `view_stores`                                                                                                        | Stores by key                                                             |
+| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                            |
+| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in |
+| `view_customers`                                                                                                     | Customer lookup by e-mail                                                 |
+
+Only when the shop can serve a request without commercetools' own sign-in (an outside sign-in provider, or no sign-in at all), since commerce then acts for the shopper through the project API:
+
+| Scopes                                                      | Used for                              |
+| ----------------------------------------------------------- | ------------------------------------- |
+| `manage_orders`, `manage_shopping_lists`, `manage_payments` | Carts and orders, wishlists, payments |
+| `view_shipping_methods` or `view_orders`                    | Shipping methods for a cart           |
+
+Scopes count literally: commercetools advises not to rely on one scope implying another.
 
 ## Configuring stores and shipping destinations
 
@@ -52,11 +78,11 @@ The module includes `CommercetoolsServiceProvider` that implements the `DataSour
 
 ## Usage
 
-This module is used by the BFF (Backend for Frontend) service. It's imported and configured in `apps/bff/src/data-source/data-source.module.ts` and used by the `DataSourceFactory` to route requests to Commercetools when the data source is set to `commercetools-set`.
+This module is used by the BFF (Backend for Frontend) when the shop config (`config/shop/shopin.config.ts`) chooses it: `npm run setup` wires its `integration` export into `config/shop/src/integrations.generated.ts`.
 
 ## Integration
 
-The module is automatically loaded by the BFF's `DataSourceModule` and provides services when the `commercetools-set` data source is selected.
+The shop config (`config/shop/shopin.config.ts`) chooses it for its category; `npm run setup` then wires its `integration` export into the BFF's wiring (`config/shop/src/integrations.generated.ts`).
 
 ## License
 

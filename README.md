@@ -31,7 +31,7 @@ A modular storefront accelerator with a NestJS Backend for Frontend (BFF), Next.
    cp .env.example .env
    ```
 
-   Minimum for local dev: BFF URLs (with `/bff`), `FRONTEND_URL`, Commercetools credentials, and the four BFF security keys (JWT/CSRF). See the table in [.env.example](.env.example).
+   Minimum for local dev: BFF URLs (with `/bff`), `FRONTEND_URL` and the four BFF security keys (JWT/CSRF); the committed shop config runs on the mock. Commercetools, Contentful and Algolia credentials are needed only once the shop config chooses them. See the table in [.env.example](.env.example).
 
 3. **Setup and run**
 
@@ -45,34 +45,37 @@ A modular storefront accelerator with a NestJS Backend for Frontend (BFF), Next.
    - **Storybook:** http://localhost:6006
    - **Typedoc:** http://localhost:5000
 
+   Setup runs `npm` and `npx` directly: it works on macOS and Linux; on Windows, use WSL.
+
 ## Project structure
 
-| Area                  | Description                                                                                                                                      | README                                                                                                                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **apps/bff**          | NestJS BFF (API gateway, auth, cart, content, products).                                                                                         | [apps/bff/README.md](apps/bff/README.md)                                                                                                                                                       |
-| **apps/presentation** | Next.js storefront (App Router).                                                                                                                 | [apps/presentation/README.md](apps/presentation/README.md)                                                                                                                                     |
-| **apps/storybook**    | UI component documentation and playground.                                                                                                       | [apps/storybook/README.md](apps/storybook/README.md)                                                                                                                                           |
-| **apps/typedoc**      | Generated TypeScript API documentation.                                                                                                          | [apps/typedoc/README.md](apps/typedoc/README.md)                                                                                                                                               |
-| **core/contracts**    | **Shared interfaces, types, and Zod schemas** consumed by apps and integrations (API contracts, request/response shapes).                        | [core/contracts/README.md](core/contracts/README.md)                                                                                                                                           |
-| **core/** (other)     | i18n, logger, ESLint/Prettier/TypeScript configs.                                                                                                | See each package in `core/`                                                                                                                                                                    |
-| **config/constants**  | Shared constants and types (data source, auth, i18n).                                                                                            | [config/constants/README.md](config/constants/README.md)                                                                                                                                       |
-| **integrations/**     | Data sources per vendor and category: commercetools (core, commerce, auth), algolia (search), contentful (cms, migration), mock (commerce, psp). | [contentful](integrations/contentful/cms/README.md), [contentful-migration](integrations/contentful/migration/README.md), [commercetools](integrations/commercetools/commerce/README.md), etc. |
-| **demo/**             | Optional demo packages (data-source selector, demo notice, sample tracking tags). Can be removed for production.                                 | [demo/README.md](demo/README.md)                                                                                                                                                               |
+| Area                  | Description                                                                                                                                                       | README                                                                                                                                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **apps/bff**          | NestJS BFF (API gateway, auth, cart, content, products).                                                                                                          | [apps/bff/README.md](apps/bff/README.md)                                                                                                                                                       |
+| **apps/presentation** | Next.js storefront (App Router).                                                                                                                                  | [apps/presentation/README.md](apps/presentation/README.md)                                                                                                                                     |
+| **apps/storybook**    | UI component documentation and playground.                                                                                                                        | [apps/storybook/README.md](apps/storybook/README.md)                                                                                                                                           |
+| **apps/typedoc**      | Generated TypeScript API documentation.                                                                                                                           | [apps/typedoc/README.md](apps/typedoc/README.md)                                                                                                                                               |
+| **core/contracts**    | **Shared interfaces, types, and Zod schemas** consumed by apps and integrations (API contracts, request/response shapes).                                         | [core/contracts/README.md](core/contracts/README.md)                                                                                                                                           |
+| **core/** (other)     | i18n, logger, ESLint/Prettier/TypeScript configs.                                                                                                                 | See each package in `core/`                                                                                                                                                                    |
+| **config/constants**  | Shared constants and types (data source, auth, i18n).                                                                                                             | [config/constants/README.md](config/constants/README.md)                                                                                                                                       |
+| **integrations/**     | Data sources per vendor and category: commercetools (core, commerce, auth), algolia (search), contentful (cms, migration), mock (core, commerce, cms, psp, auth). | [contentful](integrations/contentful/cms/README.md), [contentful-migration](integrations/contentful/migration/README.md), [commercetools](integrations/commercetools/commerce/README.md), etc. |
+| **demo/**             | Optional demo packages (data-source selector, demo notice, sample tracking tags). Can be removed for production.                                                  | [demo/README.md](demo/README.md)                                                                                                                                                               |
 
 ## Scripts
 
-| Script                       | Description                                                            |
-| ---------------------------- | ---------------------------------------------------------------------- |
-| `npm run setup`              | Build core packages and prepare the monorepo.                          |
-| `npm run dev`                | Start all development servers (presentation, BFF, Storybook, Typedoc). |
-| `npm run build`              | Production build for apps.                                             |
-| `npm run test`               | Run tests.                                                             |
-| `npm run lint`               | Lint the codebase.                                                     |
-| `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`) |
-| `npm run format`             | Format the codebase.                                                   |
-| `npm run check-types`        | Type-check TypeScript.                                                 |
-| `npm run check-dependencies` | `npm audit --audit-level=high`.                                        |
-| `npm run start:local`        | Run production builds locally (run `npm run build` first).             |
+| Script                       | Description                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| `npm run setup`              | Check `config/shop/shopin.config.ts`, install only its integrations.               |
+| `npm run use <cat> <name> …` | Switch categories' integrations in the shop config (checked together), then setup. |
+| `npm run dev`                | Start all development servers (presentation, BFF, Storybook, Typedoc).             |
+| `npm run build`              | Production build for apps.                                                         |
+| `npm run test`               | Run tests.                                                                         |
+| `npm run lint`               | Lint the codebase.                                                                 |
+| `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)             |
+| `npm run format`             | Format the codebase.                                                               |
+| `npm run check-types`        | Type-check TypeScript.                                                             |
+| `npm run check-dependencies` | `npm audit --audit-level=high`.                                                    |
+| `npm run start:local`        | Run production builds locally (run `npm run build` first).                         |
 
 **Contentful migrations** — Run from the package: `npm run migrate -w @integrations/contentful-migration --` (from root) or `npm run migrate --` from [integrations/contentful/migration](integrations/contentful/migration/README.md). See that README for subcommands.
 

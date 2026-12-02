@@ -1,0 +1,9 @@
+# @integrations/mock-core
+
+What the mock parts ([commerce](../commerce/README.md), [auth](../auth/README.md)) share. It has no category and no
+port of its own, and it imports none of the parts.
+
+- The in-memory customers, sessions and tokens (`mock-session-store.ts`) and `MockSessionService`, which resolves the
+  caller's session from the BFF access token.
+- `onSignIn` / `signedIn`: mock commerce registers what moves from a guest to the customer at sign-in (carts,
+  orders); mock auth calls `signedIn` after a successful sign-in.

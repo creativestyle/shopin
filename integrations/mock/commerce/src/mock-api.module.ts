@@ -1,30 +1,24 @@
 import { Module } from '@nestjs/common'
-import { ConfigModule } from '@nestjs/config'
+import { MockCoreModule } from '@integrations/mock-core'
 import { MockClientModule } from './client/client.module'
 import * as services from './services'
 import { MockServiceProviderImpl } from './mock-service-provider'
-import { MockAuthServiceProviderImpl } from './mock-auth-service-provider'
-import { MockSessionService } from './session/mock-session.service'
+
+export const MOCK_SERVICE_PROVIDER = 'MOCK_SERVICE_PROVIDER'
 
 @Module({
-  imports: [ConfigModule, MockClientModule],
+  imports: [MockClientModule, MockCoreModule],
   providers: [
     ...Object.values(services),
-    MockSessionService,
     {
-      provide: 'MOCK_SERVICE_PROVIDER',
+      provide: MOCK_SERVICE_PROVIDER,
       useClass: MockServiceProviderImpl,
-    },
-    {
-      provide: 'MOCK_AUTH_SERVICE_PROVIDER',
-      useClass: MockAuthServiceProviderImpl,
     },
   ],
   exports: [
     MockClientModule,
     ...Object.values(services),
-    'MOCK_SERVICE_PROVIDER',
-    'MOCK_AUTH_SERVICE_PROVIDER',
+    MOCK_SERVICE_PROVIDER,
   ],
 })
 export class MockApiModule {}

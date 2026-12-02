@@ -1,11 +1,13 @@
+import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
-import { ALLOWED_DATA_SOURCES } from '@config/constants'
-import type { DataSource } from '@config/constants'
 import { initRouteContext } from '@/lib/request-context/route-context'
 import { decodeVariant } from '@/lib/variant/variant-key'
-import { DataSourceSelector } from '@demo/data-source-selector'
+import { demo } from '@/lib/demo.generated'
 import { StandardContainer } from '@/components/ui/standard-container'
 
+const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth'] as const
+
+/** The demo's provider switcher; a shop (demo off) has none: 404. */
 export default async function Page({
   params,
 }: {
@@ -13,26 +15,33 @@ export default async function Page({
 }) {
   const { variant, locale } = await params
   initRouteContext({ variant, locale })
-  const t = await getTranslations('dataSourceSelector')
-
-  const options = ALLOWED_DATA_SOURCES.map((value) => ({
-    value,
-    name: t(`sources.${value}.name`),
-    description: t(`sources.${value}.description`),
-  }))
+  if (!demo) {
+    notFound()
+  }
+  const t = await getTranslations('integrationSelector')
+  const { Selector } = demo.components
 
   return (
     <StandardContainer className='py-8'>
-      <DataSourceSelector
-        initialDataSource={decodeVariant(variant).dataSource as DataSource}
+      <Selector
+        build={demo}
+        current={decodeVariant(variant).integrations!}
         labels={{
           title: t('title'),
           intro: t('intro'),
           select: t('select'),
           selected: t('selected'),
           currentSelection: t('currentSelection'),
+          alsoSwitches: t('alsoSwitches'),
+          notAvailable: t('notAvailable'),
+          requires: t('requires'),
+          categories: Object.fromEntries(
+            CATEGORIES.map((category) => [
+              category,
+              t(`categories.${category}`),
+            ])
+          ),
         }}
-        options={options}
       />
     </StandardContainer>
   )

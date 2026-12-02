@@ -12,7 +12,7 @@
  *
  * Cold-URL guarantee:
  *   Each test uses a unique "probe-*" slug — a mock-BFF pattern that serves valid
- *   fixture data for ANY data source + draft combination, embedding the variant name
+ *   fixture data for ANY selection + draft combination, embedding the variant name
  *   in the fixture so content-level assertions remain possible.  Because probe slugs
  *   are never shared across tests. global-setup calls /api/e2e/revalidate before each
  *   run so no slug is ever warm at test start (reuseExistingServer: true).

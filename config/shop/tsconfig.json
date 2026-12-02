@@ -1,0 +1,7 @@
+{
+  "extends": "@core/typescript-config/base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["shopin.config.ts", "src/**/*"]
+}

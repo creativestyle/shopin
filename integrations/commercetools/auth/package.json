@@ -19,6 +19,7 @@
     "@commercetools/platform-sdk": "^8.13.0",
     "@config/constants": "*",
     "@core/contracts": "*",
+    "@core/integration-kit": "*",
     "@integrations/commercetools-core": "*",
     "zod": "^4.6.7"
   },

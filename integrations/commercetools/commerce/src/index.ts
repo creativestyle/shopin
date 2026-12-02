@@ -1,3 +1,7 @@
+import type { IntegrationPackage } from '@core/integration-kit'
+import { descriptor } from './descriptor'
+import { CommercetoolsApiModule } from './commercetools-api.module'
+
 export * from './commercetools-api.module'
 export * from './client/client.module'
 export * from './client/user-client.service'
@@ -12,3 +16,11 @@ export * from './schemas/cart'
 export * from './schemas/order'
 export * from './helpers/discount-code'
 export { mapCartToResponse, mapDiscountCodes } from './mappers/cart'
+
+export { descriptor }
+
+export const integration: IntegrationPackage<'commerce'> = {
+  descriptor,
+  module: CommercetoolsApiModule,
+  port: 'COMMERCETOOLS_SERVICE_PROVIDER',
+}

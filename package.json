@@ -14,7 +14,8 @@
   },
   "homepage": "https://github.com/creativestyle/shopin#readme",
   "scripts": {
-    "setup": "turbo run setup",
+    "setup": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/setup.mjs",
+    "use": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/use.mjs",
     "build": "turbo run build",
     "dev": "turbo run dev",
     "start:local": "turbo run start:local",
@@ -24,9 +25,12 @@
     "format:check": "turbo run format:check",
     "check-types": "turbo run check-types",
     "check-dependencies": "npm audit --audit-level=critical",
-    "test": "turbo run test",
+    "test": "turbo run test && npm run test:scripts",
+    "test:scripts": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/*.test.mjs",
     "e2e": "turbo run e2e --",
-    "prepare": "husky install || true"
+    "prepare": "husky install || true",
+    "check:shop-build": "node scripts/check-shop-build.mjs",
+    "e2e:demo": "npm run e2e:demo -w @test/e2e --"
   },
   "devDependencies": {
     "husky": "^8.0.0",
@@ -52,10 +56,14 @@
   "workspaces": [
     "apps/*",
     "core/*",
-    "integrations/*/*",
     "config/*",
     "demo/*",
-    "test/*"
+    "test/*",
+    "integrations/mock/auth",
+    "integrations/mock/cms",
+    "integrations/mock/commerce",
+    "integrations/mock/core",
+    "integrations/mock/psp"
   ],
   "lint-staged": {
     "*.{js,ts,tsx}": [

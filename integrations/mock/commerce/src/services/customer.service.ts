@@ -10,7 +10,7 @@ import type {
   CustomerResponse,
   UpdateCustomerRequest,
 } from '@core/contracts/customer/customer'
-import { MockSessionService } from '../session/mock-session.service'
+import { MockSessionService } from '@integrations/mock-core'
 import {
   findCustomerByEmail,
   hashPassword,
@@ -18,7 +18,7 @@ import {
   saveCustomer,
   toCustomerResponse,
   type MockCustomer,
-} from '../session/mock-session-store'
+} from '@integrations/mock-core'
 
 // Same bodies as the commercetools exceptions, so the storefront shows the same errors
 const customerError = (status: HttpStatus, message: string, code: string) =>

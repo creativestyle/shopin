@@ -1,10 +1,9 @@
 import {
-  ACCESS_TOKEN_COOKIE_NAMES,
   CART_ID_COOKIE_PREFIX_GUEST,
   CART_ID_COOKIE_PREFIX_LOGGED,
   CORRELATION_ID_HEADER,
   INTERNAL_SECRET_HEADER,
-  REFRESH_TOKEN_COOKIE_NAMES,
+  SESSION_COOKIE_NAME,
   WISHLIST_ID_COOKIE_PREFIX_GUEST,
   WISHLIST_ID_COOKIE_PREFIX_LOGGED,
 } from '@config/constants'
@@ -14,11 +13,8 @@ import type { BffFetchClient } from '../types'
 
 export type RequestCookie = { name: string; value: string }
 
-// Every data source's tokens: the BFF picks the one for the request's data source
-const BFF_COOKIE_NAMES = [
-  ...ACCESS_TOKEN_COOKIE_NAMES,
-  ...REFRESH_TOKEN_COOKIE_NAMES,
-]
+// The shopper's session (one encrypted cookie)
+const BFF_COOKIE_NAMES = [SESSION_COOKIE_NAME]
 const BFF_COOKIE_PREFIXES = [
   CART_ID_COOKIE_PREFIX_GUEST,
   CART_ID_COOKIE_PREFIX_LOGGED,

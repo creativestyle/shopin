@@ -1,3 +1,7 @@
+import type { IntegrationPackage } from '@core/integration-kit'
+import { descriptor } from './descriptor'
+import { AlgoliaApiModule } from './algolia-api.module'
+
 export {
   type AlgoliaClientConfig,
   type AlgoliaClient,
@@ -37,3 +41,11 @@ export {
   buildAlgoliaFacetFilters,
   buildAlgoliaNumericFilters,
 } from './mappers/algolia-query-utils'
+
+export { descriptor }
+
+export const integration: IntegrationPackage<'search'> = {
+  descriptor,
+  module: AlgoliaApiModule,
+  port: 'ALGOLIA_SERVICE_PROVIDER',
+}
