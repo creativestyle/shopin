@@ -792,6 +792,7 @@
     "results": "Ergebnisse",
     "emptyTitle": "Ihre Suche nach: \"{query}\" ergab leider keine Treffer.",
     "emptyMessage": "Es wurden leider keine Ergebnisse für Ihren Suchbegriff gefunden. Bitte versuchen Sie es mit einem anderen Begriff oder lassen Sie sich von unserem Sortiment inspirieren.",
+    "emptyCta": "Weiter einkaufen",
     "loading": "Wird geladen...",
     "errors": {
       "queryMinLength": "Der Suchbegriff muss mindestens 3 Zeichen lang sein",

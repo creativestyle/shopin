@@ -5,6 +5,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/microphones',
     searchTerm: 'Modeling',
+    noMatchTerm: 'zzzqx',
     address: {
       firstName: 'E2E',
       lastName: 'Shopper',
@@ -18,6 +19,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'de-DE': {
     categoryPath: '/c/microphones',
     searchTerm: 'Modeling',
+    noMatchTerm: 'zzzqx',
     address: {
       firstName: 'E2E',
       lastName: 'Shopper',

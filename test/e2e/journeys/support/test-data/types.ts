@@ -5,6 +5,8 @@ export interface LocaleTestData {
   categoryPath: string
   /** A term the search answers with at least one product. */
   searchTerm: string
+  /** A term the search answers with no product. */
+  noMatchTerm: string
   /** A CMS page, without the locale prefix; undefined when the integration names none. */
   cmsPagePath?: string
   /** A shippable address of the store (its country is offered for delivery). */
