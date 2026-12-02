@@ -20,7 +20,9 @@ export class CustomerLinkService implements CustomerLinkPort {
 
   async findByEmail(email: string) {
     const customer = findCustomerByEmail(email)
-    return customer ? { id: customer.id } : null
+    return customer
+      ? { id: customer.id, emailVerified: customer.isEmailVerified }
+      : null
   }
 
   async create(identity: Identity, externalId: string) {

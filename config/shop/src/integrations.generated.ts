@@ -5,13 +5,7 @@ import { integration as mockCms } from "@integrations/mock-cms";
 import { integration as mockCommerce } from "@integrations/mock-commerce";
 import { integration as mockPsp } from "@integrations/mock-psp";
 
-export const config = {
-  demo: false,
-  commerce: "mock",
-  cms: "mock",
-  psp: "mock",
-  auth: "mock",
-};
+export { config } from "./config.generated";
 
 // No demo: no request can choose its integrations
 export const readSelection:

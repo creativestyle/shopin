@@ -3,7 +3,8 @@
  * x-integrations header carry them: the config's defaults, and each category's second integration (the demo config
  * pairs them: commercetools commerce with commercetools' own sign-in).
  */
-import { config } from '@config/shop'
+// The config alone: loads none of the integrations
+import { config } from '@config/shop/config'
 import {
   CATEGORIES,
   encodeSelection,

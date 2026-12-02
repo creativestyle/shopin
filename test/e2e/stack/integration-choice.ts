@@ -1,11 +1,12 @@
 /**
  * Which integration serves each category in a run: what `npm run setup` installed from the shop config
- * (`@config/shop`). Another integration is a config change (`npm run use <category> <integration> …`, then
+ * (`@config/shop/config`). Another integration is a config change (`npm run use <category> <integration> …`, then
  * `npm run setup` and a new build), not a run option. What actually served each category comes from the BFF:
  * `GET /bff/capabilities`.
  */
 
-import { config } from '@config/shop'
+// The config alone: loads none of the integrations
+import { config } from '@config/shop/config'
 import type { ShopConfig } from '@core/integration-kit'
 import {
   CapabilitiesResponseSchema,

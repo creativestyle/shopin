@@ -46,8 +46,11 @@ function fakeProject() {
       queries.push(args)
       return run({ results: [] })
     },
-    post: (args: { body: Doc }) => {
+    post: (args: { body: Doc; queryArgs?: unknown }) => {
       writes.push(`${name}+`)
+      if (args.queryArgs) {
+        queries.push([`${name}+`, args.queryArgs])
+      }
       return run(args.body)
     },
     password: () => ({
@@ -278,6 +281,29 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     ])
   })
 
+  it.each([
+    ['carts', 'customerId is not defined'],
+    ['shoppingLists', 'customer is not defined'],
+  ] as const)(
+    "a guest's %s are those no customer has, as for a single read",
+    async (resource, noCustomer) => {
+      const { server, queries } = fakeProject()
+      const me = ownerScopedClient(server, { anonymousId: 'guest-1' }).me()
+
+      await (
+        me[resource]() as unknown as {
+          get(a?: object): { execute(): Promise<unknown> }
+        }
+      )
+        .get()
+        .execute()
+
+      expect(queries).toEqual([
+        { queryArgs: { where: [`anonymousId="guest-1" and ${noCustomer}`] } },
+      ])
+    }
+  )
+
   it("orders only the session owner's cart", async () => {
     const { server, writes } = fakeProject()
     const orders = ownerScopedClient(server, ME).me().orders()
@@ -287,6 +313,24 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     ).rejects.toMatchObject({ statusCode: 404 })
     await orders.post({ body: { id: 'my-cart', version: 1 } }).execute()
     expect(writes).toEqual(['orders+'])
+  })
+
+  it('creates the order with the expansions the order service asks for', async () => {
+    const { server, queries } = fakeProject()
+
+    await ownerScopedClient(server, ME)
+      .me()
+      .orders()
+      .post({
+        body: { id: 'my-cart', version: 1 },
+        queryArgs: { expand: ['lineItems[*].variant'] },
+      } as never)
+      .execute()
+
+    expect(queries).toContainEqual([
+      'orders+',
+      { expand: ['lineItems[*].variant'] },
+    ])
   })
 
   it('a cart adopted at sign-in, or an order made from it, is not readable with the old anonymous id', async () => {
@@ -324,7 +368,7 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     )
   })
 
-  it('exposes me() and shipping methods only: no project endpoint is reachable', () => {
+  it('exposes me(), shipping methods and published products only: no other project endpoint is reachable', () => {
     const client = ownerScopedClient(
       fakeProject().server,
       ME

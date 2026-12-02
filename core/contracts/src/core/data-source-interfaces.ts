@@ -223,7 +223,10 @@ export interface CustomerAddressService {
  */
 export interface CustomerLinkService {
   findByExternalId(externalId: string): Promise<{ id: string } | null>
-  findByEmail(email: string): Promise<{ id: string } | null>
+  /** With whether that customer verified the e-mail: linking an unverified account is refused */
+  findByEmail(
+    email: string
+  ): Promise<{ id: string; emailVerified: boolean } | null>
   create(identity: Identity, externalId: string): Promise<{ id: string }>
   attachExternalId(customerId: string, externalId: string): Promise<void>
   /** At sign-in: what the guest (by its anonymous id) owns becomes the customer's, the guest cart included. */

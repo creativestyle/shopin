@@ -18,6 +18,8 @@ const INTEGRATIONS = "integrations";
 const APPS = "apps";
 const INTEGRATION_SCOPE = "@integrations/";
 export const GENERATED = "config/shop/src/integrations.generated.ts";
+/** The config alone (`@config/shop/config`): for readers that must not load the integrations, such as the e2e suite */
+export const CONFIG_GENERATED = "config/shop/src/config.generated.ts";
 /** The package that holds the wiring: it depends on the configured integrations, the BFF on it */
 const WIRING_PACKAGE = "config/shop/package.json";
 export const DEMO_GENERATED = "apps/presentation/lib/demo.generated.ts";
@@ -202,7 +204,11 @@ export async function planFiles(root, { shop, available, support }) {
     update(WIRING_PACKAGE, json(wiring));
   }
 
-  // The BFF's wiring: the config and one import per installed integration
+  // The config alone, and the BFF's wiring: the config and one import per installed integration
+  update(
+    CONFIG_GENERATED,
+    await formatted(root, CONFIG_GENERATED, generatedConfig(shop)),
+  );
   update(
     GENERATED,
     await formatted(root, GENERATED, generatedWiring(shop, selected)),
@@ -252,7 +258,21 @@ const quoted = (ids) =>
     ? `"${ids[0]}"`
     : `[${ids.map((id) => `"${id}"`).join(", ")}]`;
 
-/** config/shop/src/integrations.generated.ts: the resolved config, and the `integration` export of each package. */
+/** config/shop/src/config.generated.ts: the resolved config, importing nothing. */
+function generatedConfig(shop) {
+  return [
+    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
+    "export const config = {",
+    `  demo: ${shop.demo},`,
+    ...Object.entries(shop.categories)
+      .filter(([, ids]) => ids.length)
+      .map(([category, ids]) => `  ${category}: ${quoted(ids)},`),
+    "};",
+    "",
+  ].join("\n");
+}
+
+/** config/shop/src/integrations.generated.ts: the config (re-exported), and the `integration` export of each package. */
 function generatedWiring(shop, selected) {
   const lines = [
     "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
@@ -262,12 +282,7 @@ function generatedWiring(shop, selected) {
         `import { integration as ${camel(`${a.id}-${a.descriptor.category}`)} } from "${a.packageName}";`,
     ),
     "",
-    "export const config = {",
-    `  demo: ${shop.demo},`,
-    ...Object.entries(shop.categories)
-      .filter(([, ids]) => ids.length)
-      .map(([category, ids]) => `  ${category}: ${quoted(ids)},`),
-    "};",
+    'export { config } from "./config.generated";',
     "",
     ...(shop.demo
       ? [

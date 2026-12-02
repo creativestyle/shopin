@@ -168,6 +168,9 @@ export function pairingError(
  * Checks a shop config against the available integrations. Every problem comes back with its fix, so setup can
  * refuse before it writes or installs anything.
  */
+/** An integration id (its folder): a part of an encoded selection, so lowercase letters, digits and dashes only. */
+const isIntegrationId = (id: string) => /^[a-z0-9-]+$/.test(id) && id !== NONE
+
 export function resolveShop(
   config: unknown,
   available: readonly AvailableIntegration[]
@@ -175,6 +178,13 @@ export function resolveShop(
   const errors: string[] = []
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     return { ok: false, errors: ['The shop config must export an object.'] }
+  }
+  for (const id of new Set(available.map((a) => a.id))) {
+    if (!isIntegrationId(id)) {
+      errors.push(
+        `integrations/${id}: an integration folder is named in lowercase letters, digits and dashes, and not "${NONE}" (the name is part of a selection, e.g. in URLs).`
+      )
+    }
   }
   const entries = Object.entries(config)
   const demoValue = (config as { demo?: unknown }).demo
@@ -266,7 +276,7 @@ export function decodeSelection(value: string): Selection | undefined {
   const ids = value.split('_')
   if (
     ids.length !== CATEGORIES.length ||
-    ids.some((id) => !/^[a-z0-9-]+$/.test(id))
+    ids.some((id) => id !== NONE && !isIntegrationId(id))
   ) {
     return undefined
   }

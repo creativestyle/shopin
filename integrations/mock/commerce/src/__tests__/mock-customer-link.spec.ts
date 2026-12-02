@@ -20,7 +20,10 @@ describe('mock customer link', () => {
     const { id } = await link.create(who, externalId)
 
     await expect(link.findByExternalId(externalId)).resolves.toEqual({ id })
-    await expect(link.findByEmail(who.email)).resolves.toEqual({ id })
+    await expect(link.findByEmail(who.email)).resolves.toEqual({
+      id,
+      emailVerified: true,
+    })
     expect(findCustomerByEmail(who.email)).toMatchObject({
       firstName: 'Ada',
       isEmailVerified: true,
@@ -49,6 +52,16 @@ describe('mock customer link', () => {
       'other|1',
       `standin|${who.subject}`,
     ])
+  })
+
+  it('finds by email with whether that customer verified it', async () => {
+    const who = { ...identity(), emailVerified: false }
+    const { id } = await link.create(who, `standin|${who.subject}`)
+
+    await expect(link.findByEmail(who.email)).resolves.toEqual({
+      id,
+      emailVerified: false,
+    })
   })
 
   it('finds nobody for an unknown external id or email', async () => {

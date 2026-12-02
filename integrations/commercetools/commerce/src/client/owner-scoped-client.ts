@@ -105,7 +105,8 @@ function owned(
       ? field === 'customerId'
         ? `customerId=${quoted(owner.customerId)}`
         : `customer(id=${quoted(owner.customerId)})`
-      : `anonymousId=${quoted(owner.anonymousId)}`
+      : // a guest's only while no customer has it, as in ownedBy
+        `anonymousId=${quoted(owner.anonymousId)} and ${field} is not defined`
 
   const check = async (ID: string, args?: Args) => {
     const response = await api.withId({ ID }).get(args).execute()
@@ -208,7 +209,13 @@ export function ownerScopedClient(
     orders: () => ({
       ...orders,
       // An order is created from the session owner's own cart only
-      post: ({ body }: { body: { id: string; version: number } }) =>
+      post: ({
+        body,
+        queryArgs,
+      }: {
+        body: { id: string; version: number }
+        queryArgs?: { expand?: string[] }
+      }) =>
         ({
           execute: async () => {
             await carts.withId({ ID: body.id }).get().execute()
@@ -219,6 +226,7 @@ export function ownerScopedClient(
                   cart: { typeId: 'cart', id: body.id },
                   version: body.version,
                 },
+                queryArgs,
               })
               .execute()
           },
@@ -240,7 +248,8 @@ export function ownerScopedClient(
       ),
   })
 
-  // Only what commerce reaches through the user client: me(), and the shipping methods of the owner's own cart.
+  // Only what commerce reaches through the user client: me(), the shipping methods of the owner's own cart, and
+  // published products.
   // No project endpoint is inherited, so anything else fails instead of acting for nobody in particular.
   const shippingMethods = () => ({
     matchingCart: () => ({
@@ -254,5 +263,8 @@ export function ownerScopedClient(
     }),
   })
 
-  return { me, shippingMethods } as unknown as Client
+  // Published products are public: the wishlist reads their slugs and prices
+  const productProjections = () => server.productProjections()
+
+  return { me, shippingMethods, productProjections } as unknown as Client
 }

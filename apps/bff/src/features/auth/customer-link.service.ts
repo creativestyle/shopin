@@ -36,6 +36,12 @@ export class CustomerLinkService {
     }
     const byEmail = await customerLinkService.findByEmail(identity.email)
     if (byEmail) {
+      // The provider verified the address, not that this account belongs to its holder
+      if (!byEmail.emailVerified) {
+        throw new ForbiddenException(
+          'The account with this email address has not verified it'
+        )
+      }
       await customerLinkService.attachExternalId(byEmail.id, externalId)
       return byEmail.id
     }

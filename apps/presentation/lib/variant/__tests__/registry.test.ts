@@ -1,19 +1,23 @@
-// The real registry (the other variant tests use a fixture dimension: see jest.setup.ts)
+// The real registry (the other variant tests use a fixture dimension: see jest.setup.ts), on a demo build each case
+// gives: the result does not depend on the config setup last wrote
 jest.unmock('@/lib/variant/registry')
 
 describe('variant registry', () => {
-  it('has one fixed value on the shop config: no visitor can choose integrations', () => {
-    const { VARIANT_DIMENSIONS } = jest.requireActual<
-      typeof import('@/lib/variant/registry')
-    >('@/lib/variant/registry')
+  it('has one fixed value on a shop config: no visitor can choose integrations', () => {
+    jest.isolateModules(() => {
+      jest.doMock('@/lib/demo.generated', () => ({ demo: null }))
+      const { VARIANT_DIMENSIONS } = jest.requireActual<
+        typeof import('@/lib/variant/registry')
+      >('@/lib/variant/registry')
 
-    expect(VARIANT_DIMENSIONS).toEqual([
-      expect.objectContaining({
-        name: 'integrations',
-        allowed: ['shop'],
-        defaultValue: 'shop',
-      }),
-    ])
+      expect(VARIANT_DIMENSIONS).toEqual([
+        expect.objectContaining({
+          name: 'integrations',
+          allowed: ['shop'],
+          defaultValue: 'shop',
+        }),
+      ])
+    })
   })
 
   it('offers every selection setup wrote, with the demo on', () => {

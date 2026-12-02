@@ -33,7 +33,9 @@ function stubPackage(
 function createLink(auth: InstalledIntegration) {
   const customerLinkService = {
     findByExternalId: jest.fn(async (): Promise<{ id: string } | null> => null),
-    findByEmail: jest.fn(async (): Promise<{ id: string } | null> => null),
+    findByEmail: jest.fn(
+      async (): Promise<{ id: string; emailVerified: boolean } | null> => null
+    ),
     create: jest.fn(async () => ({ id: 'created' })),
     attachExternalId: jest.fn(async () => undefined),
   }
@@ -108,7 +110,10 @@ describe('customer linking for an outside identity provider', () => {
 
   it('else links the customer with the verified email, and records the external id', async () => {
     const { link, customerLinkService } = createLink(outsideAuth)
-    customerLinkService.findByEmail.mockResolvedValue({ id: 'by-email' })
+    customerLinkService.findByEmail.mockResolvedValue({
+      id: 'by-email',
+      emailVerified: true,
+    })
 
     await expect(link.customerFor(signIn())).resolves.toBe('by-email')
     expect(customerLinkService.findByEmail).toHaveBeenCalledWith(
@@ -118,6 +123,20 @@ describe('customer linking for an outside identity provider', () => {
       'by-email',
       'standin|sub-1'
     )
+    expect(customerLinkService.create).not.toHaveBeenCalled()
+  })
+
+  it("refuses to link a customer whose own e-mail is unverified: the provider's verified address is not proof of that account", async () => {
+    const { link, customerLinkService } = createLink(outsideAuth)
+    customerLinkService.findByEmail.mockResolvedValue({
+      id: 'by-email',
+      emailVerified: false,
+    })
+
+    await expect(link.customerFor(signIn())).rejects.toMatchObject({
+      status: 403,
+    })
+    expect(customerLinkService.attachExternalId).not.toHaveBeenCalled()
     expect(customerLinkService.create).not.toHaveBeenCalled()
   })
 

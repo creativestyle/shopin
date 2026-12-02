@@ -45,8 +45,10 @@ Module({
 })(StandInAuthModule)
 
 const wiring = createRequire(import.meta.url)('@config/shop')
+// A second commerce: the mock's own package again, whatever else the config installed
 const mockCommerce = wiring.installed.find(
-  ({ integration }) => integration.descriptor.category === 'commerce'
+  ({ id, integration }) =>
+    id === 'mock' && integration.descriptor.category === 'commerce'
 )
 Object.assign(wiring.config, {
   demo: true,
@@ -70,7 +72,8 @@ wiring.installed.push(
     },
   }
 )
-wiring.readSelection = (
+// The demo's header reader: already the wiring's own with the demo on (a read-only export there)
+wiring.readSelection ??= (
   await import('@demo/data-source-header-reader')
 ).readSelection
 const { AppModule } = await import('../dist/app.module.js')

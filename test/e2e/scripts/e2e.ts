@@ -17,7 +17,8 @@ const FAULTS_PROJECT = 'faults'
 
 const args = process.argv.slice(2)
 
-// `npm run e2e:demo`: the variant and provider-switch specs, on the demo config only
+// `npm run e2e:demo`, on the demo config only: the whole platform project (its variant specs need switchable
+// variants, so they run only here) and the provider switch
 const isDemoRun = args.includes('--demo')
 if (isDemoRun && !resolveIntegrations().demo) {
   console.error(

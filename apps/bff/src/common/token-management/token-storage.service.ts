@@ -206,18 +206,13 @@ export class TokenStorageService {
     tokens: TokenFields,
     isAuthenticated: boolean
   ): Promise<void> {
-    try {
-      await this.update(() => ({
-        accessToken: tokens.accessToken,
-        accessExpiresAt: Date.now() + tokens.expiresIn * 1000,
-        refreshToken: tokens.refreshToken,
-        isAuthenticated,
-      }))
-    } catch (error) {
-      // Encryption failed: nothing half-written may stay
-      this.clearAllTokens()
-      throw error
-    }
+    // A failed encryption writes nothing: the session stays as it was
+    await this.update(() => ({
+      accessToken: tokens.accessToken,
+      accessExpiresAt: Date.now() + tokens.expiresIn * 1000,
+      refreshToken: tokens.refreshToken,
+      isAuthenticated,
+    }))
   }
 
   /** Ends the active auth integration's session; the others stay. */
@@ -240,9 +235,10 @@ export class TokenStorageService {
     await this.write(session)
   }
 
-  /** The customer linked for the active commerce integration, if any. */
+  /** The customer linked for the active commerce integration, if the active sign-in linked it. */
   async getLinkedCustomerId(): Promise<string | undefined> {
-    return (await this.load()).customers[this.commerceId]?.customerId
+    const link = (await this.load()).customers[this.commerceId]
+    return link?.via === this.authId ? link.customerId : undefined
   }
 
   /** The guest's anonymous id for the active commerce integration, if any. */

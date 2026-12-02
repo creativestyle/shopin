@@ -1,19 +1,23 @@
+import { ForbiddenException } from '@nestjs/common'
 import { CommercetoolsErrorMatcher, CommercetoolsLoginService } from '..'
 
-const tokenClients: { accessToken: string | undefined }[] = []
+/** What the token clients did: whose token, and the guest cart merges (me().login() with the guest's token). */
+const calls = { tokens: [] as (string | undefined)[], merges: 0 }
+let customer = { id: 'ct-1', email: 'ada@example.com', isEmailVerified: true }
+
 jest.mock('@integrations/commercetools-core', () => ({
   ...jest.requireActual('@integrations/commercetools-core'),
   // The client for a token: me() is the customer the token belongs to
-  createTokenClient: (args: { accessToken: string | undefined }) => {
-    tokenClients.push(args)
+  createTokenClient: ({ accessToken }: { accessToken: string | undefined }) => {
+    calls.tokens.push(accessToken)
     return {
       me: () => ({
-        get: () => ({
-          execute: async () => ({
-            body: {
-              id: 'ct-1',
-              email: 'ada@example.com',
-              isEmailVerified: true,
+        get: () => ({ execute: async () => ({ body: customer }) }),
+        login: () => ({
+          post: () => ({
+            execute: async () => {
+              calls.merges += 1
+              return { body: {} }
             },
           }),
         }),
@@ -22,19 +26,8 @@ jest.mock('@integrations/commercetools-core', () => ({
   },
 }))
 
-/** The login, with the server's customer query answering `results`. */
-function loginService(results: unknown[]) {
-  const queries: unknown[] = []
-  const serverClientService = {
-    getClient: () => ({
-      customers: () => ({
-        get: (args: unknown) => {
-          queries.push(args)
-          return { execute: async () => ({ body: { results } }) }
-        },
-      }),
-    }),
-  }
+/** The login, with a guest session (its anonymous token). It has no server client: no customer lookup of its own. */
+function loginService() {
   const oauthTokenService = {
     getProjectKey: () => 'shop',
     requestToken: async () => ({
@@ -47,47 +40,42 @@ function loginService(results: unknown[]) {
     oauthTokenService as never,
     new CommercetoolsErrorMatcher(),
     { getOrThrow: () => 'https://api.example' } as never,
-    serverClientService as never
+    { getAccessToken: async () => 'guest-token' } as never
   )
-  return { service, queries }
+  return { service }
 }
 
 describe('CommercetoolsLoginService', () => {
   beforeEach(() => {
-    tokenClients.length = 0
+    calls.tokens = []
+    calls.merges = 0
+    customer = { id: 'ct-1', email: 'ada@example.com', isEmailVerified: true }
   })
 
-  it('quotes the e-mail in its customer query, so an address cannot change the predicate', async () => {
-    const { service, queries } = loginService([
-      { id: 'ct-1', email: 'a"b@example.com', isEmailVerified: true },
-    ])
-
-    await service.login({ email: 'a"b@example.com', password: 'secret123' })
-
-    expect(queries).not.toHaveLength(0)
-    for (const query of queries) {
-      expect(query).toEqual({
-        queryArgs: { where: 'email="a\\"b@example.com"', limit: 1 },
-      })
-    }
-  })
-
-  it('reads the signed-in customer with their new token, so a missed e-mail lookup is no failure', async () => {
-    // e.g. the address typed in another case than it is stored
-    const { service } = loginService([])
+  it('reads the signed-in customer with their new token, makes no e-mail lookup of its own, then takes the guest cart over', async () => {
+    const { service } = loginService()
 
     const result = await service.login({
       email: 'Ada@Example.com',
       password: 'secret123',
     })
 
-    expect(tokenClients).toEqual([
-      expect.objectContaining({ accessToken: 'customer-token' }),
-    ])
+    expect(calls.tokens).toEqual(['customer-token', 'guest-token'])
+    expect(calls.merges).toBe(1)
     expect(result).toMatchObject({
       success: true,
       identity: { subject: 'ct-1', email: 'ada@example.com' },
       handover: { customerId: 'ct-1' },
     })
+  })
+
+  it('refuses an unverified e-mail whatever its letter case, before the guest cart is taken over', async () => {
+    customer = { ...customer, isEmailVerified: false }
+    const { service } = loginService()
+
+    await expect(
+      service.login({ email: 'ADA@example.com', password: 'secret123' })
+    ).rejects.toBeInstanceOf(ForbiddenException)
+    expect(calls.merges).toBe(0)
   })
 })

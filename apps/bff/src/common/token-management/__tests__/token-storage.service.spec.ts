@@ -200,6 +200,40 @@ describe('TokenStorageService: one session cookie', () => {
     warn.mockRestore()
   })
 
+  it('leaves the session as it was when encryption fails: nothing is written before it succeeds', async () => {
+    const other = createService(undefined, { commerce: 'mock', auth: 'auth0' })
+    await other.service.setTokens(
+      { accessToken: 'a0', refreshToken: 'r0', expiresIn: 60 },
+      true
+    )
+    const before = other.jar.get('session')
+    const { service, jar, cookieService } = createService(before)
+    encryption.encrypt.mockRejectedValueOnce(new Error('no key'))
+
+    await expect(
+      service.setTokens(
+        { accessToken: 'a1', refreshToken: 'r1', expiresIn: 60 },
+        true
+      )
+    ).rejects.toThrow('no key')
+    expect(cookieService.clearCookie).not.toHaveBeenCalled()
+    expect(jar.get('session')).toBe(before)
+  })
+
+  it('hands the linked customer only to the sign-in that linked it', async () => {
+    const auth0 = createService(undefined, { commerce: 'mock', auth: 'auth0' })
+    await auth0.service.linkCustomer('linked-by-auth0')
+    const session = auth0.jar.get('session')
+
+    const other = createService(session, { commerce: 'mock', auth: 'mock' })
+    const same = createService(session, { commerce: 'mock', auth: 'auth0' })
+
+    await expect(other.service.getLinkedCustomerId()).resolves.toBeUndefined()
+    await expect(same.service.getLinkedCustomerId()).resolves.toBe(
+      'linked-by-auth0'
+    )
+  })
+
   it('never hands a customer linked on one commerce integration to another', async () => {
     const onMock = createService()
     await onMock.service.linkCustomer('mock-customer-1')

@@ -28,7 +28,7 @@
 
 import { test, expect } from '../../fixtures'
 import { setIntegrationsCookie, resetRequests } from '../../helpers'
-import { DEMO_ALT, DEMO_DEFAULT } from '../../helpers/demo-selections'
+import { DEMO_ALT } from '../../helpers/demo-selections'
 
 test.describe('Locale switch on alternative-selection page resolves correct catalog', () => {
     test.beforeEach(async ({ context }) => {

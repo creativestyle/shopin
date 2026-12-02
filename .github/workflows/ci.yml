@@ -45,6 +45,10 @@ jobs:
       - name: Setup
         run: npm run setup
 
+      # What setup writes is committed: a config changed without running setup fails here
+      - name: Setup output is committed
+        run: git diff --exit-code
+
       - name: Check types
         run: npm run check-types
 
@@ -71,6 +75,13 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # The wiring the build uses is the one the config asks for, not a stale committed one
+      - name: Setup
+        run: npm run setup
+
+      - name: Setup output is committed
+        run: git diff --exit-code
 
       # BFF plus the storefront's production (standalone) build with .env.e2e
       - name: Build for E2E

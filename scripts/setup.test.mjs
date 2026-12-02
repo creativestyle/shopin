@@ -20,6 +20,7 @@ import {
   DEMO_GENERATED,
   GENERATED,
   STOREFRONT_GENERATED,
+  CONFIG_GENERATED,
   findIntegrations,
   loadConfig,
   report,
@@ -164,6 +165,18 @@ test("a valid config resolves; a category left out is empty", () => {
       },
     },
   });
+});
+
+test("an integration folder whose name cannot be part of a selection is refused, by its folder", () => {
+  const result = resolveShop({ demo: false, commerce: "mock" }, [
+    ...available,
+    { id: "Acme_Pay", descriptor: { category: "psp", env: [] } },
+    { id: "none", descriptor: { category: "cms", env: [] } },
+  ]);
+  assert.deepEqual(result.ok ? [] : result.errors, [
+    'integrations/Acme_Pay: an integration folder is named in lowercase letters, digits and dashes, and not "none" (the name is part of a selection, e.g. in URLs).',
+    'integrations/none: an integration folder is named in lowercase letters, digits and dashes, and not "none" (the name is part of a selection, e.g. in URLs).',
+  ]);
 });
 
 test("an unknown category is refused with the known ones", () => {
@@ -439,6 +452,7 @@ test(
           "config/shop/package.json",
           DEMO_GENERATED,
           STOREFRONT_GENERATED,
+          CONFIG_GENERATED,
           CONFIG_FILE,
           "package.json",
         ].sort(),
@@ -635,6 +649,27 @@ test(
           "mock_none_none_mock_mock",
           "commercetools_none_none_mock_commercetools",
         ]),
+      );
+    },
+  ),
+);
+
+test(
+  "setup writes the config into an entry of its own that imports nothing, and the wiring re-exports it",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  auth: 'mock',",
+    {},
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      const entry = readFileSync(join(root, CONFIG_GENERATED), "utf8");
+      assert.doesNotMatch(entry, /^\s*(import|export .* from)/m);
+      assert.match(
+        entry,
+        /export const config = \{\n {2}demo: false,\n {2}commerce: "mock",/,
+      );
+      assert.match(
+        readFileSync(join(root, GENERATED), "utf8"),
+        /export \{ config \} from "\.\/config\.generated";/,
       );
     },
   ),

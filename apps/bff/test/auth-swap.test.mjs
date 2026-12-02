@@ -193,12 +193,18 @@ test('an unverified email from the stand-in is refused', async () => {
   assert.equal(response.status, 403)
 })
 
+/** How many `Set-Cookie: session=` headers a response carries: a browser keeps only the last. */
+const sessionCookies = (response) =>
+  (response.headers['set-cookie'] ?? []).filter((c) => c.startsWith('session='))
+    .length
+
 test("the stand-in's refresh over HTTP keeps the same customer", async () => {
   const shopper = browser()
-  await shopper.post('/bff/auth/login', {
+  const login = await shopper.post('/bff/auth/login', {
     email: 'kay@example.com',
     password: 'Secret123!',
   })
+  assert.equal(sessionCookies(login), 1, 'sign-in sends one session cookie')
   const signedIn = (await shopper.get('/bff/customer/me')).body.id
   assert.match(signedIn, /^mock-customer-/)
 
@@ -207,6 +213,7 @@ test("the stand-in's refresh over HTTP keeps the same customer", async () => {
   const after = await shopper.get('/bff/customer/me')
 
   assert.equal(refreshes.length, 1)
+  assert.equal(sessionCookies(after), 1, 'a refresh sends one session cookie')
   assert.equal(after.body.id, signedIn)
   assert.equal(after.body.email, 'kay@example.com')
 })

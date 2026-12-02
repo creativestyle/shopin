@@ -1,5 +1,6 @@
-// The built BFF on the committed shop config (every category on the mock), booted in-process: no commercetools,
-// Contentful or Algolia variable is set, nothing is stubbed. Run after `nest build` (npm run test:boot).
+// The built BFF on the shop config setup last wrote (the committed one: every category on the mock), booted
+// in-process: no commercetools, Contentful or Algolia variable is set, nothing is stubbed. What it expects comes
+// from that config. Run after `nest build` (npm run test:boot).
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -25,6 +26,13 @@ Object.assign(process.env, {
 
 const { AppModule } = await import('../dist/app.module.js')
 const { SHOP_INTEGRATIONS } = await import('../dist/shop/shop.js')
+const { config } = await import('@config/shop')
+const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth']
+const configured = (category) => [config[category] ?? []].flat()
+/** What serves each category without a choice: the config's first (default) integration, or none. */
+const DEFAULTS = Object.fromEntries(
+  CATEGORIES.map((category) => [category, configured(category)[0] ?? null])
+)
 const CSRF_HEADER = 'X-CSRF-Token'
 
 let app
@@ -36,18 +44,21 @@ before(async () => {
 })
 after(() => app?.close())
 
-test('every configured category resolves to the mock once, at start', () => {
+test('every configured integration resolves once, at start', () => {
   assert.deepEqual(
     SHOP_INTEGRATIONS.all.map(
       ({ id, integration }) => `${integration.descriptor.category}:${id}`
     ),
-    ['commerce:mock', 'cms:mock', 'psp:mock', 'auth:mock']
+    CATEGORIES.flatMap((category) =>
+      configured(category).map((id) => `${category}:${id}`)
+    )
   )
 })
 
-test('with the demo off no client can choose integrations: header and cookie are ignored', async () => {
+test('a client cannot choose integrations the shop does not offer: header and cookie are ignored', async () => {
   const wiring = await import('@config/shop')
-  assert.equal(wiring.readSelection, undefined)
+  // with the demo off no client can choose at all
+  assert.equal(wiring.readSelection === undefined, !config.demo)
 
   const response = await request(app.getHttpServer())
     .get('/bff/capabilities')
@@ -60,25 +71,20 @@ test('with the demo off no client can choose integrations: header and cookie are
       'integrations=commercetools.algolia.contentful.mock.commercetools'
     )
     .expect(200)
+  // Algolia is installed in neither committed config: the defaults serve
   assert.equal(response.body.selection, 'shop')
-  assert.equal(response.body.integrations.commerce, 'mock')
-  assert.equal(response.body.integrations.auth, 'mock')
+  assert.equal(response.body.integrations.commerce, DEFAULTS.commerce)
+  assert.equal(response.body.integrations.auth, DEFAULTS.auth)
 })
 
-test('capabilities report the mock for every category', async () => {
+test("capabilities report the config's default for every category", async () => {
   const response = await request(app.getHttpServer())
     .get('/bff/capabilities')
     .expect(200)
   assert.deepEqual(response.body, {
-    demo: false,
+    demo: config.demo,
     selection: 'shop',
-    integrations: {
-      commerce: 'mock',
-      search: null,
-      cms: 'mock',
-      psp: 'mock',
-      auth: 'mock',
-    },
+    integrations: DEFAULTS,
   })
 })
 

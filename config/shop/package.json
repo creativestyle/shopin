@@ -6,6 +6,16 @@
   "private": true,
   "main": "./dist/integrations.generated.js",
   "types": "./dist/integrations.generated.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/integrations.generated.d.ts",
+      "default": "./dist/integrations.generated.js"
+    },
+    "./config": {
+      "types": "./dist/config.generated.d.ts",
+      "default": "./dist/config.generated.js"
+    }
+  },
   "scripts": {
     "setup": "tsc -p tsconfig.build.json",
     "build": "tsc -p tsconfig.build.json",

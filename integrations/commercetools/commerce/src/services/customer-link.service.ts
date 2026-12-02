@@ -11,7 +11,7 @@ import { ServerClientService } from '@integrations/commercetools-core'
 export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
   constructor(private readonly serverClientService: ServerClientService) {}
 
-  private async findOne(field: 'externalId' | 'email', value: string) {
+  private async findOne(field: 'externalId' | 'lowercaseEmail', value: string) {
     const response = await this.serverClientService
       .getClient()
       .customers()
@@ -20,16 +20,23 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
         queryArgs: { where: `${field}=${JSON.stringify(value)}`, limit: 1 },
       })
       .execute()
-    const customer = response.body.results[0]
+    return response.body.results[0]
+  }
+
+  async findByExternalId(externalId: string) {
+    const customer = await this.findOne('externalId', externalId)
     return customer ? { id: customer.id } : null
   }
 
-  findByExternalId(externalId: string) {
-    return this.findOne('externalId', externalId)
-  }
-
-  findByEmail(email: string) {
-    return this.findOne('email', email)
+  async findByEmail(email: string) {
+    // commercetools keeps the letter case typed and ignores it at sign-in; the lookup does too (as the mock does)
+    const customer = await this.findOne(
+      'lowercaseEmail',
+      email.trim().toLowerCase()
+    )
+    return customer
+      ? { id: customer.id, emailVerified: customer.isEmailVerified }
+      : null
   }
 
   async create(identity: Identity, externalId: string) {
@@ -51,34 +58,54 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
     return { id: response.body.customer.id }
   }
 
-  /** The guest's active carts become the customer's: the one owner change, made at sign-in only (not via me()). */
+  /**
+   * What the guest owns becomes the customer's: the one owner change, made at sign-in only (not via me()). Active
+   * carts by `setCustomerId`; payments and shopping lists by `setCustomer`, while no customer has them.
+   */
   async adoptGuest(anonymousId: string, customerId: string) {
     const client = this.serverClientService.getClient()
-    const { body } = await client
+    const guest = `anonymousId=${JSON.stringify(anonymousId)}`
+    const carts = await client
       .carts()
-      .get({
-        queryArgs: {
-          where: [
-            `anonymousId=${JSON.stringify(anonymousId)}`,
-            'cartState="Active"',
-          ],
-        },
-      })
+      .get({ queryArgs: { where: [guest, 'cartState="Active"'] } })
       .execute()
-    for (const cart of body.results) {
+    for (const { id, version } of carts.body.results) {
       await client
         .carts()
-        .withId({ ID: cart.id })
+        .withId({ ID: id })
         .post({
-          body: {
-            version: cart.version,
-            actions: [{ action: 'setCustomerId', customerId }],
-          },
+          body: { version, actions: [{ action: 'setCustomerId', customerId }] },
+        })
+        .execute()
+    }
+    const customer = { typeId: 'customer' as const, id: customerId }
+    const unowned = { queryArgs: { where: [guest, 'customer is not defined'] } }
+    const payments = await client.payments().get(unowned).execute()
+    for (const { id, version } of payments.body.results) {
+      await client
+        .payments()
+        .withId({ ID: id })
+        .post({
+          body: { version, actions: [{ action: 'setCustomer', customer }] },
+        })
+        .execute()
+    }
+    const lists = await client.shoppingLists().get(unowned).execute()
+    for (const { id, version } of lists.body.results) {
+      await client
+        .shoppingLists()
+        .withId({ ID: id })
+        .post({
+          body: { version, actions: [{ action: 'setCustomer', customer }] },
         })
         .execute()
     }
   }
 
+  /**
+   * A commercetools customer has one `externalId`: linked to one outside provider at a time, so linking it to another
+   * replaces the first.
+   */
   async attachExternalId(customerId: string, externalId: string) {
     const client = this.serverClientService.getClient()
     const { body: customer } = await client
