@@ -1,13 +1,16 @@
 import * as React from 'react'
 import { Link } from '@/lib/navigation'
-import type { RichTextDocumentNode } from '@core/contracts/content/rich-text-document'
+import type {
+  RichTextDocumentNode,
+  RichTextMarkType,
+} from '@core/contracts/content/rich-text-document'
 import { getLinkHref, isHyperlink } from '../lib/rich-text-utils'
 
 const linkClassName = 'text-primary underline hover:no-underline'
 
 type MarkRenderer = (content: React.ReactNode) => React.ReactNode
 
-const MARK_RENDERERS: Record<string, MarkRenderer> = {
+const MARK_RENDERERS: Record<RichTextMarkType, MarkRenderer> = {
   bold: (content) => <strong>{content}</strong>,
   italic: (content) => <em>{content}</em>,
   underline: (content) => <span className='underline'>{content}</span>,
@@ -17,8 +20,6 @@ const MARK_RENDERERS: Record<string, MarkRenderer> = {
     </code>
   ),
 }
-
-const defaultMarkRenderer: MarkRenderer = (content) => <span>{content}</span>
 
 export type RenderInline = (
   node: RichTextDocumentNode,
@@ -38,7 +39,7 @@ export const INLINE_RENDERERS: Record<string, InlineRenderer> = {
     }
     let content: React.ReactNode = node.value
     for (const mark of node.marks ?? []) {
-      const renderer = MARK_RENDERERS[mark.type] ?? defaultMarkRenderer
+      const renderer = MARK_RENDERERS[mark.type]
       content = renderer(content)
     }
     return <React.Fragment key={index}>{content}</React.Fragment>
@@ -91,7 +92,7 @@ export function renderInline(
   node: RichTextDocumentNode,
   index: number
 ): React.ReactNode {
-  const type = (node.nodeType ?? '').toString().toLowerCase()
+  const type = node.nodeType
   const renderer = INLINE_RENDERERS[type]
   if (renderer) {
     return renderer(node, index, { renderInline })

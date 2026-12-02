@@ -17,12 +17,26 @@ import { test, expect } from '../../fixtures'
 import {
   mintPreviewToken,
   buildDirectPreviewUrl,
+  framingPolicyOf,
   resetRequests,
   waitForBffRequest,
 } from '../../helpers'
 import { APP_BASE, E2E_DRAFT_SECRET, FAKE_CMS_BASE } from '../../config'
 
 test.describe('Cross-origin iframe preview', () => {
+  test("a preview page may be framed by the shop and the CMS's preview origins only", { tag: '@unverified' }, async ({
+    request,
+  }) => {
+    const token = mintPreviewToken(E2E_DRAFT_SECRET)
+    const previewUrl = buildDirectPreviewUrl('about-us', 'en', token)
+
+    expect(await framingPolicyOf(request, previewUrl)).toBe(`frame-ancestors 'self' ${FAKE_CMS_BASE}`)
+  })
+
+  test('a normal page carries no framing policy', { tag: '@unverified' }, async ({ request }) => {
+    expect(await framingPolicyOf(request, `${APP_BASE}/about-us`)).toBeUndefined()
+  })
+
   test('preview page renders draft content when loaded in a cross-origin iframe via __pt param', async ({
     page,
   }) => {

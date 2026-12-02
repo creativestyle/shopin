@@ -27,6 +27,7 @@ import {
 } from '@/lib/draft-mode'
 import { isAppRouteSegment } from '@/lib/app-route-segments'
 import { REQUEST_PATH_HEADER } from '@/lib/request-context/request-path'
+import { cmsPreview } from '@/lib/integrations.generated'
 
 const intlMiddleware = createMiddleware(routing)
 
@@ -182,6 +183,15 @@ function rewrite(
 
 // ─── Route handlers ───────────────────────────────────────────────────────────
 
+/** Preview pages may be framed by the shop itself and the configured CMS's preview origins (its editor), nothing else. */
+const PREVIEW_FRAME_ANCESTORS = [
+  "'self'",
+  // Exact http(s) origins only: a wildcard or an extra directive in a configured value never reaches the header
+  ...(cmsPreview?.origins ?? []).filter(
+    (o) => URL.canParse(o) && new URL(o).origin === o
+  ),
+].join(' ')
+
 /** Preview paths — either explicit /preview/… URL or cookie-driven in-app navigation. */
 function handlePreviewPath(
   request: NextRequest,
@@ -247,6 +257,10 @@ function handlePreviewPath(
   // Preview ignores intl's locale redirect; drop its Location or the browser follows it
   const responseHeaders = new Headers(intlResponse.headers)
   responseHeaders.delete('location')
+  responseHeaders.set(
+    'Content-Security-Policy',
+    `frame-ancestors ${PREVIEW_FRAME_ANCESTORS}`
+  )
 
   const response = NextResponse.rewrite(rewriteUrl, {
     headers: responseHeaders,

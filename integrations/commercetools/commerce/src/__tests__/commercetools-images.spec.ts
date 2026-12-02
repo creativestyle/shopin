@@ -1,44 +1,14 @@
-import { productImageLoader } from '../product-image-loader'
+import { images } from '../images'
 
 const CT_HOST = 'https://images.eu-central-1.aws.commercetools.com/project'
 
 function load(src: string, width: number): string {
-  const loader = productImageLoader(src)
-  if (!loader) {
-    throw new Error(`No loader returned for src: ${src}`)
-  }
-  return loader({ src, width })
+  return images.loader({ src, width })
 }
 
-describe('productImageLoader', () => {
-  describe('host detection', () => {
-    it('returns a loader for the CT CDN host', () => {
-      expect(productImageLoader(`${CT_HOST}/image.jpg`)).toBeInstanceOf(
-        Function
-      )
-    })
-
-    it('returns undefined for a non-CT host', () => {
-      expect(
-        productImageLoader('https://storage.googleapis.com/bucket/image.jpg')
-      ).toBeUndefined()
-    })
-
-    it('returns undefined for a relative path', () => {
-      expect(productImageLoader('/images/product-image.png')).toBeUndefined()
-    })
-
-    it('returns undefined for an empty string', () => {
-      expect(productImageLoader('')).toBeUndefined()
-    })
-
-    it('accepts protocol-relative CT URLs', () => {
-      expect(
-        productImageLoader(
-          '//images.eu-central-1.aws.commercetools.com/project/image.jpg'
-        )
-      ).toBeInstanceOf(Function)
-    })
+describe('commercetools images', () => {
+  it('serves the commercetools image CDN', () => {
+    expect(images.hosts).toEqual(['images.eu-central-1.aws.commercetools.com'])
   })
 
   describe('size suffix breakpoints', () => {

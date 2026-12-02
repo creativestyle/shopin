@@ -43,6 +43,20 @@ jest.mock('@core/logger-config', () => ({
   isValidCorrelationId: jest.fn(),
 }))
 
+// ─── Mock: the configured CMS's preview (its allowed preview origins) ─────────
+jest.mock('@/lib/integrations.generated', () => ({
+  cmsPreview: {
+    // a wildcard and an extra directive are not origins: the proxy drops them
+    origins: [
+      'https://cms.example',
+      '*',
+      'https://evil.example; script-src *',
+      'http://localhost:3002',
+    ],
+    readRequest: () => ({ secret: null, slug: null, locale: null }),
+  },
+}))
+
 // ─── System under test ───────────────────────────────────────────────────────
 // Import AFTER mocks so the module picks up our mock for createMiddleware.
 import proxy, { config as proxyConfig } from '../proxy'
@@ -762,5 +776,33 @@ describe('proxy matcher', () => {
     for (const path of [`/~${selection}`, `/~${selection}/en/about-us`]) {
       expect(matchers.some((matcher) => matcher.test(path))).toBe(true)
     }
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Framing: only preview responses may be framed, by the CMS's preview origins
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('preview framing', () => {
+  const PREVIEW_CSP =
+    "frame-ancestors 'self' https://cms.example http://localhost:3002"
+
+  it("lets exactly the CMS's preview origins frame a preview page", () => {
+    const res = proxy(makeRequest(`/preview/slug?__pt=${ACTIVE_PREVIEW_TOKEN}`))
+    expect(res.headers.get('content-security-policy')).toBe(PREVIEW_CSP)
+  })
+
+  it('sets it on cookie-driven preview navigation too', () => {
+    const res = proxy(
+      makeRequest('/en/about-us', {
+        cookie: `preview_token=${ACTIVE_PREVIEW_TOKEN}`,
+      })
+    )
+    expect(res.headers.get('content-security-policy')).toBe(PREVIEW_CSP)
+  })
+
+  it('sets no framing header on a normal page', () => {
+    const res = proxy(makeRequest('/en/about-us'))
+    expect(res.headers.get('content-security-policy')).toBeNull()
   })
 })
