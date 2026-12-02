@@ -29,7 +29,7 @@ export const ADDRESS_LINES = [
   `${TEST_DATA.address.postalCode} ${TEST_DATA.address.city}`,
 ]
 
-/** Non-default payment method, as the mock payment service (used by every data source) labels it. */
+/** Non-default payment method, as the mock psp (the only payment integration) labels it. */
 export const PAYMENT_METHOD = {
   'en-US': 'Prepayment (Bank transfer in advance)',
   'de-DE': 'Vorkasse (Überweisung im Voraus)',

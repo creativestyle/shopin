@@ -167,7 +167,7 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 | `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES`, `ADDRESS_LINES`, `PAYMENT_METHOD`, `OTHER_PAYMENT_METHOD`, `uniqueEmail()`                  |
 | `checkout.ts` | `addProductToCart()`, `walkGuestCheckoutToReview()`, `choosePaymentMethodAndReview()`, `ordersAfterSignIn()`; `prepareCheckout()`: every step filled through the BFF |
 | `run.ts`      | The run id and the log of what the run created, for its cleanup report                                                                                               |
-| `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, data source, language), and BFF reads that check an outcome (`listOrders()`)               |
+| `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, a demo selection, language), and BFF reads that check an outcome (`listOrders()`)          |
 | `faults.ts`   | The fault proxy's control: `fail()`, `hang()`, `delay()`, `list()`, `reset()`                                                                                        |
 | `cookies.ts`  | The cookies every context starts with (consent, demo notice, data source)                                                                                            |
 
@@ -183,7 +183,7 @@ The storefront runs in English and German, so a selector never contains English 
   text is dynamic.
 - **Text from outside `core/i18n`** (product names, delivery methods) comes from the integration's
   test-data file, per locale. Payment labels sit in `test-data/index.ts` (`PAYMENT_METHOD`,
-  `OTHER_PAYMENT_METHOD`), because every data source uses the mock payment service.
+  `OTHER_PAYMENT_METHOD`), because the mock psp is the only payment integration.
 - **Ids and attributes** only where no role and name identify the element, with a comment when the
   reason is not obvious. No `data-testid` so far; if one is needed, it is added to the app component
   and used through a named locator.

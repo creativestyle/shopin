@@ -352,7 +352,6 @@ export const authSubpages = {
     page.getByText(t('account.registrationSuccess.errors.tokenRequired')),
 }
 
-// The demo payment provider page is not translated
 /** The demo's provider switcher at /setup: one group per category, one option per installed integration. */
 export const setupPage = {
   category: (page: Page, category: string) =>
@@ -368,6 +367,7 @@ export const setupPage = {
     }),
 }
 
+// The demo payment provider page is not translated
 export const mockedPaymentPage = {
   payNow: (page: Page) => page.getByRole('button', { name: 'Pay Now' }),
   failPayment: (page: Page) =>
