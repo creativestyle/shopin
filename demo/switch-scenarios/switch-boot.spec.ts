@@ -241,7 +241,7 @@ describe('the demo switch in the BFF', () => {
     })
   })
 
-  it('switcher on: per-request resolution by the demo switch; still no request-scoped provider in core or ports', async () => {
+  it('switcher on: per-request resolution by the demo switch; every port built per request', async () => {
     const o = await inspect((fx, kit) => {
       const remote = fx.inMemoryCommerce({
         id: 'remote',
@@ -274,9 +274,27 @@ describe('the demo switch in the BFF', () => {
     ])
     expect(o.portModulesFound).toEqual(o.portModulesExpected)
     expect(o.checked).toBeGreaterThanOrEqual(7 * 4)
-    expect(o.requestScoped).toEqual([])
-    // the switch forwards each call to this request's provider: the services object itself is a singleton
-    expect(o.factoryStatic).toBe(true)
+    // per request: exactly each port and its delegates; the fixtures and the switch declare no providers of
+    // their own
+    const modules = [
+      'remote:commerce',
+      'local:commerce',
+      'switch:commerce',
+      'remote:search',
+      'local:search',
+      'switch:search',
+      'local:cms',
+    ]
+    expect([...(o.requestScoped as string[])].sort()).toEqual(
+      modules
+        .flatMap((m) => [
+          `${m}:Delegates`,
+          `${m}:Symbol(${m.replace(':', ' ')} port)`,
+        ])
+        .sort()
+    )
+    // and Services, which reads the ports: one per request too
+    expect(o.factoryStatic).toBe(false)
     expect(o.commerceWithLocalHeader).toBe('local')
     expect(o.storefrontHeaders).toEqual([
       'X-Commerce-Provider',

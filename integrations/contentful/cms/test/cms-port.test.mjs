@@ -60,6 +60,7 @@ async function cmsPort(options, client) {
   assert.equal(definition.category, 'cms')
   let builder = Test.createTestingModule({
     providers: [
+      ...(definition.shared ?? []),
       ...definition.providers,
       { provide: PortOptions, useValue: Object.freeze({ ...options }) },
       // the BFF provides it globally

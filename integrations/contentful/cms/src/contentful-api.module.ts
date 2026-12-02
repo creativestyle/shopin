@@ -5,7 +5,9 @@ import { contentfulErrorMeaning } from './errors'
 
 /** Contentful cms port. Options (space, environment, tokens) arrive as PortOptions. */
 export default port('cms', {
-  providers: [...graphqlClientProviders, PageService, LayoutService],
+  // the GraphQL client sends the token per call (delivery or preview) and keeps no state: one per process
+  shared: graphqlClientProviders,
+  providers: [PageService, LayoutService],
   inject: [PageService, LayoutService],
   useFactory: (pageService: PageService, layoutService: LayoutService) => ({
     pageService,

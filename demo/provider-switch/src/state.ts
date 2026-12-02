@@ -1,19 +1,22 @@
-import type { Category, Delegates, RequestContext } from '@core/integration-kit'
+import type { Category, RequestContext } from '@core/integration-kit'
 import { resolveProviders, type ProviderView, type Resolution } from './view'
 
-/** What the switch's ports learn at boot, shared with its BFF route (`./module`). */
+/**
+ * What the switch's ports learn at boot, shared with its BFF route (`./module`): the view, the BFF's list of delegates
+ * that cannot serve, and its request accessor. No port instance: those are built per request.
+ */
 export const state: {
   view: ProviderView
-  delegates: Partial<Record<Category, Delegates>>
+  unavailable: Partial<Record<Category, Record<string, string>>>
   context?: RequestContext
-} = { view: [], delegates: {} }
+} = { view: [], unavailable: {} }
 
 /** The view with the delegates the BFF could not load, or whose credentials check failed, marked unavailable. */
 export const viewNow = (): ProviderView =>
   state.view.map((c) => ({
     ...c,
     options: c.options.map((o) => {
-      const reason = state.delegates[c.category]?.unavailable[o.id]
+      const reason = state.unavailable[c.category]?.[o.id]
       return reason ? { ...o, unavailable: reason } : o
     }),
   }))

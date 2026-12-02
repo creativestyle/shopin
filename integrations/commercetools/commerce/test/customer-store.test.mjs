@@ -30,7 +30,7 @@ const OPTIONS = {
 
 const PORT = Symbol('commercetools commerce port')
 
-/** The commerce port as the BFF builds it: its providers, its options, a vault, a customer context. */
+/** The commerce port with the providers the BFF builds for it (shared and per request), its options, a vault, a customer context. */
 async function commercePort(client, options) {
   return (await commerceModule(client, options)).get(PORT)
 }
@@ -42,6 +42,7 @@ async function commerceModule(client, options) {
   assert.equal(definition.category, 'commerce')
   const module = await Test.createTestingModule({
     providers: [
+      ...(definition.shared ?? []),
       ...definition.providers,
       { provide: PortOptions, useValue: Object.freeze({ ...options }) },
       {

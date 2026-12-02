@@ -3,6 +3,7 @@ import {
   Delegates,
   port,
   RequestContext,
+  ServingPorts,
   type Category,
   type Integration,
   type Port,
@@ -49,19 +50,26 @@ function followEach<T extends object>(shape: T, target: () => T): T {
   ) as T
 }
 
-/** The provider serving `category` for this request, or the 503 naming the category none can serve. */
-function serving<C extends Category>(category: C): Port<C> {
+/**
+ * The provider serving `category` for this request among `given` (this request's own delegate ports), or the 503
+ * naming the category none can serve. `all` is the BFF's serving ports, for the commerce port of this request.
+ */
+function serving<C extends Category>(
+  category: C,
+  given: Delegates,
+  all: ServingPorts
+): Port<C> {
   const { providers } = current()
   const id = providers[category]
   if (category === 'search' && id === COMMERCE_SEARCH) {
     // this request's commerce provider's own product search, as the BFF serves a shop without a search integration
     return {
       searchService: new CommerceSearchProvider(
-        serving('commerce').productSearchService
+        all.commerce.productSearchService
       ),
     } as Port<C>
   }
-  const found = id ? state.delegates[category]?.ports[id] : undefined
+  const found = id ? given.ports[id] : undefined
   if (found) {
     return found as Port<C>
   }
@@ -76,10 +84,11 @@ function serving<C extends Category>(category: C): Port<C> {
   })
 }
 
-/** One forwarding port for `category` over its delegates' ports. */
+/** One forwarding port for `category` over its delegates' ports (`serve`: the one serving this request). */
 function forwarding<C extends Category>(
   category: C,
-  ports: readonly object[]
+  ports: readonly object[],
+  serve: () => Port<C>
 ): Port<C> {
   if (category === 'auth') {
     // one getter per member any sign-in port has (Nest probes a port's instance for lifecycle hooks at boot)
@@ -87,7 +96,7 @@ function forwarding<C extends Category>(
     for (const key of new Set(ports.flatMap((p) => Object.keys(p)))) {
       Object.defineProperty(auth, key, {
         enumerable: true,
-        get: () => (follow(() => serving('auth') as object) as never)[key],
+        get: () => (follow(() => serve() as object) as never)[key],
       })
     }
     return auth as Port<C>
@@ -99,7 +108,7 @@ function forwarding<C extends Category>(
         category === 'search' ? { searchService: {} } : {},
         ...ports
       ) as object,
-      () => serving(category) as object
+      () => serve() as object
     ) as Port<C>
   }
   // the services of every commerce port (`…Service`) forward one by one; every other member (customers,
@@ -109,13 +118,13 @@ function forwarding<C extends Category>(
   const services = Object.fromEntries(
     ports.flatMap((p) => Object.entries(p)).filter(([k]) => isService(k))
   ) as Port<'commerce'>
-  const commerce = followEach(services, () => serving('commerce'))
+  const commerce = followEach(services, () => serve() as Port<'commerce'>)
   for (const key of new Set(ports.flatMap((p) => Object.keys(p)))) {
     if (!isService(key)) {
       Object.defineProperty(commerce, key, {
         enumerable: true,
         get() {
-          const c = serving('commerce') as unknown as Record<string, unknown>
+          const c = serve() as unknown as Record<string, unknown>
           const member = c[key]
           return typeof member === 'function' ? member.bind(c) : member
         },
@@ -197,13 +206,20 @@ export function providerSwitch<const L extends Lists>(
         category,
         () =>
           port(category, {
-            inject: [Delegates, RequestContext],
-            useFactory: (given: Delegates, context: RequestContext) => {
-              state.delegates[category] = given
+            inject: [Delegates, RequestContext, ServingPorts],
+            // built per request: `given` holds this request's own delegate ports
+            useFactory: (
+              given: Delegates,
+              context: RequestContext,
+              all: ServingPorts
+            ) => {
+              // the same objects for every request in the BFF (its unavailable list and request accessor)
+              state.unavailable[category] = given.unavailable
               state.context = context
               return forwarding(
                 category,
-                Object.values(given.ports) as object[]
+                Object.values(given.ports) as object[],
+                () => serving(category, given, all)
               )
             },
             servedBy: () => {

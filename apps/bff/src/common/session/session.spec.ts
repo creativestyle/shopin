@@ -27,6 +27,8 @@ jest.mock('../../data-source/ports.module', () => ({ Ports: class {} }))
 import { SESSION_COOKIE_NAME } from '@config/constants'
 import { TokenEncryptionService } from '../token-management/token-encryption.service'
 import {
+  endSession,
+  linkedCustomerOf,
   readSession,
   SessionService,
   SESSION_IDLE_MS,
@@ -277,6 +279,17 @@ describe('sign-out and a new sign-in on this device', () => {
     expect(await session.identity()).toBeUndefined()
   })
 
+  it('a sign-out during the request (a dead refresh token) is what the rest of the request sees, everywhere', async () => {
+    const jar = await signedIn()
+    const { req, session } = request(jar)
+    // the core has read the signed-in session first (the cart interceptor does)
+    expect(await session.linkedCustomer()).toBe('c-1')
+    endSession(req, req.res)
+    // the core and the ports' customer accessor now agree: a guest
+    expect(await session.linkedCustomer()).toBeUndefined()
+    expect(await linkedCustomerOf(req, encryption, 'shop')).toBeUndefined()
+  })
+
   it('a new sign-in over a signed-in session replaces it', async () => {
     const jar = await signedIn()
     await request(jar).session.signIn(identity, 'c-2')
@@ -305,8 +318,6 @@ describe('a customer id is linked per commerce integration', () => {
 describe('cart and wishlist id cookies are sealed by the core', () => {
   const GUEST_CART = 'cart-guest.shop-USD'
   const LOGGED_CART = 'cart-logged.shop-USD'
-  // an identity of its own: earlier cases revoke the shared one at clock times far ahead, which would make these
-  // cases run signed out without noticing
   const own = { ...identity, subject: 'u-cart-cookies' }
   const signedIn = async (): Promise<Jar> => {
     const jar: Jar = {}

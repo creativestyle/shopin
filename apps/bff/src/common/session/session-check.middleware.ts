@@ -53,7 +53,7 @@ function isRefusal(error: unknown): boolean {
  * longer serves sign-in) → the shopper is signed out at once. Unreachable (network error, 5xx, timeout) →
  * the shopper stays signed in and the next request tries again, until SESSION_REFRESH_GRACE_MS after the
  * last confirmation; so is a sign-in provider marked unavailable (its credentials check failed at start).
- * Revoked and expired sessions already read as signed out (readSession).
+ * Expired, tampered or unreadable sessions already read as signed out (readSession).
  */
 @Injectable()
 export class SessionCheckMiddleware implements NestMiddleware {
@@ -75,7 +75,7 @@ export class SessionCheckMiddleware implements NestMiddleware {
 
   private async check(req: Request, res: Response): Promise<void> {
     const state = await readSession(req, this.encryption)
-    // unreadable, expired or revoked reads as {}: SessionService clears it; a guest has nothing to check
+    // unreadable, tampered or expired reads as {}: SessionService clears it; a guest has nothing to check
     if (!state.links || !state.identity) {
       return
     }

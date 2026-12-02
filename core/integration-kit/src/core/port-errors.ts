@@ -136,10 +136,12 @@ export function translatePortErrors<P>(
   // lazy: a port that serves through others has getters bound to the request in progress, and there is none at boot
   return new Proxy(port as object, {
     get(target, key, receiver) {
+      // a port is never a promise: awaiting it (the BFF builds it per request) does not touch the port
+      if (key === 'then') {
+        return undefined
+      }
       const value = Reflect.get(target, key, receiver)
-      return typeof key === 'string' && key !== 'then'
-        ? wrap(key, value)
-        : value
+      return typeof key === 'string' ? wrap(key, value) : value
     },
   }) as P
 }

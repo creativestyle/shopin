@@ -68,11 +68,11 @@ const SealedIdSchema = z.object({
 const idAudience = (cookieName: string) => `shopin-id:${cookieName}`
 
 /**
- * The session value this request has written (sign-in, sign-out, a new link). Set-Cookie reaches the
- * browser only with the response, so later reads in the same request (the parts' CustomerContext, the
- * post-login cart setup) must see this value, not the cookie the request arrived with.
+ * This request's session: the cookie it arrived with, read once, or what it has written since (sign-in, sign-out, a
+ * new link). The one copy everything in the request reads (SessionService, the session check, the ports'
+ * CustomerContext): Set-Cookie reaches the browser only with the response, so a later read must see the write.
  */
-const writtenThisRequest = new WeakMap<object, SessionState>()
+const sessionOf = new WeakMap<object, Partial<SessionState>>()
 
 const SessionSchema = z.object({
   identity: z
@@ -110,23 +110,17 @@ export class SessionService {
 
   // ─── identity and links ────────────────────────────────────────────────────────────────────
 
-  private cached?: SessionState
-
   async state(): Promise<SessionState> {
-    if (this.cached) {
-      return this.cached
-    }
     const read = await readSession(this.request, this.encryption)
     // an unreadable cookie (tampered, old key) is dropped
     if (!read.links) {
       this.cookies.clearCookie(SESSION_COOKIE_NAME)
     }
-    return (this.cached = { links: {}, ...read })
+    return { links: {}, ...read }
   }
 
   private async write(state: SessionState): Promise<void> {
-    this.cached = state
-    writtenThisRequest.set(this.request, state)
+    setRequestSession(this.request, state)
     this.cookies.setCookie(
       SESSION_COOKIE_NAME,
       await sealSession(state, this.encryption),
@@ -166,8 +160,7 @@ export class SessionService {
 
   /** Signs out on this device: the session cookie is cleared (the session is stateless; nothing is kept on the server). */
   signOut(): void {
-    this.cached = { links: {} }
-    writtenThisRequest.set(this.request, this.cached)
+    setRequestSession(this.request, { links: {} })
     this.cookies.clearCookie(SESSION_COOKIE_NAME)
   }
 
@@ -375,7 +368,7 @@ export function sealSession(
 
 /** Marks the session this request uses (the session check middleware: re-checked or signed out). */
 export function setRequestSession(req: object, state: SessionState): void {
-  writtenThisRequest.set(req, state)
+  sessionOf.set(req, state)
 }
 
 /** Signs this request's shopper out of the SHOPin session: no link, cookie cleared. */
@@ -388,18 +381,28 @@ export function endSession(
 }
 
 /**
- * The session of `req`: the value written in this request, else the cookie it arrived with. An unreadable,
- * expired or revoked cookie reads as `{}` (no links). Used by SessionService, the session check and the
+ * The session of `req`: what this request has written, else the cookie it arrived with (opened once). An
+ * unreadable, tampered or expired cookie reads as `{}` (no links). Used by SessionService, the session check and the
  * ports' CustomerContext accessor.
  */
 export async function readSession(
   req: object & { cookies?: Record<string, string> },
   encryption: TokenEncryptionService
 ): Promise<Partial<SessionState>> {
-  const written = writtenThisRequest.get(req)
-  if (written) {
-    return written
+  const known = sessionOf.get(req)
+  if (known) {
+    return known
   }
+  const read = await readCookie(req, encryption)
+  sessionOf.set(req, read)
+  return read
+}
+
+/** The session cookie of `req`, opened: `{}` when it is unreadable, tampered or past its lifetime. */
+async function readCookie(
+  req: object & { cookies?: Record<string, string> },
+  encryption: TokenEncryptionService
+): Promise<Partial<SessionState>> {
   const raw = req.cookies?.[SESSION_COOKIE_NAME]
   if (!raw) {
     return { links: {} }

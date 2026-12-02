@@ -54,20 +54,26 @@ const all = {
 }
 
 /**
- * Builds the switch as the BFF does: each port's factory gets its delegates' ports and the request context, whose
- * headers the test points at one request at a time.
+ * Builds the switch as the BFF does: each port's factory gets its delegates' ports, the request context, whose
+ * headers the test points at one request at a time, and the serving ports (the commerce port, for its own search).
  */
 function install(unavailable = {}) {
   let headers = {}
   const sw = providerSwitch(lists)
   const context = { header: (name) => headers[name.toLowerCase()] }
   const ports = {}
+  const serving = {
+    get commerce() {
+      return ports.commerce
+    },
+  }
   const servedBy = {}
   for (const [category, load] of Object.entries(sw.ports)) {
     const definition = load()
     ports[category] = definition.useFactory(
       { ports: all[category] ?? {}, unavailable: unavailable[category] ?? {} },
-      context
+      context,
+      serving
     )
     servedBy[category] = definition.servedBy
   }

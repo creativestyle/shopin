@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { Test } from '@nestjs/testing'
-import { PortOptions, TokenVault } from '@core/integration-kit'
+import { buildPort } from '@core/integration-kit/testing'
 import { PinoLogger } from 'nestjs-pino'
 import authModule from '../dist/commercetools-auth.module.js'
 
@@ -13,7 +12,7 @@ const authPort = authModule.default
  */
 describe('commercetools auth port', () => {
   it('registers only classes and provider objects as providers', () => {
-    const helpers = authPort.providers.filter(
+    const helpers = [...authPort.providers, ...(authPort.shared ?? [])].filter(
       (p) =>
         typeof p === 'function' &&
         !/^class\s/.test(Function.prototype.toString.call(p))
@@ -25,26 +24,18 @@ describe('commercetools auth port', () => {
   })
 
   it('boots: the providers compile and the factory gives the auth port', async () => {
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        ...authPort.providers,
-        // supplied by the BFF to every port; the boot needs only the token
-        { provide: TokenVault, useValue: {} },
-        { provide: PinoLogger, useValue: { setContext() {} } },
-        {
-          provide: PortOptions,
-          useValue: {
-            projectKey: 'test-project',
-            clientId: 'test-client',
-            clientSecret: 'test-secret',
-            apiUrl: 'https://api.example.invalid',
-            authUrl: 'https://auth.example.invalid',
-          },
-        },
-      ],
-    }).compile()
-    const deps = authPort.inject.map((token) => moduleRef.get(token))
-    const auth = authPort.useFactory(...deps)
+    // built as the BFF builds it: shared providers apart, the rest per request
+    const auth = await buildPort(authPort, {
+      storefrontUrl: 'https://shop.example.invalid',
+      options: {
+        projectKey: 'test-project',
+        clientId: 'test-client',
+        clientSecret: 'test-secret',
+        apiUrl: 'https://api.example.invalid',
+        authUrl: 'https://auth.example.invalid',
+      },
+      providers: [{ provide: PinoLogger, useValue: { setContext() {} } }],
+    })
     const keys = Object.keys(auth)
     for (const name of ['signIn', 'signUp', 'signOut', 'refresh']) {
       assert.ok(keys.includes(name), `auth port lacks ${name}`)

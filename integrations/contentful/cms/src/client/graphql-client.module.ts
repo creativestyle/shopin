@@ -6,7 +6,7 @@ import { GraphQLClient } from 'graphql-request'
 import { ContentfulGraphQLClientService } from './contentful-graphql-client.service'
 import { GRAPHQL_CLIENT } from './graphql-client.tokens'
 
-/** The Contentful client providers; listed in the cms part's module so they see its PortOptions. */
+/** The Contentful client providers: the cms port's `shared` ones (they keep no shopper state; the token goes per call). */
 export const graphqlClientProviders: Provider[] = [
   ContentfulGraphQLClientService,
   {

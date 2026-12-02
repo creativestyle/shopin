@@ -8,10 +8,10 @@ export type { ByProjectKeyRequestBuilder as Client } from '@commercetools/platfo
 export const COMMERCETOOLS_CLIENT = 'COMMERCETOOLS_CLIENT'
 
 /**
- * The package-internal API client, shared by the commerce, search and auth parts. Each part lists these
- * providers in its own module, so the client is built from that part's PortOptions and TokenVault.
+ * The API client with the part's own credentials (client credentials flow), built once per process: a port lists
+ * these under `shared`, so its token cache and connections serve every request. It acts for no shopper.
  */
-export const clientProviders: Provider[] = [
+export const sharedClientProviders: Provider[] = [
   ServerClientService,
   {
     provide: COMMERCETOOLS_CLIENT,
@@ -19,5 +19,10 @@ export const clientProviders: Provider[] = [
     useFactory: (s: ServerClientService): ByProjectKeyRequestBuilder =>
       s.getClient(),
   },
-  UserClientService,
 ]
+
+/**
+ * The shopper's client (their token from the part's vault entry), built per request: a port lists these under
+ * `providers`.
+ */
+export const clientProviders: Provider[] = [UserClientService]

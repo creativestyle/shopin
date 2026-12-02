@@ -1,5 +1,5 @@
 import { RequestContext } from '@core/integration-kit'
-import { Module, Global } from '@nestjs/common'
+import { Module } from '@nestjs/common'
 import type { Faker } from '@faker-js/faker' with {
   'resolution-mode': 'import',
 }
@@ -30,7 +30,6 @@ export class MockApi {
   }
 }
 
-@Global()
 @Module({
   providers: [
     {

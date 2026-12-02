@@ -5,7 +5,10 @@ import {
   PortOptions,
   RequestContext,
 } from '@core/integration-kit'
-import { clientProviders } from '@integrations/commercetools-core'
+import {
+  clientProviders,
+  sharedClientProviders,
+} from '@integrations/commercetools-core'
 import type { CommercetoolsOptions } from '@integrations/commercetools-core'
 import { checkGrantedScopes } from '@integrations/commercetools-core'
 import { commercetoolsErrorMeaning } from '@integrations/commercetools-core'
@@ -21,8 +24,14 @@ import {
   StoreChannels,
 } from '../services/store-channels.service'
 
+/** Built once per process: the same for every shopper (catalog and store data read with the part's own client). */
+const SHARED_SERVICES: Provider[] = [
+  StoreChannels,
+  services.FilterableAttributesCacheService,
+]
+
 const SERVICES = Object.values(services).filter(
-  (v) => typeof v === 'function'
+  (v) => typeof v === 'function' && !SHARED_SERVICES.includes(v as Provider)
 ) as Provider[]
 
 /**
@@ -34,7 +43,7 @@ export const commercePort = (
   storeKeys?: StoreKeys
 ) =>
   port('commerce', {
-    providers: [
+    shared: [
       { provide: MapperHooks, useValue: mappers },
       // this instance's store per locale, checked at boot (throws naming the fix)
       {
@@ -43,6 +52,10 @@ export const commercePort = (
         useFactory: (options: PortOptions, request: RequestContext) =>
           storeKeysFor(options.storeKeys, storeKeys, request.locales),
       },
+      ...sharedClientProviders,
+      ...SHARED_SERVICES,
+    ],
+    providers: [
       ...clientProviders,
       CustomerScope,
       ...SERVICES,
@@ -50,17 +63,10 @@ export const commercePort = (
       CommercetoolsGuestSessionService,
       CommercetoolsServiceProviderImpl,
     ],
-    // StoreKeyMap: injected so the store keys are checked at boot even before a service reads them
-    inject: [
-      CommercetoolsServiceProviderImpl,
-      PortOptions,
-      StoreKeyMap,
-      StoreChannels,
-    ],
+    inject: [CommercetoolsServiceProviderImpl, PortOptions, StoreChannels],
     useFactory: (
       p: CommercetoolsServiceProviderImpl,
       options: PortOptions,
-      _storeKeys: StoreKeyMap,
       channels: StoreChannels
     ) => {
       const services = p.getServices()

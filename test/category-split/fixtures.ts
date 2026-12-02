@@ -139,6 +139,8 @@ export function inMemoryCommerce(
     customerCalls: [],
   };
   let n = 0;
+  // the platform's guest sessions: one counter for the platform, not per request
+  let sessions = 0;
   const commerce = port("commerce", {
     inject: [PortOptions, TokenVault, CustomerContext],
     useFactory: (
@@ -267,7 +269,6 @@ export function inMemoryCommerce(
           return id;
         },
       };
-      let sessions = 0;
       const guestSession = o.guestSession && {
         createGuestSession: async (): Promise<SessionTokens> => {
           sessions++;

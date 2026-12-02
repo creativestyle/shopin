@@ -1,4 +1,8 @@
 import { CustomerService } from '../customer.service'
+import { runInRequest } from '../../../common/request-store/request-store'
+
+/** As the BFF calls it: while serving a request (its providers are read per request). */
+const serving = <T>(fn: () => T): T => runInRequest({}, fn)
 
 const REQUEST = { email: 'new@example.com', currentPassword: 'secret123' }
 
@@ -28,7 +32,9 @@ describe('CustomerService.changeCustomerEmail', () => {
     const customer = { id: 'c1', email: REQUEST.email, isEmailVerified: false }
     const { service, generateEmailToken } = createService(customer)
 
-    await expect(service.changeCustomerEmail(REQUEST)).resolves.toEqual({
+    await expect(
+      serving(() => service.changeCustomerEmail(REQUEST))
+    ).resolves.toEqual({
       customer,
       emailToken: 'token-1',
     })
@@ -39,7 +45,9 @@ describe('CustomerService.changeCustomerEmail', () => {
     const customer = { id: 'c1', email: REQUEST.email, isEmailVerified: true }
     const { service, generateEmailToken } = createService(customer)
 
-    await expect(service.changeCustomerEmail(REQUEST)).resolves.toEqual({
+    await expect(
+      serving(() => service.changeCustomerEmail(REQUEST))
+    ).resolves.toEqual({
       customer,
     })
     expect(generateEmailToken).not.toHaveBeenCalled()

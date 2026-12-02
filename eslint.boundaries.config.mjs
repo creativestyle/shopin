@@ -10,8 +10,10 @@
  *   excepted).
  * - shopin/integration-env: an integration's src/ reads no environment variable (process.env, import.meta.env); its
  *   options, filled by the BFF from the descriptor's env, are the only source.
- * - shopin/no-vendor-name: apps/, core/ and config/constants name no vendor, comments and strings included (D-63).
+ * - shopin/no-vendor-name: apps/, core/ and config/constants name no vendor, comments and strings included.
  *   The vendors are the folders under integrations/ (the mock is no vendor), so a vendor added there is checked.
+ * - no-restricted-syntax: an integration's src/ keeps no state at module level (a `let`/`var`, or an empty
+ *   Map/Set filled at run time): it would be shared by every shopper.
  *
  * Inline `eslint-disable` comments have no effect here.
  */
@@ -96,7 +98,7 @@ export default [
     },
   },
   {
-    // framework code names no vendor (D-63): the apps, the core packages and the shared constants
+    // framework code names no vendor: the apps, the core packages and the shared constants
     files: [
       "apps/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
       "core/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -104,6 +106,32 @@ export default [
     ],
     rules: {
       "shopin/no-vendor-name": ["error", { vendors: VENDORS }],
+    },
+  },
+  {
+    // shopper isolation: the BFF builds an integration's ports per request, so state lives as long as the
+    // request; state at module level would outlive it and be shared by every shopper. A cache that is the same for
+    // everyone belongs in the port's `shared` providers.
+    files: VENDORS.map(
+      (vendor) => `integrations/${vendor}/*/src/**/*.{ts,mts}`,
+    ),
+    ignores: ["**/*.{spec,test}.{ts,mts}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            ":matches(Program, Program > ExportNamedDeclaration) > VariableDeclaration[kind!='const']",
+          message:
+            "No module-level let/var in an integration: it is shared by every request and every shopper.",
+        },
+        {
+          selector:
+            ":matches(Program, Program > ExportNamedDeclaration) > VariableDeclaration > VariableDeclarator > NewExpression[arguments.length=0][callee.name=/^(Map|Set|WeakMap|WeakSet)$/]",
+          message:
+            "No module-level table filled at run time in an integration: it is shared by every request and every shopper.",
+        },
+      ],
     },
   },
   {

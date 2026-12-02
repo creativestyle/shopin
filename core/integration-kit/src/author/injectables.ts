@@ -4,7 +4,11 @@ import type { SessionTokens } from './port-types'
 
 /** This request: its language, its headers, the storefront URL. */
 export abstract class RequestContext {
-  /** A request header (lower or any case), its first value; undefined when the request has none. */
+  /**
+   * A request header (lower or any case), its first value; undefined when the request has none. `cookie` and
+   * `authorization` are refused: the shopper's credentials reach a port only through `TokenVault` and
+   * `CustomerContext`.
+   */
   abstract header(name: string): string | undefined
   /** The storefront's base URL (core variable FRONTEND_URL), e.g. for a payment return link. */
   abstract readonly storefrontUrl: string

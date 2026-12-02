@@ -23,7 +23,7 @@ export interface Serving {
 }
 
 /** The serving port of each category (not the delegates), set once at boot. */
-let serving: { port: LoadedPort; instance: unknown }[] = []
+let serving: LoadedPort[] = []
 
 /** Serving ports whose credentials check failed at boot: category → reason. */
 const failed: Partial<Record<Category, string>> = {}
@@ -33,7 +33,7 @@ export const unavailableDelegates: Partial<
   Record<Category, Record<string, string>>
 > = {}
 
-export function setServing(ports: { port: LoadedPort; instance: unknown }[]) {
+export function setServing(ports: LoadedPort[]) {
   serving = ports
 }
 
@@ -52,8 +52,8 @@ const perRequest = new WeakMap<object, Resolved>()
 /**
  * Whether sign-in is the commerce platform's own (the platform's sign-in over the same platform's commerce): one provider
  * serves auth and commerce (a vendor's parts share one id), and its descriptor requires exactly this commerce
- * (`requires: { auth: { needs: { commerce } } }`). The one rule for the hand-over between sign-in and commerce
- * (D-84): only such a sign-in gets the guest's commerce token, has the commerce session it returns kept, signs in
+ * (`requires: { auth: { needs: { commerce } } }`). The one rule for the hand-over between sign-in and commerce:
+ * only such a sign-in gets the guest's commerce token, has the commerce session it returns kept, signs in
  * with the customer id as subject, merges the guest cart itself, and has its session end with that commerce session.
  * A sign-in that may only pair with this commerce but is another provider (the mock identity, an outside identity provider limited to one
  * shop) is an identity provider like any other: identity only, linked through the commerce port's `customers`.
@@ -75,8 +75,9 @@ function resolve(): Resolved {
       unavailable[category] = failed[category]
       continue
     }
-    const built = serving.find((s) => s.port.category === category)
-    const by = built?.port.port.servedBy?.(built.instance as never) ?? {
+    const by = serving
+      .find((s) => s.category === category)
+      ?.port.servedBy?.() ?? {
       id: project.providers[category]!,
     }
     if ('id' in by) {
@@ -88,14 +89,12 @@ function resolve(): Resolved {
   return { providers, unavailable, ownSignIn: ownSignInOf(providers) }
 }
 
-/** This request's providers (once per request; at boot, the defaults). */
+/**
+ * This request's providers (once per request). Throws outside a request: a lost request context fails instead of
+ * quietly serving the defaults. Code that runs at start reads `bootProviders()`.
+ */
 export function currentProviders(): Resolved {
-  let request: object | undefined
-  try {
-    request = currentRequest()
-  } catch {
-    return resolve()
-  }
+  const request = currentRequest()
   let found = perRequest.get(request)
   if (!found) {
     found = resolve()
@@ -103,6 +102,9 @@ export function currentProviders(): Resolved {
   }
   return found
 }
+
+/** The providers while the BFF starts (no request then): the configured ones, as a request without a choice gets. */
+export const bootProviders = (): Resolved => resolve()
 
 /** Whether this request's sign-in is the commerce platform's own (`ownSignInOf`, decided when its providers were resolved). */
 export const isOwnSignIn = (): boolean => currentProviders().ownSignIn

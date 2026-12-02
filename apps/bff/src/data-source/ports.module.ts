@@ -1,4 +1,12 @@
-import { Logger, Module, type DynamicModule, type Type } from '@nestjs/common'
+import {
+  Logger,
+  Module,
+  Scope,
+  type DynamicModule,
+  type Provider,
+  type Type,
+} from '@nestjs/common'
+import { ContextIdFactory, ModuleRef, REQUEST } from '@nestjs/core'
 import {
   ConfigError,
   CustomerContext,
@@ -25,8 +33,7 @@ import { TokenEncryptionService } from '../common/token-management/token-encrypt
 import { currentRequest } from '../common/request-store/request-store'
 import { frontendUrl } from '../common/frontend-url'
 import {
-  currentProviders,
-  isOwnSignIn,
+  bootProviders,
   keyOf,
   markFailed,
   setServing,
@@ -36,12 +43,13 @@ import { CommerceSearchProvider } from '@core/contracts/product-search/commerce-
 import { withPortErrors } from './port-errors'
 
 /**
- * Injectable: the serving port per category (commerce always; the others and the shop's own kinds when
- * configured). The kit's `ServingPorts`, the one token features, shop features and ports read.
+ * Injectable: this request's serving port per category (commerce always; the others and the shop's own kinds when
+ * configured). The BFF's own token, so a lookup never lands on a port module's view; shop features read the same
+ * ports through the kit's `ServingPorts`.
  */
-export { ServingPorts as Ports }
+export abstract class Ports extends ServingPorts {}
 
-/** Injectable: the services of the serving ports, one object built at boot (what features call). */
+/** Injectable: the services of this request's serving ports (what features call). */
 export abstract class Services implements AllServices {
   abstract readonly productService: AllServices['productService']
   abstract readonly productCollectionService: AllServices['productCollectionService']
@@ -121,10 +129,19 @@ export function mountable(modules: Type[]): Type[] {
   return mounted
 }
 
-/** RequestContext: a singleton accessor of the request in progress. */
+/** Headers that carry the shopper's credentials: only the BFF reads them (its session, the vault). */
+const CREDENTIAL_HEADERS = new Set(['cookie', 'authorization'])
+
+/** RequestContext: a singleton accessor of the request in progress (a `shared` provider sees it too). */
 const requestContext = (): RequestContext => ({
   header(name: string) {
-    const value = currentRequest().headers[name.toLowerCase()]
+    const key = name.toLowerCase()
+    if (CREDENTIAL_HEADERS.has(key)) {
+      throw new Error(
+        `RequestContext.header('${name}'): a port never reads the shopper's credentials; the BFF hands them over (TokenVault, CustomerContext)`
+      )
+    }
+    const value = currentRequest().headers[key]
     return Array.isArray(value) ? value[0] : value
   },
   get storefrontUrl() {
@@ -136,25 +153,38 @@ const requestContext = (): RequestContext => ({
   locales: I18N_CONFIG.supportedLocales,
 })
 
-let serving: ServingPorts | undefined
+/** Each request's serving ports: Nest builds them per request, like everything that reads them. */
+const servingOf = new WeakMap<object, ServingPorts>()
 
 /**
- * ServingPorts as a port sees it: the same ports, read when the port serves a request. A port is built
- * before the others are, so it may not read them while the BFF starts (an enricher of commerce reads the
- * shop's `orderRules` port per cart).
+ * ServingPorts as a port sees it: this request's ports, read when the port serves a request (an enricher of commerce
+ * reads the shop's `orderRules` port per cart). A port is built before the others are, so it may not read them while
+ * it is built, and never outside a request.
  */
 const servingLater = new Proxy({} as ServingPorts, {
-  get(_, key) {
-    if (!serving && typeof key === 'string' && KNOWN.has(key)) {
-      throw new Error(
-        `ServingPorts.${key} was read while the BFF starts: a port reads other ports only when it serves a request`
-      )
-    }
-    return (
-      serving as unknown as Record<string | symbol, unknown> | undefined
-    )?.[key]
-  },
+  get: (_, key) =>
+    typeof key === 'string' && KNOWN.has(key)
+      ? (
+          servingOf.get(currentRequest()) as unknown as Record<string, unknown>
+        )?.[key]
+      : undefined,
 })
+
+/**
+ * Every port provider is built per request (Nest request scope, which Nest carries into everything that reads a
+ * port): what a service keeps in a field or a closure ends with the shopper's request. Nest ignores the scope of a
+ * value, so a value is refused when the ports load (`refuseValues`).
+ */
+function perRequest(provider: unknown): Provider {
+  if (typeof provider === 'function') {
+    return {
+      provide: provider,
+      useClass: provider as Type,
+      scope: Scope.REQUEST,
+    }
+  }
+  return { ...(provider as object), scope: Scope.REQUEST } as Provider
+}
 
 /** Fresh Nest module class per port, so two ports never share a module instance. */
 const portModule = (name: string) =>
@@ -169,17 +199,35 @@ function portModuleOf(
   token: symbol,
   delegates: { module: DynamicModule; token: symbol; id: string }[] = []
 ): DynamicModule {
+  // the port's `shared` providers in a module of their own, built once: they see the port's options and nothing
+  // built per request (vault, customer, the port's providers), so one that tries does not start
+  const shared: DynamicModule = {
+    module: portModule(`${id}:${category}:shared`),
+    imports: (port.imports ?? []) as DynamicModule[],
+    providers: [
+      { provide: PortOptions, useValue: Object.freeze({ ...options }) },
+      ...((port.shared ?? []) as Provider[]),
+    ],
+    exports: [
+      PortOptions,
+      ...(port.shared ?? []).map((p) =>
+        typeof p === 'function' ? p : (p as { provide: Type }).provide
+      ),
+    ],
+  }
   const vault = (enc: TokenEncryptionService) => () =>
     VaultService.forRequest(currentRequest(), enc).forPart(category, keyOf(id))
   return {
     module: portModule(`${id}:${category}`),
     imports: [
       ...((port.imports ?? []) as DynamicModule[]),
+      shared,
       ...delegates.map((d) => d.module),
     ],
     providers: [
       {
         provide: Delegates,
+        scope: Scope.REQUEST,
         inject: delegates.map((d) => d.token),
         useFactory: (...instances: unknown[]): Delegates => ({
           ports: Object.fromEntries(
@@ -188,8 +236,7 @@ function portModuleOf(
           unavailable: (unavailableDelegates[category] ??= {}),
         }),
       },
-      ...((port.providers ?? []) as Type[]),
-      { provide: PortOptions, useValue: Object.freeze({ ...options }) },
+      ...(port.providers ?? []).map((p) => perRequest(p)),
       { provide: ServingPorts, useValue: servingLater },
       {
         provide: TokenVault,
@@ -212,10 +259,18 @@ function portModuleOf(
       },
       {
         provide: token,
+        scope: Scope.REQUEST,
         inject: (port.inject ?? []) as Type[],
-        // the integration's own error translation on every service call (sign-in flows excluded)
-        useFactory: async (...deps: never[]) =>
-          withPortErrors(await port.useFactory(...deps), category, port.errors),
+        // the integration's own error translation on every service call (sign-in flows excluded); awaited only
+        // when it is a promise, so a port is never read as one (`then`)
+        useFactory: async (...deps: never[]) => {
+          const built = port.useFactory(...deps)
+          return withPortErrors(
+            built instanceof Promise ? await built : built,
+            category,
+            port.errors
+          )
+        },
       },
     ],
     exports: [token],
@@ -223,6 +278,15 @@ function portModuleOf(
 }
 
 const logger = new Logger('Providers')
+
+/** The serving port per category among `ports`' instances (delegates left out). */
+const servingFrom = (ports: readonly LoadedPort[], instances: unknown[]) =>
+  Object.fromEntries(
+    ports.flatMap((p, i) => (p.via ? [] : [[p.category, instances[i]]]))
+  ) as unknown as ServingPorts
+
+/** Done once the start-up checks ran (a provider, so Nest runs it while the BFF starts). */
+const CHECKED_AT_START = Symbol('ports checked at start')
 
 /**
  * What public responses (`/bff/capabilities`, the demo's `/bff/switch`) say about an unavailable provider: a fixed
@@ -304,13 +368,13 @@ function assertLinkable(ports: ServingPorts): void {
   if (!ports.auth || through('auth') || through('commerce')) {
     return
   }
-  const { providers } = currentProviders()
+  const { providers, ownSignIn } = bootProviders()
   // a sign-in or commerce provider whose credentials check failed is unavailable: nothing to link
   if (!providers.auth || !providers.commerce) {
     return
   }
   // the commerce platform's own sign-in links nothing; every other sign-in links through `customers`
-  if (!isOwnSignIn() && !ports.commerce.customers) {
+  if (!ownSignIn && !ports.commerce.customers) {
     throw new ConfigError(
       `shopin.config: sign-in through "${providers.auth}" needs the commerce integration to link customer accounts, and "${providers.commerce}" does not (its README says whether a setting allows it)`
     )
@@ -319,7 +383,7 @@ function assertLinkable(ports: ServingPorts): void {
 
 /**
  * Loads the serving ports at boot: reads each port's declared variables (and nothing else), hands them
- * over as `PortOptions`, and builds `Ports` and `Services` once. An integration that serves through others
+ * over as `PortOptions`; Nest builds `Ports` and `Services` per request. An integration that serves through others
  * (`delegates`) gets their ports, each loaded with its own options, vault and customer, as `Delegates`.
  */
 @Module({})
@@ -346,53 +410,79 @@ export class PortsModule {
       )
       modules[i] = portModuleOf(p, tokens[i]!, delegates)
     })
-    const ports = async (...instances: unknown[]): Promise<ServingPorts> => {
-      setServing(
-        loaded.flatMap((port, i) =>
-          port.via ? [] : [{ port, instance: instances[i] }]
-        )
-      )
-      await probe(instances)
-      const chosen = Object.fromEntries(
-        loaded.flatMap((p, i) => (p.via ? [] : [[p.category, instances[i]]]))
-      ) as unknown as ServingPorts
-      assertLinkable(chosen)
-      return (serving = chosen)
-    }
+    const ports = loaded
     return {
       module: PortsModule,
       global: true,
       imports: modules,
       providers: [
         { provide: RequestContext, useFactory: requestContext },
-        { provide: ServingPorts, inject: tokens, useFactory: ports },
         {
-          provide: Services,
-          inject: [ServingPorts],
-          useFactory: (p: ServingPorts): Services => {
-            // copy the services (`…Service`) by key without reading the other members: a port that serves
-            // through delegates has getters bound to the request in progress, and there is none at boot
-            const commerce = Object.fromEntries(
-              Object.keys(p.commerce)
-                .filter((k) => k.endsWith('Service'))
-                .map((k) => [
-                  k,
-                  p.commerce[k as keyof ServingPorts['commerce']],
-                ])
+          // the credentials checks, once, on an instance of each port that never serves a request
+          provide: CHECKED_AT_START,
+          inject: [ModuleRef],
+          useFactory: async (moduleRef: ModuleRef) => {
+            const atBoot = ContextIdFactory.create()
+            const instances = await Promise.all(
+              tokens.map((token) =>
+                moduleRef.resolve(token, atBoot, { strict: false })
+              )
             )
-            return {
-              ...commerce,
-              ...p.cms,
-              ...p.psp,
-              // no search integration configured: the commerce integration's own product search serves it
-              searchService:
-                p.search?.searchService ??
-                new CommerceSearchProvider(p.commerce.productSearchService),
-            } as Services
+            setServing(ports.filter((port) => !port.via))
+            await probe(instances)
+            assertLinkable(servingFrom(ports, instances))
+            return true
           },
         },
+        {
+          // per request (its ports are): this request's own ports, which a port reads through ServingPorts too
+          provide: Ports,
+          inject: [REQUEST, ...tokens],
+          useFactory: (req: object, ...instances: unknown[]) => {
+            const chosen = servingFrom(ports, instances)
+            servingOf.set(req, chosen)
+            return chosen
+          },
+        },
+        {
+          provide: Services,
+          inject: [Ports],
+          useFactory: (p: Ports): Services => {
+            // members are read when a feature uses them, never while building: a category marked unavailable is
+            // not reached, and a port that serves through delegates reads them for the request in progress
+            const services = {} as Services
+            const forward = (
+              port: object | undefined,
+              keys = Object.keys(port ?? {}),
+              read = (key: string) => (port as Record<string, unknown>)[key]
+            ) =>
+              keys.forEach((key) =>
+                Object.defineProperty(services, key, {
+                  enumerable: true,
+                  get: () => read(key),
+                })
+              )
+            forward(
+              p.commerce,
+              Object.keys(p.commerce).filter((k) => k.endsWith('Service'))
+            )
+            forward(p.cms)
+            forward(p.psp)
+            // no search integration configured: the commerce integration's own product search serves it
+            forward(
+              undefined,
+              ['searchService'],
+              () =>
+                p.search?.searchService ??
+                new CommerceSearchProvider(p.commerce.productSearchService)
+            )
+            return services
+          },
+        },
+        // the kit's token, for shop features: the same per-request ports (a port module has its own view)
+        { provide: ServingPorts, useExisting: Ports },
       ],
-      exports: [RequestContext, ServingPorts, Services],
+      exports: [RequestContext, Ports, ServingPorts, Services],
     }
   }
 }

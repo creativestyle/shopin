@@ -130,7 +130,7 @@ describe('commerce = remote and commerce = local, one browser', () => {
     const { AuthLoggerService } = bff('common/auth-logging/index')
     const interceptor = async (r: Awaited<ReturnType<typeof request>>) =>
       new TokenRefreshInterceptor(
-        app.get(Ports, { strict: false }),
+        await r.get(Ports),
         await r.get(TokenStorageService),
         await r.get(CartIdService),
         app.get(AuthLoggerService, { strict: false }),
@@ -224,7 +224,7 @@ describe('switching away and back keeps the visitor signed in, with their cart',
     const check = async (provider: string) => {
       const r = await request(app, browser, header(provider))
       const middleware = new SessionCheckMiddleware(
-        app.get(Ports, { strict: false }),
+        await r.get(Ports),
         app.get(TokenEncryptionService, { strict: false })
       )
       let failed: unknown

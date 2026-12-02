@@ -16,11 +16,23 @@ export interface PortError {
 /**
  * A port of an integration: the Nest providers it needs and the factory that returns its `Port<C>`.
  * The same fields as a Nest factory provider (`providers`, `imports`, `inject`, `useFactory`).
+ *
+ * The BFF builds `providers` and `useFactory` once per request: one shopper's state in a service field or a
+ * closure ends with that shopper's request and never reaches another. Only `shared` is built once per process.
  */
 export interface PortDefinition<C extends Category = Category> {
   category: C
+  /** Modules the port needs: built once per process like `shared`, under the same rule. */
   imports?: unknown[]
+  /** Built for every request (the port's services, anything that acts for the shopper); classes and factories only. */
   providers?: unknown[]
+  /**
+   * Built once per process and shared by every shopper: values, clients built from the integration's own
+   * credentials, and caches of data that is the same for everyone (catalog, store settings). Nothing here may hold
+   * shopper data: a shared provider cannot see `providers`, `TokenVault` or `CustomerContext` (the BFF does not start
+   * when one asks), and it must not keep what it reads per call from `RequestContext`.
+   */
+  shared?: unknown[]
   inject?: unknown[]
   useFactory: (...deps: never[]) => Port<C> | Promise<Port<C>>
   /**
@@ -42,7 +54,7 @@ export interface PortDefinition<C extends Category = Category> {
    * in progress (the BFF keys the shopper's tokens, customer link and sign-in by it), or why none can. That reason
    * is published as it is in `/bff/capabilities`: a fixed short reason, never a host, a variable name or a status.
    */
-  servedBy?: (port: Port<C>) => { id: string } | { unavailable: string }
+  servedBy?: () => { id: string } | { unavailable: string }
 }
 
 /**

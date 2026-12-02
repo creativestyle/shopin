@@ -1,9 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { NextFunction, Request, Response } from 'express'
 
-/** The request in progress, for the core's singleton request accessors (RequestContext, TokenVault, CustomerContext). */
-export interface RequestStore {
-  req: Request & { language?: string; providers?: unknown }
+/** The request in progress, for what reads it without Nest's request scope (RequestContext, the vault, the providers). */
+interface RequestStore {
+  req: Request & { language?: string }
 }
 
 const store = new AsyncLocalStorage<RequestStore>()

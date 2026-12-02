@@ -17,11 +17,8 @@ import {
   type AlgoliaProductHit,
   mapAlgoliaHitToProduct,
 } from './mappers/algolia-hit-to-product'
-import {
-  type AttributeMetadata,
-  mapAlgoliaFacets,
-  mergeAlgoliaFacets,
-} from './mappers/algolia-facets'
+import type { AttributeMetadataCache } from './attribute-metadata-cache'
+import { mapAlgoliaFacets, mergeAlgoliaFacets } from './mappers/algolia-facets'
 import { mapAlgoliaPriceRange } from './mappers/algolia-price-range'
 import {
   buildAlgoliaFieldNames,
@@ -31,42 +28,13 @@ import {
   resolveAlgoliaSortIndex,
 } from './mappers/algolia-query-utils'
 
-const METADATA_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
-
 export class AlgoliaSearchService implements SearchProvider {
-  private attributeMetadataCache: AttributeMetadata[] | null = null
-  private attributeMetadataCachedAt = 0
-
   constructor(
     private readonly client: AlgoliaClient,
-    private readonly indexName: string
+    private readonly indexName: string,
+    /** Shared by every request (the port's `shared`). */
+    private readonly attributeMetadata: AttributeMetadataCache
   ) {}
-
-  private async getAttributeMetadata(): Promise<AttributeMetadata[]> {
-    if (
-      this.attributeMetadataCache &&
-      Date.now() - this.attributeMetadataCachedAt < METADATA_CACHE_TTL_MS
-    ) {
-      return this.attributeMetadataCache
-    }
-
-    try {
-      const settings = await this.client.getSettings({
-        indexName: this.indexName,
-      })
-      const userData = settings.userData as
-        | { filterableAttributes?: AttributeMetadata[] }
-        | undefined
-      this.attributeMetadataCache = userData?.filterableAttributes ?? []
-    } catch {
-      // getSettings requires the `settings` ACL which search-only API keys
-      // do not have. Fall back to empty metadata — search still works, but
-      // facet labels won't be enriched with display names.
-      this.attributeMetadataCache = []
-    }
-    this.attributeMetadataCachedAt = Date.now()
-    return this.attributeMetadataCache
-  }
 
   async getSuggestions(
     query: string,
@@ -115,7 +83,7 @@ export class AlgoliaSearchService implements SearchProvider {
       language
     )
 
-    const attributeMetadata = await this.getAttributeMetadata()
+    const attributeMetadata = await this.attributeMetadata.get()
     const facetAttrNames = buildFacetAttributeNames(attributeMetadata, langKey)
 
     const facetFilters = buildAlgoliaFacetFilters(

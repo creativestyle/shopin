@@ -1,6 +1,7 @@
 import { port } from '@core/integration-kit'
 import {
   clientProviders,
+  sharedClientProviders,
   commercetoolsErrorMeaning,
   OAuthTokenService,
 } from '@integrations/commercetools-core'
@@ -18,6 +19,7 @@ import { CommercetoolsIdentityProvider } from './identity'
 
 /** commercetools sign-in (identity, plus the account flows commercetools runs itself). Shares only the package-internal client. */
 export default port('auth', {
+  shared: sharedClientProviders,
   providers: [
     ...clientProviders,
     OAuthTokenService,

@@ -113,6 +113,7 @@ export function loadPorts(
         `shopin.config: "${integration.id}" ports.${category} must return port('${category}', …)`
       )
     }
+    refuseValues(port, `"${integration.id}" (${category})`)
     return {
       category,
       id: integration.id,
@@ -122,4 +123,23 @@ export function loadPorts(
     }
   })
   return { ports, unavailable }
+}
+
+/**
+ * A port's `providers` are built per request; a value is one per process whatever its scope, so it is refused there
+ * (it belongs in `shared`). The BFF checks it when it loads the ports, `buildPort` when it builds one.
+ */
+export function refuseValues(
+  port: Pick<PortDefinition, 'providers'>,
+  name: string
+): void {
+  if (
+    (port.providers ?? []).some(
+      (p) => typeof p === 'object' && p !== null && 'useValue' in p
+    )
+  ) {
+    throw new ConfigError(
+      `${name}: a value in providers is shared by every shopper; list it in shared`
+    )
+  }
 }

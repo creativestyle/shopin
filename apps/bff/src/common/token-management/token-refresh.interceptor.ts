@@ -20,7 +20,8 @@ export class TokenRefreshInterceptor implements NestInterceptor<
   unknown,
   unknown
 > {
-  private readonly REFRESH_ATTEMPTED_KEY = Symbol('refreshAttempted')
+  /** One refresh per request: the interceptor is built per request (it reads the ports). */
+  private refreshAttempted = false
 
   constructor(
     protected readonly ports: Ports,
@@ -102,13 +103,13 @@ export class TokenRefreshInterceptor implements NestInterceptor<
       (async () => {
         const refreshToken = await this.tokenStorageService.getRefreshToken()
 
-        if (request[this.REFRESH_ATTEMPTED_KEY] || !refreshToken) {
+        if (this.refreshAttempted || !refreshToken) {
           this.tokenStorageService.clearTokens()
           await this.cartIdService.deleteAllCartIds()
           throw new UnauthorizedException('Authentication failed')
         }
 
-        request[this.REFRESH_ATTEMPTED_KEY] = true
+        this.refreshAttempted = true
 
         // one refresh at a time per session and part (vault), through the commerce part
 

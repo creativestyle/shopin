@@ -111,20 +111,20 @@ async function signInWith(
       for (const name of Object.keys(jar)) {
         if (name.startsWith("vault.commerce.")) delete jar[name];
       }
+      // the session check as the BFF runs it: for one request, with that request's ports
+      const checked = await request(app, jar);
       const check = new SessionCheckMiddleware(
-        app.get(bff("data-source/ports.module").Ports, { strict: false }),
+        await checked.get(bff("data-source/ports.module").Ports),
         app.get(TokenEncryptionService, { strict: false }),
       );
-      const req = {
-        headers: { "accept-language": "en-US" },
-        cookies: { ...jar },
-      };
       const res = {
         cookie: (n: string, v: string) => (jar[n] = v),
         clearCookie: (n: string) => delete jar[n],
       };
       let failed: unknown;
-      await check.use(req, res, (error?: unknown) => (failed = error));
+      await checked.serve(() =>
+        check.use(checked.req, res, (error?: unknown) => (failed = error)),
+      );
       expect(failed).toBeUndefined();
       seen = {
         guestTokenHanded: idp.guests[0],
