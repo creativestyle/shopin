@@ -1,12 +1,25 @@
-import { Injectable, Inject, Scope, forwardRef } from '@nestjs/common'
+import {
+  Injectable,
+  Inject,
+  Scope,
+  forwardRef,
+  BadRequestException,
+} from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
 import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
+import { isCartPaymentAuthorized } from '@core/contracts/cart/payment-authorization'
+import { ServerClientService } from '@integrations/commercetools-core'
+import { hasStatusCode } from '../helpers/has-status-code'
 import { UserClientService } from '../client/user-client.service'
 import type { CartUpdateAction } from '../schemas/cart-update-action'
 import { CartService } from './cart.service'
+
+type CartPayment = NonNullable<
+  NonNullable<CartResponse['paymentInfo']>['payments']
+>[number]
 
 @Injectable({ scope: Scope.REQUEST })
 export class CartPaymentService {
@@ -15,7 +28,8 @@ export class CartPaymentService {
     @Inject(forwardRef(() => CartService))
     private readonly cartService: CartService,
     @Inject(LANGUAGE_TOKEN)
-    private readonly languageProvider: LanguageProvider
+    private readonly languageProvider: LanguageProvider,
+    private readonly serverClientService: ServerClientService
   ) {}
 
   private async getClient() {
@@ -50,6 +64,12 @@ export class CartPaymentService {
     }
     return payment.transactions!.some(
       (transaction) => transaction.state === 'Success'
+    )
+  }
+
+  private hasSuccessCharge(payment: CartPayment): boolean {
+    return (payment.transactions ?? []).some(
+      ({ type, state }) => type === 'Charge' && state === 'Success'
     )
   }
 
@@ -122,6 +142,99 @@ export class CartPaymentService {
       .execute()
 
     return response.body.id
+  }
+
+  async recordPaymentAuthorization(
+    cartId: string,
+    paymentInterface: string
+  ): Promise<void> {
+    // Authorizes the current cart total
+    await this.verifyAndUpdatePaymentAmounts(cartId)
+    const cart = await this.getCartWithPayments(cartId)
+
+    const payment = cart.paymentInfo?.payments?.find(
+      (candidate) =>
+        candidate.paymentMethodInfo?.paymentInterface === paymentInterface
+    )
+    if (!payment?.version || !payment.amountPlanned) {
+      throw new BadRequestException(
+        `No ${paymentInterface} payment on cart ${cartId}`
+      )
+    }
+
+    // A repeated confirmation keeps the first authorization
+    if (isCartPaymentAuthorized(cart)) {
+      return
+    }
+
+    try {
+      // My Payments drops the transaction state; recording it needs manage_payments
+      await this.serverClientService
+        .getClient()
+        .payments()
+        .withId({ ID: payment.id })
+        .post({
+          body: {
+            version: payment.version,
+            actions: [
+              {
+                action: 'addTransaction',
+                transaction: {
+                  type: 'Authorization',
+                  state: 'Success',
+                  amount: payment.amountPlanned,
+                  timestamp: new Date().toISOString(),
+                },
+              },
+            ],
+          },
+        })
+        .execute()
+    } catch (error) {
+      // A parallel confirmation got there first
+      if (
+        hasStatusCode(error) &&
+        error.statusCode === 409 &&
+        isCartPaymentAuthorized(await this.getCartWithPayments(cartId))
+      ) {
+        return
+      }
+      throw error
+    }
+  }
+
+  private getCartWithPayments(cartId: string): Promise<CartResponse> {
+    return this.cartService.getCart(cartId, {
+      expand: ['paymentInfo.payments[*]'],
+      withInventory: false,
+    })
+  }
+
+  /** Swaps an authorized payment of another amount for a fresh one at the cart total. */
+  private async replacePayment(
+    cart: CartResponse,
+    payment: CartPayment
+  ): Promise<void> {
+    const { method, paymentInterface, name } = payment.paymentMethodInfo ?? {}
+    if (!method || !paymentInterface) {
+      throw new Error(`Payment ${payment.id} has no method to replace it with`)
+    }
+
+    const paymentId = await this.createPayment(
+      cart.grandTotal.regularPriceInCents,
+      cart.currency,
+      method,
+      paymentInterface,
+      method,
+      name
+    )
+    await this.cartService.updateCartWithActions(cart.id, [
+      {
+        action: 'removePayment',
+        payment: { typeId: 'payment', id: payment.id },
+      },
+      { action: 'addPayment', payment: { typeId: 'payment', id: paymentId } },
+    ])
   }
 
   async setPaymentMethod(
@@ -210,7 +323,7 @@ export class CartPaymentService {
    * Verifies and updates payment amounts to match cart total
    * This should be called before redirecting to payment provider
    * @param cartId - The cart ID
-   * @throws Error if payment has transactions but amount doesn't match cart total
+   * @throws Error if a charged payment no longer matches the cart total
    */
   async verifyAndUpdatePaymentAmounts(cartId: string): Promise<void> {
     // Get cart with expanded payments to verify amounts
@@ -239,6 +352,15 @@ export class CartPaymentService {
       const paymentCurrency = payment.amountPlanned?.currencyCode
 
       if (paymentAmount !== cartTotal || paymentCurrency !== currencyCode) {
+        // An authorization lapses; a charge is money already taken
+        if (
+          this.hasSuccessTransactions(payment) &&
+          !this.hasSuccessCharge(payment)
+        ) {
+          await this.replacePayment(cart, payment)
+          return
+        }
+
         if (this.hasSuccessTransactions(payment)) {
           // Payment has Success transactions but amount doesn't match - this is a problem
           throw new Error(

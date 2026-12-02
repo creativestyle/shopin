@@ -14,6 +14,8 @@ import {
   OrderService,
 } from '..'
 import { hashPassword, verifyPassword } from '../session/mock-session-store'
+import { CartPaymentService } from '../services'
+import { DEMO_PAYMENT_INTERFACE } from '@core/contracts/cart/payment-method'
 
 const PASSWORD = 'Secret123!'
 
@@ -42,6 +44,20 @@ function createServices() {
     cart: new CartService(language as never, logger as never, sessions),
     order: new OrderService(logger as never, sessions),
   }
+}
+
+/** Orders need an authorized payment. */
+async function payCart(
+  services: ReturnType<typeof createServices>,
+  cartId: string
+) {
+  const payment = new CartPaymentService(services.cart)
+  await payment.setPaymentMethod(cartId, {
+    paymentMethodId: 'invoice',
+    paymentInterface: DEMO_PAYMENT_INTERFACE,
+    paymentMethodName: 'Invoice',
+  })
+  await payment.recordPaymentAuthorization(cartId, DEMO_PAYMENT_INTERFACE)
 }
 
 let counter = 0
@@ -269,6 +285,7 @@ describe('mock customer, cart and order ownership', () => {
       country: 'US',
       email,
     })
+    await payCart(services, cart.id)
     const order = await services.order.createOrder({ cartId: cart.id })
 
     expect(order.email).toBe(email)
@@ -352,6 +369,7 @@ describe('mock customer, cart and order ownership', () => {
     const first = await services.login.login({ email, password: PASSWORD })
     services.useToken(first.accessToken)
     const cart = await services.cart.createCart()
+    await payCart(services, cart.id)
     const order = await services.order.createOrder({ cartId: cart.id })
     await services.logout.logout(first)
 

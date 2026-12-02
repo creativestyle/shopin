@@ -1,5 +1,7 @@
 import {
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
@@ -16,6 +18,7 @@ import type {
   OrdersResponse,
   OrderSummaryResponse,
 } from '@core/contracts/order/order'
+import { isCartPaymentAuthorized } from '@core/contracts/cart/payment-authorization'
 import { cartOwnerStore, cartStore } from './cart.service'
 import { MockSessionService } from '../session/mock-session.service'
 import { customerOwner, guestOwner } from '../session/mock-session-store'
@@ -72,6 +75,13 @@ export class OrderService {
     const cart = cartStore.get(request.cartId)
     if (!cart) {
       throw new NotFoundException(`Cart not found: ${request.cartId}`)
+    }
+
+    if (!isCartPaymentAuthorized(cart)) {
+      throw new HttpException(
+        'Cart payment is not authorized',
+        HttpStatus.PAYMENT_REQUIRED
+      )
     }
 
     const order = OrderResponseSchema.parse({

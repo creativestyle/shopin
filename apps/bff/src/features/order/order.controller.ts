@@ -15,6 +15,7 @@ import {
   ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiConflictResponse,
+  ApiResponse,
 } from '@nestjs/swagger'
 import { SecureRateLimit } from '../../common/throttler/secure-rate-limit.decorator'
 import { OrderService } from './order.service'
@@ -57,6 +58,10 @@ export class OrderController {
   })
   @ApiConflictResponse({
     description: 'Order already exists for this cart',
+  })
+  @ApiResponse({
+    status: HttpStatus.PAYMENT_REQUIRED,
+    description: 'Cart payment is not authorized',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',

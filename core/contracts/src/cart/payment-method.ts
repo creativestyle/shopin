@@ -50,3 +50,17 @@ export const InitiatePaymentRequestSchema = z.object({
 export type InitiatePaymentRequest = z.infer<
   typeof InitiatePaymentRequestSchema
 >
+
+/** Payment interface of the demo payment provider. */
+export const DEMO_PAYMENT_INTERFACE = 'mocked'
+
+/**
+ * Authorize demo payment request schema
+ */
+export const AuthorizeDemoPaymentRequestSchema = z.object({
+  cartId: z.string(),
+})
+
+export type AuthorizeDemoPaymentRequest = z.infer<
+  typeof AuthorizeDemoPaymentRequestSchema
+>

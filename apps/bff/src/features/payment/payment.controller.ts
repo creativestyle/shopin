@@ -13,6 +13,8 @@ import {
   ApiBadRequestResponse,
   ApiInternalServerErrorResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
 } from '@nestjs/swagger'
 import { SecureRateLimit } from '../../common/throttler/secure-rate-limit.decorator'
 import { PaymentService } from './payment.service'
@@ -20,11 +22,13 @@ import {
   PaymentMethodsResponseSchema,
   SetPaymentMethodRequestSchema,
   InitiatePaymentRequestSchema,
+  AuthorizeDemoPaymentRequestSchema,
 } from '@core/contracts/cart/payment-method'
 import type {
   PaymentMethodsResponse,
   SetPaymentMethodRequest,
   InitiatePaymentRequest,
+  AuthorizeDemoPaymentRequest,
 } from '@core/contracts/cart/payment-method'
 import { CartResponseSchema } from '@core/contracts/cart/cart'
 import type { CartResponse } from '@core/contracts/cart/cart'
@@ -89,5 +93,28 @@ export class PaymentController {
     @ZodBody(InitiatePaymentRequestSchema) request: InitiatePaymentRequest
   ): Promise<{ paymentLink: string }> {
     return await this.paymentService.initiatePayment(request.cartId)
+  }
+
+  @Post('demo/authorize')
+  @SecureRateLimit()
+  @UseCsrfGuard()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({
+    description: 'Demo payment authorized',
+  })
+  @ApiBadRequestResponse({
+    description: 'Cart has no demo payment',
+  })
+  @ApiNotFoundResponse({
+    description: 'Cart not found',
+  })
+  @ApiInternalServerErrorResponse({
+    description: 'Internal server error',
+  })
+  async authorizeDemoPayment(
+    @ZodBody(AuthorizeDemoPaymentRequestSchema)
+    request: AuthorizeDemoPaymentRequest
+  ): Promise<void> {
+    await this.paymentService.authorizeDemoPayment(request.cartId)
   }
 }

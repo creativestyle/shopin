@@ -1,6 +1,9 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, NotFoundException } from '@nestjs/common'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { CartService } from '../cart/cart.service'
+import { CartIdService } from '../cart-id/cart-id.service'
+import { TokenProvider } from '../../common/token-management/token-provider'
+import { DEMO_PAYMENT_INTERFACE } from '@core/contracts/cart/payment-method'
 import type {
   PaymentMethodsResponse,
   SetPaymentMethodRequest,
@@ -11,7 +14,9 @@ import type { CartResponse } from '@core/contracts/cart/cart'
 export class PaymentService {
   constructor(
     private readonly dataSourceFactory: DataSourceFactory,
-    private readonly cartService: CartService
+    private readonly cartService: CartService,
+    private readonly cartIdService: CartIdService,
+    private readonly tokenProvider: TokenProvider
   ) {}
 
   async getPaymentMethods(): Promise<PaymentMethodsResponse> {
@@ -40,5 +45,26 @@ export class PaymentService {
     // Generate payment link after verification
     const { paymentService } = this.dataSourceFactory.getServices()
     return await paymentService.getPaymentLink(cartId)
+  }
+
+  /** The demo provider's "Pay Now": authorizes the caller's own demo payment. */
+  async authorizeDemoPayment(cartId: string): Promise<void> {
+    // Same 404 as an unknown cart
+    if ((await this.getOwnCartId()) !== cartId) {
+      throw new NotFoundException(`Cart not found: ${cartId}`)
+    }
+
+    const { cartPaymentService } = this.dataSourceFactory.getServices()
+    await cartPaymentService.recordPaymentAuthorization(
+      cartId,
+      DEMO_PAYMENT_INTERFACE
+    )
+  }
+
+  private async getOwnCartId(): Promise<string | undefined> {
+    const isLoggedIn = (await this.tokenProvider.getAuthStatus()) === true
+    return isLoggedIn
+      ? await this.cartIdService.getLoggedInCartId()
+      : await this.cartIdService.getGuestCartId()
   }
 }

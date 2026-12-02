@@ -39,9 +39,8 @@ const ALLOW = {
     ],
   },
   "@apps/presentation": {
-    "app/[variant]/[locale]/demo/mocked-payment-step/[paymentId]/page.tsx": [
-      "@integrations/mock-psp",
-    ],
+    "app/[variant]/[locale]/demo/mocked-payment-step/[paymentId]/mocked-payment-step.tsx":
+      ["@integrations/mock-psp"],
   },
 };
 

@@ -115,6 +115,16 @@ describe('HttpErrorFilter', () => {
     })
   })
 
+  it('returns 402 for an unpaid cart', () => {
+    const { host, getStatus, getJson } = createHttpHostMock()
+    const filter = new HttpErrorFilter()
+
+    filter.catch(new HttpException('Cart payment is not authorized', 402), host)
+
+    expect(getStatus()).toBe(402)
+    expect(getJson()).toEqual({ statusCode: 402, message: 'Payment Required' })
+  })
+
   it('forwards a machine-readable code from our own exceptions', () => {
     const { host, getStatus, getJson } = createHttpHostMock()
     const filter = new HttpErrorFilter()

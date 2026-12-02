@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common'
+import { BadRequestException, Injectable } from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
 import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
+import { isCartPaymentAuthorized } from '@core/contracts/cart/payment-authorization'
+import { randomUUID } from 'crypto'
 import { CartService, cartStore } from './cart.service'
 
 @Injectable()
@@ -28,6 +30,7 @@ export class CartPaymentService {
               method: validatedRequest.paymentMethodId,
               paymentInterface: validatedRequest.paymentInterface,
             },
+            amountPlanned: plannedAmount(cart),
           },
         ],
       },
@@ -47,7 +50,88 @@ export class CartPaymentService {
       throw new Error('No payment method set for cart')
     }
 
-    // In mock, we assume payment amounts are always correct
-    // Real implementation would check and update if needed
+    // Keeps the planned amount at the cart total, as commercetools does
+    const [payment, ...rest] = cart.paymentInfo.payments
+    const planned = plannedAmount(cart)
+    if (
+      payment!.amountPlanned?.centAmount === planned.centAmount &&
+      payment!.amountPlanned.currencyCode === planned.currencyCode
+    ) {
+      return
+    }
+    // An authorization of another amount is dropped with its payment
+    const updated = payment!.transactions?.some(isSuccess)
+      ? {
+          typeId: 'payment' as const,
+          id: `mock-payment-${cartId}-${Date.now()}`,
+          paymentMethodInfo: payment!.paymentMethodInfo,
+          amountPlanned: planned,
+        }
+      : { ...payment!, amountPlanned: planned }
+    cartStore.set(cartId, {
+      ...cart,
+      paymentInfo: { payments: [updated, ...rest] },
+    })
+  }
+
+  async recordPaymentAuthorization(
+    cartId: string,
+    paymentInterface: string
+  ): Promise<void> {
+    if (
+      !findPayment(await this.cartService.getCart(cartId), paymentInterface)
+    ) {
+      throw new BadRequestException(
+        `No ${paymentInterface} payment on cart ${cartId}`
+      )
+    }
+    await this.verifyAndUpdatePaymentAmounts(cartId)
+
+    const cart = await this.cartService.getCart(cartId)
+    // A repeated confirmation keeps the first authorization
+    if (isCartPaymentAuthorized(cart)) {
+      return
+    }
+
+    const payments = cart.paymentInfo?.payments ?? []
+    const payment = findPayment(cart, paymentInterface)!
+    const authorized = {
+      ...payment,
+      transactions: [
+        ...(payment.transactions ?? []),
+        {
+          id: `mock-transaction-${randomUUID()}`,
+          type: 'Authorization',
+          amount: payment.amountPlanned!,
+          state: 'Success',
+        },
+      ],
+    }
+    cartStore.set(cartId, {
+      ...cart,
+      paymentInfo: {
+        payments: payments.map((candidate) =>
+          candidate === payment ? authorized : candidate
+        ),
+      },
+    })
+  }
+}
+
+function findPayment(cart: CartResponse, paymentInterface: string) {
+  return cart.paymentInfo?.payments?.find(
+    (payment) =>
+      payment.paymentMethodInfo?.paymentInterface === paymentInterface
+  )
+}
+
+function isSuccess({ state }: { state: string }) {
+  return state === 'Success'
+}
+
+function plannedAmount(cart: CartResponse) {
+  return {
+    centAmount: cart.grandTotal.regularPriceInCents,
+    currencyCode: cart.currency,
   }
 }
