@@ -36,11 +36,7 @@ export default async function globalSetup() {
   }
 
   // Which integration served each category, as the BFF reports it
-  console.log(
-    formatCapabilitiesReport(
-      await fetchCapabilities(BFF_URL, integrations.dataSource)
-    )
-  )
+  console.log(formatCapabilitiesReport(await fetchCapabilities(BFF_URL)))
 
   // Flush both the in-memory Data Cache and on-disk fetch-cache entries.
   // revalidateTag('*', { expire: 0 }) sets expired = Date.now() on every entry

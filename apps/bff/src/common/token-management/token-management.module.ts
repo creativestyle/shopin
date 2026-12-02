@@ -4,10 +4,16 @@ import { TokenStorageService } from './token-storage.service'
 import { TokenEncryptionService } from './token-encryption.service'
 import { TokenProvider } from './token-provider'
 import { TokenRefreshInterceptor } from './token-refresh.interceptor'
-import { ACCESS_TOKEN_TOKEN } from '@config/constants'
+import {
+  ACCESS_TOKEN_TOKEN,
+  COMMERCE_SESSION_TOKEN,
+  OUTSIDE_SIGN_IN_TOKEN,
+} from '@config/constants'
+import { CommerceSessionProvider } from './commerce-session.provider'
 import { StorageModule } from '../storage/storage.module'
 import { DataSourceModule } from '../../data-source/data-source.module'
 import { CartIdModule } from '../../features/cart-id/cart-id.module'
+import { outsideSignIn, SHOP_INTEGRATIONS } from '../../shop/shop'
 
 /**
  * Module responsible for token management:
@@ -28,6 +34,14 @@ import { CartIdModule } from '../../features/cart-id/cart-id.module'
       provide: ACCESS_TOKEN_TOKEN,
       useClass: TokenProvider,
     },
+    {
+      provide: COMMERCE_SESSION_TOKEN,
+      useClass: CommerceSessionProvider,
+    },
+    {
+      provide: OUTSIDE_SIGN_IN_TOKEN,
+      useValue: outsideSignIn(SHOP_INTEGRATIONS),
+    },
   ],
   exports: [
     TokenStorageService,
@@ -35,6 +49,8 @@ import { CartIdModule } from '../../features/cart-id/cart-id.module'
     TokenProvider,
     TokenRefreshInterceptor,
     ACCESS_TOKEN_TOKEN,
+    COMMERCE_SESSION_TOKEN,
+    OUTSIDE_SIGN_IN_TOKEN,
   ],
 })
 export class TokenManagementModule {}

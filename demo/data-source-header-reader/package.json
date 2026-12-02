@@ -1,7 +1,7 @@
 {
   "name": "@demo/data-source-header-reader",
   "version": "1.0.0",
-  "description": "Demo package for reading x-data-source headers",
+  "description": "Demo only: reads the visitor's choice of integrations (x-integrations header) for the BFF",
   "author": "creativestyle GmbH",
   "private": true,
   "main": "dist/index.js",
@@ -15,15 +15,12 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@nestjs/common": "^11.0.1",
-    "@nestjs/core": "^11.0.1",
-    "@config/constants": "*",
-    "@core/typescript-config": "*",
-    "@core/eslint-config": "*",
-    "@core/prettier-config": "*"
+    "@config/constants": "*"
   },
   "devDependencies": {
-    "@types/express": "^5.0.0",
+    "@core/eslint-config": "*",
+    "@core/prettier-config": "*",
+    "@core/typescript-config": "*",
     "eslint": "^9.20.1",
     "typescript": "^5.7.3"
   }

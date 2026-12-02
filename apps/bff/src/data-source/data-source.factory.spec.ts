@@ -1,167 +1,193 @@
-import { CtSearchProvider } from '@integrations/commercetools-commerce'
-import type { DataSource } from '@config/constants'
+import type { Category } from '@core/integration-kit'
+import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
+import {
+  outsideSignIn,
+  resolveIntegrations,
+  selectionFor,
+  type InstalledIntegration,
+} from '../shop/shop'
 import { DataSourceFactory } from './data-source.factory'
 
-function createStubProviders() {
-  const ctOrderService = { name: 'ct-order' }
-  const ctServices = {
-    productSearchService: { name: 'ct-product-search' },
-    orderService: ctOrderService,
-    customerService: { name: 'ct-customer' },
-    customerAddressService: { name: 'ct-customer-address' },
-    cartService: { name: 'ct-cart' },
-  }
-  const mockSearchService = { name: 'mock-search' }
-  const mockOrderService = { name: 'mock-order' }
-  const mockServices = {
-    searchService: mockSearchService,
-    orderService: mockOrderService,
-    cartService: { name: 'mock-cart' },
-    paymentService: { name: 'mock-payment' },
-    pageService: { name: 'mock-page' },
-    layoutService: { name: 'mock-layout' },
-    customerService: { name: 'mock-customer' },
-    customerAddressService: { name: 'mock-customer-address' },
-  }
-  const ctAuthServices = { loginService: { name: 'ct-login' } }
-  const mockAuthServices = { loginService: { name: 'mock-login' } }
-  const algoliaSearchService = { name: 'algolia-search' }
-
+function stubPackage(id: string, category: Category): InstalledIntegration {
   return {
-    commercetools: { getServices: () => ctServices },
-    mock: { getServices: () => mockServices },
-    algolia: { getServices: () => ({ searchService: algoliaSearchService }) },
-    auth: { getAuthServices: () => ctAuthServices },
-    mockAuth: { getAuthServices: () => mockAuthServices },
-    ctServices,
-    mockServices,
-    algoliaSearchService,
-    ctAuthServices,
-    mockAuthServices,
+    id,
+    integration: {
+      descriptor: { category, name: id, description: id, env: [], options: {} },
+      module: class {},
+      port: `${id}-${category}`,
+    },
   }
 }
 
-function createFactory(dataSource: DataSource) {
-  const stubs = createStubProviders()
-  const factory = new DataSourceFactory(
-    stubs.commercetools as never,
-    null,
-    stubs.mock as never,
-    stubs.auth as never,
-    stubs.algolia as never,
-    dataSource,
-    stubs.mockAuth as never
+const installed = [
+  stubPackage('mock', 'commerce'),
+  stubPackage('mock', 'cms'),
+  stubPackage('mock', 'psp'),
+  stubPackage('mock', 'auth'),
+  stubPackage('acme', 'search'),
+]
+
+const productSearchService = {
+  searchProducts: jest.fn(async () => ({
+    products: [{ name: 'Blue shirt' }],
+    total: 1,
+  })),
+}
+const ports: Record<string, unknown> = {
+  'mock-commerce': {
+    getServices: () => ({
+      productSearchService,
+      cartService: { name: 'mock-cart' },
+    }),
+  },
+  'mock-cms': {
+    getServices: () => ({
+      pageService: { name: 'mock-page' },
+      layoutService: { name: 'mock-layout' },
+    }),
+  },
+  'mock-psp': {
+    getServices: () => ({ paymentService: { name: 'mock-payment' } }),
+  },
+  'mock-auth': {
+    getAuthServices: () => ({ loginService: { name: 'mock-login' } }),
+  },
+  'acme-search': {
+    getServices: () => ({ searchService: { name: 'acme-search' } }),
+  },
+}
+
+function createFactory(config: Record<string, unknown>) {
+  const integrations = resolveIntegrations(config, installed)
+  return new DataSourceFactory(
+    integrations,
+    new Map(
+      integrations.all.map((i) => [i, ports[i.integration.port as string]])
+    ),
+    selectionFor(integrations, undefined)
   )
-  return { factory, stubs }
+}
+
+const allMock = {
+  demo: false,
+  commerce: 'mock',
+  cms: 'mock',
+  psp: 'mock',
+  auth: 'mock',
 }
 
 describe('DataSourceFactory', () => {
-  describe('mock-set', () => {
-    it('uses the mock search, order and cart services', () => {
-      const { factory, stubs } = createFactory('mock-set')
-      const services = factory.getServices()
+  it("serves each category from the configured integration's port", () => {
+    const factory = createFactory(allMock)
+    const services = factory.getServices()
 
-      expect(services.searchService).toBe(stubs.mockServices.searchService)
-      expect(services.orderService).toBe(stubs.mockServices.orderService)
-      expect(services.cartService).toBe(stubs.mockServices.cartService)
-    })
-
-    it('uses the mock customer services', () => {
-      const { factory, stubs } = createFactory('mock-set')
-      const services = factory.getServices()
-
-      expect(services.customerService).toBe(stubs.mockServices.customerService)
-      expect(services.customerAddressService).toBe(
-        stubs.mockServices.customerAddressService
-      )
-    })
-
-    it('uses the mock auth services', () => {
-      const { factory, stubs } = createFactory('mock-set')
-
-      expect(factory.getAuthServices()).toBe(stubs.mockAuthServices)
+    expect(services.cartService).toEqual({ name: 'mock-cart' })
+    expect(services.pageService).toEqual({ name: 'mock-page' })
+    expect(services.paymentService).toEqual({ name: 'mock-payment' })
+    expect(factory.getAuthServices()).toEqual({
+      loginService: { name: 'mock-login' },
     })
   })
 
-  describe('commercetools-set', () => {
-    it('uses commercetools customer and auth services', () => {
-      const { factory, stubs } = createFactory('commercetools-set')
-      const services = factory.getServices()
-
-      expect(services.customerService).toBe(stubs.ctServices.customerService)
-      expect(factory.getAuthServices()).toBe(stubs.ctAuthServices)
-    })
-
-    it('wraps commercetools product search in CtSearchProvider', () => {
-      const { factory } = createFactory('commercetools-set')
-
-      expect(factory.getServices().searchService).toBeInstanceOf(
-        CtSearchProvider
-      )
-    })
-
-    it('uses the commercetools order service and mock page/layout fallback', () => {
-      const { factory, stubs } = createFactory('commercetools-set')
-      const services = factory.getServices()
-
-      expect(services.orderService).toBe(stubs.ctServices.orderService)
-      expect(services.pageService).toBe(stubs.mockServices.pageService)
-      expect(services.paymentService).toBe(stubs.mockServices.paymentService)
-    })
-  })
-
-  describe('commercetools-algolia-set', () => {
-    it('uses the Algolia search provider', () => {
-      const { factory, stubs } = createFactory('commercetools-algolia-set')
-
-      expect(factory.getServices().searchService).toBe(
-        stubs.algoliaSearchService
-      )
-    })
-
-    it('uses the commercetools order service', () => {
-      const { factory, stubs } = createFactory('commercetools-algolia-set')
-
-      expect(factory.getServices().orderService).toBe(
-        stubs.ctServices.orderService
-      )
-    })
-  })
-
-  describe('getCapabilities', () => {
-    it('reports every category from the mock on mock-set', () => {
-      const { factory } = createFactory('mock-set')
-
-      expect(factory.getCapabilities()).toEqual({
-        dataSource: 'mock-set',
-        integrations: {
-          commerce: 'mock',
-          search: 'mock',
-          cms: 'mock',
-          customer: 'mock',
-          auth: 'mock',
-          payment: 'mock',
-        },
+  it("takes only its category's services from each port: a cms port cannot replace commerce's", () => {
+    const cms = ports['mock-cms'] as { getServices: () => object }
+    const own = cms.getServices
+    cms.getServices = () => ({ ...own(), cartService: { name: 'cms-cart' } })
+    try {
+      expect(createFactory(allMock).getServices().cartService).toEqual({
+        name: 'mock-cart',
       })
+    } finally {
+      cms.getServices = own
+    }
+  })
+
+  it('serves search from the search integration when one is configured', () => {
+    const factory = createFactory({ ...allMock, search: 'acme' })
+
+    expect(factory.getServices().searchService).toEqual({
+      name: 'acme-search',
     })
+  })
 
-    it('reports Algolia search and the mock CMS fallback on commercetools-algolia-set', () => {
-      const { factory } = createFactory('commercetools-algolia-set')
+  it("serves search from the commerce integration's own product search when none is configured", async () => {
+    const { searchService } = createFactory(allMock).getServices()
 
-      expect(factory.getCapabilities().integrations).toEqual({
-        commerce: 'commercetools',
-        search: 'algolia',
+    expect(searchService).toBeInstanceOf(CommerceSearchAdapter)
+    await expect(
+      searchService.searchProducts({ query: 'blue', language: 'en-US' })
+    ).resolves.toMatchObject({ products: [{ name: 'Blue shirt' }], total: 1 })
+    expect(productSearchService.searchProducts).toHaveBeenCalledWith(
+      expect.objectContaining({ query: 'blue' })
+    )
+  })
+
+  it('refuses to hand out the services of a category the shop leaves out', () => {
+    const factory = createFactory({ demo: false, commerce: 'mock' })
+
+    expect(() => factory.getServices().pageService.getPage).toThrow(
+      'No cms integration is configured'
+    )
+    expect(() => factory.getAuthServices().loginService).toThrow(
+      'No auth integration is configured'
+    )
+  })
+
+  it('reports the integration serving each category', () => {
+    expect(createFactory(allMock).getCapabilities()).toEqual({
+      demo: false,
+      selection: 'shop',
+      // no search integration: the commerce integration's own search
+      integrations: {
+        commerce: 'mock',
+        search: null,
         cms: 'mock',
-        customer: 'commercetools',
-        auth: 'commercetools',
-        payment: 'mock',
-      })
+        psp: 'mock',
+        auth: 'mock',
+      },
+    })
+    expect(
+      createFactory({ demo: false, commerce: 'mock' }).getCapabilities()
+        .integrations
+    ).toEqual({
+      commerce: 'mock',
+      search: null,
+      cms: null,
+      psp: null,
+      auth: null,
     })
   })
 
-  it('throws for an unknown data source', () => {
-    const { factory } = createFactory('unknown-set' as DataSource)
+  it('stops at start when the config names an integration setup did not install', () => {
+    expect(() =>
+      resolveIntegrations({ ...allMock, commerce: 'commercetools' }, installed)
+    ).toThrow(
+      /run npm run setup\.\n {2}- No commerce integration "commercetools"\. Available for commerce: mock\./
+    )
+  })
+})
 
-    expect(() => factory.getServices()).toThrow('Unknown data source')
+describe('whether the shop can sign in outside the commerce platform (fixed at start)', () => {
+  const platformAuth: InstalledIntegration = {
+    id: 'acme',
+    integration: {
+      ...stubPackage('acme', 'auth').integration,
+      descriptor: {
+        ...stubPackage('acme', 'auth').integration.descriptor,
+        requires: { commerce: 'acme' },
+      },
+    },
+  }
+  const shop = [stubPackage('acme', 'commerce'), platformAuth, ...installed]
+  const config = { demo: false, commerce: 'acme' }
+
+  it.each([
+    ["the platform's own sign-in only", { auth: 'acme' }, false],
+    ['a sign-in that is no platform’s own', { auth: 'mock' }, true],
+    ['no sign-in at all (guests only)', {}, true],
+  ])('%s', (_, auth, expected) => {
+    expect(
+      outsideSignIn(resolveIntegrations({ ...config, ...auth }, shop))
+    ).toBe(expected)
   })
 })

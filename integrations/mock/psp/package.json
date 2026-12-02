@@ -1,20 +1,31 @@
 {
   "name": "@integrations/mock-psp",
   "version": "1.0.0",
-  "description": "Demo package for mocked payment service provider UI components",
+  "description": "Mock payment: the payment port the BFF serves (the payment link) and the demo payment page it links to (./page)",
   "author": "creativestyle GmbH",
   "private": true,
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/cjs/port/index.d.ts",
+      "default": "./dist/cjs/port/index.js"
+    },
+    "./page": {
+      "types": "./dist/page.d.ts",
+      "default": "./dist/page.js"
+    }
+  },
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
+    "build": "tsc && tsc -p tsconfig.port.json",
+    "dev": "tsc --watch & tsc -p tsconfig.port.json --watch",
     "lint": "eslint --fix ./src --max-warnings=0",
     "format": "prettier --write ./src",
     "format:check": "prettier --check --ignore-unknown ./src",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit && tsc -p tsconfig.port.json --noEmit"
   },
   "dependencies": {
+    "@core/contracts": "*",
+    "@core/i18n": "*",
+    "@core/integration-kit": "*",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "next": "16.4.6",
@@ -28,5 +39,9 @@
     "@types/react-dom": "19.2.3",
     "eslint": "^9.20.1",
     "typescript": "^5.7.3"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.1.14",
+    "@nestjs/config": "^4.0.2"
   }
 }

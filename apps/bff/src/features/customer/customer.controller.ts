@@ -143,7 +143,7 @@ export class CustomerController {
       await this.customerService.changeCustomerPassword(
         changeCustomerPasswordRequest
       )
-      this.tokenStorageService.clearTokens()
+      await this.tokenStorageService.clearTokens()
       this.cartIdService.deleteAllCartIds()
       this.authLogger.log({
         action: 'password_change',

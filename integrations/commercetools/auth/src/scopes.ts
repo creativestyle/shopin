@@ -1,13 +1,9 @@
-const ALL_SCOPES = [
-  'view_published_products',
-  'manage_my_payments',
-  'manage_my_orders',
-  'manage_my_profile',
-  'manage_my_shopping_lists',
-] as const
+import { CUSTOMER_TOKEN_SCOPES } from '@integrations/commercetools-core'
 
 function buildScopes(projectKey: string): string {
-  return ALL_SCOPES.map((scope) => `${scope}:${projectKey}`).join(' ')
+  return CUSTOMER_TOKEN_SCOPES.map((scope) => `${scope}:${projectKey}`).join(
+    ' '
+  )
 }
 
 /**

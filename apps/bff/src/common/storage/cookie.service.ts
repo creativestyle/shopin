@@ -75,6 +75,7 @@ export class CookieService {
     }
 
     const finalValue = encodeValue ? encodeURIComponent(value) : value
+    this.dropEarlierSetCookie(name)
     this.request.res!.cookie(name, finalValue, options)
     this.ensureCookiesObject()
     // Override request cookie to ensure immediate access within the same request cycle.
@@ -97,10 +98,26 @@ export class CookieService {
     }
 
     const clearOptions = options || this.createClearCookieOptions()
+    this.dropEarlierSetCookie(name)
     this.request.res!.clearCookie(name, clearOptions)
     if (this.request.cookies) {
       delete this.request.cookies[name]
     }
+  }
+
+  /** One Set-Cookie per cookie and response: the last write wins, as it does in the browser anyway. */
+  private dropEarlierSetCookie(name: string): void {
+    const res = this.request.res!
+    const header = res.getHeader('Set-Cookie')
+    if (header === undefined) {
+      return
+    }
+    // Express keeps a single Set-Cookie as a string, several as an array
+    const kept = [header]
+      .flat()
+      .map(String)
+      .filter((cookie) => !cookie.startsWith(`${name}=`))
+    res.setHeader('Set-Cookie', kept)
   }
 
   /**

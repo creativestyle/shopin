@@ -27,7 +27,14 @@ export abstract class BaseAuthenticatedService {
    * Used by cart and wishlist services when creating resources for guests.
    */
   protected async ensureSession(): Promise<void> {
-    if (!this.tokenStorageService.hasAccessToken()) {
+    if (!this.dataSourceFactory.isPlatformSignIn()) {
+      // An outside identity provider has no guest sessions: the guest is an anonymous id in the session cookie
+      if (!(await this.tokenStorageService.getLinkedCustomerId())) {
+        await this.tokenStorageService.ensureAnonymousId()
+      }
+      return
+    }
+    if (!(await this.tokenStorageService.hasAccessToken())) {
       const { anonymousSessionService } =
         this.dataSourceFactory.getAuthServices()
       const sessionResult =

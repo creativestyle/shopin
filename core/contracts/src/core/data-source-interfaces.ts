@@ -2,11 +2,8 @@ import type { ProductResponse } from '@core/contracts/product/product'
 import type { ProductCollectionResponse } from '@core/contracts/product-collection/product-collection'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { MainNavigationResponse } from '@core/contracts/navigation/main-navigation'
-import type {
-  LoginRequest,
-  LoginResponse,
-  TokenFields,
-} from '@core/contracts/auth/login'
+import type { LoginRequest } from '@core/contracts/auth/login'
+import type { Identity, SignInResult } from '@core/contracts/auth/identity'
 import type {
   RegisterRequest,
   RegisterResponse,
@@ -220,8 +217,24 @@ export interface CustomerAddressService {
   setDefaultBillingAddress(addressId: string): Promise<void>
 }
 
+/**
+ * Finds or creates the commerce customer for a signed-in identity from an outside identity provider (a platform's
+ * own sign-in hands its customer over instead). The external id is `<provider>|<subject>`.
+ */
+export interface CustomerLinkService {
+  findByExternalId(externalId: string): Promise<{ id: string } | null>
+  /** With whether that customer verified the e-mail: linking an unverified account is refused */
+  findByEmail(
+    email: string
+  ): Promise<{ id: string; emailVerified: boolean } | null>
+  create(identity: Identity, externalId: string): Promise<{ id: string }>
+  attachExternalId(customerId: string, externalId: string): Promise<void>
+  /** At sign-in: what the guest (by its anonymous id) owns becomes the customer's, the guest cart included. */
+  adoptGuest(anonymousId: string, customerId: string): Promise<void>
+}
+
 export interface LoginService {
-  login(loginRequest: LoginRequest): Promise<LoginResponse & TokenFields>
+  login(loginRequest: LoginRequest): Promise<SignInResult>
 }
 
 export interface RegisterService {
@@ -325,6 +338,7 @@ export interface AllServices {
   paymentService: PaymentService
   customerService: CustomerService
   customerAddressService: CustomerAddressService
+  customerLinkService: CustomerLinkService
   orderService: OrderService
   wishlistService: WishlistService
   pageService: PageService

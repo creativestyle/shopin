@@ -4,7 +4,7 @@
   "tasks": {
     "setup": {
       "dependsOn": ["^setup"],
-      "outputs": ["$TURBO_ROOT$/generated/**"],
+      "outputs": ["$TURBO_ROOT$/generated/**", "dist/**"],
       "env": ["COMMERCETOOLS_*", "CONTENTFUL_*", "NEXT_*"]
     },
     "build": {

@@ -18,11 +18,11 @@
  *   /store-config                         StoreConfigService.getStoreConfig
  *   /i18n/translations/:rfcLocale         I18nService.getTranslations
  *
- * Named slugs return data-source-divergent fixtures (different names/slugs per variant)
+ * Named slugs return selection-divergent fixtures (different names/slugs per variant)
  * so tests can assert both header-level and content-level correctness.
  *
- * Probe catalog: any slug starting with "probe-" is served for ALL data sources and
- * draft states.  The fixture name echoes the data source + draft flag so specs can
+ * Probe catalog: any slug starting with "probe-" is served for ALL selections and
+ * draft states.  The fixture name echoes the selection + draft flag so specs can
  * still assert content-level variant divergence.  Use probe slugs for ISR cold-URL
  * tests so named slugs' divergence behavior is not disturbed.
  */
@@ -103,7 +103,7 @@ export function createHandler(): http.RequestListener {
     requests.push({ method, path: pathname, headers, ts: Date.now() })
 
     // ─── Determine variant and draft mode ─────────────────────────────────────
-    const dataSource = (req.headers['x-data-source'] as string) ?? DEFAULT_SOURCE
+    const dataSource = (req.headers['x-integrations'] as string) ?? DEFAULT_SOURCE
     const isDraft = !!req.headers['x-next-draft-mode']
     const isAlt = dataSource === ALT_SOURCE
 
