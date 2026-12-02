@@ -155,6 +155,31 @@ export abstract class BaseTokenEncryptionService {
     }
   }
 
+  /**
+   * Encrypts claims as a JWT inside a JWE (dir + A256GCM), with no inner signature: A256GCM already authenticates
+   * the ciphertext, so tampering fails decryption. About a third smaller than encryptAndSign.
+   */
+  async encrypt(
+    claims: Record<string, unknown>,
+    expirationTimeMs: number
+  ): Promise<string> {
+    const { EncryptJWT } = await this.joseModule
+    return new EncryptJWT(claims)
+      .setProtectedHeader({
+        alg: this.config.ENCRYPTION_ALGORITHM,
+        enc: this.config.ENCRYPTION_METHOD,
+      })
+      .setExpirationTime(new Date(Date.now() + expirationTimeMs))
+      .encrypt(this.encryptionKey)
+  }
+
+  /** The claims of an encrypt() token; throws when it was tampered with or has expired. */
+  async decrypt(token: string): Promise<Record<string, unknown>> {
+    const { jwtDecrypt } = await this.joseModule
+    const { payload } = await jwtDecrypt(token, this.encryptionKey)
+    return payload
+  }
+
   protected extractString(
     payload: unknown,
     key: string,

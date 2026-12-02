@@ -1,0 +1,32 @@
+{
+  "name": "@integrations/mock-cms",
+  "description": "Mock CMS pages, header and footer.",
+  "author": "creativestyle GmbH",
+  "private": true,
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc --build tsconfig.build.json",
+    "dev": "tsc --build tsconfig.build.json --watch",
+    "lint": "eslint --fix ./src --max-warnings=0",
+    "format": "prettier --write ./src",
+    "format:check": "prettier --check --ignore-unknown ./src",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@core/contracts": "*",
+    "@core/integration-kit": "*"
+  },
+  "devDependencies": {
+    "@core/eslint-config": "*",
+    "@core/prettier-config": "*",
+    "@core/typescript-config": "*"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.1.14",
+    "@nestjs/config": "^4.0.2",
+    "@nestjs/core": "^11.1.14",
+    "nestjs-pino": "^4.5.0"
+  }
+}

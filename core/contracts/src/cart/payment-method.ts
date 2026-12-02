@@ -64,3 +64,9 @@ export const AuthorizeDemoPaymentRequestSchema = z.object({
 export type AuthorizeDemoPaymentRequest = z.infer<
   typeof AuthorizeDemoPaymentRequestSchema
 >
+
+/** What the storefront hands the configured psp's payment page. */
+export interface PaymentPageProps {
+  /** Authorizes the payment; resolves false when it was not authorized. */
+  onPayNow: (paymentId: string) => Promise<boolean>
+}

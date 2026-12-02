@@ -1,0 +1,316 @@
+import type {
+  AllAuthServices,
+  AllServices,
+} from '@core/contracts/core/data-source-interfaces'
+
+/** SHOPin's integration categories. `commerce` is required, every other one is optional. */
+export const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth'] as const
+
+export type Category = (typeof CATEGORIES)[number]
+
+export const REQUIRED_CATEGORIES: readonly Category[] = ['commerce']
+
+/** An option an integration accepts, with its default. */
+export interface IntegrationOption {
+  description: string
+  default?: string | number | boolean
+}
+
+/** What an integration package declares about itself: one per package, in `src/descriptor.ts`. */
+export interface IntegrationDescriptor<C extends Category = Category> {
+  category: C
+  /** Shown to people, e.g. in the demo's provider switcher. */
+  name: string
+  description: string
+  /** Environment variables the integration reads. */
+  env: readonly string[]
+  options: Readonly<Record<string, IntegrationOption>>
+  /** Integrations it only works with, per category (e.g. a platform's own sign-in needs that platform's commerce). */
+  requires?: Readonly<Partial<Record<Category, string>>>
+}
+
+export function defineIntegration<C extends Category>(
+  descriptor: IntegrationDescriptor<C>
+): IntegrationDescriptor<C> {
+  return descriptor
+}
+
+/** What each category's port serves: the services the BFF calls for that category. */
+export interface PortServices {
+  commerce: Pick<
+    AllServices,
+    | 'productService'
+    | 'productCollectionService'
+    | 'productSearchService'
+    | 'navigationService'
+    | 'cartService'
+    | 'cartPaymentService'
+    | 'storeConfigService'
+    | 'customerService'
+    | 'customerAddressService'
+    | 'customerLinkService'
+    | 'orderService'
+    | 'wishlistService'
+  >
+  search: Pick<AllServices, 'searchService'>
+  cms: Pick<AllServices, 'pageService' | 'layoutService'>
+  psp: Pick<AllServices, 'paymentService'>
+  auth: AllAuthServices
+}
+
+/** A category's port: the provider an integration's module exports under its port token. */
+export type Port<C extends Category> = C extends 'auth'
+  ? { getAuthServices(): PortServices['auth'] }
+  : { getServices(): PortServices[C] }
+
+/**
+ * What an integration package exports as `integration`: its descriptor, the Nest module to import, and the token
+ * under which that module provides the category's port (a provider implementing `Port<category>`).
+ */
+export interface IntegrationPackage<C extends Category = Category> {
+  descriptor: IntegrationDescriptor<C>
+  module: abstract new (...args: never[]) => unknown
+  port: string
+}
+
+/**
+ * The shop config (`config/shop/shopin.config.ts`): one integration per category, by its folder name
+ * (`integrations/<integration>/<category>`). With `demo` on, a category may list several; the first is the default.
+ */
+export type ShopConfig = {
+  demo: boolean
+  commerce: string | string[]
+} & Partial<Record<Exclude<Category, 'commerce'>, string | string[]>>
+
+/** An integration package found in the repository. */
+export interface AvailableIntegration {
+  /** Its folder name under `integrations/`, the name the shop config uses. */
+  id: string
+  descriptor: IntegrationDescriptor
+}
+
+/** The config checked against the available integrations: per category, the ids in use (first = default). */
+export interface ResolvedShop {
+  demo: boolean
+  categories: Record<Category, string[]>
+}
+
+export type ResolveResult =
+  | { ok: true; shop: ResolvedShop }
+  | { ok: false; errors: string[] }
+
+const isCategory = (key: string): key is Category =>
+  (CATEGORIES as readonly string[]).includes(key)
+
+const list = (items: readonly string[]) =>
+  items.length ? items.join(', ') : '(none)'
+
+/** What a pairing check needs to know of an integration. */
+export type PairingInfo = {
+  id: string
+  descriptor: Pick<IntegrationDescriptor, 'category' | 'requires'>
+}
+
+/** The first integration whose `requires` the given choice breaks: which one, and what it needs instead. */
+export function unmetRequirement(
+  choice: Partial<Record<Category, string>>,
+  available: readonly PairingInfo[]
+):
+  | { category: Category; id: string; needed: Category; neededId: string }
+  | undefined {
+  for (const category of CATEGORIES) {
+    const id = choice[category]
+    const descriptor = available.find(
+      (a) => a.id === id && a.descriptor.category === category
+    )?.descriptor
+    for (const [needed, neededId] of Object.entries(
+      descriptor?.requires ?? {}
+    )) {
+      if (choice[needed as Category] !== neededId) {
+        return { category, id: id!, needed: needed as Category, neededId }
+      }
+    }
+  }
+  return undefined
+}
+
+/** The first integration whose `requires` the given choice breaks, as an error that names the fix. */
+export function pairingError(
+  choice: Partial<Record<Category, string>>,
+  available: readonly PairingInfo[]
+): string | undefined {
+  const unmet = unmetRequirement(choice, available)
+  if (!unmet) {
+    return undefined
+  }
+  const { category, id, needed, neededId } = unmet
+  const actual = choice[needed]
+  // Both ways out, each one command: keep the partner and switch this category to one that works with it,
+  // or switch the partner too
+  const keep = available
+    .filter(
+      (a) =>
+        a.descriptor.category === category &&
+        [undefined, actual].includes(a.descriptor.requires?.[needed])
+    )
+    .map(
+      (a) =>
+        `npm run use ${actual ? `${needed} ${actual} ` : ''}${category} ${a.id}`
+    )
+  const fixes = [...keep, `npm run use ${category} ${id} ${needed} ${neededId}`]
+  return (
+    `${category} "${id}" requires ${needed} "${neededId}" (configured: ${actual ? `"${actual}"` : 'none'}). ` +
+    `Fix: ${fixes.join(', or ')}.`
+  )
+}
+
+/**
+ * Checks a shop config against the available integrations. Every problem comes back with its fix, so setup can
+ * refuse before it writes or installs anything.
+ */
+/** An integration id (its folder): a part of an encoded selection, so lowercase letters, digits and dashes only. */
+const isIntegrationId = (id: string) => /^[a-z0-9-]+$/.test(id) && id !== NONE
+
+export function resolveShop(
+  config: unknown,
+  available: readonly AvailableIntegration[]
+): ResolveResult {
+  const errors: string[] = []
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    return { ok: false, errors: ['The shop config must export an object.'] }
+  }
+  for (const id of new Set(available.map((a) => a.id))) {
+    if (!isIntegrationId(id)) {
+      errors.push(
+        `integrations/${id}: an integration folder is named in lowercase letters, digits and dashes, and not "${NONE}" (the name is part of a selection, e.g. in URLs).`
+      )
+    }
+  }
+  const entries = Object.entries(config)
+  const demoValue = (config as { demo?: unknown }).demo
+  if (typeof demoValue !== 'boolean') {
+    errors.push('demo must be true or false.')
+  }
+  const demo = demoValue === true
+
+  const categories = Object.fromEntries(
+    CATEGORIES.map((c) => [c, [] as string[]])
+  ) as Record<Category, string[]>
+
+  for (const [key, value] of entries) {
+    if (key === 'demo') {
+      continue
+    }
+    if (!isCategory(key)) {
+      errors.push(
+        `Unknown category "${key}". Known categories: ${CATEGORIES.join(', ')}.`
+      )
+      continue
+    }
+    const ids = typeof value === 'string' ? [value] : value
+    if (
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.some((id) => typeof id !== 'string')
+    ) {
+      errors.push(
+        `${key} must name an integration, e.g. ${key}: '${available.find((a) => a.descriptor.category === key)?.id ?? 'mock'}'.`
+      )
+      continue
+    }
+    if (ids.length > 1 && !demo) {
+      errors.push(
+        `${key} lists ${ids.length} integrations; a shop uses one per category. Fix: keep one, or npm run use demo.`
+      )
+    }
+    const known = available
+      .filter((a) => a.descriptor.category === key)
+      .map((a) => a.id)
+    for (const id of ids) {
+      if (!known.includes(id)) {
+        errors.push(
+          `No ${key} integration "${id}". Available for ${key}: ${list(known)}.`
+        )
+      }
+    }
+    categories[key] = [...new Set(ids as string[])]
+  }
+
+  for (const category of REQUIRED_CATEGORIES) {
+    if (!categories[category].length) {
+      const known = available
+        .filter((a) => a.descriptor.category === category)
+        .map((a) => a.id)
+      errors.push(
+        `${category} is required. Fix: npm run use ${category} <integration> (available: ${list(known)}).`
+      )
+    }
+  }
+
+  if (!errors.length) {
+    const defaults = Object.fromEntries(
+      CATEGORIES.map((c) => [c, categories[c][0]])
+    ) as Partial<Record<Category, string>>
+    const pairing = pairingError(defaults, available)
+    if (pairing) {
+      errors.push(pairing)
+    }
+  }
+
+  return errors.length
+    ? { ok: false, errors }
+    : { ok: true, shop: { demo, categories } }
+}
+
+/** One integration per category (`undefined`: the category is left out), as a demo visitor picks them. */
+export type Selection = Partial<Record<Category, string>>
+
+const NONE = 'none'
+
+/** A selection as one URL-safe value (`commerce_search_cms_psp_auth`; no dots: the storefront's proxy skips paths with a dot), for the demo cookie, header and variant. */
+export function encodeSelection(selection: Selection): string {
+  return CATEGORIES.map((category) => selection[category] ?? NONE).join('_')
+}
+
+export function decodeSelection(value: string): Selection | undefined {
+  const ids = value.split('_')
+  if (
+    ids.length !== CATEGORIES.length ||
+    ids.some((id) => id !== NONE && !isIntegrationId(id))
+  ) {
+    return undefined
+  }
+  return Object.fromEntries(
+    CATEGORIES.flatMap((category, i) =>
+      ids[i] === NONE ? [] : [[category, ids[i]]]
+    )
+  ) as Selection
+}
+
+/** The config's defaults: the first integration of each category. */
+export function defaultSelection(shop: ResolvedShop): Selection {
+  return Object.fromEntries(
+    CATEGORIES.flatMap((category) => {
+      const [first] = shop.categories[category]
+      return first ? [[category, first]] : []
+    })
+  ) as Selection
+}
+
+/**
+ * Whether a visitor may use a selection: each category picks one of the shop's integrations for it (or none where
+ * the shop leaves the category out), and every pairing holds.
+ */
+export function isValidSelection(
+  selection: Selection,
+  shop: ResolvedShop,
+  available: readonly PairingInfo[]
+): boolean {
+  return (
+    CATEGORIES.every((category) => {
+      const ids = shop.categories[category]
+      const id = selection[category]
+      return ids.length ? !!id && ids.includes(id) : id === undefined
+    }) && !pairingError(selection, available)
+  )
+}

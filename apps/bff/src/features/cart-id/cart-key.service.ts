@@ -1,13 +1,12 @@
 import { Injectable, Inject, Scope } from '@nestjs/common'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
-import type { DataSource } from '@config/constants'
 import type { LanguageProvider } from '../../common/language/language.provider'
-import { DATA_SOURCE } from '../../data-source/tokens'
-import { getCartKey, isCartKeyOfDataSource } from './cart.utils'
+import { SELECTION, type RequestSelection } from '../../shop/shop'
+import { getCartKey, isCartKeyOfCommerce } from './cart.utils'
 
 /**
- * Service for generating cart keys based on currency, user type and data source.
+ * Service for generating cart keys based on currency, user type and the request's commerce.
  * Carts are scoped per currency; stores sharing a currency share a guest cart.
  */
 @Injectable({
@@ -16,7 +15,7 @@ import { getCartKey, isCartKeyOfDataSource } from './cart.utils'
 export class CartKeyService {
   constructor(
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
-    @Inject(DATA_SOURCE) private readonly dataSource: DataSource
+    @Inject(SELECTION) private readonly request: RequestSelection
   ) {}
 
   getCurrentCurrency(): string {
@@ -28,25 +27,41 @@ export class CartKeyService {
   getCartKeys(): { loggedInCartKey: string; guestCartKey: string } {
     const currency = this.getCurrentCurrency()
     return {
-      loggedInCartKey: getCartKey(currency, false, this.dataSource),
-      guestCartKey: getCartKey(currency, true, this.dataSource),
+      loggedInCartKey: getCartKey(currency, false, this.request.cookieSuffix),
+      guestCartKey: getCartKey(currency, true, this.request.cookieSuffix),
     }
   }
 
   getLoggedInCartKey(): string {
-    return getCartKey(this.getCurrentCurrency(), false, this.dataSource)
+    return getCartKey(
+      this.getCurrentCurrency(),
+      false,
+      this.request.cookieSuffix
+    )
   }
 
   getGuestCartKey(): string {
-    return getCartKey(this.getCurrentCurrency(), true, this.dataSource)
+    return getCartKey(
+      this.getCurrentCurrency(),
+      true,
+      this.request.cookieSuffix
+    )
   }
 
   getCartKey(isGuest: boolean): string {
-    return getCartKey(this.getCurrentCurrency(), isGuest, this.dataSource)
+    return getCartKey(
+      this.getCurrentCurrency(),
+      isGuest,
+      this.request.cookieSuffix
+    )
   }
 
-  /** Whether a cart cookie belongs to this request's data source. */
+  /** Whether a cart cookie belongs to this request's commerce. */
   isOwnCartKey(key: string): boolean {
-    return isCartKeyOfDataSource(key, this.dataSource)
+    return isCartKeyOfCommerce(
+      key,
+      this.request.cookieSuffix,
+      this.request.otherCookieSuffixes
+    )
   }
 }

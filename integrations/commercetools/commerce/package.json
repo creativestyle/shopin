@@ -20,6 +20,7 @@
     "@config/constants": "*",
     "@core/contracts": "*",
     "@core/i18n": "*",
+    "@core/integration-kit": "*",
     "@integrations/commercetools-core": "*",
     "zod": "^4.6.7"
   },

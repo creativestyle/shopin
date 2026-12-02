@@ -15,32 +15,22 @@
 import typescriptEslint from "typescript-eslint";
 import { shopinPlugin } from "@core/eslint-config/boundaries";
 
-/** The integration packages the BFF's data-source wiring picks from per request. */
-const BFF_WIRING = [
-  "@integrations/commercetools-commerce",
-  "@integrations/commercetools-auth",
-  "@integrations/mock-commerce",
-  "@integrations/contentful-cms",
-  "@integrations/algolia-search",
-];
+/**
+ * The composition root: the one file `npm run setup` writes from the shop config, which imports the configured
+ * integration packages (their `integration` export, by package name only) for the BFF.
+ */
+const WIRING = {
+  "@config/shop": "src/integrations.generated.ts",
+};
 
 /**
  * Every place outside integrations/ that may import an integration package: per package, per file, which ones.
- * - The BFF entries go when the BFF reaches integrations through ports.
- * - The storefront entry (the demo payment page) goes when checkout hands the shopper to the payment integration's
+ * - The storefront entry (the psp's payment page, wired by setup) goes when checkout hands the shopper to the payment integration's
  *   own page and the shop hosts no payment page.
  */
 const ALLOW = {
-  "@apps/bff": {
-    "src/data-source/data-source.module.ts": BFF_WIRING,
-    "src/data-source/data-source.factory.ts": BFF_WIRING,
-    "src/data-source/data-source.factory.spec.ts": [
-      "@integrations/commercetools-commerce",
-    ],
-  },
   "@apps/presentation": {
-    "app/[variant]/[locale]/demo/mocked-payment-step/[paymentId]/mocked-payment-step.tsx":
-      ["@integrations/mock-psp"],
+    "lib/integrations.generated.ts": ["@integrations/mock-psp"],
   },
 };
 
@@ -48,7 +38,7 @@ const ALLOW = {
  * How many entries (package, file, integration) ALLOW holds today. Loading this config fails when the count
  * differs: lower it in the same change that removes an entry; never raise it to make room for a new one.
  */
-const ALLOW_ENTRIES = 12;
+const ALLOW_ENTRIES = 1;
 const allowEntries = Object.values(ALLOW)
   .flatMap((files) => Object.values(files))
   .reduce((count, integrations) => count + integrations.length, 0);
@@ -89,7 +79,7 @@ export default [
     plugins: { shopin: shopinPlugin },
     rules: {
       "shopin/integration-boundaries": "error",
-      "shopin/no-integration-imports": ["error", { allow: ALLOW }],
+      "shopin/no-integration-imports": ["error", { allow: ALLOW, wiring: WIRING }],
       // lists every allowed import on each run; ALLOW_ENTRIES above keeps the list from growing
       "shopin/integration-import-exception": ["warn", { allow: ALLOW }],
       "shopin/no-relative-integration-path": "error",

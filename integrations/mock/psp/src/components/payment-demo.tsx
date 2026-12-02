@@ -3,13 +3,9 @@
 import { useState } from 'react'
 import { useParams } from 'next/navigation'
 import { useLocale } from 'next-intl'
+import type { PaymentPageProps } from '@core/contracts/cart/payment-method'
 
-interface PaymentDemoProps {
-  /** Authorizes the payment; resolves false when it was not authorized. */
-  onPayNow: (paymentId: string) => Promise<boolean>
-}
-
-export function PaymentDemo({ onPayNow }: PaymentDemoProps) {
+export function PaymentDemo({ onPayNow }: PaymentPageProps) {
   const params = useParams()
   const locale = useLocale()
   const paymentId = params?.paymentId as string

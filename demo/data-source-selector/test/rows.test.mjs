@@ -1,0 +1,112 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { buildRows } from '../src/rows.ts'
+
+// What setup writes for a demo with mock and commercetools (commerce, auth) and Algolia (search); the requires are
+// the real descriptors'
+const build = {
+  integrations: {
+    commerce: [
+      { id: 'mock', name: 'Mock', description: 'Sample catalog' },
+      {
+        id: 'commercetools',
+        name: 'commercetools',
+        description: 'A commercetools project',
+      },
+    ],
+    search: [
+      {
+        id: 'algolia',
+        name: 'Algolia',
+        description: 'An Algolia index',
+        requires: { commerce: 'commercetools' },
+      },
+    ],
+    cms: [],
+    psp: [],
+    auth: [
+      {
+        id: 'mock',
+        name: 'Mock sign-in',
+        description: 'Accounts in memory',
+        requires: { commerce: 'mock' },
+      },
+      {
+        id: 'commercetools',
+        name: 'commercetools',
+        description: 'Own accounts',
+        requires: { commerce: 'commercetools' },
+      },
+    ],
+  },
+  selections: ['commercetools_algolia_none_none_commercetools'],
+}
+
+test('lists each category with integrations by declared name and description, the current one selected', () => {
+  const rows = buildRows(build, 'commercetools_algolia_none_none_commercetools')
+
+  assert.deepEqual(
+    rows.map(({ category, options }) => [
+      category,
+      options.map((o) => [o.name, o.description, o.selected]),
+    ]),
+    [
+      [
+        'commerce',
+        [
+          ['Mock', 'Sample catalog', false],
+          ['commercetools', 'A commercetools project', true],
+        ],
+      ],
+      ['search', [['Algolia', 'An Algolia index', true]]],
+      [
+        'auth',
+        [
+          ['Mock sign-in', 'Accounts in memory', false],
+          ['commercetools', 'Own accounts', true],
+        ],
+      ],
+    ]
+  )
+})
+
+test('a choice no installed combination supports is disabled, with the facts of why (the page words them)', () => {
+  const [commerce] = buildRows(
+    build,
+    'commercetools_algolia_none_none_commercetools'
+  )
+  const mock = commerce.options.find((o) => o.id === 'mock')
+
+  // Algolia (the only search) requires commercetools: mock commerce can never work here
+  assert.equal(mock.selection, undefined)
+  assert.deepEqual(mock.unavailable, {
+    category: 'search',
+    name: 'Algolia',
+    requires: { category: 'commerce', name: 'commercetools' },
+  })
+  // no developer text (setup commands, English) for a visitor
+  assert.equal('reason' in mock, false)
+})
+
+test('a choice that works only with another category switched says so before it is chosen', () => {
+  // mock and commercetools, no search: each sign-in requires its own commerce, so both switch together; the
+  // visitor's other choices (Contentful) stay
+  const cms = [
+    { id: 'mock', name: 'Mock content', description: 'Sample pages' },
+    { id: 'contentful', name: 'Contentful', description: 'A Contentful space' },
+  ]
+  const coupled = {
+    integrations: { ...build.integrations, search: [], cms },
+    selections: ['mock', 'commercetools'].flatMap((platform) =>
+      cms.map(({ id }) => `${platform}_none_${id}_none_${platform}`)
+    ),
+  }
+  const [commerce] = buildRows(coupled, 'mock_none_contentful_none_mock')
+  const commercetools = commerce.options.find((o) => o.id === 'commercetools')
+
+  assert.equal(
+    commercetools.selection,
+    'commercetools_none_contentful_none_commercetools'
+  )
+  assert.deepEqual(commercetools.alsoSwitches, ['auth'])
+})

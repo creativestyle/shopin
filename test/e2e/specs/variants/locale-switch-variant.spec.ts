@@ -1,15 +1,15 @@
 /**
- * Locale switch on alt-data-source pages resolves slugs against the correct catalog.
+ * Locale switch on alternative-selection pages resolves slugs against the correct catalog.
  *
  * The resolveLocalizedPath server action runs with variant context so slug resolution
- * uses the right X-Data-Source header — the variant selected by the user's data-source
+ * uses the right X-Integrations header — the variant selected by the user's integrations
  * cookie, not the default catalog.
  *
  * Intended-correct:
  *   - Start on /en/p/red-shoes (alt catalog product, en slug)
  *   - Switch to German locale
  *   - resolveLocalizedPath server action runs with alt variant context
- *   - BFF request to /product/slug/red-shoes/page carries X-Data-Source: commercetools-algolia-set
+ *   - BFF request to /product/slug/red-shoes/page carries X-Integrations: the alternative selection
  *   - Browser lands on /de/p/rote-schuhe (the German slug from alt catalog)
  *
  * Locale-switcher DOM (verified against real component):
@@ -27,11 +27,12 @@
  */
 
 import { test, expect } from '../../fixtures'
-import { setDataSourceCookie, resetRequests } from '../../helpers'
+import { setIntegrationsCookie, resetRequests } from '../../helpers'
+import { DEMO_ALT } from '../../helpers/demo-selections'
 
-test.describe('Locale switch on alt-data-source page resolves correct catalog', () => {
+test.describe('Locale switch on alternative-selection page resolves correct catalog', () => {
     test.beforeEach(async ({ context }) => {
-      await setDataSourceCookie(context, 'commercetools-algolia-set')
+      await setIntegrationsCookie(context, DEMO_ALT)
     })
 
     test('locale switch on alt-catalog product page resolves to correct localized slug', async ({
@@ -90,8 +91,8 @@ test.describe('Locale switch on alt-data-source page resolves correct catalog', 
       ])
 
       // Probe slugByLocale maps 'de-DE' to 'de-<slug>' — arriving here proves the
-      // resolver used the BFF (and served the alt-data-source fixture, since that's
-      // what the data-source cookie selects).
+      // resolver used the BFF (and served the alternative-selection fixture, since that's
+      // what the integrations cookie selects).
       expect(page.url()).toMatch(/\/de\/p\/de-probe-locale-switch/)
       await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
       await expect(page.getByRole('main').getByText(/de-probe-locale-switch/)).toBeVisible()

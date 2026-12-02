@@ -1,3 +1,4 @@
+import type { Port } from '@core/integration-kit'
 import { Injectable, Inject } from '@nestjs/common'
 import type { AlgoliaServiceProvider } from './interfaces'
 import type { AlgoliaClient } from './create-algolia-client'
@@ -8,7 +9,9 @@ import {
 } from './client/algolia-client.module'
 
 @Injectable()
-export class AlgoliaServiceProviderImpl implements AlgoliaServiceProvider {
+export class AlgoliaServiceProviderImpl
+  implements AlgoliaServiceProvider, Port<'search'>
+{
   private readonly searchService: AlgoliaSearchService | null
 
   constructor(

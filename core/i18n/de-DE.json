@@ -51,7 +51,7 @@
     "products": "Produkte",
     "showAllResults": "Alle Ergebnisse anzeigen",
     "noSuggestions": "<bold>0</bold> Ergebnisse",
-    "noSearchProducts": "Entschuldigung - wir konnten keine Ergebnisse f\u00fcr <bold>\"{query}\"</bold> finden.",
+    "noSearchProducts": "Entschuldigung - wir konnten keine Ergebnisse für <bold>\"{query}\"</bold> finden.",
     "scrollableDialogContent": "Scrollbarer Dialoginhalt",
     "quantitySwitcher": {
       "label": "Menge",
@@ -813,25 +813,21 @@
     "linkAriaLabel": "{name} ansehen",
     "omnibusPrice": "30-Tage Bestpreis:"
   },
-  "dataSourceSelector": {
-    "title": "Datenquelle konfigurieren",
-    "intro": "Wählen Sie aus, welche Datenquelle die Anwendung für Produkte, Kategorien und Inhalte verwenden soll.",
+  "integrationSelector": {
+    "title": "Integrationen",
+    "intro": "Wählen Sie die Integration für jede Kategorie. Ihre Wahl gilt sofort für diesen Browser.",
     "select": "Auswählen",
     "selected": "Ausgewählt",
     "currentSelection": "Aktuelle Auswahl:",
-    "sources": {
-      "mock-set": {
-        "name": "Mock-API",
-        "description": "Mock-Daten für Entwicklung und Tests verwenden"
-      },
-      "commercetools-set": {
-        "name": "commercetools-API",
-        "description": "commercetools-API für Produktdaten verwenden"
-      },
-      "commercetools-algolia-set": {
-        "name": "commercetools-API + Algolia",
-        "description": "commercetools-API mit Algolia-Suche verwenden"
-      }
+    "alsoSwitches": "Wechselt auch:",
+    "notAvailable": "Nicht verfügbar",
+    "requires": "erfordert",
+    "categories": {
+      "commerce": "Commerce",
+      "search": "Suche",
+      "cms": "Inhalte",
+      "psp": "Zahlung",
+      "auth": "Anmeldung"
     }
   }
 }

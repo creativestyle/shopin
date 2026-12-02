@@ -20,8 +20,12 @@ import type {
 } from '@core/contracts/order/order'
 import { isCartPaymentAuthorized } from '@core/contracts/cart/payment-authorization'
 import { cartOwnerStore, cartStore } from './cart.service'
-import { MockSessionService } from '../session/mock-session.service'
-import { customerOwner, guestOwner } from '../session/mock-session-store'
+import {
+  MockSessionService,
+  customerOwner,
+  guestOwner,
+  onSignIn,
+} from '@integrations/mock-core'
 
 // Orders are looked up by their unguessable id
 export const orderStore = new Map<string, OrderResponse>()
@@ -41,6 +45,8 @@ export function moveGuestOrdersToCustomer(
     }
   }
 }
+
+onSignIn(moveGuestOrdersToCustomer)
 
 function toOrderSummary(order: OrderResponse): OrderSummaryResponse {
   return {

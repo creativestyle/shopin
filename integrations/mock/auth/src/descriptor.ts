@@ -1,0 +1,12 @@
+import { defineIntegration } from '@core/integration-kit'
+
+export const descriptor = defineIntegration({
+  category: 'auth',
+  name: 'Mock sign-in',
+  description:
+    'Sign-in, sign-up and password reset with accounts kept in BFF memory. No account needed.',
+  env: [],
+  options: {},
+  // the mock's own sign-in: its customers and guest sessions live in the mock commerce
+  requires: { commerce: 'mock' },
+})

@@ -1,0 +1,28 @@
+{
+  "name": "@core/integration-kit",
+  "version": "1.0.0",
+  "description": "SHOPin's integration categories, the integration descriptor (defineIntegration) and the shop config rules.",
+  "author": "creativestyle GmbH",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "setup": "tsc",
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint --fix ./src --max-warnings=0",
+    "format": "prettier --write ./src",
+    "format:check": "prettier --check --ignore-unknown ./src",
+    "check-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@core/typescript-config": "*",
+    "@core/eslint-config": "*",
+    "@core/prettier-config": "*",
+    "eslint": "^9.20.1",
+    "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "@core/contracts": "*"
+  }
+}

@@ -6,11 +6,11 @@
  * `npm run stack` runs it on its own (e.g. for UI mode). It stays in the
  * foreground and stops everything on Ctrl+C.
  *
- * Commerce, search and CMS integrations are picked per request through the
- * data-source cookie the specs set, so one BFF serves every choice. Credentials
- * missing from the root .env get dummy values: commercetools then points at a
- * dead local port and fails loudly, while Contentful's URL is fixed, so its calls
- * still leave the machine and fail with 401. The mock data source calls neither.
+ * The BFF serves the integrations the shop config installed (a demo visitor may
+ * choose others with the integrations cookie). Credentials missing from the root
+ * .env get dummy values: commercetools then points at a dead local port and fails
+ * loudly, while Contentful's URL is fixed, so its calls still leave the machine
+ * and fail with 401. The mock calls neither.
  */
 
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -23,7 +23,6 @@ import { createFaultProxy } from '../fault-proxy/server'
 import {
   fetchCapabilities,
   formatCapabilitiesReport,
-  resolveIntegrations,
 } from './integration-choice'
 
 const rootDir = path.resolve(__dirname, '../../..')
@@ -125,7 +124,6 @@ function stop(code = 0) {
 }
 
 async function main() {
-  const integrations = resolveIntegrations()
   for (const [file, hint] of [
     [bffEntry, 'build the BFF'],
     [appEntry, 'run build:e2e in apps/presentation'],
@@ -184,15 +182,9 @@ async function main() {
   )
 
   await waitFor('BFF', `http://127.0.0.1:${FAULT_PROXY_PORT}/bff/csrf/token`)
-  await waitFor('storefront', `http://127.0.0.1:${JOURNEY_APP_PORT}/`, {
-    headers: { cookie: `data-source=${integrations.dataSource}` },
-  })
+  await waitFor('storefront', `http://127.0.0.1:${JOURNEY_APP_PORT}/`)
 
-  console.log(
-    formatCapabilitiesReport(
-      await fetchCapabilities(PROXY_BFF_URL, integrations.dataSource)
-    )
-  )
+  console.log(formatCapabilitiesReport(await fetchCapabilities(PROXY_BFF_URL)))
   // Only now: once ready, global setup may restart the BFF for a mock reset
   ready = true
   console.log(

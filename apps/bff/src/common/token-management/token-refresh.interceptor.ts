@@ -108,7 +108,7 @@ export class TokenRefreshInterceptor implements NestInterceptor<
         const refreshToken = await this.tokenStorageService.getRefreshToken()
 
         if (request[this.REFRESH_ATTEMPTED_KEY] || !refreshToken) {
-          this.tokenStorageService.clearTokens()
+          await this.tokenStorageService.clearTokens()
           await this.cartIdService.deleteAllCartIds()
           throw new UnauthorizedException('Authentication failed')
         }
@@ -157,9 +157,12 @@ export class TokenRefreshInterceptor implements NestInterceptor<
             reason: 'invalid_token',
             ...authLogContextFromRequest(request),
           })
-          this.tokenStorageService.clearTokens()
-          return throwError(
-            () => new UnauthorizedException('Authentication failed')
+          return from(this.tokenStorageService.clearTokens()).pipe(
+            switchMap(() =>
+              throwError(
+                () => new UnauthorizedException('Authentication failed')
+              )
+            )
           )
         }
         return throwError(() => refreshError)

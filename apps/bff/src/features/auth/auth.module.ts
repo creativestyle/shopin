@@ -1,5 +1,6 @@
 import { Module, Global } from '@nestjs/common'
 import { AuthService } from './auth.service'
+import { CustomerLinkService } from './customer-link.service'
 import { AuthController } from './auth.controller'
 import { DataSourceModule } from '../../data-source/data-source.module'
 import { TokenManagementModule } from '../../common/token-management/token-management.module'
@@ -18,7 +19,7 @@ import { WishlistIdModule } from '../wishlist-id/wishlist-id.module'
     WishlistModule,
     WishlistIdModule,
   ],
-  providers: [AuthService],
+  providers: [AuthService, CustomerLinkService],
   controllers: [AuthController],
   exports: [AuthService],
 })

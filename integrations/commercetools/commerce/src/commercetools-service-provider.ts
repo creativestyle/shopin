@@ -1,3 +1,4 @@
+import type { Port } from '@core/integration-kit'
 import { Injectable } from '@nestjs/common'
 import { CommercetoolsServiceProvider } from './interfaces'
 import {
@@ -7,6 +8,7 @@ import {
   NavigationService,
   CommercetoolsCustomerService,
   CommercetoolsCustomerAddressService,
+  CommercetoolsCustomerLinkService,
   CartService,
   CartPaymentService,
   StoreConfigService,
@@ -15,7 +17,9 @@ import {
 } from './services'
 
 @Injectable()
-export class CommercetoolsServiceProviderImpl implements CommercetoolsServiceProvider {
+export class CommercetoolsServiceProviderImpl
+  implements CommercetoolsServiceProvider, Port<'commerce'>
+{
   constructor(
     private readonly productService: ProductService,
     private readonly productCollectionService: ProductCollectionService,
@@ -23,6 +27,7 @@ export class CommercetoolsServiceProviderImpl implements CommercetoolsServicePro
     private readonly navigationService: NavigationService,
     private readonly customerService: CommercetoolsCustomerService,
     private readonly customerAddressService: CommercetoolsCustomerAddressService,
+    private readonly customerLinkService: CommercetoolsCustomerLinkService,
     private readonly cartService: CartService,
     private readonly cartPaymentService: CartPaymentService,
     private readonly storeConfigService: StoreConfigService,
@@ -38,6 +43,7 @@ export class CommercetoolsServiceProviderImpl implements CommercetoolsServicePro
       navigationService: this.navigationService,
       customerService: this.customerService,
       customerAddressService: this.customerAddressService,
+      customerLinkService: this.customerLinkService,
       cartService: this.cartService,
       cartPaymentService: this.cartPaymentService,
       storeConfigService: this.storeConfigService,

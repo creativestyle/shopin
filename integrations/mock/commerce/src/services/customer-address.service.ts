@@ -6,12 +6,12 @@ import type {
   AddressResponse,
   UpdateAddressRequest,
 } from '@core/contracts/customer/address'
-import { MockSessionService } from '../session/mock-session.service'
+import { MockSessionService } from '@integrations/mock-core'
 import {
   saveCustomer,
   type MockAddress,
   type MockCustomer,
-} from '../session/mock-session-store'
+} from '@integrations/mock-core'
 
 function withDefaults(
   customer: MockCustomer,
