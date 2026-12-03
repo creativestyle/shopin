@@ -608,7 +608,6 @@
     "orderStatusAria": "Bestellstatus: {state}",
     "orderDate": "Bestelldatum",
     "paymentMethod": "Zahlungsart",
-    "notAvailable": "k. A.",
     "shipping": "Versand",
     "items": "Artikel",
     "artNrLabel": "Art.-Nr.: {sku}",

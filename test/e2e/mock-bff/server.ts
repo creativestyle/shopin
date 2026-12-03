@@ -97,13 +97,17 @@ export function createHandler(): http.RequestListener {
     // Record every non-control request
     const headers: Record<string, string> = {}
     for (const [k, v] of Object.entries(req.headers)) {
-      if (typeof v === 'string') headers[k] = v
-      else if (Array.isArray(v)) headers[k] = v.join(', ')
+      if (typeof v === 'string') {
+        headers[k] = v
+      } else if (Array.isArray(v)) {
+        headers[k] = v.join(', ')
+      }
     }
     requests.push({ method, path: pathname, headers, ts: Date.now() })
 
     // ─── Determine variant and draft mode ─────────────────────────────────────
-    const dataSource = (req.headers['x-integrations'] as string) ?? DEFAULT_SOURCE
+    const dataSource =
+      (req.headers['x-integrations'] as string) ?? DEFAULT_SOURCE
     const isDraft = !!req.headers['x-next-draft-mode']
     const isAlt = dataSource === ALT_SOURCE
 
@@ -148,7 +152,9 @@ export function createHandler(): http.RequestListener {
       }
       const pages = isDraft ? CONTENT_PAGES_DRAFT : CONTENT_PAGES
       const page = pages[slug] ?? CONTENT_PAGES[slug]
-      if (page) return json(res, 200, page)
+      if (page) {
+        return json(res, 200, page)
+      }
       return notFound(res)
     }
 
@@ -163,16 +169,25 @@ export function createHandler(): http.RequestListener {
         return json(res, 200, makeProbeProduct(slug, dataSource, isDraft))
       }
       let product: object | undefined
-      if (isDraft && isAlt)  product = ALT_PRODUCTS_DRAFT[slug]
-      else if (isDraft)      product = DEFAULT_PRODUCTS_DRAFT[slug]
-      else if (isAlt)        product = ALT_PRODUCTS[slug]
-      else                   product = DEFAULT_PRODUCTS[slug]
-      if (product) return json(res, 200, product)
+      if (isDraft && isAlt) {
+        product = ALT_PRODUCTS_DRAFT[slug]
+      } else if (isDraft) {
+        product = DEFAULT_PRODUCTS_DRAFT[slug]
+      } else if (isAlt) {
+        product = ALT_PRODUCTS[slug]
+      } else {
+        product = DEFAULT_PRODUCTS[slug]
+      }
+      if (product) {
+        return json(res, 200, product)
+      }
       return notFound(res)
     }
 
     // /productCollection/slug/:slug/page
-    const collectionMatch = pathname.match(/^\/productCollection\/slug\/(.+?)\/page$/)
+    const collectionMatch = pathname.match(
+      /^\/productCollection\/slug\/(.+?)\/page$/
+    )
     if (collectionMatch) {
       const slug = decodeURIComponent(collectionMatch[1])
       // Probe catalog: any probe-* slug for all sources + draft states, including
@@ -181,11 +196,18 @@ export function createHandler(): http.RequestListener {
         return json(res, 200, makeProbeCollection(slug, dataSource, isDraft))
       }
       let collection: object | undefined
-      if (isDraft && isAlt)  collection = ALT_COLLECTIONS_DRAFT[slug]
-      else if (isDraft)      collection = DEFAULT_COLLECTIONS_DRAFT[slug]
-      else if (isAlt)        collection = ALT_COLLECTIONS[slug]
-      else                   collection = DEFAULT_COLLECTIONS[slug]
-      if (collection) return json(res, 200, collection)
+      if (isDraft && isAlt) {
+        collection = ALT_COLLECTIONS_DRAFT[slug]
+      } else if (isDraft) {
+        collection = DEFAULT_COLLECTIONS_DRAFT[slug]
+      } else if (isAlt) {
+        collection = ALT_COLLECTIONS[slug]
+      } else {
+        collection = DEFAULT_COLLECTIONS[slug]
+      }
+      if (collection) {
+        return json(res, 200, collection)
+      }
       return notFound(res)
     }
 

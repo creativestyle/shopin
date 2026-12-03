@@ -59,7 +59,6 @@ export class WishlistService {
     const wishlistId = `mock-wishlist-${randomUUID()}`
     const wishlist: WishlistResponse = {
       id: wishlistId,
-      version: 1,
       items: [],
       itemCount: 0,
     }
@@ -101,7 +100,6 @@ export class WishlistService {
 
     const updatedWishlist: WishlistResponse = {
       ...wishlist,
-      version: wishlist.version + 1,
       items: [...wishlist.items, newItem],
       itemCount: wishlist.items.length + 1,
     }
@@ -131,7 +129,6 @@ export class WishlistService {
 
     const updatedWishlist: WishlistResponse = {
       ...wishlist,
-      version: wishlist.version + 1,
       items: updatedItems,
       itemCount: updatedItems.length,
     }

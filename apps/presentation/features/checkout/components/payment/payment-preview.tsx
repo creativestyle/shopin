@@ -3,10 +3,6 @@
 import { useCart } from '@/features/cart/cart-use-cart'
 import { useLocale, useTranslations } from 'next-intl'
 import { usePaymentMethods } from '../../hooks/use-payment-methods'
-import {
-  getPaymentMethodId,
-  getPaymentInterface,
-} from '../../lib/payment-utils'
 
 export function PaymentPreview() {
   const locale = useLocale()
@@ -15,12 +11,8 @@ export function PaymentPreview() {
   const hasCart = !!cart?.id
   const { data: paymentMethodsData } = usePaymentMethods(hasCart)
 
-  const paymentMethodId = cart?.paymentInfo
-    ? getPaymentMethodId(cart.paymentInfo)
-    : undefined
-  const paymentInterface = cart?.paymentInfo
-    ? getPaymentInterface(cart.paymentInfo)
-    : undefined
+  const paymentMethodId = cart?.paymentInfo?.method
+  const provider = cart?.paymentInfo?.provider
   const paymentMethods = paymentMethodsData?.paymentMethods || []
 
   let selectedMethod
@@ -39,9 +31,9 @@ export function PaymentPreview() {
       {paymentMethodId && selectedMethod && (
         <div className='space-y-1 text-sm text-gray-700'>
           <div>{description}</div>
-          {paymentInterface && (
+          {provider && (
             <div className='text-gray-600'>
-              {t('via', { interface: paymentInterface })}
+              {t('via', { interface: provider })}
             </div>
           )}
         </div>

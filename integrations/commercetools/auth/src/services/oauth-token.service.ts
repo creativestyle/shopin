@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
+import { COMMERCETOOLS_TIMEOUT_MS } from '@integrations/commercetools-core'
 
 export type GrantType = 'password' | 'refresh_token' | 'client_credentials'
 
@@ -59,6 +60,7 @@ export class OAuthTokenService {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: formData.toString(),
+      signal: AbortSignal.timeout(COMMERCETOOLS_TIMEOUT_MS),
     })
 
     if (!response.ok) {
@@ -106,6 +108,7 @@ export class OAuthTokenService {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: formData.toString(),
+      signal: AbortSignal.timeout(COMMERCETOOLS_TIMEOUT_MS),
     })
 
     // According to commercetools docs, 200 means success (even if token was invalid)

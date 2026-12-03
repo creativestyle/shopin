@@ -50,7 +50,9 @@ export default class CiSummaryReporter implements Reporter {
     ]
     for (const outcome of ['flaky', 'unexpected', 'skipped'] as Outcome[]) {
       const tests = byOutcome.get(outcome)
-      if (!tests?.length) continue
+      if (!tests?.length) {
+        continue
+      }
       lines.push('', `### ${HEADINGS[outcome]}`, '')
       for (const test of tests) {
         const reason = outcome === 'skipped' ? skipReason(test) : undefined

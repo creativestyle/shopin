@@ -10,7 +10,7 @@ export type WishlistItemResponse = z.infer<typeof WishlistItemResponseSchema>
 
 export const WishlistResponseSchema = z.object({
   id: z.string(),
-  version: z.number(),
+  version: z.number().optional(),
   items: z.array(WishlistItemResponseSchema),
   itemCount: z.number(),
 })

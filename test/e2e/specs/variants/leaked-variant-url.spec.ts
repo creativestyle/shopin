@@ -48,7 +48,6 @@ test.describe('Leaked ~variant URL guard', () => {
 
   test('~default URL with alt cookie → 308 Location is still clean /en/... (not /~alt/...)', async ({
     context,
-    request,
   }) => {
     // Even with an alt integrations cookie, the leaked-URL guard strips the prefix to a clean
     // path; it does NOT re-add the alt variant prefix in the Location.  The subsequent follow
@@ -56,9 +55,12 @@ test.describe('Leaked ~variant URL guard', () => {
     await context.addCookies([
       { name: 'integrations', value: DEMO_ALT, domain: 'localhost', path: '/' },
     ])
-    const response = await context.request.get(`/~${DEMO_DEFAULT}/en/about-us`, {
-      maxRedirects: 0,
-    })
+    const response = await context.request.get(
+      `/~${DEMO_DEFAULT}/en/about-us`,
+      {
+        maxRedirects: 0,
+      }
+    )
     expect(response.status()).toBe(308)
     const location = response.headers()['location']
     expect(location).toBeTruthy()
@@ -77,14 +79,18 @@ test.describe('Leaked ~variant URL guard', () => {
     await expect(page.getByRole('heading', { name: 'About Us' })).toBeVisible()
   })
 
-  test('following a leaked alt URL also renders with clean address bar', async ({ page }) => {
+  test('following a leaked alt URL also renders with clean address bar', async ({
+    page,
+  }) => {
     await page.goto(`/~${DEMO_ALT}/en/about-us`)
     await expect(page).not.toHaveURL(/\/~/)
     await expect(page.locator('body')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'About Us' })).toBeVisible()
   })
 
-  test('~variant with only the root path (no slug) 308-redirects to /', async ({ request }) => {
+  test('~variant with only the root path (no slug) 308-redirects to /', async ({
+    request,
+  }) => {
     const response = await request.get(`/~${DEMO_DEFAULT}`, { maxRedirects: 0 })
     expect(response.status()).toBe(308)
     const location = response.headers()['location']
@@ -94,17 +100,25 @@ test.describe('Leaked ~variant URL guard', () => {
 })
 
 test.describe('Any ~-prefixed segment 308-redirects to the clean path', () => {
-  test('~invalid value 308-redirects to the clean path', async ({ request }) => {
+  test('~invalid value 308-redirects to the clean path', async ({
+    request,
+  }) => {
     // hasVariantPrefix catches ANY ~ prefix — valid or bogus — before intlMiddleware runs.
-    const response = await request.get('/~invalid/en/about-us', { maxRedirects: 0 })
+    const response = await request.get('/~invalid/en/about-us', {
+      maxRedirects: 0,
+    })
     expect(response.status()).toBe(308)
     const location = response.headers()['location']
     expect(location).toContain('/en/about-us')
     expect(location).not.toMatch(/^\/~/)
   })
 
-  test('~mock-set (a former data source) also 308-redirects cleanly', async ({ request }) => {
-    const response = await request.get('/~mock-set/en/about-us', { maxRedirects: 0 })
+  test('~mock-set (a former data source) also 308-redirects cleanly', async ({
+    request,
+  }) => {
+    const response = await request.get('/~mock-set/en/about-us', {
+      maxRedirects: 0,
+    })
     expect(response.status()).toBe(308)
     const location = response.headers()['location']
     expect(location).toBeTruthy()

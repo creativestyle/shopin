@@ -49,7 +49,10 @@ for (const { label, value } of MALFORMED_CASES) {
 
     const response = await page.goto('/en/about-us')
     // Must not crash with a 5xx
-    expect(response?.status(), `${label}: expected non-5xx status`).toBeLessThan(500)
+    expect(
+      response?.status(),
+      `${label}: expected non-5xx status`
+    ).toBeLessThan(500)
 
     await page.waitForLoadState('networkidle')
 
@@ -80,7 +83,13 @@ test('malformed cookie does not prevent subsequent valid cookie from working', a
 }) => {
   // Set a bad cookie first
   await context.addCookies([
-    { name: 'integrations', value: 'bad%value', domain: 'localhost', path: '/', sameSite: 'Lax' },
+    {
+      name: 'integrations',
+      value: 'bad%value',
+      domain: 'localhost',
+      path: '/',
+      sameSite: 'Lax',
+    },
   ])
   const res1 = await page.goto('/en/about-us')
   expect(res1?.status()).toBeLessThan(500)
@@ -88,7 +97,14 @@ test('malformed cookie does not prevent subsequent valid cookie from working', a
   // Now replace it with a valid alt cookie; consent and demo cookies stay
   await context.clearCookies({ name: 'integrations' })
   await context.addCookies([
-    { name: 'integrations', value: DEMO_ALT, domain: 'localhost', path: '/', sameSite: 'Lax', httpOnly: false },
+    {
+      name: 'integrations',
+      value: DEMO_ALT,
+      domain: 'localhost',
+      path: '/',
+      sameSite: 'Lax',
+      httpOnly: false,
+    },
   ])
 
   await resetRequests()
@@ -104,5 +120,7 @@ test('malformed cookie does not prevent subsequent valid cookie from working', a
     expect(call.headers['x-integrations']).toBe(DEMO_ALT)
   }
 
-  await expect(page.getByRole('main').getByText(`${DEMO_ALT} — probe-malformed-alt-valid`)).toBeVisible()
+  await expect(
+    page.getByRole('main').getByText(`${DEMO_ALT} — probe-malformed-alt-valid`)
+  ).toBeVisible()
 })

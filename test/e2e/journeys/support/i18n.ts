@@ -53,8 +53,12 @@ function pattern(key: string, values: Values, capture?: string): RegExp {
     .split(/(\{\w+\})/)
     .map((part) => {
       const name = /^\{(\w+)\}$/.exec(part)?.[1]
-      if (!name) return escapeRegExp(part)
-      if (name === capture) return '(.+)'
+      if (!name) {
+        return escapeRegExp(part)
+      }
+      if (name === capture) {
+        return '(.+)'
+      }
       return name in values ? escapeRegExp(String(values[name])) : '.+'
     })
     .join('')

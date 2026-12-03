@@ -108,7 +108,9 @@ async function waitFor(name: string, url: string, init?: RequestInit) {
   while (Date.now() < deadline) {
     try {
       const res = await fetch(url, init)
-      if (res.status < 500) return
+      if (res.status < 500) {
+        return
+      }
     } catch {
       // not listening yet
     }
@@ -119,7 +121,9 @@ async function waitFor(name: string, url: string, init?: RequestInit) {
 
 function stop(code = 0) {
   stopping = true
-  for (const child of children) child.kill('SIGTERM')
+  for (const child of children) {
+    child.kill('SIGTERM')
+  }
   process.exit(code)
 }
 
