@@ -29,6 +29,12 @@ export const SEARCH_PREFIX = TEST_DATA.searchTerm.slice(
   MIN_SEARCH_QUERY_LENGTH
 )
 
+/** Non-default payment method, as the mock psp (the only payment integration) labels it. */
+export const PAYMENT_METHOD = {
+  'en-US': 'Prepayment (Bank transfer in advance)',
+  'de-DE': 'Vorkasse (Überweisung im Voraus)',
+}[LOCALE]
+
 /** Checkout steps by their core/i18n id (`checkout.steps.<id>.title`). */
 export const CHECKOUT_STEP_PATHS = {
   billing: '/checkout/billing',

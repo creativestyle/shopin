@@ -19,6 +19,8 @@ export interface LocaleTestData {
     city: string
     countryCode: string
   }
+  /** A delivery method for that address: `option` as the delivery step lists it, `name` as the order shows it. */
+  deliveryMethod: { option: string; name: string }
 }
 
 export type IntegrationTestData = Record<Locale, LocaleTestData>

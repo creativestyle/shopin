@@ -16,6 +16,10 @@ export const MOCK_DATA: IntegrationTestData = {
       city: 'New York',
       countryCode: 'US',
     },
+    deliveryMethod: {
+      option: 'DHL Express Delivery',
+      name: 'DHL Express Delivery',
+    },
   },
   'de-DE': {
     categoryPath: '/c/e2e-journeys',
@@ -30,6 +34,10 @@ export const MOCK_DATA: IntegrationTestData = {
       postalCode: '10115',
       city: 'Berlin',
       countryCode: 'DE',
+    },
+    deliveryMethod: {
+      option: 'DHL Expresslieferung',
+      name: 'DHL Expresslieferung',
     },
   },
 }
