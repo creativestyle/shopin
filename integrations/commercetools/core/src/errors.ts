@@ -22,7 +22,6 @@ const isBeyondSearchWindow = (body: ClientError['body']) =>
  * handling, and a rejection of a call our own code got wrong, which answers 500.
  */
 const STATUS_KINDS: Partial<Record<number, PortErrorKind>> = {
-  404: 'not-found',
   409: 'conflict',
   429: 'unavailable',
   503: 'unavailable',
@@ -63,6 +62,12 @@ export const classifyCommercetoolsError: ClassifyError = (error) => {
   }
   if (typeof statusCode !== 'number') {
     return undefined
+  }
+  // Only a missing resource: a wrong project key also answers 404, with code General
+  if (statusCode === 404) {
+    return body?.errors?.some((e) => e.code === 'ResourceNotFound')
+      ? 'not-found'
+      : undefined
   }
   if (STATUS_KINDS[statusCode]) {
     return STATUS_KINDS[statusCode]

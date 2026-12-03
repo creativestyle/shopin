@@ -45,7 +45,6 @@ const answer =
 
 describe('classifyCommercetoolsError', () => {
   it.each([
-    [404, 'not-found'],
     [409, 'conflict'],
     [500, 'bad-gateway'],
     [502, 'bad-gateway'],
@@ -55,6 +54,29 @@ describe('classifyCommercetoolsError', () => {
     expect(classifyCommercetoolsError(await clientError(answer(status)))).toBe(
       kind
     )
+  })
+
+  it('reads a missing resource as not found', async () => {
+    const error = await clientError(
+      answer(404, {
+        errors: [
+          {
+            code: 'ResourceNotFound',
+            message: "The Resource with key 'does-not-exist' was not found.",
+          },
+        ],
+      })
+    )
+
+    expect(classifyCommercetoolsError(error)).toBe('not-found')
+  })
+
+  it('leaves a 404 for a wrong project key alone, so it stays a 500', async () => {
+    const error = await clientError(
+      answer(404, { errors: [{ code: 'General', message: 'Not found' }] })
+    )
+
+    expect(classifyCommercetoolsError(error)).toBeUndefined()
   })
 
   it('reads an unreachable platform as unavailable', async () => {
