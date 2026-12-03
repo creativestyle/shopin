@@ -81,6 +81,44 @@ export const DiscountCodeResponseSchema = z.object({
 
 export type DiscountCodeResponse = z.infer<typeof DiscountCodeResponseSchema>
 
+export const CART_FIELDS_MAX = 20
+
+/** A cart field's name: what an integration declares and the shopper may send. */
+const CartFieldKeySchema = z.string().regex(/^[a-z][A-Za-z0-9]{0,39}$/)
+
+export const CartFieldValueSchema = z.union([
+  z.string().max(500),
+  z.number().finite(),
+  z.boolean(),
+])
+
+/** Fields an integration adds to the cart, by name. */
+export const CartFieldsSchema = z
+  .record(CartFieldKeySchema, CartFieldValueSchema)
+  .refine((fields) => Object.keys(fields).length <= CART_FIELDS_MAX)
+
+export type CartFields = z.infer<typeof CartFieldsSchema>
+
+/** `null` removes the field. */
+export const SetCartFieldsRequestSchema = z.object({
+  fields: z
+    .record(CartFieldKeySchema, CartFieldValueSchema.nullable())
+    .refine((fields) => {
+      const count = Object.keys(fields).length
+      return count > 0 && count <= CART_FIELDS_MAX
+    }),
+})
+
+export type SetCartFieldsRequest = z.infer<typeof SetCartFieldsRequestSchema>
+
+/** An integration's mapper hooks for cart fields, over its platform's raw cart. */
+export interface CartFieldHooks<RawCart> {
+  /** The fields the shopper may set; the BFF refuses any other name. */
+  writable: readonly string[]
+  /** The fields the cart answers with: the writable ones and any the integration adds. */
+  read(cart: RawCart): CartFields
+}
+
 export const CartResponseSchema = z.object({
   id: z.string(),
   version: z.number().optional(),
@@ -97,6 +135,7 @@ export const CartResponseSchema = z.object({
   shippingAddress: ShippingAddressResponseSchema.optional(),
   shippingInfo: ShippingInfoResponseSchema,
   paymentInfo: PaymentInfoResponseSchema,
+  fields: CartFieldsSchema.optional(),
 })
 
 export type BillingAddressResponse = z.infer<

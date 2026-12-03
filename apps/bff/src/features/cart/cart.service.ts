@@ -17,6 +17,7 @@ import type {
   SetShippingAddressRequest,
   ApplyDiscountCodeRequest,
   RemoveDiscountCodeRequest,
+  SetCartFieldsRequest,
 } from '@core/contracts/cart/cart'
 import { FrontendSafeException } from '../../common/errors/frontend-safe.exception'
 import type {
@@ -206,6 +207,20 @@ export class CartService extends BaseAuthenticatedService {
     const cartId = await this.getOrCreateCartId()
     const cartService = this.getCartService()
     return await cartService.removeDiscountCode(cartId, request.discountCodeId)
+  }
+
+  /** The one guard for every integration: the shopper writes only the fields it declares writable. */
+  async setCartFields(request: SetCartFieldsRequest): Promise<CartResponse> {
+    const cartService = this.getCartService()
+    const writable = new Set(cartService.writableCartFields)
+    if (Object.keys(request.fields).some((name) => !writable.has(name))) {
+      throw new FrontendSafeException('notWritable')
+    }
+    // A stale cart is not refilled: its fields belonged to the cart that is gone
+    return this.withCartId(
+      (cartId) => cartService.setCartFields(cartId, request.fields),
+      { retry: false }
+    )
   }
 
   /**

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { OUTSIDE_SIGN_IN_TOKEN } from '@config/constants'
 import { CUSTOMER_TOKEN_SCOPES } from '@integrations/commercetools-core'
+import { cartFields } from './cart-fields'
 
 /** A scope the API client needs; a list is any one of them. Scopes count literally: commercetools advises against
  * relying on one implying another. */
@@ -38,7 +39,12 @@ export function missingScopes(
   if (scopes.has(`manage_project:${projectKey}`)) {
     return []
   }
-  return [...ALWAYS, ...(outsideSignIn ? OUTSIDE_SIGN_IN : [])]
+  return [
+    ...ALWAYS,
+    ...(outsideSignIn ? OUTSIDE_SIGN_IN : []),
+    // The cart Type's id, to tell it from another Type on a cart
+    ...(cartFields.writable.length > 0 ? ['view_types'] : []),
+  ]
     .map((need) => [need].flat())
     .filter(
       (anyOf) => !anyOf.some((scope) => scopes.has(`${scope}:${projectKey}`))

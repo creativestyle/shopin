@@ -5,11 +5,14 @@ import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import {
   CartResponseSchema,
+  CartVersionConflictError,
   DiscountCodeError,
 } from '@core/contracts/cart/cart'
 import type {
   CartResponse,
   DiscountCodeErrorReason,
+  DiscountCodeResponse,
+  SetCartFieldsRequest,
   SetBillingAddressRequest,
   SetShippingAddressRequest,
 } from '@core/contracts/cart/cart'
@@ -21,6 +24,7 @@ import {
   ShippingMethodsResponseSchema,
   SetShippingMethodRequestSchema,
 } from '@core/contracts/cart/shipping-method'
+import type { AddDiscountCodeOptions } from '@core/contracts/core/data-source-interfaces'
 import { randomUUID } from 'crypto'
 import {
   recalculateCartTotals,
@@ -59,6 +63,30 @@ export const MOCK_DISCOUNT_CODES: Record<
   SAVE5: { discountInCents: 500 },
   EXPIRED: { reason: 'expired' },
   NOTYET: { reason: 'notApplicable' },
+}
+
+/** The cart with these codes, its discount the sum of their fixtures. */
+function withDiscountCodes(
+  cart: CartResponse,
+  codes: DiscountCodeResponse[]
+): CartResponse {
+  const discountInCents = codes.reduce((sum, { code }) => {
+    const fixture = MOCK_DISCOUNT_CODES[code]
+    return (
+      sum +
+      (fixture && 'discountInCents' in fixture ? fixture.discountInCents : 0)
+    )
+  }, 0)
+  const discountAmount =
+    discountInCents > 0
+      ? createShopinPrice(discountInCents, cart.currency)
+      : undefined
+  return {
+    ...cart,
+    discountCodes: codes.length > 0 ? codes : undefined,
+    discountAmount,
+    grandTotal: computeGrandTotal({ ...cart, discountAmount }),
+  }
 }
 
 const ownCartIds = (owner: string) =>
@@ -132,6 +160,9 @@ export class CartService {
     this.logger.setContext(CartService.name)
   }
 
+  // A fixture field, like the discount codes
+  readonly writableCartFields = ['giftMessage']
+
   async getCart(cartId: string): Promise<CartResponse> {
     const cart = cartStore.get(cartId)
     if (!cart) {
@@ -139,6 +170,31 @@ export class CartService {
       throw new NotFoundException(`Cart not found: ${cartId}`)
     }
     return CartResponseSchema.parse(cart)
+  }
+
+  /** Every write is a new version, as on commercetools. */
+  private async save(cart: CartResponse): Promise<CartResponse> {
+    cartStore.set(cart.id, { ...cart, version: (cart.version ?? 0) + 1 })
+    return this.getCart(cart.id)
+  }
+
+  async setCartFields(
+    cartId: string,
+    fields: SetCartFieldsRequest['fields']
+  ): Promise<CartResponse> {
+    const cart = await this.getCart(cartId)
+    const next = { ...cart.fields }
+    for (const [name, value] of Object.entries(fields)) {
+      if (value === null) {
+        delete next[name]
+      } else {
+        next[name] = value
+      }
+    }
+    return this.save({
+      ...cart,
+      fields: Object.keys(next).length > 0 ? next : undefined,
+    })
   }
 
   async createCart(): Promise<CartResponse> {
@@ -186,8 +242,7 @@ export class CartService {
       ...recalculateCartTotals(cart, priceDiff, resolvedQuantity),
     }
 
-    cartStore.set(cartId, updatedCart)
-    return updatedCart
+    return this.save(updatedCart)
   }
 
   async updateCartItem(
@@ -213,8 +268,7 @@ export class CartService {
       ...recalculateCartTotals(cart, priceDiff, quantityDiff),
     }
 
-    cartStore.set(cartId, updatedCart)
-    return updatedCart
+    return this.save(updatedCart)
   }
 
   async removeCartItem(
@@ -237,15 +291,26 @@ export class CartService {
       ...recalculateCartTotals(cart, priceDiff, quantityDiff),
     }
 
-    cartStore.set(cartId, updatedCart)
-    return updatedCart
+    return this.save(updatedCart)
   }
 
-  async addDiscountCode(cartId: string, code: string): Promise<CartResponse> {
+  async addDiscountCode(
+    cartId: string,
+    code: string,
+    {
+      replaceDiscountCodeIds = [],
+      expectedVersion,
+    }: AddDiscountCodeOptions = {}
+  ): Promise<CartResponse> {
     const cart = await this.getCart(cartId)
+    if (expectedVersion !== undefined && expectedVersion !== cart.version) {
+      throw new CartVersionConflictError()
+    }
     const normalizedCode = code.trim().toUpperCase()
-
-    if (cart.discountCodes?.some((entry) => entry.applied)) {
+    const kept = (cart.discountCodes ?? []).filter(
+      (entry) => !replaceDiscountCodeIds.includes(entry.id)
+    )
+    if (kept.some((entry) => entry.code === normalizedCode)) {
       throw new DiscountCodeError('alreadyApplied')
     }
 
@@ -257,25 +322,16 @@ export class CartService {
       throw new DiscountCodeError(fixture.reason)
     }
 
-    const discountAmount = createShopinPrice(
-      fixture.discountInCents,
-      cart.currency
-    )
-    const updatedCart: CartResponse = {
-      ...cart,
-      discountCodes: [
+    return this.save(
+      withDiscountCodes(cart, [
+        ...kept,
         {
           id: `mock-discount-${normalizedCode}`,
           code: normalizedCode,
           applied: true,
         },
-      ],
-      discountAmount,
-      grandTotal: computeGrandTotal({ ...cart, discountAmount }),
-    }
-
-    cartStore.set(cartId, updatedCart)
-    return CartResponseSchema.parse(updatedCart)
+      ])
+    )
   }
 
   async removeDiscountCode(
@@ -283,19 +339,14 @@ export class CartService {
     discountCodeId: string
   ): Promise<CartResponse> {
     const cart = await this.getCart(cartId)
-    const remaining = (cart.discountCodes ?? []).filter(
-      (entry) => entry.id !== discountCodeId
+    return this.save(
+      withDiscountCodes(
+        cart,
+        (cart.discountCodes ?? []).filter(
+          (entry) => entry.id !== discountCodeId
+        )
+      )
     )
-
-    const updatedCart: CartResponse = {
-      ...cart,
-      discountCodes: remaining.length > 0 ? remaining : undefined,
-      discountAmount: undefined,
-      grandTotal: computeGrandTotal({ ...cart, discountAmount: undefined }),
-    }
-
-    cartStore.set(cartId, updatedCart)
-    return CartResponseSchema.parse(updatedCart)
   }
 
   async getActiveCart(): Promise<CartResponse | null> {
@@ -317,8 +368,7 @@ export class CartService {
       ...cart,
       billingAddress: address,
     }
-    cartStore.set(cartId, updatedCart)
-    return updatedCart
+    return this.save(updatedCart)
   }
 
   async setShippingAddress(
@@ -330,8 +380,7 @@ export class CartService {
       ...cart,
       shippingAddress: address,
     }
-    cartStore.set(cartId, updatedCart)
-    return updatedCart
+    return this.save(updatedCart)
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -420,8 +469,7 @@ export class CartService {
         shippingInfo: undefined,
         grandTotal: computeGrandTotal({ ...cart, shippingInfo: undefined }),
       }
-      cartStore.set(cartId, updatedCart)
-      return updatedCart
+      return this.save(updatedCart)
     }
 
     // Get shipping method details
@@ -450,7 +498,6 @@ export class CartService {
       shippingInfo,
       grandTotal: computeGrandTotal({ ...cart, shippingInfo }),
     }
-    cartStore.set(cartId, updatedCart)
-    return updatedCart
+    return this.save(updatedCart)
   }
 }

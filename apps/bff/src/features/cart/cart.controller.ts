@@ -25,6 +25,7 @@ import {
   CartResponseSchema,
   ApplyDiscountCodeRequestSchema,
   RemoveDiscountCodeRequestSchema,
+  SetCartFieldsRequestSchema,
 } from '@core/contracts/cart/cart'
 import {
   ShippingMethodsResponseSchema,
@@ -39,6 +40,7 @@ import type {
   SetShippingAddressRequest,
   ApplyDiscountCodeRequest,
   RemoveDiscountCodeRequest,
+  SetCartFieldsRequest,
 } from '@core/contracts/cart/cart'
 import type {
   ShippingMethodsResponse,
@@ -170,6 +172,23 @@ export class CartController {
   ): Promise<CartResponse> {
     return CartResponseSchema.strip().parse(
       await this.cartService.removeDiscountCode(request)
+    )
+  }
+
+  @Put('fields')
+  @SecureRateLimit()
+  @UseCsrfGuard()
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ description: 'Cart fields set; a null value removes one' })
+  @ApiBadRequestResponse({
+    description:
+      'Invalid request data, or a field the commerce integration does not declare writable (reason notWritable)',
+  })
+  async setCartFields(
+    @ZodBody(SetCartFieldsRequestSchema) request: SetCartFieldsRequest
+  ): Promise<CartResponse> {
+    return CartResponseSchema.strip().parse(
+      await this.cartService.setCartFields(request)
     )
   }
 

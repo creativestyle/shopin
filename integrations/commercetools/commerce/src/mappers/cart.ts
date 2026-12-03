@@ -7,6 +7,7 @@ import type {
   DiscountCodeResponse,
   LineItemVariantAttributeResponse,
 } from '@core/contracts/cart/cart'
+import { CART_FIELDS_MAX, CartFieldsSchema } from '@core/contracts/cart/cart'
 import { AddressBaseSchema } from '@core/contracts/address/address-base'
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
@@ -19,6 +20,7 @@ import { stringifySelectableAttributeValue } from '../helpers/stringify-selectab
 import type { CartApiResponse } from '../schemas/cart'
 import { mapVariantsToShopin } from './variants'
 import { parseColorPair } from '../helpers/color-utils'
+import { cartFields } from '../cart-fields'
 
 const LINE_ITEM_DISPLAY_ATTRIBUTES = ['color', 'size']
 
@@ -353,6 +355,14 @@ export function mapCartToResponse(
 
   const shippingInfo = mapShippingInfo(cart.shippingInfo, language)
   const grandTotal = createBasicPrice(grandTotalCents, { currency })!
+  // A field the contract refuses is left out, so one bad hook result cannot fail the whole cart
+  const fields = Object.fromEntries(
+    Object.entries(cartFields.read(cart))
+      .filter(
+        ([name, value]) => CartFieldsSchema.safeParse({ [name]: value }).success
+      )
+      .slice(0, CART_FIELDS_MAX)
+  )
 
   return {
     id: cart.id,
@@ -369,5 +379,6 @@ export function mapCartToResponse(
     shippingAddress: mapShippingAddress(cart.shippingAddress),
     shippingInfo,
     paymentInfo: mapPaymentInfo(cart.paymentInfo, language, grandTotal),
+    fields: Object.keys(fields).length > 0 ? fields : undefined,
   }
 }
