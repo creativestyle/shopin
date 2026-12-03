@@ -16,6 +16,7 @@ import {
   categoryPage,
   chooseSort,
   expectFilteredList,
+  expectProductPage,
   expectReducedBelowEarlier,
   layout,
   openFromNavigation,
@@ -59,8 +60,7 @@ test.describe('Browse to cart', { tag: '@browse' }, () => {
 
       const href = await readProductHref(productList.tile(page, productName))
       await productList.tile(page, productName).click()
-      await expect(page).toHaveURL(atPath(href))
-      await expect(productPage.addToBasket(page)).toBeVisible()
+      await expectProductPage(page, href)
 
       const variantId = await pickOtherVariant(page)
       await addToBasket(page, variantId)
@@ -131,7 +131,7 @@ test.describe('Browse to cart', { tag: '@browse' }, () => {
       await openRoute(page, second)
       await expect(productList.tile(page, name)).toHaveAttribute('href', href)
       await productList.tile(page, name).click()
-      await expect(page).toHaveURL(atPath(href))
+      await expectProductPage(page, href)
       await expect(productPage.heading(page, name)).toBeVisible()
     }
   )

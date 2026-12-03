@@ -22,16 +22,30 @@ export const layout = {
   pageHeadings: (page: Page) => page.getByRole('heading', { level: 1 }),
 }
 
+/** Reads the first group of `pattern` in a visible element's text: test data, not a check. */
+async function readMatch(
+  element: Locator,
+  pattern: RegExp,
+  what: string
+): Promise<string> {
+  await expect(element).toBeVisible()
+  const value = pattern.exec((await element.textContent())?.trim() ?? '')?.[1]
+  expect(value, what).toBeTruthy()
+  return value ?? ''
+}
+
+/** Product cards' links inside `scope`, named after their product. */
+const productLinks = (scope: Locator) =>
+  scope.getByRole('link', { name: tPattern('productCard.linkAriaLabel') })
+const productLink = (scope: Locator, name: string) =>
+  scope.getByRole('link', {
+    name: t('productCard.linkAriaLabel', { name }),
+    exact: true,
+  })
+
 export const productList = {
-  tiles: (page: Page) =>
-    layout
-      .main(page)
-      .getByRole('link', { name: tPattern('productCard.linkAriaLabel') }),
-  tile: (page: Page, name: string) =>
-    layout.main(page).getByRole('link', {
-      name: t('productCard.linkAriaLabel', { name }),
-      exact: true,
-    }),
+  tiles: (page: Page) => productLinks(layout.main(page)),
+  tile: (page: Page, name: string) => productLink(layout.main(page), name),
   pagination: (page: Page) =>
     layout.main(page).getByRole('navigation', {
       name: t('pagination.ariaLabel'),
@@ -214,13 +228,11 @@ export async function applyFilter(
   await categoryPage.allFilters(page).click()
   await expect(categoryPage.filterDrawer(page)).toBeVisible()
   await categoryPage.facet(page, facet).click()
-  const label = categoryPage.facetOptionText(page, option)
-  await expect(label).toBeVisible()
-  // Test data, not a check: the count depends on the catalog
-  const count = facetOptionLabel(option).exec(
-    (await label.textContent())?.trim() ?? ''
-  )?.[1]
-  expect(count, `product count of ${facet}: ${option}`).toMatch(/^\d+$/)
+  const count = await readMatch(
+    categoryPage.facetOptionText(page, option),
+    facetOptionLabel(option),
+    `product count of ${facet}: ${option}`
+  )
 
   await categoryPage.facetOption(page, option).click()
   await expect(categoryPage.facetOption(page, option)).toBeChecked()
@@ -356,8 +368,8 @@ export async function pickOtherVariant(page: Page): Promise<string> {
   return picked ?? ''
 }
 
-/** Adds the shown variant to the cart and checks the storefront asked the BFF for exactly that variant. */
-export async function addToBasket(page: Page, variantId: string) {
+/** Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant. */
+export async function addToBasket(page: Page, variantId?: string) {
   const added = page.waitForRequest(
     (request) =>
       request.method() === 'POST' &&
@@ -365,10 +377,12 @@ export async function addToBasket(page: Page, variantId: string) {
   )
   await productPage.addToBasket(page).click()
   const request = await added
-  expect(request.postDataJSON(), 'add-to-cart request').toMatchObject({
-    variantId,
-    quantity: 1,
-  })
+  if (variantId) {
+    expect(request.postDataJSON(), 'add-to-cart request').toMatchObject({
+      variantId,
+      quantity: 1,
+    })
+  }
   expect((await request.response())?.ok(), 'add-to-cart response').toBe(true)
 }
 
@@ -436,27 +450,20 @@ export const searchPopup = {
     searchPopup
       .dialog(page)
       .getByRole('textbox', { name: t('common.searchPlaceholder') }),
-  /** The search-word suggestions, each a button named by its word. */
-  words: (page: Page) =>
+  suggestions: (page: Page) =>
     searchPopup
       .dialog(page)
-      .getByRole('list', { name: t('common.suggestions') })
-      .getByRole('button'),
+      .getByRole('list', { name: t('common.suggestions') }),
+  /** The search-word suggestions, each a button named by its word. */
+  words: (page: Page) => searchPopup.suggestions(page).getByRole('button'),
   word: (page: Page, word: string) =>
     searchPopup
-      .dialog(page)
-      .getByRole('list', { name: t('common.suggestions') })
+      .suggestions(page)
       .getByRole('button', { name: word, exact: true }),
   /** The product suggestions, links to the product pages. */
-  products: (page: Page) =>
-    searchPopup
-      .dialog(page)
-      .getByRole('link', { name: tPattern('productCard.linkAriaLabel') }),
+  products: (page: Page) => productLinks(searchPopup.dialog(page)),
   product: (page: Page, name: string) =>
-    searchPopup.dialog(page).getByRole('link', {
-      name: t('productCard.linkAriaLabel', { name }),
-      exact: true,
-    }),
+    productLink(searchPopup.dialog(page), name),
 }
 
 /** Opens the header search. */
@@ -589,19 +596,24 @@ export async function expectHomePage(page: Page, headings: string[]) {
   await expect(notFoundPage.heading(page)).toBeHidden()
 }
 
+/** Checks the shopper is on the product page a product link led to. */
+export async function expectProductPage(page: Page, href: string) {
+  await expect(page).toHaveURL(atPath(href))
+  await expect(productPage.addToBasket(page)).toBeVisible()
+}
+
 /** Reads the result count from the search page's heading. */
 export async function readSearchResultCount(
   page: Page,
   term: string
 ): Promise<number> {
-  const heading = searchPage.resultHeading(page, term)
-  await expect(heading).toBeVisible()
-  // Test data, not a check: the count depends on the catalog
-  const count = searchHeading(term).exec(
-    (await heading.textContent())?.trim() ?? ''
-  )?.[1]
-  expect(count, 'search result count').toMatch(/^\d+$/)
-  return Number(count)
+  return Number(
+    await readMatch(
+      searchPage.resultHeading(page, term),
+      searchHeading(term),
+      'search result count'
+    )
+  )
 }
 
 export const cartPage = {
@@ -720,22 +732,13 @@ export const orderCompletePage = {
 }
 
 /** Reads the order number from the confirmation's order-number line. */
-export async function readOrderNumber(page: Page): Promise<string> {
-  const line = orderCompletePage.orderNumber(page)
-  await expect(line).toBeVisible()
-  const pattern = new RegExp(
-    `^${escapeRegExp(t('checkout.complete.orderNumber')).replace(
-      escapeRegExp('{orderNumber}'),
-      '(\\S+)'
-    )}$`
+// Any text: commercetools may show the order id instead of a number
+export const readOrderNumber = (page: Page) =>
+  readMatch(
+    orderCompletePage.orderNumber(page),
+    tCapture('checkout.complete.orderNumber', 'orderNumber'),
+    'order number'
   )
-  // Test data, not a check: commercetools may show the order id instead of a number
-  const orderNumber = pattern.exec(
-    (await line.textContent())?.trim() ?? ''
-  )?.[1]
-  expect(orderNumber, 'order number').toBeTruthy()
-  return orderNumber ?? ''
-}
 
 /** Label of an address form field; the storefront marks required ones with a trailing `*`. */
 const addressFieldName = (key: string) =>
@@ -788,16 +791,8 @@ export const summaryTotal = (scope: Locator, amount?: string) =>
   scope.getByText(totalRowText(amount))
 
 /** Reads the total of the price summary inside `scope`, to compare it with another summary's. */
-export async function readTotal(scope: Locator): Promise<string> {
-  const row = summaryTotal(scope)
-  await expect(row).toBeVisible()
-  // Test data, not a check: the amount depends on the cart
-  const amount = totalRowText().exec(
-    (await row.textContent())?.trim() ?? ''
-  )?.[1]
-  expect(amount, 'summary total').toBeTruthy()
-  return amount ?? ''
-}
+export const readTotal = (scope: Locator) =>
+  readMatch(summaryTotal(scope), totalRowText(), 'summary total')
 
 /** Reads the total the checkout summary shows, to compare it with the order's later. */
 export const readSummaryTotal = (page: Page) =>

@@ -3,20 +3,15 @@
  * that start inside checkout, every earlier step filled through the BFF.
  */
 
-import { expect, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
 import { bffApi } from './bff-api'
-import { findProductUrl, openRoute, productPage } from './pages'
+import { addToBasket, findProductUrl, openRoute } from './pages'
 import { TEST_DATA, uniqueEmail } from './test-data'
 
 /** Adds a product of the test-data category from its product page. */
 export async function addProductToCart(page: Page) {
   await openRoute(page, await findProductUrl(page))
-  const added = page.waitForResponse(
-    (res) =>
-      res.url().includes('/cart/items') && res.request().method() === 'POST'
-  )
-  await productPage.addToBasket(page).click()
-  expect((await added).ok(), 'add to cart').toBe(true)
+  await addToBasket(page)
 }
 
 /** A cart with a product and every checkout step completed, ready for review. */
