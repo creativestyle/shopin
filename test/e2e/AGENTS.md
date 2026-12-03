@@ -164,8 +164,8 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 | `fixtures.ts` | `test`, `signedInTest`, `freshAccountTest`, `expect`; the `faults` and `account` fixtures; the tag, outside-request and cleanup guards |
 | `pages.ts`    | Named locators grouped by page area (`layout`, `productList`, …) and page steps such as `openRoute()`                                  |
 | `i18n.ts`     | `t()` / `tPattern()` over `core/i18n`, `LOCALE` (from `E2E_LOCALE`), `localePath()`                                                    |
-| `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES` and `uniqueEmail()`                                            |
-| `checkout.ts` | `prepareCheckout()`: a cart with a product and every checkout step filled through the BFF                                              |
+| `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES`, `PAYMENT_METHOD` and `uniqueEmail()`                          |
+| `checkout.ts` | `addProductToCart()`; `prepareCheckout()`: a cart with a product and every checkout step filled through the BFF                        |
 | `run.ts`      | The run id and the log of what the run created, for its cleanup report                                                                 |
 | `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, data source, language)                                       |
 | `faults.ts`   | The fault proxy's control: `fail()`, `hang()`, `delay()`, `list()`, `reset()`                                                          |
@@ -181,8 +181,9 @@ The storefront runs in English and German, so a selector never contains English 
   same `core/i18n/<locale>.json` the storefront renders, so copy edits and a language switch do not
   break a selector, and a restyle does not touch roles. `tPattern()` builds a pattern when part of the
   text is dynamic.
-- **Text from outside `core/i18n`** (product names, payment labels from the mock payment service)
-  comes from the integration's test-data file, per locale.
+- **Text from outside `core/i18n`** (product names, delivery methods) comes from the integration's
+  test-data file, per locale. Payment labels sit in `test-data/index.ts` (`PAYMENT_METHOD`), because
+  the mock psp is the only payment integration.
 - **Ids and attributes** only where no role and name identify the element, with a comment when the
   reason is not obvious. No `data-testid` so far; if one is needed, it is added to the app component
   and used through a named locator.
@@ -205,9 +206,9 @@ The storefront runs in English and German, so a selector never contains English 
 
 ### Test data
 
-- `journeys/support/test-data/` is the one place for routes, categories, search terms, CMS pages and
-  addresses, one file per integration. Specs find products and orders through the storefront, never
-  through ids only the mock knows.
+- `journeys/support/test-data/` is the one place for routes, categories, search terms, CMS pages,
+  addresses and delivery methods, one file per integration. Specs find products and orders through
+  the storefront, never through ids only the mock knows.
 - Credentials come only from the root `.env` or CI variables.
 - Everything a test creates carries the run id and worker: e-mail addresses come from
   `uniqueEmail()` (`e2e+<run id>-w<worker>-<label>-<n>@example.com`), never written by hand.

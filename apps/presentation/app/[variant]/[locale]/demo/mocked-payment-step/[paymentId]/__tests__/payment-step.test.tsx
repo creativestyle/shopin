@@ -10,13 +10,11 @@ jest.mock('@/features/checkout/checkout-use-authorize-demo-payment', () => ({
   }),
 }))
 
-jest.mock('@/lib/integrations.generated', () => ({
-  PaymentPage: (props: unknown) => mockPaymentPage(props),
-}))
-
 describe('PaymentStep', () => {
   it("hands Pay Now to the psp's payment page", () => {
-    render(<PaymentStep />)
+    render(
+      <PaymentStep PaymentPage={(props: unknown) => mockPaymentPage(props)} />
+    )
 
     expect(mockPaymentPage).toHaveBeenCalledWith({
       onPayNow: mockAuthorizeDemoPayment,

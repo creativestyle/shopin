@@ -41,13 +41,18 @@ describe('/demo/mocked-payment-step/[paymentId]', () => {
   })
 
   it("renders the configured psp's payment step", async () => {
-    const { Page, notFound } = await routeWith(() => null)
+    const PaymentPage = () => null
+    const { Page, notFound } = await routeWith(PaymentPage)
 
     const page = (await Page({ params })) as ReactElement<{
-      children: ReactElement<{ children: ReactElement }>
+      children: ReactElement<{
+        children: ReactElement<{ PaymentPage: unknown }>
+      }>
     }>
 
     expect(notFound).not.toHaveBeenCalled()
-    expect(page.props.children.props.children.type).toBe(PaymentStep)
+    const step = page.props.children.props.children
+    expect(step.type).toBe(PaymentStep)
+    expect(step.props.PaymentPage).toBe(PaymentPage)
   })
 })

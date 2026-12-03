@@ -7,11 +7,12 @@ import {
   expect,
   type APIRequestContext,
   type BrowserContext,
+  type Locator,
   type Page,
 } from '@playwright/test'
 import { STOREFRONT_URL } from '../../config'
-import { escapeRegExp, t, tPattern } from './i18n'
-import { ROUTES } from './test-data'
+import { escapeRegExp, LOCALE, t, tPattern } from './i18n'
+import { ROUTES, TEST_DATA, type CheckoutStep } from './test-data'
 
 export const layout = {
   header: (page: Page) => page.getByRole('banner'),
@@ -50,6 +51,21 @@ export const productPage = {
       .getByRole('button', { name: t('product.buyBox.addToBasket') }),
 }
 
+/** The sheet that opens after adding to the cart, titled with the cart's item count. */
+export const addToCartDialog = {
+  dialog: (page: Page, count?: number) =>
+    page.getByRole('dialog', {
+      name:
+        count === undefined
+          ? tPattern('cart.titleWithCount')
+          : t('cart.titleWithCount', { count }),
+    }),
+  goToCart: (page: Page) =>
+    addToCartDialog
+      .dialog(page)
+      .getByRole('link', { name: t('cart.addToCartModal.goToCart') }),
+}
+
 export const searchPage = {
   heading: (page: Page) => h1(page, startsWith(t('searchResults.titlePrefix'))),
 }
@@ -57,6 +73,12 @@ export const searchPage = {
 export const cartPage = {
   heading: (page: Page, count: number) =>
     h1(page, t('cart.titleWithCount', { count })),
+  emptyMessage: (page: Page) =>
+    layout.main(page).getByText(t('cart.empty.message')),
+  checkout: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('link', { name: t('cart.checkout'), exact: true }),
 }
 
 export const wishlistPage = {
@@ -96,6 +118,151 @@ export const checkoutPages = {
     page.getByRole('region', { name: t(`checkout.steps.${step}.title`) }),
   paymentCallbackHeading: (page: Page) =>
     h1(page, t('checkout.paymentProcessing')),
+  orderAsGuest: (page: Page) =>
+    page.getByRole('button', { name: t('checkout.guest.button') }),
+  /** A step's button that moves on to the next step. */
+  continueTo: (page: Page, step: CheckoutStep, next: CheckoutStep) =>
+    checkoutPages.activeStep(page, step).getByRole('button', {
+      name: t('checkout.steps.continueTo', {
+        step: t(`checkout.steps.${next}.title`),
+      }),
+    }),
+  sameAsBilling: (page: Page) =>
+    checkoutPages
+      .activeStep(page, 'shipping')
+      .getByRole('checkbox', { name: t('checkout.shipping.sameAsBilling') }),
+  /** A delivery method by the label it starts with; its price and delivery time follow. */
+  deliveryMethod: (page: Page, option: string) =>
+    checkoutPages
+      .activeStep(page, 'deliveryMethod')
+      .getByRole('radiogroup', {
+        name: t('checkout.deliveryMethod.title'),
+        exact: true,
+      })
+      .getByRole('radio', { name: new RegExp(`^${escapeRegExp(option)}`) }),
+  /** A payment method by the label the payment service gives it (test data). */
+  paymentMethod: (page: Page, label: string) =>
+    checkoutPages
+      .activeStep(page, 'payment')
+      .getByRole('radio', { name: label, exact: true }),
+  acceptTerms: (page: Page) =>
+    checkoutPages.activeStep(page, 'review').getByRole('checkbox', {
+      name: t('checkout.steps.review.acceptTerms'),
+    }),
+  buyNow: (page: Page) =>
+    checkoutPages
+      .activeStep(page, 'review')
+      .getByRole('button', { name: t('checkout.steps.review.buyNow') }),
+  /** The cart summary beside the steps. */
+  orderSummary: (page: Page) =>
+    page.getByRole('region', { name: t('cart.summary.title'), exact: true }),
+  /** The product links of the summary, one per cart line. */
+  orderSummaryItems: (page: Page) =>
+    checkoutPages.orderSummary(page).getByRole('link'),
+}
+
+export const orderCompletePage = {
+  heading: (page: Page) => h1(page, t('checkout.complete.thankYou')),
+  /** The order-number line; any number matches. */
+  orderNumber: (page: Page) =>
+    layout.main(page).getByText(tPattern('checkout.complete.orderNumber')),
+  /** The confirmation naming the order number and the e-mail it is sent to. */
+  confirmation: (page: Page, values: { orderNumber: string; email: string }) =>
+    layout
+      .main(page)
+      .getByText(tPattern('checkout.complete.confirmationMessage', values)),
+  summary: (page: Page) =>
+    page.getByRole('region', {
+      name: t('checkout.complete.orderSummary'),
+      exact: true,
+    }),
+  /** The order's product links in the order summary, one per order line. */
+  items: (page: Page) => orderCompletePage.summary(page).getByRole('link'),
+  item: (page: Page, name: string) =>
+    layout.main(page).getByRole('link', { name, exact: true }),
+  /** A line of the order details, such as the delivery method or an address line. */
+  detail: (page: Page, text: string) =>
+    layout.main(page).getByText(text, { exact: true }),
+}
+
+/** Reads the order number from the confirmation's order-number line. */
+export async function readOrderNumber(page: Page): Promise<string> {
+  const line = orderCompletePage.orderNumber(page)
+  await expect(line).toBeVisible()
+  const pattern = new RegExp(
+    `^${escapeRegExp(t('checkout.complete.orderNumber')).replace(
+      escapeRegExp('{orderNumber}'),
+      '(\\S+)'
+    )}$`
+  )
+  // Test data, not a check: commercetools may show the order id instead of a number
+  const orderNumber = pattern.exec(
+    (await line.textContent())?.trim() ?? ''
+  )?.[1]
+  expect(orderNumber, 'order number').toBeTruthy()
+  return orderNumber ?? ''
+}
+
+/** Label of an address form field; the storefront marks required ones with a trailing `*`. */
+const addressFieldName = (key: string) =>
+  new RegExp(`^${escapeRegExp(t(`address.form.fields.${key}`))}\\*?$`)
+
+// Country names come from the browser's Intl in the storefront's locale, not core/i18n
+const countryName = (countryCode: string) =>
+  new Intl.DisplayNames([LOCALE], { type: 'region' }).of(countryCode) ??
+  countryCode
+
+const addressForm = {
+  field: (scope: Locator, key: string) =>
+    scope.getByRole('textbox', { name: addressFieldName(key) }),
+  country: (scope: Locator) =>
+    scope.getByRole('combobox', {
+      name: t('address.form.fields.country'),
+      exact: true,
+    }),
+  /** The select's options open in a portal, outside the form. */
+  countryOption: (page: Page, countryCode: string) =>
+    page.getByRole('option', { name: countryName(countryCode), exact: true }),
+}
+
+/** Fills the address form inside `scope` with the test-data address and the e-mail. */
+export async function fillAddressForm(scope: Locator, email: string) {
+  const { countryCode, ...fields } = TEST_DATA.address
+  for (const [key, value] of Object.entries({ ...fields, email })) {
+    await addressForm.field(scope, key).fill(value)
+  }
+  await addressForm.country(scope).click()
+  await addressForm.countryOption(scope.page(), countryCode).click()
+  await expect(addressForm.country(scope)).toContainText(
+    countryName(countryCode)
+  )
+}
+
+/** Text of a price summary's total row; without an amount, any amount (captured). */
+const totalRowText = (amount?: string) =>
+  new RegExp(
+    `^${escapeRegExp(t('cart.summary.total'))}\\s*\\(${escapeRegExp(
+      t('cart.summary.taxNote')
+    )}\\)\\s*${
+      // Any spaces match: some currencies use non-breaking ones
+      amount ? escapeRegExp(amount).replace(/\s+/g, '\\s+') : '(.+?)'
+    }\\s*$`
+  )
+
+/** The total row of the price summary inside `scope`. */
+export const summaryTotal = (scope: Locator, amount?: string) =>
+  scope.getByText(totalRowText(amount))
+
+/** Reads the total the checkout summary shows, to compare it with the order's later. */
+export async function readSummaryTotal(page: Page): Promise<string> {
+  const row = summaryTotal(checkoutPages.orderSummary(page))
+  await expect(row).toBeVisible()
+  // Test data, not a check: the amount depends on the product and delivery
+  const amount = totalRowText().exec(
+    (await row.textContent())?.trim() ?? ''
+  )?.[1]
+  expect(amount, 'summary total').toBeTruthy()
+  return amount ?? ''
 }
 
 export const orderDetailPage = {
@@ -111,7 +278,6 @@ export const authSubpages = {
     page.getByText(t('account.registrationSuccess.errors.tokenRequired')),
 }
 
-// The demo payment provider page is not translated
 /** The demo's provider switcher at /setup: one group per category, one option per installed integration. */
 export const setupPage = {
   category: (page: Page, category: string) =>
@@ -127,8 +293,15 @@ export const setupPage = {
     }),
 }
 
+// The demo payment provider page is not translated
 export const mockedPaymentPage = {
   payNow: (page: Page) => page.getByRole('button', { name: 'Pay Now' }),
+}
+
+/** Pays on the demo payment page and waits for the order confirmation route. */
+export async function payOnMockedPaymentPage(page: Page) {
+  await mockedPaymentPage.payNow(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.checkoutComplete))
 }
 
 /** Matches the page URL once it is at this storefront path (query string allowed). */

@@ -20,7 +20,7 @@ export default async function Page({
   return (
     <PageContent className='flex flex-col'>
       <StandardContainer className='flex w-full flex-1 flex-col items-center justify-center py-8 pb-16 lg:py-16'>
-        <PaymentStep />
+        <PaymentStep PaymentPage={PaymentPage} />
       </StandardContainer>
     </PageContent>
   )
