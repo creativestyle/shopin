@@ -13,7 +13,11 @@
     "format": "prettier --write ./src",
     "format:check": "prettier --check --ignore-unknown ./src",
     "check-types": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest && npm run test:node",
+    "test:build": "rm -rf .test && tsc -p tsconfig.json --outDir .test --incremental false",
+    "test:node": "npm run test:build && node --test \".test/**/*.test.js\"",
+    "contract:record": "npm run test:build && CONTRACT_MODE=record node --env-file=../../../.env --test .test/__tests__/contract.test.js",
+    "contract:replay": "npm run test:build && CONTRACT_MODE=replay node --test .test/__tests__/contract.test.js"
   },
   "dependencies": {
     "@commercetools/platform-sdk": "^8.13.0",

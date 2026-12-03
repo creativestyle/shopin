@@ -13,7 +13,8 @@
     "format": "prettier --write ./src",
     "format:check": "prettier --check --ignore-unknown ./src",
     "check-types": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest && npm run test:node",
+    "test:node": "rm -rf .test && tsc -p tsconfig.json --outDir .test --incremental false && node --test \".test/**/*.test.js\""
   },
   "dependencies": {
     "@config/constants": "*",

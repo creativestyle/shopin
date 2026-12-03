@@ -58,6 +58,7 @@ export default [
       "**/.turbo/**",
       "**/storybook-static/**",
       "**/coverage/**",
+      "**/.test/**",
       "**/test-results/**",
       "**/playwright-report/**",
       ".claude/**",
