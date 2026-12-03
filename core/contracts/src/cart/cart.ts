@@ -59,6 +59,7 @@ export const PAYMENT_STATUSES = ['pending', 'paid', 'failed'] as const
 /** The cart's payment, as the shopper sees it: `paid` only once money was charged. */
 export const PaymentInfoResponseSchema = z
   .object({
+    // The chosen payment method's id (paymentMethods[].id), not its type
     method: z.string().min(1),
     provider: z.string().min(1),
     // In the request's language

@@ -31,11 +31,7 @@ type ErrorBody = ErrorCode &
   )
 
 const STATUS_BODY_MAP: Record<number, ErrorBody> = {
-  [HttpStatus.BAD_REQUEST]: {
-    statusCode: 400,
-    message: 'Validation failed',
-    issues: [] as ZodError['issues'],
-  },
+  [HttpStatus.BAD_REQUEST]: { statusCode: 400, message: 'Bad request' },
   [HttpStatus.UNAUTHORIZED]: {
     statusCode: 401,
     message: 'Unauthorized',
@@ -77,7 +73,7 @@ export class HttpErrorFilter implements ExceptionFilter {
 
     const status = this.getStatusFromException(exception)
     const body = this.mapExceptionToErrorBody(exception, status)
-    this.attachExceptionForLog(exception, request, status)
+    this.attachExceptionForLog(exception, request, body.statusCode)
 
     response.status(body.statusCode).json(body)
   }
@@ -113,11 +109,11 @@ export class HttpErrorFilter implements ExceptionFilter {
     // FrontendInputValidationException is the only validation error we can safely expose to the frontend.
     // Other validation errors should result in 500 without exposing details to prevent information leakage.
     if (exception instanceof FrontendInputValidationException) {
-      const baseError = STATUS_BODY_MAP[HttpStatus.BAD_REQUEST]
       return {
-        ...baseError,
+        statusCode: 400,
+        message: 'Validation failed',
         issues: exception.issues,
-      } as ErrorBody
+      }
     }
 
     // Carries an explicit reason code the frontend maps to a specific message.

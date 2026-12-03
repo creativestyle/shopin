@@ -30,6 +30,16 @@ describe('portError', () => {
 
     expect(portError('unavailable', noAnswer).message).toBe('fetch failed')
   })
+
+  it('logs the system error code fetch gives as its cause, and nothing else of the cause', () => {
+    const refused = new TypeError('fetch failed', {
+      cause: { code: 'ECONNREFUSED', secret: 'Authorization: Bearer abc' },
+    })
+
+    expect(portError('unavailable', refused).message).toBe(
+      'fetch failed (ECONNREFUSED)'
+    )
+  })
 })
 
 describe('translateErrors', () => {
@@ -89,6 +99,30 @@ describe('translateErrors', () => {
     const chosen = new HttpException('gone', 410)
 
     await expect(port.fail(chosen)).rejects.toBe(chosen)
+  })
+
+  it('rethrows the original error when the classifier itself throws', async () => {
+    const service = new Service()
+    const port = translateErrors({ service }, () => {
+      throw new Error('classifier bug')
+    }).service
+
+    await expect(port.fail(platformError)).rejects.toBe(platformError)
+  })
+
+  it('translates a rejected thenable that is not a native Promise', async () => {
+    const thenable = {
+      then: (_: unknown, reject: (e: unknown) => void) => reject(platformError),
+    }
+    const port = translateErrors(
+      { service: { call: () => thenable as unknown as Promise<never> } },
+      classify
+    ).service
+
+    await expect(port.call()).rejects.toMatchObject({
+      status: 503,
+      cause: platformError,
+    })
   })
 
   it('keeps results, state and private calls of the service', async () => {

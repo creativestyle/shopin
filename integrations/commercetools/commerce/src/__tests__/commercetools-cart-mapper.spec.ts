@@ -240,6 +240,18 @@ describe('mapCartToResponse payment', () => {
     expect(response.paymentInfo?.status).toBe('failed')
   })
 
+  it('stays pending when a charge failed after the money was authorized', () => {
+    const response = mapCartToResponse(
+      cartWithPayment([
+        { type: 'Authorization', state: 'Success' },
+        { type: 'Charge', state: 'Failure' },
+      ]),
+      'de-DE'
+    )
+
+    expect(response.paymentInfo?.status).toBe('pending')
+  })
+
   it('goes by the latest attempt: a retry after a decline is pending again', () => {
     const response = mapCartToResponse(
       cartWithPayment([

@@ -20,5 +20,9 @@ export const classifyAlgoliaError: ClassifyError = (error) => {
       ? 'timeout'
       : 'unavailable'
   }
+  // The answer wasn't the JSON the API sends
+  if (name === 'DeserializationError') {
+    return 'bad-gateway'
+  }
   return status === 429 ? 'unavailable' : undefined
 }

@@ -253,8 +253,9 @@ type ApiPayment = NonNullable<
 >[number]
 
 /**
- * Money is charged only by a successful Charge; a successful Authorization merely reserves it. Otherwise the
- * latest attempt counts, so a retry after a decline is pending again.
+ * Money is charged only by a successful Charge; a successful Authorization merely reserves it. `failed` only
+ * when nothing succeeded and the latest attempt failed: a retry after a decline is pending again, and so is a
+ * failed charge on money still authorized.
  */
 function paymentStatus(
   transactions: NonNullable<ApiPayment['obj']>['transactions']
@@ -262,7 +263,10 @@ function paymentStatus(
   if (transactions?.some((t) => t.type === 'Charge' && t.state === 'Success')) {
     return 'paid'
   }
-  return transactions?.at(-1)?.state === 'Failure' ? 'failed' : 'pending'
+  const nothingSucceeded = !transactions?.some((t) => t.state === 'Success')
+  return nothingSucceeded && transactions?.at(-1)?.state === 'Failure'
+    ? 'failed'
+    : 'pending'
 }
 
 /** The cart's one payment (needs `paymentInfo.payments[*]` expanded) as a neutral summary. */

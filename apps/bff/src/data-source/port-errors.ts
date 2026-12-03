@@ -29,7 +29,13 @@ export function portError(kind: PortErrorKind, cause: unknown): HttpException {
       ? cause
       : ((cause as { error?: unknown })?.error ?? cause)
   const message = source instanceof Error ? source.message : String(source)
-  return new EXCEPTIONS[kind](message, { cause })
+  // fetch puts the system error (ECONNREFUSED, ENOTFOUND) in its cause; only that code is logged, since a
+  // platform's error may carry the request with its Authorization header
+  const code = (source as { cause?: { code?: unknown } })?.cause?.code
+  return new EXCEPTIONS[kind](
+    typeof code === 'string' ? `${message} (${code})` : message,
+    { cause }
+  )
 }
 
 /**
@@ -41,8 +47,16 @@ export function translateErrors<T extends object>(
   classify: ClassifyError
 ): T {
   const translate = (error: unknown) => {
-    const kind = error instanceof HttpException ? undefined : classify(error)
-    return kind ? portError(kind, error) : error
+    if (error instanceof HttpException) {
+      return error
+    }
+    try {
+      const kind = classify(error)
+      return kind ? portError(kind, error) : error
+    } catch {
+      // A classifier bug must not hide the platform's error
+      return error
+    }
   }
   const wrap = (service: object) =>
     new Proxy(service, {
@@ -54,8 +68,9 @@ export function translateErrors<T extends object>(
         return (...args: unknown[]) => {
           try {
             const result: unknown = value.apply(target, args)
-            return result instanceof Promise
-              ? result.catch((error: unknown) => {
+            return typeof (result as PromiseLike<unknown> | null)?.then ===
+              'function'
+              ? Promise.resolve(result).catch((error: unknown) => {
                   throw translate(error)
                 })
               : result

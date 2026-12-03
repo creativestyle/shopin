@@ -27,11 +27,30 @@ describe('mock CartPaymentService', () => {
     const summary = {
       method: 'invoice',
       provider: 'mocked',
+      name: 'Invoice',
       status: 'pending',
       amount: cart.grandTotal,
     }
     expect(CartResponseSchema.parse(cart).paymentInfo).toEqual(summary)
     expect(cart.paymentInfo).toEqual(summary)
+  })
+
+  it('brings the payment amount up to date with the cart total before the order', async () => {
+    const { cartService, paymentService } = createServices()
+    const { id } = await cartService.createCart()
+    await cartService.addToCart(id, 'p-1', undefined, 2)
+    await paymentService.setPaymentMethod(id, {
+      paymentMethodId: 'invoice',
+      provider: 'mocked',
+      paymentMethodName: 'Invoice',
+    })
+    const discounted = await cartService.addDiscountCode(id, 'SAVE10')
+
+    await paymentService.verifyAndUpdatePaymentAmounts(id)
+
+    const { paymentInfo } = await cartService.getCart(id)
+    expect(paymentInfo?.amount).toEqual(discounted.grandTotal)
+    expect(paymentInfo?.name).toBe('Invoice')
   })
 })
 

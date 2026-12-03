@@ -97,9 +97,14 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
       })
     )
 
-    await expect(service.setPaymentMethod('cart-1', request)).rejects.toThrow(
-      'payment has already been successfully processed'
-    )
+    await expect(
+      service.setPaymentMethod('cart-1', request)
+    ).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining(
+        'payment has already been successfully processed'
+      ),
+    })
     expect(cartService.updateCartWithActions).not.toHaveBeenCalled()
   })
 
@@ -151,6 +156,21 @@ describe('CommercetoolsCartPaymentService verifyAndUpdatePaymentAmounts', () => 
     await expect(service.verifyAndUpdatePaymentAmounts('cart-1')).rejects.toBe(
       platformError
     )
+  })
+
+  it('refuses to move a payment that already went through: the cart changed after it', async () => {
+    const { service, updatePayment } = createService(
+      cart({
+        method: 'invoice',
+        amountPlanned: 1500,
+        transactions: [{ type: 'Authorization', state: 'Success' }],
+      })
+    )
+
+    await expect(
+      service.verifyAndUpdatePaymentAmounts('cart-1')
+    ).rejects.toMatchObject({ status: 409 })
+    expect(updatePayment).not.toHaveBeenCalled()
   })
 
   it('leaves a payment that matches the cart total alone', async () => {

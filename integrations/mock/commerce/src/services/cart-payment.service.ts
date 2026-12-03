@@ -21,6 +21,7 @@ export class CartPaymentService {
       paymentInfo: {
         method: validatedRequest.paymentMethodId,
         provider: validatedRequest.provider,
+        name: validatedRequest.paymentMethodName,
         status: 'pending',
         amount: cart.grandTotal,
       },
@@ -30,17 +31,15 @@ export class CartPaymentService {
     return updatedCart
   }
 
+  /** The cart may have changed since the payment was set (a discount code, a quantity): bring its amount up to date. */
   async verifyAndUpdatePaymentAmounts(cartId: string): Promise<void> {
-    // In mock API, payment amounts are always set correctly when payment method is set
-    // This is a no-op for mock, but in real implementation it would verify and update amounts
     const cart = await this.cartService.getCart(cartId)
-
-    // Verify that payment exists and cart has items
     if (!cart.paymentInfo) {
       throw new Error('No payment method set for cart')
     }
-
-    // In mock, we assume payment amounts are always correct
-    // Real implementation would check and update if needed
+    cartStore.set(cartId, {
+      ...cart,
+      paymentInfo: { ...cart.paymentInfo, amount: cart.grandTotal },
+    })
   }
 }

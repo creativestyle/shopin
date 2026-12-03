@@ -2,9 +2,20 @@ import { ClientBuilder } from '@commercetools/ts-client'
 import { createApiBuilderFromCtpClient } from '@commercetools/platform-sdk'
 import { classifyCommercetoolsError } from '../errors'
 
-/** What a service's commercetools call throws when the HTTP call ends the way `fetch` does here. */
-async function clientError(fetch: () => Promise<Response>): Promise<unknown> {
-  const client = new ClientBuilder()
+/** What a commercetools call throws when the HTTP call ends the way `fetch` does here. */
+async function clientError(
+  fetch: () => Promise<Response>,
+  { tokenHost }: { tokenHost?: () => Promise<Response> } = {}
+): Promise<unknown> {
+  const builder = tokenHost
+    ? new ClientBuilder().withClientCredentialsFlow({
+        host: 'https://auth.example.test',
+        projectKey: 'project',
+        credentials: { clientId: 'id', clientSecret: 'secret' },
+        httpClient: tokenHost,
+      })
+    : new ClientBuilder()
+  const client = builder
     .withHttpMiddleware({
       host: 'https://api.example.test',
       httpClient: fetch as never,
@@ -62,6 +73,33 @@ describe('classifyCommercetoolsError', () => {
     )
 
     expect(classifyCommercetoolsError(error)).toBe('timeout')
+  })
+
+  // A proxy's HTML error page: the client fails to parse it before it reads the status (503 would otherwise
+  // read as unavailable, so only the parse failure gives a bad gateway)
+  const htmlPage = () =>
+    Promise.resolve(
+      new Response('<html><body>503 Service Unavailable</body></html>', {
+        status: 503,
+        headers: { 'Content-Type': 'text/html' },
+      })
+    )
+
+  it('reads an HTML error page from the API host as a bad gateway', async () => {
+    expect(classifyCommercetoolsError(await clientError(htmlPage))).toBe(
+      'bad-gateway'
+    )
+  })
+
+  it('reads an HTML error page from the token host as a bad gateway', async () => {
+    const api = jest.fn()
+
+    expect(
+      classifyCommercetoolsError(
+        await clientError(api, { tokenHost: htmlPage })
+      )
+    ).toBe('bad-gateway')
+    expect(api).not.toHaveBeenCalled()
   })
 
   it('reads paging past the searchable range as a bad request', async () => {

@@ -2,10 +2,11 @@ import type { ClassifyError, PortErrorKind } from '@core/integration-kit'
 
 /**
  * What the commercetools client throws: an error with the answer's `statusCode`; with no answer, `statusCode` 0
- * wrapped as `{ error }`, or for a timeout the abort as `body`.
+ * wrapped as `{ error }`, with the cause (the abort, or the parse failure) as its own `error`.
  */
 type ClientError = {
   statusCode?: unknown
+  error?: unknown
   body?: { name?: unknown; errors?: { code?: unknown; message?: unknown }[] }
 }
 
@@ -40,7 +41,20 @@ export const classifyCommercetoolsError: ClassifyError = (error) => {
   if (typeof source !== 'object' || source === null) {
     return undefined
   }
-  const { statusCode, body } = source as ClientError
+  // A call aborted by its timeout outside the client's own (the token host, called with a signal), bare or as the
+  // cause of the error the server client's token flow throws for it
+  const aborted = [source, (source as { cause?: unknown }).cause].some((e) =>
+    /^(AbortError|TimeoutError)$/.test(String((e as Error)?.name))
+  )
+  if (aborted) {
+    return 'timeout'
+  }
+  const { statusCode, error: cause, body } = source as ClientError
+  // An answer that isn't JSON (a proxy's HTML error page): the client fails to parse it before it reads the
+  // status, bare on the token host and as the cause of a status-0 error on the API host
+  if (source instanceof SyntaxError || cause instanceof SyntaxError) {
+    return 'bad-gateway'
+  }
   if (/abort|timeout/i.test(String(body?.name))) {
     return 'timeout'
   }

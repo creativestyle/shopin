@@ -1,13 +1,32 @@
 import { integration } from '..'
-import { algoliasearch } from 'algoliasearch'
+import { createAlgoliaClient } from '../create-algolia-client'
 import { classifyAlgoliaError } from '../errors'
 
 type Answer = { status: number; content: string; isTimedOut: boolean }
 
-/** What a search throws when every host answers the way `answer` does. */
-async function searchError(answer: Answer): Promise<unknown> {
-  const client = algoliasearch('APP', 'key', {
-    requester: { send: async () => answer },
+/** Every host answers the way the test sets `answer`: the shop's client, on a requester the test controls. */
+let answer: Answer
+const send = jest.fn(async () => answer)
+jest.mock('algoliasearch', () => {
+  const actual =
+    jest.requireActual<typeof import('algoliasearch')>('algoliasearch')
+  return {
+    ...actual,
+    algoliasearch: (
+      ...[appId, apiKey, options]: Parameters<typeof actual.algoliasearch>
+    ) =>
+      actual.algoliasearch(appId, apiKey, { ...options, requester: { send } }),
+  }
+})
+
+/** What a search throws when every host answers this way. */
+async function searchError(next: Answer): Promise<unknown> {
+  answer = next
+  send.mockClear()
+  const { client } = createAlgoliaClient({
+    appId: 'APP',
+    searchApiKey: 'key',
+    indexName: 'products',
   })
   return client
     .searchSingleIndex({ indexName: 'products', searchParams: { query: 'x' } })
@@ -46,10 +65,23 @@ describe('classifyAlgoliaError', () => {
     ).toBe('timeout')
   })
 
-  it('reads a rate limit as unavailable', async () => {
+  it('reads a rate limit as unavailable, at once', async () => {
     expect(classifyAlgoliaError(await searchError(status(429)))).toBe(
       'unavailable'
     )
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads an answer that is not JSON as a bad gateway', async () => {
+    expect(
+      classifyAlgoliaError(
+        await searchError({
+          status: 200,
+          content: '<html>Maintenance</html>',
+          isTimedOut: false,
+        })
+      )
+    ).toBe('bad-gateway')
   })
 
   it.each([400, 403, 404])(

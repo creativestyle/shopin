@@ -179,6 +179,18 @@ describe('HttpErrorFilter', () => {
     })
   })
 
+  it('logs the stack of an exception whose status it answers as 500', () => {
+    const { host, getStatus, request } = createHttpHostMock()
+
+    new HttpErrorFilter().catch(new HttpException('gone', 410), host)
+
+    expect(getStatus()).toBe(500)
+    expect(request.__nestException).toHaveProperty(
+      'stack',
+      expect.stringContaining('gone')
+    )
+  })
+
   it('returns 500 for generic Error', () => {
     const { host, getStatus, getJson, request } = createHttpHostMock()
     const filter = new HttpErrorFilter()
@@ -229,7 +241,7 @@ describe('HttpErrorFilter', () => {
       new HttpErrorFilter().catch(portError('bad-request', platformError), host)
 
       expect(getStatus()).toBe(400)
-      expect(JSON.stringify(getJson())).not.toContain(platformMessage)
+      expect(getJson()).toEqual({ statusCode: 400, message: 'Bad request' })
     })
 
     it('answers a platform rejection of our own bad call with a fixed 500', async () => {

@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   Inject,
   NotFoundException,
@@ -167,7 +168,7 @@ export class CartPaymentService {
       }
 
       // Payment has Success transactions but different method - we can't change it
-      throw new Error(
+      throw new ConflictException(
         'Cannot change payment method: payment has already been successfully processed'
       )
     }
@@ -248,7 +249,7 @@ export class CartPaymentService {
       if (paymentAmount !== cartTotal || paymentCurrency !== currencyCode) {
         if (this.hasSuccessTransactions(payment)) {
           // Payment has Success transactions but amount doesn't match - this is a problem
-          throw new Error(
+          throw new ConflictException(
             `Payment amount (${paymentAmount} ${paymentCurrency}) does not match cart total (${cartTotal} ${currencyCode}). Payment has already been successfully processed and cannot be updated.`
           )
         }

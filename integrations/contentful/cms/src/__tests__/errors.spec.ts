@@ -62,6 +62,32 @@ describe('classifyContentfulError', () => {
     expect(classifyContentfulError(error)).toBeUndefined()
   })
 
+  it('reads a 200 answer that is not GraphQL as a bad gateway', async () => {
+    const error = await queryError(() =>
+      Promise.resolve(
+        new Response('<html><body>Maintenance</body></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        })
+      )
+    )
+
+    expect(classifyContentfulError(error)).toBe('bad-gateway')
+  })
+
+  it('reads a JSON answer that does not parse as a bad gateway', async () => {
+    const error = await queryError(() =>
+      Promise.resolve(
+        new Response('{"data": {', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    )
+
+    expect(classifyContentfulError(error)).toBe('bad-gateway')
+  })
+
   it.each([400, 401, 404])(
     'leaves a %i for a call our own code or config got wrong',
     async (status) => {
