@@ -806,6 +806,51 @@ test(
 );
 
 test(
+  "use <category> none refuses when a blank line sits above the key, also below a comment: it would stay behind",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  // pages and layout\n\n  cms: 'mock',\n  psp: 'mock',",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      assert.deepEqual((await use(root, ["cms", "none"])).errors, [
+        `${CONFIG_FILE}:7: a blank line sits above "cms" and would stay behind; remove it by hand, then run the command again.`,
+      ]);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "use <category> none refuses when a blank line sits above the key, so switching back cannot move it",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n\n  cms: 'mock',\n  psp: 'mock',",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      assert.deepEqual((await use(root, ["cms", "none"])).errors, [
+        `${CONFIG_FILE}:6: a blank line sits above "cms" and would stay behind; remove it by hand, then run the command again.`,
+      ]);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "a block comment at the end of the line above is no comment line: none and back give the file back",
+  withShop(
+    "  demo: false,\n  commerce: 'mock', /* the platform */\n  cms: 'mock',\n  psp: 'mock',",
+    {},
+    async (root) => {
+      const file = join(root, CONFIG_FILE);
+      const original = readFileSync(file, "utf8");
+      assert.deepEqual(await use(root, ["cms", "none"]), { ok: true });
+      assert.deepEqual(await use(root, ["cms", "mock"]), { ok: true });
+      assert.equal(readFileSync(file, "utf8"), original);
+    },
+  ),
+);
+
+test(
   "use refuses, writing nothing, when its edit would not give the intended config (a key inside a block comment)",
   withShop(
     "  demo: false,\n  /*\n  cms: 'mock',\n  */\n  commerce: 'mock',\n  cms: 'mock',",

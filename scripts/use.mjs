@@ -92,24 +92,29 @@ async function nextConfig(root, config, args) {
 }
 
 // A whole value on its key's line (a string, a one-line array, a boolean or null), between the key and an optional
-// comma and comment, and its line ending (LF or CRLF). Only the value is replaced, so switching back gives the line
-// back; `none` removes the whole line, a comment at its end included (one above it is refused: commentAbove).
+// comma and comment (`// …` or `/* … */`), and its line ending (LF or CRLF). Only the value is replaced, so switching
+// back gives the line back; `none` removes the whole line, a comment at its end included (a blank or comment line
+// right above it is refused: leftBehind).
 const VALUE = String.raw`'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|true|false|null`;
 const keyLine = (key) =>
   new RegExp(
-    String.raw`^([ \t]*)(${key}:[ \t]*)(${VALUE})([ \t]*,?[ \t]*(?:\/\/.*)?)$(\r?\n|)`,
+    String.raw`^([ \t]*)(${key}:[ \t]*)(${VALUE})([ \t]*,?[ \t]*(?:\/\/.*|\/\*.*\*\/)?)$(\r?\n|)`,
     "m",
   );
 const notOnOneLine = (key) => ({
   error: `${CONFIG_FILE}: "${key}" is not on one line; edit it by hand.`,
 });
 
-/** `none` takes the key's line only: a comment line right above it would stay behind, above another key. */
-function commentAbove(text, key) {
+/** `none` takes the key's line only: a blank or comment line right above it would stay behind, where switching back cannot put it. */
+function leftBehind(text, key) {
   const before = text.slice(0, text.match(keyLine(key)).index).split(/\r?\n/);
-  const above = before.at(-2)?.trim() ?? "";
-  return /^(\/\/|\/\*|\*)/.test(above) || above.endsWith("*/")
-    ? `${CONFIG_FILE}:${before.length - 1}: the comment "${above}" sits above "${key}" and would stay behind; move or remove it by hand, then run the command again.`
+  const above = before.at(-2)?.trim();
+  const where = `${CONFIG_FILE}:${before.length - 1}:`;
+  if (above === "") {
+    return `${where} a blank line sits above "${key}" and would stay behind; remove it by hand, then run the command again.`;
+  }
+  return /^(\/\/|\/\*|\*)/.test(above ?? "")
+    ? `${where} the comment "${above}" sits above "${key}" and would stay behind; move or remove it by hand, then run the command again.`
     : undefined;
 }
 
@@ -124,9 +129,9 @@ function editConfigText(text, config, next) {
     }
     const line = keyLine(key);
     if (line.test(out)) {
-      const comment = !Object.hasOwn(next, key) && commentAbove(out, key);
-      if (comment) {
-        return { error: comment };
+      const stays = !Object.hasOwn(next, key) && leftBehind(out, key);
+      if (stays) {
+        return { error: stays };
       }
       out = out.replace(line, (_line, indent, name, _value, rest, newline) =>
         Object.hasOwn(next, key)
