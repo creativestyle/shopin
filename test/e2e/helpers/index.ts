@@ -15,7 +15,12 @@
  */
 
 import { createHmac } from 'node:crypto'
-import { expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
+import {
+  expect,
+  type APIRequestContext,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test'
 import { APP_BASE, APP_PORT, MOCK_BFF_BASE, E2E_DRAFT_SECRET } from '../config'
 import type { RecordedRequest } from '../mock-bff/server'
 
@@ -166,7 +171,10 @@ export function buildDirectPreviewUrl(
 }
 
 /** Who may frame the page at `url`, which must render (2xx): its Content-Security-Policy header (undefined without one). */
-export async function framingPolicyOf(request: APIRequestContext, url: string): Promise<string | undefined> {
+export async function framingPolicyOf(
+  request: APIRequestContext,
+  url: string
+): Promise<string | undefined> {
   const response = await request.get(url, { maxRedirects: 0 })
   expect(response.ok(), `${url} answered ${response.status()}`).toBe(true)
   return response.headers()['content-security-policy']
