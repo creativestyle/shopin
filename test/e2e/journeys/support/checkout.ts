@@ -8,9 +8,9 @@ import { bffApi } from './bff-api'
 import { findProductUrl, openRoute, productPage } from './pages'
 import { TEST_DATA, uniqueEmail } from './test-data'
 
-/** Adds a product of the test-data category from its product page. */
-export async function addProductToCart(page: Page) {
-  await openRoute(page, await findProductUrl(page))
+/** Adds a product from its product page: the one at `href`, or one of the test-data category. */
+export async function addProductToCart(page: Page, href?: string) {
+  await openRoute(page, href ?? (await findProductUrl(page)))
   const added = page.waitForResponse(
     (res) =>
       res.url().includes('/cart/items') && res.request().method() === 'POST'
