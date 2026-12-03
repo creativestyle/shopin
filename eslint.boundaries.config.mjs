@@ -87,6 +87,24 @@ export default [
     },
   },
   {
+    // core/contracts/src/testing holds test helpers (node:test): only tests import them
+    files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    ignores: ["**/__tests__/**", "**/*.{test,spec}.*", "**/test/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@core/contracts/testing/*"],
+              message: "Test helpers: import them from tests only.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // config files may point at integration folders by path (tsconfig references, watch lists, …)
     files: ["**/*.config.{ts,mts,cts,js,mjs,cjs}", "**/eslint.config.*"],
     rules: {

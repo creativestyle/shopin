@@ -1,3 +1,6 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import { Logger } from '@nestjs/common'
 import { CommercetoolsScopeCheck, missingScopes } from '../scope-check'
 
@@ -39,16 +42,16 @@ const OUTSIDE_SIGN_IN = [
 
 describe('commercetools start-up scope check', () => {
   it("with commercetools' own sign-in only: names the token and server scopes, not the outside sign-in's", () => {
-    expect(missingScopes('', 'shop', false)).toEqual(ALWAYS)
-    expect(missingScopes(granted(...ALWAYS), 'shop', false)).toEqual([])
+    assert.deepEqual(missingScopes('', 'shop', false), ALWAYS)
+    assert.deepEqual(missingScopes(granted(...ALWAYS), 'shop', false), [])
   })
 
   it('with a sign-in that is not commercetools’ own: names the outside sign-in’s scopes too', () => {
-    expect(missingScopes('', 'shop', true)).toEqual([
+    assert.deepEqual(missingScopes('', 'shop', true), [
       ...ALWAYS,
       ...OUTSIDE_SIGN_IN,
     ])
-    expect(
+    assert.deepEqual(
       missingScopes(
         granted(
           ...ALWAYS,
@@ -59,19 +62,26 @@ describe('commercetools start-up scope check', () => {
         ),
         'shop',
         true
-      )
-    ).toEqual([])
+      ),
+      []
+    )
   })
 
   it('manage_project covers everything; a scope of another project does not count', () => {
-    expect(missingScopes(granted('manage_project'), 'shop', true)).toEqual([])
-    expect(missingScopes('manage_project:other', 'shop', true)).toHaveLength(
+    assert.deepEqual(missingScopes(granted('manage_project'), 'shop', true), [])
+    assert.equal(
+      missingScopes('manage_project:other', 'shop', true).length,
       ALWAYS.length + OUTSIDE_SIGN_IN.length
     )
   })
 
   it("asks for the client's token at start and names what is missing", async () => {
-    const fetchToken = jest.fn(async () => ({
+    const fetchToken = mock.fn<
+      (
+        url: string,
+        init: { body: unknown; signal: unknown }
+      ) => Promise<{ ok: boolean; json: () => Promise<unknown> }>
+    >(async () => ({
       ok: true,
       json: async () => ({ scope: granted(...ALWAYS, 'manage_orders') }),
     }))
@@ -81,24 +91,26 @@ describe('commercetools start-up scope check', () => {
       true
     ).onModuleInit(fetchToken as never)
 
-    expect(missing).toEqual([
+    assert.deepEqual(missing, [
       'manage_shopping_lists',
       'manage_payments',
       'view_shipping_methods or view_orders',
     ])
-    expect(fetchToken).toHaveBeenCalledWith(
-      'https://auth.example/oauth/token',
-      expect.objectContaining({
-        body: 'grant_type=client_credentials',
-        // a hanging auth server does not hold up the start
-        signal: expect.any(AbortSignal),
-      })
+    assert.ok(
+      calledWith(
+        fetchToken,
+        'https://auth.example/oauth/token',
+        (init: { body?: unknown; signal?: unknown }) =>
+          init.body === 'grant_type=client_credentials' &&
+          // a hanging auth server does not hold up the start
+          init.signal instanceof AbortSignal
+      )
     )
   })
 
   it('reports refused credentials as such, not as missing scopes', async () => {
-    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
-    const fetchToken = jest.fn(async () => ({
+    const warn = mock.method(Logger.prototype, 'warn', () => {})
+    const fetchToken = mock.fn(async () => ({
       ok: false,
       status: 401,
       json: async () => ({ error: 'invalid_client' }),
@@ -109,8 +121,14 @@ describe('commercetools start-up scope check', () => {
       true
     ).onModuleInit(fetchToken as never)
 
-    expect(missing).toEqual([])
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('401'))
-    warn.mockRestore()
+    assert.deepEqual(missing, [])
+    assert.ok(
+      calledWith(
+        warn,
+        (message: unknown) =>
+          typeof message === 'string' && message.includes('401')
+      )
+    )
+    warn.mock.restore()
   })
 })

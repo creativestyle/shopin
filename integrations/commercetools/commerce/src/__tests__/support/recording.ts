@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 /**
@@ -41,13 +41,32 @@ async function read(...[input, init]: Parameters<typeof fetch>) {
   }
 }
 
+/** The catalog reads the contract makes: nothing else (a cart, a customer) is ever recorded */
+const RECORDED =
+  /^\/(product-projections|categories|product-types|products\/search)(\?|$)/
+/** Who created or changed a resource (staff, API clients, customers): never needed, never kept */
+const AUDIT_KEYS = new Set(['createdBy', 'lastModifiedBy'])
+const withoutAudit = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(withoutAudit)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.entries(value)
+            .filter(([key]) => !AUDIT_KEYS.has(key))
+            .map(([key, item]) => [key, withoutAudit(item)])
+        )
+      : value
+
 export function recordingFetch(
   realFetch: typeof fetch,
   exchanges: Exchange[]
 ): typeof fetch {
   return async (input, init) => {
-    const response = await realFetch(input, init)
     const { url, method, path, body } = await read(input, init)
+    if (!isTokenRequest(url) && !RECORDED.test(path)) {
+      throw new Error(`not recorded: ${method} ${path} is not a catalog read`)
+    }
+    const response = await realFetch(input, init)
     if (!isTokenRequest(url)) {
       const text = await response.clone().text()
       exchanges.push({
@@ -55,15 +74,15 @@ export function recordingFetch(
         url: path,
         body,
         status: response.status,
-        response: text ? (JSON.parse(text) as unknown) : undefined,
+        response: text ? withoutAudit(JSON.parse(text)) : undefined,
       })
     }
     return response
   }
 }
 
-export function replayFetch(exchanges: Exchange[]): typeof fetch {
-  const unused = [...exchanges]
+/** Answers from `unused`, taking each exchange out as it is replayed: what is left was recorded but not asked for */
+export function replayFetch(unused: Exchange[]): typeof fetch {
   return async (input, init) => {
     const { url, method, path, body } = await read(input, init)
     if (isTokenRequest(url)) {
@@ -103,6 +122,14 @@ const PERSONAL_KEYS = new Set(
 const SECRET_KEY = /token|secret|password|authorization/i
 const EMAIL = /[^\s@"]+@[^\s@"]+\.[^\s@"]+/
 
+const decoded = (text: string) => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
 /** Where a value holds a credential or personal data, as JSON paths; empty when the value is clean. */
 export function findSensitive(
   value: unknown,
@@ -111,7 +138,9 @@ export function findSensitive(
 ): string[] {
   if (typeof value === 'string') {
     const isSecret = secrets.some((s) => s && value.includes(s))
-    return isSecret || EMAIL.test(value) ? [path] : []
+    return isSecret || EMAIL.test(value) || EMAIL.test(decoded(value))
+      ? [path]
+      : []
   }
   if (Array.isArray(value)) {
     return value.flatMap((item, i) =>
@@ -146,6 +175,8 @@ export function writeRecording(
       `Recording refused, nothing written: credentials or personal data at\n  ${found.join('\n  ')}`
     )
   }
-  mkdirSync(dirname(file), { recursive: true })
+  // data of a real project: readable by its owner only
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   writeFileSync(file, `${JSON.stringify(recording, null, 2)}\n`)
+  chmodSync(file, 0o600) // also when an earlier recording is overwritten
 }

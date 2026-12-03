@@ -43,9 +43,14 @@ function shop(config, workspaces) {
   return root;
 }
 
-test("names every integration that is not installed, with the line that installs it and its partner", async () => {
+test("names every integration that is not installed, with a line that setup accepts: its partner, and a default the switch breaks", async () => {
   const root = shop(
-    { demo: true, commerce: ["mock", "commercetools"], cms: "mock" },
+    {
+      demo: true,
+      commerce: ["mock", "commercetools"],
+      cms: "mock",
+      auth: ["mock", "commercetools"],
+    },
     [
       "integrations/mock/commerce",
       "integrations/commercetools/commerce",
@@ -58,7 +63,7 @@ test("names every integration that is not installed, with the line that installs
   const line = (path) => missing.find((m) => m.path === path)?.install;
   assert.equal(
     line("integrations/algolia/search"),
-    "npm run use search algolia commerce commercetools",
+    "npm run use search algolia commerce commercetools auth commercetools",
   );
   assert.equal(
     line("integrations/contentful/cms"),
@@ -78,5 +83,28 @@ test("leaves out a partner the config already has as its default", async () => {
   assert.equal(
     missing.find((m) => m.path === "integrations/algolia/search")?.install,
     "npm run use search algolia",
+  );
+});
+
+test("says to edit the config by hand when no command can make the switch", async () => {
+  const root = shop(
+    {
+      demo: false,
+      commerce: "commercetools",
+      search: "algolia",
+      auth: "commercetools",
+    },
+    [
+      "integrations/commercetools/commerce",
+      "integrations/algolia/search",
+      "integrations/commercetools/auth",
+    ],
+  );
+
+  const missing = await notInstalled(root);
+
+  assert.equal(
+    missing.find((m) => m.path === "integrations/mock/commerce")?.install,
+    'leave out search "algolia" (it requires commerce "commercetools") in config/shop/shopin.config.ts, then npm run use commerce mock auth mock',
   );
 });

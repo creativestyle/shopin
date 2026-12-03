@@ -92,7 +92,7 @@ commercetools through a fake API.
 
   ```bash
   npm run use demo                     # every integration of each configured category
-  npm run use search algolia commerce commercetools   # Algolia: no search line in the config; needs commercetools
+  npm run use search algolia commerce commercetools auth commercetools   # Algolia: no search line; needs commercetools
   npm run integrations:check           # names what is not installed, with the line that installs it
   ```
 

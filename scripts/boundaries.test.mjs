@@ -45,3 +45,27 @@ test("no other file of @config/shop may, and the wiring file may not reach into 
     ["shopin/no-integration-imports"],
   );
 });
+
+const TEST_HELPER =
+  "import { calledWith } from '@core/contracts/testing/mock-calls'\n";
+
+test("the shared test helpers are imported by tests only, never by code that ships", async () => {
+  for (const path of [
+    "apps/bff/src/features/cart/x.ts",
+    "apps/presentation/features/cart/x.tsx",
+    "integrations/mock/commerce/src/services/x.ts",
+  ]) {
+    assert.deepEqual(
+      await errors(path, TEST_HELPER),
+      ["no-restricted-imports"],
+      path,
+    );
+  }
+  for (const path of [
+    "integrations/mock/commerce/src/__tests__/x.spec.ts",
+    "integrations/mock/commerce/src/__tests__/x.test.ts",
+    "apps/bff/test/x.test.mjs",
+  ]) {
+    assert.deepEqual(await errors(path, TEST_HELPER), [], path);
+  }
+});

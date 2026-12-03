@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it, mock } from 'node:test'
 import { randomUUID } from 'crypto'
 import { CartService, CustomerService, OrderService } from '..'
 import {
@@ -17,7 +19,7 @@ function createServices() {
   const sessions = new MockSessionService({
     getAccessToken: async () => accessToken,
   } as never)
-  const logger = { setContext: jest.fn(), warn: jest.fn(), info: jest.fn() }
+  const logger = { setContext: mock.fn(), warn: mock.fn(), info: mock.fn() }
   const language = { getCurrentLanguage: () => 'en-US' }
 
   return {
@@ -70,11 +72,11 @@ describe('mock customer, cart and order ownership', () => {
     const guest = guestSession()
     services.useToken(guest.accessToken)
     const guestCart = await services.cart.createCart()
-    await expect(services.cart.getActiveCart()).resolves.toBeNull()
+    assert.equal(await services.cart.getActiveCart(), null)
 
     services.useToken(signIn(customerId, guest.accessToken).accessToken)
 
-    await expect(services.cart.getActiveCart()).resolves.toMatchObject({
+    assert.partialDeepStrictEqual(await services.cart.getActiveCart(), {
       id: guestCart.id,
     })
   })
@@ -95,15 +97,16 @@ describe('mock customer, cart and order ownership', () => {
     services.useToken(signIn(customerId, guest.accessToken).accessToken)
 
     const active = await services.cart.getActiveCart()
-    expect(active?.id).toBe(customerCart.id)
-    expect(
-      active?.lineItems.map(({ productId, quantity }) => [productId, quantity])
-    ).toEqual([
-      ['p-1', 2],
-      ['p-2', 1],
-    ])
-    expect(active?.itemCount).toBe(3)
-    await expect(services.cart.getCart(guestCart.id)).rejects.toMatchObject({
+    assert.equal(active?.id, customerCart.id)
+    assert.deepEqual(
+      active?.lineItems.map(({ productId, quantity }) => [productId, quantity]),
+      [
+        ['p-1', 2],
+        ['p-2', 1],
+      ]
+    )
+    assert.equal(active?.itemCount, 3)
+    await assert.rejects(services.cart.getCart(guestCart.id), {
       status: 404,
     })
   })
@@ -127,12 +130,15 @@ describe('mock customer, cart and order ownership', () => {
     })
     const order = await services.order.createOrder({ cartId: cart.id })
 
-    expect(order.email).toBe(email)
+    assert.equal(order.email, email)
     const history = await services.order.getOrders()
-    expect(history.orders.map(({ id }) => id)).toEqual([order.id])
+    assert.deepEqual(
+      history.orders.map(({ id }) => id),
+      [order.id]
+    )
 
     services.useToken(undefined)
-    await expect(services.order.getOrders()).resolves.toMatchObject({
+    assert.partialDeepStrictEqual(await services.order.getOrders(), {
       total: 0,
     })
   })
@@ -145,39 +151,43 @@ describe('mock customer, cart and order ownership', () => {
     await registerVerified(otherEmail)
     services.useToken(signIn(customerId).accessToken)
 
-    await expect(
+    await assert.rejects(
       services.customer.changeCustomerEmail({
         email: uniqueEmail(),
         currentPassword: 'wrong',
-      })
-    ).rejects.toMatchObject({ status: 400 })
-    await expect(
+      }),
+      { status: 400 }
+    )
+    await assert.rejects(
       services.customer.changeCustomerEmail({
         email,
         currentPassword: PASSWORD,
-      })
-    ).rejects.toMatchObject({ status: 400 })
-    await expect(
+      }),
+      { status: 400 }
+    )
+    await assert.rejects(
       services.customer.changeCustomerEmail({
         email: otherEmail,
         currentPassword: PASSWORD,
-      })
-    ).rejects.toMatchObject({ status: 409 })
+      }),
+      { status: 409 }
+    )
 
     const newEmail = uniqueEmail()
-    await expect(
-      services.customer.changeCustomerEmail({
+    assert.partialDeepStrictEqual(
+      await services.customer.changeCustomerEmail({
         email: newEmail,
         currentPassword: PASSWORD,
-      })
-    ).resolves.toMatchObject({ email: newEmail, isEmailVerified: false })
+      }),
+      { email: newEmail, isEmailVerified: false }
+    )
   })
 
   it('rejects customer calls from a guest session', async () => {
     const services = createServices()
     services.useToken(guestSession().accessToken)
 
-    await expect(services.customer.getCurrentCustomer()).rejects.toMatchObject({
+    await assert.rejects(services.customer.getCurrentCustomer(), {
       status: 401,
     })
   })
@@ -194,6 +204,9 @@ describe('mock customer, cart and order ownership', () => {
     services.useToken(signIn(customerId).accessToken)
 
     const history = await services.order.getOrders()
-    expect(history.orders.map(({ id }) => id)).toEqual([order.id])
+    assert.deepEqual(
+      history.orders.map(({ id }) => id),
+      [order.id]
+    )
   })
 })

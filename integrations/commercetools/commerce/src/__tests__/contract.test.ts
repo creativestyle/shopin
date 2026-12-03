@@ -1,4 +1,5 @@
 import { after } from 'node:test'
+import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ConfigService } from '@nestjs/config'
@@ -67,7 +68,16 @@ function backend(): {
       )
     }
     const recording = JSON.parse(readFileSync(RECORDING, 'utf8')) as Recording
-    globalThis.fetch = replayFetch(recording.exchanges)
+    const unused = [...recording.exchanges]
+    globalThis.fetch = replayFetch(unused)
+    // a call the integration no longer makes is a change the recording should show
+    after(() =>
+      assert.deepEqual(
+        unused.map((e) => `${e.method} ${e.url}`),
+        [],
+        'recorded calls the contract no longer makes'
+      )
+    )
     return { env: FAKE_ENV, fixture: recording.fixture }
   }
   globalThis.fetch = fakeCommercetoolsFetch

@@ -5,7 +5,53 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findIntegrations, loadConfig } from "./setup.mjs";
+import { CATEGORIES, unmetRequirement } from "@core/integration-kit";
+import { CONFIG_FILE, findIntegrations, loadConfig } from "./setup.mjs";
+
+/** The command that makes `id` the default of `category`, with every partner the switch needs, or the by-hand step first. */
+function installLine(config, available, category, id) {
+  const switched = { [category]: id };
+  // categories no integration can stay in after the switch: a person removes their line
+  const leftOut = [];
+  for (const _ of CATEGORIES) {
+    const choice = {
+      ...Object.fromEntries(CATEGORIES.map((c) => [c, [config[c]].flat()[0]])),
+      ...switched,
+    };
+    const unmet = unmetRequirement(choice, available);
+    if (!unmet) {
+      break;
+    }
+    if (unmet.category in switched) {
+      // what the switched integration requires goes along
+      switched[unmet.needed] = unmet.neededId;
+    } else {
+      // a default the switch breaks moves to one that works with its new partner
+      const fit = available.find(
+        (a) =>
+          a.descriptor.category === unmet.category &&
+          [undefined, choice[unmet.needed]].includes(
+            a.descriptor.requires?.[unmet.needed],
+          ),
+      );
+      if (fit) {
+        switched[unmet.category] = fit.id;
+      } else {
+        leftOut.push(
+          `${unmet.category} "${unmet.id}" (it requires ${unmet.needed} "${unmet.neededId}")`,
+        );
+        switched[unmet.category] = undefined;
+      }
+    }
+  }
+  const use = `npm run use ${Object.entries(switched)
+    .filter(([, value]) => value !== undefined)
+    .flat()
+    .join(" ")}`;
+  return leftOut.length
+    ? `leave out ${leftOut.join(", ")} in ${CONFIG_FILE}, then ${use}`
+    : use;
+}
 
 /** The integrations under integrations/ that are not workspaces, each with the `npm run use` line that adds it. */
 export async function notInstalled(root) {
@@ -16,14 +62,10 @@ export async function notInstalled(root) {
   const { available } = await findIntegrations(root);
   return available
     .filter((a) => !workspaces.includes(a.path))
-    .map(({ id, path, descriptor: { category, requires = {} } }) => {
-      // A partner it requires goes along when the config's default is another one
-      const partners = Object.entries(requires).filter(
-        ([needed, neededId]) => [config[needed]].flat()[0] !== neededId,
-      );
-      const pairs = [[category, id], ...partners].flat().join(" ");
-      return { path, install: `npm run use ${pairs}` };
-    });
+    .map(({ id, path, descriptor: { category } }) => ({
+      path,
+      install: installLine(config, available, category, id),
+    }));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

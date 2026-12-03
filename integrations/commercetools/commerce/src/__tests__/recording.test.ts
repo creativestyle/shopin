@@ -1,6 +1,12 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -75,6 +81,14 @@ describe('a recording that holds credentials or personal data is refused', () =>
       '$.exchanges[0].response.customerEmail',
     ],
     [
+      'an url-encoded e-mail address in a query',
+      {
+        ...exchange({}),
+        url: '/customers?where=email%3D%22jane%40example.com%22',
+      },
+      '$.exchanges[0].url',
+    ],
+    [
       'personal data the request sent',
       exchange({}, { email: 'x' }),
       '$.exchanges[0].body.email',
@@ -111,14 +125,58 @@ describe('a clean recording', () => {
       ['/categories?limit=500'],
       'the token exchange is not recorded'
     )
-    const replay = replayFetch(saved.exchanges)
+    const unused = [...saved.exchanges]
+    const replay = replayFetch(unused)
     const answer = await replay(
       'https://elsewhere.test/other-project/categories?limit=500'
     )
     assert.deepEqual(await answer.json(), { results: [{ id: 'cat-1' }] })
+    assert.deepEqual(unused, [], 'a replayed call is used up')
     await assert.rejects(
       replay('https://elsewhere.test/project/categories?limit=1'),
       /not in the recording: GET \/categories\?limit=1/
     )
+  })
+})
+
+describe('the recorder keeps only what the contract reads', () => {
+  const real: typeof fetch = async () =>
+    Response.json({
+      results: [
+        {
+          id: 'cat-1',
+          createdBy: { clientId: 'other-client', user: { id: 'staff-1' } },
+          lastModifiedBy: { externalUserId: 'staff-2' },
+        },
+      ],
+    })
+
+  it('refuses a call outside the catalog reads, so a customer or cart is never recorded', async () => {
+    const record = recordingFetch(real, [])
+
+    await assert.rejects(
+      record('https://api.example.test/project/carts/cart-1'),
+      /not recorded: GET \/carts\/cart-1/
+    )
+  })
+
+  it('leaves out who created or changed a resource', async () => {
+    const recorded: Exchange[] = []
+
+    await recordingFetch(
+      real,
+      recorded
+    )('https://api.example.test/project/categories?limit=500')
+
+    assert.deepEqual(recorded[0]?.response, { results: [{ id: 'cat-1' }] })
+  })
+
+  it('writes the recording readable by its owner only, also over an earlier one', () => {
+    const file = target()
+    writeFileSync(file, 'an earlier recording', { mode: 0o644 })
+
+    writeRecording(file, recordingOf(), [SECRET])
+
+    assert.equal(statSync(file).mode & 0o777, 0o600)
   })
 })

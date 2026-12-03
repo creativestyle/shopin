@@ -23,7 +23,8 @@ export interface CommerceCatalogFixture {
 }
 
 /**
- * What every commerce integration answers for the catalog: shapes the storefront can parse, and the data asked for.
+ * What every commerce integration answers for the catalog: shapes the storefront can parse, with content in them
+ * (a product with an id and a name, a navigation with items, a collection page within its limit).
  * `port` is called once per case, so a case never sees another's state.
  */
 export function commercePortContract(
