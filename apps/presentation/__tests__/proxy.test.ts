@@ -46,13 +46,16 @@ jest.mock('@core/logger-config', () => ({
 // ─── Mock: the configured CMS's preview (its allowed preview origins) ─────────
 jest.mock('@/lib/integrations.generated', () => ({
   cmsPreview: {
-    // wildcards and an extra directive are not origins: the proxy drops them
+    // wildcards, CSP separators and non-http(s) schemes are not preview origins: the proxy drops them
     origins: [
       'https://cms.example',
       '*',
       'https://*',
       'https://*.example',
       'https://evil.example; script-src *',
+      'https://cms.example;sandbox',
+      'https://cms.example,script-src',
+      'wss://cms.example',
       'http://localhost:3002',
     ],
     readRequest: () => ({ secret: null, slug: null, locale: null }),

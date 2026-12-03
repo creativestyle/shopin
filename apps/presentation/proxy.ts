@@ -186,10 +186,13 @@ function rewrite(
 /** Preview pages may be framed by the shop itself and the configured CMS's preview origins (its editor), nothing else. */
 const PREVIEW_FRAME_ANCESTORS = [
   "'self'",
-  // Exact origins only: an extra directive fails the origin check, and `*` is refused on its own because the URL
-  // parser accepts it as a host character (`https://*`, `https://*.example`)
+  // Plain http(s) origins only. The URL parser keeps `*`, `;` and `,` in a host, so the pattern refuses wildcards and
+  // CSP separators; `canParse` still refuses what it matches but cannot parse (a port above 65535)
   ...(cmsPreview?.origins ?? []).filter(
-    (o) => URL.canParse(o) && new URL(o).origin === o && !o.includes('*')
+    (o) =>
+      /^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(o) &&
+      URL.canParse(o) &&
+      new URL(o).origin === o
   ),
 ].join(' ')
 
