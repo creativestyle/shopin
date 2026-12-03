@@ -74,7 +74,7 @@ async function nextConfig(root, config, args) {
     const [category, id] = [args[i], args[i + 1]];
     if (!knownCategories(config).includes(category)) {
       return {
-        error: `Unknown category "${category}". Known categories: ${knownCategories(config).join(", ")}.`,
+        error: `Unknown category "${category}". Known categories: ${knownCategories(config).join(", ")}. Fix: use one of them, or declare it in the shop config: categories: ['${category}'].`,
       };
     }
     if (id === NONE) {
@@ -93,7 +93,7 @@ async function nextConfig(root, config, args) {
 
 // A whole value on its key's line (a string, a one-line array, a boolean or null), between the key and an optional
 // comma and comment, and its line ending (LF or CRLF). Only the value is replaced, so switching back gives the line
-// back; `none` removes the whole line, its comment included.
+// back; `none` removes the whole line, a comment at its end included (one above it is refused: commentAbove).
 const VALUE = String.raw`'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|true|false|null`;
 const keyLine = (key) =>
   new RegExp(
@@ -103,6 +103,15 @@ const keyLine = (key) =>
 const notOnOneLine = (key) => ({
   error: `${CONFIG_FILE}: "${key}" is not on one line; edit it by hand.`,
 });
+
+/** `none` takes the key's line only: a comment line right above it would stay behind, above another key. */
+function commentAbove(text, key) {
+  const before = text.slice(0, text.match(keyLine(key)).index).split(/\r?\n/);
+  const above = before.at(-2)?.trim() ?? "";
+  return /^(\/\/|\/\*|\*)/.test(above) || above.endsWith("*/")
+    ? `${CONFIG_FILE}:${before.length - 1}: the comment "${above}" sits above "${key}" and would stay behind; move or remove it by hand, then run the command again.`
+    : undefined;
+}
 
 /** Rewrites only the values of the keys that changed (a key left out: its line); a key whose value is not whole on one line is left to a person. */
 function editConfigText(text, config, next) {
@@ -115,6 +124,10 @@ function editConfigText(text, config, next) {
     }
     const line = keyLine(key);
     if (line.test(out)) {
+      const comment = !Object.hasOwn(next, key) && commentAbove(out, key);
+      if (comment) {
+        return { error: comment };
+      }
       out = out.replace(line, (_line, indent, name, _value, rest, newline) =>
         Object.hasOwn(next, key)
           ? `${indent}${name}${literal(next[key], quote)}${rest}${newline}`

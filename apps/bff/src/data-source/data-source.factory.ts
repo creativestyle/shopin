@@ -8,6 +8,7 @@ import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
 import {
   isPlatformSignIn,
   type InstalledIntegration,
+  type OwnCategory,
   type RequestSelection,
   type ResolvedIntegrations,
 } from '../shop/shop'
@@ -42,7 +43,7 @@ export class DataSourceFactory {
   }
 
   /** The port of a shop's own category (declared in the shop config's `categories`), from its configured integration. */
-  own<P>(category: string): P {
+  own<P>(category: OwnCategory): P {
     const ids = this.integrations.shop.own
     if (!Object.hasOwn(ids, category)) {
       throw new Error(`No shop category "${category}" is declared.`)

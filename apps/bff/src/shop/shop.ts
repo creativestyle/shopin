@@ -138,9 +138,25 @@ export function isPlatformSignIn(
 /** Injection token: whether this request's sign-in is the selected commerce platform's own. */
 export const PLATFORM_SIGN_IN = 'PLATFORM_SIGN_IN'
 
-/** Whether the shop serves a category at all (its routes are mounted only then). */
-export const serves = (category: Category) =>
-  SHOP_INTEGRATIONS.byCategory[category].length > 0
+/** The shop's own categories, as the shop config declares them (`categories`): none unless it declares some. */
+export type OwnCategory = typeof config extends {
+  categories: readonly (infer C extends string)[]
+}
+  ? C
+  : never
+
+/**
+ * Whether the shop serves a category at all, SHOPin's or its own: its routes are mounted only then
+ * (`...(serves('reviews') ? [ReviewsModule] : [])`), so `npm run use <category> none` takes them down.
+ */
+export const serves = (
+  category: Category | OwnCategory,
+  { byCategory, shop }: ResolvedIntegrations = SHOP_INTEGRATIONS
+) =>
+  (Object.hasOwn(byCategory, category)
+    ? byCategory[category as Category]
+    : (shop.own[category] ?? [])
+  ).length > 0
 
 /**
  * Whether a request can be served without the commerce platform's own sign-in: the shop has no sign-in (guests

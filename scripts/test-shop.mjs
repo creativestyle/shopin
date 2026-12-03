@@ -17,10 +17,10 @@ import { CONFIG_FILE } from "./setup.mjs";
 
 export const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** A shop with the repository's real descriptors and package files, and the given config text. */
 /** Pass as the config body to start from the committed config/shop/shopin.config.ts itself, as written. */
 export const COMMITTED = Symbol("the committed shop config");
 
+/** A shop with the repository's real descriptors and package files, and the given config text. */
 function tempShop(configBody, { env } = {}) {
   const root = mkdtempSync(join(tmpdir(), "shopin-setup-"));
   const copy = (path) => {

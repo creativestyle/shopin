@@ -3,6 +3,7 @@ import {
   outsideSignIn,
   resolveIntegrations,
   selectionFor,
+  serves,
   type InstalledIntegration,
 } from '../shop/shop'
 import { DataSourceFactory } from './data-source.factory'
@@ -167,17 +168,40 @@ describe('DataSourceFactory', () => {
     expect(all).toContain(reviews)
   })
 
+  // The committed config declares no own category, so its type admits none: these tests use their own config
+  const reviews = 'reviews' as never
+
   it("hands out a shop's own category's port by its name; a category the shop does not declare is refused", () => {
     const shop = [...installed, stubPackage('acme', 'reviews')]
     const declared = { ...allMock, categories: ['reviews'] }
     const factory = createFactory({ ...declared, reviews: 'acme' }, shop)
-    expect(factory.own('reviews')).toBe(ports['acme-reviews'])
+    expect(factory.own(reviews)).toBe(ports['acme-reviews'])
+    // @ts-expect-error own() takes only the categories the shop config declares
     expect(() => factory.own('ratings')).toThrow(
       'No shop category "ratings" is declared.'
     )
-    expect(() => createFactory(declared, shop).own('reviews')).toThrow(
+    expect(() => createFactory(declared, shop).own(reviews)).toThrow(
       'No reviews integration is configured.'
     )
+  })
+
+  it("serves a shop's own category only while an integration is configured for it, so its routes go with `use <category> none`", () => {
+    const shop = [...installed, stubPackage('acme', 'reviews')]
+    const declared = { ...allMock, categories: ['reviews'] }
+    expect(serves(reviews, resolveIntegrations(declared, shop))).toBe(false)
+    expect(
+      serves(
+        reviews,
+        resolveIntegrations({ ...declared, reviews: 'acme' }, shop)
+      )
+    ).toBe(true)
+    expect(serves('cms', resolveIntegrations(declared, shop))).toBe(true)
+    expect(
+      serves(
+        'cms',
+        resolveIntegrations({ demo: false, commerce: 'mock' }, installed)
+      )
+    ).toBe(false)
   })
 
   it('stops at start when the config names an integration setup did not install', () => {

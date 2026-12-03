@@ -242,7 +242,7 @@ export function resolveShop(
     }
     if (!allowed.includes(key)) {
       errors.push(
-        `Unknown category "${key}". Known categories: ${allowed.join(', ')}.`
+        `Unknown category "${key}". Known categories: ${allowed.join(', ')}. Fix: use one of them, or declare it in the shop config: categories: ['${key}'].`
       )
       continue
     }

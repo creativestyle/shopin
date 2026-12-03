@@ -92,7 +92,7 @@ test("an unknown category is refused with the known ones", () => {
     available,
   );
   assert.deepEqual(result.errors, [
-    'Unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
+    "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
   ]);
 });
 
@@ -106,7 +106,7 @@ test("a shop's own category, once declared, resolves next to SHOPin's; undeclare
   ]);
   assert.deepEqual(declared.ok && declared.shop.own, { reviews: ["acme"] });
   assert.deepEqual(resolveShop(config, [...available, reviews]).errors, [
-    'Unknown category "reviews". Known categories: commerce, search, cms, psp, auth.',
+    "Unknown category \"reviews\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['reviews'].",
   ]);
 });
 
@@ -175,7 +175,10 @@ test(
       // declared, no line yet: the declaration reaches the written config, no integration is wired
       assert.equal((await setup(root, { install: false })).ok, true);
       const declared = snapshot(root);
-      assert.match(declared[CONFIG_GENERATED], /categories: \["reviews"\],/);
+      assert.match(
+        declared[CONFIG_GENERATED],
+        /categories: \["reviews"\] as const,/,
+      );
       assert.doesNotMatch(declared[CONFIG_GENERATED], /reviews: "/);
       assert.doesNotMatch(declared[GENERATED], /acme-reviews/);
 
@@ -192,7 +195,7 @@ test(
       ]);
       assert.match(
         readFileSync(join(root, CONFIG_GENERATED), "utf8"),
-        /categories: \["reviews"\],[\s\S]*reviews: "acme",/,
+        /categories: \["reviews"\] as const,[\s\S]*reviews: "acme",/,
       );
       assert.match(
         readFileSync(join(root, GENERATED), "utf8"),
@@ -248,12 +251,12 @@ test(
       const known =
         "Known categories: commerce, search, cms, psp, auth, reviews.";
       assert.deepEqual((await use(root, ["payments", "mock"])).errors, [
-        `Unknown category "payments". ${known}`,
+        `Unknown category "payments". ${known} Fix: use one of them, or declare it in the shop config: categories: ['payments'].`,
       ]);
       addIntegration(root, "acme", "payments");
       const before = snapshot(root);
       assert.deepEqual((await setup(root, { install: false })).errors, [
-        `integrations/acme/payments/src/descriptor.ts declares the unknown category "payments". ${known}`,
+        `integrations/acme/payments/src/descriptor.ts declares the unknown category "payments". ${known} Fix: use one of them, or declare it in the shop config: categories: ['payments'].`,
       ]);
       assert.deepEqual(changed(before, snapshot(root)), []);
     },
@@ -304,7 +307,7 @@ test(
 
     assert.equal(result.ok, false);
     assert.deepEqual(result.errors, [
-      'integrations/acme/payments/src/descriptor.ts declares the unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
+      "integrations/acme/payments/src/descriptor.ts declares the unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
     ]);
     assert.deepEqual(changed(before, snapshot(root)), []);
   }),
@@ -526,7 +529,7 @@ test(
       const result = await setup(root, { install: false });
       assert.equal(result.ok, false);
       assert.deepEqual(result.errors, [
-        'Unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
+        "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
       ]);
       assert.deepEqual(changed(before, snapshot(root)), []);
     },
@@ -551,7 +554,7 @@ test(
   withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
     const result = await use(root, ["payments", "mock"]);
     assert.deepEqual(result.errors, [
-      'Unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
+      "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
     ]);
   }),
 );
@@ -788,13 +791,28 @@ test(
 );
 
 test(
-  "use refuses, writing nothing, when its edit would not give the intended config (a key inside a block comment)",
+  "use <category> none refuses, writing nothing, when a comment line sits above the key: switching back could not put it back",
   withShop(
-    "  demo: false,\n  /*\n  psp: 'mock',\n  */\n  commerce: 'mock',\n  psp: 'mock',",
+    "  demo: false,\n  commerce: 'mock',\n  // pages and layout\n  cms: 'mock',\n  psp: 'mock',",
     {},
     async (root) => {
       const before = snapshot(root);
-      const result = await use(root, ["psp", "none"]);
+      assert.deepEqual((await use(root, ["cms", "none"])).errors, [
+        `${CONFIG_FILE}:6: the comment "// pages and layout" sits above "cms" and would stay behind; move or remove it by hand, then run the command again.`,
+      ]);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "use refuses, writing nothing, when its edit would not give the intended config (a key inside a block comment)",
+  withShop(
+    "  demo: false,\n  /*\n  cms: 'mock',\n  */\n  commerce: 'mock',\n  cms: 'mock',",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      const result = await use(root, ["cms", "contentful"]);
       assert.deepEqual(result.errors, [
         `${CONFIG_FILE}: the edit would not give the intended config (is a key inside a comment?); edit it by hand.`,
       ]);

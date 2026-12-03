@@ -74,7 +74,7 @@ export async function findIntegrations(root, config) {
       const { descriptor } = await import(pathToFileURL(file).href);
       if (!categories.includes(descriptor?.category)) {
         errors.push(
-          `${path}/src/descriptor.ts declares the unknown category "${descriptor?.category}". Known categories: ${categories.join(", ")}.`,
+          `${path}/src/descriptor.ts declares the unknown category "${descriptor?.category}". Known categories: ${categories.join(", ")}. Fix: use one of them, or declare it in the shop config: categories: ['${descriptor?.category}'].`,
         );
         continue;
       }
@@ -271,7 +271,7 @@ function generatedConfig(shop) {
     "export const config = {",
     `  demo: ${shop.demo},`,
     ...(Object.keys(shop.own).length
-      ? [`  categories: ${JSON.stringify(Object.keys(shop.own))},`]
+      ? [`  categories: ${JSON.stringify(Object.keys(shop.own))} as const,`]
       : []),
     ...Object.entries({ ...shop.categories, ...shop.own })
       .filter(([, ids]) => ids.length)
