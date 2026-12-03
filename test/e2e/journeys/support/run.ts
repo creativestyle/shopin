@@ -27,7 +27,9 @@ export function logCreated(entry: RunLogEntry) {
 }
 
 export function readRunLog(): RunLogEntry[] {
-  if (!existsSync(runLog)) return []
+  if (!existsSync(runLog)) {
+    return []
+  }
   return readFileSync(runLog, 'utf8')
     .split('\n')
     .filter(Boolean)

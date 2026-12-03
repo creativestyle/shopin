@@ -8,6 +8,8 @@ import { HttpErrorFilter } from '../http-exception.filter'
 import { ZodError } from 'zod'
 import { FrontendInputValidationException } from '../../validation/frontend-input-validation.exception'
 import { FrontendSafeException } from '../../errors/frontend-safe.exception'
+import type { PortErrorKind } from '@core/integration-kit'
+import { portError, translateErrors } from '../../../data-source/port-errors'
 
 function createHttpHostMock() {
   let statusCodeSet: number | undefined
@@ -177,6 +179,18 @@ describe('HttpErrorFilter', () => {
     })
   })
 
+  it('logs the stack of an exception whose status it answers as 500', () => {
+    const { host, getStatus, request } = createHttpHostMock()
+
+    new HttpErrorFilter().catch(new HttpException('gone', 410), host)
+
+    expect(getStatus()).toBe(500)
+    expect(request.__nestException).toHaveProperty(
+      'stack',
+      expect.stringContaining('gone')
+    )
+  })
+
   it('returns 500 for generic Error', () => {
     const { host, getStatus, getJson, request } = createHttpHostMock()
     const filter = new HttpErrorFilter()
@@ -193,5 +207,68 @@ describe('HttpErrorFilter', () => {
       message: 'boom',
     })
     expect(request.__nestException).toHaveProperty('stack')
+  })
+
+  describe('platform failures translated by an integration', () => {
+    const platformMessage = 'upstream host db-7.internal refused: token abc123'
+    const platformError = Object.assign(new Error(platformMessage), {
+      statusCode: 400,
+    })
+
+    it.each<[PortErrorKind, number, string]>([
+      ['bad-gateway', 502, 'Bad gateway'],
+      ['unavailable', 503, 'Service unavailable'],
+      ['timeout', 504, 'Gateway timeout'],
+    ])(
+      'answers %s as thrown: %i with a fixed message',
+      (kind, status, message) => {
+        const { host, getStatus, getJson, request } = createHttpHostMock()
+
+        new HttpErrorFilter().catch(portError(kind, platformError), host)
+
+        expect(getStatus()).toBe(status)
+        expect(getJson()).toEqual({ statusCode: status, message })
+        expect(request.__nestException).toMatchObject({
+          message: platformMessage,
+        })
+        expect(request.__nestException).toHaveProperty('stack')
+      }
+    )
+
+    it('answers an upstream error the request caused with a fixed 400', () => {
+      const { host, getStatus, getJson } = createHttpHostMock()
+
+      new HttpErrorFilter().catch(portError('bad-request', platformError), host)
+
+      expect(getStatus()).toBe(400)
+      expect(getJson()).toEqual({ statusCode: 400, message: 'Bad request' })
+    })
+
+    it('answers a platform rejection of our own bad call with a fixed 500', async () => {
+      const { host, getStatus, getJson, request } = createHttpHostMock()
+      const port = translateErrors(
+        {
+          cartService: {
+            getCart: async () => {
+              throw platformError
+            },
+          },
+        },
+        () => undefined
+      )
+
+      const error = await port.cartService.getCart().catch((e: unknown) => e)
+      new HttpErrorFilter().catch(error, host)
+
+      expect(getStatus()).toBe(500)
+      expect(getJson()).toEqual({
+        statusCode: 500,
+        message: 'Internal server error',
+      })
+      expect(JSON.stringify(getJson())).not.toContain(platformMessage)
+      expect(request.__nestException).toMatchObject({
+        message: platformMessage,
+      })
+    })
   })
 })

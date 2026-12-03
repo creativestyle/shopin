@@ -10,6 +10,7 @@ import {
   ShippingMethodCustomApiResponseSchema,
 } from '../schemas/shipping-method-custom'
 import { getLocalizedString } from '../helpers/get-localized-string'
+import { createBasicPrice } from '../helpers/create-basic-price'
 
 const TypedMoneyApiResponseSchema = z.object({
   centAmount: z.number(),
@@ -82,15 +83,13 @@ function mapShippingMethodToResponse(
     name,
     description,
     deliveryTime,
-    price: {
-      centAmount: price.centAmount,
-      currencyCode: price.currencyCode,
-    },
+    price: createBasicPrice(price.centAmount, {
+      currency: price.currencyCode,
+    })!,
     freeAbove: freeAbove
-      ? {
-          centAmount: freeAbove.centAmount,
-          currencyCode: freeAbove.currencyCode,
-        }
+      ? createBasicPrice(freeAbove.centAmount, {
+          currency: freeAbove.currencyCode,
+        })
       : undefined,
     isDefault: shippingMethod.isDefault ?? false,
   }

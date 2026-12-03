@@ -58,13 +58,17 @@ export async function setIntegrationsCookie(
 /** Clears the recorded requests list. Call in beforeEach. */
 export async function resetRequests() {
   const res = await fetch(`${MOCK_BFF_BASE}/__requests`, { method: 'DELETE' })
-  if (!res.ok) throw new Error(`resetRequests: ${res.status}`)
+  if (!res.ok) {
+    throw new Error(`resetRequests: ${res.status}`)
+  }
 }
 
 /** Returns all requests recorded since the last reset. */
 export async function getRecordedRequests(): Promise<RecordedRequest[]> {
   const res = await fetch(`${MOCK_BFF_BASE}/__requests`)
-  if (!res.ok) throw new Error(`getRecordedRequests: ${res.status}`)
+  if (!res.ok) {
+    throw new Error(`getRecordedRequests: ${res.status}`)
+  }
   return res.json() as Promise<RecordedRequest[]>
 }
 
@@ -73,7 +77,9 @@ export async function getRecordedRequests(): Promise<RecordedRequest[]> {
  * Useful for asserting BFF calls for a specific resource, e.g.:
  *   requestsFor('/product/slug/blue-shirt')
  */
-export async function requestsFor(pathPrefix: string): Promise<RecordedRequest[]> {
+export async function requestsFor(
+  pathPrefix: string
+): Promise<RecordedRequest[]> {
   const all = await getRecordedRequests()
   return all.filter((r) => r.path.startsWith(pathPrefix))
 }
@@ -152,7 +158,8 @@ export function buildDirectPreviewUrl(
   token: string,
   baseUrl = APP_BASE
 ): string {
-  const path = locale === 'en' ? `/preview/${slug}` : `/${locale}/preview/${slug}`
+  const path =
+    locale === 'en' ? `/preview/${slug}` : `/${locale}/preview/${slug}`
   const url = new URL(path, baseUrl)
   url.searchParams.set('__pt', token)
   return url.toString()

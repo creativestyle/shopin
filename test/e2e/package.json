@@ -10,6 +10,9 @@
     "e2e:ui": "ts-node --project tsconfig.json scripts/e2e.ts --ui",
     "report": "playwright show-report",
     "check-types": "tsc --noEmit",
+    "lint": "eslint --fix . --max-warnings=0",
+    "format": "prettier --write --ignore-unknown .",
+    "format:check": "prettier --check --ignore-unknown .",
     "e2e:demo": "ts-node --project tsconfig.json scripts/e2e.ts --demo"
   },
   "devDependencies": {
@@ -17,7 +20,10 @@
     "@core/integration-kit": "*",
     "@config/constants": "*",
     "@core/contracts": "*",
+    "@core/eslint-config": "*",
+    "@core/prettier-config": "*",
     "@playwright/test": "^1.51.0",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "eslint": "^9.20.1"
   }
 }

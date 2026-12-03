@@ -48,6 +48,19 @@ function deriveOrderState(
   return OrderStateSchema.enum.Open
 }
 
+/** The platform's own states behind `orderState`, those the order has. */
+function providerStatus({
+  orderState,
+  shipmentState,
+  paymentState,
+}: OrderApiResponse): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries({ orderState, shipmentState, paymentState }).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined
+    )
+  )
+}
+
 /**
  * Maps Commercetools order (which has the same structure as cart) to OrderResponse
  * Reuses mapCartToResponse and adds order-specific fields
@@ -72,6 +85,7 @@ export function mapOrderToResponse(
     orderNumber,
     createdAt: order.createdAt,
     orderState: deriveOrderState(order.orderState, order.shipmentState),
+    providerStatus: providerStatus(order),
     email,
   }
 }

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { createApiBuilderFromCtpClient } from '@commercetools/platform-sdk'
 import { ClientBuilder } from '@commercetools/ts-client'
-import type { Client } from './client'
+import { COMMERCETOOLS_TIMEOUT_MS, type Client } from './client'
 
 @Injectable()
 export class ServerClientService {
@@ -33,9 +33,23 @@ export class ServerClientService {
         },
         projectKey,
         host: authUrl,
+        // The token flow takes no `timeout` of its own. It would turn an abort into an error without its name, so
+        // the timeout goes on as the cause of a plain error, which the client passes through as is
+        httpClient: (...[url, init]: Parameters<typeof fetch>) =>
+          fetch(url, {
+            ...init,
+            signal: AbortSignal.timeout(COMMERCETOOLS_TIMEOUT_MS),
+          }).catch((error: unknown) => {
+            throw (error as Error | null)?.name === 'TimeoutError'
+              ? new Error('commercetools token request timed out', {
+                  cause: error,
+                })
+              : error
+          }),
       })
       .withHttpMiddleware({
         host: apiUrl,
+        timeout: COMMERCETOOLS_TIMEOUT_MS,
       })
       .build()
 

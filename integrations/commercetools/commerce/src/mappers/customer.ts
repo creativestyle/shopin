@@ -3,7 +3,7 @@ import { MyCustomerApiResponse } from '../schemas/customer'
 
 export function mapCustomerToResponse(
   customer: MyCustomerApiResponse
-): CustomerResponse {
+): CustomerResponse & { version: number } {
   return {
     id: customer.id,
     email: customer.email,

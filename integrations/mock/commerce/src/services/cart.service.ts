@@ -340,6 +340,11 @@ export class CartService {
     // cartId is not used in mock implementation but required by interface
     const currentLanguage = this.languageProvider.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
+    const price = (regularPriceInCents: number) => ({
+      regularPriceInCents,
+      currency,
+      fractionDigits: 2,
+    })
 
     const mockShippingMethods = [
       {
@@ -348,10 +353,7 @@ export class CartService {
           'de-DE': 'DHL Standardlieferung',
           'en-US': 'DHL Standard Delivery',
         },
-        price: {
-          centAmount: 0,
-          currencyCode: currency,
-        },
+        price: price(0),
         isDefault: true,
       },
       {
@@ -360,10 +362,7 @@ export class CartService {
           'de-DE': 'DHL Expresslieferung',
           'en-US': 'DHL Express Delivery',
         },
-        price: {
-          centAmount: 300,
-          currencyCode: currency,
-        },
+        price: price(300),
         isDefault: false,
       },
       {
@@ -372,10 +371,7 @@ export class CartService {
           'de-DE': 'DHL Packstation',
           'en-US': 'DHL Packstation',
         },
-        price: {
-          centAmount: 0,
-          currencyCode: currency,
-        },
+        price: price(0),
         isDefault: false,
       },
       {
@@ -388,10 +384,7 @@ export class CartService {
           'de-DE': 'Kostenlos in einen SHOPIN Store',
           'en-US': 'Free to a SHOPIN Store',
         },
-        price: {
-          centAmount: 0,
-          currencyCode: currency,
-        },
+        price: price(0),
         isDefault: false,
       },
     ]
@@ -450,11 +443,7 @@ export class CartService {
         MOCK_DELIVERY_TIMES[selectedMethod.id],
         this.languageProvider.getCurrentLanguage()
       ),
-      price: {
-        regularPriceInCents: selectedMethod.price.centAmount,
-        currency: selectedMethod.price.currencyCode,
-        fractionDigits: 2,
-      },
+      price: selectedMethod.price,
     }
     const updatedCart: CartResponse = {
       ...cart,
