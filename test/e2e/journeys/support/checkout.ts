@@ -43,7 +43,7 @@ export async function prepareCheckout(page: Page) {
     paymentMethods: {
       id: string
       name: string
-      paymentInterface: string
+      provider: string
       isDefault?: boolean
     }[]
   }>('payment/methods')
@@ -51,7 +51,7 @@ export async function prepareCheckout(page: Page) {
     paymentMethods.find((method) => method.isDefault) ?? paymentMethods[0]
   await api.put('payment/method', {
     paymentMethodId: payment.id,
-    paymentInterface: payment.paymentInterface,
+    provider: payment.provider,
     paymentMethodName: payment.name,
   })
 }

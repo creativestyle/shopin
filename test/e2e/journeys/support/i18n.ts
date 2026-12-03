@@ -54,7 +54,9 @@ export function tPattern(key: string, values: Values = {}): RegExp {
     .split(/(\{\w+\})/)
     .map((part) => {
       const name = /^\{(\w+)\}$/.exec(part)?.[1]
-      if (!name) return escapeRegExp(part)
+      if (!name) {
+        return escapeRegExp(part)
+      }
       return name in values ? escapeRegExp(String(values[name])) : '.+'
     })
     .join('')

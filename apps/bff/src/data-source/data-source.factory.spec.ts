@@ -191,3 +191,89 @@ describe('whether the shop can sign in outside the commerce platform (fixed at s
     ).toBe(expected)
   })
 })
+
+describe('DataSourceFactory platform failures', () => {
+  const platformError = Object.assign(new Error('upstream down'), {
+    statusCode: 503,
+  })
+  const failing = { fail: async () => Promise.reject(platformError) }
+  const failingPorts: Record<string, unknown> = {
+    commerce: {
+      getServices: () => ({
+        cartService: failing,
+        productSearchService: failing,
+      }),
+    },
+    cms: {
+      getServices: () => ({ pageService: failing, layoutService: failing }),
+    },
+    psp: { getServices: () => ({ paymentService: failing }) },
+    search: { getServices: () => ({ searchService: failing }) },
+    auth: { getAuthServices: () => ({ loginService: failing }) },
+  }
+  const classifyError = (error: unknown) =>
+    (error as { statusCode?: number }).statusCode === 503
+      ? ('unavailable' as const)
+      : undefined
+
+  function factoryWith(withClassifier: boolean) {
+    const packages = (
+      ['commerce', 'cms', 'psp', 'search', 'auth'] as const
+    ).map((category) => {
+      const stub = stubPackage('vendor', category)
+      return withClassifier
+        ? { ...stub, integration: { ...stub.integration, classifyError } }
+        : stub
+    })
+    const integrations = resolveIntegrations(
+      {
+        demo: false,
+        commerce: 'vendor',
+        cms: 'vendor',
+        psp: 'vendor',
+        search: 'vendor',
+        auth: 'vendor',
+      },
+      packages
+    )
+    return new DataSourceFactory(
+      integrations,
+      new Map(
+        integrations.all.map((i) => [
+          i,
+          failingPorts[i.integration.descriptor.category],
+        ])
+      ),
+      selectionFor(integrations, undefined)
+    )
+  }
+
+  const calls = {
+    commerce: (f: DataSourceFactory) => f.getServices().cartService,
+    cms: (f: DataSourceFactory) => f.getServices().pageService,
+    psp: (f: DataSourceFactory) => f.getServices().paymentService,
+    search: (f: DataSourceFactory) => f.getServices().searchService,
+    auth: (f: DataSourceFactory) => f.getAuthServices().loginService,
+  }
+
+  it.each(Object.entries(calls))(
+    "reads a %s failure with the integration's classifier",
+    async (_category, service) => {
+      const port = service(factoryWith(true)) as unknown as typeof failing
+
+      await expect(port.fail()).rejects.toMatchObject({
+        status: 503,
+        cause: platformError,
+      })
+    }
+  )
+
+  it.each(Object.entries(calls))(
+    'passes a %s failure as thrown when the integration has no classifier',
+    async (_category, service) => {
+      const port = service(factoryWith(false)) as unknown as typeof failing
+
+      await expect(port.fail()).rejects.toBe(platformError)
+    }
+  )
+})

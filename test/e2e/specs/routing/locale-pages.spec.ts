@@ -22,16 +22,42 @@ const LOCALES = [
   {
     locale: 'en',
     langPattern: /^en/,
-    product:    { url: '/en/p/blue-shirt',    bffPrefix: '/product/slug/blue-shirt',             name: 'Blue Shirt' },
-    collection: { url: '/en/c/mens-shirts',   bffPrefix: '/productCollection/slug/mens-shirts',  category: "Men's Shirts", item: 'Blue Shirt' },
-    content:    { url: '/en/about-us',        bffPrefix: '/content/page/about-us',               title: 'About Us' },
+    product: {
+      url: '/en/p/blue-shirt',
+      bffPrefix: '/product/slug/blue-shirt',
+      name: 'Blue Shirt',
+    },
+    collection: {
+      url: '/en/c/mens-shirts',
+      bffPrefix: '/productCollection/slug/mens-shirts',
+      category: "Men's Shirts",
+      item: 'Blue Shirt',
+    },
+    content: {
+      url: '/en/about-us',
+      bffPrefix: '/content/page/about-us',
+      title: 'About Us',
+    },
   },
   {
     locale: 'de',
     langPattern: /^de/,
-    product:    { url: '/de/p/blaues-hemd',    bffPrefix: '/product/slug/blaues-hemd',              name: 'Blaues Hemd' },
-    collection: { url: '/de/c/herrenhemden',   bffPrefix: '/productCollection/slug/herrenhemden',   category: 'Herrenhemden', item: 'Blaues Hemd' },
-    content:    { url: '/de/ueber-uns',        bffPrefix: '/content/page/ueber-uns',                title: 'Über Uns' },
+    product: {
+      url: '/de/p/blaues-hemd',
+      bffPrefix: '/product/slug/blaues-hemd',
+      name: 'Blaues Hemd',
+    },
+    collection: {
+      url: '/de/c/herrenhemden',
+      bffPrefix: '/productCollection/slug/herrenhemden',
+      category: 'Herrenhemden',
+      item: 'Blaues Hemd',
+    },
+    content: {
+      url: '/de/ueber-uns',
+      bffPrefix: '/content/page/ueber-uns',
+      title: 'Über Uns',
+    },
   },
 ]
 
@@ -44,7 +70,9 @@ for (const { locale, langPattern, product, collection, content } of LOCALES) {
       await resetRequests()
     })
 
-    test(`product page sets html[lang^="${locale}"] and renders correct name`, async ({ page }) => {
+    test(`product page sets html[lang^="${locale}"] and renders correct name`, async ({
+      page,
+    }) => {
       await page.goto(product.url)
       await page.waitForLoadState('networkidle')
 
@@ -56,7 +84,10 @@ for (const { locale, langPattern, product, collection, content } of LOCALES) {
       ).toBeVisible()
 
       const calls = await requestsFor(product.bffPrefix)
-      expect(calls.length, `Expected BFF call for ${product.bffPrefix}`).toBeGreaterThan(0)
+      expect(
+        calls.length,
+        `Expected BFF call for ${product.bffPrefix}`
+      ).toBeGreaterThan(0)
     })
 
     test(`collection page sets html[lang^="${locale}"] and renders products (not empty)`, async ({
@@ -75,10 +106,15 @@ for (const { locale, langPattern, product, collection, content } of LOCALES) {
       await expect(page.getByText(collection.item)).toBeVisible()
 
       const calls = await requestsFor(collection.bffPrefix)
-      expect(calls.length, `Expected BFF call for ${collection.bffPrefix}`).toBeGreaterThan(0)
+      expect(
+        calls.length,
+        `Expected BFF call for ${collection.bffPrefix}`
+      ).toBeGreaterThan(0)
     })
 
-    test(`content page sets html[lang^="${locale}"] and renders correct title`, async ({ page }) => {
+    test(`content page sets html[lang^="${locale}"] and renders correct title`, async ({
+      page,
+    }) => {
       await page.goto(content.url)
       await page.waitForLoadState('networkidle')
 

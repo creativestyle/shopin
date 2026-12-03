@@ -38,8 +38,8 @@ test.beforeAll(revalidateBffCache)
 // Unique probe slugs — each used by exactly one test to guarantee a cold ISR hit.
 const PROBE_INIT_ALT = 'probe-var-init-alt'
 const PROBE_INIT_DEFAULT = 'probe-var-init-default'
-const PROBE_ISO = 'probe-var-iso'        // per-variant ISR isolation
-const PROBE_FLIP = 'probe-var-flip'      // cookie-flip test
+const PROBE_ISO = 'probe-var-iso' // per-variant ISR isolation
+const PROBE_FLIP = 'probe-var-flip' // cookie-flip test
 
 test.describe('Variant header on initial page load', () => {
   test.beforeEach(async () => {
@@ -58,12 +58,17 @@ test.describe('Variant header on initial page load', () => {
     await page.waitForLoadState('networkidle')
 
     const calls = await requestsFor(`/product/slug/${PROBE_INIT_ALT}`)
-    expect(calls.length, 'Expected at least 1 BFF call on cold load').toBeGreaterThan(0)
+    expect(
+      calls.length,
+      'Expected at least 1 BFF call on cold load'
+    ).toBeGreaterThan(0)
     for (const call of calls) {
       expect(call.headers['x-integrations']).toBe(DEMO_ALT)
     }
 
-    await expect(page.getByRole('main').getByText(`${DEMO_ALT} — ${PROBE_INIT_ALT}`)).toBeVisible()
+    await expect(
+      page.getByRole('main').getByText(`${DEMO_ALT} — ${PROBE_INIT_ALT}`)
+    ).toBeVisible()
   })
 
   test(`default cookie → cold product page BFF call carries ${DEMO_DEFAULT}`, async ({
@@ -75,14 +80,21 @@ test.describe('Variant header on initial page load', () => {
     await page.waitForLoadState('networkidle')
 
     const calls = await requestsFor(`/product/slug/${PROBE_INIT_DEFAULT}`)
-    expect(calls.length, 'Expected at least 1 BFF call on cold load').toBeGreaterThan(0)
+    expect(
+      calls.length,
+      'Expected at least 1 BFF call on cold load'
+    ).toBeGreaterThan(0)
     for (const call of calls) {
       // Default variant → header is 'the default selection' (or absent, which also means default)
       const ds = call.headers['x-integrations'] ?? DEMO_DEFAULT
       expect(ds).toBe(DEMO_DEFAULT)
     }
 
-    await expect(page.getByRole('main').getByText(`${DEMO_DEFAULT} — ${PROBE_INIT_DEFAULT}`)).toBeVisible()
+    await expect(
+      page
+        .getByRole('main')
+        .getByText(`${DEMO_DEFAULT} — ${PROBE_INIT_DEFAULT}`)
+    ).toBeVisible()
   })
 
   test(`no cookie → cold product page BFF call falls back to default ${DEMO_DEFAULT}`, async ({
@@ -93,13 +105,18 @@ test.describe('Variant header on initial page load', () => {
     await page.waitForLoadState('networkidle')
 
     const calls = await requestsFor(`/product/slug/${PROBE_INIT_ALT}`)
-    expect(calls.length, 'Expected at least 1 BFF call on cold load').toBeGreaterThan(0)
+    expect(
+      calls.length,
+      'Expected at least 1 BFF call on cold load'
+    ).toBeGreaterThan(0)
     for (const call of calls) {
       const ds = call.headers['x-integrations'] ?? DEMO_DEFAULT
       expect(ds).toBe(DEMO_DEFAULT)
     }
 
-    await expect(page.getByRole('main').getByText(`${DEMO_DEFAULT} — ${PROBE_INIT_ALT}`)).toBeVisible()
+    await expect(
+      page.getByRole('main').getByText(`${DEMO_DEFAULT} — ${PROBE_INIT_ALT}`)
+    ).toBeVisible()
   })
 })
 
@@ -128,13 +145,14 @@ test.describe('Variant survives SPA navigation', () => {
       .getByRole('navigation')
       .getByRole('link', { name: 'Shop' })
 
-    await Promise.all([
-      page.waitForLoadState('networkidle'),
-      navLink.click(),
-    ])
+    await Promise.all([page.waitForLoadState('networkidle'), navLink.click()])
 
     // Destination is a cold collection page — must make a BFF call
-    const calls = await waitForBffRequest(page, '/productCollection/slug/probe-var-nav-dest', 5000)
+    const calls = await waitForBffRequest(
+      page,
+      '/productCollection/slug/probe-var-nav-dest',
+      5000
+    )
     expect(calls.length).toBeGreaterThan(0)
 
     for (const call of calls) {
@@ -147,7 +165,11 @@ test.describe('Variant survives SPA navigation', () => {
     await expect(page).toHaveURL(/\/c\/probe-var-nav-dest/)
     // exact: true matches only the sr-only category heading, not the product item names that
     // also contain this string as a prefix (e.g. "… probe-var-nav-dest item 1").
-    await expect(page.getByRole('main').getByText(`${DEMO_ALT} — probe-var-nav-dest`, { exact: true })).toBeVisible()
+    await expect(
+      page
+        .getByRole('main')
+        .getByText(`${DEMO_ALT} — probe-var-nav-dest`, { exact: true })
+    ).toBeVisible()
   })
 })
 
@@ -167,13 +189,18 @@ test.describe('Variant context survives on non-default locale', () => {
     await page.waitForLoadState('networkidle')
 
     const calls = await requestsFor(`/product/slug/de-${PROBE_DE_PAGE}`)
-    expect(calls.length, 'Expected BFF call on cold German product page').toBeGreaterThan(0)
+    expect(
+      calls.length,
+      'Expected BFF call on cold German product page'
+    ).toBeGreaterThan(0)
     for (const call of calls) {
       expect(call.headers['x-integrations']).toBe(DEMO_ALT)
     }
 
     await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
-    await expect(page.getByRole('main').getByText(`${DEMO_ALT} — de-${PROBE_DE_PAGE}`)).toBeVisible()
+    await expect(
+      page.getByRole('main').getByText(`${DEMO_ALT} — de-${PROBE_DE_PAGE}`)
+    ).toBeVisible()
   })
 
   test('default cookie on German product page BFF call carries correct X-Integrations', async ({
@@ -187,14 +214,19 @@ test.describe('Variant context survives on non-default locale', () => {
     await page.waitForLoadState('networkidle')
 
     const calls = await requestsFor(`/product/slug/de-${PROBE_DE_PAGE}`)
-    expect(calls.length, 'Expected BFF call on cold German product page').toBeGreaterThan(0)
+    expect(
+      calls.length,
+      'Expected BFF call on cold German product page'
+    ).toBeGreaterThan(0)
     for (const call of calls) {
       const ds = call.headers['x-integrations'] ?? DEMO_DEFAULT
       expect(ds).toBe(DEMO_DEFAULT)
     }
 
     await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
-    await expect(page.getByRole('main').getByText(`${DEMO_DEFAULT} — de-${PROBE_DE_PAGE}`)).toBeVisible()
+    await expect(
+      page.getByRole('main').getByText(`${DEMO_DEFAULT} — de-${PROBE_DE_PAGE}`)
+    ).toBeVisible()
   })
 })
 
@@ -210,12 +242,17 @@ test.describe('Per-variant ISR isolation', () => {
     await page.waitForLoadState('networkidle')
 
     const defaultCalls = await requestsFor(`/product/slug/${PROBE_ISO}`)
-    expect(defaultCalls.length, 'Cold default-variant load should call BFF').toBeGreaterThan(0)
+    expect(
+      defaultCalls.length,
+      'Cold default-variant load should call BFF'
+    ).toBeGreaterThan(0)
     for (const call of defaultCalls) {
       const ds = call.headers['x-integrations'] ?? DEMO_DEFAULT
       expect(ds).toBe(DEMO_DEFAULT)
     }
-    await expect(page.getByRole('main').getByText(`${DEMO_DEFAULT} — ${PROBE_ISO}`)).toBeVisible()
+    await expect(
+      page.getByRole('main').getByText(`${DEMO_DEFAULT} — ${PROBE_ISO}`)
+    ).toBeVisible()
 
     // Load under alt variant — different cache entry, should also call BFF (cold for alt)
     await resetRequests()
@@ -225,11 +262,16 @@ test.describe('Per-variant ISR isolation', () => {
     await page.waitForLoadState('networkidle')
 
     const altCalls = await requestsFor(`/product/slug/${PROBE_ISO}`)
-    expect(altCalls.length, 'Cold alt-variant load should call BFF independently').toBeGreaterThan(0)
+    expect(
+      altCalls.length,
+      'Cold alt-variant load should call BFF independently'
+    ).toBeGreaterThan(0)
     for (const call of altCalls) {
       expect(call.headers['x-integrations']).toBe(DEMO_ALT)
     }
-    await expect(page.getByRole('main').getByText(`${DEMO_ALT} — ${PROBE_ISO}`)).toBeVisible()
+    await expect(
+      page.getByRole('main').getByText(`${DEMO_ALT} — ${PROBE_ISO}`)
+    ).toBeVisible()
   })
 
   test('changing the integrations cookie between loads flips the BFF header', async ({
@@ -247,7 +289,9 @@ test.describe('Per-variant ISR isolation', () => {
     for (const call of altCalls) {
       expect(call.headers['x-integrations']).toBe(DEMO_ALT)
     }
-    await expect(page.getByRole('main').getByText(`${DEMO_ALT} — ${PROBE_FLIP}`)).toBeVisible()
+    await expect(
+      page.getByRole('main').getByText(`${DEMO_ALT} — ${PROBE_FLIP}`)
+    ).toBeVisible()
 
     // Second load: switch to default cookie → different cache entry, fresh BFF call
     await resetRequests()
@@ -262,6 +306,8 @@ test.describe('Per-variant ISR isolation', () => {
       const ds = call.headers['x-integrations'] ?? DEMO_DEFAULT
       expect(ds).toBe(DEMO_DEFAULT)
     }
-    await expect(page.getByRole('main').getByText(`${DEMO_DEFAULT} — ${PROBE_FLIP}`)).toBeVisible()
+    await expect(
+      page.getByRole('main').getByText(`${DEMO_DEFAULT} — ${PROBE_FLIP}`)
+    ).toBeVisible()
   })
 })

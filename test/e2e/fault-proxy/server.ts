@@ -67,7 +67,9 @@ export function createFaultProxy(
 
   function matchRule(req: http.IncomingMessage): ActiveRule | undefined {
     // CORS preflights always pass, so the browser reaches the faulted request
-    if (req.method === 'OPTIONS') return undefined
+    if (req.method === 'OPTIONS') {
+      return undefined
+    }
     const path = new URL(req.url ?? '/', 'http://proxy').pathname
     const rule = rules.find(
       (candidate) =>
@@ -75,7 +77,9 @@ export function createFaultProxy(
         (!candidate.method || candidate.method.toUpperCase() === req.method) &&
         (candidate.times === undefined || candidate.hits < candidate.times)
     )
-    if (rule) rule.hits++
+    if (rule) {
+      rule.hits++
+    }
     return rule
   }
 
@@ -87,12 +91,15 @@ export function createFaultProxy(
       return sendJson(
         res,
         200,
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         rules.map(({ pattern: _pattern, ...rule }) => rule)
       )
     }
     if (req.method === 'DELETE') {
       rules = []
-      for (const pending of held) pending.destroy()
+      for (const pending of held) {
+        pending.destroy()
+      }
       held.clear()
       res.writeHead(204)
       return res.end()
@@ -125,8 +132,11 @@ export function createFaultProxy(
       }
     )
     upstream.on('error', (error) => {
-      if (!res.headersSent) sendJson(res, 502, { error: error.message })
-      else res.destroy()
+      if (!res.headersSent) {
+        sendJson(res, 502, { error: error.message })
+      } else {
+        res.destroy()
+      }
     })
     req.pipe(upstream)
   }
@@ -188,7 +198,10 @@ export function createFaultProxy(
       rule.status === undefined && rule.delayMs !== undefined
         ? forward(req, res)
         : fail(req, res, rule)
-    if (rule.delayMs) setTimeout(failOrForward, rule.delayMs)
-    else failOrForward()
+    if (rule.delayMs) {
+      setTimeout(failOrForward, rule.delayMs)
+    } else {
+      failOrForward()
+    }
   })
 }
