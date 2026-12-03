@@ -18,36 +18,17 @@ import cookieParser from 'cookie-parser'
 import request from 'supertest'
 
 const key = () => randomBytes(32).toString('base64')
-// The E2E stack's stand-ins (test/e2e/stack/start-stack.ts, bffFallbackEnv): a vendor boots, a request fails fast
+// Stand-ins like the E2E stack's (test/e2e/stack/start-stack.ts, bffFallbackEnv): a vendor boots, a request fails fast
 const DEAD_URL = 'http://127.0.0.1:9'
-const STAND_INS = {
-  COMMERCETOOLS_CLIENT_ID: 'e2e',
-  COMMERCETOOLS_CLIENT_SECRET: 'e2e',
-  COMMERCETOOLS_PROJECT_KEY: 'e2e',
-  COMMERCETOOLS_API_URL: DEAD_URL,
-  COMMERCETOOLS_AUTH_URL: DEAD_URL,
-  CONTENTFUL_SPACE: 'e2e',
-  CONTENTFUL_ENVIRONMENT: 'e2e',
-  CONTENTFUL_ACCESS_TOKEN: 'e2e',
-  CONTENTFUL_PREVIEW_ACCESS_TOKEN: 'e2e',
-}
 const { installed } = await import('@config/shop')
-// The variables of the vendors the config serves (the mock reads none); set here, they win over the root .env
-const vendorEnv = new Set(
+// Every variable the vendors the config serves declare (the mock's are its own); set here, they win over the root .env
+const STAND_INS = Object.fromEntries(
   installed
     .filter(({ id }) => id !== 'mock')
     .flatMap(({ integration }) => integration.descriptor.env)
+    .map((name) => [name, name.endsWith('_URL') ? DEAD_URL : 'e2e'])
 )
-for (const name of Object.keys(process.env)) {
-  if (/^(COMMERCETOOLS|CONTENTFUL|ALGOLIA)_/.test(name)) {
-    delete process.env[name]
-  }
-}
-for (const name of vendorEnv) {
-  if (name in STAND_INS) {
-    process.env[name] = STAND_INS[name]
-  }
-}
+Object.assign(process.env, STAND_INS)
 Object.assign(process.env, {
   JWT_ENCRYPTION_KEY: key(),
   JWT_SIGNING_KEY: key(),
@@ -91,10 +72,8 @@ after(() => app?.close())
 test('a configured vendor runs on the stand-ins, never on credentials from the root .env', async () => {
   const { ConfigService } = await import('@nestjs/config')
   const configService = app.get(ConfigService)
-  for (const name of vendorEnv) {
-    if (name in STAND_INS) {
-      assert.equal(configService.get(name), STAND_INS[name], name)
-    }
+  for (const [name, value] of Object.entries(STAND_INS)) {
+    assert.equal(configService.get(name), value, name)
   }
 })
 
@@ -116,16 +95,10 @@ test('a client cannot choose integrations the shop does not offer: header and co
 
   const response = await request(app.getHttpServer())
     .get('/bff/capabilities')
-    .set(
-      'X-Integrations',
-      'commercetools_algolia_contentful_mock_commercetools'
-    )
-    .set(
-      'Cookie',
-      'integrations=commercetools.algolia.contentful.mock.commercetools'
-    )
+    .set('X-Integrations', 'acme_finder_pages_mock_acme')
+    .set('Cookie', 'integrations=acme.finder.pages.mock.acme')
     .expect(200)
-  // Algolia is installed in neither committed config: the defaults serve
+  // no integration of these names is installed: the defaults serve
   assert.equal(response.body.selection, 'shop')
   assert.equal(response.body.integrations.commerce, DEFAULTS.commerce)
   assert.equal(response.body.integrations.auth, DEFAULTS.auth)

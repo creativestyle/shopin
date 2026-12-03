@@ -9,7 +9,7 @@ const isMock =
 
 /**
  * Serves `categories` with the mock and leaves every other category out. Returns the node:test options for the
- * file's cases: a skip with the reason when setup did not install a mock package they need (e.g. commercetools
+ * file's cases: a skip with the reason when setup did not install a mock package they need (e.g. a vendor
  * serves commerce), else none.
  */
 export function onlyTheMock(wiring, categories) {

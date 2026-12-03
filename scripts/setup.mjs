@@ -53,6 +53,7 @@ const dirs = (dir) =>
 
 /** The kit is a built package: the npm scripts build it before running this file. */
 const kit = () => import("@core/integration-kit");
+const kitCore = () => import("@core/integration-kit/core");
 
 /**
  * Every package under integrations/<id>/<folder>: those with src/descriptor.ts are integrations, the rest
@@ -105,7 +106,7 @@ export async function loadConfig(root) {
 
 /** Config + integrations → the resolved shop, or the errors that stop setup before it writes anything. */
 export async function checkShop(root, config) {
-  const { resolveShop } = await kit();
+  const { resolveShop } = await kitCore();
   const found = await findIntegrations(root);
   const result = resolveShop(config, found.available);
   const errors = [...found.errors, ...(result.ok ? [] : result.errors)];
@@ -341,7 +342,15 @@ function generatedStorefront(pspPage, cms) {
     HEADER,
     'import "server-only";',
     ...(cms
-      ? [`export { preview as cmsPreview } from "${cms.packageName}/preview";`]
+      ? [
+          'import type { CmsPreview } from "@core/integration-kit";',
+          `import { preview } from "${cms.packageName}/preview";`,
+          "",
+          "// Only the variables the CMS declares (its descriptor's env)",
+          "export const cmsPreview: CmsPreview = preview({",
+          ...cms.descriptor.env.map((name) => `  ${name}: process.env.${name},`),
+          "});",
+        ]
       : [
           'import type { CmsPreview } from "@core/integration-kit";',
           "",
@@ -390,8 +399,9 @@ async function generatedDemo(shop, selected) {
       "",
     ].join("\n");
   }
-  const { CATEGORIES, encodeSelection, defaultSelection, isValidSelection } =
-    await kit();
+  const { CATEGORIES } = await kit();
+  const { encodeSelection, defaultSelection, isValidSelection } =
+    await kitCore();
   const available = selected.map(({ id, descriptor }) => ({ id, descriptor }));
   let selections = [{}];
   for (const category of CATEGORIES) {

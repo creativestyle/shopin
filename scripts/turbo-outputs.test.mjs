@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,4 +28,45 @@ test("every setup task that builds dist/ declares it as a cached output", () => 
     .filter((task) => !task.outputs.includes("dist/**"))
     .map((task) => `${task.package}: ${JSON.stringify(task.outputs)}`);
   assert.deepEqual(missing, []);
+});
+
+// A vendor's variables reach its integration through the BFF's environment (.env), never through a turbo
+// pass-through, so the build names no vendor.
+test("no turbo config outside integrations/ passes a vendor's environment variables", () => {
+  const vendors = readdirSync(join(REPO, "integrations"), {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name.toUpperCase().replaceAll("-", "_"));
+  // the root and every workspace outside integrations/ (their globs are `<folder>/*` or a path)
+  const { workspaces } = JSON.parse(
+    readFileSync(join(REPO, "package.json"), "utf8"),
+  );
+  const configs = [
+    ".",
+    ...workspaces
+      .filter((glob) => !glob.startsWith("integrations/"))
+      .flatMap((glob) =>
+        glob.endsWith("/*")
+          ? readdirSync(join(REPO, glob.slice(0, -2))).map(
+              (dir) => `${glob.slice(0, -1)}${dir}`,
+            )
+          : [glob],
+      ),
+  ]
+    .map((dir) => join(dir, "turbo.json"))
+    .filter((path) => existsSync(join(REPO, path)));
+  const named = configs.flatMap((path) => {
+    const json = JSON.parse(readFileSync(join(REPO, path), "utf8"));
+    const lists = [json, ...Object.values(json.tasks ?? {})].flatMap((entry) =>
+      ["env", "passThroughEnv", "globalEnv", "globalPassThroughEnv"].flatMap(
+        (key) => entry[key] ?? [],
+      ),
+    );
+    return lists
+      .filter((name) => vendors.some((vendor) => name.startsWith(`${vendor}_`)))
+      .map((name) => `${path}: ${name}`);
+  });
+  assert.ok(configs.includes("turbo.json"), "the root turbo config is read");
+  assert.deepEqual(named, []);
 });

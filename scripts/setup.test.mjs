@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveShop } from "@core/integration-kit";
+import { resolveShop } from "@core/integration-kit/core";
 import {
   CONFIG_FILE,
   DEMO_GENERATED,
@@ -745,7 +745,7 @@ test(
       assert.match(server(root), /^import "server-only";$/m);
       assert.match(
         server(root),
-        /export \{ preview as cmsPreview \} from "@integrations\/contentful-cms\/preview";/,
+        /import \{ preview \} from "@integrations\/contentful-cms\/preview";\s*\/\/ [^\n]*\s*export const cmsPreview: CmsPreview = preview\(\{\s*CONTENTFUL_SPACE: process\.env\.CONTENTFUL_SPACE,/,
       );
       assert.deepEqual(integrationDeps(root, "presentation"), [
         "@integrations/commercetools-commerce",
@@ -781,7 +781,7 @@ test(
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.match(
         server(root),
-        /export \{ preview as cmsPreview \} from "@integrations\/mock-cms\/preview";/,
+        /import \{ preview \} from "@integrations\/mock-cms\/preview";\s*\/\/ [^\n]*\s*export const cmsPreview: CmsPreview = preview\(\{\s*MOCK_CMS_PREVIEW_ORIGINS: process\.env\.MOCK_CMS_PREVIEW_ORIGINS,\s*\}\);/,
       );
       assert.deepEqual(integrationDeps(root, "presentation"), [
         "@integrations/mock-cms",
@@ -799,7 +799,7 @@ test(
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.match(
         server(root),
-        /export \{ preview as cmsPreview \} from "@integrations\/mock-cms\/preview";/,
+        /import \{ preview \} from "@integrations\/mock-cms\/preview";\s*\/\/ [^\n]*\s*export const cmsPreview: CmsPreview = preview\(\{\s*MOCK_CMS_PREVIEW_ORIGINS: process\.env\.MOCK_CMS_PREVIEW_ORIGINS,\s*\}\);/,
       );
       assert.match(
         images(root),

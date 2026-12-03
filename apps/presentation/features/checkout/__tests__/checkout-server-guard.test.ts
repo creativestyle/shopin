@@ -241,12 +241,12 @@ describe('ensureCheckoutStep', () => {
   )
 
   it("defers to the client guard with only another auth integration's access token", async () => {
-    // demo: the visitor switched to commercetools' sign-in; the live token in the cookie is the mock's
+    // demo: the visitor switched to acme's sign-in; the live token in the cookie is the mock's
     mockDemo = { defaultSelection: 'mock_none_mock_mock_mock' }
     try {
       await expect(
         runWithRequestVariant(
-          { integrations: 'commercetools_none_mock_mock_commercetools' },
+          { integrations: 'acme_none_mock_mock_acme' },
           () => ensureCheckoutStep('payment')
         )
       ).resolves.toBeNull()

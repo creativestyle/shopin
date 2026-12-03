@@ -1,5 +1,8 @@
 {
-  "extends": "@core/typescript-config/nestjs.json",
+  "extends": [
+    "@core/typescript-config/nestjs.json",
+    "@core/typescript-config/integration.json"
+  ],
   "compilerOptions": {
     "outDir": "dist",
     "emitDecoratorMetadata": true,

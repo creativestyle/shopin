@@ -160,9 +160,9 @@ describe('DataSourceFactory', () => {
 
   it('stops at start when the config names an integration setup did not install', () => {
     expect(() =>
-      resolveIntegrations({ ...allMock, commerce: 'commercetools' }, installed)
+      resolveIntegrations({ ...allMock, commerce: 'acme' }, installed)
     ).toThrow(
-      /run npm run setup\.\n {2}- No commerce integration "commercetools"\. Available for commerce: mock\./
+      /run npm run setup\.\n {2}- No commerce integration "acme"\. Available for commerce: mock\./
     )
   })
 })
