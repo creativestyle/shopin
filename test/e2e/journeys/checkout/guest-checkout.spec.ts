@@ -11,7 +11,6 @@ import {
   cartPage,
   checkoutPages,
   fillAddressForm,
-  layout,
   openRoute,
   orderCompletePage,
   payOnMockedPaymentPage,
