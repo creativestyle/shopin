@@ -3,14 +3,14 @@ import { ConfigModule } from '@nestjs/config'
 import { CommercetoolsClientModule } from './client/client.module'
 import * as services from './services'
 import { CommercetoolsServiceProviderImpl } from './commercetools-service-provider'
-import { CommercetoolsScopeCheck } from './scope-check'
+import { CommercetoolsCredentialsCheck } from './scope-check'
 
 @Global()
 @Module({
   imports: [ConfigModule, CommercetoolsClientModule],
   providers: [
     ...Object.values(services),
-    CommercetoolsScopeCheck,
+    CommercetoolsCredentialsCheck,
     {
       provide: 'COMMERCETOOLS_SERVICE_PROVIDER',
       useClass: CommercetoolsServiceProviderImpl,
@@ -20,6 +20,7 @@ import { CommercetoolsScopeCheck } from './scope-check'
     CommercetoolsClientModule,
     ...Object.values(services),
     'COMMERCETOOLS_SERVICE_PROVIDER',
+    CommercetoolsCredentialsCheck,
   ],
 })
 export class CommercetoolsApiModule {}

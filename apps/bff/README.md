@@ -24,10 +24,14 @@ The BFF serves each category (commerce, search, cms, psp, auth) from the integra
   (package `@config/shop`): the config, and the `integration` export (descriptor, Nest module, port token) of each
   configured package. It is the only file that imports integration packages; the BFF reads it through `@config/shop`.
 - [`src/shop/shop.ts`](src/shop/shop.ts) checks that config against the installed descriptors once, at start
-  (`SHOP_INTEGRATIONS`); a config changed without running setup stops the BFF with the fix.
+  (`SHOP_INTEGRATIONS`); a config changed without running setup stops the BFF with the fix, and so does a required
+  variable (a descriptor's `env`) unset or empty, by name — a demo leaves that integration out instead.
+  [`src/shop/shop-env.ts`](src/shop/shop-env.ts) loads the root `.env` before that check; the environment wins.
 - [`DataSourceModule`](src/data-source/data-source.module.ts) imports the configured modules and builds
   [`DataSourceFactory`](src/data-source/data-source.factory.ts) from their ports. Feature services keep calling
-  `getServices()` / `getAuthServices()`; each category comes from its integration's port.
+  `getServices()` / `getAuthServices()`; each category comes from its integration's port. At start it runs each
+  integration's `credentialsCheck` (a singleton provider, run once while the BFF starts); a category whose platform rejected them answers 503 (`<category>-unavailable`) and is
+  listed under `unavailable` in `GET /bff/capabilities`.
 - No search integration: search is the commerce integration's own product search through
   [`CommerceSearchAdapter`](src/shop/commerce-search.adapter.ts).
 - A category the config leaves out mounts no routes ([`app.module.ts`](src/app.module.ts): auth, payment, content).

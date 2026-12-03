@@ -116,6 +116,12 @@ After updating `LOCALE_CONFIG`, also:
 
 The architecture aims to keep **core, BFF, and presentation as platform-agnostic as possible**. Only the **integrations** (in `integrations/`) hold platform-specific logic and data; they talk to a given e-commerce API, CMS, or mock, and **map** that data into the shared, agnostic types from [core/contracts](core/contracts/README.md). Each integration implements the same contract interfaces: it fetches or writes in the backend’s format, then returns or accepts the shared types (Zod schemas and TypeScript types). The BFF chooses which integration to use per request (data source) and exposes a **single API** to the frontend. The **presentation** app only talks to the BFF and stays agnostic of the backend. To add a new backend: implement an integration that fulfils the contract, register it in the BFF’s data-source layer ([apps/bff/README.md](apps/bff/README.md)), and extend contracts only if the domain requires it.
 
+### Missing variables and wrong credentials
+
+- **A required variable unset or empty:** the BFF does not start, and names the variable; `npm run setup` names it first. In a demo (`demo: true`), an integration without its variables is left out instead, and its category's other integration (e.g. the mock) serves.
+- **Wrong credentials:** at start each integration asks its platform once (commercetools, Contentful, Algolia). A rejected one makes its category **unavailable**: `GET /bff/capabilities` lists it under `unavailable` with the reason `credentials-rejected`, its requests answer 503 with the code `<category>-unavailable`, and sign-out still works. Fix the credentials and restart the BFF. A platform that does not answer at start is no rejection: the BFF logs a warning and serves it.
+- **Check a running BFF:** `node scripts/checks/bff-capabilities.mjs [<bff-url>]` (default `http://localhost:4000/bff`) prints what serves each category and fails on an unavailable one. Run it after each deployment. It checks the shop config's defaults (the deployed shop); in a demo, the integrations a visitor may choose instead are not checked.
+
 ## AI coding assistants
 
 This repo ships with guidance for AI coding agents (Claude Code, Codex, Cursor, etc.):

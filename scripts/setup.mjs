@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseEnv } from "node:util";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const CONFIG_FILE = "config/shop/shopin.config.ts";
@@ -107,15 +108,6 @@ export async function checkShop(root, config) {
   return errors.length
     ? { ok: false, errors }
     : { ok: true, shop: result.shop, ...found };
-}
-
-function parseEnvNames(text) {
-  return new Set(
-    text
-      .split("\n")
-      .map((line) => /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1])
-      .filter(Boolean),
-  );
 }
 
 /** The files setup writes for a resolved shop: { relative path: new content }, only those that change. */
@@ -232,10 +224,15 @@ export async function planFiles(root, { shop, available, support }) {
   const envFile = join(root, ".env");
   if (existsSync(envFile)) {
     const env = readFileSync(envFile, "utf8");
-    const present = parseEnvNames(env);
+    const present = parseEnv(env);
     const missing = [
-      ...new Set(selected.flatMap(({ descriptor }) => descriptor.env)),
-    ].filter((name) => !present.has(name));
+      ...new Set(
+        selected.flatMap(({ descriptor }) => [
+          ...descriptor.env,
+          ...(descriptor.optionalEnv ?? []),
+        ]),
+      ),
+    ].filter((name) => !(name in present));
     if (missing.length) {
       files[".env"] =
         `${env.replace(/\n*$/, "\n")}\n# Added by npm run setup: read by the configured integrations, set their values\n${missing.map((n) => `${n}=`).join("\n")}\n`;
@@ -393,7 +390,26 @@ export function writeFiles(root, files) {
 const run = (command, args, cwd) =>
   execFileSync(command, args, { cwd, stdio: "inherit" });
 
-export async function setup(root = REPO, { install = true, exec = run } = {}) {
+/** The required variables of the configured integrations that neither .env nor the environment sets (or sets empty). */
+function unsetEnv(root, { shop, available }, env) {
+  const envFile = join(root, ".env");
+  const values = {
+    ...(existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {}),
+    ...env,
+  };
+  return [
+    ...new Set(
+      available
+        .filter((a) => shop.categories[a.descriptor.category].includes(a.id))
+        .flatMap(({ descriptor }) => descriptor.env),
+    ),
+  ].filter((name) => !values[name]);
+}
+
+export async function setup(
+  root = REPO,
+  { install = true, exec = run, env = process.env } = {},
+) {
   const config = await loadConfig(root);
   const checked = await checkShop(root, config);
   if (!checked.ok) {
@@ -415,7 +431,12 @@ export async function setup(root = REPO, { install = true, exec = run } = {}) {
       }
     }
   }
-  return { ok: true, shop: checked.shop, written };
+  return {
+    ok: true,
+    shop: checked.shop,
+    written,
+    unset: unsetEnv(root, checked, env),
+  };
 }
 
 export function report(result) {
@@ -438,6 +459,10 @@ export function report(result) {
   console.log(
     `Shop${result.shop.demo ? " (demo on)" : ""}:\n${lines.join("\n")}`,
   );
+  if (result.unset.length) {
+    // Without them the BFF does not start (a demo leaves their integration out)
+    console.log(`Set before starting the BFF: ${result.unset.join(", ")}`);
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

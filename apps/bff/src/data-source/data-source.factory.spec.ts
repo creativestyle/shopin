@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common'
 import type { Category } from '@core/integration-kit'
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
 import {
@@ -145,6 +146,7 @@ describe('DataSourceFactory', () => {
         psp: 'mock',
         auth: 'mock',
       },
+      unavailable: {},
     })
     expect(
       createFactory({ demo: false, commerce: 'mock' }).getCapabilities()
@@ -276,4 +278,59 @@ describe('DataSourceFactory platform failures', () => {
       await expect(port.fail()).rejects.toBe(platformError)
     }
   )
+})
+
+describe('a category whose platform rejected the credentials at start', () => {
+  const integrations = resolveIntegrations(allMock, installed)
+  const cms = integrations.byCategory.cms[0]!
+  const getPage = jest.fn()
+  const factory = new DataSourceFactory(
+    integrations,
+    new Map(
+      integrations.all.map((i) => [
+        i,
+        i === cms
+          ? {
+              getServices: () => ({
+                pageService: { getPage },
+                layoutService: {},
+              }),
+            }
+          : ports[i.integration.port as string],
+      ])
+    ),
+    selectionFor(integrations, undefined),
+    new Set([cms])
+  )
+
+  it('answers 503 naming only the category, without reaching the platform', () => {
+    const { pageService } = factory.getServices()
+    const call = () =>
+      (pageService as unknown as { getPage(): unknown }).getPage()
+    expect(call).toThrow(ServiceUnavailableException)
+    const thrown = (() => {
+      try {
+        return call()
+      } catch (error) {
+        return error
+      }
+    })()
+    expect((thrown as ServiceUnavailableException).getResponse()).toEqual({
+      message: 'cms is unavailable',
+      code: 'cms-unavailable',
+    })
+    expect(getPage).not.toHaveBeenCalled()
+  })
+
+  it('is reported in capabilities with a fixed reason', () => {
+    expect(factory.getCapabilities().unavailable).toEqual({
+      cms: 'credentials-rejected',
+    })
+    expect(factory.isAvailable('cms')).toBe(false)
+  })
+
+  it('leaves the other categories serving', () => {
+    expect(factory.getServices().cartService).toEqual({ name: 'mock-cart' })
+    expect(factory.isAvailable('commerce')).toBe(true)
+  })
 })
