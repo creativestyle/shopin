@@ -4,10 +4,14 @@ import {
   Scope,
   forwardRef,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
-import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
+import {
+  DEMO_PAYMENT_INTERFACE,
+  SetPaymentMethodRequestSchema,
+} from '@core/contracts/cart/payment-method'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import { isCartPaymentAuthorized } from '@core/contracts/cart/payment-authorization'
@@ -70,6 +74,14 @@ export class CartPaymentService {
   private hasSuccessCharge(payment: CartPayment): boolean {
     return (payment.transactions ?? []).some(
       ({ type, state }) => type === 'Charge' && state === 'Success'
+    )
+  }
+
+  /** Only the demo can drop an authorization: a real provider must release its hold first. */
+  private isReplaceable(payment: CartPayment): boolean {
+    return (
+      payment.paymentMethodInfo?.paymentInterface === DEMO_PAYMENT_INTERFACE &&
+      !this.hasSuccessCharge(payment)
     )
   }
 
@@ -210,7 +222,7 @@ export class CartPaymentService {
     })
   }
 
-  /** Swaps an authorized payment of another amount for a fresh one at the cart total. */
+  /** Swaps a demo authorization of another amount for a fresh payment at the cart total. */
   private async replacePayment(
     cart: CartResponse,
     payment: CartPayment
@@ -261,10 +273,11 @@ export class CartPaymentService {
         return cart
       }
 
-      // Payment has Success transactions but different method - we can't change it
-      throw new Error(
-        'Cannot change payment method: payment has already been successfully processed'
-      )
+      if (!this.isReplaceable(existingPayment)) {
+        throw new ConflictException(
+          'Cannot change payment method: payment has already been successfully processed'
+        )
+      }
     }
 
     // If there's an existing payment with the same payment method (without Success transactions),
@@ -279,12 +292,11 @@ export class CartPaymentService {
       return cart
     }
 
-    // Build actions: remove existing payment if present (and doesn't have Success transactions), then add the new one
+    // Build actions: remove the existing payment if present, then add the new one
     const actions: CartUpdateAction[] = []
 
-    // Remove existing payment if it doesn't have Success transactions
-    // This includes payments with no transactions, Pending, Initial, or Failure states
-    if (existingPayment && !this.hasSuccessTransactions(existingPayment)) {
+    // Remove the existing payment: unprocessed, or a demo authorization (checked above)
+    if (existingPayment) {
       actions.push({
         action: 'removePayment',
         payment: {
@@ -323,7 +335,7 @@ export class CartPaymentService {
    * Verifies and updates payment amounts to match cart total
    * This should be called before redirecting to payment provider
    * @param cartId - The cart ID
-   * @throws Error if a charged payment no longer matches the cart total
+   * @throws Error if a charged payment, or another provider's authorization, no longer matches the cart total
    */
   async verifyAndUpdatePaymentAmounts(cartId: string): Promise<void> {
     // Get cart with expanded payments to verify amounts
@@ -352,10 +364,9 @@ export class CartPaymentService {
       const paymentCurrency = payment.amountPlanned?.currencyCode
 
       if (paymentAmount !== cartTotal || paymentCurrency !== currencyCode) {
-        // An authorization lapses; a charge is money already taken
         if (
           this.hasSuccessTransactions(payment) &&
-          !this.hasSuccessCharge(payment)
+          this.isReplaceable(payment)
         ) {
           await this.replacePayment(cart, payment)
           return

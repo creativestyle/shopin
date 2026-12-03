@@ -4,10 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useCreateCheckoutOrder } from '../hooks/use-create-checkout-order'
 
 const mockPush = jest.fn()
+const mockReplace = jest.fn()
 const mockCreateOrder = jest.fn()
 
 jest.mock('@/lib/navigation', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }))
 
 jest.mock('@/features/cart/cart-use-cart', () => ({
@@ -32,9 +33,11 @@ function wrapper({ children }: { children: ReactNode }) {
 describe('useCreateCheckoutOrder', () => {
   beforeEach(() => {
     mockPush.mockReset()
+    mockReplace.mockReset()
     mockCreateOrder.mockReset()
   })
 
+  // Replace: Back from review must not re-run the success callback
   it('sends an unpaid cart back to the review step to pay again', async () => {
     mockCreateOrder.mockRejectedValue(
       new Error('402 Payment Required (BFF POST /order)')
@@ -44,9 +47,10 @@ describe('useCreateCheckoutOrder', () => {
     result.current.createOrder()
 
     await waitFor(() =>
-      expect(mockPush).toHaveBeenCalledWith(
+      expect(mockReplace).toHaveBeenCalledWith(
         '/checkout/review?paymentFailed=true'
       )
     )
+    expect(mockPush).not.toHaveBeenCalled()
   })
 })

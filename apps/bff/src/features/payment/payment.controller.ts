@@ -11,6 +11,7 @@ import {
   ApiTags,
   ApiOkResponse,
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiInternalServerErrorResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -64,7 +65,11 @@ export class PaymentController {
     description: 'Payment method set successfully',
   })
   @ApiBadRequestResponse({
-    description: 'Invalid request data',
+    description:
+      'Invalid request data, or a payment method that is not offered',
+  })
+  @ApiConflictResponse({
+    description: 'The cart payment is already processed and cannot be replaced',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
@@ -106,7 +111,8 @@ export class PaymentController {
     description: 'Cart has no demo payment',
   })
   @ApiNotFoundResponse({
-    description: 'Cart not found',
+    description:
+      'Cart not found, or the demo payment provider is not configured',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',

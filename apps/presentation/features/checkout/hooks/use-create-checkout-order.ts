@@ -91,7 +91,7 @@ export function useCreateCheckoutOrder() {
 
       // Unpaid cart: the review step shows the payment failure
       if (isPaymentRequiredError(err)) {
-        router.push('/checkout/review?paymentFailed=true')
+        router.replace('/checkout/review?paymentFailed=true')
         return
       }
 

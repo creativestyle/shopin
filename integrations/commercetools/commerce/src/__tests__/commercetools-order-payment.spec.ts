@@ -1,4 +1,8 @@
-import { BadRequestException, HttpStatus } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  HttpStatus,
+} from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import { CartPaymentService, OrderService } from '..'
 
@@ -20,13 +24,13 @@ function cart(payment?: Payment, total = 1000): CartResponse {
 
 function demoPayment(
   transactions: Payment['transactions'] = [],
-  { id = 'payment-1', planned = 1000 } = {}
+  { id = 'payment-1', planned = 1000, paymentInterface = 'mocked' } = {}
 ): Payment {
   return {
     typeId: 'payment',
     id,
     version: 3,
-    paymentMethodInfo: { method: 'invoice', paymentInterface: 'mocked' },
+    paymentMethodInfo: { method: 'invoice', paymentInterface },
     amountPlanned: EUR(planned),
     transactions,
   }
@@ -118,6 +122,19 @@ describe('CommercetoolsOrderService.createOrder payment guard', () => {
             type: 'Authorization',
             state: 'Success',
             amount: EUR(900),
+          },
+        ])
+      ),
+    ],
+    [
+      'an authorization in another currency',
+      cart(
+        demoPayment([
+          {
+            id: 't',
+            type: 'Authorization',
+            state: 'Success',
+            amount: { centAmount: 1000, currencyCode: 'USD' },
           },
         ])
       ),
@@ -273,6 +290,20 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
     expect(createPayment).not.toHaveBeenCalled()
   })
 
+  it("keeps another provider's authorization that no longer matches the cart", async () => {
+    const { service, createPayment } = createService(
+      cart(
+        demoPayment([authorized(1000)], { paymentInterface: 'mollie' }),
+        1500
+      )
+    )
+
+    await expect(
+      service.verifyAndUpdatePaymentAmounts('cart-1')
+    ).rejects.toThrow('cannot be updated')
+    expect(createPayment).not.toHaveBeenCalled()
+  })
+
   it('keeps the first authorization on a repeated confirmation', async () => {
     const { service, updatePayment } = createService(
       cart(demoPayment([authorized(1000)]))
@@ -306,5 +337,59 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
       service.recordPaymentAuthorization('cart-1', 'mollie')
     ).rejects.toBeInstanceOf(BadRequestException)
     expect(updatePayment).not.toHaveBeenCalled()
+  })
+})
+
+describe('CommercetoolsCartPaymentService.setPaymentMethod on a processed payment', () => {
+  const prepayment = {
+    paymentMethodId: 'bank-transfer',
+    paymentInterface: 'mocked',
+    paymentMethodName: 'Prepayment',
+  }
+
+  function createService(cartResponse: CartResponse) {
+    const clients = createClient()
+    const cartService = {
+      getCart: jest.fn().mockResolvedValue(cartResponse),
+      updateCartWithActions: jest.fn(),
+    }
+    const service = new CartPaymentService(
+      clients.userClientService as never,
+      cartService as never,
+      { getCurrentLanguage: () => 'en-US' } as never,
+      clients.serverClientService as never
+    )
+    return { service, cartService, createPayment: clients.createPayment }
+  }
+
+  it('replaces a demo authorization with the newly chosen method', async () => {
+    const { service, cartService } = createService(
+      cart(demoPayment([authorized(1000)]))
+    )
+
+    await service.setPaymentMethod('cart-1', prepayment)
+
+    expect(cartService.updateCartWithActions).toHaveBeenCalledWith('cart-1', [
+      {
+        action: 'removePayment',
+        payment: { typeId: 'payment', id: 'payment-1' },
+      },
+      { action: 'addPayment', payment: { typeId: 'payment', id: 'payment-2' } },
+    ])
+  })
+
+  it.each([
+    ['a charged demo payment', demoPayment([authorized(1000, 'Charge')])],
+    [
+      "another provider's authorization",
+      demoPayment([authorized(1000)], { paymentInterface: 'mollie' }),
+    ],
+  ])('refuses to replace %s with 409', async (_, payment) => {
+    const { service, createPayment } = createService(cart(payment))
+
+    await expect(
+      service.setPaymentMethod('cart-1', prepayment)
+    ).rejects.toBeInstanceOf(ConflictException)
+    expect(createPayment).not.toHaveBeenCalled()
   })
 })

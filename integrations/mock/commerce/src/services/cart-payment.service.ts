@@ -1,7 +1,14 @@
-import { BadRequestException, Injectable } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
-import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
+import {
+  DEMO_PAYMENT_INTERFACE,
+  SetPaymentMethodRequestSchema,
+} from '@core/contracts/cart/payment-method'
 import { isCartPaymentAuthorized } from '@core/contracts/cart/payment-authorization'
 import { randomUUID } from 'crypto'
 import { CartService, cartStore } from './cart.service'
@@ -16,6 +23,21 @@ export class CartPaymentService {
   ): Promise<CartResponse> {
     const validatedRequest = SetPaymentMethodRequestSchema.parse(request)
     const cart = await this.cartService.getCart(cartId)
+
+    // A processed payment stays, as on commercetools
+    const existing = cart.paymentInfo?.payments?.[0]
+    if (existing?.transactions?.some(isSuccess)) {
+      if (
+        existing.paymentMethodInfo?.method === validatedRequest.paymentMethodId
+      ) {
+        return cart
+      }
+      if (!isReplaceable(existing)) {
+        throw new ConflictException(
+          'Cannot change payment method: payment has already been successfully processed'
+        )
+      }
+    }
 
     // Update cart with payment info using Payment resource structure
     // In the mock API, we simulate a Payment resource with the payment method ID stored in method
@@ -59,8 +81,14 @@ export class CartPaymentService {
     ) {
       return
     }
-    // An authorization of another amount is dropped with its payment
-    const updated = payment!.transactions?.some(isSuccess)
+    const processed = payment!.transactions?.some(isSuccess)
+    if (processed && !isReplaceable(payment!)) {
+      throw new Error(
+        'Payment has already been successfully processed and cannot be updated.'
+      )
+    }
+    // A demo authorization of another amount is dropped with its payment
+    const updated = processed
       ? {
           typeId: 'payment' as const,
           id: `mock-payment-${cartId}-${Date.now()}`,
@@ -118,6 +146,10 @@ export class CartPaymentService {
   }
 }
 
+type Payment = NonNullable<
+  NonNullable<CartResponse['paymentInfo']>['payments']
+>[number]
+
 function findPayment(cart: CartResponse, paymentInterface: string) {
   return cart.paymentInfo?.payments?.find(
     (payment) =>
@@ -127,6 +159,16 @@ function findPayment(cart: CartResponse, paymentInterface: string) {
 
 function isSuccess({ state }: { state: string }) {
   return state === 'Success'
+}
+
+/** Only the demo can drop an authorization: a real provider must release its hold first. */
+function isReplaceable(payment: Payment) {
+  return (
+    payment.paymentMethodInfo?.paymentInterface === DEMO_PAYMENT_INTERFACE &&
+    !payment.transactions?.some(
+      (transaction) => transaction.type === 'Charge' && isSuccess(transaction)
+    )
+  )
 }
 
 function plannedAmount(cart: CartResponse) {

@@ -1,6 +1,11 @@
-import { BadRequestException, HttpStatus } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  HttpStatus,
+} from '@nestjs/common'
 import { DEMO_PAYMENT_INTERFACE } from '@core/contracts/cart/payment-method'
 import { CartPaymentService, CartService, OrderService } from '../services'
+import { cartStore } from '../services/cart.service'
 
 function createServices() {
   const cartService = new CartService(
@@ -111,6 +116,64 @@ describe('mock orders from paid carts', () => {
 
     const order = await services.orderService.createOrder({ cartId })
     expect(order.id).toMatch(/^mock-order-/)
+  })
+
+  it('replaces a demo authorization when the shopper picks another method', async () => {
+    const services = createServices()
+    const cartId = await cartWithDemoPayment(services)
+    await services.cartPaymentService.recordPaymentAuthorization(
+      cartId,
+      DEMO_PAYMENT_INTERFACE
+    )
+
+    const cart = await services.cartPaymentService.setPaymentMethod(cartId, {
+      paymentMethodId: 'prepayment',
+      paymentInterface: DEMO_PAYMENT_INTERFACE,
+      paymentMethodName: 'Prepayment',
+    })
+
+    const [payment] = cart.paymentInfo?.payments ?? []
+    expect(payment?.paymentMethodInfo?.method).toBe('prepayment')
+    expect(payment?.transactions ?? []).toHaveLength(0)
+  })
+
+  it("keeps another provider's authorization", async () => {
+    const services = createServices()
+    const cartId = await cartWithDemoPayment(services)
+    const cart = cartStore.get(cartId)!
+    const [payment] = cart.paymentInfo!.payments!
+    cartStore.set(cartId, {
+      ...cart,
+      paymentInfo: {
+        payments: [
+          {
+            ...payment!,
+            paymentMethodInfo: { method: 'card', paymentInterface: 'mollie' },
+            transactions: [
+              {
+                id: 't',
+                type: 'Authorization',
+                state: 'Success',
+                amount: payment!.amountPlanned!,
+              },
+            ],
+          },
+        ],
+      },
+    })
+
+    await expect(
+      services.cartPaymentService.setPaymentMethod(cartId, {
+        paymentMethodId: 'invoice',
+        paymentInterface: DEMO_PAYMENT_INTERFACE,
+        paymentMethodName: 'Invoice',
+      })
+    ).rejects.toBeInstanceOf(ConflictException)
+
+    await services.cartService.addToCart(cartId, 'p-1', undefined, 1)
+    await expect(
+      services.cartPaymentService.verifyAndUpdatePaymentAmounts(cartId)
+    ).rejects.toThrow('cannot be updated')
   })
 
   it('authorizes only a payment made through the given interface', async () => {
