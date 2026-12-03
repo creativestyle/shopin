@@ -2,7 +2,10 @@
 
 import { useEffect, useRef } from 'react'
 import { useRouter } from '@/lib/navigation'
-import { useCreateCheckoutOrder } from './hooks/use-create-checkout-order'
+import {
+  isPaymentRequiredError,
+  useCreateCheckoutOrder,
+} from './hooks/use-create-checkout-order'
 import { useCart } from '@/features/cart/cart-use-cart'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import { useTranslations } from 'next-intl'
@@ -32,8 +35,8 @@ export function PaymentSuccessCallback() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart?.id])
 
-  // Show error state with retry button
-  if (error) {
+  // Show error state with retry button; an unpaid cart is redirected instead
+  if (error && !isPaymentRequiredError(error)) {
     return (
       <div className='flex min-h-[70vh] flex-col items-center justify-center gap-6 px-4'>
         <Toast

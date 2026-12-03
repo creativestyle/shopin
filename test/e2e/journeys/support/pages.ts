@@ -828,7 +828,7 @@ export const setupPage = {
 
 // The demo payment provider page is not translated
 export const mockedPaymentPage = {
-  payNow: (page: Page) => page.getByRole('link', { name: 'Pay Now' }),
+  payNow: (page: Page) => page.getByRole('button', { name: 'Pay Now' }),
 }
 
 /** Pays on the demo payment page and waits for the order confirmation route. */
