@@ -56,7 +56,8 @@ jest.mock('@/lib/integrations.generated', () => ({
       'https://cms.example;sandbox',
       'https://cms.example,script-src',
       'wss://cms.example',
-      'http://localhost:3002',
+      // as copied from the address bar: the proxy drops the trailing slash
+      'http://localhost:3002/',
     ],
     readRequest: () => ({ secret: null, slug: null, locale: null }),
   },

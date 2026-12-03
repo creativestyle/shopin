@@ -186,14 +186,23 @@ function rewrite(
 /** Preview pages may be framed by the shop itself and the configured CMS's preview origins (its editor), nothing else. */
 const PREVIEW_FRAME_ANCESTORS = [
   "'self'",
-  // Plain http(s) origins only. The URL parser keeps `*`, `;` and `,` in a host, so the pattern refuses wildcards and
-  // CSP separators; `canParse` still refuses what it matches but cannot parse (a port above 65535)
-  ...(cmsPreview?.origins ?? []).filter(
-    (o) =>
+  // Plain http(s) origins only, less the `/` the address bar adds. The URL parser keeps `*`, `;` and `,` in a host,
+  // so the pattern refuses wildcards and CSP separators; `canParse` still refuses what it matches but cannot parse
+  // (a port above 65535). Each refused value is logged once, at load.
+  ...(cmsPreview?.origins ?? []).flatMap((value) => {
+    const o = value.replace(/\/$/, '')
+    if (
       /^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(o) &&
       URL.canParse(o) &&
       new URL(o).origin === o
-  ),
+    ) {
+      return [o]
+    }
+    console.warn(
+      `CMS preview origin refused, not a plain http(s) origin: ${value}`
+    )
+    return []
+  }),
 ].join(' ')
 
 /** Preview paths — either explicit /preview/… URL or cookie-driven in-app navigation. */
