@@ -20,6 +20,25 @@ jest.mock('next/link', () => ({
 }))
 
 describe('ProductCard', () => {
+  it('shows a product image on a host no integration declares as given, unoptimised', () => {
+    const src = 'https://storage.googleapis.com/catalog/shirt.jpg'
+    render(
+      <ProductCard
+        data={{
+          slug: 'shirt',
+          name: 'Shirt',
+          image: { src, alt: 'Shirt' },
+          id: '1',
+        }}
+        locale='de'
+      />
+    )
+    const img = screen.getByRole('img', { name: 'Shirt' })
+    expect(img).toHaveAttribute('src', src)
+    // one size only: no srcset repeating the same URL at every width
+    expect(img).not.toHaveAttribute('srcset')
+  })
+
   it('renders link to product slug and basic data', () => {
     const price: BasicPriceResponse = {
       regularPriceInCents: 1000,

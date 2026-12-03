@@ -27,6 +27,7 @@ import {
 } from '@/lib/draft-mode'
 import { isAppRouteSegment } from '@/lib/app-route-segments'
 import { REQUEST_PATH_HEADER } from '@/lib/request-context/request-path'
+import { cmsPreview } from '@/lib/integrations.generated'
 
 const intlMiddleware = createMiddleware(routing)
 
@@ -182,6 +183,28 @@ function rewrite(
 
 // ─── Route handlers ───────────────────────────────────────────────────────────
 
+/** Preview pages may be framed by the shop itself and the configured CMS's preview origins (its editor), nothing else. */
+const PREVIEW_FRAME_ANCESTORS = [
+  "'self'",
+  // Plain http(s) origins only, less the `/` the address bar adds. The URL parser keeps `*`, `;` and `,` in a host,
+  // so the pattern refuses wildcards and CSP separators; `canParse` still refuses what it matches but cannot parse
+  // (a port above 65535). Each refused value is logged once, at load.
+  ...(cmsPreview?.origins ?? []).flatMap((value) => {
+    const o = value.replace(/\/$/, '')
+    if (
+      /^https?:\/\/[a-z0-9.-]+(:\d+)?$/.test(o) &&
+      URL.canParse(o) &&
+      new URL(o).origin === o
+    ) {
+      return [o]
+    }
+    console.warn(
+      `CMS preview origin refused, not a plain http(s) origin: ${value}`
+    )
+    return []
+  }),
+].join(' ')
+
 /** Preview paths — either explicit /preview/… URL or cookie-driven in-app navigation. */
 function handlePreviewPath(
   request: NextRequest,
@@ -247,6 +270,10 @@ function handlePreviewPath(
   // Preview ignores intl's locale redirect; drop its Location or the browser follows it
   const responseHeaders = new Headers(intlResponse.headers)
   responseHeaders.delete('location')
+  responseHeaders.set(
+    'Content-Security-Policy',
+    `frame-ancestors ${PREVIEW_FRAME_ANCESTORS}`
+  )
 
   const response = NextResponse.rewrite(rewriteUrl, {
     headers: responseHeaders,

@@ -1,10 +1,13 @@
 import {
+  RICH_TEXT_MARK_TYPES,
+  RICH_TEXT_NODE_TYPES,
   RichTextDocumentResponseSchema,
   type RichTextDocumentResponse,
 } from '@core/contracts/content/rich-text-document'
 import {
   ContentfulRefSchema,
   LinkNodeDataSchema,
+  RichTextNodeSchema,
   type RichTextNode,
   type RichTextLinks,
 } from '../../schemas/rich-text'
@@ -178,29 +181,64 @@ function normalizeLinkNode(node: RichTextNode): RichTextNode {
 }
 
 // ---------------------------------------------------------------------------
+// Into the neutral format
+// ---------------------------------------------------------------------------
+
+const NODE_TYPES = new Set<string>(RICH_TEXT_NODE_TYPES)
+const MARK_TYPES = new Set<string>(RICH_TEXT_MARK_TYPES)
+
+// A node without a neutral equivalent (embedded entries, …) is unwrapped to its children; an unknown mark is
+// dropped; an embedded asset keeps only its url and alt
+function toNeutral(node: RichTextNode): RichTextNode[] {
+  const nodeType = getNormalizedNodeType(node)
+  const content = node.content?.flatMap(toNeutral)
+  if (!NODE_TYPES.has(nodeType)) {
+    return content ?? []
+  }
+  const marks = node.marks?.filter((m) =>
+    MARK_TYPES.has(String((m as { type?: unknown })?.type))
+  )
+  const data =
+    nodeType === 'embedded-asset-block'
+      ? { url: node.data?.url ?? '', alt: node.data?.alt ?? '' }
+      : node.data
+  return [
+    {
+      ...node,
+      nodeType,
+      ...(content && { content }),
+      ...(marks && { marks }),
+      ...(data && { data }),
+    },
+  ]
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
-/** Injects resolved asset and entry URLs into embedded-asset-block, asset-hyperlink and entry-hyperlink nodes. */
-export function mergeRichTextLinks(
-  doc: RichTextDocumentResponse,
+/**
+ * Maps a Contentful rich text field (its `json` and resolved `links`) into SHOPin's neutral rich text: entry and
+ * asset references resolved to urls, links normalized, Contentful-only nodes and marks removed. Undefined when the
+ * field is not a rich text document.
+ */
+export function mapRichText(
+  json: unknown,
   links: RichTextLinks | undefined
-): RichTextDocumentResponse {
+): RichTextDocumentResponse | undefined {
+  const parsed = RichTextNodeSchema.safeParse(json)
+  if (!parsed.success) {
+    return undefined
+  }
   const idToAsset = buildAssetIdToUrlMap(links)
   const idToEntryUrl = buildEntryIdToUrlMap(links)
-  if (idToAsset.size === 0 && idToEntryUrl.size === 0) {
-    return doc
-  }
-  const transformed = mapNodes(doc, (node) =>
-    injectEntryUrls(injectAssetUrls(node, idToAsset), idToEntryUrl)
+  const resolved = mapNodes(parsed.data, (node) =>
+    normalizeLinkNode(
+      injectEntryUrls(injectAssetUrls(node, idToAsset), idToEntryUrl)
+    )
   )
-  return RichTextDocumentResponseSchema.parse(transformed)
-}
-
-/** Normalizes Contentful link nodes to contract shape: nodeType 'hyperlink' with label, and url only when resolved and safe. */
-export function normalizeRichTextLinkData(
-  doc: RichTextDocumentResponse
-): RichTextDocumentResponse {
-  const transformed = mapNodes(doc, normalizeLinkNode)
-  return RichTextDocumentResponseSchema.parse(transformed)
+  const [root] = toNeutral(resolved)
+  return root?.nodeType === 'document'
+    ? RichTextDocumentResponseSchema.safeParse(root).data
+    : undefined
 }
