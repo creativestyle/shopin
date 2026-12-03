@@ -5,6 +5,8 @@ export interface LocaleTestData {
   categoryPath: string
   /** A term the search answers with at least one product. */
   searchTerm: string
+  /** A term the search answers with no product. */
+  noMatchTerm: string
   /** A CMS page, without the locale prefix; undefined when the integration names none. */
   cmsPagePath?: string
   /** The browse-to-cart journey: a main-navigation entry with subcategories, a filter on its category page, and a product it then lists with more than one variant. */
@@ -32,6 +34,8 @@ export interface LocaleTestData {
     city: string
     countryCode: string
   }
+  /** A delivery method for that address: `option` as the delivery step lists it, `name` as the order shows it. */
+  deliveryMethod: { option: string; name: string }
 }
 
 export type IntegrationTestData = Record<Locale, LocaleTestData>

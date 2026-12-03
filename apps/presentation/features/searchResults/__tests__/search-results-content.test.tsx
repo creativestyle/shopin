@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { SearchResultsContent } from '../search-results-content'
 
@@ -70,9 +70,11 @@ const products = [
   },
 ]
 
+let mockProducts: typeof products = products
+
 jest.mock('../hooks/use-product-search', () => ({
   useProductSearch: () => ({
-    results: { products, facets: [], total: products.length },
+    results: { products: mockProducts, facets: [], total: mockProducts.length },
     isLoading: false,
   }),
 }))
@@ -80,6 +82,7 @@ jest.mock('../hooks/use-product-search', () => ({
 describe('SearchResultsContent', () => {
   beforeEach(() => {
     mockAddToCart.mockClear()
+    mockProducts = products
   })
 
   it('passes variantId and variantCount of each product to AddToCart', () => {
@@ -109,5 +112,20 @@ describe('SearchResultsContent', () => {
         variantCount: 4,
       })
     )
+  })
+
+  it('offers a link home when the search finds nothing', () => {
+    mockProducts = []
+    render(
+      <SearchResultsContent
+        locale='en'
+        query='zzz'
+      />
+    )
+
+    expect(screen.getByText('searchResults.emptyTitle')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'searchResults.emptyCta' })
+    ).toHaveAttribute('href', '/')
   })
 })

@@ -1,6 +1,6 @@
 import type { IntegrationTestData } from './types'
 
-// The mock catalog is generated from the slug or term, so any value works
+// Generated from the slug or term; a term starting with zzz finds nothing.
 // Navigation, catalog and product pages are generated from fixed seeds and
 // slugs; the same in both locales. The two product slugs were picked because
 // their seeds give a discount and none: recheck them when the mock's price
@@ -17,6 +17,7 @@ export const MOCK_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'shirt',
+    noMatchTerm: 'zzzqx',
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     discountedProductPath: '/p/e2e-discounted-product',
@@ -30,10 +31,15 @@ export const MOCK_DATA: IntegrationTestData = {
       city: 'New York',
       countryCode: 'US',
     },
+    deliveryMethod: {
+      option: 'DHL Express Delivery',
+      name: 'DHL Express Delivery',
+    },
   },
   'de-DE': {
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'hemd',
+    noMatchTerm: 'zzzqx',
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     discountedProductPath: '/p/e2e-discounted-product',
@@ -46,6 +52,10 @@ export const MOCK_DATA: IntegrationTestData = {
       postalCode: '10115',
       city: 'Berlin',
       countryCode: 'DE',
+    },
+    deliveryMethod: {
+      option: 'DHL Expresslieferung',
+      name: 'DHL Expresslieferung',
     },
   },
 }

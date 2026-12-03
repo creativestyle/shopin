@@ -82,19 +82,19 @@ Fault specs need the local proxy and are skipped there.
 
 ## Where things live
 
-| What                                                                       | Where                                                                                                |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Fixtures (`test`, `signedInTest`, `freshAccountTest`, `faults`, `account`) | `journeys/support/fixtures.ts`                                                                       |
-| Checkout preparation (cart with every step filled)                         | `journeys/support/checkout.ts`                                                                       |
-| Run id and the run's cleanup log                                           | `journeys/support/run.ts`                                                                            |
-| Named locators and page steps                                              | `journeys/support/pages.ts` (add selectors here, not in specs)                                       |
-| Translated text for locators                                               | `journeys/support/i18n.ts`: `t()` / `tPattern()` over `core/i18n`; `E2E_LOCALE=de-DE` runs in German |
-| Test data per integration                                                  | `journeys/support/test-data/` (`mock.ts`, `commercetools.ts`), plus `ROUTES` and `uniqueEmail()`     |
-| BFF calls for test setup                                                   | `journeys/support/bff-api.ts`                                                                        |
-| Fault proxy and its control                                                | `fault-proxy/server.ts`, `journeys/support/faults.ts`                                                |
-| Stack and integration choice                                               | `stack/start-stack.ts`, `stack/integration-choice.ts`                                                |
-| Platform helpers and mock BFF fixtures                                     | `helpers/`, `fixtures.ts`, `mock-bff/`                                                               |
-| CI job summary reporter                                                    | `reporters/ci-summary.ts`                                                                            |
+| What                                                                       | Where                                                                                                              |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Fixtures (`test`, `signedInTest`, `freshAccountTest`, `faults`, `account`) | `journeys/support/fixtures.ts`                                                                                     |
+| Adding a product to the cart, checkout preparation (every step filled)     | `journeys/support/checkout.ts`: `addProductToCart()`, `prepareCheckout()`                                          |
+| Run id and the run's cleanup log                                           | `journeys/support/run.ts`                                                                                          |
+| Named locators and page steps                                              | `journeys/support/pages.ts` (add selectors here, not in specs)                                                     |
+| Translated text for locators                                               | `journeys/support/i18n.ts`: `t()` / `tPattern()` over `core/i18n`; `E2E_LOCALE=de-DE` runs in German               |
+| Test data per integration                                                  | `journeys/support/test-data/` (`mock.ts`, `commercetools.ts`), plus `ROUTES`, `uniqueEmail()` and `PAYMENT_METHOD` |
+| BFF calls for test setup                                                   | `journeys/support/bff-api.ts`                                                                                      |
+| Fault proxy and its control                                                | `fault-proxy/server.ts`, `journeys/support/faults.ts`                                                              |
+| Stack and integration choice                                               | `stack/start-stack.ts`, `stack/integration-choice.ts`                                                              |
+| Platform helpers and mock BFF fixtures                                     | `helpers/`, `fixtures.ts`, `mock-bff/`                                                                             |
+| CI job summary reporter                                                    | `reporters/ci-summary.ts`                                                                                          |
 
 ## Writing journey specs
 
