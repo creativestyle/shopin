@@ -8,19 +8,17 @@ export const imageHosts = [
 ]
 
 /**
- * next.config's `images.remotePatterns`: the hosts of the sources without a loader (and their subdomains, as
- * `imageProps` matches them), within each source's `pathname`.
+ * next.config's `images.remotePatterns`: the exact hosts of the sources without a loader (no subdomains: on shared
+ * storage those belong to anyone), within each source's `pathname`.
  */
 export const optimizerPatterns = imageSources
   .filter((s) => !s.loader)
   .flatMap(({ hosts, pathname = '/**' }) =>
-    hosts.flatMap((h) =>
-      [h, `**.${h}`].map((hostname) => ({
-        protocol: 'https' as const,
-        hostname,
-        pathname,
-      }))
-    )
+    hosts.map((hostname) => ({
+      protocol: 'https' as const,
+      hostname,
+      pathname,
+    }))
   )
 
 /** A `remotePatterns` path glob as Next reads it: `**` any number of segments, `*` part of one segment. */
@@ -48,8 +46,9 @@ export function imageProps(
     return {}
   }
   const host = url.hostname
+  // A loader serves the host's subdomains too; the optimizer only the exact host, as optimizerPatterns allow
   const source = imageSources.find((s) =>
-    s.hosts.some((h) => host === h || host.endsWith(`.${h}`))
+    s.hosts.some((h) => host === h || (s.loader && host.endsWith(`.${h}`)))
   )
   if (source?.loader) {
     return { loader: source.loader }

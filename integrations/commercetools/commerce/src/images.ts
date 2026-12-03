@@ -23,9 +23,9 @@ export const images: readonly ImageSource[] = [
       return src.replace(/(\.[^./?#]+)(\?[^#]*)?(#.*)?$/, `${suffix}$1$2$3`)
     },
   },
-  // The sample data's images: plain storage without size variants, so Next's optimizer sizes them; its buckets only
+  // The sample data's images: plain storage without size variants, so Next's optimizer sizes them; its bucket only
   {
     hosts: ['storage.googleapis.com'],
-    pathname: '/merchant-center-*/sample-data/**',
+    pathname: '/merchant-center-europe/sample-data/**',
   },
 ]

@@ -20,7 +20,7 @@ describe('commercetools images', () => {
     expect(images).toHaveLength(2)
     expect(sampleData).toEqual({
       hosts: ['storage.googleapis.com'],
-      pathname: '/merchant-center-*/sample-data/**',
+      pathname: '/merchant-center-europe/sample-data/**',
     })
   })
 

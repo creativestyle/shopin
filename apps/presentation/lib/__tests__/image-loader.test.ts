@@ -19,7 +19,7 @@ jest.mock('@/lib/images.generated', () => ({
     // plain storage without a loader: Next's optimizer sizes its images
     {
       hosts: ['storage.googleapis.com'],
-      pathname: '/merchant-center-*/sample-data/**',
+      pathname: '/merchant-center-europe/sample-data/**',
     },
     { hosts: ['plain.example'] },
   ],
@@ -58,7 +58,16 @@ describe('imageProps', () => {
 
   it("leaves a host without a loader to Next's optimizer", () => {
     expect(imageProps(SAMPLE)).toEqual({})
-    expect(imageProps('https://eu.plain.example/a.jpg')).toEqual({})
+    expect(imageProps('https://plain.example/a.jpg')).toEqual({})
+  })
+
+  it('loads an image on a subdomain of a host without a loader unoptimised', () => {
+    for (const src of [
+      'https://eu.plain.example/a.jpg',
+      'https://x.storage.googleapis.com/merchant-center-europe/sample-data/a.jpg',
+    ]) {
+      expect(imageProps(src)).toEqual({ unoptimized: true })
+    }
   })
 
   it('loads an image outside the paths of a host without a loader unoptimised', () => {
@@ -74,7 +83,10 @@ describe('imageProps', () => {
     for (const src of [
       SAMPLE,
       'https://storage.googleapis.com/other-bucket/a.jpg',
+      'https://storage.googleapis.com/merchant-center-other/sample-data/a.jpg',
+      'https://x.storage.googleapis.com/merchant-center-europe/sample-data/a.jpg',
       'https://cdn.example.com/a.jpg',
+      'https://plain.example/a.jpg',
       'https://eu.plain.example/a.jpg',
       'http://plain.example/a.jpg',
     ]) {
@@ -92,21 +104,16 @@ describe('imageProps', () => {
 })
 
 describe('optimizerPatterns', () => {
-  it("allows Next's optimizer exactly the hosts without a loader, and their subdomains, within their paths", () => {
+  it("allows Next's optimizer exactly the hosts without a loader, no subdomain, within their paths", () => {
     expect(optimizerPatterns).toEqual([
       {
         protocol: 'https',
         hostname: 'storage.googleapis.com',
-        pathname: '/merchant-center-*/sample-data/**',
-      },
-      {
-        protocol: 'https',
-        hostname: '**.storage.googleapis.com',
-        pathname: '/merchant-center-*/sample-data/**',
+        pathname: '/merchant-center-europe/sample-data/**',
       },
       { protocol: 'https', hostname: 'plain.example', pathname: '/**' },
-      { protocol: 'https', hostname: '**.plain.example', pathname: '/**' },
     ])
+    expect(optimizerPatterns.map((p) => p.hostname).join()).not.toContain('*')
   })
 })
 
