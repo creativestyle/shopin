@@ -11,7 +11,7 @@ import {
   type Page,
 } from '@playwright/test'
 import { STOREFRONT_URL } from '../../config'
-import { escapeRegExp, LOCALE, t, tPattern } from './i18n'
+import { escapeRegExp, LOCALE, t, tCapture, tPattern } from './i18n'
 import { ROUTES, TEST_DATA, type CheckoutStep } from './test-data'
 
 export const layout = {
@@ -26,6 +26,64 @@ export const productList = {
     layout
       .main(page)
       .getByRole('link', { name: tPattern('productCard.linkAriaLabel') }),
+  tile: (page: Page, name: string) =>
+    layout.main(page).getByRole('link', {
+      name: t('productCard.linkAriaLabel', { name }),
+      exact: true,
+    }),
+  pagination: (page: Page) =>
+    layout.main(page).getByRole('navigation', {
+      name: t('pagination.ariaLabel'),
+      exact: true,
+    }),
+}
+
+const productLinkLabel = tCapture('productCard.linkAriaLabel', 'name')
+const PRODUCT_HREF = /\/p\/[^/?#]+/
+
+/** A product name used once among the links and containing `containing` (any case), to open it by name. */
+export async function readUniqueProductName(
+  links: Locator,
+  containing = ''
+): Promise<string> {
+  await expect(links).not.toHaveCount(0)
+  // Test data, not a check: any product the list shows will do
+  const labels = await links.evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute('aria-label') ?? '')
+  )
+  const names = labels.map((label) => productLinkLabel.exec(label)?.[1] ?? '')
+  const name = names.find(
+    (candidate) =>
+      candidate.toLowerCase().includes(containing.toLowerCase()) &&
+      names.indexOf(candidate) === names.lastIndexOf(candidate)
+  )
+  expect(
+    name,
+    `a product name used once and containing "${containing}" among ${names.join(', ')}`
+  ).toBeTruthy()
+  return name ?? ''
+}
+
+/** The product page a product link leads to. */
+export async function readProductHref(link: Locator): Promise<string> {
+  const href = await link.getAttribute('href')
+  expect(href, 'product link').toMatch(PRODUCT_HREF)
+  return href ?? ''
+}
+
+/** Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page. */
+export async function expectPagination(page: Page, totalPages: number) {
+  if (totalPages <= 1) {
+    await expect(productList.pagination(page)).toBeHidden()
+    return
+  }
+  await expect(
+    productList
+      .pagination(page)
+      .getByText(t('pagination.pageOf', { currentPage: 1, totalPages }), {
+        exact: true,
+      })
+  ).toBeVisible()
 }
 
 const startsWith = (text: string) => new RegExp(`^${escapeRegExp(text)}`)
@@ -66,8 +124,192 @@ export const addToCartDialog = {
       .getByRole('link', { name: t('cart.addToCartModal.goToCart') }),
 }
 
+/** The header search: a bar on desktop, an icon button on the phone; both open the same dialog. */
+export const searchPopup = {
+  opener: (page: Page) =>
+    layout
+      .header(page)
+      .getByRole('button', {
+        name: t('common.searchPlaceholder'),
+        exact: true,
+      })
+      .or(
+        layout
+          .header(page)
+          .getByRole('button', { name: t('userMenu.search'), exact: true })
+      ),
+  dialog: (page: Page) =>
+    page.getByRole('dialog', { name: t('common.searchPlaceholder') }),
+  input: (page: Page) =>
+    searchPopup
+      .dialog(page)
+      .getByRole('textbox', { name: t('common.searchPlaceholder') }),
+  /** The search-word suggestions, each a button named by its word. */
+  words: (page: Page) =>
+    searchPopup
+      .dialog(page)
+      .getByRole('list', { name: t('common.suggestions') })
+      .getByRole('button'),
+  word: (page: Page, word: string) =>
+    searchPopup
+      .dialog(page)
+      .getByRole('list', { name: t('common.suggestions') })
+      .getByRole('button', { name: word, exact: true }),
+  /** The product suggestions, links to the product pages. */
+  products: (page: Page) =>
+    searchPopup
+      .dialog(page)
+      .getByRole('link', { name: tPattern('productCard.linkAriaLabel') }),
+  product: (page: Page, name: string) =>
+    searchPopup.dialog(page).getByRole('link', {
+      name: t('productCard.linkAriaLabel', { name }),
+      exact: true,
+    }),
+}
+
+/** Opens the header search. */
+export async function openSearch(page: Page) {
+  await searchPopup.opener(page).click()
+  await expect(searchPopup.dialog(page)).toBeVisible()
+}
+
+/** Types into the open search key by key, as a shopper does. */
+export async function typeInSearch(page: Page, text: string) {
+  await searchPopup.input(page).pressSequentially(text)
+}
+
+/** Types a term into the open search and submits it with Enter. */
+export async function submitSearch(page: Page, term: string) {
+  await searchPopup.input(page).fill(term)
+  await searchPopup.input(page).press('Enter')
+}
+
+/** Opens a product suggestion: arrow keys and Enter on desktop, a tap on the phone. */
+export async function chooseSearchProduct(
+  page: Page,
+  name: string,
+  isMobile: boolean
+) {
+  const product = searchPopup.product(page, name)
+  if (isMobile) {
+    await product.tap()
+    return
+  }
+  const options =
+    (await searchPopup.words(page).count()) +
+    (await searchPopup.products(page).count())
+  const isFocused = () =>
+    product.evaluate((element) => element === document.activeElement)
+  for (let step = 0; step < options && !(await isFocused()); step++) {
+    await page.keyboard.press('ArrowDown')
+  }
+  await expect(product).toBeFocused()
+  await page.keyboard.press('Enter')
+}
+
+/** A search-word suggestion of the open search other than the typed text. */
+export async function readOtherSearchWord(
+  page: Page,
+  typed: string
+): Promise<string> {
+  await expect(searchPopup.words(page)).not.toHaveCount(0)
+  // Test data, not a check: the words depend on the catalog
+  const words = await searchPopup
+    .words(page)
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.textContent?.trim() ?? '')
+    )
+  const word = words.find(
+    (candidate) => candidate.toLowerCase() !== typed.toLowerCase()
+  )
+  expect(
+    word,
+    `a word other than "${typed}" among ${words.join(', ')}`
+  ).toBeTruthy()
+  return word ?? ''
+}
+
+/** Picks a search-word suggestion and returns the product names the search answers for it. */
+export async function pickSearchWord(
+  page: Page,
+  word: string
+): Promise<string[]> {
+  const answer = page.waitForResponse(
+    (response) => new URL(response.url()).searchParams.get('query') === word
+  )
+  await searchPopup.word(page, word).click()
+  const response = await answer
+  expect(response.ok(), `search for "${word}"`).toBe(true)
+  const { products } = (await response.json()) as {
+    products: { name: string }[]
+  }
+  return products.map(({ name }) => name)
+}
+
+/** Checks the open search suggests exactly these products. */
+export async function expectSearchProducts(page: Page, names: string[]) {
+  await expect(searchPopup.products(page)).toHaveCount(names.length)
+  for (const name of new Set(names)) {
+    await expect(searchPopup.product(page, name)).toHaveCount(
+      names.filter((candidate) => candidate === name).length
+    )
+  }
+}
+
+/** The search page's heading: the term and, once the search answered, its result count. */
+const searchHeading = (term: string) =>
+  new RegExp(
+    `^${escapeRegExp(t('searchResults.titlePrefix'))}\\s*“${escapeRegExp(
+      term
+    )}”\\s*\\((\\d+) ${escapeRegExp(t('searchResults.articles'))}\\)$`
+  )
+
 export const searchPage = {
   heading: (page: Page) => h1(page, startsWith(t('searchResults.titlePrefix'))),
+  resultHeading: (page: Page, term: string) => h1(page, searchHeading(term)),
+  emptyTitle: (page: Page, term: string) =>
+    layout
+      .main(page)
+      .getByText(t('searchResults.emptyTitle', { query: term }), {
+        exact: true,
+      }),
+  emptyCta: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('link', { name: t('searchResults.emptyCta'), exact: true }),
+}
+
+export const notFoundPage = {
+  heading: (page: Page) => h1(page, t('notFound.title')),
+}
+
+/** Texts of the page's level-1 headings, to recognise the page again later. */
+export async function readPageHeadings(page: Page): Promise<string[]> {
+  await expect(layout.pageHeadings(page)).not.toHaveCount(0)
+  // Test data, not a check: the home headings come from the CMS
+  return layout.pageHeadings(page).allTextContents()
+}
+
+/** Checks the shopper is on the home page showing these headings, not a not-found page. */
+export async function expectHomePage(page: Page, headings: string[]) {
+  await expect(page).toHaveURL(atPath(ROUTES.home))
+  await expect(layout.pageHeadings(page)).toHaveText(headings)
+  await expect(notFoundPage.heading(page)).toBeHidden()
+}
+
+/** Reads the result count from the search page's heading. */
+export async function readSearchResultCount(
+  page: Page,
+  term: string
+): Promise<number> {
+  const heading = searchPage.resultHeading(page, term)
+  await expect(heading).toBeVisible()
+  // Test data, not a check: the count depends on the catalog
+  const count = searchHeading(term).exec(
+    (await heading.textContent())?.trim() ?? ''
+  )?.[1]
+  expect(count, 'search result count').toMatch(/^\d+$/)
+  return Number(count)
 }
 
 export const cartPage = {

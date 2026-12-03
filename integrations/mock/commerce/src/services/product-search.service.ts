@@ -19,6 +19,8 @@ import {
 
 const MIN_MATCH_COUNT = 8
 const MAX_MATCH_COUNT = 60
+// Terms starting with this match nothing, so the empty search state can be shown
+const NO_MATCH_PREFIX = 'zzz'
 
 /** The mock's own product search; the BFF's neutral search adapter serves results and suggestions from it. */
 @Injectable()
@@ -31,7 +33,7 @@ export class ProductSearchService {
   /** Deterministic per query, so repeated searches and suggestions stay in sync. */
   private generateMatches(query: string): ProductCardWithAttributes[] {
     const term = query.trim()
-    if (!term) {
+    if (!term || term.toLocaleLowerCase().startsWith(NO_MATCH_PREFIX)) {
       return []
     }
 
