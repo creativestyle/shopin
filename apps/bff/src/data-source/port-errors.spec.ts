@@ -40,6 +40,25 @@ describe('portError', () => {
       'fetch failed (ECONNREFUSED)'
     )
   })
+
+  it('logs the system code of a fetch error the commercetools client wraps in its NetworkError', () => {
+    // What @commercetools/ts-client throws when fetch gets no answer
+    const noAnswer = {
+      body: null,
+      error: Object.assign(new Error('fetch failed'), {
+        name: 'NetworkError',
+        code: 'NetworkError',
+        statusCode: 0,
+        error: new TypeError('fetch failed', {
+          cause: { code: 'ECONNREFUSED' },
+        }),
+      }),
+    }
+
+    expect(portError('unavailable', noAnswer).message).toBe(
+      'fetch failed (ECONNREFUSED)'
+    )
+  })
 })
 
 describe('translateErrors', () => {

@@ -29,9 +29,12 @@ export function portError(kind: PortErrorKind, cause: unknown): HttpException {
       ? cause
       : ((cause as { error?: unknown })?.error ?? cause)
   const message = source instanceof Error ? source.message : String(source)
-  // fetch puts the system error (ECONNREFUSED, ENOTFOUND) in its cause; only that code is logged, since a
-  // platform's error may carry the request with its Authorization header
-  const code = (source as { cause?: { code?: unknown } })?.cause?.code
+  // fetch puts the system error (ECONNREFUSED, ENOTFOUND) in its cause, on the fetch error a client may wrap as
+  // `error`; only that code is logged, since a platform's error may carry the request with its Authorization header
+  type Fetched = { cause?: { code?: unknown } }
+  const code =
+    (source as Fetched)?.cause?.code ??
+    (source as { error?: Fetched })?.error?.cause?.code
   return new EXCEPTIONS[kind](
     typeof code === 'string' ? `${message} (${code})` : message,
     { cause }
