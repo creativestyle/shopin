@@ -22,7 +22,10 @@
  */
 
 // The demo config's two selections the variant specs switch between
-export { DEMO_DEFAULT as DEFAULT_SOURCE, DEMO_ALT as ALT_SOURCE } from '../helpers/demo-selections'
+export {
+  DEMO_DEFAULT as DEFAULT_SOURCE,
+  DEMO_ALT as ALT_SOURCE,
+} from '../helpers/demo-selections'
 
 // ─── Shared (source-agnostic) ────────────────────────────────────────────────
 
@@ -60,7 +63,11 @@ function makeProductCard(id: string, name: string, slug: string) {
 // Any slug starting with "probe-" gets a generated fixture keyed on the data
 // source and draft flag so tests can still assert content-level variant divergence.
 
-export function makeProbeProduct(slug: string, dataSource: string, draft = false) {
+export function makeProbeProduct(
+  slug: string,
+  dataSource: string,
+  draft = false
+) {
   const label = draft ? `DRAFT:${dataSource}` : dataSource
   return {
     breadcrumb: [{ label: dataSource, path: `/p/${slug}` }],
@@ -76,10 +83,22 @@ export function makeProbeProduct(slug: string, dataSource: string, draft = false
   }
 }
 
-export function makeProbeCollection(slug: string, dataSource: string, draft = false) {
+export function makeProbeCollection(
+  slug: string,
+  dataSource: string,
+  draft = false
+) {
   const label = draft ? `DRAFT:${dataSource}` : dataSource
-  const item1 = makeProductCard(`${slug}-item-1`, `${label} — ${slug} item 1`, `${slug}-item-1`)
-  const item2 = makeProductCard(`${slug}-item-2`, `${label} — ${slug} item 2`, `${slug}-item-2`)
+  const item1 = makeProductCard(
+    `${slug}-item-1`,
+    `${label} — ${slug} item 1`,
+    `${slug}-item-1`
+  )
+  const item2 = makeProductCard(
+    `${slug}-item-2`,
+    `${label} — ${slug} item 2`,
+    `${slug}-item-2`
+  )
   return {
     breadcrumb: [{ label: dataSource, path: `/c/${slug}` }],
     productList: [item1, item2],
@@ -125,18 +144,14 @@ function makeProduct(
 
 // Default catalog products (keyed by slug, locale-agnostic lookup)
 export const DEFAULT_PRODUCTS: Record<string, object> = {
-  'blue-shirt': makeProduct(
-    'p-001',
-    'Blue Shirt',
-    'blue-shirt',
-    { 'en-US': 'blue-shirt', 'de-DE': 'blaues-hemd' }
-  ),
-  'blaues-hemd': makeProduct(
-    'p-001',
-    'Blaues Hemd',
-    'blaues-hemd',
-    { 'en-US': 'blue-shirt', 'de-DE': 'blaues-hemd' }
-  ),
+  'blue-shirt': makeProduct('p-001', 'Blue Shirt', 'blue-shirt', {
+    'en-US': 'blue-shirt',
+    'de-DE': 'blaues-hemd',
+  }),
+  'blaues-hemd': makeProduct('p-001', 'Blaues Hemd', 'blaues-hemd', {
+    'en-US': 'blue-shirt',
+    'de-DE': 'blaues-hemd',
+  }),
 }
 
 export const DEFAULT_PRODUCTS_DRAFT: Record<string, object> = {
@@ -175,18 +190,14 @@ export const ALT_PRODUCTS_DRAFT: Record<string, object> = {
 
 // Alt catalog products (only exist in alt catalog, NOT in default)
 export const ALT_PRODUCTS: Record<string, object> = {
-  'red-shoes': makeProduct(
-    'p-002',
-    'Red Shoes',
-    'red-shoes',
-    { 'en-US': 'red-shoes', 'de-DE': 'rote-schuhe' }
-  ),
-  'rote-schuhe': makeProduct(
-    'p-002',
-    'Rote Schuhe',
-    'rote-schuhe',
-    { 'en-US': 'red-shoes', 'de-DE': 'rote-schuhe' }
-  ),
+  'red-shoes': makeProduct('p-002', 'Red Shoes', 'red-shoes', {
+    'en-US': 'red-shoes',
+    'de-DE': 'rote-schuhe',
+  }),
+  'rote-schuhe': makeProduct('p-002', 'Rote Schuhe', 'rote-schuhe', {
+    'en-US': 'red-shoes',
+    'de-DE': 'rote-schuhe',
+  }),
 }
 
 // ─── Product collections ──────────────────────────────────────────────────────
@@ -220,7 +231,7 @@ export const DEFAULT_COLLECTIONS: Record<string, object> = {
     false,
     [BLUE_SHIRT_CARD]
   ),
-  herrenhemden: makeCollection(
+  'herrenhemden': makeCollection(
     'herrenhemden',
     'Herrenhemden',
     { 'en-US': 'mens-shirts', 'de-DE': 'herrenhemden' },
@@ -247,7 +258,7 @@ export const ALT_COLLECTIONS_DRAFT: Record<string, object> = {
     true,
     [RED_SHOES_CARD]
   ),
-  sommerschlussverkauf: makeCollection(
+  'sommerschlussverkauf': makeCollection(
     'sommerschlussverkauf',
     'Sommerschlussverkauf',
     { 'en-US': 'summer-sale', 'de-DE': 'sommerschlussverkauf' },
@@ -264,7 +275,7 @@ export const ALT_COLLECTIONS: Record<string, object> = {
     false,
     [RED_SHOES_CARD]
   ),
-  sommerschlussverkauf: makeCollection(
+  'sommerschlussverkauf': makeCollection(
     'sommerschlussverkauf',
     'Sommerschlussverkauf',
     { 'en-US': 'summer-sale', 'de-DE': 'sommerschlussverkauf' },
@@ -292,19 +303,67 @@ function makeContentPage(
 
 // Content pages are shared across selections (CMS is not per-variant)
 export const CONTENT_PAGES: Record<string, object> = {
-  homepage: makeContentPage('homepage', 'Home', { 'en-US': 'homepage', 'de-DE': 'startseite' }),
-  startseite: makeContentPage('startseite', 'Startseite', { 'en-US': 'homepage', 'de-DE': 'startseite' }),
-  'about-us': makeContentPage('about-us', 'About Us', { 'en-US': 'about-us', 'de-DE': 'ueber-uns' }),
-  'ueber-uns': makeContentPage('ueber-uns', 'Über Uns', { 'en-US': 'about-us', 'de-DE': 'ueber-uns' }),
-  contact: makeContentPage('contact', 'Contact', { 'en-US': 'contact', 'de-DE': 'kontakt' }),
-  kontakt: makeContentPage('kontakt', 'Kontakt', { 'en-US': 'contact', 'de-DE': 'kontakt' }),
+  'homepage': makeContentPage('homepage', 'Home', {
+    'en-US': 'homepage',
+    'de-DE': 'startseite',
+  }),
+  'startseite': makeContentPage('startseite', 'Startseite', {
+    'en-US': 'homepage',
+    'de-DE': 'startseite',
+  }),
+  'about-us': makeContentPage('about-us', 'About Us', {
+    'en-US': 'about-us',
+    'de-DE': 'ueber-uns',
+  }),
+  'ueber-uns': makeContentPage('ueber-uns', 'Über Uns', {
+    'en-US': 'about-us',
+    'de-DE': 'ueber-uns',
+  }),
+  'contact': makeContentPage('contact', 'Contact', {
+    'en-US': 'contact',
+    'de-DE': 'kontakt',
+  }),
+  'kontakt': makeContentPage('kontakt', 'Kontakt', {
+    'en-US': 'contact',
+    'de-DE': 'kontakt',
+  }),
 }
 
 export const CONTENT_PAGES_DRAFT: Record<string, object> = {
-  homepage: makeContentPage('homepage', 'Home', { 'en-US': 'homepage', 'de-DE': 'startseite' }, true),
-  startseite: makeContentPage('startseite', 'Startseite', { 'en-US': 'homepage', 'de-DE': 'startseite' }, true),
-  'about-us': makeContentPage('about-us', 'About Us', { 'en-US': 'about-us', 'de-DE': 'ueber-uns' }, true),
-  'ueber-uns': makeContentPage('ueber-uns', 'Über Uns', { 'en-US': 'about-us', 'de-DE': 'ueber-uns' }, true),
-  contact: makeContentPage('contact', 'Contact', { 'en-US': 'contact', 'de-DE': 'kontakt' }, true),
-  kontakt: makeContentPage('kontakt', 'Kontakt', { 'en-US': 'contact', 'de-DE': 'kontakt' }, true),
+  'homepage': makeContentPage(
+    'homepage',
+    'Home',
+    { 'en-US': 'homepage', 'de-DE': 'startseite' },
+    true
+  ),
+  'startseite': makeContentPage(
+    'startseite',
+    'Startseite',
+    { 'en-US': 'homepage', 'de-DE': 'startseite' },
+    true
+  ),
+  'about-us': makeContentPage(
+    'about-us',
+    'About Us',
+    { 'en-US': 'about-us', 'de-DE': 'ueber-uns' },
+    true
+  ),
+  'ueber-uns': makeContentPage(
+    'ueber-uns',
+    'Über Uns',
+    { 'en-US': 'about-us', 'de-DE': 'ueber-uns' },
+    true
+  ),
+  'contact': makeContentPage(
+    'contact',
+    'Contact',
+    { 'en-US': 'contact', 'de-DE': 'kontakt' },
+    true
+  ),
+  'kontakt': makeContentPage(
+    'kontakt',
+    'Kontakt',
+    { 'en-US': 'contact', 'de-DE': 'kontakt' },
+    true
+  ),
 }

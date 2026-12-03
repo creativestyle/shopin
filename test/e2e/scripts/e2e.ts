@@ -108,7 +108,9 @@ const FILTER_FLAGS = [
 function isFiltered(args: string[]) {
   return args.some((arg, i) => {
     const flag = arg.split('=')[0]
-    if (FILTER_FLAGS.includes(flag)) return true
+    if (FILTER_FLAGS.includes(flag)) {
+      return true
+    }
     const isValue = i > 0 && FLAGS_WITH_VALUE.has(args[i - 1])
     return !arg.startsWith('-') && !isValue
   })

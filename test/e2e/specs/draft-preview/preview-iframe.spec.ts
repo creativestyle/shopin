@@ -50,8 +50,12 @@ test.describe('Cross-origin iframe preview', () => {
     const frame = page.frameLocator('iframe#preview-frame')
     await expect(frame.getByText(/DRAFT:/i)).toBeVisible({ timeout: 15_000 })
     // The server renders the exit link; it disappears once the framed banner hydrates
-    await expect(frame.getByText('Preview mode', { exact: false })).toBeVisible()
-    await expect(frame.getByRole('link', { name: 'Exit preview' })).toHaveCount(0)
+    await expect(
+      frame.getByText('Preview mode', { exact: false })
+    ).toBeVisible()
+    await expect(frame.getByRole('link', { name: 'Exit preview' })).toHaveCount(
+      0
+    )
 
     const appFrame = page.frames().find((f) => f.url().startsWith(APP_BASE))
     expect(appFrame).toBeDefined()
@@ -59,7 +63,9 @@ test.describe('Cross-origin iframe preview', () => {
     await expect(frame.getByText(/DRAFT:/i)).toBeVisible()
   })
 
-  test('iframe preview BFF calls carry x-next-draft-mode header', async ({ page }) => {
+  test('iframe preview BFF calls carry x-next-draft-mode header', async ({
+    page,
+  }) => {
     const token = mintPreviewToken(E2E_DRAFT_SECRET)
     const previewUrl = buildDirectPreviewUrl('about-us', 'en', token)
     const fakeCmsUrl = `${FAKE_CMS_BASE}/preview?url=${encodeURIComponent(previewUrl)}`
@@ -67,14 +73,20 @@ test.describe('Cross-origin iframe preview', () => {
     await resetRequests()
     await page.goto(fakeCmsUrl, { waitUntil: 'networkidle' })
 
-    const calls = await waitForBffRequest(page, '/content/page/about-us', 10_000)
+    const calls = await waitForBffRequest(
+      page,
+      '/content/page/about-us',
+      10_000
+    )
     expect(calls.length).toBeGreaterThan(0)
     for (const call of calls) {
       expect(call.headers['x-next-draft-mode']).toBeTruthy()
     }
   })
 
-  test('iframe preview with invalid token shows 404 (not live content)', async ({ page }) => {
+  test('iframe preview with invalid token shows 404 (not live content)', async ({
+    page,
+  }) => {
     // Use APP_BASE so the URL is always on the correct e2e port (3100)
     const previewUrl = `${APP_BASE}/preview/about-us?__pt=invalid-token`
     const fakeCmsUrl = `${FAKE_CMS_BASE}/preview?url=${encodeURIComponent(previewUrl)}`
@@ -82,14 +94,20 @@ test.describe('Cross-origin iframe preview', () => {
     await page.goto(fakeCmsUrl, { waitUntil: 'networkidle' })
 
     const frame = page.frameLocator('iframe#preview-frame')
-    await expect(frame.getByText('Page not found')).toBeVisible({ timeout: 10_000 })
+    await expect(frame.getByText('Page not found')).toBeVisible({
+      timeout: 10_000,
+    })
     await expect(frame.getByText(/DRAFT:/i)).not.toBeVisible()
   })
 
-  test('iframe preview with expired token shows 404 (not live content)', async ({ page }) => {
+  test('iframe preview with expired token shows 404 (not live content)', async ({
+    page,
+  }) => {
     const exp = String(Math.floor(Date.now() / 1000) - 1)
     const { createHmac } = await import('node:crypto')
-    const sig = createHmac('sha256', E2E_DRAFT_SECRET).update(exp).digest('base64url')
+    const sig = createHmac('sha256', E2E_DRAFT_SECRET)
+      .update(exp)
+      .digest('base64url')
     const expiredToken = `${exp}.${sig}`
 
     const previewUrl = `${APP_BASE}/preview/about-us?__pt=${encodeURIComponent(expiredToken)}`
@@ -98,7 +116,9 @@ test.describe('Cross-origin iframe preview', () => {
     await page.goto(fakeCmsUrl, { waitUntil: 'networkidle' })
 
     const frame = page.frameLocator('iframe#preview-frame')
-    await expect(frame.getByText('Page not found')).toBeVisible({ timeout: 10_000 })
+    await expect(frame.getByText('Page not found')).toBeVisible({
+      timeout: 10_000,
+    })
     await expect(frame.getByText(/DRAFT:/i)).not.toBeVisible()
   })
 })
