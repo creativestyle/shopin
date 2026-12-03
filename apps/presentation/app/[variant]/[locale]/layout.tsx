@@ -13,12 +13,8 @@ import { DemoDisclaimerModalWrapper } from './demo-disclaimer-modal-wrapper'
 import { ConsentProvider } from '@/features/cookie-consent/consent-provider'
 import { CookieConsent } from '@/features/cookie-consent/cookie-consent'
 import { DemoTrackingTagsWrapper } from './demo-tracking-tags-wrapper'
-import {
-  listLocales,
-  urlPrefixToRfc,
-  PRODUCT_IMAGE_HOSTS,
-  CONTENT_IMAGE_API_HOSTS,
-} from '@config/constants'
+import { listLocales, urlPrefixToRfc } from '@config/constants'
+import { imageHosts } from '@/lib/image-loader'
 import { initRouteContext } from '@/lib/request-context/route-context'
 import { isVariantSegment } from '@/lib/variant/variant-key'
 import { DRAFT_SESSION_SCRIPT } from '@/lib/draft-session-marker'
@@ -28,8 +24,6 @@ const dmSans = DM_Sans({
   variable: '--font-dm-sans',
   display: 'swap',
 })
-
-const PRECONNECT_HOSTS = [...PRODUCT_IMAGE_HOSTS, ...CONTENT_IMAGE_API_HOSTS]
 
 export const revalidate = 3600
 
@@ -65,7 +59,7 @@ export default async function LocaleLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: DRAFT_SESSION_SCRIPT }} />
-        {PRECONNECT_HOSTS.map((host) => (
+        {imageHosts.map((host) => (
           <link
             key={host}
             rel='preconnect'

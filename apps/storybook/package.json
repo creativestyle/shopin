@@ -20,6 +20,7 @@
     "@core/logger-config": "*",
     "@core/eslint-config": "*",
     "@core/i18n": "*",
+    "@core/integration-kit": "*",
     "@core/prettier-config": "*",
     "@core/typescript-config": "*",
     "@storybook/nextjs": "^10.6.3",
