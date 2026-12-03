@@ -55,6 +55,25 @@ describe('DecoratedPrice', () => {
     expect(screen.queryByRole('insertion')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['without a discount', undefined],
+    ['with a discount', 2000],
+  ])(
+    'gives the price shown its amount in minor units %s',
+    (_, originalPrice) => {
+      render(
+        <DecoratedPrice
+          price={1250}
+          originalPrice={originalPrice}
+          currency='EUR'
+          locale='de'
+        />
+      )
+
+      expect(screen.getByText(/12,50 €/)).toHaveAttribute('value', '1250')
+    }
+  )
+
   it('renders the original price, the price and the VAT note in that order', () => {
     const { container } = render(
       <DecoratedPrice

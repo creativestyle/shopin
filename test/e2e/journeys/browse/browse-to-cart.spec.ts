@@ -18,6 +18,7 @@ import {
   expectFilteredList,
   expectProductPage,
   expectReducedBelowEarlier,
+  expectSortedByPrice,
   layout,
   openFromNavigation,
   openRoute,
@@ -53,6 +54,7 @@ test.describe('Browse to cart', { tag: '@browse' }, () => {
 
       await chooseSort(page, sort)
       await expect(page).toHaveURL(withSearchParam(SEARCH_PARAM_SORT, sort))
+      await expectSortedByPrice(page, sort)
       await expect(
         categoryPage.activeFilter(page, filter.facet, filter.option)
       ).toBeVisible()
@@ -67,7 +69,10 @@ test.describe('Browse to cart', { tag: '@browse' }, () => {
 
       const miniCart = addToCartDialog.dialog(page, 1)
       await expect(miniCart).toBeVisible()
-      const line = await readOnlyCartLine(miniCart)
+      await expect(cartLines.all(miniCart)).toHaveCount(1)
+      const line = TEST_DATA.cartLineShowsProductName
+        ? productName
+        : await readOnlyCartLine(miniCart)
       await expect(cartLines.product(miniCart, line)).toBeVisible()
       await expect(cartLines.quantity(miniCart, line, 1)).toBeVisible()
       const total = await readTotal(miniCart)
@@ -120,7 +125,7 @@ test.describe('Browse to cart', { tag: '@browse' }, () => {
     async ({ page }) => {
       test.skip(
         !TEST_DATA.productInTwoCategories,
-        'the test data names no product listed in two categories'
+        'the test data names no product assigned to two categories'
       )
       const { name } = TEST_DATA.productInTwoCategories!
       const [first, second] = ROUTES.categoriesOfSharedProduct!

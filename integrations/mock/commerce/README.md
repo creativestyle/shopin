@@ -8,6 +8,8 @@ Implements the commerce port, like `@integrations/commercetools-commerce`. Its p
 
 A search term starting with `zzz` finds nothing, so tests can reach the empty search state.
 
+Category pages sort by price (the price shown, discounted where there is one) and by name; the other sort options keep the generated order.
+
 ## Service Provider
 
 `MockServiceProviderImpl` (token `MOCK_SERVICE_PROVIDER`) implements `Port<'commerce'>` from `@core/integration-kit`.

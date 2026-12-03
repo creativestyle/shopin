@@ -132,7 +132,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
 - `productLinks(scope)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
 - `productLink(scope, name)` _(this file only)_
-- `productList`: `tiles`, `tile`, `pagination`
+- `productList`: `tiles`, `tile`, `pagination`, `prices`
 - `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
 - `readProductHref(link)` — The product page a product link leads to.
 - `outsideInert(page)` _(this file only)_
@@ -145,7 +145,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `facetOptionLabel(option)` _(this file only)_
 - `applyFilter(page, { facet, option })` — Applies one facet option in the filter drawer.
 - `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
-- `chooseSort(page, option)` — Chooses a sort order and waits until the list is sorted by it.
+- `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
+- `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
 - `productPage`: `buyBox`, `addToBasket`, `heading`, `optionGroups`, `option`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
 - `amountOf(price)` _(this file only)_ — The amount of a price text in minor units, to compare two prices of one currency.

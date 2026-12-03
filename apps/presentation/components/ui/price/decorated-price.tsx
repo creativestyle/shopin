@@ -81,10 +81,13 @@ function DecoratedPrice({
         className={cn(variants({ variant, size, className }), 'text-right')}
         {...props}
       >
+        {/* data carries the amount in minor units, for code that compares prices */}
         {originalPrice !== undefined ? (
-          <ins className='no-underline'>{formattedPrice}</ins>
+          <ins className='no-underline'>
+            <data value={price}>{formattedPrice}</data>
+          </ins>
         ) : (
-          <span>{formattedPrice}</span>
+          <data value={price}>{formattedPrice}</data>
         )}
       </span>
       {taxNote && (

@@ -4,8 +4,8 @@ import type { IntegrationTestData } from './types'
 // Navigation, catalog and product pages are generated from fixed seeds and
 // slugs; the same in both locales. The two product slugs were picked because
 // their seeds give a discount and none: recheck them when the mock's price
-// generator changes. Each category lists its own products, so the mock has no
-// product on two category pages
+// generator changes. Each category lists its own products, so no product is in
+// two categories
 const MOCK_BROWSE = {
   navigationItem: 'Beauty',
   categoryPath: '/c/beauty-0',
@@ -20,6 +20,7 @@ export const MOCK_DATA: IntegrationTestData = {
     noMatchTerm: 'zzzqx',
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
+    cartLineShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
     address: {
@@ -42,6 +43,7 @@ export const MOCK_DATA: IntegrationTestData = {
     noMatchTerm: 'zzzqx',
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
+    cartLineShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
     address: {

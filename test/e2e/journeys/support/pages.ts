@@ -10,7 +10,11 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test'
-import { ITEMS_PER_PAGE, type SortOption } from '@config/constants'
+import {
+  ITEMS_PER_PAGE,
+  SORT_OPTIONS,
+  type SortOption,
+} from '@config/constants'
 import { STOREFRONT_URL } from '../../config'
 import { escapeRegExp, LOCALE, t, tCapture, tPattern } from './i18n'
 import { ROUTES, TEST_DATA, type CheckoutStep } from './test-data'
@@ -51,6 +55,8 @@ export const productList = {
       name: t('pagination.ariaLabel'),
       exact: true,
     }),
+  // No role marks a tile's price: DecoratedPrice gives the price shown a <data> with its amount
+  prices: (page: Page) => layout.main(page).locator('data[value]'),
 }
 
 const productLinkLabel = tCapture('productCard.linkAriaLabel', 'name')
@@ -258,13 +264,42 @@ export async function expectFilteredList(
     .toBeLessThanOrEqual(Math.min(optionCount, ITEMS_PER_PAGE))
 }
 
-/** Chooses a sort order and waits until the list is sorted by it. */
+/** Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows. */
 export async function chooseSort(page: Page, option: SortOption) {
   await categoryPage.sortBy(page).click()
   await categoryPage.sortOption(page, option).click()
   await expect(categoryPage.sortBy(page)).toHaveText(
     t(`productCollection.sorting.${option}`)
   )
+}
+
+/** Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`). */
+export async function expectSortedByPrice(
+  page: Page,
+  option: typeof SORT_OPTIONS.PRICE_ASC | typeof SORT_OPTIONS.PRICE_DESC
+) {
+  const direction = option === SORT_OPTIONS.PRICE_ASC ? 1 : -1
+  await expect
+    .poll(
+      async () => {
+        const tiles = await productList.tiles(page).count()
+        const prices = await productList
+          .prices(page)
+          .evaluateAll((elements) =>
+            elements.map((element) => Number(element.getAttribute('value')))
+          )
+        return (
+          tiles > 1 &&
+          prices.length === tiles &&
+          prices.every(
+            (price, index) =>
+              index === 0 || direction * (price - prices[index - 1]) >= 0
+          )
+        )
+      },
+      { message: `two or more listed prices in ${option} order, one per tile` }
+    )
+    .toBe(true)
 }
 
 /** Matches a URL whose query has this parameter value. */

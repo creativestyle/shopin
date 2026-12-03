@@ -18,11 +18,13 @@ export interface LocaleTestData {
     filter: { facet: string; option: string }
     productName: string
   }
+  /** Whether the cart names a line after its product; the mock names every line `Mock Product <id>`. */
+  cartLineShowsProductName: boolean
   /** A product page with a discount and a lowest price of the last 30 days, without the locale prefix. */
   discountedProductPath: string
   /** A product page without a discount; undefined when every product of the integration is discounted. */
   regularProductPath?: string
-  /** A product listed on two category pages; undefined when the integration has none. */
+  /** A product assigned to two categories, neither inside the other; undefined while the integration's data has none. */
   productInTwoCategories?: { name: string; categoryPaths: [string, string] }
   /** A shippable address of the store (its country is offered for delivery). */
   address: {
