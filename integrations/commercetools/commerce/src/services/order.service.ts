@@ -1,14 +1,7 @@
-import {
-  Injectable,
-  Inject,
-  NotFoundException,
-  ConflictException,
-  Scope,
-} from '@nestjs/common'
+import { Injectable, Inject, NotFoundException, Scope } from '@nestjs/common'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type {
-  CreateOrderRequest,
   GetOrdersRequest,
   OrderResponse,
   OrdersResponse,
@@ -24,11 +17,11 @@ import {
   OrderApiResponseSchema,
   OrdersListApiResponseSchema,
 } from '../schemas/order'
-import { isNotFoundError, isConflictError } from '../helpers/is-not-found-error'
+import { isNotFoundError } from '../helpers/is-not-found-error'
 
 @Injectable({ scope: Scope.REQUEST })
 export class OrderService {
-  private static readonly ORDER_EXPAND = [
+  static readonly ORDER_EXPAND = [
     'lineItems[*].product',
     'lineItems[*].variant',
     'lineItems[*].product.productType',
@@ -70,50 +63,6 @@ export class OrderService {
     const validatedOrder = OrderApiResponseSchema.parse(responseBody)
     const mappedOrder = mapOrderToResponse(validatedOrder, currentLanguage)
     return OrderResponseSchema.parse(mappedOrder)
-  }
-
-  async createOrder(request: CreateOrderRequest): Promise<OrderResponse> {
-    const client = await this.getClient()
-
-    // Get cart directly from Commercetools to verify it exists and get its version
-    const cartResponse = await client
-      .me()
-      .carts()
-      .withId({ ID: request.cartId })
-      .get({
-        queryArgs: {
-          expand: OrderService.ORDER_EXPAND,
-        },
-      })
-      .execute()
-
-    const cartVersion = cartResponse.body.version
-
-    // Create order from cart with expansions
-    try {
-      const orderResponse = await client
-        .me()
-        .orders()
-        .post({
-          body: {
-            id: request.cartId,
-            version: cartVersion,
-          },
-          queryArgs: {
-            expand: OrderService.ORDER_EXPAND,
-          },
-        })
-        .execute()
-
-      const currentLanguage = this.getCurrentLanguage()
-      return this.processOrderResponse(orderResponse.body, currentLanguage)
-    } catch (error) {
-      // If order creation fails with conflict error, order already exists
-      if (isConflictError(error)) {
-        throw new ConflictException('Order already exists for this cart')
-      }
-      throw error
-    }
   }
 
   async getOrder(orderId: string): Promise<OrderResponse> {

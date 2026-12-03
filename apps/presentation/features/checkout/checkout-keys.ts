@@ -10,8 +10,6 @@ export const checkoutKeys = {
       [...checkoutKeys.all, 'mutations', 'setShippingMethod'] as const,
     setPaymentMethod: () =>
       [...checkoutKeys.all, 'mutations', 'setPaymentMethod'] as const,
-    createOrder: () =>
-      [...checkoutKeys.all, 'mutations', 'createOrder'] as const,
     initiatePayment: () =>
       [...checkoutKeys.all, 'mutations', 'initiatePayment'] as const,
   },

@@ -16,29 +16,23 @@ import typescriptEslint from "typescript-eslint";
 import { shopinPlugin } from "@core/eslint-config/boundaries";
 
 /**
- * The composition root: the one file `npm run setup` writes from the shop config, which imports the configured
- * integration packages (their `integration` export, by package name only) for the BFF.
+ * The composition root: per package, the one file `npm run setup` writes from the shop config, which imports the
+ * configured integration packages: their `integration` export for the BFF, and the configured psp's page (its
+ * `./page` export) as the storefront's route for it, a file setup writes only for a psp with a page and git ignores.
  */
 const WIRING = {
   "@config/shop": "src/integrations.generated.ts",
+  "@apps/presentation": "app/[variant]/[locale]/demo/payment/[paymentId]/page.tsx",
 };
 
-/**
- * Every place outside integrations/ that may import an integration package: per package, per file, which ones.
- * - The storefront entry (the psp's payment page, wired by setup) goes when checkout hands the shopper to the payment integration's
- *   own page and the shop hosts no payment page.
- */
-const ALLOW = {
-  "@apps/presentation": {
-    "lib/integrations.generated.ts": ["@integrations/mock-psp"],
-  },
-};
+/** Every place outside integrations/ that may import an integration package: per package, per file, which ones. */
+const ALLOW = {};
 
 /**
  * How many entries (package, file, integration) ALLOW holds today. Loading this config fails when the count
  * differs: lower it in the same change that removes an entry; never raise it to make room for a new one.
  */
-const ALLOW_ENTRIES = 1;
+const ALLOW_ENTRIES = 0;
 const allowEntries = Object.values(ALLOW)
   .flatMap((files) => Object.values(files))
   .reduce((count, integrations) => count + integrations.length, 0);

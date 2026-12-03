@@ -14,15 +14,15 @@ export function useInitiatePayment() {
     errorMessage: t('paymentInitiationError', {
       default: 'Failed to initiate payment. Please try again.',
     }),
-    mutationFn: async (cartId: string): Promise<{ paymentLink: string }> => {
-      return await checkoutService.initiatePayment(cartId)
+    mutationFn: async (): Promise<{ paymentLink: string }> => {
+      return await checkoutService.initiatePayment()
     },
   })
 
-  const handleInitiatePayment = async (
-    cartId: string
-  ): Promise<{ paymentLink: string } | null> => {
-    const result = await mutation.mutateAsync(cartId)
+  const handleInitiatePayment = async (): Promise<{
+    paymentLink: string
+  } | null> => {
+    const result = await mutation.mutateAsync()
     return result.success ? result.data : null
   }
 

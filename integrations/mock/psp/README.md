@@ -2,18 +2,30 @@
 
 ⚠️ **DEMO ONLY** — For demonstration only; not for production.
 
-React components that simulate payment flows in the storefront (e.g. success/failure buttons). Used by the demo payment step in the presentation app.
+A pretend payment provider: no account, no money. Checkout hands the shopper to its page, where they choose how the
+payment ends, and the provider returns them to the shop's one return route.
 
-## What’s included
+## What's included
 
-- `@integrations/mock-psp` — the psp port the BFF serves: the mock payment methods and the payment link to the demo
-  payment page (`src/port`, built to CommonJS for the BFF).
-- `@integrations/mock-psp/page` — `PaymentDemo`, the demo payment page component with two buttons that simulate
-  payment options.
+- `@integrations/mock-psp` — the psp port the BFF serves (`src/port`, built to CommonJS for the BFF): the mock payment
+  methods, `createPayment` (a payment for the cart's total and the link to the pretend page) and `getPaymentResult`.
+  Payments live in BFF memory.
+- `@integrations/mock-psp/page` — the pretend provider page (a Server Component, default export). `npm run setup`
+  routes it at `/demo/payment/<payment id>` through a generated, git-ignored route file.
 
-## Usage
+## How a payment ends
 
-The component is automatically included in the presentation app for demo purposes. It is used in the payment demo page at `/demo/mocked-payment-step/[paymentId]`.
+The page links back to `/<locale>/checkout/payment/return?paymentId=…&result=…`. The first return fixes the result;
+later returns and notifications cannot change it:
+
+| Choice                  | Result    | The shop                                                                                                                                                                 |
+| ----------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Pay now                 | paid      | creates the order, shows the confirmation                                                                                                                                |
+| Pay, confirmed later    | pending   | shows "being processed"; 3 s later the mock confirms in the BFF's process and the order is created, as a real provider's notification (`POST /bff/payment/notify`) would |
+| Simulate failed payment | failed    | creates nothing, back to the payment step with a message                                                                                                                 |
+| Cancel payment          | cancelled | creates nothing, back to the payment step with a message                                                                                                                 |
+
+The page imitates a foreign site, so its copy is not translated.
 
 ## Removal
 

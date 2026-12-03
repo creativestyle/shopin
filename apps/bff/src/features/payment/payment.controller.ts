@@ -13,18 +13,23 @@ import {
   ApiBadRequestResponse,
   ApiInternalServerErrorResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
 } from '@nestjs/swagger'
 import { SecureRateLimit } from '../../common/throttler/secure-rate-limit.decorator'
 import { PaymentService } from './payment.service'
 import {
   PaymentMethodsResponseSchema,
   SetPaymentMethodRequestSchema,
-  InitiatePaymentRequestSchema,
+  PaymentReturnRequestSchema,
+  PaymentReturnResponseSchema,
+  PaymentNotifyRequestSchema,
 } from '@core/contracts/cart/payment-method'
 import type {
   PaymentMethodsResponse,
   SetPaymentMethodRequest,
-  InitiatePaymentRequest,
+  PaymentReturnRequest,
+  PaymentReturnResponse,
+  PaymentNotifyRequest,
 } from '@core/contracts/cart/payment-method'
 import { CartResponseSchema } from '@core/contracts/cart/cart'
 import type { CartResponse } from '@core/contracts/cart/cart'
@@ -85,9 +90,39 @@ export class PaymentController {
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
   })
-  async initiatePayment(
-    @ZodBody(InitiatePaymentRequestSchema) request: InitiatePaymentRequest
-  ): Promise<{ paymentLink: string }> {
-    return await this.paymentService.initiatePayment(request.cartId)
+  async initiatePayment(): Promise<{ paymentLink: string }> {
+    return await this.paymentService.initiatePayment()
+  }
+
+  @Post('return')
+  @UseCsrfGuard()
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'The payment as the payment integration has it; paid creates the order of the caller’s own cart',
+  })
+  async returnPayment(
+    @ZodBody(PaymentReturnRequestSchema) request: PaymentReturnRequest
+  ): Promise<PaymentReturnResponse> {
+    return PaymentReturnResponseSchema.parse(
+      await this.paymentService.returnPayment(request.paymentId, request.params)
+    )
+  }
+}
+
+/** The provider's notification: no session and no CSRF token, so it reads only the payment id and asks the
+ * payment integration for the rest. Return and notify keep the default rate limit: a pending return polls. */
+@Controller('payment')
+@ApiTags('payment')
+export class PaymentNotifyController {
+  constructor(private readonly paymentService: PaymentService) {}
+
+  @Post('notify')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Notification handled' })
+  async notify(
+    @ZodBody(PaymentNotifyRequestSchema) request: PaymentNotifyRequest
+  ): Promise<void> {
+    await this.paymentService.settle(request.paymentId)
   }
 }

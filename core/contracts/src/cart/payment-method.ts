@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BasicPriceResponseSchema } from '../core/basic-price'
 
 /** Payment method response schema */
 export const PaymentMethodResponseSchema = z.object({
@@ -37,13 +38,33 @@ export type SetPaymentMethodRequest = z.infer<
   typeof SetPaymentMethodRequestSchema
 >
 
-/**
- * Initiate payment request schema
- */
-export const InitiatePaymentRequestSchema = z.object({
+/** What the payment integration says about a payment: whose cart, how much, and its state. */
+export const PaymentResultSchema = z.object({
   cartId: z.string(),
+  amount: BasicPriceResponseSchema,
+  status: z.enum(['paid', 'authorized', 'pending', 'failed', 'cancelled']),
 })
 
-export type InitiatePaymentRequest = z.infer<
-  typeof InitiatePaymentRequestSchema
->
+export type PaymentResult = z.infer<typeof PaymentResultSchema>
+
+/** The provider's return to the shop: the payment id (if the provider sends it back) and the rest of its query. */
+export const PaymentReturnRequestSchema = z.object({
+  paymentId: z.string().min(1).max(200).optional(),
+  params: z.record(z.string(), z.string()).optional(),
+})
+
+export type PaymentReturnRequest = z.infer<typeof PaymentReturnRequestSchema>
+
+/** The provider's notification: only the payment id; the state is always asked of the payment integration. */
+export const PaymentNotifyRequestSchema = z.object({
+  paymentId: z.string().min(1).max(200),
+})
+
+export type PaymentNotifyRequest = z.infer<typeof PaymentNotifyRequestSchema>
+
+export const PaymentReturnResponseSchema = z.object({
+  status: z.enum(['paid', 'pending', 'failed']),
+  orderId: z.string().optional(),
+})
+
+export type PaymentReturnResponse = z.infer<typeof PaymentReturnResponseSchema>

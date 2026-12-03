@@ -33,6 +33,21 @@ test("the wiring file in @config/shop may import integration packages by name", 
   );
 });
 
+test("the storefront's generated payment route may import the psp's page; no file the shop keeps may", async () => {
+  const PAGE = "import PaymentPage from '@integrations/mock-psp/page'\n";
+  assert.deepEqual(
+    await errors(
+      "apps/presentation/app/[variant]/[locale]/demo/payment/[paymentId]/page.tsx",
+      PAGE,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await errors("apps/presentation/app/[variant]/[locale]/checkout/page.tsx", PAGE),
+    ["shopin/no-integration-imports"],
+  );
+});
+
 test("no other file of @config/shop may, and the wiring file may not reach into a package", async () => {
   assert.deepEqual(await errors("config/shop/src/other.ts", IMPORT), [
     "shopin/no-integration-imports",

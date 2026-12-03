@@ -7,6 +7,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -23,9 +24,9 @@ export const CONFIG_GENERATED = "config/shop/src/config.generated.ts";
 /** The package that holds the wiring: it depends on the configured integrations, the BFF on it */
 const WIRING_PACKAGE = "config/shop/package.json";
 export const DEMO_GENERATED = "apps/presentation/lib/demo.generated.ts";
-/** The storefront's own wiring: pages an integration brings (the psp's payment page) */
-export const STOREFRONT_GENERATED =
-  "apps/presentation/lib/integrations.generated.ts";
+/** The storefront's route for the page a psp brings (the pretend provider page): written only for such a psp, git ignores it */
+export const PAYMENT_ROUTE =
+  "apps/presentation/app/[variant]/[locale]/demo/payment/[paymentId]/page.tsx";
 const DEMO_SCOPE = "@demo/";
 /** The demo packages each app gets with the demo on, and only then */
 const DEMO_DEPENDENCIES = {
@@ -134,6 +135,7 @@ export async function planFiles(root, { shop, available, support }) {
       : undefined;
   const packages = [...selected, ...support.filter((s) => vendors.has(s.id))];
   const names = new Set(packages.map((p) => p.packageName));
+  // { path: content }, or null to remove the file
   const files = {};
   const update = (path, content) => {
     const file = join(root, path);
@@ -214,10 +216,18 @@ export async function planFiles(root, { shop, available, support }) {
     await formatted(root, GENERATED, generatedWiring(shop, selected)),
   );
   if (existsSync(join(root, "apps/presentation"))) {
-    update(
-      STOREFRONT_GENERATED,
-      await formatted(root, STOREFRONT_GENERATED, generatedStorefront(pspPage)),
-    );
+    if (pspPage) {
+      update(
+        PAYMENT_ROUTE,
+        await formatted(
+          root,
+          PAYMENT_ROUTE,
+          generatedPaymentRoute(pspPage),
+        ),
+      );
+    } else if (existsSync(join(root, PAYMENT_ROUTE))) {
+      files[PAYMENT_ROUTE] = null;
+    }
     update(
       DEMO_GENERATED,
       await formatted(
@@ -251,6 +261,27 @@ async function formatted(root, path, text) {
   const options = await prettier.resolveConfig(filepath);
   return prettier.format(text, { ...options, filepath });
 }
+
+const GENERATED_HEADER =
+  "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.";
+
+/** The storefront route for a psp's page: the route context every [variant]/[locale] route sets, then the page. */
+const generatedPaymentRoute = (pspPage) =>
+  [
+    GENERATED_HEADER,
+    `import PaymentPage from "${pspPage.packageName}/page";`,
+    'import { initRouteContext } from "@/lib/request-context/route-context";',
+    'import { PageContent } from "@/components/layout/page-shell";',
+    "",
+    "type Props = { params: Promise<{ variant: string; locale: string; paymentId: string }> };",
+    "",
+    "export default async function Page({ params }: Props) {",
+    "  const { variant, locale } = await params;",
+    "  initRouteContext({ variant, locale });",
+    '  return (<PageContent className="flex flex-col bg-gray-50"><PaymentPage params={params} /></PageContent>);',
+    "}",
+    "",
+  ].join("\n");
 
 const camel = (text) => text.replace(/[-_/]+(\w)/g, (_, c) => c.toUpperCase());
 const quoted = (ids) =>
@@ -303,24 +334,6 @@ function generatedWiring(shop, selected) {
     "",
   ];
   return lines.join("\n");
-}
-
-/** apps/presentation/lib/integrations.generated.ts: the psp's payment page, or null without one. */
-function generatedStorefront(pspPage) {
-  const header =
-    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.";
-  return (
-    (pspPage
-      ? [header, `export { PaymentPage } from "${pspPage.packageName}/page";`]
-      : [
-          header,
-          'import type { ComponentType } from "react";',
-          "",
-          "// No psp with a storefront page: the payment page route answers 404",
-          "export const PaymentPage: ComponentType | null = null;",
-        ]
-    ).join("\n") + "\n"
-  );
 }
 
 /**
@@ -385,6 +398,10 @@ async function generatedDemo(shop, selected) {
 
 export function writeFiles(root, files) {
   for (const [path, content] of Object.entries(files)) {
+    if (content === null) {
+      rmSync(join(root, path));
+      continue;
+    }
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), content);
   }

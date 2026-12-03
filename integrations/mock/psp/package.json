@@ -1,7 +1,7 @@
 {
   "name": "@integrations/mock-psp",
   "version": "1.0.0",
-  "description": "Mock payment: the payment port the BFF serves (the payment link) and the demo payment page it links to (./page)",
+  "description": "Mock payment: the payment port the BFF serves and the pretend provider page it links to (./page)",
   "author": "creativestyle GmbH",
   "private": true,
   "exports": {

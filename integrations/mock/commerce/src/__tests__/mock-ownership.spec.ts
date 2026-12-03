@@ -1,5 +1,10 @@
 import { randomUUID } from 'crypto'
-import { CartService, CustomerService, OrderService } from '..'
+import {
+  CartService,
+  CustomerService,
+  OrderService,
+  PaidOrderService,
+} from '..'
 import {
   MockSessionService,
   endSession,
@@ -20,13 +25,25 @@ function createServices() {
   const logger = { setContext: jest.fn(), warn: jest.fn(), info: jest.fn() }
   const language = { getCurrentLanguage: () => 'en-US' }
 
+  const cart = new CartService(language as never, logger as never, sessions)
+  const paidOrder = new PaidOrderService(logger as never)
+
   return {
     useToken: (token?: string) => {
       accessToken = token
     },
     customer: new CustomerService(sessions),
-    cart: new CartService(language as never, logger as never, sessions),
+    cart,
     order: new OrderService(logger as never, sessions),
+    paidOrder: {
+      /** The cart ordered as paid in full */
+      place: async (cartId: string) => {
+        const total = (await cart.getCart(cartId)).grandTotal
+        const order = await paidOrder.createOrder(cartId, total)
+        expect(order).not.toBeNull()
+        return order!
+      },
+    },
   }
 }
 
@@ -125,7 +142,7 @@ describe('mock customer, cart and order ownership', () => {
       country: 'US',
       email,
     })
-    const order = await services.order.createOrder({ cartId: cart.id })
+    const order = await services.paidOrder.place(cart.id)
 
     expect(order.email).toBe(email)
     const history = await services.order.getOrders()
@@ -188,7 +205,7 @@ describe('mock customer, cart and order ownership', () => {
     const first = signIn(customerId)
     services.useToken(first.accessToken)
     const cart = await services.cart.createCart()
-    const order = await services.order.createOrder({ cartId: cart.id })
+    const order = await services.paidOrder.place(cart.id)
     endSession(first.sessionId)
 
     services.useToken(signIn(customerId).accessToken)

@@ -710,12 +710,11 @@
       "via": "über {interface}"
     },
     "paymentInitiationError": "Fehler beim Initiieren der Zahlung. Bitte versuchen Sie es erneut.",
-    "orderCreationError": "Fehler beim Erstellen der Bestellung. Bitte versuchen Sie es erneut.",
-    "orderAlreadyExists": "Ihre Bestellung wurde bereits verarbeitet. Bitte überprüfen Sie Ihre E-Mail oder Ihre Bestellhistorie im Konto.",
-    "cartMissing": "Bitte überprüfen Sie Ihre E-Mail oder Ihre Bestellhistorie im Konto, um zu prüfen, ob die Bestellung bereits aufgegeben wurde.",
     "processingOrder": "Ihre Bestellung wird verarbeitet...",
-    "retry": "Erneut versuchen",
     "paymentProcessing": "Zahlungsergebnis wird verarbeitet...",
+    "paymentPending": "Ihre Zahlung wird bearbeitet. Ihre Bestellung wird aufgegeben, sobald der Zahlungsanbieter sie bestätigt.",
+    "paymentFailure": "Zahlung fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "paymentUnconfirmed": "Wir haben noch keine Rückmeldung vom Zahlungsanbieter. Wenn Ihre Zahlung erfolgreich ist, wird Ihre Bestellung ohne weiteres Zutun aufgegeben.",
     "steps": {
       "continueTo": "Weiter zu {step}",
       "completeLabel": "Fertig",
@@ -738,8 +737,7 @@
         "buyNow": "Jetzt kaufen",
         "termsRequired": "Bitte akzeptieren Sie die Allgemeinen Geschäftsbedingungen, um fortzufahren.",
         "noCartError": "Kein Warenkorb gefunden. Bitte versuchen Sie es erneut.",
-        "processing": "Wird verarbeitet...",
-        "paymentFailure": "Zahlung fehlgeschlagen. Bitte versuchen Sie es erneut."
+        "processing": "Wird verarbeitet..."
       },
       "complete": {
         "title": "Fertig"

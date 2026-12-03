@@ -19,7 +19,7 @@ import {
   CONFIG_FILE,
   DEMO_GENERATED,
   GENERATED,
-  STOREFRONT_GENERATED,
+  PAYMENT_ROUTE,
   CONFIG_GENERATED,
   findIntegrations,
   loadConfig,
@@ -451,7 +451,7 @@ test(
           GENERATED,
           "config/shop/package.json",
           DEMO_GENERATED,
-          STOREFRONT_GENERATED,
+          PAYMENT_ROUTE,
           CONFIG_GENERATED,
           CONFIG_FILE,
           "package.json",
@@ -681,16 +681,15 @@ test(
 // --- a storefront page from the psp integration (the mock's payment page) ---
 
 test(
-  "with psp left out, the storefront has no payment page and depends on no psp package",
+  "with psp left out, the storefront has no payment page route (an earlier one is removed) and depends on no psp package",
   withShop(
     "  demo: false,\n  commerce: 'mock',\n  auth: 'mock',",
     {},
     async (root) => {
+      mkdirSync(dirname(join(root, PAYMENT_ROUTE)), { recursive: true });
+      writeFileSync(join(root, PAYMENT_ROUTE), "// from an earlier setup\n");
       assert.equal((await setup(root, { install: false })).ok, true);
-      assert.match(
-        readFileSync(join(root, STOREFRONT_GENERATED), "utf8"),
-        /export const PaymentPage: ComponentType \| null = null/,
-      );
+      assert.equal(existsSync(join(root, PAYMENT_ROUTE)), false);
       assert.deepEqual(integrationDeps(root, "presentation"), []);
     },
   ),
@@ -703,10 +702,13 @@ test(
     {},
     async (root) => {
       assert.equal((await setup(root, { install: false })).ok, true);
+      const route = readFileSync(join(root, PAYMENT_ROUTE), "utf8");
       assert.match(
-        readFileSync(join(root, STOREFRONT_GENERATED), "utf8"),
-        /export \{ PaymentPage \} from "@integrations\/mock-psp\/page"/,
+        route,
+        /import PaymentPage from "@integrations\/mock-psp\/page"/,
       );
+      assert.match(route, /initRouteContext\(\{ variant, locale \}\)/);
+      assert.match(route, /<PageContent[^>]*>\s*<PaymentPage params=\{params\} \/>/);
       assert.deepEqual(integrationDeps(root, "presentation"), [
         "@integrations/mock-psp",
       ]);

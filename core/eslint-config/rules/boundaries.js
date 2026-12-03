@@ -248,7 +248,7 @@ function allowedFor(context) {
   const allowed = new Set(
     context.options[0]?.allow?.[own.name]?.[relativeFile] ?? [],
   );
-  // the composition root: the one file setup writes, which wires the configured integrations
+  // the composition root: the file setup writes in that package, which wires the configured integrations
   const wiring = context.options[0]?.wiring?.[own.name] === relativeFile;
   return { filename, own, relativeFile, allowed, wiring };
 }
@@ -334,8 +334,9 @@ export const noIntegrationImports = {
       } else if (
         name.startsWith("@integrations/") &&
         !allowed.has(name) &&
-        // the wiring file imports integration packages by name only (their `integration` export)
-        !(wiring && name === source)
+        // a wiring file imports integration packages by name (their `integration` export), or the storefront page
+        // a psp brings (its `./page` export)
+        !(wiring && (source === name || source === `${name}/page`))
       ) {
         context.report({
           node,

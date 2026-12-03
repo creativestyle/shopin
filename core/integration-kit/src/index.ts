@@ -50,6 +50,7 @@ export interface PortServices {
     | 'customerAddressService'
     | 'customerLinkService'
     | 'orderService'
+    | 'paidOrderService'
     | 'wishlistService'
   >
   search: Pick<AllServices, 'searchService'>
@@ -89,6 +90,11 @@ export interface IntegrationPackage<C extends Category = Category> {
   port: string
   /** Reads the platform's failures; the BFF answers each kind with its status. None: errors pass as thrown. */
   classifyError?: ClassifyError
+  /**
+   * psp only: a provider that confirms payments inside the BFF's process (the mock) calls the listener with the
+   * payment id, as a real one calls the shop's notify route.
+   */
+  onPaymentConfirmed?: (listener: (paymentId: string) => void) => void
 }
 
 /**

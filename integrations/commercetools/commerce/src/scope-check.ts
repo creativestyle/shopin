@@ -17,11 +17,12 @@ const ALWAYS: readonly Need[] = [
   'view_project_settings',
   'manage_customers',
   'view_customers',
+  // a paid cart's order when the provider confirms it, with no shopper session
+  'manage_orders',
 ]
 
 /** Customers and guests commercetools did not sign in: the project API acts for them (manage_customers: above). */
 const OUTSIDE_SIGN_IN: readonly Need[] = [
-  'manage_orders',
   'manage_shopping_lists',
   'manage_payments',
   // shipping methods for a cart

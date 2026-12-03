@@ -94,8 +94,19 @@ export const checkoutPages = {
   /** The active step, a region named after the step. */
   activeStep: (page: Page, step: string) =>
     page.getByRole('region', { name: t(`checkout.steps.${step}.title`) }),
-  paymentCallbackHeading: (page: Page) =>
+  acceptTerms: (page: Page) =>
+    page.getByRole('checkbox', {
+      name: t('checkout.steps.review.acceptTerms'),
+    }),
+  buyNow: (page: Page) =>
+    page.getByRole('button', { name: t('checkout.steps.review.buyNow') }),
+  paymentReturnHeading: (page: Page) =>
     h1(page, t('checkout.paymentProcessing')),
+  paymentPending: (page: Page) =>
+    page.getByRole('status').filter({ hasText: t('checkout.paymentPending') }),
+  paymentFailure: (page: Page) => page.getByText(t('checkout.paymentFailure')),
+  /** The order confirmation's heading, once the order exists. */
+  thankYou: (page: Page) => h1(page, t('checkout.complete.thankYou')),
 }
 
 export const orderDetailPage = {
@@ -111,7 +122,6 @@ export const authSubpages = {
     page.getByText(t('account.registrationSuccess.errors.tokenRequired')),
 }
 
-// The demo payment provider page is not translated
 /** The demo's provider switcher at /setup: one group per category, one option per installed integration. */
 export const setupPage = {
   category: (page: Page, category: string) =>
@@ -127,8 +137,15 @@ export const setupPage = {
     }),
 }
 
-export const mockedPaymentPage = {
-  payNow: (page: Page) => page.getByRole('button', { name: 'Pay Now' }),
+/** The mock psp's pretend provider page: an imitation of a foreign page, so not translated. */
+export const demoPaymentPage = {
+  heading: (page: Page) => h1(page, 'Demo Payment Provider'),
+  payNow: (page: Page) => page.getByRole('link', { name: 'Pay now' }),
+  payConfirmedLater: (page: Page) =>
+    page.getByRole('link', { name: 'Pay, confirmed later' }),
+  fail: (page: Page) =>
+    page.getByRole('link', { name: 'Simulate failed payment' }),
+  cancel: (page: Page) => page.getByRole('link', { name: 'Cancel payment' }),
 }
 
 /** Matches the page URL once it is at this storefront path (query string allowed). */

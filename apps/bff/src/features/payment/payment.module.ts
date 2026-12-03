@@ -1,12 +1,17 @@
 import { Module } from '@nestjs/common'
 import { PaymentService } from './payment.service'
-import { PaymentController } from './payment.controller'
+import {
+  PaymentController,
+  PaymentNotifyController,
+} from './payment.controller'
+import { PaymentNotifier } from './payment-notifier'
 import { DataSourceModule } from '../../data-source/data-source.module'
+import { OrderModule } from '../order/order.module'
 
 @Module({
-  imports: [DataSourceModule],
-  providers: [PaymentService],
-  controllers: [PaymentController],
+  imports: [DataSourceModule, OrderModule],
+  providers: [PaymentService, PaymentNotifier],
+  controllers: [PaymentController, PaymentNotifyController],
   exports: [PaymentService],
 })
 export class PaymentModule {}

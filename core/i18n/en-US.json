@@ -710,12 +710,11 @@
       "via": "via {interface}"
     },
     "paymentInitiationError": "Failed to initiate payment. Please try again.",
-    "orderCreationError": "Failed to create order. Please try again.",
-    "orderAlreadyExists": "Your order has already been processed. Please check your email or account order history.",
-    "cartMissing": "Please check your email or account order history to check if order is already placed.",
     "processingOrder": "Processing your order...",
-    "retry": "Retry",
     "paymentProcessing": "Processing payment result...",
+    "paymentPending": "Your payment is being processed. Your order is placed as soon as the payment provider confirms it.",
+    "paymentFailure": "Payment failed. Please try again.",
+    "paymentUnconfirmed": "We haven't heard from the payment provider yet. If your payment goes through, your order is placed with nothing more for you to do.",
     "steps": {
       "continueTo": "Continue to {step}",
       "completeLabel": "Complete",
@@ -738,8 +737,7 @@
         "buyNow": "Buy Now",
         "termsRequired": "Please accept the Terms and Conditions to continue.",
         "noCartError": "No cart found. Please try again.",
-        "processing": "Processing...",
-        "paymentFailure": "Payment failed. Please try again."
+        "processing": "Processing..."
       },
       "complete": {
         "title": "Complete"

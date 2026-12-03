@@ -57,3 +57,5 @@ skills-lock.json
 
 # TypeScript
 *.tsbuildinfo
+# Written by npm run setup for a psp that brings its own page (the mock): the shop keeps no route that imports it
+/apps/presentation/app/*/*/demo/payment/
