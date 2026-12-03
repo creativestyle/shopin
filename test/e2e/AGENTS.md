@@ -165,7 +165,7 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 | `pages.ts`    | Named locators grouped by page area (`layout`, `productList`, …) and page steps such as `openRoute()`                                                                               |
 | `i18n.ts`     | `t()` / `tPattern()` over `core/i18n`, `LOCALE` (from `E2E_LOCALE`), `localePath()`                                                                                                 |
 | `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES`, `PAYMENT_METHOD` and `uniqueEmail()`                                                                       |
-| `checkout.ts` | `addProductToCart()`; `prepareCheckout()`: a cart with a product and every checkout step filled through the BFF                                                                     |
+| `checkout.ts` | `addProductToCart()`, `addCartLineIn()` (in another session's browser); `prepareCheckout()`: a cart with a product and every checkout step filled through the BFF                   |
 | `run.ts`      | The run id and the log of what the run created, for its cleanup report                                                                                                              |
 | `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, data source, language)                                                                                    |
 | `faults.ts`   | The fault proxy's control: `fail()`, `hang()`, `delay()`, `list()`, `reset()`                                                                                                       |

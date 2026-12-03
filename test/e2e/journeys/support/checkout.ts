@@ -1,11 +1,17 @@
 /**
- * Checkout preparation: a product put in the cart from its page and, for tests
- * that start inside checkout, every earlier step filled through the BFF.
+ * Checkout preparation: a product put in the cart from its page (also in
+ * another session's browser) and, for tests that start inside checkout, every
+ * earlier step filled through the BFF.
  */
 
-import { expect, type Page } from '@playwright/test'
+import { expect, type BrowserContext, type Page } from '@playwright/test'
 import { bffApi } from './bff-api'
-import { findProductUrl, openRoute, productPage } from './pages'
+import {
+  findProductUrl,
+  openRoute,
+  productPage,
+  readCartLineNames,
+} from './pages'
 import { TEST_DATA, uniqueEmail } from './test-data'
 
 /** Adds a product from its product page: the one at `href`, or one of the test-data category. */
@@ -17,6 +23,18 @@ export async function addProductToCart(page: Page, href?: string) {
   )
   await productPage.addToBasket(page).click()
   expect((await added).ok(), 'add to cart').toBe(true)
+}
+
+/** Adds the product at `href` in another session's browser and returns its cart line's name. */
+export async function addCartLineIn(
+  context: BrowserContext,
+  href: string
+): Promise<string> {
+  const page = await context.newPage()
+  await addProductToCart(page, href)
+  const [name] = await readCartLineNames(page, 1)
+  await page.close()
+  return name
 }
 
 /** A cart with a product and every checkout step completed, ready for review. */

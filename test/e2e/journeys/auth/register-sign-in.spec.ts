@@ -1,10 +1,10 @@
 /**
  * Register, sign in, guest cart kept: a guest's cart lines survive registering
- * and signing in, join the customer's earlier ones, and leave with sign-out,
- * which also closes the account pages.
+ * and signing in and join the customer's earlier ones; signing out takes the
+ * customer's lines with it and closes the account pages.
  */
 
-import { addProductToCart } from '../support/checkout'
+import { addCartLineIn, addProductToCart } from '../support/checkout'
 import { expect, signedInTest, test } from '../support/fixtures'
 import {
   cartPage,
@@ -38,14 +38,11 @@ test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
   )
 
   test(
-    'customer signs in with a guest line, keeps both lines and leaves none on sign-out',
+    'customer signs in with a guest line and keeps it beside their earlier line',
     { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page, customer, customerContext }) => {
       const [earlierHref, guestHref] = await findProductUrls(page, 2)
-      const customerPage = await customerContext.newPage()
-      await addProductToCart(customerPage, earlierHref)
-      const [earlier] = await readCartLineNames(customerPage, 1)
-      await customerPage.close()
+      const earlier = await addCartLineIn(customerContext, earlierHref)
 
       await addProductToCart(page, guestHref)
       const [guest] = await readCartLineNames(page, 1)
@@ -53,6 +50,19 @@ test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
       await openRoute(page, ROUTES.signIn)
       await signInAs(page, customer)
       await expectCartLines(page, [guest, earlier])
+    }
+  )
+
+  test(
+    'signing out leaves no customer lines in the cart',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page, customer, customerContext }) => {
+      const [href] = await findProductUrls(page, 1)
+      const customerLine = await addCartLineIn(customerContext, href)
+
+      await openRoute(page, ROUTES.signIn)
+      await signInAs(page, customer)
+      await expectCartLines(page, [customerLine])
 
       await signOut(page)
       await openRoute(page, ROUTES.cart)
