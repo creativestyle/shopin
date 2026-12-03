@@ -1,15 +1,12 @@
 import { z } from 'zod'
 
-/**
- * Payment method response schema
- * Compatible with commercetools PaymentMethod structure
- */
+/** Payment method response schema */
 export const PaymentMethodResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
   localizedDescription: z.record(z.string(), z.string()).optional(),
   method: z.string().optional(), // e.g., 'credit-card', 'paypal', 'invoice', etc.
-  paymentInterface: z.string().optional(), // e.g., 'stripe', 'paypal', 'adyen', etc.
+  provider: z.string().optional(), // who processes it, e.g. 'mocked'
   isDefault: z.boolean().optional(),
 })
 
@@ -31,7 +28,7 @@ export type PaymentMethodsResponse = z.infer<
  */
 export const SetPaymentMethodRequestSchema = z.object({
   paymentMethodId: z.string(),
-  paymentInterface: z.string().min(1),
+  provider: z.string().min(1),
   paymentMethodName: z.string().min(1),
   localizedDescription: z.record(z.string(), z.string()).optional(),
 })
@@ -51,8 +48,8 @@ export type InitiatePaymentRequest = z.infer<
   typeof InitiatePaymentRequestSchema
 >
 
-/** Payment interface of the demo payment provider. */
-export const DEMO_PAYMENT_INTERFACE = 'mocked'
+/** The demo payment provider (`provider` of its payment methods). */
+export const DEMO_PAYMENT_PROVIDER = 'mocked'
 
 /**
  * Authorize demo payment request schema

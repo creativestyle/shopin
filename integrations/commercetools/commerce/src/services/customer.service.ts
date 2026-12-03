@@ -25,7 +25,7 @@ export class CommercetoolsCustomerService {
     private readonly serverClientService: ServerClientService
   ) {}
 
-  async getCurrentCustomer(): Promise<CustomerResponse> {
+  async getCurrentCustomer(): Promise<CustomerResponse & { version: number }> {
     const client = await this.userClientService.getClient()
     const response = await client.me().get().execute()
     const customer = MyCustomerApiResponseSchema.parse(response.body)

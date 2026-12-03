@@ -24,7 +24,7 @@ export async function mapShoppingListToWishlist(
   shoppingList: ShoppingList,
   currentLanguage: string,
   client: ByProjectKeyRequestBuilder
-): Promise<WishlistResponse> {
+): Promise<WishlistResponse & { version: number }> {
   // Drop items whose product was deleted/unpublished (no variant). Items without a price in
   // the store currency stay on the list and show no price.
   const lineItems = (shoppingList.lineItems ?? []).filter(
@@ -79,10 +79,10 @@ export async function mapShoppingListToWishlist(
     }
   })
 
-  return WishlistResponseSchema.parse({
+  const wishlist = WishlistResponseSchema.parse({
     id: shoppingList.id,
-    version: shoppingList.version,
     items,
     itemCount: items.length,
   })
+  return { ...wishlist, version: shoppingList.version }
 }

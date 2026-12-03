@@ -18,8 +18,8 @@ import type {
   OrdersResponse,
   OrderSummaryResponse,
 } from '@core/contracts/order/order'
-import { isCartPaymentAuthorized } from '@core/contracts/cart/payment-authorization'
 import { cartOwnerStore, cartStore } from './cart.service'
+import { isCartPaymentAuthorized } from './cart-payment.service'
 import {
   MockSessionService,
   customerOwner,

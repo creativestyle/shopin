@@ -4,14 +4,31 @@ import {
   Injectable,
 } from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
+import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
 import {
-  DEMO_PAYMENT_INTERFACE,
+  DEMO_PAYMENT_PROVIDER,
   SetPaymentMethodRequestSchema,
 } from '@core/contracts/cart/payment-method'
-import { isCartPaymentAuthorized } from '@core/contracts/cart/payment-authorization'
-import { randomUUID } from 'crypto'
 import { CartService, cartStore } from './cart.service'
+
+type PaymentInfo = NonNullable<CartResponse['paymentInfo']>
+
+/** The authorization recorded on each cart's payment; the neutral cart shows it only as `pending`. */
+const authorizationStore = new Map<
+  string,
+  { provider: string; amount: BasicPriceResponse }
+>()
+
+/** True when the cart's payment holds an authorization that covers the cart total. */
+export function isCartPaymentAuthorized(cart: CartResponse): boolean {
+  const authorization = authorizationStore.get(cart.id)
+  return (
+    !!authorization &&
+    authorization.provider === cart.paymentInfo?.provider &&
+    covers(authorization.amount, cart.grandTotal)
+  )
+}
 
 @Injectable()
 export class CartPaymentService {
@@ -25,11 +42,9 @@ export class CartPaymentService {
     const cart = await this.cartService.getCart(cartId)
 
     // A processed payment stays, as on commercetools
-    const existing = cart.paymentInfo?.payments?.[0]
-    if (existing?.transactions?.some(isSuccess)) {
-      if (
-        existing.paymentMethodInfo?.method === validatedRequest.paymentMethodId
-      ) {
+    const existing = cart.paymentInfo
+    if (existing && isProcessed(cartId, existing)) {
+      if (existing.method === validatedRequest.paymentMethodId) {
         return cart
       }
       if (!isReplaceable(existing)) {
@@ -38,23 +53,17 @@ export class CartPaymentService {
         )
       }
     }
+    authorizationStore.delete(cartId)
 
-    // Update cart with payment info using Payment resource structure
-    // In the mock API, we simulate a Payment resource with the payment method ID stored in method
+    // The mock has no payment provider behind it: nothing is charged yet
     const updatedCart: CartResponse = {
       ...cart,
       paymentInfo: {
-        payments: [
-          {
-            typeId: 'payment',
-            id: `mock-payment-${cartId}-${Date.now()}`,
-            paymentMethodInfo: {
-              method: validatedRequest.paymentMethodId,
-              paymentInterface: validatedRequest.paymentInterface,
-            },
-            amountPlanned: plannedAmount(cart),
-          },
-        ],
+        method: validatedRequest.paymentMethodId,
+        provider: validatedRequest.provider,
+        name: validatedRequest.paymentMethodName,
+        status: 'pending',
+        amount: cart.grandTotal,
       },
     }
 
@@ -62,56 +71,43 @@ export class CartPaymentService {
     return updatedCart
   }
 
+  /** The cart may have changed since the payment was set (a discount code, a quantity): bring its amount up to date. */
   async verifyAndUpdatePaymentAmounts(cartId: string): Promise<void> {
-    // In mock API, payment amounts are always set correctly when payment method is set
-    // This is a no-op for mock, but in real implementation it would verify and update amounts
     const cart = await this.cartService.getCart(cartId)
-
-    // Verify that payment exists and cart has items
-    if (!cart.paymentInfo?.payments || cart.paymentInfo.payments.length === 0) {
+    if (!cart.paymentInfo) {
       throw new Error('No payment method set for cart')
     }
-
-    // Keeps the planned amount at the cart total, as commercetools does
-    const [payment, ...rest] = cart.paymentInfo.payments
-    const planned = plannedAmount(cart)
+    const { amount } = cart.paymentInfo
     if (
-      payment!.amountPlanned?.centAmount === planned.centAmount &&
-      payment!.amountPlanned.currencyCode === planned.currencyCode
+      amount.regularPriceInCents === cart.grandTotal.regularPriceInCents &&
+      amount.currency === cart.grandTotal.currency
     ) {
       return
     }
-    const processed = payment!.transactions?.some(isSuccess)
-    if (processed && !isReplaceable(payment!)) {
-      throw new Error(
-        'Payment has already been successfully processed and cannot be updated.'
-      )
+    if (isProcessed(cartId, cart.paymentInfo)) {
+      if (!isReplaceable(cart.paymentInfo)) {
+        throw new ConflictException(
+          'Payment has already been successfully processed and cannot be updated.'
+        )
+      }
+      // A demo authorization of another amount lapses
+      authorizationStore.delete(cartId)
     }
-    // A demo authorization of another amount is dropped with its payment
-    const updated = processed
-      ? {
-          typeId: 'payment' as const,
-          id: `mock-payment-${cartId}-${Date.now()}`,
-          paymentMethodInfo: payment!.paymentMethodInfo,
-          amountPlanned: planned,
-        }
-      : { ...payment!, amountPlanned: planned }
     cartStore.set(cartId, {
       ...cart,
-      paymentInfo: { payments: [updated, ...rest] },
+      paymentInfo: { ...cart.paymentInfo, amount: cart.grandTotal },
     })
   }
 
   async recordPaymentAuthorization(
     cartId: string,
-    paymentInterface: string
+    provider: string
   ): Promise<void> {
     if (
-      !findPayment(await this.cartService.getCart(cartId), paymentInterface)
+      (await this.cartService.getCart(cartId)).paymentInfo?.provider !==
+      provider
     ) {
-      throw new BadRequestException(
-        `No ${paymentInterface} payment on cart ${cartId}`
-      )
+      throw new BadRequestException(`No ${provider} payment on cart ${cartId}`)
     }
     await this.verifyAndUpdatePaymentAmounts(cartId)
 
@@ -120,60 +116,25 @@ export class CartPaymentService {
     if (isCartPaymentAuthorized(cart)) {
       return
     }
-
-    const payments = cart.paymentInfo?.payments ?? []
-    const payment = findPayment(cart, paymentInterface)!
-    const authorized = {
-      ...payment,
-      transactions: [
-        ...(payment.transactions ?? []),
-        {
-          id: `mock-transaction-${randomUUID()}`,
-          type: 'Authorization',
-          amount: payment.amountPlanned!,
-          state: 'Success',
-        },
-      ],
-    }
-    cartStore.set(cartId, {
-      ...cart,
-      paymentInfo: {
-        payments: payments.map((candidate) =>
-          candidate === payment ? authorized : candidate
-        ),
-      },
+    authorizationStore.set(cartId, {
+      provider,
+      amount: cart.paymentInfo!.amount,
     })
   }
 }
 
-type Payment = NonNullable<
-  NonNullable<CartResponse['paymentInfo']>['payments']
->[number]
-
-function findPayment(cart: CartResponse, paymentInterface: string) {
-  return cart.paymentInfo?.payments?.find(
-    (payment) =>
-      payment.paymentMethodInfo?.paymentInterface === paymentInterface
+function covers(amount: BasicPriceResponse, total: BasicPriceResponse) {
+  return (
+    amount.currency === total.currency &&
+    amount.regularPriceInCents >= total.regularPriceInCents
   )
 }
 
-function isSuccess({ state }: { state: string }) {
-  return state === 'Success'
+function isProcessed(cartId: string, payment: PaymentInfo) {
+  return authorizationStore.has(cartId) || payment.status === 'paid'
 }
 
 /** Only the demo can drop an authorization: a real provider must release its hold first. */
-function isReplaceable(payment: Payment) {
-  return (
-    payment.paymentMethodInfo?.paymentInterface === DEMO_PAYMENT_INTERFACE &&
-    !payment.transactions?.some(
-      (transaction) => transaction.type === 'Charge' && isSuccess(transaction)
-    )
-  )
-}
-
-function plannedAmount(cart: CartResponse) {
-  return {
-    centAmount: cart.grandTotal.regularPriceInCents,
-    currencyCode: cart.currency,
-  }
+function isReplaceable(payment: PaymentInfo) {
+  return payment.provider === DEMO_PAYMENT_PROVIDER && payment.status !== 'paid'
 }

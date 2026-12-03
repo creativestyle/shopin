@@ -7,7 +7,7 @@ import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { CartService } from '../cart/cart.service'
 import { CartIdService } from '../cart-id/cart-id.service'
 import { TokenProvider } from '../../common/token-management/token-provider'
-import { DEMO_PAYMENT_INTERFACE } from '@core/contracts/cart/payment-method'
+import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
 import type {
   PaymentMethodsResponse,
   SetPaymentMethodRequest,
@@ -42,9 +42,8 @@ export class PaymentService {
     const { paymentMethods } = await paymentService.getPaymentMethods(cartId)
     if (
       !paymentMethods.some(
-        ({ id, paymentInterface }) =>
-          id === request.paymentMethodId &&
-          paymentInterface === request.paymentInterface
+        ({ id, provider }) =>
+          id === request.paymentMethodId && provider === request.provider
       )
     ) {
       throw new BadRequestException('Payment method is not offered')
@@ -79,7 +78,7 @@ export class PaymentService {
     const { cartPaymentService } = this.dataSourceFactory.getServices()
     await cartPaymentService.recordPaymentAuthorization(
       cartId,
-      DEMO_PAYMENT_INTERFACE
+      DEMO_PAYMENT_PROVIDER
     )
   }
 

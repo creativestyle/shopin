@@ -57,7 +57,10 @@ test.describe('Live pages are served from ISR cache on second load', () => {
     await page.waitForLoadState('networkidle')
 
     const coldCalls = await requestsFor(`/product/slug/${PROBE.liveProduct}`)
-    expect(coldCalls.length, 'First load must produce at least one BFF call (cold hit)').toBeGreaterThan(0)
+    expect(
+      coldCalls.length,
+      'First load must produce at least one BFF call (cold hit)'
+    ).toBeGreaterThan(0)
 
     // Reset and reload — should come from cache (0 BFF calls)
     await resetRequests()
@@ -65,7 +68,10 @@ test.describe('Live pages are served from ISR cache on second load', () => {
     await page.waitForLoadState('networkidle')
 
     const calls = await requestsFor(`/product/slug/${PROBE.liveProduct}`)
-    expect(calls.length, 'Second load should be served from Data Cache (0 upstream calls)').toBe(0)
+    expect(
+      calls.length,
+      'Second load should be served from Data Cache (0 upstream calls)'
+    ).toBe(0)
     await expect(page.getByText(new RegExp(PROBE.liveProduct))).toBeVisible()
   })
 
@@ -73,19 +79,31 @@ test.describe('Live pages are served from ISR cache on second load', () => {
     await page.goto(`/en/c/${PROBE.liveCollection}`)
     await page.waitForLoadState('networkidle')
 
-    const coldCalls = await requestsFor(`/productCollection/slug/${PROBE.liveCollection}`)
-    expect(coldCalls.length, 'First load must produce at least one BFF call (cold hit)').toBeGreaterThan(0)
+    const coldCalls = await requestsFor(
+      `/productCollection/slug/${PROBE.liveCollection}`
+    )
+    expect(
+      coldCalls.length,
+      'First load must produce at least one BFF call (cold hit)'
+    ).toBeGreaterThan(0)
 
     await resetRequests()
     await page.goto(`/en/c/${PROBE.liveCollection}`)
     await page.waitForLoadState('networkidle')
 
-    const calls = await requestsFor(`/productCollection/slug/${PROBE.liveCollection}`)
-    expect(calls.length, 'Second live-collection load: expect 0 BFF calls (cached)').toBe(0)
+    const calls = await requestsFor(
+      `/productCollection/slug/${PROBE.liveCollection}`
+    )
+    expect(
+      calls.length,
+      'Second live-collection load: expect 0 BFF calls (cached)'
+    ).toBe(0)
     // Probe collections now render product items whose names also contain the probe slug,
     // so the regex matches 3 elements. .first() picks the (sr-only) category heading which
     // Playwright considers visible (1×1 px bounding box, no visibility:hidden).
-    await expect(page.getByText(new RegExp(PROBE.liveCollection)).first()).toBeVisible()
+    await expect(
+      page.getByText(new RegExp(PROBE.liveCollection)).first()
+    ).toBeVisible()
   })
 
   test('German slug has a separate ISR cache entry from its English counterpart', async ({
@@ -105,36 +123,52 @@ test.describe('Live pages are served from ISR cache on second load', () => {
     await page.waitForLoadState('networkidle')
 
     const calls = await requestsFor(`/product/slug/${DE_SLUG}`)
-    expect(calls.length, 'German URL must hit BFF independently (separate ISR cache entry from English)').toBeGreaterThan(0)
+    expect(
+      calls.length,
+      'German URL must hit BFF independently (separate ISR cache entry from English)'
+    ).toBeGreaterThan(0)
     await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
   })
 
-  test('live content page: second request has 0 BFF calls', async ({ page }) => {
+  test('live content page: second request has 0 BFF calls', async ({
+    page,
+  }) => {
     await page.goto(`/en/${PROBE.liveContent}`)
     await page.waitForLoadState('networkidle')
 
     const coldCalls = await requestsFor(`/content/page/${PROBE.liveContent}`)
-    expect(coldCalls.length, 'First load must produce at least one BFF call (cold hit)').toBeGreaterThan(0)
+    expect(
+      coldCalls.length,
+      'First load must produce at least one BFF call (cold hit)'
+    ).toBeGreaterThan(0)
 
     await resetRequests()
     await page.goto(`/en/${PROBE.liveContent}`)
     await page.waitForLoadState('networkidle')
 
     const calls = await requestsFor(`/content/page/${PROBE.liveContent}`)
-    expect(calls.length, 'Second live-content load: expect 0 BFF calls (cached)').toBe(0)
+    expect(
+      calls.length,
+      'Second live-content load: expect 0 BFF calls (cached)'
+    ).toBe(0)
     await expect(page.getByText(new RegExp(PROBE.liveContent))).toBeVisible()
   })
 })
 
 test.describe('Live BFF calls carry the correct variant header, not the draft header', () => {
-  test('live product page BFF call does NOT carry x-next-draft-mode', async ({ page }) => {
+  test('live product page BFF call does NOT carry x-next-draft-mode', async ({
+    page,
+  }) => {
     await resetRequests()
     // Cold URL — will generate a BFF call
     await page.goto(`/en/p/${PROBE.liveProductHeader}`)
     await page.waitForLoadState('networkidle')
 
     const calls = await requestsFor(`/product/slug/${PROBE.liveProductHeader}`)
-    expect(calls.length, 'Cold URL must produce at least one BFF call').toBeGreaterThan(0)
+    expect(
+      calls.length,
+      'Cold URL must produce at least one BFF call'
+    ).toBeGreaterThan(0)
 
     for (const call of calls) {
       expect(
@@ -143,71 +177,100 @@ test.describe('Live BFF calls carry the correct variant header, not the draft he
       ).toBeUndefined()
     }
 
-    await expect(page.getByRole('main').getByText(new RegExp(PROBE.liveProductHeader))).toBeVisible()
+    await expect(
+      page.getByRole('main').getByText(new RegExp(PROBE.liveProductHeader))
+    ).toBeVisible()
   })
 })
 
 // ─── Draft/preview pages: no-store (every load makes a fresh BFF call) ───────
 
 test.describe('Draft preview pages bypass ISR cache (force-dynamic + no-store)', () => {
-  test('draft content page: every request calls BFF (no-store)', async ({ page }) => {
+  test('draft content page: every request calls BFF (no-store)', async ({
+    page,
+  }) => {
     const token = mintPreviewToken(E2E_DRAFT_SECRET)
     const previewUrl = buildDirectPreviewUrl(PROBE.draftContent, 'en', token)
 
     await resetRequests()
     await page.goto(previewUrl)
     await page.waitForLoadState('networkidle')
-    const first = (await requestsFor(`/content/page/${PROBE.draftContent}`)).length
+    const first = (await requestsFor(`/content/page/${PROBE.draftContent}`))
+      .length
     expect(first, 'First draft load must call BFF').toBeGreaterThan(0)
 
     await resetRequests()
     await page.goto(previewUrl)
     await page.waitForLoadState('networkidle')
-    const second = (await requestsFor(`/content/page/${PROBE.draftContent}`)).length
-    expect(second, 'Second draft load must call BFF again (no-store)').toBeGreaterThan(0)
+    const second = (await requestsFor(`/content/page/${PROBE.draftContent}`))
+      .length
+    expect(
+      second,
+      'Second draft load must call BFF again (no-store)'
+    ).toBeGreaterThan(0)
     await expect(page.getByText(/DRAFT:/i)).toBeVisible()
   })
 
   test('draft product page: every request calls BFF', async ({ page }) => {
     const token = mintPreviewToken(E2E_DRAFT_SECRET)
-    const previewUrl = buildDirectPreviewUrl(`p/${PROBE.draftProduct}`, 'en', token)
+    const previewUrl = buildDirectPreviewUrl(
+      `p/${PROBE.draftProduct}`,
+      'en',
+      token
+    )
 
     await resetRequests()
     await page.goto(previewUrl)
     await page.waitForLoadState('networkidle')
-    const first = (await requestsFor(`/product/slug/${PROBE.draftProduct}`)).length
+    const first = (await requestsFor(`/product/slug/${PROBE.draftProduct}`))
+      .length
     expect(first).toBeGreaterThan(0)
 
     await resetRequests()
     await page.goto(previewUrl)
     await page.waitForLoadState('networkidle')
-    const second = (await requestsFor(`/product/slug/${PROBE.draftProduct}`)).length
+    const second = (await requestsFor(`/product/slug/${PROBE.draftProduct}`))
+      .length
     expect(second).toBeGreaterThan(0)
     await expect(page.getByText(/DRAFT:/i)).toBeVisible()
   })
 
   test('draft collection page: every request calls BFF', async ({ page }) => {
     const token = mintPreviewToken(E2E_DRAFT_SECRET)
-    const previewUrl = buildDirectPreviewUrl(`c/${PROBE.draftCollection}`, 'en', token)
+    const previewUrl = buildDirectPreviewUrl(
+      `c/${PROBE.draftCollection}`,
+      'en',
+      token
+    )
 
     await resetRequests()
     await page.goto(previewUrl)
     await page.waitForLoadState('networkidle')
-    const first = (await requestsFor(`/productCollection/slug/${PROBE.draftCollection}`)).length
+    const first = (
+      await requestsFor(`/productCollection/slug/${PROBE.draftCollection}`)
+    ).length
     expect(first).toBeGreaterThan(0)
 
     await resetRequests()
     await page.goto(previewUrl)
     await page.waitForLoadState('networkidle')
-    const second = (await requestsFor(`/productCollection/slug/${PROBE.draftCollection}`)).length
+    const second = (
+      await requestsFor(`/productCollection/slug/${PROBE.draftCollection}`)
+    ).length
     expect(second).toBeGreaterThan(0)
     // Probe collection product items also carry the DRAFT: prefix → 3 matches. .first() is safe.
     await expect(page.getByText(/DRAFT:/i).first()).toBeVisible()
   })
 
-  test('draft product BFF calls carry x-next-draft-mode header', async ({ page }) => {
+  test('draft product BFF calls carry x-next-draft-mode header', async ({
+    page,
+  }) => {
     const token = mintPreviewToken(E2E_DRAFT_SECRET)
-    const previewUrl = buildDirectPreviewUrl(`p/${PROBE.draftProduct}`, 'en', token)
+    const previewUrl = buildDirectPreviewUrl(
+      `p/${PROBE.draftProduct}`,
+      'en',
+      token
+    )
 
     await resetRequests()
     await page.goto(previewUrl)
@@ -224,15 +287,23 @@ test.describe('Draft preview pages bypass ISR cache (force-dynamic + no-store)',
     await expect(page.getByText(/DRAFT:/i)).toBeVisible()
   })
 
-  test('draft collection BFF calls carry x-next-draft-mode header', async ({ page }) => {
+  test('draft collection BFF calls carry x-next-draft-mode header', async ({
+    page,
+  }) => {
     const token = mintPreviewToken(E2E_DRAFT_SECRET)
-    const previewUrl = buildDirectPreviewUrl(`c/${PROBE.draftCollection}`, 'en', token)
+    const previewUrl = buildDirectPreviewUrl(
+      `c/${PROBE.draftCollection}`,
+      'en',
+      token
+    )
 
     await resetRequests()
     await page.goto(previewUrl)
     await page.waitForLoadState('networkidle')
 
-    const calls = await requestsFor(`/productCollection/slug/${PROBE.draftCollection}`)
+    const calls = await requestsFor(
+      `/productCollection/slug/${PROBE.draftCollection}`
+    )
     expect(calls.length).toBeGreaterThan(0)
     for (const call of calls) {
       expect(call.headers['x-next-draft-mode']).toBeTruthy()

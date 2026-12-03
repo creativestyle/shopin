@@ -3,9 +3,8 @@ import {
   ConflictException,
   HttpStatus,
 } from '@nestjs/common'
-import { DEMO_PAYMENT_INTERFACE } from '@core/contracts/cart/payment-method'
+import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
 import { CartPaymentService, CartService, OrderService } from '../services'
-import { cartStore } from '../services/cart.service'
 
 function createServices() {
   const cartService = new CartService(
@@ -21,14 +20,15 @@ function createServices() {
   return { cartService, cartPaymentService, orderService }
 }
 
-async function cartWithDemoPayment(
-  services: ReturnType<typeof createServices>
+async function cartWithPayment(
+  services: ReturnType<typeof createServices>,
+  provider = DEMO_PAYMENT_PROVIDER
 ) {
   const { id } = await services.cartService.createCart()
   await services.cartService.addToCart(id, 'p-1', undefined, 1)
   await services.cartPaymentService.setPaymentMethod(id, {
     paymentMethodId: 'invoice',
-    paymentInterface: DEMO_PAYMENT_INTERFACE,
+    provider,
     paymentMethodName: 'Invoice',
   })
   await services.cartPaymentService.verifyAndUpdatePaymentAmounts(id)
@@ -38,7 +38,7 @@ async function cartWithDemoPayment(
 describe('mock orders from paid carts', () => {
   it('refuses to order a cart whose payment is not authorized', async () => {
     const services = createServices()
-    const cartId = await cartWithDemoPayment(services)
+    const cartId = await cartWithPayment(services)
 
     await expect(
       services.orderService.createOrder({ cartId })
@@ -47,19 +47,17 @@ describe('mock orders from paid carts', () => {
 
   it('orders the cart once the demo payment is authorized', async () => {
     const services = createServices()
-    const cartId = await cartWithDemoPayment(services)
+    const cartId = await cartWithPayment(services)
 
     await services.cartPaymentService.recordPaymentAuthorization(
       cartId,
-      DEMO_PAYMENT_INTERFACE
+      DEMO_PAYMENT_PROVIDER
     )
     // A repeated Pay Now keeps the one authorization
     await services.cartPaymentService.recordPaymentAuthorization(
       cartId,
-      DEMO_PAYMENT_INTERFACE
+      DEMO_PAYMENT_PROVIDER
     )
-    const cart = await services.cartService.getCart(cartId)
-    expect(cart.paymentInfo?.payments?.[0]?.transactions).toHaveLength(1)
 
     const order = await services.orderService.createOrder({ cartId })
     expect(order.id).toMatch(/^mock-order-/)
@@ -67,10 +65,10 @@ describe('mock orders from paid carts', () => {
 
   it('refuses the order when the cart grew after the authorization', async () => {
     const services = createServices()
-    const cartId = await cartWithDemoPayment(services)
+    const cartId = await cartWithPayment(services)
     await services.cartPaymentService.recordPaymentAuthorization(
       cartId,
-      DEMO_PAYMENT_INTERFACE
+      DEMO_PAYMENT_PROVIDER
     )
 
     await services.cartService.addToCart(cartId, 'p-1', undefined, 1)
@@ -82,36 +80,33 @@ describe('mock orders from paid carts', () => {
 
   it('authorizes the grown cart again and then orders it', async () => {
     const services = createServices()
-    const cartId = await cartWithDemoPayment(services)
+    const cartId = await cartWithPayment(services)
     await services.cartPaymentService.recordPaymentAuthorization(
       cartId,
-      DEMO_PAYMENT_INTERFACE
+      DEMO_PAYMENT_PROVIDER
     )
     await services.cartService.addToCart(cartId, 'p-1', undefined, 1)
 
     await services.cartPaymentService.verifyAndUpdatePaymentAmounts(cartId)
     await services.cartPaymentService.recordPaymentAuthorization(
       cartId,
-      DEMO_PAYMENT_INTERFACE
+      DEMO_PAYMENT_PROVIDER
     )
 
     const cart = await services.cartService.getCart(cartId)
-    const [payment] = cart.paymentInfo?.payments ?? []
-    expect(payment?.transactions?.[0]?.amount.centAmount).toBe(
-      cart.grandTotal.regularPriceInCents
-    )
+    expect(cart.paymentInfo?.amount).toEqual(cart.grandTotal)
     const order = await services.orderService.createOrder({ cartId })
     expect(order.id).toMatch(/^mock-order-/)
   })
 
   it('authorizes the current total when the cart changed after the redirect', async () => {
     const services = createServices()
-    const cartId = await cartWithDemoPayment(services)
+    const cartId = await cartWithPayment(services)
     await services.cartService.addToCart(cartId, 'p-1', undefined, 1)
 
     await services.cartPaymentService.recordPaymentAuthorization(
       cartId,
-      DEMO_PAYMENT_INTERFACE
+      DEMO_PAYMENT_PROVIDER
     )
 
     const order = await services.orderService.createOrder({ cartId })
@@ -120,53 +115,38 @@ describe('mock orders from paid carts', () => {
 
   it('replaces a demo authorization when the shopper picks another method', async () => {
     const services = createServices()
-    const cartId = await cartWithDemoPayment(services)
+    const cartId = await cartWithPayment(services)
     await services.cartPaymentService.recordPaymentAuthorization(
       cartId,
-      DEMO_PAYMENT_INTERFACE
+      DEMO_PAYMENT_PROVIDER
     )
 
     const cart = await services.cartPaymentService.setPaymentMethod(cartId, {
       paymentMethodId: 'prepayment',
-      paymentInterface: DEMO_PAYMENT_INTERFACE,
+      provider: DEMO_PAYMENT_PROVIDER,
       paymentMethodName: 'Prepayment',
     })
 
-    const [payment] = cart.paymentInfo?.payments ?? []
-    expect(payment?.paymentMethodInfo?.method).toBe('prepayment')
-    expect(payment?.transactions ?? []).toHaveLength(0)
+    expect(cart.paymentInfo?.method).toBe('prepayment')
+    // The new payment is not authorized yet
+    await expect(
+      services.orderService.createOrder({ cartId })
+    ).rejects.toMatchObject({ status: HttpStatus.PAYMENT_REQUIRED })
   })
 
   it("keeps another provider's authorization", async () => {
     const services = createServices()
-    const cartId = await cartWithDemoPayment(services)
-    const cart = cartStore.get(cartId)!
-    const [payment] = cart.paymentInfo!.payments!
-    cartStore.set(cartId, {
-      ...cart,
-      paymentInfo: {
-        payments: [
-          {
-            ...payment!,
-            paymentMethodInfo: { method: 'card', paymentInterface: 'mollie' },
-            transactions: [
-              {
-                id: 't',
-                type: 'Authorization',
-                state: 'Success',
-                amount: payment!.amountPlanned!,
-              },
-            ],
-          },
-        ],
-      },
-    })
+    const cartId = await cartWithPayment(services, 'mollie')
+    await services.cartPaymentService.recordPaymentAuthorization(
+      cartId,
+      'mollie'
+    )
 
     await expect(
       services.cartPaymentService.setPaymentMethod(cartId, {
-        paymentMethodId: 'invoice',
-        paymentInterface: DEMO_PAYMENT_INTERFACE,
-        paymentMethodName: 'Invoice',
+        paymentMethodId: 'prepayment',
+        provider: DEMO_PAYMENT_PROVIDER,
+        paymentMethodName: 'Prepayment',
       })
     ).rejects.toBeInstanceOf(ConflictException)
 
@@ -176,9 +156,9 @@ describe('mock orders from paid carts', () => {
     ).rejects.toThrow('cannot be updated')
   })
 
-  it('authorizes only a payment made through the given interface', async () => {
+  it('authorizes only a payment made through the given provider', async () => {
     const services = createServices()
-    const cartId = await cartWithDemoPayment(services)
+    const cartId = await cartWithPayment(services)
 
     await expect(
       services.cartPaymentService.recordPaymentAuthorization(cartId, 'mollie')

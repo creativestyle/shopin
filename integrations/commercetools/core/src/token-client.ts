@@ -1,6 +1,6 @@
 import { createApiBuilderFromCtpClient } from '@commercetools/platform-sdk'
 import { ClientBuilder } from '@commercetools/ts-client'
-import type { Client } from './client'
+import { COMMERCETOOLS_TIMEOUT_MS, type Client } from './client'
 
 /**
  * A commercetools client that acts with an access token the caller already has (a customer's or an anonymous
@@ -17,7 +17,7 @@ export function createTokenClient({
 }): Client {
   const client = new ClientBuilder()
     .withExistingTokenFlow(`Bearer ${accessToken}`, { force: true })
-    .withHttpMiddleware({ host: apiUrl })
+    .withHttpMiddleware({ host: apiUrl, timeout: COMMERCETOOLS_TIMEOUT_MS })
     .build()
   return createApiBuilderFromCtpClient(client).withProjectKey({ projectKey })
 }

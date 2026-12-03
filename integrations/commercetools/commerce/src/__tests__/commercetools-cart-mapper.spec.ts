@@ -1,3 +1,4 @@
+import { CartResponseSchema } from '@core/contracts/cart/cart'
 import { mapCartToResponse, mapDiscountCodes, type CartApiResponse } from '..'
 
 const money = (centAmount: number) => ({ centAmount, currencyCode: 'EUR' })
@@ -132,5 +133,179 @@ describe('mapCartToResponse discounts', () => {
     } as CartApiResponse
 
     expect(mapCartToResponse(cart, 'en-US').discountAmount).toBeUndefined()
+  })
+})
+
+describe('mapCartToResponse payment', () => {
+  type Transaction = { type: string; state: string }
+
+  function cartWithPayment(transactions?: Transaction[]) {
+    return {
+      id: 'cart-1',
+      version: 3,
+      totalPrice: money(2000),
+      lineItems: [lineItem()],
+      paymentInfo: {
+        payments: [
+          {
+            typeId: 'payment' as const,
+            id: 'pay-1',
+            obj: {
+              version: 2,
+              paymentMethodInfo: {
+                method: 'invoice',
+                paymentInterface: 'mocked',
+                name: { 'de-DE': 'Rechnung', 'en-US': 'Invoice' },
+              },
+              // Differs from the cart total, so the summary shows the payment's own amount
+              amountPlanned: money(1900),
+              transactions: transactions?.map((t, i) => ({
+                id: `tx-${i}`,
+                amount: money(2000),
+                ...t,
+              })),
+            },
+          },
+        ],
+      },
+    }
+  }
+
+  const summary = (status: string) => ({
+    method: 'invoice',
+    provider: 'mocked',
+    name: 'Rechnung',
+    status,
+    amount: {
+      regularPriceInCents: 1900,
+      currency: 'EUR',
+      fractionDigits: 2,
+    },
+  })
+
+  const withPaymentInfo = (
+    paymentMethodInfo: Record<string, string>,
+    expanded = true
+  ) => {
+    const base = cartWithPayment()
+    const payment = base.paymentInfo.payments[0]!
+    return {
+      ...base,
+      paymentInfo: {
+        payments: [
+          expanded
+            ? { ...payment, obj: { ...payment.obj, paymentMethodInfo } }
+            : { typeId: payment.typeId, id: payment.id, paymentMethodInfo },
+        ],
+      },
+    }
+  }
+
+  it('maps the payment to a flat, neutral summary in the request language', () => {
+    const response = mapCartToResponse(cartWithPayment(), 'de-DE')
+
+    expect(CartResponseSchema.parse(response).paymentInfo).toEqual(
+      summary('pending')
+    )
+    expect(response.paymentInfo).toEqual(summary('pending'))
+  })
+
+  it('is paid only once a charge succeeded', () => {
+    const response = mapCartToResponse(
+      cartWithPayment([
+        { type: 'Authorization', state: 'Success' },
+        { type: 'Charge', state: 'Success' },
+      ]),
+      'de-DE'
+    )
+
+    expect(response.paymentInfo?.status).toBe('paid')
+  })
+
+  it('stays pending when the money is only authorized', () => {
+    const response = mapCartToResponse(
+      cartWithPayment([{ type: 'Authorization', state: 'Success' }]),
+      'de-DE'
+    )
+
+    expect(response.paymentInfo?.status).toBe('pending')
+  })
+
+  it('is failed when a transaction failed and no charge succeeded', () => {
+    const response = mapCartToResponse(
+      cartWithPayment([{ type: 'Charge', state: 'Failure' }]),
+      'de-DE'
+    )
+
+    expect(response.paymentInfo?.status).toBe('failed')
+  })
+
+  it('stays pending when a charge failed after the money was authorized', () => {
+    const response = mapCartToResponse(
+      cartWithPayment([
+        { type: 'Authorization', state: 'Success' },
+        { type: 'Charge', state: 'Failure' },
+      ]),
+      'de-DE'
+    )
+
+    expect(response.paymentInfo?.status).toBe('pending')
+  })
+
+  it('goes by the latest attempt: a retry after a decline is pending again', () => {
+    const response = mapCartToResponse(
+      cartWithPayment([
+        { type: 'Authorization', state: 'Failure' },
+        { type: 'Authorization', state: 'Success' },
+      ]),
+      'de-DE'
+    )
+
+    expect(response.paymentInfo?.status).toBe('pending')
+  })
+
+  it('falls back to the cart total when the payment is not expanded', () => {
+    const response = mapCartToResponse(
+      withPaymentInfo({ method: 'invoice', paymentInterface: 'mocked' }, false),
+      'de-DE'
+    )
+
+    expect(response.paymentInfo).toEqual({
+      method: 'invoice',
+      provider: 'mocked',
+      status: 'pending',
+      amount: { regularPriceInCents: 2000, currency: 'EUR', fractionDigits: 2 },
+    })
+  })
+
+  it.each([
+    ['method', { paymentInterface: 'mocked' }],
+    ['provider', { method: 'invoice' }],
+  ])('has no payment info when the payment has no %s', (_field, info) => {
+    const response = mapCartToResponse(withPaymentInfo(info), 'de-DE')
+
+    expect(response.paymentInfo).toBeUndefined()
+  })
+
+  it('reads a name stored under the storefront’s URL prefix in the request language', () => {
+    const response = mapCartToResponse(
+      withPaymentInfo({
+        method: 'invoice',
+        paymentInterface: 'mocked',
+        name: { de: 'Rechnung', en: 'Invoice' },
+      } as never),
+      'en-US'
+    )
+
+    expect(response.paymentInfo?.name).toBe('Invoice')
+  })
+
+  it('has no payment info when the cart has no payment', () => {
+    const response = mapCartToResponse(
+      { ...cartWithPayment(), paymentInfo: undefined },
+      'de-DE'
+    )
+
+    expect(response.paymentInfo).toBeUndefined()
   })
 })

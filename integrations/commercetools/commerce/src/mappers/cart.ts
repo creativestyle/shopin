@@ -1,3 +1,4 @@
+import { getLocale } from '@config/constants'
 import type {
   CartResponse,
   BillingAddressResponse,
@@ -7,6 +8,7 @@ import type {
   LineItemVariantAttributeResponse,
 } from '@core/contracts/cart/cart'
 import { AddressBaseSchema } from '@core/contracts/address/address-base'
+import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { SHIPPING_METHOD_DELIVERY_TIME_FIELD } from '../schemas/shipping-method-custom'
 import { getLocalizedString } from '../helpers/get-localized-string'
@@ -246,53 +248,53 @@ function mapShippingInfo(
   }
 }
 
+type ApiPayment = NonNullable<
+  NonNullable<CartApiResponse['paymentInfo']>['payments']
+>[number]
+
 /**
- * Maps payment info from Payment resources to contract
- * The BFF layer enriches the response by fetching payment details if needed.
- *
- * @param paymentInfo - Payment info from cart API response
+ * Money is charged only by a successful Charge; a successful Authorization merely reserves it. `failed` only
+ * when nothing succeeded and the latest attempt failed: a retry after a decline is pending again, and so is a
+ * failed charge on money still authorized.
  */
+function paymentStatus(
+  transactions: NonNullable<ApiPayment['obj']>['transactions']
+): NonNullable<CartResponse['paymentInfo']>['status'] {
+  if (transactions?.some((t) => t.type === 'Charge' && t.state === 'Success')) {
+    return 'paid'
+  }
+  const nothingSucceeded = !transactions?.some((t) => t.state === 'Success')
+  return nothingSucceeded && transactions?.at(-1)?.state === 'Failure'
+    ? 'failed'
+    : 'pending'
+}
+
+/** The cart's one payment (needs `paymentInfo.payments[*]` expanded) as a neutral summary. */
 export function mapPaymentInfo(
-  paymentInfo: CartApiResponse['paymentInfo']
+  paymentInfo: CartApiResponse['paymentInfo'],
+  language: string,
+  cartTotal: BasicPriceResponse
 ): CartResponse['paymentInfo'] {
-  if (!paymentInfo?.payments || paymentInfo.payments.length === 0) {
+  const payment = paymentInfo?.payments?.[0]
+  const info = payment?.obj?.paymentMethodInfo ?? payment?.paymentMethodInfo
+  if (!payment || !info?.method || !info.paymentInterface) {
     return undefined
   }
-
-  // Map payments to flat contract format - merge obj data to top level
-  const mappedPayments = paymentInfo.payments.map((payment) => {
-    // Use obj data if present (expanded payment), otherwise use top-level data
-    const expandedPayment = payment.obj
-    const paymentMethodInfo =
-      expandedPayment?.paymentMethodInfo ?? payment.paymentMethodInfo
-    return {
-      typeId: 'payment' as const,
-      id: payment.id,
-      version: expandedPayment?.version,
-      // Prefer obj.paymentMethodInfo if available, fallback to top-level
-      // Include localized name from paymentMethodInfo.name
-      paymentMethodInfo: paymentMethodInfo
-        ? {
-            method: paymentMethodInfo.method,
-            paymentInterface: paymentMethodInfo.paymentInterface,
-            name: paymentMethodInfo.name,
-          }
-        : undefined,
-      transactions: expandedPayment?.transactions?.map((transaction) => ({
-        id: transaction.id,
-        type: transaction.type,
-        amount: {
-          centAmount: transaction.amount.centAmount,
-          currencyCode: transaction.amount.currencyCode,
-        },
-        state: transaction.state,
-      })),
-      amountPlanned: expandedPayment?.amountPlanned,
-    }
-  })
+  const planned = payment.obj?.amountPlanned
 
   return {
-    payments: mappedPayments,
+    method: info.method,
+    provider: info.paymentInterface,
+    // The storefront stores its descriptions keyed by URL prefix
+    name:
+      info.name?.[getLocale(language).urlPrefix] ??
+      getLocalizedString(info.name, language),
+    status: paymentStatus(payment.obj?.transactions),
+    amount: planned
+      ? createBasicPrice(planned.centAmount, {
+          currency: planned.currencyCode,
+        })!
+      : cartTotal,
   }
 }
 
@@ -350,7 +352,7 @@ export function mapCartToResponse(
   const itemCount = calculateItemCount(lineItems)
 
   const shippingInfo = mapShippingInfo(cart.shippingInfo, language)
-  const paymentInfo = mapPaymentInfo(cart.paymentInfo)
+  const grandTotal = createBasicPrice(grandTotalCents, { currency })!
 
   return {
     id: cart.id,
@@ -360,12 +362,12 @@ export function mapCartToResponse(
     tax: createBasicPrice(taxCents, { currency }),
     discountAmount: createBasicPrice(discountCents, { currency }),
     discountCodes: mapDiscountCodes(cart.discountCodes),
-    grandTotal: createBasicPrice(grandTotalCents, { currency })!,
+    grandTotal,
     currency,
     itemCount,
     billingAddress: mapBillingAddress(cart.billingAddress),
     shippingAddress: mapShippingAddress(cart.shippingAddress),
     shippingInfo,
-    paymentInfo,
+    paymentInfo: mapPaymentInfo(cart.paymentInfo, language, grandTotal),
   }
 }

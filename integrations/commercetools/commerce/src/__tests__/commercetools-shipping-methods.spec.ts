@@ -1,3 +1,4 @@
+import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
 import { CartService } from '..'
 
 function rate(centAmount: number, currencyCode: string, isMatching?: boolean) {
@@ -52,8 +53,12 @@ describe('CommercetoolsCartService shipping methods', () => {
     const { shippingMethods } = await service.getShippingMethods('cart-1')
 
     expect(shippingMethods[0]?.price).toEqual({
-      centAmount: 500,
-      currencyCode: 'EUR',
+      regularPriceInCents: 500,
+      currency: 'EUR',
+      fractionDigits: 2,
+    })
+    expect(ShippingMethodsResponseSchema.parse({ shippingMethods })).toEqual({
+      shippingMethods,
     })
   })
 
@@ -65,8 +70,9 @@ describe('CommercetoolsCartService shipping methods', () => {
     const { shippingMethods } = await service.getShippingMethods('cart-1')
 
     expect(shippingMethods[0]?.price).toEqual({
-      centAmount: 700,
-      currencyCode: 'EUR',
+      regularPriceInCents: 700,
+      currency: 'EUR',
+      fractionDigits: 2,
     })
   })
 

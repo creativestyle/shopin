@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common'
-import { DEMO_PAYMENT_INTERFACE } from '@core/contracts/cart/payment-method'
+import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
 import { PaymentService } from '../payment.service'
 
 const OWN_CART_ID = 'own-cart'
@@ -11,9 +11,7 @@ function createService(psp: string | null = 'mock') {
   }
   const paymentService = {
     getPaymentMethods: jest.fn().mockResolvedValue({
-      paymentMethods: [
-        { id: 'invoice', paymentInterface: DEMO_PAYMENT_INTERFACE },
-      ],
+      paymentMethods: [{ id: 'invoice', provider: DEMO_PAYMENT_PROVIDER }],
     }),
   }
   const cartIdService = {
@@ -46,7 +44,7 @@ describe('PaymentService.authorizeDemoPayment', () => {
 
     expect(cartPaymentService.recordPaymentAuthorization).toHaveBeenCalledWith(
       OWN_CART_ID,
-      DEMO_PAYMENT_INTERFACE
+      DEMO_PAYMENT_PROVIDER
     )
   })
 
@@ -102,7 +100,7 @@ describe('PaymentService.authorizeDemoPayment', () => {
 describe('PaymentService.setPaymentMethod', () => {
   const request = {
     paymentMethodId: 'invoice',
-    paymentInterface: DEMO_PAYMENT_INTERFACE,
+    provider: DEMO_PAYMENT_PROVIDER,
     paymentMethodName: 'Invoice',
   }
 
@@ -118,7 +116,7 @@ describe('PaymentService.setPaymentMethod', () => {
   })
 
   it.each([
-    ['an interface', { paymentInterface: 'mollie' }],
+    ['a provider', { provider: 'mollie' }],
     ['a method', { paymentMethodId: 'credit-card' }],
   ])('refuses %s the provider does not offer', async (_, change) => {
     const { service, cartPaymentService } = createService()

@@ -1,165 +1,219 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   HttpStatus,
 } from '@nestjs/common'
-import type { CartResponse } from '@core/contracts/cart/cart'
 import { CartPaymentService, OrderService } from '..'
 
-type Payment = NonNullable<
-  NonNullable<CartResponse['paymentInfo']>['payments']
->[number]
+type Money = { centAmount: number; currencyCode: string }
+type Transaction = { type: string; state: string; amount: Money }
 
-const EUR = (centAmount: number) => ({ centAmount, currencyCode: 'EUR' })
+const EUR = (centAmount: number): Money => ({ centAmount, currencyCode: 'EUR' })
 
-function cart(payment?: Payment, total = 1000): CartResponse {
-  return {
-    id: 'cart-1',
-    version: 7,
-    currency: 'EUR',
-    grandTotal: { regularPriceInCents: total, currency: 'EUR' },
-    paymentInfo: payment ? { payments: [payment] } : undefined,
-  } as CartResponse
-}
-
-function demoPayment(
-  transactions: Payment['transactions'] = [],
-  { id = 'payment-1', planned = 1000, paymentInterface = 'mocked' } = {}
-): Payment {
-  return {
-    typeId: 'payment',
-    id,
-    version: 3,
-    paymentMethodInfo: { method: 'invoice', paymentInterface },
-    amountPlanned: EUR(planned),
-    transactions,
-  }
-}
-
-const authorized = (amount: number, type = 'Authorization') => ({
-  id: `t-${type}`,
+const succeeded = (amount: number, type = 'Authorization'): Transaction => ({
   type,
   state: 'Success',
   amount: EUR(amount),
 })
 
-function createClient() {
-  const createOrder = jest.fn().mockReturnValue({
-    execute: jest.fn().mockRejectedValue(new Error('stop after create')),
-  })
-  const updatePayment = jest.fn().mockReturnValue({
-    execute: jest.fn().mockResolvedValue({}),
-  })
-  const createPayment = jest.fn().mockReturnValue({
-    execute: jest.fn().mockResolvedValue({ body: { id: 'payment-2' } }),
-  })
-  const changeAmountPlanned = jest.fn().mockReturnValue({
-    execute: jest.fn().mockResolvedValue({}),
-  })
+/** A platform cart with its payment expanded, as `getCartWithPayment` reads it. */
+function rawCart({
+  total = 1000,
+  planned = total,
+  provider = 'mocked',
+  paymentId = 'payment-1',
+  transactions = [],
+  withPayment = true,
+}: {
+  total?: number
+  planned?: number
+  provider?: string
+  paymentId?: string
+  transactions?: Transaction[]
+  withPayment?: boolean
+} = {}) {
+  return {
+    id: 'cart-1',
+    version: 7,
+    totalPrice: EUR(total),
+    lineItems: [],
+    paymentInfo: withPayment
+      ? {
+          payments: [
+            {
+              typeId: 'payment',
+              id: paymentId,
+              obj: {
+                version: 3,
+                paymentMethodInfo: {
+                  method: 'invoice',
+                  paymentInterface: provider,
+                },
+                amountPlanned: EUR(planned),
+                transactions: transactions.map((t, i) => ({
+                  id: `t-${i}`,
+                  ...t,
+                })),
+              },
+            },
+          ],
+        }
+      : undefined,
+  }
+}
+
+/** Each cart read answers the next body; the last one repeats. */
+function createService(...bodies: unknown[]) {
+  const readCart = jest.fn()
+  for (const body of bodies) {
+    readCart.mockResolvedValueOnce({ body })
+  }
+  readCart.mockResolvedValue({ body: bodies.at(-1) })
+  const createPayment = jest
+    .fn()
+    .mockResolvedValue({ body: { id: 'payment-2' } })
+  const changeAmountPlanned = jest.fn().mockResolvedValue({})
+  const updatePayment = jest.fn().mockResolvedValue({})
+  const authorizedPaymentId = jest.fn()
   const client = {
     me: () => ({
-      orders: () => ({ post: createOrder }),
+      carts: () => ({
+        withId: () => ({ get: () => ({ execute: readCart }) }),
+      }),
       payments: () => ({
-        post: createPayment,
-        withId: () => ({ post: changeAmountPlanned }),
+        post: (request: unknown) => ({ execute: () => createPayment(request) }),
+        withId: () => ({
+          post: (request: unknown) => ({
+            execute: () => changeAmountPlanned(request),
+          }),
+        }),
       }),
     }),
   }
-  const authorizedPaymentId = jest.fn()
   const serverClient = {
     payments: () => ({
       withId: ({ ID }: { ID: string }) => {
         authorizedPaymentId(ID)
-        return { post: updatePayment }
+        return {
+          post: (request: unknown) => ({
+            execute: () => updatePayment(request),
+          }),
+        }
       },
     }),
   }
+  const cartService = { updateCartWithActions: jest.fn().mockResolvedValue({}) }
+  const service = new CartPaymentService(
+    { getClient: async () => client } as never,
+    cartService as never,
+    { getCurrentLanguage: () => 'en-US' } as never,
+    { getClient: () => serverClient } as never
+  )
   return {
-    userClientService: { getClient: async () => client },
-    serverClientService: { getClient: () => serverClient },
-    createOrder,
-    updatePayment,
+    service,
+    cartService,
     createPayment,
     changeAmountPlanned,
+    updatePayment,
     authorizedPaymentId,
   }
 }
 
-describe('CommercetoolsOrderService.createOrder payment guard', () => {
-  function createService(cartResponse: CartResponse) {
-    const { userClientService, createOrder } = createClient()
-    const cartService = { getCart: jest.fn().mockResolvedValue(cartResponse) }
-    const service = new OrderService(
-      userClientService as never,
-      { getCurrentLanguage: () => 'en-US' } as never,
-      cartService as never
-    )
-    return { service, createOrder }
+function authorizationOf(amount: number) {
+  return {
+    body: {
+      version: 3,
+      actions: [
+        {
+          action: 'addTransaction',
+          transaction: expect.objectContaining({
+            type: 'Authorization',
+            state: 'Success',
+            amount: EUR(amount),
+          }),
+        },
+      ],
+    },
   }
+}
 
+describe('CommercetoolsCartPaymentService.getAuthorizedCartVersion', () => {
   it.each([
-    ['no payment', cart()],
-    ['a payment without transactions', cart(demoPayment())],
+    ['no payment', rawCart({ withPayment: false })],
+    ['a payment without transactions', rawCart()],
     [
       'a pending authorization',
-      cart(
-        demoPayment([
-          {
-            id: 't',
-            type: 'Authorization',
-            state: 'Pending',
-            amount: EUR(1000),
-          },
-        ])
-      ),
+      rawCart({
+        transactions: [
+          { type: 'Authorization', state: 'Pending', amount: EUR(1000) },
+        ],
+      }),
     ],
     [
       'an authorization below the cart total',
-      cart(
-        demoPayment([
-          {
-            id: 't',
-            type: 'Authorization',
-            state: 'Success',
-            amount: EUR(900),
-          },
-        ])
-      ),
+      rawCart({ transactions: [succeeded(900)] }),
     ],
     [
       'an authorization in another currency',
-      cart(
-        demoPayment([
+      rawCart({
+        transactions: [
           {
-            id: 't',
             type: 'Authorization',
             state: 'Success',
             amount: { centAmount: 1000, currencyCode: 'USD' },
           },
-        ])
-      ),
+        ],
+      }),
     ],
     [
       'a cancelled authorization',
-      cart(
-        demoPayment([
-          {
-            id: 't',
-            type: 'Authorization',
-            state: 'Success',
-            amount: EUR(1000),
-          },
-          {
-            id: 'c',
-            type: 'CancelAuthorization',
-            state: 'Success',
-            amount: EUR(1000),
-          },
-        ])
-      ),
+      rawCart({
+        transactions: [succeeded(1000), succeeded(1000, 'CancelAuthorization')],
+      }),
     ],
-  ])('refuses a cart with %s', async (_, cartResponse) => {
-    const { service, createOrder } = createService(cartResponse)
+  ])('refuses a cart with %s with 402', async (_, body) => {
+    const { service } = createService(body)
+
+    await expect(
+      service.getAuthorizedCartVersion('cart-1')
+    ).rejects.toMatchObject({
+      status: HttpStatus.PAYMENT_REQUIRED,
+    })
+  })
+
+  it.each([
+    ['an authorization', succeeded(1000)],
+    ['a charge', succeeded(1000, 'Charge')],
+  ])('accepts a cart with %s of the total', async (_, transaction) => {
+    const { service } = createService(rawCart({ transactions: [transaction] }))
+
+    await expect(service.getAuthorizedCartVersion('cart-1')).resolves.toBe(7)
+  })
+})
+
+describe('CommercetoolsOrderService.createOrder payment guard', () => {
+  function createOrderService(getAuthorizedCartVersion: jest.Mock) {
+    const createOrder = jest.fn().mockReturnValue({
+      execute: jest.fn().mockRejectedValue(new Error('stop after create')),
+    })
+    const client = { me: () => ({ orders: () => ({ post: createOrder }) }) }
+    const service = new OrderService(
+      { getClient: async () => client } as never,
+      { getCurrentLanguage: () => 'en-US' } as never,
+      { getAuthorizedCartVersion } as never
+    )
+    return { service, createOrder }
+  }
+
+  it('places no order for a cart that is not paid', async () => {
+    const { service, createOrder } = createOrderService(
+      jest
+        .fn()
+        .mockRejectedValue(
+          new HttpException('unpaid', HttpStatus.PAYMENT_REQUIRED)
+        )
+    )
 
     await expect(
       service.createOrder({ cartId: 'cart-1' })
@@ -168,17 +222,8 @@ describe('CommercetoolsOrderService.createOrder payment guard', () => {
   })
 
   it('orders an authorized cart at the version it checked', async () => {
-    const { service, createOrder } = createService(
-      cart(
-        demoPayment([
-          {
-            id: 't',
-            type: 'Authorization',
-            state: 'Success',
-            amount: EUR(1000),
-          },
-        ])
-      )
+    const { service, createOrder } = createOrderService(
+      jest.fn().mockResolvedValue(7)
     )
 
     await expect(service.createOrder({ cartId: 'cart-1' })).rejects.toThrow(
@@ -191,44 +236,8 @@ describe('CommercetoolsOrderService.createOrder payment guard', () => {
 })
 
 describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
-  /** Each getCart call returns the next cart; the last one repeats. */
-  function createService(...carts: CartResponse[]) {
-    const clients = createClient()
-    const getCart = jest.fn()
-    for (const cartResponse of carts) {
-      getCart.mockResolvedValueOnce(cartResponse)
-    }
-    getCart.mockResolvedValue(carts.at(-1))
-    const cartService = { getCart, updateCartWithActions: jest.fn() }
-    const service = new CartPaymentService(
-      clients.userClientService as never,
-      cartService as never,
-      { getCurrentLanguage: () => 'en-US' } as never,
-      clients.serverClientService as never
-    )
-    return { service, cartService, ...clients }
-  }
-
-  function authorizationOf(amount: number) {
-    return {
-      body: {
-        version: 3,
-        actions: [
-          {
-            action: 'addTransaction',
-            transaction: expect.objectContaining({
-              type: 'Authorization',
-              state: 'Success',
-              amount: EUR(amount),
-            }),
-          },
-        ],
-      },
-    }
-  }
-
   it('adds a successful authorization of the cart total with the server client', async () => {
-    const { service, updatePayment } = createService(cart(demoPayment()))
+    const { service, updatePayment } = createService(rawCart())
 
     await service.recordPaymentAuthorization('cart-1', 'mocked')
 
@@ -236,11 +245,9 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
   })
 
   it('syncs a stale planned amount before authorizing', async () => {
-    const stale = cart(demoPayment([], { planned: 1000 }), 1200)
-    const synced = cart(demoPayment([], { planned: 1200 }), 1200)
     const { service, changeAmountPlanned, updatePayment } = createService(
-      stale,
-      synced
+      rawCart({ total: 1200, planned: 1000 }),
+      rawCart({ total: 1200 })
     )
 
     await service.recordPaymentAuthorization('cart-1', 'mocked')
@@ -250,18 +257,16 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
   })
 
   it('replaces an authorization that no longer covers the cart', async () => {
-    const shortPaid = cart(demoPayment([authorized(1000)]), 1500)
-    const replaced = cart(
-      demoPayment([], { id: 'payment-2', planned: 1500 }),
-      1500
-    )
     const {
       service,
       cartService,
       createPayment,
       updatePayment,
       authorizedPaymentId,
-    } = createService(shortPaid, replaced)
+    } = createService(
+      rawCart({ total: 1500, planned: 1000, transactions: [succeeded(1000)] }),
+      rawCart({ total: 1500, paymentId: 'payment-2' })
+    )
 
     await service.recordPaymentAuthorization('cart-1', 'mocked')
 
@@ -279,24 +284,26 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
     expect(authorizedPaymentId).toHaveBeenCalledWith('payment-2')
   })
 
-  it('keeps a charged payment that no longer matches the cart', async () => {
-    const { service, createPayment } = createService(
-      cart(demoPayment([authorized(1000, 'Charge')]), 1500)
-    )
-
-    await expect(
-      service.recordPaymentAuthorization('cart-1', 'mocked')
-    ).rejects.toThrow('cannot be updated')
-    expect(createPayment).not.toHaveBeenCalled()
-  })
-
-  it("keeps another provider's authorization that no longer matches the cart", async () => {
-    const { service, createPayment } = createService(
-      cart(
-        demoPayment([authorized(1000)], { paymentInterface: 'mollie' }),
-        1500
-      )
-    )
+  it.each([
+    [
+      'a charged payment',
+      rawCart({
+        total: 1500,
+        planned: 1000,
+        transactions: [succeeded(1000, 'Charge')],
+      }),
+    ],
+    [
+      "another provider's authorization",
+      rawCart({
+        total: 1500,
+        planned: 1000,
+        provider: 'mollie',
+        transactions: [succeeded(1000)],
+      }),
+    ],
+  ])('keeps %s that no longer matches the cart', async (_, body) => {
+    const { service, createPayment } = createService(body)
 
     await expect(
       service.verifyAndUpdatePaymentAmounts('cart-1')
@@ -306,7 +313,7 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
 
   it('keeps the first authorization on a repeated confirmation', async () => {
     const { service, updatePayment } = createService(
-      cart(demoPayment([authorized(1000)]))
+      rawCart({ transactions: [succeeded(1000)] })
     )
 
     await service.recordPaymentAuthorization('cart-1', 'mocked')
@@ -315,23 +322,20 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
   })
 
   it('accepts a parallel confirmation that got there first', async () => {
-    const unpaid = cart(demoPayment())
     const { service, updatePayment } = createService(
-      unpaid,
-      unpaid,
-      cart(demoPayment([authorized(1000)]))
+      rawCart(),
+      rawCart(),
+      rawCart({ transactions: [succeeded(1000)] })
     )
-    updatePayment.mockReturnValue({
-      execute: jest.fn().mockRejectedValue({ statusCode: 409 }),
-    })
+    updatePayment.mockRejectedValue({ statusCode: 409 })
 
     await expect(
       service.recordPaymentAuthorization('cart-1', 'mocked')
     ).resolves.toBeUndefined()
   })
 
-  it('refuses a payment made through another interface', async () => {
-    const { service, updatePayment } = createService(cart(demoPayment()))
+  it('refuses a payment made through another provider', async () => {
+    const { service, updatePayment } = createService(rawCart())
 
     await expect(
       service.recordPaymentAuthorization('cart-1', 'mollie')
@@ -343,28 +347,13 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
 describe('CommercetoolsCartPaymentService.setPaymentMethod on a processed payment', () => {
   const prepayment = {
     paymentMethodId: 'bank-transfer',
-    paymentInterface: 'mocked',
+    provider: 'mocked',
     paymentMethodName: 'Prepayment',
-  }
-
-  function createService(cartResponse: CartResponse) {
-    const clients = createClient()
-    const cartService = {
-      getCart: jest.fn().mockResolvedValue(cartResponse),
-      updateCartWithActions: jest.fn(),
-    }
-    const service = new CartPaymentService(
-      clients.userClientService as never,
-      cartService as never,
-      { getCurrentLanguage: () => 'en-US' } as never,
-      clients.serverClientService as never
-    )
-    return { service, cartService, createPayment: clients.createPayment }
   }
 
   it('replaces a demo authorization with the newly chosen method', async () => {
     const { service, cartService } = createService(
-      cart(demoPayment([authorized(1000)]))
+      rawCart({ transactions: [succeeded(1000)] })
     )
 
     await service.setPaymentMethod('cart-1', prepayment)
@@ -379,13 +368,16 @@ describe('CommercetoolsCartPaymentService.setPaymentMethod on a processed paymen
   })
 
   it.each([
-    ['a charged demo payment', demoPayment([authorized(1000, 'Charge')])],
+    [
+      'a charged demo payment',
+      rawCart({ transactions: [succeeded(1000, 'Charge')] }),
+    ],
     [
       "another provider's authorization",
-      demoPayment([authorized(1000)], { paymentInterface: 'mollie' }),
+      rawCart({ provider: 'mollie', transactions: [succeeded(1000)] }),
     ],
-  ])('refuses to replace %s with 409', async (_, payment) => {
-    const { service, createPayment } = createService(cart(payment))
+  ])('refuses to replace %s with 409', async (_, body) => {
+    const { service, createPayment } = createService(body)
 
     await expect(
       service.setPaymentMethod('cart-1', prepayment)

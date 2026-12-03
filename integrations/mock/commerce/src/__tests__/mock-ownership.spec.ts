@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { CartService, CustomerService, OrderService } from '..'
 import { CartPaymentService } from '../services'
-import { DEMO_PAYMENT_INTERFACE } from '@core/contracts/cart/payment-method'
+import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
 import {
   MockSessionService,
   endSession,
@@ -61,10 +61,10 @@ async function payCart(
   const payment = new CartPaymentService(services.cart)
   await payment.setPaymentMethod(cartId, {
     paymentMethodId: 'invoice',
-    paymentInterface: DEMO_PAYMENT_INTERFACE,
+    provider: DEMO_PAYMENT_PROVIDER,
     paymentMethodName: 'Invoice',
   })
-  await payment.recordPaymentAuthorization(cartId, DEMO_PAYMENT_INTERFACE)
+  await payment.recordPaymentAuthorization(cartId, DEMO_PAYMENT_PROVIDER)
 }
 
 /** Sign-in as mock auth does it: a fresh customer session, and the guest's session handed over and ended. */

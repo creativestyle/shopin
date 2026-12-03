@@ -3,8 +3,6 @@ import {
   Inject,
   NotFoundException,
   ConflictException,
-  HttpException,
-  HttpStatus,
   Scope,
 } from '@nestjs/common'
 import { LANGUAGE_TOKEN } from '@core/i18n'
@@ -16,7 +14,6 @@ import type {
   OrdersResponse,
 } from '@core/contracts/order/order'
 import { DEFAULT_ORDER_PAGE_SIZE } from '@core/contracts/order/order'
-import { isCartPaymentAuthorized } from '@core/contracts/cart/payment-authorization'
 import {
   OrderResponseSchema,
   OrdersResponseSchema,
@@ -28,7 +25,7 @@ import {
   OrdersListApiResponseSchema,
 } from '../schemas/order'
 import { isNotFoundError, isConflictError } from '../helpers/is-not-found-error'
-import { CartService } from './cart.service'
+import { CartPaymentService } from './cart-payment.service'
 
 @Injectable({ scope: Scope.REQUEST })
 export class OrderService {
@@ -57,7 +54,7 @@ export class OrderService {
   constructor(
     private readonly userClientService: UserClientService,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
-    private readonly cartService: CartService
+    private readonly cartPaymentService: CartPaymentService
   ) {}
 
   private getCurrentLanguage(): string {
@@ -80,20 +77,10 @@ export class OrderService {
   async createOrder(request: CreateOrderRequest): Promise<OrderResponse> {
     const client = await this.getClient()
 
-    const cart = await this.cartService.getCart(request.cartId, {
-      expand: ['paymentInfo.payments[*]'],
-      withInventory: false,
-    })
-
-    if (!isCartPaymentAuthorized(cart)) {
-      throw new HttpException(
-        'Cart payment is not authorized',
-        HttpStatus.PAYMENT_REQUIRED
-      )
-    }
-
     // The checked version pins the order to the cart that was paid
-    const cartVersion = cart.version
+    const cartVersion = await this.cartPaymentService.getAuthorizedCartVersion(
+      request.cartId
+    )
 
     // Create order from cart with expansions
     try {
