@@ -25,6 +25,7 @@ import {
   OrdersListApiResponseSchema,
 } from '../schemas/order'
 import { isNotFoundError, isConflictError } from '../helpers/is-not-found-error'
+import { CartPaymentService } from './cart-payment.service'
 
 @Injectable({ scope: Scope.REQUEST })
 export class OrderService {
@@ -52,7 +53,8 @@ export class OrderService {
 
   constructor(
     private readonly userClientService: UserClientService,
-    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider
+    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
+    private readonly cartPaymentService: CartPaymentService
   ) {}
 
   private getCurrentLanguage(): string {
@@ -75,19 +77,10 @@ export class OrderService {
   async createOrder(request: CreateOrderRequest): Promise<OrderResponse> {
     const client = await this.getClient()
 
-    // Get cart directly from Commercetools to verify it exists and get its version
-    const cartResponse = await client
-      .me()
-      .carts()
-      .withId({ ID: request.cartId })
-      .get({
-        queryArgs: {
-          expand: OrderService.ORDER_EXPAND,
-        },
-      })
-      .execute()
-
-    const cartVersion = cartResponse.body.version
+    // The checked version pins the order to the cart that was paid
+    const cartVersion = await this.cartPaymentService.getAuthorizedCartVersion(
+      request.cartId
+    )
 
     // Create order from cart with expansions
     try {

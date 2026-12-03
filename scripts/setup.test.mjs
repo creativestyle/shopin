@@ -1010,7 +1010,7 @@ test(
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.match(
         readFileSync(join(root, STOREFRONT_GENERATED), "utf8"),
-        /export const PaymentPage: ComponentType \| null = null/,
+        /export const PaymentPage: ComponentType<PaymentPageProps> \| null = null/,
       );
       assert.deepEqual(integrationDeps(root, "presentation"), []);
     },

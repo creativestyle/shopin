@@ -20,6 +20,7 @@ type ErrorBody = ErrorCode &
     | { statusCode: 400; message: string; issues?: ZodError['issues'] }
     | { statusCode: 400; message: string; reason: string }
     | { statusCode: 401; message: string }
+    | { statusCode: 402; message: string }
     | { statusCode: 403; message: string }
     | { statusCode: 404; message: string }
     | { statusCode: 409; message: string }
@@ -35,6 +36,10 @@ const STATUS_BODY_MAP: Record<number, ErrorBody> = {
   [HttpStatus.UNAUTHORIZED]: {
     statusCode: 401,
     message: 'Unauthorized',
+  },
+  [HttpStatus.PAYMENT_REQUIRED]: {
+    statusCode: 402,
+    message: 'Payment Required',
   },
   [HttpStatus.FORBIDDEN]: {
     statusCode: 403,

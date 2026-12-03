@@ -191,6 +191,8 @@ export interface CartPaymentService {
     request: SetPaymentMethodRequest
   ): Promise<CartResponse>
   verifyAndUpdatePaymentAmounts(cartId: string): Promise<void>
+  /** Records a successful authorization of the cart total on the cart's payment made through `provider`. */
+  recordPaymentAuthorization(cartId: string, provider: string): Promise<void>
 }
 
 export interface CustomerService {

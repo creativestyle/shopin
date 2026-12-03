@@ -361,9 +361,10 @@ function generatedStorefront(pspPage, cms) {
       ? [`export { PaymentPage } from "${pspPage.packageName}/page";`]
       : [
           'import type { ComponentType } from "react";',
+          'import type { PaymentPageProps } from "@core/contracts/cart/payment-method";',
           "",
           "// No psp with a storefront page: the payment page route answers 404",
-          "export const PaymentPage: ComponentType | null = null;",
+          "export const PaymentPage: ComponentType<PaymentPageProps> | null = null;",
         ]),
     "",
   ].join("\n");
