@@ -16,6 +16,7 @@ import {
   DRAFT_COOKIE_MAX_AGE_SEC,
 } from '@/lib/draft-mode'
 import { encodePathSegments, relativeRedirect } from '@/lib/relative-redirect'
+import { cmsPreview } from '@/lib/integrations.generated'
 
 const defaultLocalePrefix = getLocale(I18N_CONFIG.defaultLocale).urlPrefix
 const localePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
@@ -24,8 +25,8 @@ const localePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
  * Draft Mode endpoint for headless CMS preview.
  * Secured by NEXT_DRAFT_MODE_SECRET; not a simple ?preview=true query.
  *
- * Usage from CMS: set draft/preview URL to
- * https://<your-site>/api/draft?secret=<NEXT_DRAFT_MODE_SECRET>&slug=<entry-slug>&locale=<locale>
+ * The configured CMS's preview (its integration's `./preview` entry) may read the secret, slug and locale from its
+ * preview link its own way; otherwise they are `?secret=&slug=&locale=`. Without a CMS preview this answers 404.
  *
  * The CMS typically sends locale as en-US, de-DE, etc. We redirect to app URL prefix (en, de).
  * The redirect is path-only, so the browser stays on whichever domain the CMS called; the
@@ -44,10 +45,19 @@ const localePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
  * alive for subsequent navigations and reloads.
  */
 export function GET(request: NextRequest) {
-  const { searchParams } = request.nextUrl
-  const secret = searchParams.get('secret')
-  const slug = searchParams.get('slug')
-  const localeParam = searchParams.get('locale')
+  if (!cmsPreview) {
+    return new NextResponse(null, { status: 404 })
+  }
+  const params = request.nextUrl.searchParams
+  const {
+    secret,
+    slug,
+    locale: localeParam,
+  } = cmsPreview.readRequest?.(params) ?? {
+    secret: params.get('secret'),
+    slug: params.get('slug'),
+    locale: params.get('locale'),
+  }
 
   if (!isDraftSecretValid(secret)) {
     return new NextResponse('Invalid token', { status: 401 })

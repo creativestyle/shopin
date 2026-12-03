@@ -1,13 +1,10 @@
 import type { AccordionTeaser } from '@core/contracts/content/teaser-accordion'
-import {
-  RichTextDocumentResponseSchema,
-  type RichTextDocumentResponse,
-} from '@core/contracts/content/rich-text-document'
+import type { RichTextDocumentResponse } from '@core/contracts/content/rich-text-document'
 import {
   type TeaserAccordionApiResponse,
   AccordionItemBodySchema,
 } from '../../schemas/teaser/teaser-accordion'
-import { mergeRichTextLinks, normalizeRichTextLinkData } from './rich-text'
+import { mapRichText } from './rich-text'
 
 /** Maps Contentful TeaserAccordion entry to contract AccordionTeaser. */
 export function mapTeaserAccordion(
@@ -34,14 +31,7 @@ export function mapTeaserAccordion(
                 }
               : undefined
         } else {
-          const docParsed = RichTextDocumentResponseSchema.safeParse(
-            bodyParsed.data.json
-          )
-          body = docParsed.success
-            ? normalizeRichTextLinkData(
-                mergeRichTextLinks(docParsed.data, bodyParsed.data.links)
-              )
-            : undefined
+          body = mapRichText(bodyParsed.data.json, bodyParsed.data.links)
         }
       }
       return {
