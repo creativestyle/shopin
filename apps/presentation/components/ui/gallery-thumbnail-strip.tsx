@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
-import { imageLoaderFor } from '@/lib/image-loader'
+import { imageProps } from '@/lib/image-loader'
 import { cn } from '@/lib/utils'
 import { Carousel, CarouselSlide } from '@/components/ui/carousel'
 import type { CarouselRef } from '@/types/carousel'
@@ -46,7 +46,7 @@ function ThumbnailButton({
       aria-pressed={isSelected}
     >
       <Image
-        loader={imageLoaderFor(item.src)}
+        {...imageProps(item.src)}
         src={item.src}
         alt=''
         width={50}

@@ -2,7 +2,7 @@
 
 import { useRef, useState, useEffect, useSyncExternalStore } from 'react'
 import Image from 'next/image'
-import { imageLoaderFor } from '@/lib/image-loader'
+import { imageProps } from '@/lib/image-loader'
 import PlayIcon from '@/public/icons/play.svg'
 import PauseIcon from '@/public/icons/pause.svg'
 import { cn } from '@/lib/utils'
@@ -180,7 +180,7 @@ export function LazyVideo({
           </video>
           {showPoster && (
             <Image
-              loader={imageLoaderFor(poster)}
+              {...imageProps(poster)}
               src={poster}
               alt=''
               fill

@@ -41,7 +41,7 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // Remote images go through the loader of the integration that hosts them: next.config allows no integration host
+  // Remote images go through the loader of the integration that hosts them (or load unoptimised): next.config allows no integration host
   // for Next's optimizer, so an <Image> without it breaks on that host. Not the Logo: a Server Component (it cannot
   // pass a function to <Image>) showing the shop's own local brand asset.
   {
@@ -52,9 +52,9 @@ const eslintConfig = defineConfig([
         'error',
         {
           selector:
-            "JSXOpeningElement[name.name='Image']:not(:has(JSXAttribute[name.name='loader'] CallExpression[callee.name='imageLoaderFor']))",
+            "JSXOpeningElement[name.name='Image']:not(:has(JSXSpreadAttribute > CallExpression[callee.name='imageProps']))",
           message:
-            'Give every next/image <Image> loader={imageLoaderFor(src)} (@/lib/image-loader): the configured integrations size their own images.',
+            'Give every next/image <Image> {...imageProps(src)} (@/lib/image-loader): the configured integrations size their own images.',
         },
       ],
     },

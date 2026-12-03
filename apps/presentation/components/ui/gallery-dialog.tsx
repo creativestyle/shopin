@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
-import { imageLoaderFor } from '@/lib/image-loader'
+import { imageProps } from '@/lib/image-loader'
 import { useTranslations } from 'next-intl'
 import CloseIcon from '@/public/icons/close.svg'
 import { Carousel, CarouselSlide } from '@/components/ui/carousel'
@@ -131,7 +131,7 @@ function GalleryDialogBody({
       >
         <div className='flex h-full w-full items-center justify-center p-4'>
           <Image
-            loader={imageLoaderFor(item.src)}
+            {...imageProps(item.src)}
             src={item.src}
             alt={item.alt || ''}
             width={imageWidth}

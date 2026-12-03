@@ -1,7 +1,7 @@
 import React from 'react'
 import Image from 'next/image'
 import { Link } from '@/lib/navigation'
-import { imageLoaderFor } from '@/lib/image-loader'
+import { imageProps } from '@/lib/image-loader'
 import type { LinkProps } from 'next/link'
 import { cn } from '@/lib/utils'
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
@@ -58,7 +58,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
         )}
         <Image
-          loader={imageLoaderFor(data.image.src)}
+          {...imageProps(data.image.src)}
           src={data.image.src}
           alt={data.image.alt || data.name}
           fill

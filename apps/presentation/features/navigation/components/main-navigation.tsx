@@ -4,7 +4,7 @@ import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from '@/lib/navigation'
 import Image from 'next/image'
-import { imageLoaderFor } from '@/lib/image-loader'
+import { imageProps } from '@/lib/image-loader'
 import { cn } from '@/lib/utils'
 import { HorizontalScroller } from '@/components/ui/horizontal-scroller'
 import type { MainNavigationResponse } from '@core/contracts/navigation/main-navigation'
@@ -199,9 +199,7 @@ export const MainNavigation: React.FC<MainNavigationProps> = ({
                   >
                     <div className='relative aspect-square w-full'>
                       <Image
-                        loader={imageLoaderFor(
-                          activeItem.featuredProduct.image.src
-                        )}
+                        {...imageProps(activeItem.featuredProduct.image.src)}
                         src={activeItem.featuredProduct.image.src}
                         alt={activeItem.featuredProduct.image.alt}
                         fill

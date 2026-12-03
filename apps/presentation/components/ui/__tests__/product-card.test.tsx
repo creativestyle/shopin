@@ -33,10 +33,10 @@ describe('ProductCard', () => {
         locale='de'
       />
     )
-    expect(screen.getByRole('img', { name: 'Shirt' })).toHaveAttribute(
-      'src',
-      src
-    )
+    const img = screen.getByRole('img', { name: 'Shirt' })
+    expect(img).toHaveAttribute('src', src)
+    // one size only: no srcset repeating the same URL at every width
+    expect(img).not.toHaveAttribute('srcset')
   })
 
   it('renders link to product slug and basic data', () => {

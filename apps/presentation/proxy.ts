@@ -186,9 +186,10 @@ function rewrite(
 /** Preview pages may be framed by the shop itself and the configured CMS's preview origins (its editor), nothing else. */
 const PREVIEW_FRAME_ANCESTORS = [
   "'self'",
-  // Exact http(s) origins only: a wildcard or an extra directive in a configured value never reaches the header
+  // Exact origins only: an extra directive fails the origin check, and `*` is refused on its own because the URL
+  // parser accepts it as a host character (`https://*`, `https://*.example`)
   ...(cmsPreview?.origins ?? []).filter(
-    (o) => URL.canParse(o) && new URL(o).origin === o
+    (o) => URL.canParse(o) && new URL(o).origin === o && !o.includes('*')
   ),
 ].join(' ')
 

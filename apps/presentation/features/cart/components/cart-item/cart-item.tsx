@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { Link } from '@/lib/navigation'
-import { imageLoaderFor } from '@/lib/image-loader'
+import { imageProps } from '@/lib/image-loader'
 import type { LineItemResponse } from '@core/contracts/cart/cart'
 import { CartItemActions } from './cart-item-actions'
 import { CartItemQuantitySwitcher } from './cart-item-quantity-switcher'
@@ -50,7 +50,7 @@ export function CartItem({ item }: CartItemProps) {
         {item.imageUrl && (
           <div className='relative h-28 w-24 shrink-0 overflow-hidden md:row-span-3 md:h-56 md:w-44'>
             <Image
-              loader={imageLoaderFor(item.imageUrl)}
+              {...imageProps(item.imageUrl)}
               src={item.imageUrl}
               alt={item.name}
               fill

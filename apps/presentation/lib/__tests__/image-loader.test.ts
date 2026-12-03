@@ -1,4 +1,4 @@
-import { imageHosts, imageLoaderFor } from '../image-loader'
+import { imageHosts, imageProps } from '../image-loader'
 
 // function declarations: hoisted above the jest.mock factory that uses them
 function mockCdn() {
@@ -18,29 +18,37 @@ jest.mock('@/lib/images.generated', () => ({
   ],
 }))
 
-describe('imageLoaderFor', () => {
-  it('picks the loader of the integration that hosts the image', () => {
-    expect(imageLoaderFor('https://cdn.example.com/a.jpg')).toBe(mockCdn)
-    expect(imageLoaderFor('https://assets.example/b.png')).toBe(mockCms)
+describe('imageProps', () => {
+  it('gives the loader of the integration that hosts the image', () => {
+    expect(imageProps('https://cdn.example.com/a.jpg')).toEqual({
+      loader: mockCdn,
+    })
+    expect(imageProps('https://assets.example/b.png')).toEqual({
+      loader: mockCms,
+    })
   })
 
   it('matches a subdomain and a protocol-relative URL', () => {
-    expect(imageLoaderFor('https://eu.cdn.example.com/a.jpg')).toBe(mockCdn)
-    expect(imageLoaderFor('//images.cms.example/a.jpg')).toBe(mockCms)
+    expect(imageProps('https://eu.cdn.example.com/a.jpg')).toEqual({
+      loader: mockCdn,
+    })
+    expect(imageProps('//images.cms.example/a.jpg')).toEqual({
+      loader: mockCms,
+    })
   })
 
-  it('loads an image on an undeclared or look-alike host as given', () => {
+  it('loads an image on an undeclared or look-alike host unoptimised', () => {
     for (const src of [
       'https://other.example/a.jpg?v=2',
       'https://evilcdn.example.com/a.jpg',
     ]) {
-      expect(imageLoaderFor(src)?.({ src, width: 640 })).toBe(src)
+      expect(imageProps(src)).toEqual({ unoptimized: true })
     }
   })
 
   it("leaves a local path or nothing to Next's optimizer", () => {
-    expect(imageLoaderFor('/images/placeholder.svg')).toBeUndefined()
-    expect(imageLoaderFor('')).toBeUndefined()
+    expect(imageProps('/images/placeholder.svg')).toEqual({})
+    expect(imageProps('')).toEqual({})
   })
 })
 

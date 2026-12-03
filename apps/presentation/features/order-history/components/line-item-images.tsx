@@ -1,7 +1,7 @@
 import { FC } from 'react'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
-import { imageLoaderFor } from '@/lib/image-loader'
+import { imageProps } from '@/lib/image-loader'
 
 interface LineItemImagesProps {
   images: { url: string; alt?: string }[]
@@ -39,7 +39,7 @@ export const LineItemImages: FC<LineItemImagesProps> = ({
             )}
           >
             <Image
-              loader={imageLoaderFor(img.url)}
+              {...imageProps(img.url)}
               src={img.url}
               alt={img.alt || ''}
               fill
