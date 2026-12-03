@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { resolveShop } from "@core/integration-kit";
+import { isValidSelection, resolveShop } from "@core/integration-kit";
 import {
   CONFIG_FILE,
   DEMO_GENERATED,
@@ -278,6 +278,23 @@ test(
 );
 
 test(
+  "use on an own category named like an object member (constructor): none leaves its line out and back gives the file back",
+  withShop(
+    "  demo: false,\n  categories: ['constructor'],\n  commerce: 'mock',\n  constructor: 'acme',",
+    {},
+    async (root) => {
+      addIntegration(root, "acme", "constructor");
+      const file = join(root, CONFIG_FILE);
+      const original = readFileSync(file, "utf8");
+      assert.deepEqual(await use(root, ["constructor", "none"]), { ok: true });
+      assert.equal(Object.hasOwn(await loadConfig(root), "constructor"), false);
+      assert.deepEqual(await use(root, ["constructor", "acme"]), { ok: true });
+      assert.equal(readFileSync(file, "utf8"), original);
+    },
+  ),
+);
+
+test(
   "an integration package declaring an unknown category is refused with the known ones, before anything is written",
   withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
     addIntegration(root, "acme", "payments");
@@ -349,6 +366,48 @@ test("a wrong pairing is refused and names the fix", () => {
   assert.deepEqual(result.errors, [
     'auth "acme" requires commerce "acme" (configured: "mock"). Fix: npm run use commerce mock auth mock, or npm run use auth acme commerce acme.',
   ]);
+});
+
+test("an integration of a shop's own category whose pairing is unmet is refused and names the fix", () => {
+  const needsAcme = {
+    id: "acme",
+    descriptor: {
+      category: "reviews",
+      env: [],
+      requires: { commerce: "acme" },
+    },
+  };
+  const result = resolveShop(
+    { demo: false, categories: ["reviews"], commerce: "mock", reviews: "acme" },
+    [...available, needsAcme],
+  );
+  assert.deepEqual(result.errors, [
+    'reviews "acme" requires commerce "acme" (configured: "mock"). Fix: npm run use reviews acme commerce acme.',
+  ]);
+});
+
+test("with the demo on, a selection that breaks an own category's pairing is not valid", () => {
+  const needsAcme = {
+    id: "acme",
+    descriptor: {
+      category: "reviews",
+      env: [],
+      requires: { commerce: "acme" },
+    },
+  };
+  const all = [...available, needsAcme];
+  const result = resolveShop(
+    {
+      demo: true,
+      categories: ["reviews"],
+      commerce: ["acme", "mock"],
+      reviews: "acme",
+    },
+    all,
+  );
+  assert.equal(result.ok, true);
+  assert.equal(isValidSelection({ commerce: "acme" }, result.shop, all), true);
+  assert.equal(isValidSelection({ commerce: "mock" }, result.shop, all), false);
 });
 
 test("several integrations in one category need the demo", () => {
@@ -709,6 +768,23 @@ test(
     assert.deepEqual(await use(root, ["cms", "mock"]), { ok: true });
     assert.equal(readFileSync(file, "utf8"), original);
   }),
+);
+
+test(
+  "a config out of category order comes back in category order: a re-added line goes after the nearest category before it",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  auth: 'mock',\n  cms: 'mock',",
+    {},
+    async (root) => {
+      const file = join(root, CONFIG_FILE);
+      assert.deepEqual(await use(root, ["cms", "none"]), { ok: true });
+      assert.deepEqual(await use(root, ["cms", "mock"]), { ok: true });
+      assert.match(
+        readFileSync(file, "utf8"),
+        /commerce: 'mock',\n {2}cms: 'mock',\n {2}auth: 'mock',/,
+      );
+    },
+  ),
 );
 
 test(

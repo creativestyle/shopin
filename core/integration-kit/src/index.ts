@@ -133,13 +133,14 @@ export type PairingInfo = {
 }
 
 /** The first integration whose `requires` the given choice breaks: which one, and what it needs instead. */
-export function unmetRequirement(
-  choice: Partial<Record<Category, string>>,
+export function unmetRequirement<C extends string = Category>(
+  choice: Partial<Record<C | Category, string>>,
   available: readonly PairingInfo[]
 ):
-  | { category: Category; id: string; needed: Category; neededId: string }
+  | { category: C | Category; id: string; needed: Category; neededId: string }
   | undefined {
-  for (const category of CATEGORIES) {
+  // Every category of the choice, a shop's own ones included
+  for (const category of Object.keys(choice) as (C | Category)[]) {
     const id = choice[category]
     const descriptor = available.find(
       (a) => a.id === id && a.descriptor.category === category
@@ -156,8 +157,8 @@ export function unmetRequirement(
 }
 
 /** The first integration whose `requires` the given choice breaks, as an error that names the fix. */
-export function pairingError(
-  choice: Partial<Record<Category, string>>,
+export function pairingError<C extends string = Category>(
+  choice: Partial<Record<C | Category, string>>,
   available: readonly PairingInfo[]
 ): string | undefined {
   const unmet = unmetRequirement(choice, available)
@@ -295,9 +296,10 @@ export function resolveShop(
   }
 
   if (!errors.length) {
-    const defaults = Object.fromEntries(
-      CATEGORIES.map((c) => [c, categories[c][0]])
-    ) as Partial<Record<Category, string>>
+    // The default of every category, a shop's own ones included: their pairings hold too
+    const defaults: Partial<Record<string, string>> = Object.fromEntries(
+      Object.entries({ ...categories, ...own }).map(([c, ids]) => [c, ids[0]])
+    )
     const pairing = pairingError(defaults, available)
     if (pairing) {
       errors.push(pairing)
@@ -358,6 +360,16 @@ export function isValidSelection(
       const ids = shop.categories[category]
       const id = selection[category]
       return ids.length ? !!id && ids.includes(id) : id === undefined
-    }) && !pairingError(selection, available)
+    }) &&
+    // a shop's own categories keep their one integration, whose pairing must hold with the selection too
+    !pairingError(
+      {
+        ...selection,
+        ...Object.fromEntries(
+          Object.entries(shop.own).map(([c, ids]) => [c, ids[0]])
+        ),
+      },
+      available
+    )
   )
 }

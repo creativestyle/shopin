@@ -21,7 +21,7 @@ export const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** Pass as the config body to start from the committed config/shop/shopin.config.ts itself, as written. */
 export const COMMITTED = Symbol("the committed shop config");
 
-export function tempShop(configBody, { env } = {}) {
+function tempShop(configBody, { env } = {}) {
   const root = mkdtempSync(join(tmpdir(), "shopin-setup-"));
   const copy = (path) => {
     if (existsSync(join(REPO, path))) {

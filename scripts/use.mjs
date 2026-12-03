@@ -116,16 +116,17 @@ function editConfigText(text, config, next) {
     const line = keyLine(key);
     if (line.test(out)) {
       out = out.replace(line, (_line, indent, name, _value, rest, newline) =>
-        key in next
+        Object.hasOwn(next, key)
           ? `${indent}${name}${literal(next[key], quote)}${rest}${newline}`
           : "",
       );
-    } else if (key in config) {
+    } else if (Object.hasOwn(config, key)) {
       return notOnOneLine(key);
     } else {
-      // a new key goes where it was left out: after the nearest category before it that the file has (commerce at
-      // least), whose line must be whole not to land inside it. That line gets a comma if it was the last, and
-      // keeps it when the key is removed again: byte for byte holds for configs with trailing commas (Prettier's)
+      // a new key goes after the nearest category before it, in category order, that the file has (commerce at
+      // least), whose line must be whole not to land inside it: where it was left out only in a config in category
+      // order. That line gets a comma if it was the last, and keeps it when the key is removed again: byte for byte
+      // holds for configs in category order with trailing commas (Prettier's)
       const known = knownCategories(next);
       const after = known
         .slice(0, known.indexOf(key))
@@ -163,7 +164,8 @@ export async function use(root, args) {
   }
   writeFileSync(file, edited.text);
   // The text edit found the lines by pattern: only the config it was meant to give counts (not a key in a comment)
-  if (!isDeepStrictEqual(await loadConfig(root), next)) {
+  const written = await loadConfig(root).catch(() => undefined);
+  if (!isDeepStrictEqual(written, next)) {
     writeFileSync(file, original);
     return {
       ok: false,
