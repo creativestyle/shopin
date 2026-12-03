@@ -267,7 +267,7 @@ export async function expectOrderConfirmation(
 }
 
 /** Reads the order number from the confirmation's order-number line. */
-export async function readOrderNumber(page: Page): Promise<string> {
+async function readOrderNumber(page: Page): Promise<string> {
   const line = orderCompletePage.orderNumber(page)
   await expect(line).toBeVisible()
   const pattern = new RegExp(
@@ -335,7 +335,7 @@ export const summaryTotal = (scope: Locator, amount?: string) =>
   scope.getByText(totalRowText(amount))
 
 /** Reads the total the checkout summary shows, to compare it with the order's later. */
-export async function readSummaryTotal(page: Page): Promise<string> {
+async function readSummaryTotal(page: Page): Promise<string> {
   const row = summaryTotal(checkoutPages.orderSummary(page))
   await expect(row).toBeVisible()
   // Test data, not a check: the amount depends on the product and delivery
