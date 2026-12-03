@@ -1,8 +1,7 @@
 /**
- * CMS-agnostic rich text document type.
- *
- * Structure is compatible with Contentful's rich text JSON; other CMSes (e.g. Strapi)
- * can map their format to this shape in their respective integrations.
+ * SHOPin's neutral rich text document: each CMS integration maps its own format into it, the storefront draws it.
+ * Node types and marks are a closed set; a CMS node without an equivalent is unwrapped to its children (or dropped)
+ * by the integration, a mark without one is dropped.
  *
  * ## Document structure
  *
@@ -34,7 +33,6 @@
  *   - `italic` → `<em>`
  *   - `underline` → `<span class="underline">`
  *   - `code` → `<code>`
- *   - Other mark types may be rendered as a generic `<span>`.
  *
  * ## Embedded assets
  *
@@ -127,7 +125,7 @@ import type { CmsLinkResponse } from './cms-link'
 
 // --- Known values (single source of truth for node types and marks) ---
 
-/** Node types handled by the default presentation renderer. Aligned with migration rich text validations. */
+/** Every node type of the neutral format, each one drawn by the storefront. */
 export const RICH_TEXT_NODE_TYPES = [
   'document',
   'paragraph',
@@ -151,7 +149,7 @@ export const RICH_TEXT_NODE_TYPES = [
   'text',
 ] as const
 
-/** Inline mark types handled by the default presentation renderer. Other CMSes may use additional values. */
+/** Every inline mark of the neutral format. */
 export const RICH_TEXT_MARK_TYPES = [
   'bold',
   'italic',
@@ -179,12 +177,12 @@ export const RichTextEmbeddedAssetDataSchema = z.object({
 
 /** Inline mark on text nodes. */
 const RichTextMarkSchema = z.object({
-  type: z.union([z.enum(RICH_TEXT_MARK_TYPES), z.string()]),
+  type: z.enum(RICH_TEXT_MARK_TYPES),
 })
 
 /** Recursive node shape (used only for schema annotation; exported type is inferred). */
 export type RichTextDocumentNodeRecursive = {
-  nodeType: (typeof RICH_TEXT_NODE_TYPES)[number] | string
+  nodeType: RichTextNodeType
   content?: RichTextDocumentNodeRecursive[]
   data?: Record<string, z.infer<typeof RichTextNodeDataValueSchema>>
   value?: string
@@ -195,7 +193,7 @@ export type RichTextDocumentNodeRecursive = {
 export const RichTextDocumentNodeSchema: z.ZodType<RichTextDocumentNodeRecursive> =
   z.lazy(() =>
     z.object({
-      nodeType: z.union([z.enum(RICH_TEXT_NODE_TYPES), z.string()]),
+      nodeType: z.enum(RICH_TEXT_NODE_TYPES),
       content: z.array(RichTextDocumentNodeSchema).optional(),
       data: z.record(z.string(), RichTextNodeDataValueSchema).optional(),
       value: z.string().optional(),
@@ -208,15 +206,11 @@ export const RichTextDocumentResponseSchema = RichTextDocumentNodeSchema
 
 // --- Inferred types ---
 
-/** Node type: known literals from RICH_TEXT_NODE_TYPES or any string (other CMSes). */
-export type RichTextNodeType =
-  | (typeof RICH_TEXT_NODE_TYPES)[number]
-  | (string & {})
+/** A node type of the neutral format. */
+export type RichTextNodeType = (typeof RICH_TEXT_NODE_TYPES)[number]
 
-/** Inline mark type: known literals from RICH_TEXT_MARK_TYPES or any string. */
-export type RichTextMarkType =
-  | (typeof RICH_TEXT_MARK_TYPES)[number]
-  | (string & {})
+/** An inline mark of the neutral format. */
+export type RichTextMarkType = (typeof RICH_TEXT_MARK_TYPES)[number]
 
 /** JSON-serializable primitive values allowed in node `data`. */
 export type RichTextNodeDataValue = z.infer<typeof RichTextNodeDataValueSchema>

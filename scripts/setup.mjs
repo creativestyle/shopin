@@ -23,9 +23,14 @@ export const CONFIG_GENERATED = "config/shop/src/config.generated.ts";
 /** The package that holds the wiring: it depends on the configured integrations, the BFF on it */
 const WIRING_PACKAGE = "config/shop/package.json";
 export const DEMO_GENERATED = "apps/presentation/lib/demo.generated.ts";
-/** The storefront's own wiring: pages an integration brings (the psp's payment page) */
+/** The storefront's server wiring: the configured CMS's preview and the psp's payment page */
 export const STOREFRONT_GENERATED =
   "apps/presentation/lib/integrations.generated.ts";
+/** The storefront's image hosts with their loaders: client components read it */
+export const IMAGES_GENERATED = "apps/presentation/lib/images.generated.ts";
+/** The first line of every file setup writes */
+const HEADER =
+  "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.";
 const DEMO_SCOPE = "@demo/";
 /** The demo packages each app gets with the demo on, and only then */
 const DEMO_DEPENDENCIES = {
@@ -132,6 +137,17 @@ export async function planFiles(root, { shop, available, support }) {
     psp && readJson(join(root, psp.path, "package.json")).exports?.["./page"]
       ? psp
       : undefined;
+  const exported = (a, entry) =>
+    readJson(join(root, a.path, "package.json")).exports?.[entry];
+  // The configured integrations that serve images (`exports["./images"]`), and the configured (default) CMS's
+  // preview (`exports["./preview"]`)
+  const imageSources = selected.filter((a) => exported(a, "./images"));
+  const cmsPreview = selected.find(
+    (a) =>
+      a.descriptor.category === "cms" &&
+      a.id === shop.categories.cms[0] &&
+      exported(a, "./preview"),
+  );
   const packages = [...selected, ...support.filter((s) => vendors.has(s.id))];
   const names = new Set(packages.map((p) => p.packageName));
   const files = {};
@@ -168,8 +184,14 @@ export async function planFiles(root, { shop, available, support }) {
       }
     }
     pkg.dependencies ??= {};
-    if (app === "presentation" && pspPage) {
-      pkg.dependencies[pspPage.packageName] = "*";
+    if (app === "presentation") {
+      for (const { packageName } of [
+        ...imageSources,
+        cmsPreview ?? [],
+        pspPage ?? [],
+      ].flat()) {
+        pkg.dependencies[packageName] = "*";
+      }
     }
     // The demo's packages only in the demo: a shop build contains none of it
     for (const dep of shop.demo ? (DEMO_DEPENDENCIES[app] ?? []) : []) {
@@ -216,7 +238,15 @@ export async function planFiles(root, { shop, available, support }) {
   if (existsSync(join(root, "apps/presentation"))) {
     update(
       STOREFRONT_GENERATED,
-      await formatted(root, STOREFRONT_GENERATED, generatedStorefront(pspPage)),
+      await formatted(
+        root,
+        STOREFRONT_GENERATED,
+        generatedStorefront(pspPage, cmsPreview),
+      ),
+    );
+    update(
+      IMAGES_GENERATED,
+      await formatted(root, IMAGES_GENERATED, generatedImages(imageSources)),
     );
     update(
       DEMO_GENERATED,
@@ -261,7 +291,7 @@ const quoted = (ids) =>
 /** config/shop/src/config.generated.ts: the resolved config, importing nothing. */
 function generatedConfig(shop) {
   return [
-    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
+    HEADER,
     "export const config = {",
     `  demo: ${shop.demo},`,
     ...Object.entries(shop.categories)
@@ -275,7 +305,7 @@ function generatedConfig(shop) {
 /** config/shop/src/integrations.generated.ts: the config (re-exported), and the `integration` export of each package. */
 function generatedWiring(shop, selected) {
   const lines = [
-    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
+    HEADER,
     'import type { IntegrationPackage } from "@core/integration-kit";',
     ...selected.map(
       (a) =>
@@ -305,23 +335,45 @@ function generatedWiring(shop, selected) {
   return lines.join("\n");
 }
 
-/** apps/presentation/lib/integrations.generated.ts: the psp's payment page, or null without one. */
-function generatedStorefront(pspPage) {
-  const header =
-    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.";
-  return (
-    (pspPage
-      ? [header, `export { PaymentPage } from "${pspPage.packageName}/page";`]
+/** apps/presentation/lib/integrations.generated.ts (server only): the configured CMS's preview and the psp's payment page (null without them). */
+function generatedStorefront(pspPage, cms) {
+  return [
+    HEADER,
+    'import "server-only";',
+    ...(cms
+      ? [`export { preview as cmsPreview } from "${cms.packageName}/preview";`]
       : [
-          header,
+          'import type { CmsPreview } from "@core/integration-kit";',
+          "",
+          "// No CMS preview: the draft route answers 404",
+          "export const cmsPreview: CmsPreview | null = null;",
+        ]),
+    ...(pspPage
+      ? [`export { PaymentPage } from "${pspPage.packageName}/page";`]
+      : [
           'import type { ComponentType } from "react";',
           'import type { PaymentPageProps } from "@core/contracts/cart/payment-method";',
           "",
           "// No psp with a storefront page: the payment page route answers 404",
           "export const PaymentPage: ComponentType<PaymentPageProps> | null = null;",
-        ]
-    ).join("\n") + "\n"
-  );
+        ]),
+    "",
+  ].join("\n");
+}
+
+/** apps/presentation/lib/images.generated.ts: the `images` list of each configured integration that serves images. */
+function generatedImages(sources) {
+  const name = (a) => camel(`${a.id}-${a.descriptor.category}`);
+  return [
+    HEADER,
+    'import type { ImageSource } from "@core/integration-kit";',
+    ...sources.map(
+      (a) => `import { images as ${name(a)} } from "${a.packageName}/images";`,
+    ),
+    "",
+    `export const imageSources: readonly ImageSource[] = [${sources.map((a) => `...${name(a)}`).join(", ")}];`,
+    "",
+  ].join("\n");
 }
 
 /**
@@ -329,9 +381,7 @@ function generatedStorefront(pspPage) {
  * installed integrations by their declared name and description, and every selection that can work); else null.
  */
 async function generatedDemo(shop, selected) {
-  const header = [
-    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
-  ];
+  const header = [HEADER];
   if (!shop.demo) {
     return [
       ...header,

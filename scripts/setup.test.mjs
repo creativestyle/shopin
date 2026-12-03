@@ -20,6 +20,7 @@ import {
   DEMO_GENERATED,
   GENERATED,
   STOREFRONT_GENERATED,
+  IMAGES_GENERATED,
   CONFIG_GENERATED,
   findIntegrations,
   loadConfig,
@@ -452,6 +453,9 @@ test(
           "config/shop/package.json",
           DEMO_GENERATED,
           STOREFRONT_GENERATED,
+          IMAGES_GENERATED,
+          // commercetools brings the storefront its image hosts
+          "apps/presentation/package.json",
           CONFIG_GENERATED,
           CONFIG_FILE,
           "package.json",
@@ -710,6 +714,97 @@ test(
       assert.deepEqual(integrationDeps(root, "presentation"), [
         "@integrations/mock-psp",
       ]);
+    },
+  ),
+);
+
+// --- what the configured integrations bring to the storefront: images (`exports["./images"]`), a CMS's preview
+// (`exports["./preview"]`) ---
+
+const images = (root) => readFileSync(join(root, IMAGES_GENERATED), "utf8");
+const server = (root) => readFileSync(join(root, STOREFRONT_GENERATED), "utf8");
+
+test(
+  "the storefront imports the images entry of each configured integration that has one, the configured CMS's preview, and depends on them",
+  withShop(
+    "  demo: false,\n  commerce: 'commercetools',\n  cms: 'contentful',",
+    {},
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.match(
+        images(root),
+        /import \{ images as commercetoolsCommerce \} from "@integrations\/commercetools-commerce\/images";\nimport \{ images as contentfulCms \} from "@integrations\/contentful-cms\/images";/,
+      );
+      assert.match(
+        images(root),
+        /export const imageSources: readonly ImageSource\[\] = \[\s*\.\.\.commercetoolsCommerce,\s*\.\.\.contentfulCms,?\s*\];/,
+      );
+      // client components read the images file: it imports no preview and no payment page
+      assert.doesNotMatch(images(root), /preview|page/);
+      // the server wiring refuses a client bundle, and takes the preview from the configured CMS
+      assert.match(server(root), /^import "server-only";$/m);
+      assert.match(
+        server(root),
+        /export \{ preview as cmsPreview \} from "@integrations\/contentful-cms\/preview";/,
+      );
+      assert.deepEqual(integrationDeps(root, "presentation"), [
+        "@integrations/commercetools-commerce",
+        "@integrations/contentful-cms",
+      ]);
+    },
+  ),
+);
+
+test(
+  "integrations without images or a preview bring nothing to the storefront",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    assert.equal((await setup(root, { install: false })).ok, true);
+    assert.match(
+      images(root),
+      /export const imageSources: readonly ImageSource\[\] = \[\];/,
+    );
+    // no CMS, no preview: the draft route answers 404
+    assert.match(
+      server(root),
+      /export const cmsPreview: CmsPreview \| null = null;/,
+    );
+    assert.deepEqual(integrationDeps(root, "presentation"), []);
+  }),
+);
+
+test(
+  "the mock CMS brings its preview",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  cms: 'mock',",
+    {},
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.match(
+        server(root),
+        /export \{ preview as cmsPreview \} from "@integrations\/mock-cms\/preview";/,
+      );
+      assert.deepEqual(integrationDeps(root, "presentation"), [
+        "@integrations/mock-cms",
+      ]);
+    },
+  ),
+);
+
+test(
+  "with several CMSes (demo), the preview is the configured default CMS's, the images every CMS's",
+  withShop(
+    "  demo: true,\n  commerce: 'mock',\n  cms: ['mock', 'contentful'],",
+    {},
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.match(
+        server(root),
+        /export \{ preview as cmsPreview \} from "@integrations\/mock-cms\/preview";/,
+      );
+      assert.match(
+        images(root),
+        /export const imageSources: readonly ImageSource\[\] = \[\.\.\.contentfulCms\];/,
+      );
     },
   ),
 );

@@ -283,6 +283,16 @@ const allowWiring = {
   },
 };
 
+// the composition roots: per package, per file, the package entries (export keys) it may import
+const wiring = {
+  wiring: {
+    "@apps/web": { "src/integrations.generated.ts": ["."] },
+    "@core/thing": {
+      "src/images.generated.ts": ["./images", "./page"],
+    },
+  },
+};
+
 ruleTester.run("no-integration-imports", noIntegrationImports, {
   valid: [
     // shared packages and the app's own files
@@ -300,6 +310,17 @@ ruleTester.run("no-integration-imports", noIntegrationImports, {
       filename: app("src/data-source/wiring.ts"),
       code: "import { CommerceModule } from '@integrations/acme-commerce'\nimport { AuthModule } from '@integrations/acme-auth'",
       options: [allowWiring],
+    },
+    // a wiring file imports any integration, through exactly the entries it lists
+    {
+      filename: app("src/integrations.generated.ts"),
+      code: "import { integration } from '@integrations/acme-commerce'\nimport { integration as b } from '@integrations/other-cms'",
+      options: [wiring],
+    },
+    {
+      filename: core("src/images.generated.ts"),
+      code: "import { images } from '@integrations/acme-commerce/images'\nexport { PaymentPage } from '@integrations/acme-psp/page'",
+      options: [wiring],
     },
     // the rule leaves integration packages to integration-boundaries
     {
@@ -368,6 +389,31 @@ ruleTester.run("no-integration-imports", noIntegrationImports, {
       filename: core("src/data-source/wiring.ts"),
       code: "import { CommerceModule } from '@integrations/acme-commerce'",
       options: [allowWiring],
+      errors: [{ messageId: "integration" }],
+    },
+    // a wiring file: no entry it does not list, no file inside a package; other files of its package nothing
+    {
+      filename: app("src/integrations.generated.ts"),
+      code: "import { images } from '@integrations/acme-commerce/images'",
+      options: [wiring],
+      errors: [{ messageId: "integration" }],
+    },
+    {
+      filename: core("src/images.generated.ts"),
+      code: "import { integration } from '@integrations/acme-commerce'",
+      options: [wiring],
+      errors: [{ messageId: "integration" }],
+    },
+    {
+      filename: core("src/images.generated.ts"),
+      code: "import { x } from '@integrations/acme-commerce/dist/images'",
+      options: [wiring],
+      errors: [{ messageId: "integration" }],
+    },
+    {
+      filename: core("src/other.ts"),
+      code: "import { images } from '@integrations/acme-commerce/images'",
+      options: [wiring],
       errors: [{ messageId: "integration" }],
     },
     // vendor SDKs: never, not even in an allowed file
