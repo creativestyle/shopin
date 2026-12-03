@@ -1,9 +1,10 @@
 import { ProductSearchService } from '../services'
 
+// faker is ESM-only, so the stub stops the service where it would start generating products
 function createService() {
   const mockApi = {
     getFaker: () => {
-      throw new Error('a no-match term generates no products')
+      throw new Error('generates products')
     },
   }
   return new ProductSearchService(
@@ -23,6 +24,15 @@ describe('mock ProductSearchService', () => {
         facets: [],
         total: 0,
       })
+    }
+  )
+
+  it.each(['pizzza', 'shirt'])(
+    'generates products for "%s", which does not start with the reserved prefix',
+    async (query) => {
+      await expect(createService().searchProducts({ query })).rejects.toThrow(
+        'generates products'
+      )
     }
   )
 })

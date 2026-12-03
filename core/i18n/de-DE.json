@@ -47,6 +47,7 @@
     "close": "Schließen",
     "searchPlaceholder": "Wonach suchen Sie?",
     "submitSearch": "Suche abschicken",
+    "searchKeyboardHint": "Mit den Pfeiltasten durch Vorschläge und Produkte wechseln.",
     "suggestions": "Vorschläge",
     "products": "Produkte",
     "showAllResults": "Alle Ergebnisse anzeigen",

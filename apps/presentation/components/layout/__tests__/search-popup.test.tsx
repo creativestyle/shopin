@@ -125,6 +125,38 @@ describe('SearchPopup keyboard navigation', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  it('sends letters typed on an option back to the input', async () => {
+    const { user, input } = await openWithQuery()
+
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}r')
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('shir')
+  })
+
+  it('sends Backspace on an option back to the input', async () => {
+    const { user, input } = await openWithQuery()
+
+    await user.keyboard('{ArrowDown}{Backspace}')
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('sh')
+  })
+
+  it('keeps Space activating a focused suggestion', async () => {
+    const { user, input } = await openWithQuery()
+
+    await user.keyboard('{ArrowDown}{ArrowDown} ')
+    expect(input).toHaveValue('shirt red')
+  })
+
+  it('describes the arrow keys and points the input at its results', async () => {
+    const { input } = await openWithQuery()
+
+    expect(input).toHaveAccessibleDescription('common.searchKeyboardHint')
+    expect(
+      document.getElementById(input.getAttribute('aria-controls') ?? '')
+    ).toContainElement(screen.getByRole('link', { name: 'Blue Shirt' }))
+  })
+
   it('puts a picked suggestion into the input and focuses it', async () => {
     const { user, input } = await openWithQuery()
 

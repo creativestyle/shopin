@@ -47,6 +47,7 @@
     "close": "Close",
     "searchPlaceholder": "What are you looking for?",
     "submitSearch": "Submit search",
+    "searchKeyboardHint": "Use the arrow keys to move through suggestions and products.",
     "suggestions": "Suggestions",
     "products": "Products",
     "showAllResults": "Show all results",

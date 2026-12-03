@@ -68,16 +68,20 @@ const boldRenderer = (chunks: React.ReactNode) => (
 function moveFocus(
   event: React.KeyboardEvent,
   input: HTMLInputElement | null,
-  results: HTMLElement | null
+  results: HTMLElement | null,
+  setQuery: React.Dispatch<React.SetStateAction<string>>
 ) {
-  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
   const options = Array.from(
     results?.querySelectorAll<HTMLElement>('[data-search-option]') ?? []
   )
+  const index = options.indexOf(event.target as HTMLElement)
+  if (index >= 0 && typeIntoInput(event, input, setQuery)) {
+    return
+  }
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
   if (!step || options.length === 0) {
     return
   }
-  const index = options.indexOf(event.target as HTMLElement)
   if (index < 0 && (event.target !== input || step < 0)) {
     return
   }
@@ -90,6 +94,25 @@ function moveFocus(
   }
 }
 
+// Typing on a focused option keeps editing the search term
+function typeIntoInput(
+  event: React.KeyboardEvent,
+  input: HTMLInputElement | null,
+  setQuery: React.Dispatch<React.SetStateAction<string>>
+) {
+  if (event.ctrlKey || event.metaKey || event.altKey) {
+    return false
+  }
+  const printable = event.key.length === 1 && event.key !== ' '
+  if (!printable && event.key !== 'Backspace') {
+    return false
+  }
+  event.preventDefault()
+  setQuery((query) => (printable ? query + event.key : query.slice(0, -1)))
+  input?.focus()
+  return true
+}
+
 export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
   const t = useTranslations('common')
   const locale = useLocale()
@@ -97,6 +120,8 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
   const [query, setQuery] = React.useState('')
   const inputRef = React.useRef<HTMLInputElement>(null)
   const resultsRef = React.useRef<HTMLDivElement>(null)
+  const resultsId = React.useId()
+  const hintId = React.useId()
   const { results, isLoading } = useProductSearch(query)
 
   const suggestions = results?.suggestions ?? []
@@ -177,13 +202,25 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) =>
-                  moveFocus(e, inputRef.current, resultsRef.current)
+                  moveFocus(e, inputRef.current, resultsRef.current, setQuery)
                 }
                 ref={inputRef}
                 autoFocus
                 aria-label={t('searchPlaceholder')}
+                aria-describedby={hintId}
+                aria-controls={
+                  query.length >= MIN_SEARCH_QUERY_LENGTH
+                    ? resultsId
+                    : undefined
+                }
                 className='w-full border-none bg-transparent text-sm leading-normal font-normal text-gray-900 outline-none placeholder:text-gray-500'
               />
+              <span
+                id={hintId}
+                className='sr-only'
+              >
+                {t('searchKeyboardHint')}
+              </span>
             </form>
 
             {/* Close Button - Desktop only */}
@@ -196,9 +233,10 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
           {/* Search Results */}
           {query.length >= MIN_SEARCH_QUERY_LENGTH && (
             <div
+              id={resultsId}
               ref={resultsRef}
               onKeyDown={(e) =>
-                moveFocus(e, inputRef.current, resultsRef.current)
+                moveFocus(e, inputRef.current, resultsRef.current, setQuery)
               }
               className='border-t border-gray-100 px-5 py-6 lg:px-[30px]'
             >
