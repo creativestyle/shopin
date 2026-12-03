@@ -30,6 +30,15 @@ jest.mock('@/features/content/homepage-slug', () => ({
   getHomepageSlugForLocale: jest.fn(),
 }))
 
+// The configured CMS's preview: without its own reader, the route reads ?secret=&slug=&locale=; a test swaps it
+let mockCmsPreview: unknown
+jest.mock('@/lib/integrations.generated', () => ({
+  get cmsPreview() {
+    return mockCmsPreview
+  },
+}))
+const standardPreview = { origins: ['https://cms.example'] }
+
 // ─── System under test ───────────────────────────────────────────────────────
 
 import { GET } from '../route'
@@ -84,6 +93,36 @@ describe('GET /api/draft', () => {
     draftModeMocks().createPreviewToken.mockReturnValue('signed-token-abc')
     homepageMock().mockReturnValue('homepage')
     process.env.FRONTEND_URL = 'https://shop.example.com'
+    mockCmsPreview = standardPreview
+  })
+
+  // ─── The configured CMS's preview ─────────────────────────────────────
+
+  describe('CMS preview', () => {
+    it('answers 404 when the configured CMS has no preview', async () => {
+      mockCmsPreview = null
+      const res = GET(makeRequest(validParams()))
+      expect(res.status).toBe(404)
+      expect(draftModeMocks().isDraftSecretValid).not.toHaveBeenCalled()
+    })
+
+    it("reads the secret, slug and locale through the CMS's own reader when it has one", () => {
+      mockCmsPreview = {
+        origins: [],
+        readRequest: (params: URLSearchParams) => ({
+          secret: params.get('s'),
+          slug: params.get('entry'),
+          locale: params.get('lang'),
+        }),
+      }
+      const res = GET(
+        makeRequest({ s: 'valid-secret', entry: 'about-us', lang: 'de-DE' })
+      )
+      expect(draftModeMocks().isDraftSecretValid).toHaveBeenCalledWith(
+        'valid-secret'
+      )
+      expect(locationUrl(res).pathname).toBe('/de/preview/about-us')
+    })
   })
 
   // ─── Validation failures ──────────────────────────────────────────────

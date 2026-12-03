@@ -91,6 +91,41 @@ export interface IntegrationPackage<C extends Category = Category> {
   classifyError?: ClassifyError
 }
 
+/** next/image's loader: the URL of `src` at `width` (and `quality`), from the host's own image service. */
+export type ImageLoader = (params: {
+  src: string
+  width: number
+  quality?: number
+}) => string
+
+/**
+ * Image hosts an integration serves, and the loader that sizes their images: its package's `./images` entry exports
+ * a list of them as `images`. Pure (no Nest, no SDK, no secret): client components bundle it.
+ */
+export interface ImageSource {
+  /** Host names; a subdomain of one matches too. */
+  hosts: readonly string[]
+  /** None: the host has no image service of its own, and Next's optimizer sizes its images. */
+  loader?: ImageLoader
+  /** Without a loader: the paths Next's optimizer may fetch, in its `remotePatterns` glob syntax. Default `/**`. */
+  pathname?: string
+}
+
+/**
+ * A CMS's preview: its package's `./preview` entry exports it as `preview` (server only). The origins allowed to
+ * frame preview pages (the CMS's editor), and how the storefront's draft route (`/api/draft`) reads the CMS's
+ * preview link when it is not `?secret=&slug=&locale=`. Without one, the draft route answers 404.
+ */
+export interface CmsPreview {
+  readRequest?(params: URLSearchParams): {
+    secret: string | null
+    slug: string | null
+    locale: string | null
+  }
+  /** Exact origins, e.g. `https://app.example.com`. */
+  origins: readonly string[]
+}
+
 /**
  * The shop config (`config/shop/shopin.config.ts`): one integration per category, by its folder name
  * (`integrations/<integration>/<category>`). With `demo` on, a category may list several; the first is the default.

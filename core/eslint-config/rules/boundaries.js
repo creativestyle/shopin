@@ -248,8 +248,8 @@ function allowedFor(context) {
   const allowed = new Set(
     context.options[0]?.allow?.[own.name]?.[relativeFile] ?? [],
   );
-  // the composition root: the one file setup writes, which wires the configured integrations
-  const wiring = context.options[0]?.wiring?.[own.name] === relativeFile;
+  // a composition root setup writes: the package entries (export keys, "." = the package) it may import
+  const wiring = context.options[0]?.wiring?.[own.name]?.[relativeFile] ?? [];
   return { filename, own, relativeFile, allowed, wiring };
 }
 
@@ -285,10 +285,17 @@ export const noIntegrationImports = {
               },
             },
           },
-          // per package name, the one file (path relative to the package) that may import any integration package
+          // per package name, per file (path relative to the package) that may import any integration package:
+          // the package entries it may import, as export keys ("." the package itself, "./images", …)
           wiring: {
             type: "object",
-            additionalProperties: { type: "string" },
+            additionalProperties: {
+              type: "object",
+              additionalProperties: {
+                type: "array",
+                items: { type: "string", pattern: "^\\.(/[a-z-]+)?$" },
+              },
+            },
           },
         },
         additionalProperties: false,
@@ -334,8 +341,8 @@ export const noIntegrationImports = {
       } else if (
         name.startsWith("@integrations/") &&
         !allowed.has(name) &&
-        // the wiring file imports integration packages by name only (their `integration` export)
-        !(wiring && name === source)
+        // a wiring file imports any integration package, through the entries it lists only
+        !wiring.some((entry) => source === name + entry.slice(1))
       ) {
         context.report({
           node,
