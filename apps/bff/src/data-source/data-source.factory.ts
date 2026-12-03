@@ -5,6 +5,7 @@ import type {
 } from '@core/contracts/core/data-source-interfaces'
 import type { CapabilitiesResponse } from '@core/contracts/capabilities/capabilities'
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
+import { translatePort } from './port-errors'
 import {
   isPlatformSignIn,
   type InstalledIntegration,
@@ -34,11 +35,17 @@ export class DataSourceFactory {
     private readonly request: RequestSelection
   ) {}
 
+  /** The chosen integration's port, its failures read by the integration's own classifier when it has one. */
   private port<C extends Category>(category: C): Port<C> | undefined {
     const chosen = this.integrations.byCategory[category].find(
       ({ id }) => id === this.request.selection[category]
     )
-    return chosen && (this.ports.get(chosen) as Port<C>)
+    if (!chosen) {
+      return undefined
+    }
+    const port = this.ports.get(chosen) as Port<C>
+    const { classifyError } = chosen.integration
+    return classifyError ? translatePort(port, classifyError) : port
   }
 
   private id(category: Category): string | undefined {

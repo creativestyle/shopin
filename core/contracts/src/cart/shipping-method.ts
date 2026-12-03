@@ -1,14 +1,5 @@
 import { z } from 'zod'
-
-/**
- * Shipping method price schema
- */
-export const ShippingMethodPriceSchema = z.object({
-  centAmount: z.number(),
-  currencyCode: z.string(),
-})
-
-export type ShippingMethodPrice = z.infer<typeof ShippingMethodPriceSchema>
+import { BasicPriceResponseSchema } from '../core/basic-price'
 
 /**
  * Shipping method response schema
@@ -20,8 +11,8 @@ export const ShippingMethodResponseSchema = z.object({
   name: z.string(),
   description: z.string().optional(),
   deliveryTime: z.string().optional(),
-  price: ShippingMethodPriceSchema,
-  freeAbove: ShippingMethodPriceSchema.optional(),
+  price: BasicPriceResponseSchema,
+  freeAbove: BasicPriceResponseSchema.optional(),
   isDefault: z.boolean().optional(),
 })
 

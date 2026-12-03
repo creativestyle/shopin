@@ -1,4 +1,11 @@
-import { Injectable, Inject, Scope, forwardRef } from '@nestjs/common'
+import {
+  ConflictException,
+  Injectable,
+  Inject,
+  NotFoundException,
+  Scope,
+  forwardRef,
+} from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
 import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
@@ -6,7 +13,14 @@ import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import { UserClientService } from '../client/user-client.service'
 import type { CartUpdateAction } from '../schemas/cart-update-action'
+import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
+import { mapCartToResponse } from '../mappers/cart'
+import { isNotFoundError } from '../helpers/is-not-found-error'
 import { CartService } from './cart.service'
+
+type Payment = NonNullable<
+  NonNullable<CartApiResponse['paymentInfo']>['payments']
+>[number]
 
 @Injectable({ scope: Scope.REQUEST })
 export class CartPaymentService {
@@ -22,17 +36,32 @@ export class CartPaymentService {
     return this.userClientService.getClient()
   }
 
-  /**
-   * Checks if payment has transactions (from CartResponse)
-   */
-  private hasTransactions(
-    payment: NonNullable<
-      NonNullable<CartResponse['paymentInfo']>['payments']
-    >[number]
-  ): boolean {
-    return (
-      Array.isArray(payment.transactions) && payment.transactions.length > 0
-    )
+  /** The cart with its payment expanded: the platform's payment, and the cart as the shop sees it. */
+  private async getCartWithPayment(
+    cartId: string
+  ): Promise<{ cart: CartResponse; payment: Payment | undefined }> {
+    const client = await this.getClient()
+    try {
+      const response = await client
+        .me()
+        .carts()
+        .withId({ ID: cartId })
+        .get({ queryArgs: { expand: ['paymentInfo.payments[*]'] } })
+        .execute()
+      const raw = CartApiResponseSchema.parse(response.body)
+      return {
+        cart: mapCartToResponse(
+          raw,
+          this.languageProvider.getCurrentLanguage()
+        ),
+        payment: raw.paymentInfo?.payments?.[0],
+      }
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        throw new NotFoundException(`Cart not found: ${cartId}`)
+      }
+      throw error
+    }
   }
 
   /**
@@ -40,16 +69,11 @@ export class CartPaymentService {
    * Success transactions indicate the payment has been successfully processed and cannot be changed
    * Failed payments can be retried or changed
    */
-  private hasSuccessTransactions(
-    payment: NonNullable<
-      NonNullable<CartResponse['paymentInfo']>['payments']
-    >[number]
-  ): boolean {
-    if (!this.hasTransactions(payment)) {
-      return false
-    }
-    return payment.transactions!.some(
-      (transaction) => transaction.state === 'Success'
+  private hasSuccessTransactions(payment: Payment): boolean {
+    return (
+      payment.obj?.transactions?.some(
+        (transaction) => transaction.state === 'Success'
+      ) ?? false
     )
   }
 
@@ -130,18 +154,13 @@ export class CartPaymentService {
   ): Promise<CartResponse> {
     const validatedRequest = SetPaymentMethodRequestSchema.parse(request)
 
-    // Get the cart to retrieve the total amount, currency, and existing payments
-    const cart = await this.cartService.getCart(cartId, {
-      expand: ['paymentInfo.payments[*]'],
-      withInventory: false,
-    })
-
     // System only handles one payment per cart
-    const existingPayment = cart.paymentInfo?.payments?.[0]
+    const { cart, payment: existingPayment } =
+      await this.getCartWithPayment(cartId)
 
     // If there's an existing payment with Success transactions, check if it matches the requested method
     if (existingPayment && this.hasSuccessTransactions(existingPayment)) {
-      const existingMethod = existingPayment.paymentMethodInfo?.method
+      const existingMethod = existingPayment.obj?.paymentMethodInfo?.method
 
       if (existingMethod === validatedRequest.paymentMethodId) {
         // Payment method is already set and has Success transactions - return the already-fetched cart
@@ -149,7 +168,7 @@ export class CartPaymentService {
       }
 
       // Payment has Success transactions but different method - we can't change it
-      throw new Error(
+      throw new ConflictException(
         'Cannot change payment method: payment has already been successfully processed'
       )
     }
@@ -158,7 +177,7 @@ export class CartPaymentService {
     // reuse it instead of creating a duplicate
     if (
       existingPayment &&
-      existingPayment.paymentMethodInfo?.method ===
+      existingPayment.obj?.paymentMethodInfo?.method ===
         validatedRequest.paymentMethodId &&
       !this.hasSuccessTransactions(existingPayment)
     ) {
@@ -188,7 +207,7 @@ export class CartPaymentService {
       cartTotal,
       currencyCode,
       validatedRequest.paymentMethodId,
-      validatedRequest.paymentInterface,
+      validatedRequest.provider,
       validatedRequest.paymentMethodName,
       validatedRequest.localizedDescription
     )
@@ -213,11 +232,7 @@ export class CartPaymentService {
    * @throws Error if payment has transactions but amount doesn't match cart total
    */
   async verifyAndUpdatePaymentAmounts(cartId: string): Promise<void> {
-    // Get cart with expanded payments to verify amounts
-    const cart = await this.cartService.getCart(cartId, {
-      expand: ['paymentInfo.payments[*]'],
-      withInventory: false,
-    })
+    const { cart, payment } = await this.getCartWithPayment(cartId)
 
     const cartTotal = cart.grandTotal.regularPriceInCents
     const currencyCode = cart.currency
@@ -226,41 +241,27 @@ export class CartPaymentService {
     // Validate and update payment amount if cart total changed
     // This handles cases where discount codes or other changes modified the cart total
     // after payment was set
-    const payment = cart.paymentInfo?.payments?.[0]
-
-    if (payment) {
-      // Skip if payment doesn't have version (not expanded)
-      if (!payment.version) {
-        return
-      }
-
+    if (payment?.obj) {
       // Check if payment amount matches cart total
-      const paymentAmount = payment.amountPlanned?.centAmount
-      const paymentCurrency = payment.amountPlanned?.currencyCode
+      const paymentAmount = payment.obj.amountPlanned?.centAmount
+      const paymentCurrency = payment.obj.amountPlanned?.currencyCode
 
       if (paymentAmount !== cartTotal || paymentCurrency !== currencyCode) {
         if (this.hasSuccessTransactions(payment)) {
           // Payment has Success transactions but amount doesn't match - this is a problem
-          throw new Error(
+          throw new ConflictException(
             `Payment amount (${paymentAmount} ${paymentCurrency}) does not match cart total (${cartTotal} ${currencyCode}). Payment has already been successfully processed and cannot be updated.`
           )
         }
 
         // Payment has no Success transactions - safe to update the amount
         // This includes payments with no transactions, Pending, Initial, or Failure states
-        try {
-          await this.updatePaymentAmount(
-            payment.id,
-            payment.version,
-            cartTotal,
-            currencyCode
-          )
-        } catch (error) {
-          // If payment update fails, throw error - we can't proceed with wrong amount
-          throw new Error(
-            `Failed to update payment amount for payment ${payment.id}: ${error instanceof Error ? error.message : 'Unknown error'}`
-          )
-        }
+        await this.updatePaymentAmount(
+          payment.id,
+          payment.obj.version,
+          cartTotal,
+          currencyCode
+        )
       }
     }
   }

@@ -64,6 +64,22 @@ export type Port<C extends Category> = C extends 'auth'
   : { getServices(): PortServices[C] }
 
 /**
+ * A platform failure, as the shop answers it. `bad-request` is an upstream error the shopper's request caused
+ * (e.g. a page beyond the searchable range). A platform rejecting a call our own code got wrong has no kind: it
+ * stays a 500, since a valid upstream answer is not a 502 (RFC 9110 §15.6.3).
+ */
+export type PortErrorKind =
+  | 'not-found'
+  | 'conflict'
+  | 'bad-request'
+  | 'bad-gateway'
+  | 'unavailable'
+  | 'timeout'
+
+/** An integration's reading of its platform's errors; `undefined` leaves the error as it is. */
+export type ClassifyError = (error: unknown) => PortErrorKind | undefined
+
+/**
  * What an integration package exports as `integration`: its descriptor, the Nest module to import, and the token
  * under which that module provides the category's port (a provider implementing `Port<category>`).
  */
@@ -71,6 +87,8 @@ export interface IntegrationPackage<C extends Category = Category> {
   descriptor: IntegrationDescriptor<C>
   module: abstract new (...args: never[]) => unknown
   port: string
+  /** Reads the platform's failures; the BFF answers each kind with its status. None: errors pass as thrown. */
+  classifyError?: ClassifyError
 }
 
 /**

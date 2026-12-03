@@ -58,7 +58,12 @@ const COMPLETE_CART: CartResponse = {
     shippingMethodName: 'Standard',
     price: PRICE,
   },
-  paymentInfo: { payments: [{ typeId: 'payment', id: 'payment-1' }] },
+  paymentInfo: {
+    method: 'invoice',
+    provider: 'mocked',
+    status: 'pending',
+    amount: PRICE,
+  },
 }
 
 // The session cookie: `<access expiry in seconds>_<auth integration that wrote it>.<encrypted session>`

@@ -24,6 +24,7 @@ export interface MockCustomer extends Omit<
   'isEmailVerified'
 > {
   passwordHash: string
+  version: number
   isEmailVerified: boolean
   addresses: MockAddress[]
   defaultShippingAddressId?: string
