@@ -209,8 +209,8 @@ The storefront runs in English and German, so a selector never contains English 
 ### Test data
 
 - `journeys/support/test-data/` is the one place for routes, categories, search terms, CMS pages,
-  addresses and delivery methods, one file per integration. Specs find products and orders through the storefront, never
-  through ids only the mock knows.
+  addresses and delivery methods, one file per integration. Specs find products and orders through
+  the storefront, never through ids only the mock knows.
 - Credentials come only from the root `.env` or CI variables.
 - Everything a test creates carries the run id and worker: e-mail addresses come from
   `uniqueEmail()` (`e2e+<run id>-w<worker>-<label>-<n>@example.com`), never written by hand.

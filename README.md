@@ -116,6 +116,8 @@ After updating `LOCALE_CONFIG`, also:
 
 The architecture aims to keep **core, BFF, and presentation as platform-agnostic as possible**. Only the **integrations** (in `integrations/`) hold platform-specific logic and data; they talk to a given e-commerce API, CMS, or mock, and **map** that data into the shared, agnostic types from [core/contracts](core/contracts/README.md). Each integration implements the same contract interfaces: it fetches or writes in the backend’s format, then returns or accepts the shared types (Zod schemas and TypeScript types). The BFF chooses which integration to use per request (data source) and exposes a **single API** to the frontend. The **presentation** app only talks to the BFF and stays agnostic of the backend. To add a new backend: implement an integration that fulfils the contract, register it in the BFF’s data-source layer ([apps/bff/README.md](apps/bff/README.md)), and extend contracts only if the domain requires it.
 
+What the storefront itself needs from an integration comes from two package entries, wired by `npm run setup`: `./images`, the image hosts it serves with their loader (client components read them; an image on a host no integration declares loads as given, unoptimised), and a CMS's `./preview` (server only: which origins may frame preview pages, and how `/api/draft` reads its preview link if not `?secret=&slug=&locale=`; without one, `/api/draft` answers 404). With several CMSes (demo), the preview is the default CMS's. The mock CMS takes its preview origins from `MOCK_CMS_PREVIEW_ORIGINS`. Rich text arrives in SHOPin's neutral format: each CMS integration maps its own into it.
+
 ## AI coding assistants
 
 This repo ships with guidance for AI coding agents (Claude Code, Codex, Cursor, etc.):

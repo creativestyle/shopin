@@ -64,6 +64,22 @@ export type Port<C extends Category> = C extends 'auth'
   : { getServices(): PortServices[C] }
 
 /**
+ * A platform failure, as the shop answers it. `bad-request` is an upstream error the shopper's request caused
+ * (e.g. a page beyond the searchable range). A platform rejecting a call our own code got wrong has no kind: it
+ * stays a 500, since a valid upstream answer is not a 502 (RFC 9110 §15.6.3).
+ */
+export type PortErrorKind =
+  | 'not-found'
+  | 'conflict'
+  | 'bad-request'
+  | 'bad-gateway'
+  | 'unavailable'
+  | 'timeout'
+
+/** An integration's reading of its platform's errors; `undefined` leaves the error as it is. */
+export type ClassifyError = (error: unknown) => PortErrorKind | undefined
+
+/**
  * What an integration package exports as `integration`: its descriptor, the Nest module to import, and the token
  * under which that module provides the category's port (a provider implementing `Port<category>`).
  */
@@ -71,6 +87,43 @@ export interface IntegrationPackage<C extends Category = Category> {
   descriptor: IntegrationDescriptor<C>
   module: abstract new (...args: never[]) => unknown
   port: string
+  /** Reads the platform's failures; the BFF answers each kind with its status. None: errors pass as thrown. */
+  classifyError?: ClassifyError
+}
+
+/** next/image's loader: the URL of `src` at `width` (and `quality`), from the host's own image service. */
+export type ImageLoader = (params: {
+  src: string
+  width: number
+  quality?: number
+}) => string
+
+/**
+ * Image hosts an integration serves, and the loader that sizes their images: its package's `./images` entry exports
+ * a list of them as `images`. Pure (no Nest, no SDK, no secret): client components bundle it.
+ */
+export interface ImageSource {
+  /** Host names; a subdomain of one matches too. */
+  hosts: readonly string[]
+  /** None: the host has no image service of its own, and Next's optimizer sizes its images. */
+  loader?: ImageLoader
+  /** Without a loader: the paths Next's optimizer may fetch, in its `remotePatterns` glob syntax. Default `/**`. */
+  pathname?: string
+}
+
+/**
+ * A CMS's preview: its package's `./preview` entry exports it as `preview` (server only). The origins allowed to
+ * frame preview pages (the CMS's editor), and how the storefront's draft route (`/api/draft`) reads the CMS's
+ * preview link when it is not `?secret=&slug=&locale=`. Without one, the draft route answers 404.
+ */
+export interface CmsPreview {
+  readRequest?(params: URLSearchParams): {
+    secret: string | null
+    slug: string | null
+    locale: string | null
+  }
+  /** Exact origins, e.g. `https://app.example.com`. */
+  origins: readonly string[]
 }
 
 /**

@@ -26,7 +26,9 @@
 import { test, expect } from '../../fixtures'
 
 test.describe('Root fallback shell on 404', () => {
-  test('completely unknown path → 404 with <html>/<body>/lang', async ({ page }) => {
+  test('completely unknown path → 404 with <html>/<body>/lang', async ({
+    page,
+  }) => {
     const response = await page.goto('/this-path-definitely-does-not-exist-xyz')
     expect(response?.status()).toBe(404)
 
@@ -34,17 +36,28 @@ test.describe('Root fallback shell on 404', () => {
     await expect(htmlEl).toBeVisible()
     await expect(page.locator('body')).toBeVisible()
 
-    await expect(htmlEl, 'html lang attribute must be set by RootFallbackShell').toHaveAttribute('lang', /^en/)
+    await expect(
+      htmlEl,
+      'html lang attribute must be set by RootFallbackShell'
+    ).toHaveAttribute('lang', /^en/)
     await expect(page.getByText('Page not found')).toBeVisible()
   })
 
-  test('404 page includes a visible heading (not a blank page)', async ({ page }) => {
+  test('404 page includes a visible heading (not a blank page)', async ({
+    page,
+  }) => {
     await page.goto('/this-path-definitely-does-not-exist-xyz')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Page not found'
+    )
   })
 
-  test('nested unknown path → 404 with proper HTML document', async ({ page }) => {
-    const response = await page.goto('/en/this/nested/path/does/not/exist/either')
+  test('nested unknown path → 404 with proper HTML document', async ({
+    page,
+  }) => {
+    const response = await page.goto(
+      '/en/this/nested/path/does/not/exist/either'
+    )
     expect(response?.status()).toBe(404)
     await expect(page.locator('html')).toBeVisible()
     await expect(page.locator('body')).toBeVisible()
@@ -82,7 +95,9 @@ test.describe('Dot-containing paths return 404, not a server error', () => {
     expect(response?.status()).toBe(404)
   })
 
-  test('dot-prefixed first segment → 404 page, not a 500 error', async ({ page }) => {
+  test('dot-prefixed first segment → 404 page, not a 500 error', async ({
+    page,
+  }) => {
     const response = await page.goto('/.hidden-dir/resource')
     expect(response?.status()).toBe(404)
     await expect(page.getByText('Page not found')).toBeVisible()
@@ -92,7 +107,9 @@ test.describe('Dot-containing paths return 404, not a server error', () => {
 // ─── Root path ────────────────────────────────────────────────────────────────
 
 test.describe('Root path behaviour', () => {
-  test('GET / renders the default-locale homepage at the clean URL', async ({ page }) => {
+  test('GET / renders the default-locale homepage at the clean URL', async ({
+    page,
+  }) => {
     // localePrefix 'as-needed': the default locale lives UNPREFIXED at /.
     // The proxy rewrites internally to /<variant>/en — the address bar stays /.
     // (A / → /en redirect would loop: intlMiddleware canonicalizes /en back to /.)

@@ -3,7 +3,7 @@
 import React from 'react'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
-import { productImageLoader } from '@/lib/product-image-loader'
+import { imageProps } from '@/lib/image-loader'
 
 export interface GalleryImageProps {
   src: string
@@ -49,7 +49,7 @@ export const GalleryImage: React.FC<GalleryImageProps> = ({
       })}
     >
       <Image
-        loader={productImageLoader(src)}
+        {...imageProps(src)}
         src={src}
         alt={alt}
         fill

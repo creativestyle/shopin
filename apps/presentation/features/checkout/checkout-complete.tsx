@@ -1,11 +1,10 @@
 'use client'
 
-import { useTranslations, useLocale } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { useCheckoutCompleteOrder } from './hooks/use-checkout-complete-order'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import { CartPreview } from '@/features/cart/cart-preview'
 import { useFormatAddressLines } from '@/features/address/use-format-address-lines'
-import { getPaymentMethodName } from './lib/payment-utils'
 import { ErrorDisplay } from '@/components/ui/error-display'
 import { Divider } from '@/components/ui/divider'
 import CheckmarkIcon from '@/public/icons/checkmark.svg'
@@ -18,19 +17,14 @@ interface CheckoutCompleteProps {
 export function CheckoutComplete({ orderId, token }: CheckoutCompleteProps) {
   const t = useTranslations('checkout.complete')
   const tAll = useTranslations()
-  const locale = useLocale()
+  const summaryHeadingId = 'checkout-complete-order-summary-heading'
   const { order, isLoading, error, isValid } = useCheckoutCompleteOrder({
     orderId,
     token,
   })
 
-  // Extract payment method name from saved payment (with locale)
-  // This uses the localized name that was saved when the payment was set
-  // Falls back to translated "unknown!" if not resolved
-  const paymentMethodNameRaw = order?.paymentInfo
-    ? getPaymentMethodName(order.paymentInfo, locale)
-    : null
-  const paymentMethodName = paymentMethodNameRaw || t('paymentMethod')
+  // The name is in the request's language; falls back to the translated label
+  const paymentMethodName = order?.paymentInfo?.name || t('paymentMethod')
 
   // Format shipping address
   const shippingAddressLines = useFormatAddressLines(order?.shippingAddress)
@@ -135,9 +129,15 @@ export function CheckoutComplete({ orderId, token }: CheckoutCompleteProps) {
         </div>
 
         {/* Right Column - Order Summary */}
-        <div className='lg:sticky lg:top-8 lg:h-fit'>
+        <section
+          aria-labelledby={summaryHeadingId}
+          className='lg:sticky lg:top-8 lg:h-fit'
+        >
           <div className='w-full rounded-lg border border-gray-200 bg-white p-6 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto'>
-            <h2 className='mb-6 text-lg/[1.1] font-bold text-gray-950'>
+            <h2
+              id={summaryHeadingId}
+              className='mb-6 text-lg/[1.1] font-bold text-gray-950'
+            >
               {t('orderSummary')}
             </h2>
             <CartPreview
@@ -145,7 +145,7 @@ export function CheckoutComplete({ orderId, token }: CheckoutCompleteProps) {
               showPromoCode={false}
             />
           </div>
-        </div>
+        </section>
       </div>
     </div>
   )

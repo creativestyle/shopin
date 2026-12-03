@@ -26,7 +26,9 @@ function isTranslationError(text: string): boolean {
 export const test = base.extend({
   page: async ({ page }, use) => {
     page.on('console', (msg) => {
-      if (msg.type() === 'error' && isTranslationError(msg.text())) return
+      if (msg.type() === 'error' && isTranslationError(msg.text())) {
+        return
+      }
     })
     await use(page)
   },
