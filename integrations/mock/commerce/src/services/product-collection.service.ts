@@ -13,7 +13,9 @@ import {
 } from '@config/constants'
 import { generateSeed } from '../helpers/generateSeed'
 import {
+  createShopinProductCardForSlug,
   createShopinProductCardList,
+  PRODUCT_IN_TWO_CATEGORIES,
   generateMockCategoryTree,
   buildFacetsFromProducts,
   withShopinVariantSummary,
@@ -58,7 +60,15 @@ export class ProductCollectionService {
     )
 
     faker.seed(generateSeed(`${productCollectionSlug}-all`))
-    const allProducts = createShopinProductCardList(faker, 100)
+    const generatedProducts = createShopinProductCardList(faker, 100)
+    const allProducts = PRODUCT_IN_TWO_CATEGORIES.categorySlugs.includes(
+      productCollectionSlug
+    )
+      ? [
+          createShopinProductCardForSlug(faker, PRODUCT_IN_TWO_CATEGORIES.slug),
+          ...generatedProducts,
+        ]
+      : generatedProducts
 
     const priceRange = calculatePriceRange(allProducts)
     const filteredProducts = sortProductCards(

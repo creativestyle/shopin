@@ -8,6 +8,8 @@ Implements the commerce port, like `@integrations/commercetools-commerce`. Its p
 
 A search term starting with `zzz` finds nothing, so tests can reach the empty search state.
 
+One product, `e2e-product-in-two-categories`, is listed first on two category pages, `e2e-category-a` and `e2e-category-b` (`PRODUCT_IN_TWO_CATEGORIES`), so tests can reach a product with two categories.
+
 Category pages sort by price (the price shown, discounted where there is one) and by name; the other sort options keep the generated order.
 
 ## Service Provider
