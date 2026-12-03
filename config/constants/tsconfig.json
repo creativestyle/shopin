@@ -2,8 +2,8 @@
   "extends": "@core/typescript-config/base.json",
   "compilerOptions": {
     "outDir": "./dist",
-    "rootDir": "./src"
+    "rootDir": ".."
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "../locales.json"],
   "exclude": ["node_modules", "dist"]
 }

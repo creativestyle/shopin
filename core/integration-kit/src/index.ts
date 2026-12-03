@@ -97,8 +97,17 @@ export interface IntegrationPackage<C extends Category = Category> {
  */
 export type ShopConfig = {
   demo: boolean
-  commerce: string | string[]
-} & Partial<Record<Exclude<Category, 'commerce'>, string | string[]>>
+  commerce: Choice | Choice[]
+} & Partial<Record<Exclude<Category, 'commerce'>, Choice | Choice[]>>
+
+/** An integration by its folder name, or with options it declares: `{ use: 'commercetools', options: { storeKeys } }`. */
+export type Choice = string | { use: string; options: IntegrationOptions }
+
+/** The option values a shop config gives one integration, by the names its descriptor declares. The config is committed: no secrets here, those are env variables. */
+export type IntegrationOptions = Readonly<Record<string, unknown>>
+
+/** The token under which the BFF provides an integration its options: its port token, suffixed. */
+export const optionsToken = (port: string) => `${port}:options`
 
 /** An integration package found in the repository. */
 export interface AvailableIntegration {
@@ -111,11 +120,22 @@ export interface AvailableIntegration {
 export interface ResolvedShop {
   demo: boolean
   categories: Record<Category, string[]>
+  /** Per category and integration id, the options the config gives it. */
+  options: Partial<Record<Category, Record<string, IntegrationOptions>>>
 }
 
 export type ResolveResult =
   | { ok: true; shop: ResolvedShop }
   | { ok: false; errors: string[] }
+
+const isChoiceWithOptions = (
+  choice: unknown
+): choice is { use: string; options: IntegrationOptions } =>
+  !!choice &&
+  typeof choice === 'object' &&
+  typeof (choice as { use?: unknown }).use === 'string' &&
+  !!(choice as { options?: unknown }).options &&
+  typeof (choice as { options?: unknown }).options === 'object'
 
 const isCategory = (key: string): key is Category =>
   (CATEGORIES as readonly string[]).includes(key)
@@ -214,6 +234,7 @@ export function resolveShop(
   const categories = Object.fromEntries(
     CATEGORIES.map((c) => [c, [] as string[]])
   ) as Record<Category, string[]>
+  const options: ResolvedShop['options'] = {}
 
   for (const [key, value] of entries) {
     if (key === 'demo') {
@@ -225,11 +246,11 @@ export function resolveShop(
       )
       continue
     }
-    const ids = typeof value === 'string' ? [value] : value
+    const choices: unknown[] = Array.isArray(value) ? value : [value]
+    const ids = choices.map((c) => (isChoiceWithOptions(c) ? c.use : c))
     if (
-      !Array.isArray(ids) ||
       ids.length === 0 ||
-      ids.some((id) => typeof id !== 'string')
+      !ids.every((id): id is string => typeof id === 'string')
     ) {
       errors.push(
         `${key} must name an integration, e.g. ${key}: '${available.find((a) => a.descriptor.category === key)?.id ?? 'mock'}'.`
@@ -251,7 +272,22 @@ export function resolveShop(
         )
       }
     }
-    categories[key] = [...new Set(ids as string[])]
+    for (const choice of choices.filter(isChoiceWithOptions)) {
+      const declared = Object.keys(
+        available.find(
+          (a) => a.id === choice.use && a.descriptor.category === key
+        )?.descriptor.options ?? {}
+      )
+      for (const name of Object.keys(choice.options)) {
+        if (!declared.includes(name)) {
+          errors.push(
+            `${key} "${choice.use}" has no option "${name}". Its options: ${list(declared)}.`
+          )
+        }
+      }
+      ;(options[key] ??= {})[choice.use] = choice.options
+    }
+    categories[key] = [...new Set(ids)]
   }
 
   for (const category of REQUIRED_CATEGORIES) {
@@ -277,7 +313,7 @@ export function resolveShop(
 
   return errors.length
     ? { ok: false, errors }
-    : { ok: true, shop: { demo, categories } }
+    : { ok: true, shop: { demo, categories, options } }
 }
 
 /** One integration per category (`undefined`: the category is left out), as a demo visitor picks them. */

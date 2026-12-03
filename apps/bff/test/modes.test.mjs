@@ -26,6 +26,7 @@ const STAND_INS = {
   COMMERCETOOLS_PROJECT_KEY: 'e2e',
   COMMERCETOOLS_API_URL: DEAD_URL,
   COMMERCETOOLS_AUTH_URL: DEAD_URL,
+  COMMERCETOOLS_STORE_KEYS: 'en-US:e2e,de-DE:e2e',
   CONTENTFUL_SPACE: 'e2e',
   CONTENTFUL_ENVIRONMENT: 'e2e',
   CONTENTFUL_ACCESS_TOKEN: 'e2e',
@@ -62,7 +63,11 @@ const { AppModule } = await import('../dist/app.module.js')
 const { SHOP_INTEGRATIONS } = await import('../dist/shop/shop.js')
 const { config } = await import('@config/shop')
 const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth']
-const configured = (category) => [config[category] ?? []].flat()
+// An entry is an id, or { use, options } when the config gives the integration options
+const configured = (category) =>
+  [config[category] ?? []]
+    .flat()
+    .map((choice) => (typeof choice === 'object' ? choice.use : choice))
 /** What serves each category without a choice: the config's first (default) integration, or none. */
 const DEFAULTS = Object.fromEntries(
   CATEGORIES.map((category) => [category, configured(category)[0] ?? null])

@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolveShop } from "@core/integration-kit";
 import {
   CONFIG_FILE,
@@ -163,7 +163,45 @@ test("a valid config resolves; a category left out is empty", () => {
         psp: [],
         auth: ["mock"],
       },
+      options: {},
     },
+  });
+});
+
+const withOption = [
+  {
+    id: "acme",
+    descriptor: {
+      category: "commerce",
+      env: [],
+      options: { storeKeys: { description: "" } },
+    },
+  },
+];
+
+test("an integration's options resolve with it", () => {
+  const storeKeys = { "en-US": "us-store" };
+  const result = resolveShop(
+    { demo: false, commerce: { use: "acme", options: { storeKeys } } },
+    withOption,
+  );
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.shop.categories.commerce, ["acme"]);
+  assert.deepEqual(result.shop.options, {
+    commerce: { acme: { storeKeys } },
+  });
+});
+
+test("an option the integration does not declare is refused with the declared ones", () => {
+  const result = resolveShop(
+    { demo: false, commerce: { use: "acme", options: { storeKey: "x" } } },
+    withOption,
+  );
+  assert.deepEqual(result, {
+    ok: false,
+    errors: [
+      'commerce "acme" has no option "storeKey". Its options: storeKeys.',
+    ],
   });
 });
 
@@ -366,6 +404,25 @@ test(
 );
 
 test(
+  "setup writes an integration's options into the wiring",
+  withShop(
+    "  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } },",
+    {},
+    async (root) => {
+      const result = await setup(root, { install: false });
+      assert.equal(result.ok, true);
+      const { config } = await import(
+        pathToFileURL(join(root, "config/shop/src/config.generated.ts")).href
+      );
+      assert.deepEqual(config.commerce, {
+        use: "commercetools",
+        options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } },
+      });
+    },
+  ),
+);
+
+test(
   "setup refuses an unknown category, lists the known ones and changes nothing",
   withShop(
     "  demo: false,\n  commerce: 'mock',\n  payments: 'mock',",
@@ -393,6 +450,25 @@ test(
     ]);
     assert.deepEqual(changed(before, snapshot(root)), []);
   }),
+);
+
+test(
+  "use leaves a category with an integration's options to a person, and changes nothing",
+  withShop(
+    "  demo: true,\n  commerce: [{ use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } }, 'mock'],",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      const result = await use(root, ["commerce", "mock"]);
+      assert.deepEqual(result, {
+        ok: false,
+        errors: [
+          'config/shop/shopin.config.ts: "commerce" has an integration with options; edit it by hand.',
+        ],
+      });
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
 );
 
 test(

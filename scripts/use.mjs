@@ -25,6 +25,10 @@ const literal = (value, quote = "'") =>
       ? `${quote}${value}${quote}`
       : String(value);
 
+/** Whether a category's value holds `{ use, options }`, which only a person rewrites. */
+const hasOptions = (value) =>
+  [value ?? []].flat().some((choice) => typeof choice === "object");
+
 /** The quote the config already uses (its commerce line), so a round trip gives the same file back. */
 const quoteOf = (text) => (/^\s*commerce:[^'"]*"/m.test(text) ? '"' : "'");
 
@@ -95,6 +99,11 @@ function editConfigText(text, config, next) {
   for (const key of Object.keys(next)) {
     if (literal(next[key]) === literal(config[key])) {
       continue;
+    }
+    if (hasOptions(next[key]) || hasOptions(config[key])) {
+      return {
+        error: `${CONFIG_FILE}: "${key}" has an integration with options; edit it by hand.`,
+      };
     }
     const line = keyLine(key);
     if (line.test(out)) {

@@ -1,11 +1,7 @@
 import { Injectable, Inject, NotFoundException, Scope } from '@nestjs/common'
 import type { Client } from '@integrations/commercetools-core'
 import { COMMERCETOOLS_CLIENT } from '../client/client.module'
-import {
-  LANGUAGE_TOKEN,
-  LanguageTagUtils,
-  resolveCurrencyFromLanguage,
-} from '@core/i18n'
+import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductCollectionResponse } from '@core/contracts/product-collection/product-collection'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
@@ -24,6 +20,7 @@ import {
   buildSortExpressions,
   buildAttributeFilters,
 } from '../helpers/product-collection-filters'
+import { CommercetoolsStores } from '../config/stores'
 import { executeFacetedSearch } from '../helpers/faceted-search'
 import { mapCategoryTree } from '../mappers/product-collection'
 import { buildCategoryBreadcrumb } from '../mappers/category-breadcrumb'
@@ -35,7 +32,8 @@ export class ProductCollectionService {
   constructor(
     @Inject(COMMERCETOOLS_CLIENT) private readonly client: Client,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
-    private readonly filterableAttributesCache: FilterableAttributesCacheService
+    private readonly filterableAttributesCache: FilterableAttributesCacheService,
+    private readonly stores: CommercetoolsStores
   ) {}
 
   private async resolveCategory(
@@ -110,8 +108,7 @@ export class ProductCollectionService {
   ): Promise<ProductCollectionResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
     const offset = (page - 1) * limit
-    const currency = resolveCurrencyFromLanguage(currentLanguage)
-    const country = LanguageTagUtils.getCountry(currentLanguage) ?? ''
+    const prices = await this.stores.priceSelection(currentLanguage)
 
     const [
       filterableAttributes,
@@ -131,7 +128,7 @@ export class ProductCollectionService {
       filters,
       currentLanguage,
       filterableAttributes,
-      currency,
+      prices.priceCurrency,
       priceMin,
       priceMax
     )
@@ -166,8 +163,7 @@ export class ProductCollectionService {
       facets,
       sortExpressions,
       language: currentLanguage,
-      currency,
-      country,
+      prices,
       limit,
       offset,
       filterableAttributes,

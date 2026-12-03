@@ -58,6 +58,8 @@ function bffFallbackEnv(rootEnv: NodeJS.Dict<string>) {
     COMMERCETOOLS_PROJECT_KEY: () => 'e2e',
     COMMERCETOOLS_API_URL: () => DEAD_URL,
     COMMERCETOOLS_AUTH_URL: () => DEAD_URL,
+    // The demo project's stores when the root .env names none; the shop config's storeKeys option still wins
+    COMMERCETOOLS_STORE_KEYS: () => 'en-US:us-store,de-DE:eu-store',
     CONTENTFUL_SPACE: () => 'e2e',
     CONTENTFUL_ENVIRONMENT: () => 'e2e',
     CONTENTFUL_ACCESS_TOKEN: () => 'e2e',

@@ -253,10 +253,14 @@ async function formatted(root, path, text) {
 }
 
 const camel = (text) => text.replace(/[-_/]+(\w)/g, (_, c) => c.toUpperCase());
-const quoted = (ids) =>
-  ids.length === 1
-    ? `"${ids[0]}"`
-    : `[${ids.map((id) => `"${id}"`).join(", ")}]`;
+/** A category's ids as the config wrote them: an id, or `{ use, options }` when the config gives it options. */
+const choices = (shop, category, ids) => {
+  const literals = ids.map((id) => {
+    const options = shop.options[category]?.[id];
+    return JSON.stringify(options ? { use: id, options } : id);
+  });
+  return literals.length === 1 ? literals[0] : `[${literals.join(", ")}]`;
+};
 
 /** config/shop/src/config.generated.ts: the resolved config, importing nothing. */
 function generatedConfig(shop) {
@@ -266,7 +270,9 @@ function generatedConfig(shop) {
     `  demo: ${shop.demo},`,
     ...Object.entries(shop.categories)
       .filter(([, ids]) => ids.length)
-      .map(([category, ids]) => `  ${category}: ${quoted(ids)},`),
+      .map(
+        ([category, ids]) => `  ${category}: ${choices(shop, category, ids)},`,
+      ),
     "};",
     "",
   ].join("\n");

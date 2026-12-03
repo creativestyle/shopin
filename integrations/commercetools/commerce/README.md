@@ -38,23 +38,30 @@ Scopes count literally: commercetools advises not to rely on one scope implying 
 
 ## Configuring stores and shipping destinations
 
-Each storefront locale maps to a commercetools **Store**. The supported locales are declared in [`config/constants/src/i18n.ts`](../../../config/constants/src/i18n.ts) — **that file is the first thing to update when adding a new locale**. It carries the default `ctStoreKey` per locale. See [`config/constants/README.md`](../../../config/constants/README.md) for the full checklist.
+Each storefront language ([`config/locales.json`](../../../config/locales.json)) is served by one commercetools **Store**. Give the store key per language in the shop config's `storeKeys` option (this is how the demo sets its stores):
 
-Override the store key per-environment via `COMMERCETOOLS_STORE_KEYS`:
+```ts
+// config/shop/shopin.config.ts
+commerce: { use: "commercetools", options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } } },
+```
+
+or per environment in `COMMERCETOOLS_STORE_KEYS`, which `npm run setup` names in `.env`:
 
 ```
 COMMERCETOOLS_STORE_KEYS=en-US:my-us-store,de-DE:my-de-store
 ```
 
-When this var is unset, every language falls back to the `ctStoreKey` defined in `LOCALE_CONFIG`.
+A language left out of `storeKeys` takes its key from `COMMERCETOOLS_STORE_KEYS`. A language with neither stops the BFF at start, naming both.
 
-**When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `COMMERCETOOLS_STORE_KEYS`.
+**Channels** are read from the store, not configured here. When the store has a distribution channel, product prices (product page, search, category listings, wishlist) and the lines added to the cart are priced by it; with several, the first is used and the BFF logs which. Stock stays summed over all supply channels. The store is read once per BFF process, so a Store channel change takes effect after a BFF restart. A store that cannot be read is logged and read again on the next request; meanwhile prices are selected without a channel, and adding to the cart fails rather than add a line without its channel.
+
+**When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `storeKeys` or `COMMERCETOOLS_STORE_KEYS`.
 
 **Shipping-country dropdown** — the address form in checkout reads the store's `countries` list directly from the commercetools Store resource. To control which countries appear in the dropdown:
 
 1. Open **Merchant Center → Settings → Stores → <your store>**.
 2. Under **Countries**, add every ISO 3166-1 alpha-2 code you want to ship to (e.g. `DE`, `AT`, `CH`).
-3. Save. No code deployment needed — the storefront reads this list on each request.
+3. Save, then restart the BFF: it reads each Store once per process.
 
 If a Store has **no countries configured** or the Store fetch fails, the storefront logs a warning and `shippingCountries` is `[]` — the shipping country dropdown in checkout will be empty. Likewise, if the commercetools project fetch fails or returns no countries, `projectCountries` is `[]` and billing address forms and customer account address management will render with an empty country dropdown. A sensible fallback varies per project; callers that need a guaranteed non-empty list should pass an explicit `countries` prop to `AddressForm`.
 

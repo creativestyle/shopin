@@ -1,3 +1,4 @@
+import { fakeStores } from './fake-stores'
 import { Logger } from '@nestjs/common'
 import {
   CartVersionConflictError,
@@ -104,7 +105,8 @@ describe('CartService.addDiscountCode', () => {
     const service = new CartService(
       { getClient: jest.fn().mockResolvedValue(client) } as never,
       {} as never,
-      { getCurrentLanguage: () => 'en-US' } as never
+      { getCurrentLanguage: () => 'en-US' } as never,
+      fakeStores()
     )
     return { service, post, getVersion }
   }

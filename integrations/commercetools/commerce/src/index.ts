@@ -1,5 +1,5 @@
 import type { IntegrationPackage } from '@core/integration-kit'
-import { descriptor } from './descriptor'
+import { descriptor, PORT } from './descriptor'
 import { CommercetoolsApiModule } from './commercetools-api.module'
 import { classifyCommercetoolsError } from '@integrations/commercetools-core'
 
@@ -23,6 +23,6 @@ export { descriptor }
 export const integration: IntegrationPackage<'commerce'> = {
   descriptor,
   module: CommercetoolsApiModule,
-  port: 'COMMERCETOOLS_SERVICE_PROVIDER',
+  port: PORT,
   classifyError: classifyCommercetoolsError,
 }
