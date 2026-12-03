@@ -1,11 +1,26 @@
 import type { IntegrationTestData } from './types'
 
 // The mock catalog is generated from the slug or term, so any value works
+// Navigation, catalog and product pages are generated from fixed seeds and
+// slugs; the same in both locales. The two product slugs were picked because
+// their seeds give a discount and none: recheck them when the mock's price
+// generator changes. Each category lists its own products, so the mock has no
+// product on two category pages
+const MOCK_BROWSE = {
+  navigationItem: 'Beauty',
+  categoryPath: '/c/beauty-0',
+  filter: { facet: 'Brand', option: 'Nike' },
+  productName: 'Oriental Cotton Computer',
+}
+
 export const MOCK_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'shirt',
     cmsPagePath: '/about',
+    browse: MOCK_BROWSE,
+    discountedProductPath: '/p/e2e-discounted-product',
+    regularProductPath: '/p/e2e-regular-product',
     address: {
       firstName: 'E2E',
       lastName: 'Shopper',
@@ -20,6 +35,9 @@ export const MOCK_DATA: IntegrationTestData = {
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'hemd',
     cmsPagePath: '/about',
+    browse: MOCK_BROWSE,
+    discountedProductPath: '/p/e2e-discounted-product',
+    regularProductPath: '/p/e2e-regular-product',
     address: {
       firstName: 'E2E',
       lastName: 'Shopper',

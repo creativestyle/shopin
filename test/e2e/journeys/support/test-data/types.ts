@@ -7,6 +7,21 @@ export interface LocaleTestData {
   searchTerm: string
   /** A CMS page, without the locale prefix; undefined when the integration names none. */
   cmsPagePath?: string
+  /** The browse-to-cart journey: a main-navigation entry with subcategories, a filter on its category page, and a product it then lists with more than one variant. */
+  browse: {
+    navigationItem: string
+    /** Where the navigation entry leads, without the locale prefix. */
+    categoryPath: string
+    /** Labels as the filter drawer shows them. */
+    filter: { facet: string; option: string }
+    productName: string
+  }
+  /** A product page with a discount and a lowest price of the last 30 days, without the locale prefix. */
+  discountedProductPath: string
+  /** A product page without a discount; undefined when every product of the integration is discounted. */
+  regularProductPath?: string
+  /** A product listed on two category pages; undefined when the integration has none. */
+  productInTwoCategories?: { name: string; categoryPaths: [string, string] }
   /** A shippable address of the store (its country is offered for delivery). */
   address: {
     firstName: string

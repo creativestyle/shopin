@@ -28,6 +28,33 @@ describe('DecoratedPrice', () => {
     expect(element.parentElement).toHaveClass('custom-class')
   })
 
+  it('marks a discount as the deleted earlier price and the inserted reduced price', () => {
+    render(
+      <DecoratedPrice
+        price={1250}
+        originalPrice={2000}
+        currency='EUR'
+        locale='de'
+      />
+    )
+
+    expect(screen.getByRole('deletion')).toHaveTextContent(/20,00 €/)
+    expect(screen.getByRole('insertion')).toHaveTextContent(/12,50 €/)
+  })
+
+  it('marks no price as deleted or inserted without a discount', () => {
+    render(
+      <DecoratedPrice
+        price={1250}
+        currency='EUR'
+        locale='de'
+      />
+    )
+
+    expect(screen.queryByRole('deletion')).not.toBeInTheDocument()
+    expect(screen.queryByRole('insertion')).not.toBeInTheDocument()
+  })
+
   it('renders the original price, the price and the VAT note in that order', () => {
     const { container } = render(
       <DecoratedPrice

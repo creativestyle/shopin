@@ -163,7 +163,7 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `fixtures.ts` | `test`, `signedInTest`, `freshAccountTest`, `expect`; the `faults` and `account` fixtures; the tag, outside-request and cleanup guards |
 | `pages.ts`    | Named locators grouped by page area (`layout`, `productList`, …) and page steps such as `openRoute()`                                  |
-| `i18n.ts`     | `t()` / `tPattern()` over `core/i18n`, `LOCALE` (from `E2E_LOCALE`), `localePath()`                                                    |
+| `i18n.ts`     | `t()` / `tPattern()` / `tCapture()` over `core/i18n`, `LOCALE` (from `E2E_LOCALE`), `localePath()`                                     |
 | `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES` and `uniqueEmail()`                                            |
 | `checkout.ts` | `prepareCheckout()`: a cart with a product and every checkout step filled through the BFF                                              |
 | `run.ts`      | The run id and the log of what the run created, for its cleanup report                                                                 |
@@ -205,9 +205,10 @@ The storefront runs in English and German, so a selector never contains English 
 
 ### Test data
 
-- `journeys/support/test-data/` is the one place for routes, categories, search terms, CMS pages and
-  addresses, one file per integration. Specs find products and orders through the storefront, never
-  through ids only the mock knows.
+- `journeys/support/test-data/` is the one place for routes, categories, filters, named products,
+  search terms, CMS pages and addresses, one file per integration. A test whose data an integration
+  cannot offer (no CMS page, no product without a discount) is skipped with the reason. Specs find
+  products and orders through the storefront, never through ids only the mock knows.
 - Credentials come only from the root `.env` or CI variables.
 - Everything a test creates carries the run id and worker: e-mail addresses come from
   `uniqueEmail()` (`e2e+<run id>-w<worker>-<label>-<n>@example.com`), never written by hand.
