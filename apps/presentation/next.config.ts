@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
 import path from 'path'
+import { optimizerPatterns } from './lib/image-loader'
 
 const withNextIntl = createNextIntlPlugin()
 const svgLoader = {
@@ -28,10 +29,11 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
-    // Integration image hosts need no entry: their images go through the integration's loader (lib/image-loader.ts),
-    // not this optimizer. placehold.co serves the e2e and Storybook fixtures.
+    // The configured integrations' hosts without a loader of their own (lib/image-loader.ts); the others go through
+    // their integration's loader. placehold.co serves the e2e and Storybook fixtures.
     remotePatterns: [
       { protocol: 'https', hostname: 'placehold.co', pathname: '/**' },
+      ...optimizerPatterns,
     ],
     dangerouslyAllowSVG: true,
     contentDispositionType: 'attachment',

@@ -2,13 +2,26 @@ import { images } from '../images'
 
 const CT_HOST = 'https://images.eu-central-1.aws.commercetools.com/project'
 
+const [cdn, sampleData] = images
+
 function load(src: string, width: number): string {
-  return images.loader({ src, width })
+  if (!cdn?.loader) {
+    throw new Error('the CDN source has no loader')
+  }
+  return cdn.loader({ src, width })
 }
 
 describe('commercetools images', () => {
-  it('serves the commercetools image CDN', () => {
-    expect(images.hosts).toEqual(['images.eu-central-1.aws.commercetools.com'])
+  it('serves the commercetools image CDN with its loader', () => {
+    expect(cdn?.hosts).toEqual(['images.eu-central-1.aws.commercetools.com'])
+  })
+
+  it("leaves the sample data's buckets to Next's optimizer", () => {
+    expect(images).toHaveLength(2)
+    expect(sampleData).toEqual({
+      hosts: ['storage.googleapis.com'],
+      pathname: '/merchant-center-*/sample-data/**',
+    })
   })
 
   describe('size suffix breakpoints', () => {

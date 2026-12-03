@@ -360,7 +360,7 @@ function generatedStorefront(pspPage, cms) {
   ].join("\n");
 }
 
-/** apps/presentation/lib/images.generated.ts: the `images` export of each configured integration that serves images. */
+/** apps/presentation/lib/images.generated.ts: the `images` list of each configured integration that serves images. */
 function generatedImages(sources) {
   const name = (a) => camel(`${a.id}-${a.descriptor.category}`);
   return [
@@ -370,7 +370,7 @@ function generatedImages(sources) {
       (a) => `import { images as ${name(a)} } from "${a.packageName}/images";`,
     ),
     "",
-    `export const imageSources: ImageSource[] = [${sources.map(name).join(", ")}];`,
+    `export const imageSources: readonly ImageSource[] = [${sources.map((a) => `...${name(a)}`).join(", ")}];`,
     "",
   ].join("\n");
 }

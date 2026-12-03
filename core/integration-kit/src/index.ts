@@ -99,13 +99,16 @@ export type ImageLoader = (params: {
 }) => string
 
 /**
- * The image hosts an integration serves, and the loader that sizes their images: its package's `./images` entry
- * exports it as `images`. Pure (no Nest, no SDK, no secret): client components bundle it.
+ * Image hosts an integration serves, and the loader that sizes their images: its package's `./images` entry exports
+ * a list of them as `images`. Pure (no Nest, no SDK, no secret): client components bundle it.
  */
 export interface ImageSource {
   /** Host names; a subdomain of one matches too. */
   hosts: readonly string[]
-  loader: ImageLoader
+  /** None: the host has no image service of its own, and Next's optimizer sizes its images. */
+  loader?: ImageLoader
+  /** Without a loader: the paths Next's optimizer may fetch, in its `remotePatterns` glob syntax. Default `/**`. */
+  pathname?: string
 }
 
 /**

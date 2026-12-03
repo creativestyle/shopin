@@ -3,13 +3,16 @@ import { preview } from '../preview'
 
 const ASSET = 'https://images.ctfassets.net/space/asset/photo.jpg'
 
+const [api] = images
+
 function load(src: string, width: number, quality?: number): string {
-  return images.loader({ src, width, quality })
+  if (!api?.loader) throw new Error('the Images API source has no loader')
+  return api.loader({ src, width, quality })
 }
 
 describe('Contentful images', () => {
   it('serves the Contentful Images API host', () => {
-    expect(images.hosts).toEqual(['images.ctfassets.net'])
+    expect(images.map((s) => s.hosts)).toEqual([['images.ctfassets.net']])
   })
 
   it('asks the Images API for the width, quality 80 and WebP', () => {

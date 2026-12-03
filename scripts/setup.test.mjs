@@ -737,7 +737,7 @@ test(
       );
       assert.match(
         images(root),
-        /export const imageSources: ImageSource\[\] = \[\s*commercetoolsCommerce,\s*contentfulCms,?\s*\];/,
+        /export const imageSources: readonly ImageSource\[\] = \[\s*\.\.\.commercetoolsCommerce,\s*\.\.\.contentfulCms,?\s*\];/,
       );
       // client components read the images file: it imports no preview and no payment page
       assert.doesNotMatch(images(root), /preview|page/);
@@ -761,7 +761,7 @@ test(
     assert.equal((await setup(root, { install: false })).ok, true);
     assert.match(
       images(root),
-      /export const imageSources: ImageSource\[\] = \[\];/,
+      /export const imageSources: readonly ImageSource\[\] = \[\];/,
     );
     // no CMS, no preview: the draft route answers 404
     assert.match(
@@ -803,7 +803,7 @@ test(
       );
       assert.match(
         images(root),
-        /export const imageSources: ImageSource\[\] = \[contentfulCms\];/,
+        /export const imageSources: readonly ImageSource\[\] = \[\.\.\.contentfulCms\];/,
       );
     },
   ),
