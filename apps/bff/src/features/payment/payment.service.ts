@@ -1,30 +1,74 @@
+import { createHmac, timingSafeEqual } from 'crypto'
 import {
   BadRequestException,
+  ConflictException,
+  HttpException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { CartService } from '../cart/cart.service'
-import { CartIdService } from '../cart-id/cart-id.service'
-import { TokenProvider } from '../../common/token-management/token-provider'
-import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
+import { OrderService } from '../order/order.service'
+import { CookieService } from '../../common/storage/cookie.service'
 import type {
   PaymentMethodsResponse,
+  PaymentReturnResponse,
   SetPaymentMethodRequest,
 } from '@core/contracts/cart/payment-method'
 import type { CartResponse } from '@core/contracts/cart/cart'
+import type { OrderResponse } from '@core/contracts/order/order'
 
-/** The payment integration whose page the demo authorization stands in for. */
-const DEMO_PSP = 'mock'
+type Settled = {
+  status: PaymentReturnResponse['status']
+  order?: OrderResponse
+}
+
+/** The payment this browser started: the one whose return it may settle. */
+const PAYMENT_COOKIE = 'payment-id'
+const PAYMENT_COOKIE_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 @Injectable()
 export class PaymentService {
+  private readonly logger = new Logger(PaymentService.name)
+
   constructor(
     private readonly dataSourceFactory: DataSourceFactory,
     private readonly cartService: CartService,
-    private readonly cartIdService: CartIdService,
-    private readonly tokenProvider: TokenProvider
+    private readonly orderService: OrderService,
+    private readonly cookieService: CookieService,
+    private readonly configService: ConfigService
   ) {}
+
+  /**
+   * The cookie's value: its signature, the cart paid for and the payment id, so a browser holds only a payment the
+   * BFF gave it, for that cart. The key is derived from the session signing key, used for nothing else.
+   */
+  private sign(cartId: string, paymentId: string) {
+    const secret = this.configService.getOrThrow<string>('JWT_SIGNING_KEY')
+    const key = createHmac('sha256', Buffer.from(secret, 'base64'))
+      .update('shopin:payment-cookie:v1')
+      .digest()
+    const payload = `${cartId}.${paymentId}`
+    const mac = createHmac('sha256', key).update(payload).digest('base64url')
+    return `${mac}.${payload}`
+  }
+
+  /** The payment this browser started and its cart, if the cookie carries the BFF's signature. */
+  private ownPayment(): { cartId: string; paymentId: string } | undefined {
+    const cookie = this.cookieService.getCookie(PAYMENT_COOKIE, true) ?? ''
+    const [, cartId = '', ...rest] = cookie.split('.')
+    const paymentId = rest.join('.')
+    const signed = Buffer.from(this.sign(cartId, paymentId))
+    const given = Buffer.from(cookie)
+    return cartId &&
+      paymentId &&
+      signed.length === given.length &&
+      timingSafeEqual(signed, given)
+      ? { cartId, paymentId }
+      : undefined
+  }
 
   async getPaymentMethods(): Promise<PaymentMethodsResponse> {
     const cart = await this.cartService.getCart({ withInventory: false })
@@ -51,41 +95,127 @@ export class PaymentService {
     return await cartPaymentService.setPaymentMethod(cartId, request)
   }
 
-  async initiatePayment(cartId: string): Promise<{ paymentLink: string }> {
-    // Verify and update payment amounts before redirecting to payment provider
-    // This ensures payment amounts match cart total before user is redirected
-    const cartPaymentService =
-      this.dataSourceFactory.getServices().cartPaymentService
-    await cartPaymentService.verifyAndUpdatePaymentAmounts(cartId)
-
-    // Generate payment link after verification
-    const { paymentService } = this.dataSourceFactory.getServices()
-    return await paymentService.getPaymentLink(cartId)
-  }
-
-  /** The demo provider's "Pay Now": authorizes the caller's own demo payment. */
-  async authorizeDemoPayment(cartId: string): Promise<void> {
-    if (
-      this.dataSourceFactory.getCapabilities().integrations.psp !== DEMO_PSP
-    ) {
-      throw new NotFoundException('No demo payment provider')
+  /**
+   * A payment for the caller's own cart (from their cookie, never from the request) at its current total. A cart
+   * already ordered (by the provider's confirmation while the shopper was away) reads as none: 404.
+   */
+  async initiatePayment(): Promise<{ paymentLink: string }> {
+    const cart = await this.cartService.getCart({ withInventory: false })
+    if (!cart) {
+      throw new NotFoundException('No cart to pay for')
     }
-    // Same 404 as an unknown cart
-    if ((await this.getOwnCartId()) !== cartId) {
-      throw new NotFoundException(`Cart not found: ${cartId}`)
-    }
-
-    const { cartPaymentService } = this.dataSourceFactory.getServices()
-    await cartPaymentService.recordPaymentAuthorization(
-      cartId,
-      DEMO_PAYMENT_PROVIDER
+    const { cartPaymentService, paymentService } =
+      this.dataSourceFactory.getServices()
+    await cartPaymentService.verifyAndUpdatePaymentAmounts(cart.id)
+    const payment = await paymentService.createPayment({
+      cartId: cart.id,
+      amount: cart.grandTotal,
+    })
+    const options = this.cookieService.createCookieOptions(
+      PAYMENT_COOKIE_MAX_AGE_MS,
+      {
+        httpOnly: true,
+        sameSite: 'lax',
+      }
     )
+    this.cookieService.setCookie(
+      PAYMENT_COOKIE,
+      this.sign(cart.id, payment.paymentId),
+      options,
+      true
+    )
+    return { paymentLink: payment.paymentLink }
   }
 
-  private async getOwnCartId(): Promise<string | undefined> {
-    const isLoggedIn = (await this.tokenProvider.getAuthStatus()) === true
-    return isLoggedIn
-      ? await this.cartIdService.getLoggedInCartId()
-      : await this.cartIdService.getGuestCartId()
+  /**
+   * The shopper back from the provider: only the browser that started this payment (for its own cart, at initiate)
+   * learns its state, while the cart cookie names that cart or none (after the order); another browser, or the next
+   * shopper of this one, hears pending and changes nothing, since the payment may well be paid. The
+   * payment id comes from the return query or, for a provider that leaves it out, from the cookie. Once paid, the
+   * cart cookie is cleared; the payment cookie stays, so a reload shows the same order.
+   */
+  async returnPayment(
+    paymentId: string | undefined,
+    params?: Record<string, string>
+  ): Promise<PaymentReturnResponse> {
+    const own = this.ownPayment()
+    // A cart cookie names the cart in use: one other than the payment's is the next shopper of this browser
+    const ownCartId = await this.orderService.getOwnCartId()
+    if (
+      !own ||
+      (paymentId && paymentId !== own.paymentId) ||
+      (ownCartId && ownCartId !== own.cartId)
+    ) {
+      this.logger.warn('Payment return from another browser or cart')
+      return { status: 'pending' }
+    }
+    const { status, order } = await this.settle(own.paymentId, params)
+    if (order && ownCartId) {
+      await this.orderService.forgetOwnCart()
+    }
+    return { status, orderId: order?.id }
+  }
+
+  /**
+   * Asks the payment integration for the payment and, when it is paid or authorized, has the commerce integration
+   * create the cart's order if the cart's total is still the amount paid (checked and ordered in one step), once: the provider's notification and the shopper's return may come
+   * in either order, and both end with the same order. `params`: the query of the shopper's return, if it is one.
+   */
+  async settle(
+    paymentId: string,
+    params?: Record<string, string>
+  ): Promise<Settled> {
+    const { paymentService, paidOrderService } =
+      this.dataSourceFactory.getServices()
+    const result = await paymentService.getPaymentResult(paymentId, params)
+    if (result.status === 'pending') {
+      return { status: 'pending' }
+    }
+    if (result.status !== 'paid' && result.status !== 'authorized') {
+      return { status: 'failed' }
+    }
+    const existing = await paidOrderService.findOrder(result.cartId)
+    if (existing) {
+      return { status: 'paid', order: existing }
+    }
+    const unordered = (reason: string): Settled => {
+      // Paid with no order: the payment needs a refund
+      this.logger.error(
+        { paymentId, cartId: result.cartId, amount: result.amount },
+        reason
+      )
+      return { status: 'unordered' }
+    }
+    // A cart written to between check and order (409) is checked and ordered once more
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const order = await paidOrderService.createOrder(
+          result.cartId,
+          result.amount
+        )
+        return order
+          ? { status: 'paid', order }
+          : unordered('Paid amount differs from the cart total')
+      } catch (error) {
+        // A 4xx refusal is final; anything else (5xx, network) is left for the next return or notification
+        if (
+          error instanceof HttpException &&
+          !(error instanceof ConflictException) &&
+          error.getStatus() < 500
+        ) {
+          return unordered(`Order refused: ${error.message}`)
+        }
+        if (!(error instanceof ConflictException)) {
+          throw error
+        }
+        const order = await paidOrderService.findOrder(result.cartId)
+        if (order) {
+          return { status: 'paid', order }
+        }
+        if (attempt === 2) {
+          return unordered('Cart changed after payment')
+        }
+      }
+    }
   }
 }

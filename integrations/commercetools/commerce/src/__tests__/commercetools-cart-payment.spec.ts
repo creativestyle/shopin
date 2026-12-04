@@ -59,8 +59,7 @@ function createService(body: unknown, updatePayment = jest.fn()) {
   const service = new CartPaymentService(
     { getClient: async () => client } as never,
     cartService as never,
-    { getCurrentLanguage: () => 'en-US' } as never,
-    {} as never
+    { getCurrentLanguage: () => 'en-US' } as never
   )
   return { service, cartService, createPayment, updatePayment }
 }

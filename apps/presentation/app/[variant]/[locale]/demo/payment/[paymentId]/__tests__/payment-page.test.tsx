@@ -14,8 +14,6 @@ jest.mock('next-intl/server', () => ({
   getTranslations: jest.fn(async () => (key: string) => key),
 }))
 
-const PaymentStep = () => null
-
 const params = Promise.resolve({
   variant: '~shop',
   locale: 'en',
@@ -26,13 +24,12 @@ const params = Promise.resolve({
 async function routeWith(PaymentPage: unknown) {
   jest.resetModules()
   jest.doMock('@/lib/integrations.generated', () => ({ PaymentPage }))
-  jest.doMock('../payment-step', () => ({ PaymentStep }))
   const { default: Page } = await import('../page')
   const { notFound } = await import('next/navigation')
   return { Page, notFound }
 }
 
-describe('/demo/mocked-payment-step/[paymentId]', () => {
+describe('/demo/payment/[paymentId]', () => {
   it('answers 404 when the configured psp brings no payment page', async () => {
     const { Page, notFound } = await routeWith(null)
 
@@ -40,19 +37,19 @@ describe('/demo/mocked-payment-step/[paymentId]', () => {
     expect(notFound).toHaveBeenCalled()
   })
 
-  it("renders the configured psp's payment step", async () => {
+  it("renders the configured psp's page for the payment and the locale", async () => {
     const PaymentPage = () => null
     const { Page, notFound } = await routeWith(PaymentPage)
 
     const page = (await Page({ params })) as ReactElement<{
-      children: ReactElement<{
-        children: ReactElement<{ PaymentPage: unknown }>
-      }>
+      children: ReactElement<{ paymentId: string; locale: string }>
     }>
 
     expect(notFound).not.toHaveBeenCalled()
-    const step = page.props.children.props.children
-    expect(step.type).toBe(PaymentStep)
-    expect(step.props.PaymentPage).toBe(PaymentPage)
+    expect(page.props.children.type).toBe(PaymentPage)
+    expect(page.props.children.props).toEqual({
+      paymentId: 'p-1',
+      locale: 'en',
+    })
   })
 })

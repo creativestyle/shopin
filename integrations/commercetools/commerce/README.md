@@ -16,24 +16,24 @@ Create the API client in **Merchant Center → Settings → Developer settings �
 
 Every commercetools shop:
 
-| Scopes                                                                                                               | Used for                                                                  |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)  |
-| `create_anonymous_token`                                                                                             | Guest tokens                                                              |
-| `view_categories`                                                                                                    | Categories                                                                |
-| `view_products`                                                                                                      | Product types, inventory                                                  |
-| `view_stores`                                                                                                        | Stores by key                                                             |
-| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                            |
-| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in |
-| `view_customers`                                                                                                     | Customer lookup by e-mail                                                 |
-| `manage_payments`                                                                                                    | The payment authorization an order needs (the demo payment records it)    |
+| Scopes                                                                                                               | Used for                                                                           |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)           |
+| `create_anonymous_token`                                                                                             | Guest tokens                                                                       |
+| `view_categories`                                                                                                    | Categories                                                                         |
+| `view_products`                                                                                                      | Product types, inventory                                                           |
+| `view_stores`                                                                                                        | Stores by key                                                                      |
+| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                                     |
+| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in          |
+| `view_customers`                                                                                                     | Customer lookup by e-mail                                                          |
+| `manage_orders`                                                                                                      | A paid cart's order when the payment provider confirms it, with no shopper session |
 
 Only when the shop can serve a request without commercetools' own sign-in (an outside sign-in provider, or no sign-in at all), since commerce then acts for the shopper through the project API:
 
-| Scopes                                   | Used for                    |
-| ---------------------------------------- | --------------------------- |
-| `manage_orders`, `manage_shopping_lists` | Carts and orders, wishlists |
-| `view_shipping_methods` or `view_orders` | Shipping methods for a cart |
+| Scopes                                     | Used for                    |
+| ------------------------------------------ | --------------------------- |
+| `manage_shopping_lists`, `manage_payments` | Wishlists, payments         |
+| `view_shipping_methods` or `view_orders`   | Shipping methods for a cart |
 
 Scopes count literally: commercetools advises not to rely on one scope implying another.
 
@@ -84,6 +84,11 @@ This module is used by the BFF (Backend for Frontend) when the shop config (`con
 ## Integration
 
 The shop config (`config/shop/shopin.config.ts`) chooses it for its category; `npm run setup` then wires its `integration` export into the BFF's wiring (`config/shop/src/integrations.generated.ts`).
+
+## Known limits
+
+- A paid order does not record the payment that paid it (no Payment resource or order Type yet), so a second paid
+  payment for the same cart goes unnoticed. It comes with the first real payment provider.
 
 ## License
 

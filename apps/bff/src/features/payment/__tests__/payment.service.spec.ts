@@ -1,99 +1,141 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Logger,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common'
 import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
 import { PaymentService } from '../payment.service'
 
-const OWN_CART_ID = 'own-cart'
+const amount = { regularPriceInCents: 1000, currency: 'EUR', fractionDigits: 2 }
+const order = { id: 'order-1' }
 
-function createService(psp: string | null = 'mock') {
+beforeAll(() => Logger.overrideLogger(false))
+
+function createService() {
+  const paymentService = {
+    getPaymentResult: jest.fn(async () => ({
+      cartId: 'cart-1',
+      amount,
+      status: 'paid',
+    })),
+    createPayment: jest.fn(),
+    getPaymentMethods: jest.fn(async () => ({
+      paymentMethods: [{ id: 'invoice', provider: DEMO_PAYMENT_PROVIDER }],
+    })),
+  }
+  const paidOrderService = {
+    findOrder: jest.fn(async () => null as typeof order | null),
+    createOrder: jest.fn(async () => order as typeof order | null),
+  }
   const cartPaymentService = {
-    recordPaymentAuthorization: jest.fn(),
+    verifyAndUpdatePaymentAmounts: jest.fn(),
     setPaymentMethod: jest.fn(),
   }
-  const paymentService = {
-    getPaymentMethods: jest.fn().mockResolvedValue({
-      paymentMethods: [{ id: 'invoice', provider: DEMO_PAYMENT_PROVIDER }],
-    }),
-  }
-  const cartIdService = {
-    getGuestCartId: jest.fn().mockResolvedValue(OWN_CART_ID),
-    getLoggedInCartId: jest.fn().mockResolvedValue(undefined),
-  }
-  const tokenProvider = { getAuthStatus: jest.fn().mockResolvedValue(false) }
-  const dataSourceFactory = {
-    getServices: () => ({ cartPaymentService, paymentService }),
-    getCapabilities: () => ({ integrations: { psp } }),
-  }
-  const cartService = {
-    getOrCreateCartId: jest.fn().mockResolvedValue(OWN_CART_ID),
-  }
-
+  const orderService = { forgetOwnCart: jest.fn() }
   const service = new PaymentService(
-    dataSourceFactory as never,
-    cartService as never,
-    cartIdService as never,
-    tokenProvider as never
+    {
+      getServices: () => ({
+        paymentService,
+        paidOrderService,
+        cartPaymentService,
+      }),
+    } as never,
+    {
+      getCart: async () => ({ id: 'cart-1', grandTotal: amount }),
+      getOrCreateCartId: async () => 'cart-1',
+    } as never,
+    orderService as never,
+    { setCookie: jest.fn(), createCookieOptions: jest.fn() } as never,
+    { getOrThrow: () => 'key' } as never
   )
-  return { service, cartPaymentService, cartIdService, tokenProvider }
+  return {
+    service,
+    paymentService,
+    paidOrderService,
+    orderService,
+    cartPaymentService,
+  }
 }
 
-describe('PaymentService.authorizeDemoPayment', () => {
-  it('authorizes the demo payment of the caller’s own cart', async () => {
-    const { service, cartPaymentService } = createService()
+describe('PaymentService.settle', () => {
+  afterEach(() => jest.restoreAllMocks())
 
-    await service.authorizeDemoPayment(OWN_CART_ID)
+  it('orders the cart for the amount the payment integration says was paid', async () => {
+    const { service, paidOrderService } = createService()
 
-    expect(cartPaymentService.recordPaymentAuthorization).toHaveBeenCalledWith(
-      OWN_CART_ID,
-      DEMO_PAYMENT_PROVIDER
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(paidOrderService.createOrder).toHaveBeenCalledWith('cart-1', amount)
+  })
+
+  it('creates nothing when the cart total is not the amount paid, and says paid but not ordered', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockResolvedValue(null)
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+  })
+
+  it('says paid but not ordered when the commerce integration refuses the order (422), and logs it for a refund', async () => {
+    const { service, paidOrderService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.createOrder.mockRejectedValue(
+      new UnprocessableEntityException()
+    )
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentId: 'pay-1', amount }),
+      expect.any(String)
     )
   })
 
-  it.each([
-    ['another provider', 'mollie'],
-    ['no provider', null],
-  ])('answers 404 with %s configured', async (_, psp) => {
-    const { service, cartPaymentService } = createService(psp)
+  it('shows the order the other caller created when both settle at once', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockRejectedValue(new ConflictException())
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(order)
 
-    await expect(
-      service.authorizeDemoPayment(OWN_CART_ID)
-    ).rejects.toBeInstanceOf(NotFoundException)
-    expect(cartPaymentService.recordPaymentAuthorization).not.toHaveBeenCalled()
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
   })
 
-  it('rejects a cart id that is not in the caller’s cookie with 404', async () => {
-    const { service, cartPaymentService } = createService()
+  it('tries once more when the cart was written to between check and order', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockRejectedValueOnce(new ConflictException())
 
-    await expect(
-      service.authorizeDemoPayment('someone-elses-cart')
-    ).rejects.toBeInstanceOf(NotFoundException)
-    expect(cartPaymentService.recordPaymentAuthorization).not.toHaveBeenCalled()
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
   })
 
-  it('checks the logged-in cookie for a signed-in shopper', async () => {
-    const { service, cartPaymentService, cartIdService, tokenProvider } =
-      createService()
-    tokenProvider.getAuthStatus.mockResolvedValue(true)
-    cartIdService.getLoggedInCartId.mockResolvedValue(OWN_CART_ID)
-    cartIdService.getGuestCartId.mockResolvedValue(undefined)
+  it('says paid but not ordered when the cart keeps changing between check and order', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockRejectedValue(new ConflictException())
 
-    await service.authorizeDemoPayment(OWN_CART_ID)
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
+  })
 
-    expect(cartPaymentService.recordPaymentAuthorization).toHaveBeenCalledTimes(
-      1
+  it('lets an outage (503) through, unlogged, for the next return or notification', async () => {
+    const { service, paidOrderService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.createOrder.mockRejectedValue(
+      new ServiceUnavailableException()
     )
+
+    await expect(service.settle('pay-1')).rejects.toBeInstanceOf(
+      ServiceUnavailableException
+    )
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(logged).not.toHaveBeenCalled()
   })
 
-  it('ignores the guest cookie for a signed-in shopper', async () => {
-    const { service, cartPaymentService, cartIdService, tokenProvider } =
-      createService()
-    tokenProvider.getAuthStatus.mockResolvedValue(true)
-    cartIdService.getGuestCartId.mockResolvedValue(OWN_CART_ID)
-    cartIdService.getLoggedInCartId.mockResolvedValue('customer-cart')
+  it('lets any other error through', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockRejectedValue(new Error('down'))
 
-    await expect(
-      service.authorizeDemoPayment(OWN_CART_ID)
-    ).rejects.toBeInstanceOf(NotFoundException)
-    expect(cartPaymentService.recordPaymentAuthorization).not.toHaveBeenCalled()
+    await expect(service.settle('pay-1')).rejects.toThrow('down')
   })
 })
 
@@ -110,7 +152,7 @@ describe('PaymentService.setPaymentMethod', () => {
     await service.setPaymentMethod(request)
 
     expect(cartPaymentService.setPaymentMethod).toHaveBeenCalledWith(
-      OWN_CART_ID,
+      'cart-1',
       request
     )
   })

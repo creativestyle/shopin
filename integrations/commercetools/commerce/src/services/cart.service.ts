@@ -282,6 +282,7 @@ export class CartService {
   ): Promise<CartResponse> {
     const currentLanguage = await this.getCurrentLanguage()
     const client = await this.getClient()
+    let body
     try {
       const response = await client
         .me()
@@ -293,18 +294,18 @@ export class CartService {
           },
         })
         .execute()
-
-      return this.processCartResponse(
-        response.body,
-        currentLanguage,
-        withInventory
-      )
+      body = response.body
     } catch (error) {
       if (isNotFoundError(error)) {
         throw new NotFoundException(`Cart not found: ${cartId}`)
       }
       throw error
     }
+    // An ordered cart stays readable in commercetools; for the shop it is gone, so the next one starts fresh
+    if (body.cartState === 'Ordered') {
+      throw new NotFoundException(`Cart already ordered: ${cartId}`)
+    }
+    return this.processCartResponse(body, currentLanguage, withInventory)
   }
 
   async createCart(): Promise<CartResponse> {

@@ -2,7 +2,7 @@ import { Injectable, Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import type { IntegrationPackage, Port } from '@core/integration-kit'
 import { descriptor } from '../descriptor'
-import { PaymentService } from './payment.service'
+import { PaymentService, onPaymentConfirmed } from './payment.service'
 
 export const MOCK_PSP_SERVICE_PROVIDER = 'MOCK_PSP_SERVICE_PROVIDER'
 
@@ -31,4 +31,5 @@ export const integration: IntegrationPackage<'psp'> = {
   descriptor,
   module: MockPspModule,
   port: MOCK_PSP_SERVICE_PROVIDER,
+  onPaymentConfirmed,
 }

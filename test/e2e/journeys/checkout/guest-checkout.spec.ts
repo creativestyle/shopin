@@ -9,7 +9,7 @@ import {
   cartPage,
   expectOrderConfirmation,
   openRoute,
-  payOnMockedPaymentPage,
+  payOnDemoPaymentPage,
   placeOrder,
   readOneLineSummary,
 } from '../support/pages'
@@ -32,7 +32,7 @@ test.describe('Guest checkout', { tag: '@checkout' }, () => {
       const { itemName, total } = await readOneLineSummary(page)
 
       await placeOrder(page)
-      await payOnMockedPaymentPage(page)
+      await payOnDemoPaymentPage(page)
 
       await expectOrderConfirmation(page, {
         email,

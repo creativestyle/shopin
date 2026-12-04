@@ -32,7 +32,7 @@ Each integration stands alone in its imports. A file in `integrations/<vendor>/<
 
 `npm run lint:boundaries` (part of `npm run lint`) enforces this across the whole repo with the rules in [`core/eslint-config/rules/boundaries.js`](../core/eslint-config/rules/boundaries.js), configured in [`eslint.boundaries.config.mjs`](../eslint.boundaries.config.mjs). The same run checks the other direction: code outside `integrations/` imports no integration package and no vendor SDK, except the files that config's `ALLOW` list names, and no relative import path goes through an `integrations/` folder. `eslint-disable` comments have no effect on these rules. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into its `integrations/<vendor>/core` (commercetools: one server client for `commerce` and `auth`).
 
-The storefront still imports `mock/psp`'s demo payment page (`@integrations/mock-psp/page`, its `ALLOW` entry): the mock payment port sends checkout to its `/demo/mocked-payment-step/...` route. That ends once checkout hands the shopper to the payment integration's own page and the shop hosts no payment page.
+Checkout hands the shopper to the payment integration's own page, and the provider returns to the shop's one return route (`/checkout/payment/return`), which asks the payment integration for the result. The mock's pretend provider page is `mock/psp`'s `./page` export: for a psp with such a page, `npm run setup` writes the git-ignored route `apps/presentation/app/[variant]/[locale]/demo/payment/[paymentId]/page.tsx` that renders it, so no route file the shop keeps imports it.
 
 ## How the BFF uses them
 

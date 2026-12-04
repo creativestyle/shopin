@@ -28,12 +28,13 @@ const ALWAYS = [
   'view_project_settings',
   'manage_customers',
   'view_customers',
-  'manage_payments',
+  // a paid cart's order when the provider confirms it, with no shopper session
+  'manage_orders',
 ]
 // Customers and guests commercetools did not sign in: the project API on their behalf
 const OUTSIDE_SIGN_IN = [
-  'manage_orders',
   'manage_shopping_lists',
+  'manage_payments',
   'view_shipping_methods or view_orders',
 ]
 
@@ -52,8 +53,8 @@ describe('commercetools start-up scope check', () => {
       missingScopes(
         granted(
           ...ALWAYS,
-          'manage_orders',
           'manage_shopping_lists',
+          'manage_payments',
           'view_orders'
         ),
         'shop',
@@ -72,7 +73,7 @@ describe('commercetools start-up scope check', () => {
   it("asks for the client's token at start and names what is missing", async () => {
     const fetchToken = jest.fn(async () => ({
       ok: true,
-      json: async () => ({ scope: granted(...ALWAYS, 'manage_orders') }),
+      json: async () => ({ scope: granted(...ALWAYS) }),
     }))
 
     const missing = await new CommercetoolsScopeCheck(
@@ -82,6 +83,7 @@ describe('commercetools start-up scope check', () => {
 
     expect(missing).toEqual([
       'manage_shopping_lists',
+      'manage_payments',
       'view_shipping_methods or view_orders',
     ])
     expect(fetchToken).toHaveBeenCalledWith(

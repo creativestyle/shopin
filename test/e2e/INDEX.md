@@ -18,6 +18,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Payment failure**
   - guest retries a declined payment with another method and gets one order
 
+#### journeys/real-config-payment-return.spec.ts
+
+- **Payment return**
+  - a paid payment shows the order confirmation
+  - a pending payment says it is being processed, then shows the confirmation
+  - a failed payment returns to the payment step with a message
+  - a cancelled payment returns to the payment step with a message
+
 #### journeys/search/search.spec.ts
 
 - **Search**
@@ -41,8 +49,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Checkout routes**
   - ${step} step
-  - payment success callback
-  - payment failure callback sends an empty cart back to the cart
+  - payment return
   - order complete without an order sends the shopper home
 
 #### smoke/fault-proxy.fault.spec.ts
@@ -92,6 +99,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.
 - `ordersAfterSignIn(page, account)` — Signs the page's guest session in as `account` and lists its orders, the guest's included.
 - `prepareCheckout(page)` — A cart with a product and every checkout step completed, ready for review.
+- `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
 
 #### journeys/support/cookies.ts
 
@@ -158,7 +166,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `wishlistPage`: `heading`
 - `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`
 - `accountPages`: `overviewHeading`, `ordersHeading`, `myDataHeading`, `myDataTab`
-- `checkoutPages`: `step`, `activeStep`, `paymentCallbackHeading`, `orderAsGuest`, `continueTo`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
+- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentPending`, `orderAsGuest`, `continueTo`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
 - `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
 - `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.
 - `placeOrder(page)` — Accepts the terms on the review step and buys, which opens the payment page.
@@ -175,9 +183,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `orderDetailPage`: `heading`
 - `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
-- `mockedPaymentPage`: `payNow`, `failPayment`
-- `payOnMockedPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.
-- `declineOnMockedPaymentPage(page)` — Declines the payment on the demo payment page and waits for the review step.
+- `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.
+- `payOnDemoPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.
+- `declineOnDemoPaymentPage(page)` — Declines the payment on the demo payment page and waits for the payment step.
 - `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed).
 - `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
 - `findProductUrl(page)` — Opens the test-data category and returns the URL of a product it lists.
@@ -207,13 +215,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `search`, `mockedPaymentStep`, `checkoutStep`, `paymentSuccess`, `paymentFailure`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
 
 #### journeys/support/test-data/mock.ts
 
 - `MOCK_DATA`: `'en-US'`, `'de-DE'`
+- `MOCK_PSP_PAGE`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page: an imitation of a foreign page, so the same in every locale.
 
 ## Platform
 

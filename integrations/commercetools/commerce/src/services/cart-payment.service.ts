@@ -1,8 +1,5 @@
 import {
-  BadRequestException,
   ConflictException,
-  HttpException,
-  HttpStatus,
   Injectable,
   Inject,
   NotFoundException,
@@ -17,8 +14,6 @@ import {
 } from '@core/contracts/cart/payment-method'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
-import { ServerClientService } from '@integrations/commercetools-core'
-import { hasStatusCode } from '../helpers/has-status-code'
 import { UserClientService } from '../client/user-client.service'
 import type { CartUpdateAction } from '../schemas/cart-update-action'
 import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
@@ -37,8 +32,7 @@ export class CartPaymentService {
     @Inject(forwardRef(() => CartService))
     private readonly cartService: CartService,
     @Inject(LANGUAGE_TOKEN)
-    private readonly languageProvider: LanguageProvider,
-    private readonly serverClientService: ServerClientService
+    private readonly languageProvider: LanguageProvider
   ) {}
 
   private async getClient() {
@@ -46,11 +40,9 @@ export class CartPaymentService {
   }
 
   /** The cart with its payment expanded: the platform's payment, and the cart as the shop sees it. */
-  private async getCartWithPayment(cartId: string): Promise<{
-    cart: CartResponse
-    payment: Payment | undefined
-    version: number
-  }> {
+  private async getCartWithPayment(
+    cartId: string
+  ): Promise<{ cart: CartResponse; payment: Payment | undefined }> {
     const client = await this.getClient()
     try {
       const response = await client
@@ -66,7 +58,6 @@ export class CartPaymentService {
           this.languageProvider.getCurrentLanguage()
         ),
         payment: raw.paymentInfo?.payments?.[0],
-        version: raw.version,
       }
     } catch (error) {
       if (isNotFoundError(error)) {
@@ -103,34 +94,6 @@ export class CartPaymentService {
       payment.obj?.paymentMethodInfo?.paymentInterface ===
         DEMO_PAYMENT_PROVIDER && !this.hasSuccessCharge(payment)
     )
-  }
-
-  /** A successful, uncancelled Authorization or Charge that covers the cart total. */
-  private isAuthorized(cart: CartResponse, payment: Payment | undefined) {
-    const succeeded = (payment?.obj?.transactions ?? []).filter(
-      ({ state }) => state === 'Success'
-    )
-    if (succeeded.some(({ type }) => type === 'CancelAuthorization')) {
-      return false
-    }
-    return succeeded.some(
-      ({ type, amount }) =>
-        (type === 'Authorization' || type === 'Charge') &&
-        amount.currencyCode === cart.currency &&
-        amount.centAmount >= cart.grandTotal.regularPriceInCents
-    )
-  }
-
-  /** The cart's version, once its payment holds an authorization that covers the total; 402 otherwise. */
-  async getAuthorizedCartVersion(cartId: string): Promise<number> {
-    const { cart, payment, version } = await this.getCartWithPayment(cartId)
-    if (!this.isAuthorized(cart, payment)) {
-      throw new HttpException(
-        'Cart payment is not authorized',
-        HttpStatus.PAYMENT_REQUIRED
-      )
-    }
-    return version
   }
 
   /**
@@ -202,66 +165,6 @@ export class CartPaymentService {
       .execute()
 
     return response.body.id
-  }
-
-  async recordPaymentAuthorization(
-    cartId: string,
-    provider: string
-  ): Promise<void> {
-    // Authorizes the current cart total
-    await this.verifyAndUpdatePaymentAmounts(cartId)
-    const { cart, payment } = await this.getCartWithPayment(cartId)
-
-    const planned = payment?.obj?.amountPlanned
-    if (
-      !payment?.obj ||
-      !planned ||
-      payment.obj.paymentMethodInfo?.paymentInterface !== provider
-    ) {
-      throw new BadRequestException(`No ${provider} payment on cart ${cartId}`)
-    }
-
-    // A repeated confirmation keeps the first authorization
-    if (this.isAuthorized(cart, payment)) {
-      return
-    }
-
-    try {
-      // My Payments drops the transaction state; recording it needs manage_payments
-      await this.serverClientService
-        .getClient()
-        .payments()
-        .withId({ ID: payment.id })
-        .post({
-          body: {
-            version: payment.obj.version,
-            actions: [
-              {
-                action: 'addTransaction',
-                transaction: {
-                  type: 'Authorization',
-                  state: 'Success',
-                  amount: {
-                    centAmount: planned.centAmount,
-                    currencyCode: planned.currencyCode,
-                  },
-                  timestamp: new Date().toISOString(),
-                },
-              },
-            ],
-          },
-        })
-        .execute()
-    } catch (error) {
-      // A parallel confirmation got there first
-      if (hasStatusCode(error) && error.statusCode === 409) {
-        const current = await this.getCartWithPayment(cartId)
-        if (this.isAuthorized(current.cart, current.payment)) {
-          return
-        }
-      }
-      throw error
-    }
   }
 
   /** Swaps a demo authorization of another amount for a fresh payment at the cart total. */

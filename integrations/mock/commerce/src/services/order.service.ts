@@ -1,25 +1,12 @@
-import {
-  ConflictException,
-  HttpException,
-  HttpStatus,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common'
+import { Injectable, NotFoundException } from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
-import { randomUUID } from 'crypto'
-import {
-  DEFAULT_ORDER_PAGE_SIZE,
-  OrderResponseSchema,
-} from '@core/contracts/order/order'
+import { DEFAULT_ORDER_PAGE_SIZE } from '@core/contracts/order/order'
 import type {
-  CreateOrderRequest,
   GetOrdersRequest,
   OrderResponse,
   OrdersResponse,
   OrderSummaryResponse,
 } from '@core/contracts/order/order'
-import { cartOwnerStore, cartStore } from './cart.service'
-import { isCartPaymentAuthorized } from './cart-payment.service'
 import {
   MockSessionService,
   customerOwner,
@@ -71,47 +58,6 @@ export class OrderService {
     private readonly sessionService: MockSessionService
   ) {
     this.logger.setContext(OrderService.name)
-  }
-
-  async createOrder(request: CreateOrderRequest): Promise<OrderResponse> {
-    if (orderedCartStore.has(request.cartId)) {
-      throw new ConflictException('Order already exists for this cart')
-    }
-
-    const cart = cartStore.get(request.cartId)
-    if (!cart) {
-      throw new NotFoundException(`Cart not found: ${request.cartId}`)
-    }
-
-    if (!isCartPaymentAuthorized(cart)) {
-      throw new HttpException(
-        'Cart payment is not authorized',
-        HttpStatus.PAYMENT_REQUIRED
-      )
-    }
-
-    const order = OrderResponseSchema.parse({
-      ...cart,
-      id: `mock-order-${randomUUID()}`,
-      version: 1,
-      orderNumber: String(Date.now()),
-      createdAt: new Date().toISOString(),
-      orderState: 'Open',
-      // Same source as the commercetools order mapper
-      email: cart.billingAddress?.email || cart.shippingAddress?.email,
-    })
-
-    const owner = cartOwnerStore.get(request.cartId)
-    if (owner) {
-      orderOwnerStore.set(order.id, owner)
-    }
-    cartOwnerStore.delete(request.cartId)
-    cartStore.delete(request.cartId)
-    orderStore.set(order.id, order)
-    orderedCartStore.set(request.cartId, order.id)
-    this.logger.info({ orderId: order.id }, 'Order created')
-
-    return order
   }
 
   async getOrder(orderId: string): Promise<OrderResponse> {

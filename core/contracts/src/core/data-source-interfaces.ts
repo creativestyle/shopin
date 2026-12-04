@@ -50,8 +50,10 @@ import type {
 } from '@core/contracts/cart/shipping-method'
 import type {
   PaymentMethodsResponse,
+  PaymentResult,
   SetPaymentMethodRequest,
 } from '@core/contracts/cart/payment-method'
+import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
 import {
   AddAddressRequest,
   AddressesResponse,
@@ -60,7 +62,6 @@ import {
 } from '@core/contracts/customer/address'
 import type { StoreConfigResponse } from '@core/contracts/store-config/store-config'
 import type {
-  CreateOrderRequest,
   GetOrdersRequest,
   OrderResponse,
   OrdersResponse,
@@ -146,6 +147,7 @@ export interface AddDiscountCodeOptions {
 }
 
 export interface CartService {
+  /** NotFoundException also for a cart that already has its order: for the shop it is gone (no second payment). */
   getCart(cartId: string, options?: GetCartOptions): Promise<CartResponse>
   createCart(): Promise<CartResponse>
   addToCart(
@@ -191,8 +193,6 @@ export interface CartPaymentService {
     request: SetPaymentMethodRequest
   ): Promise<CartResponse>
   verifyAndUpdatePaymentAmounts(cartId: string): Promise<void>
-  /** Records a successful authorization of the cart total on the cart's payment made through `provider`. */
-  recordPaymentAuthorization(cartId: string, provider: string): Promise<void>
 }
 
 export interface CustomerService {
@@ -278,11 +278,38 @@ export interface LayoutService {
 
 export interface PaymentService {
   getPaymentMethods(cartId?: string): Promise<PaymentMethodsResponse>
-  getPaymentLink(cartId: string): Promise<{ paymentLink: string }>
+  /** A payment of `amount` (minor units of its currency) for the cart; the link hands the shopper to the provider's page. */
+  createPayment(payment: {
+    cartId: string
+    amount: BasicPriceResponse
+  }): Promise<{ paymentId: string; paymentLink: string }>
+  /** The payment as the provider has it now. `params`: the query the provider returned with, if any. */
+  getPaymentResult(
+    paymentId: string,
+    params?: Record<string, string>
+  ): Promise<PaymentResult>
+}
+
+/**
+ * Turns a paid cart into its order as the shop itself, without the shopper's session: the provider's confirmation
+ * may arrive when the shopper is gone. Only for a cart the payment integration confirmed as paid.
+ */
+export interface PaidOrderService {
+  /** The order made from the cart, if there is one already. */
+  findOrder(cartId: string): Promise<OrderResponse | null>
+  /**
+   * The cart's order, only if its total is still `paid` (`isSameAmount`); null when it is not. The check and the
+   * order are one step: a cart changed after the check is not ordered. ConflictException when the cart changed
+   * meanwhile or already has its order. A refusal that will not change (cart gone, an order rule refused) is a 4xx
+   * HttpException such as NotFoundException or UnprocessableEntityException; anything else is retried.
+   */
+  createOrder(
+    cartId: string,
+    paid: BasicPriceResponse
+  ): Promise<OrderResponse | null>
 }
 
 export interface OrderService {
-  createOrder(request: CreateOrderRequest): Promise<OrderResponse>
   getOrder(orderId: string): Promise<OrderResponse>
   getOrders(request?: GetOrdersRequest): Promise<OrdersResponse>
 }
@@ -342,6 +369,7 @@ export interface AllServices {
   customerAddressService: CustomerAddressService
   customerLinkService: CustomerLinkService
   orderService: OrderService
+  paidOrderService: PaidOrderService
   wishlistService: WishlistService
   pageService: PageService
   layoutService: LayoutService
