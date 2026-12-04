@@ -3,12 +3,13 @@ import assert from 'node:assert/strict'
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import {
   recordingFetch,
   replayFetch,
@@ -46,6 +47,36 @@ describe('a recording that holds credentials or personal data is refused', () =>
       '$.exchanges[0].response.access_token',
     ],
     [
+      'a refresh token',
+      exchange({ refresh_token: 'r-1' }),
+      '$.exchanges[0].response.refresh_token',
+    ],
+    [
+      'a refresh token in camel case',
+      exchange({ refreshToken: 'r-1' }),
+      '$.exchanges[0].response.refreshToken',
+    ],
+    [
+      'a client secret key',
+      exchange({ client_secret: 's-1' }),
+      '$.exchanges[0].response.client_secret',
+    ],
+    [
+      'a compound token key',
+      exchange({ bearerToken: 'b-1' }),
+      '$.exchanges[0].response.bearerToken',
+    ],
+    [
+      'a compound secret key',
+      exchange({ clientSecretKey: 's-1' }),
+      '$.exchanges[0].response.clientSecretKey',
+    ],
+    [
+      'an api key',
+      exchange({ 'x-api-key': 'k-1' }),
+      '$.exchanges[0].response.x-api-key',
+    ],
+    [
       'an authorization header',
       exchange({ headers: { Authorization: 'Bearer abc' } }),
       '$.exchanges[0].response.headers.Authorization',
@@ -54,6 +85,13 @@ describe('a recording that holds credentials or personal data is refused', () =>
       'an e-mail address in any text',
       exchange({ description: 'mail jane@example.com' }),
       '$.exchanges[0].response.description',
+    ],
+    [
+      'an e-mail address in a path that ends in an image name',
+      exchange({
+        url: 'https://cdn.example.test/u/jane@example.com/avatar.png',
+      }),
+      '$.exchanges[0].response.url',
     ],
     [
       'a shopper address',
@@ -169,6 +207,47 @@ describe('the recorder keeps only what the contract reads', () => {
     )('https://api.example.test/project/categories?limit=500')
 
     assert.deepEqual(recorded[0]?.response, { results: [{ id: 'cat-1' }] })
+  })
+
+  it('records a key that only contains a credential word, and an image name with an @', () => {
+    const file = target()
+    const harmless = exchange({
+      searchKeywords: { en: [{ suggestTokenizer: { type: 'whitespace' } }] },
+      images: [{ url: 'https://cdn.example.test/shirt@2x.png' }],
+    })
+
+    writeRecording(file, recordingOf(harmless), [SECRET])
+
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as Recording
+    assert.deepEqual(saved.exchanges[0]?.response, harmless.response)
+  })
+
+  it('keeps the last recording byte for byte when the contract run failed', () => {
+    const file = target()
+    writeFileSync(file, 'the last good recording')
+
+    assert.throws(
+      () => writeRecording(file, recordingOf(), [SECRET], 1),
+      /The contract run failed \(exit code 1\): the last recording is kept/
+    )
+    assert.equal(readFileSync(file, 'utf8'), 'the last good recording')
+    assert.deepEqual(readdirSync(dirname(file)), ['contract.json'])
+  })
+
+  it('replays a recorded empty body with its status', async () => {
+    const recorded: Exchange[] = []
+    const real: typeof fetch = async () => new Response(null, { status: 204 })
+    await recordingFetch(
+      real,
+      recorded
+    )('https://api.example.test/project/categories?limit=500')
+
+    const answer = await replayFetch(recorded)(
+      'https://api.example.test/project/categories?limit=500'
+    )
+
+    assert.equal(answer.status, 204)
+    assert.equal(await answer.text(), '')
   })
 
   it('writes the recording readable by its owner only, also over an earlier one', () => {

@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 /**
@@ -98,7 +98,10 @@ export function replayFetch(unused: Exchange[]): typeof fetch {
       throw new Error(`not in the recording: ${method} ${path}`)
     }
     const [exchange] = unused.splice(index, 1)
-    return Response.json(exchange!.response, { status: exchange!.status })
+    const { response, status } = exchange!
+    return response === undefined
+      ? new Response(null, { status })
+      : Response.json(response, { status })
   }
 }
 
@@ -119,8 +122,24 @@ const PERSONAL_KEYS = new Set(
     'customerId',
   ].map((key) => key.toLowerCase())
 )
-const SECRET_KEY = /token|secret|password|authorization/i
-const EMAIL = /[^\s@"]+@[^\s@"]+\.[^\s@"]+/
+/** Compared word by word (camelCase, `_`, `-`): `bearerToken` holds a token, `suggestTokenizer` none */
+const SECRET_WORDS = new Set(['token', 'secret', 'password', 'authorization'])
+const isSecretKey = (key: string) => {
+  const words = key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[\s_-]+/)
+  return (
+    words.some((word) => SECRET_WORDS.has(word)) ||
+    words.join('').includes('apikey')
+  )
+}
+/** The domain is host characters only, so a path after it (`…/avatar.png`) is not taken for its last label */
+const EMAIL = /[^\s@"]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.([a-z0-9-]+)/gi
+/** `shirt@2x.png` is an image name: none of these is a top-level domain */
+const ASSET = /^(png|jpe?g|gif|webp|avif|svg|ico)$/i
+const hasEmail = (text: string) =>
+  [...text.matchAll(EMAIL)].some(([, last]) => !ASSET.test(last!))
 
 const decoded = (text: string) => {
   try {
@@ -138,9 +157,7 @@ export function findSensitive(
 ): string[] {
   if (typeof value === 'string') {
     const isSecret = secrets.some((s) => s && value.includes(s))
-    return isSecret || EMAIL.test(value) || EMAIL.test(decoded(value))
-      ? [path]
-      : []
+    return isSecret || hasEmail(value) || hasEmail(decoded(value)) ? [path] : []
   }
   if (Array.isArray(value)) {
     return value.flatMap((item, i) =>
@@ -153,7 +170,7 @@ export function findSensitive(
       const filled = item !== null && item !== undefined && item !== ''
       if (
         filled &&
-        (PERSONAL_KEYS.has(key.toLowerCase()) || SECRET_KEY.test(key))
+        (PERSONAL_KEYS.has(key.toLowerCase()) || isSecretKey(key))
       ) {
         return [at]
       }
@@ -163,12 +180,21 @@ export function findSensitive(
   return []
 }
 
-/** Writes the recording, or throws naming every sensitive place and writes nothing. */
+/**
+ * Writes the recording, or throws and writes nothing: when the contract run failed (the last recording is kept), or
+ * naming every sensitive place.
+ */
 export function writeRecording(
   file: string,
   recording: Recording,
-  secrets: string[]
+  secrets: string[],
+  exitCode = 0
 ): void {
+  if (exitCode !== 0) {
+    throw new Error(
+      `The contract run failed (exit code ${exitCode}): the last recording is kept`
+    )
+  }
   const found = findSensitive(recording, secrets)
   if (found.length > 0) {
     throw new Error(
@@ -177,6 +203,11 @@ export function writeRecording(
   }
   // data of a real project: readable by its owner only
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  writeFileSync(file, `${JSON.stringify(recording, null, 2)}\n`)
-  chmodSync(file, 0o600) // also when an earlier recording is overwritten
+  // whole or not at all: an earlier recording is replaced only by a complete one
+  const temporary = `${file}.tmp`
+  rmSync(temporary, { force: true }) // a crashed run's, with whatever mode it had
+  writeFileSync(temporary, `${JSON.stringify(recording, null, 2)}\n`, {
+    mode: 0o600,
+  })
+  renameSync(temporary, file)
 }

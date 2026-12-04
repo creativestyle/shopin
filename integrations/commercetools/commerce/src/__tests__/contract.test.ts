@@ -58,7 +58,10 @@ function backend(): {
       process.env.COMMERCETOOLS_CLIENT_ID ?? '',
       process.env.COMMERCETOOLS_CLIENT_SECRET ?? '',
     ]
-    after(() => writeRecording(RECORDING, { fixture, exchanges }, secrets))
+    // only a run that passed whole replaces the last recording: a failed case, hook or cancelled suite exits non-zero
+    process.once('exit', (code) =>
+      writeRecording(RECORDING, { fixture, exchanges }, secrets, code)
+    )
     return { env: process.env, fixture }
   }
   if (mode === 'replay') {
