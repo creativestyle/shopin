@@ -1,7 +1,11 @@
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
 import type { MockApi } from '../client/client.module'
 import { createShopinBasicPrice } from './shopin-basic-price'
-import { getShopinProductVariantSummary } from './shopin-product-details'
+import {
+  createShopinProductDetails,
+  getShopinProductVariantSummary,
+} from './shopin-product-details'
+import { generateSeed } from '../helpers/generateSeed'
 
 type Faker = ReturnType<MockApi['getFaker']>
 
@@ -64,6 +68,38 @@ export function createShopinProductCardList(
     },
     { count }
   )
+}
+
+/** A product the mock lists in two categories, neither inside the other. */
+export const PRODUCT_IN_TWO_CATEGORIES = {
+  slug: 'e2e-product-in-two-categories',
+  categorySlugs: ['e2e-category-a', 'e2e-category-b'],
+}
+
+/**
+ * The card of the product page at `slug`: seeded by slug like the mock
+ * ProductService, so its name and price match that page. Re-seeds faker, so
+ * call it only after all other generation is done.
+ */
+export function createShopinProductCardForSlug(
+  faker: Faker,
+  slug: string
+): ProductCardWithAttributes {
+  faker.seed(generateSeed(slug))
+  const { id, name, price } = createShopinProductDetails(faker)
+  return {
+    id,
+    slug,
+    name,
+    price,
+    image: { src: '/images/product-image.png', alt: name },
+    attributes: {
+      color: faker.helpers.arrayElement(COLORS),
+      size: faker.helpers.arrayElement(SIZES),
+      material: faker.helpers.arrayElement(MATERIALS),
+      brand: faker.helpers.arrayElement(BRANDS),
+    },
+  }
 }
 
 /** Re-seeds faker, so call it only after all other generation is done. */

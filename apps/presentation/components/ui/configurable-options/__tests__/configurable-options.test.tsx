@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConfigurableOptions } from '@/components/ui/configurable-options/configurable-options'
 
@@ -69,6 +69,34 @@ describe('ConfigurableOptions', () => {
 
     await user.click(screen.getByRole('button', { name: 'M' }))
     expect(onChange).toHaveBeenCalledWith('size', 'M')
+  })
+
+  it('groups each option set under its label', () => {
+    render(
+      <ConfigurableOptions
+        options={[
+          {
+            key: 'color',
+            label: 'Color',
+            type: 'color',
+            options: [{ label: 'Black', swatch: '#000000' }],
+          },
+          {
+            key: 'size',
+            label: 'Size',
+            type: 'string',
+            options: [{ label: 'S' }, { label: 'M' }],
+          },
+        ]}
+      />
+    )
+
+    const color = screen.getByRole('group', { name: 'Color' })
+    const size = screen.getByRole('group', { name: 'Size' })
+    expect(
+      within(color).getByRole('button', { name: 'Black' })
+    ).toBeInTheDocument()
+    expect(within(size).getAllByRole('button')).toHaveLength(2)
   })
 
   it('calls updateUrl with variant ID when selecting options that match an existing variant', async () => {

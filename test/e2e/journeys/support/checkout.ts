@@ -8,6 +8,7 @@ import { expect, type Page } from '@playwright/test'
 import { bffApi, listOrders, signInThroughBff } from './bff-api'
 import type { Account } from './fixtures'
 import {
+  addToBasket,
   addToCartDialog,
   atPath,
   cartPage,
@@ -15,19 +16,13 @@ import {
   fillAddressForm,
   findProductUrl,
   openRoute,
-  productPage,
 } from './pages'
 import { ROUTES, TEST_DATA, uniqueEmail } from './test-data'
 
 /** Adds a product of the test-data category from its product page. */
 export async function addProductToCart(page: Page) {
   await openRoute(page, await findProductUrl(page))
-  const added = page.waitForResponse(
-    (res) =>
-      res.url().includes('/cart/items') && res.request().method() === 'POST'
-  )
-  await productPage.addToBasket(page).click()
-  expect((await added).ok(), 'add to cart').toBe(true)
+  await addToBasket(page)
 }
 
 /** Walks a guest from an empty cart to the review step with the test data and `paymentMethod`. */

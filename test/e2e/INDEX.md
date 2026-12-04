@@ -8,6 +8,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 ### Tests
 
+#### journeys/browse/browse-to-cart.spec.ts
+
+- **Browse to cart**
+  - browses from the menu to a filtered, sorted category and adds a variant to the cart
+  - a discounted product shows its badge, reduced price, earlier price and 30-day lowest price
+  - a product without a discount shows no discount
+  - a product two categories list opens the same product page from both
+
 #### journeys/checkout/guest-checkout.spec.ts
 
 - **Guest checkout**
@@ -131,16 +139,34 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/support/pages.ts
 
 - `layout`: `header`, `main`, `pageHeadings`
-- `productList`: `tiles`, `tile`, `pagination`
+- `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
+- `productLinks(scope)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
+- `productLink(scope, name)` _(this file only)_
+- `productList`: `tiles`, `tile`, `pagination`, `prices`
 - `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
 - `readProductHref(link)` — The product page a product link leads to.
+- `outsideInert(page)` _(this file only)_
+- `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll` _(this file only)_ — The main navigation: links in the header on desktop, a menu sheet on the phone.
+- `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_
 - `h1(page, name)` _(this file only)_
-- `categoryPage`: `sortBy`
-- `productPage`: `buyBox`, `addToBasket`
+- `categoryPage`: `sortBy`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`
+- `facetOptionLabel(option)` _(this file only)_
+- `applyFilter(page, { facet, option })` — Applies one facet option in the filter drawer.
+- `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
+- `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
+- `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
+- `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
+- `productPage`: `buyBox`, `addToBasket`, `heading`, `optionGroups`, `option`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
+- `amountOf(price)` _(this file only)_ — The amount of a price text in minor units, to compare two prices of one currency.
+- `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
+- `pickOtherVariant(page)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id.
+- `addToBasket(page, variantId)` — Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant.
+- `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
+- `readOnlyCartLine(scope)` — The product name of the only line of the cart shown inside `scope`.
 - `addToCartDialog`: `dialog`, `goToCart` — The sheet that opens after adding to the cart, titled with the cart's item count.
-- `searchPopup`: `opener`, `dialog`, `input`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
+- `searchPopup`: `opener`, `dialog`, `input`, `suggestions`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
 - `openSearch(page)` — Opens the header search.
 - `typeInSearch(page, text)` — Types into the open search key by key, as a shopper does.
 - `submitSearch(page, term)` — Types a term into the open search and submits it with Enter.
@@ -153,6 +179,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `notFoundPage`: `heading`
 - `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page showing these headings, not a not-found page.
+- `expectProductPage(page, href)` — Checks the shopper is on the product page a product link led to.
 - `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
 - `cartPage`: `heading`, `emptyMessage`, `checkout`
 - `wishlistPage`: `heading`
@@ -171,6 +198,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `fillAddressForm(scope, email)` — Fills the address form inside `scope` with the test-data address and the e-mail.
 - `totalRowText(amount)` _(this file only)_ — Text of a price summary's total row; without an amount, any amount (captured).
 - `summaryTotal(scope, amount)` — The total row of the price summary inside `scope`.
+- `readTotal(scope)` — Reads the total of the price summary inside `scope`, to compare it with another summary's.
 - `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
 - `orderDetailPage`: `heading`
 - `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `verifyEmailTokenRequired`
@@ -207,7 +235,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `search`, `mockedPaymentStep`, `checkoutStep`, `paymentSuccess`, `paymentFailure`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `mockedPaymentStep`, `checkoutStep`, `paymentSuccess`, `paymentFailure`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
 
