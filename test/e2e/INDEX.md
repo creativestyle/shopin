@@ -1,0 +1,386 @@
+# Tests and helpers
+
+Generated from the code by `npm run test-index`; never edited by hand. Read it before writing or
+changing any test or helper here, and run `npm run test-index` in the same change (see
+AGENTS.md). `npm run lint` fails while it is out of date.
+
+## Journeys and smoke
+
+### Tests
+
+#### journeys/checkout/guest-checkout.spec.ts
+
+- **Guest checkout**
+  - guest checks out a one-line cart and sees the order confirmation
+
+#### journeys/checkout/payment-failure-retry.spec.ts
+
+- **Payment failure**
+  - guest retries a declined payment with another method and gets one order
+
+#### journeys/search/search.spec.ts
+
+- **Search**
+  - picks a product suggestion and lands on its product page
+  - submits a term, sees the result count and opens a result
+  - a search without matches offers a way back
+  - picking a search word puts it in the box and suggests its products
+  - Escape closes the search and keeps the shopper on the page
+
+#### smoke/account-routes.spec.ts
+
+- **Account routes**
+  - overview
+  - orders
+  - my data
+  - addresses
+  - change password
+  - order detail
+
+#### smoke/checkout-routes.spec.ts
+
+- **Checkout routes**
+  - ${step} step
+  - payment success callback
+  - payment failure callback sends an empty cart back to the cart
+  - order complete without an order sends the shopper home
+
+#### smoke/fault-proxy.fault.spec.ts
+
+- **Fault proxy**
+  - fails only the chosen route until reset
+  - limits a fault to the given number of requests
+  - holds a hanging route without answering
+  - the storefront server goes through the proxy too
+
+#### smoke/storefront-routes.spec.ts
+
+- **Storefront routes**
+  - home
+  - CMS page
+  - category page lists products
+  - product page
+  - search results
+  - cart
+  - wishlist
+  - checkout sends an empty cart back to the cart
+  - sign-in
+  - sign-up
+  - forgot password
+  - demo payment provider page
+  - reset password asks for its token
+  - forgot password success
+  - sign-up success sends a visitor who did not register home
+  - verify e-mail asks for its token
+
+### Helpers
+
+#### journeys/support/bff-api.ts
+
+- `bffApi(request, selection)`
+- `signInThroughBff(api, { email, password })` — Signs the session in; a guest's cart and orders join the account.
+- `listOrders(api)` — The signed-in customer's orders, newest first.
+- `emptyCart(api)` — Removes every line of the session's cart; returns its id, if it has one.
+- `emptyWishlist(api)` — Removes every item of the session's wishlist; returns its id, if it has one.
+- `bffStatus(request, route, options)` — Status of a plain GET to a BFF route, e.g. bffStatus(request, 'csrf/token').
+- `cartProductIds(api)` — The product ids in the session's cart, in order (none without a cart).
+
+#### journeys/support/checkout.ts
+
+- `addProductToCart(page)` — Adds a product of the test-data category from its product page.
+- `walkGuestCheckoutToReview(page, { email, paymentMethod })` — Walks a guest from an empty cart to the review step with the test data and `paymentMethod`.
+- `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.
+- `ordersAfterSignIn(page, account)` — Signs the page's guest session in as `account` and lists its orders, the guest's included.
+- `prepareCheckout(page)` — A cart with a product and every checkout step completed, ready for review.
+
+#### journeys/support/cookies.ts
+
+- `consentCookieValue()` _(this file only)_
+- `journeyStorageState(storefrontUrl, selection)`
+
+#### journeys/support/faults.ts
+
+- `bffRoute(route)` _(this file only)_ — Path pattern for a BFF route, e.g. bffRoute('cart/items') → ^/bff/cart/items
+- `control(method, rule)` _(this file only)_
+- `faultProxy`: `fail`, `hang`, `delay`, `list`, `totalHits`, `reset`
+
+#### journeys/support/fixtures.ts
+
+- `MOCK_ONLY_TAG`
+- `LOCAL_ONLY_TAG`
+- `newApiContext(browser)` _(this file only)_
+- `createAccount(browser, label)` _(this file only)_ — Registers and confirms an account through the BFF.
+- `signIn(browser, account)` _(this file only)_
+- `emptyCustomerCartFixture({ context }, use)` _(this file only)_
+- `test`
+- `signedInTest` — Signs in (per test) as the worker's account, with an empty cart. A test that signs out ends only its own session; one that changes the password or e-mail uses `freshAccountTest` instead.
+- `freshAccountTest` — Signs in as an account of its own: for tests that change or end the account's access.
+
+#### journeys/support/i18n.ts
+
+- `resolveLocale(value)` _(this file only)_
+- `LOCALE` — Storefront language of the run; `E2E_LOCALE=de-DE` runs the same specs in German.
+- `message(key)` _(this file only)_
+- `t(key, values)` — Text for a core/i18n key, as the storefront renders it.
+- `escapeRegExp(text)`
+- `pattern(key, values, capture)` _(this file only)_
+- `tPattern(key, values)` — Pattern for a translated text; placeholders without a value match any text.
+- `tCapture(key, capture, values)` — Like tPattern(), with the placeholder `capture` as its first group.
+- `localePath(path)` — Locale-prefixed path, e.g. /cart → /de/cart.
+
+#### journeys/support/pages.ts
+
+- `layout`: `header`, `main`, `pageHeadings`
+- `productList`: `tiles`, `tile`, `pagination`
+- `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
+- `readProductHref(link)` — The product page a product link leads to.
+- `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
+- `startsWith(text)` _(this file only)_
+- `h1(page, name)` _(this file only)_
+- `categoryPage`: `sortBy`
+- `productPage`: `buyBox`, `addToBasket`
+- `addToCartDialog`: `dialog`, `goToCart` — The sheet that opens after adding to the cart, titled with the cart's item count.
+- `searchPopup`: `opener`, `dialog`, `input`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
+- `openSearch(page)` — Opens the header search.
+- `typeInSearch(page, text)` — Types into the open search key by key, as a shopper does.
+- `submitSearch(page, term)` — Types a term into the open search and submits it with Enter.
+- `chooseSearchProduct(page, name, isMobile)` — Opens a product suggestion: arrow keys and Enter on desktop, a tap on the phone.
+- `readOtherSearchWord(page, typed)` — A search-word suggestion of the open search other than the typed text.
+- `pickSearchWord(page, word)` — Picks a search-word suggestion and returns the product names the search answers for it.
+- `expectSearchProducts(page, names)` — Checks the open search suggests exactly these products.
+- `searchHeading(term)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count.
+- `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`
+- `notFoundPage`: `heading`
+- `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
+- `expectHomePage(page, headings)` — Checks the shopper is on the home page showing these headings, not a not-found page.
+- `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
+- `cartPage`: `heading`, `emptyMessage`, `checkout`
+- `wishlistPage`: `heading`
+- `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`
+- `accountPages`: `overviewHeading`, `ordersHeading`, `myDataHeading`, `myDataTab`
+- `checkoutPages`: `step`, `activeStep`, `paymentCallbackHeading`, `orderAsGuest`, `continueTo`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
+- `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
+- `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.
+- `placeOrder(page)` — Accepts the terms on the review step and buys, which opens the payment page.
+- `readOneLineSummary(page)` — Reads the one cart line's name and the total from the checkout summary.
+- `expectOrderConfirmation(page, order)` — Checks the confirmation of a one-line order to the test-data address; returns its number.
+- `readOrderNumber(page)` _(this file only)_ — Reads the order number from the confirmation's order-number line.
+- `addressFieldName(key)` _(this file only)_ — Label of an address form field; the storefront marks required ones with a trailing `*`.
+- `countryName(countryCode)` _(this file only)_
+- `addressForm`: `field`, `country`, `countryOption` _(this file only)_
+- `fillAddressForm(scope, email)` — Fills the address form inside `scope` with the test-data address and the e-mail.
+- `totalRowText(amount)` _(this file only)_ — Text of a price summary's total row; without an amount, any amount (captured).
+- `summaryTotal(scope, amount)` — The total row of the price summary inside `scope`.
+- `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
+- `orderDetailPage`: `heading`
+- `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `verifyEmailTokenRequired`
+- `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
+- `mockedPaymentPage`: `payNow`, `failPayment`
+- `payOnMockedPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.
+- `declineOnMockedPaymentPage(page)` — Declines the payment on the demo payment page and waits for the review step.
+- `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed).
+- `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
+- `findProductUrl(page)` — Opens the test-data category and returns the URL of a product it lists.
+- `expireStorefrontCache(request)` — Expires the journey storefront's Data Cache, so its next render fetches from the BFF.
+- `storefrontStatus(request, path)` — Status of a storefront page fetched without a browser (only its server talks to the BFF).
+- `openSetup(page)` — Opens the demo's provider switcher.
+- `chooseIntegration(page, category, name)` — Chooses an integration at /setup and waits until the page, reloaded with the new selection, shows it chosen.
+- `visitorSelection(context)` — The visitor's selection (the integrations cookie /setup sets); undefined on the config's defaults.
+
+#### journeys/support/run.ts
+
+- `RUN_ID`
+- `logCreated(entry)`
+- `readRunLog()`
+- `workerLabel()` — Worker process of the run (`main` outside a worker); unique, unlike the parallel index a restarted worker reuses.
+
+#### journeys/support/test-data/commercetools.ts
+
+- `COMMERCETOOLS_DATA`: `'en-US'`, `'de-DE'`
+
+#### journeys/support/test-data/index.ts
+
+- `TEST_DATA`
+- `ADDRESS_LINES` — The test-data address as the storefront prints it, line by line.
+- `SEARCH_PREFIX` — The shortest start of the search term the search popup answers.
+- `PAYMENT_METHOD` — Non-default payment method, as the mock psp (the only payment integration) labels it.
+- `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
+- `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
+- `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `search`, `mockedPaymentStep`, `checkoutStep`, `paymentSuccess`, `paymentFailure`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
+- `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
+
+#### journeys/support/test-data/mock.ts
+
+- `MOCK_DATA`: `'en-US'`, `'de-DE'`
+
+## Platform
+
+### Tests
+
+#### specs/draft-preview/preview-iframe.spec.ts
+
+- **Cross-origin iframe preview**
+  - a preview page may be framed by the shop and the CMS's preview origins only
+  - a normal page carries no framing policy
+  - preview page renders draft content when loaded in a cross-origin iframe via \_\_pt param
+  - framed preview keeps \_\_pt and draft content after hydration, without an exit link
+  - iframe preview BFF calls carry x-next-draft-mode header
+  - iframe preview with invalid token shows 404 (not live content)
+  - iframe preview with expired token shows 404 (not live content)
+
+#### specs/draft-preview/preview-token.spec.ts
+
+- **Preview token — /api/draft HTTP flow**
+  - valid secret en-US → 307 redirect to /preview/<slug>?\_\_pt=<token>
+  - valid secret de-DE → 307 redirect to /de/preview/<slug>?\_\_pt=<token>
+  - /api/draft renders draft content (BFF receives x-next-draft-mode header)
+  - cached app route shows the banner during a draft session
+  - cached app route hides the banner without a draft session
+  - invalid secret → 401
+  - valid secret + missing slug → 400
+  - valid secret + missing locale → 400
+  - slug of only slashes falls back to homepage slug
+- **Direct preview page — \_\_pt URL param**
+  - valid \_\_pt → preview page renders draft content
+  - missing \_\_pt → 404
+  - invalid \_\_pt → 404
+  - expired \_\_pt → 404
+  - de locale preview via \_\_pt → renders draft content in German
+- **Cookie-driven preview on clean non-preview URLs**
+  - active session cookie routes clean /<slug> to draft BFF call
+  - active session cookie routes clean /de/<slug> to German draft BFF call
+  - expired session cookie does not block a fresh ?\_\_pt= preview link
+  - tampered far-future cookie is rejected — live page served, not a 404
+- **\_\_pt token stripped from address bar after preview page loads**
+  - URL no longer contains \_\_pt after the preview page loads
+  - reload after strip still renders draft content (session cookie is active)
+
+#### specs/isr/draft-isr-isolation.spec.ts
+
+- **Live pages are served from ISR cache on second load**
+  - live product: second request has 0 BFF calls (served from Data Cache)
+  - live collection: second request has 0 BFF calls
+  - German slug has a separate ISR cache entry from its English counterpart
+  - live content page: second request has 0 BFF calls
+- **Live BFF calls carry the correct variant header, not the draft header**
+  - live product page BFF call does NOT carry x-next-draft-mode
+- **Draft preview pages bypass ISR cache (force-dynamic + no-store)**
+  - draft content page: every request calls BFF (no-store)
+  - draft product page: every request calls BFF
+  - draft collection page: every request calls BFF
+  - draft product BFF calls carry x-next-draft-mode header
+  - draft collection BFF calls carry x-next-draft-mode header
+  - draft product renders DRAFT: prefixed title (fixture divergence visible)
+
+#### specs/routing/fallback-shell.spec.ts
+
+- **Root fallback shell on 404**
+  - completely unknown path → 404 with <html>/<body>/lang
+  - 404 page includes a visible heading (not a blank page)
+  - nested unknown path → 404 with proper HTML document
+  - unknown path under /de → 404 with html lang="de"
+- **Dot-containing paths return 404, not a server error**
+  - /.well-known/change-password → 404
+  - /.well-known/apple-app-site-association → 404
+  - dot-prefixed first segment → 404 page, not a 500 error
+- **Root path behaviour**
+  - GET / renders the default-locale homepage at the clean URL
+  - GET /en canonicalizes to the clean root URL
+
+#### specs/routing/locale-pages.spec.ts
+
+- **Locale "${locale}" pages**
+  - product page sets html[lang^="${locale}"] and renders correct name
+  - collection page sets html[lang^="${locale}"] and renders products (not empty)
+  - content page sets html[lang^="${locale}"] and renders correct title
+
+#### specs/variants/leaked-variant-url.spec.ts
+
+- **Leaked ~variant URL guard**
+  - ~${DEMO_DEFAULT}/en/... issues 308 to the clean path (no ~ prefix)
+  - ~${DEMO_ALT}/en/... issues 308 to the clean path
+  - ~default URL with alt cookie → 308 Location is still clean /en/... (not /~alt/...)
+  - following the 308 redirect renders the page (address bar has no ~ prefix)
+  - following a leaked alt URL also renders with clean address bar
+  - ~variant with only the root path (no slug) 308-redirects to /
+- **Any ~-prefixed segment 308-redirects to the clean path**
+  - ~invalid value 308-redirects to the clean path
+  - ~mock-set (a former data source) also 308-redirects cleanly
+
+#### specs/variants/locale-switch-variant.spec.ts
+
+- **Locale switch on alternative-selection page resolves correct catalog**
+  - locale switch on alt-catalog product page resolves to correct localized slug
+  - locale switch from alt-catalog product also works for probe slugs
+
+#### specs/variants/malformed-cookie.spec.ts
+
+- [malformed cookie] ${label} → page renders, default BFF header, no 500
+- malformed cookie does not prevent subsequent valid cookie from working
+
+#### specs/variants/variant-navigation.spec.ts
+
+- **Variant header on initial page load**
+  - alt cookie → cold product page BFF call carries ${DEMO_ALT}
+  - default cookie → cold product page BFF call carries ${DEMO_DEFAULT}
+  - no cookie → cold product page BFF call falls back to default ${DEMO_DEFAULT}
+- **Variant survives SPA navigation**
+  - BFF request for nav destination carries alt X-Integrations after <Link> click
+- **Variant context survives on non-default locale**
+  - alt cookie on German product page BFF call carries correct X-Integrations
+  - default cookie on German product page BFF call carries correct X-Integrations
+- **Per-variant ISR isolation**
+  - same slug under different variants uses separate ISR cache entries
+  - changing the integrations cookie between loads flips the BFF header
+
+### Helpers
+
+#### helpers/demo-selections.ts
+
+- `pick(position)` _(this file only)_
+- `DEMO_DEFAULT`
+- `DEMO_ALT`
+
+#### helpers/index.ts
+
+- `mintPreviewToken(secret, maxAgeSec)` — Mints a valid preview token accepted by the presentation app. Mirrors the createDraftToken() logic from @core/draft-token.
+- `setIntegrationsCookie(context, value, domain)` — Writes the integrations cookie in exactly the same format as the demo's /setup switcher (an encoded selection).
+- `resetRequests()` — Clears the recorded requests list. Call in beforeEach.
+- `getRecordedRequests()` — Returns all requests recorded since the last reset.
+- `requestsFor(pathPrefix)` — Returns recorded requests whose path starts with the given prefix. Useful for asserting BFF calls for a specific resource, e.g.: requestsFor('/product/slug/blue-shirt')
+- `waitForBffRequest(_page, pathPrefix, timeoutMs)` — Waits until at least one BFF request matching the path prefix has been recorded, then resolves with the matching requests.
+- `revalidateBffCache()` — Flushes the Next.js in-memory Data Cache for all ISR BFF fetches by calling the /api/e2e/revalidate endpoint (revalidateTag). Safe to call from beforeAll in any spec — it is a no-op when the server is not in E2E_TEST mode.
+- `buildDraftApiUrl(secret, slug, locale, baseUrl)` — Builds the URL the test should navigate to for a preview page, using the HTTP path (i.e. \_\_pt URL param — always on localhost which is HTTP).
+- `buildDirectPreviewUrl(slug, locale, token, baseUrl)` — Builds a direct /preview/... URL with ?\_\_pt= for tests that don't go through /api/draft (e.g. the iframe test, or when manually minting a token).
+- `framingPolicyOf(request, url)` — Who may frame the page at `url`, which must render (2xx): its Content-Security-Policy header (undefined without one).
+
+#### fixtures.ts
+
+- `isTranslationError(text)` _(this file only)_
+- `test`
+
+#### mock-bff/fixtures.ts
+
+- `NAVIGATION_FIXTURE`: `items`
+- `HEADER_FIXTURE`: `topBarMessages`
+- `FOOTER_FIXTURE`: `sections`, `legalLinks`
+- `STORE_CONFIG_FIXTURE`: `shippingCountries`, `projectCountries`
+- `makeProductCard(id, name, slug)` _(this file only)_
+- `makeProbeProduct(slug, dataSource, draft)`
+- `makeProbeCollection(slug, dataSource, draft)`
+- `makeProbeContentPage(slug, draft)`
+- `makeProduct(id, name, slug, slugByLocale, draft)` _(this file only)_
+- `DEFAULT_PRODUCTS`: `'blue-shirt'`, `'blaues-hemd'`
+- `DEFAULT_PRODUCTS_DRAFT`: `'blue-shirt'`, `'blaues-hemd'`
+- `ALT_PRODUCTS_DRAFT`: `'red-shoes'`, `'rote-schuhe'`
+- `ALT_PRODUCTS`: `'red-shoes'`, `'rote-schuhe'`
+- `makeCollection(slug, name, slugByLocale, draft, products)` _(this file only)_
+- `DEFAULT_COLLECTIONS`: `'mens-shirts'`, `'herrenhemden'`
+- `DEFAULT_COLLECTIONS_DRAFT`: `'mens-shirts'`
+- `ALT_COLLECTIONS_DRAFT`: `'summer-sale'`, `'sommerschlussverkauf'`
+- `ALT_COLLECTIONS`: `'summer-sale'`, `'sommerschlussverkauf'`
+- `makeContentPage(slug, title, slugByLocale, draft)` _(this file only)_
+- `CONTENT_PAGES`: `'homepage'`, `'startseite'`, `'about-us'`, `'ueber-uns'`, `'contact'`, `'kontakt'`
+- `CONTENT_PAGES_DRAFT`: `'homepage'`, `'startseite'`, `'about-us'`, `'ueber-uns'`, `'contact'`, `'kontakt'`

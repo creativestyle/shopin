@@ -8,9 +8,10 @@
     "e2e": "ts-node --project tsconfig.json scripts/e2e.ts",
     "e2e:headed": "ts-node --project tsconfig.json scripts/e2e.ts --headed",
     "e2e:ui": "ts-node --project tsconfig.json scripts/e2e.ts --ui",
+    "test-index": "ts-node --project tsconfig.json scripts/test-index.ts",
     "report": "playwright show-report",
     "check-types": "tsc --noEmit",
-    "lint": "eslint --fix . --max-warnings=0",
+    "lint": "eslint --fix . --max-warnings=0 && npm run test-index -- --check",
     "format": "prettier --write --ignore-unknown .",
     "format:check": "prettier --check --ignore-unknown .",
     "e2e:demo": "ts-node --project tsconfig.json scripts/e2e.ts --demo"

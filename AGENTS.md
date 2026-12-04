@@ -91,6 +91,7 @@ Presentation (Next.js) → BFF (NestJS) → Integration adapters → External AP
 
 - **Integrations are self-contained** — a package under `integrations/<vendor>/<category>` imports no other integration (only its vendor's `integrations/<vendor>/core`), nothing from `apps/`, `demo/` or `test/`, and no relative path outside its folder. Code outside `integrations/` imports no integration package or vendor SDK (exceptions only in the `ALLOW` list of `eslint.boundaries.config.mjs`), and no relative import path goes through an `integrations/` folder. `npm run lint:boundaries` (part of `npm run lint`) enforces both. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into `integrations/<vendor>/core`.
 - **Feature-based directories** in `apps/presentation/features/` — one dir per domain (account, auth, cart, checkout, etc.). Internal imports are ESLint-enforced.
+- **E2E tests** — before writing or changing any test or test helper in `test/e2e`, read `test/e2e/INDEX.md` (every test and helper, generated from the code) and `test/e2e/AGENTS.md`. Reuse what is there; afterwards run `npm run test-index -w @test/e2e` and commit the updated index with the change.
 - **Contracts first** — define Zod schemas in `core/contracts` before implementing. Naming: `*Schema` for Zod, `*Response`/`*Request` for types.
 - **UI components** use shadcn/ui patterns with `cva` for variants. Design tokens via Tailwind — no hardcoded color/spacing values.
 - **BFF modules** follow: controller (routes) → service (business logic) → data source.
