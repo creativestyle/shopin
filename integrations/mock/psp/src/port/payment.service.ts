@@ -3,7 +3,10 @@ import { ConfigService } from '@nestjs/config'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { PaymentMethodsResponse } from '@core/contracts/cart/payment-method'
-import { PaymentMethodsResponseSchema } from '@core/contracts/cart/payment-method'
+import {
+  DEMO_PAYMENT_PROVIDER,
+  PaymentMethodsResponseSchema,
+} from '@core/contracts/cart/payment-method'
 
 @Injectable()
 export class PaymentService {
@@ -22,7 +25,7 @@ export class PaymentService {
           en: 'Invoice (Payment within 14 days)',
         },
         method: 'invoice',
-        provider: 'mocked',
+        provider: DEMO_PAYMENT_PROVIDER,
         isDefault: true,
       },
       {
@@ -33,7 +36,7 @@ export class PaymentService {
           en: 'Prepayment (Bank transfer in advance)',
         },
         method: 'bank-transfer',
-        provider: 'mocked',
+        provider: DEMO_PAYMENT_PROVIDER,
         isDefault: false,
       },
     ]

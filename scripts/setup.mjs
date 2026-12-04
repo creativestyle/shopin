@@ -1,6 +1,7 @@
 // npm run setup: checks config/shop/shopin.config.ts against the integrations in integrations/<id>/<category>,
 // and only when everything holds writes the files that make exactly those integrations part of the shop
-// (root workspaces, app dependencies, missing env names in .env), then installs and builds the core packages.
+// (root workspaces, app dependencies, the generated wiring), then installs and builds the core packages. It never
+// writes .env: it lists the variables the configured integrations read that .env does not name.
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -58,8 +59,8 @@ const kit = () => import("@core/integration-kit");
  * Every package under integrations/<id>/<folder>: those with src/descriptor.ts are integrations, the rest
  * (a vendor's core, migration tools) are support folders that come with any integration of that vendor.
  */
-export async function findIntegrations(root) {
-  const { CATEGORIES } = await kit();
+export async function findIntegrations(root, config) {
+  const categories = (await kit()).knownCategories(config);
   const available = [];
   const support = [];
   const errors = [];
@@ -76,9 +77,9 @@ export async function findIntegrations(root) {
         continue;
       }
       const { descriptor } = await import(pathToFileURL(file).href);
-      if (!CATEGORIES.includes(descriptor?.category)) {
+      if (!categories.includes(descriptor?.category)) {
         errors.push(
-          `${path}/src/descriptor.ts declares the unknown category "${descriptor?.category}". Known categories: ${CATEGORIES.join(", ")}.`,
+          `${path}/src/descriptor.ts declares the unknown category "${descriptor?.category}". Known categories: ${categories.join(", ")}. Fix: use one of them, or declare it in the shop config: categories: ['${descriptor?.category}'].`,
         );
         continue;
       }
@@ -106,13 +107,31 @@ export async function loadConfig(root) {
 /** Config + integrations → the resolved shop, or the errors that stop setup before it writes anything. */
 export async function checkShop(root, config) {
   const { resolveShop } = await kit();
-  const found = await findIntegrations(root);
+  const found = await findIntegrations(root, config);
   const result = resolveShop(config, found.available);
   const errors = [...found.errors, ...(result.ok ? [] : result.errors)];
   return errors.length
     ? { ok: false, errors }
     : { ok: true, shop: result.shop, ...found };
 }
+
+/** The variables the configured integrations read that .env does not name: setup lists them, it never writes .env. */
+function missingEnv(root, { shop, available }) {
+  const env = join(root, ".env");
+  const present = existsSync(env)
+    ? parseEnvNames(readFileSync(env, "utf8"))
+    : new Set();
+  const read = available
+    .filter((a) => inUse(shop, a.descriptor.category).includes(a.id))
+    .flatMap((a) => a.descriptor.env);
+  return [...new Set(read)].filter((name) => !present.has(name));
+}
+
+/** The ids a resolved shop uses for a category, SHOPin's or its own. */
+const inUse = (shop, category) =>
+  Object.hasOwn(shop.categories, category)
+    ? shop.categories[category]
+    : shop.own[category];
 
 function parseEnvNames(text) {
   return new Set(
@@ -126,7 +145,7 @@ function parseEnvNames(text) {
 /** The files setup writes for a resolved shop: { relative path: new content }, only those that change. */
 export async function planFiles(root, { shop, available, support }) {
   const selected = available.filter((a) =>
-    shop.categories[a.descriptor.category].includes(a.id),
+    inUse(shop, a.descriptor.category).includes(a.id),
   );
   const vendors = new Set(selected.map((a) => a.id));
   // The configured (default) psp, when its package brings a storefront page (`exports["./page"]`)
@@ -258,19 +277,6 @@ export async function planFiles(root, { shop, available, support }) {
     );
   }
 
-  // .env (when there is one): every variable the configured integrations read is at least named
-  const envFile = join(root, ".env");
-  if (existsSync(envFile)) {
-    const env = readFileSync(envFile, "utf8");
-    const present = parseEnvNames(env);
-    const missing = [
-      ...new Set(selected.flatMap(({ descriptor }) => descriptor.env)),
-    ].filter((name) => !present.has(name));
-    if (missing.length) {
-      files[".env"] =
-        `${env.replace(/\n*$/, "\n")}\n# Added by npm run setup: read by the configured integrations, set their values\n${missing.map((n) => `${n}=`).join("\n")}\n`;
-    }
-  }
   return files;
 }
 
@@ -294,7 +300,10 @@ function generatedConfig(shop) {
     HEADER,
     "export const config = {",
     `  demo: ${shop.demo},`,
-    ...Object.entries(shop.categories)
+    ...(Object.keys(shop.own).length
+      ? [`  categories: ${JSON.stringify(Object.keys(shop.own))} as const,`]
+      : []),
+    ...Object.entries({ ...shop.categories, ...shop.own })
       .filter(([, ids]) => ids.length)
       .map(([category, ids]) => `  ${category}: ${quoted(ids)},`),
     "};",
@@ -324,7 +333,7 @@ function generatedWiring(shop, selected) {
           "export const readSelection: ((request: { headers: Record<string, unknown> }) => string | undefined) | undefined = undefined;",
         ]),
     "",
-    "export const installed: { id: string; integration: IntegrationPackage }[] = [",
+    "export const installed: { id: string; integration: IntegrationPackage<string> }[] = [",
     ...selected.map(
       (a) =>
         `  { id: "${a.id}", integration: ${camel(`${a.id}-${a.descriptor.category}`)} },`,
@@ -352,9 +361,10 @@ function generatedStorefront(pspPage, cms) {
       ? [`export { PaymentPage } from "${pspPage.packageName}/page";`]
       : [
           'import type { ComponentType } from "react";',
+          'import type { PaymentPageProps } from "@core/contracts/cart/payment-method";',
           "",
           "// No psp with a storefront page: the payment page route answers 404",
-          "export const PaymentPage: ComponentType | null = null;",
+          "export const PaymentPage: ComponentType<PaymentPageProps> | null = null;",
         ]),
     "",
   ].join("\n");
@@ -465,7 +475,12 @@ export async function setup(root = REPO, { install = true, exec = run } = {}) {
       }
     }
   }
-  return { ok: true, shop: checked.shop, written };
+  return {
+    ok: true,
+    shop: checked.shop,
+    written,
+    missingEnv: missingEnv(root, checked),
+  };
 }
 
 export function report(result) {
@@ -482,12 +497,20 @@ export function report(result) {
     process.exitCode = 1;
     return;
   }
-  const lines = Object.entries(result.shop.categories).map(
+  const lines = Object.entries({
+    ...result.shop.categories,
+    ...result.shop.own,
+  }).map(
     ([category, ids]) => `  ${category}: ${ids.length ? ids.join(", ") : "-"}`,
   );
   console.log(
     `Shop${result.shop.demo ? " (demo on)" : ""}:\n${lines.join("\n")}`,
   );
+  if (result.missingEnv.length) {
+    console.log(
+      `Set in .env (described in .env.example): ${result.missingEnv.join(", ")}`,
+    );
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

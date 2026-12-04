@@ -4,6 +4,7 @@
  * (a category with products, a search term, a CMS page, an address).
  */
 
+import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 import { resolveIntegrations } from '../../../stack/integration-choice'
 import { LOCALE, localePath } from '../i18n'
 import { RUN_ID, workerLabel } from '../run'
@@ -28,6 +29,12 @@ export const ADDRESS_LINES = [
   `${TEST_DATA.address.streetName} ${TEST_DATA.address.streetNumber}`,
   `${TEST_DATA.address.postalCode} ${TEST_DATA.address.city}`,
 ]
+
+/** The shortest start of the search term the search popup answers. */
+export const SEARCH_PREFIX = TEST_DATA.searchTerm.slice(
+  0,
+  MIN_SEARCH_QUERY_LENGTH
+)
 
 /** Non-default payment method, as the mock psp (the only payment integration) labels it. */
 export const PAYMENT_METHOD = {
