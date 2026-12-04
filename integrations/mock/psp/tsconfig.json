@@ -1,5 +1,8 @@
 {
-  "extends": "@core/typescript-config/base.json",
+  "extends": [
+    "@core/typescript-config/base.json",
+    "@core/typescript-config/integration.json"
+  ],
   "compilerOptions": {
     "outDir": "./dist",
     "rootDir": "./src",

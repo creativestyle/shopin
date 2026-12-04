@@ -118,7 +118,7 @@ describe('TokenStorageService: one session cookie', () => {
       isAuthenticated: true,
     }
     const { service, jar } = createService(
-      sessionCookie({ vault: { commercetools: other } })
+      sessionCookie({ vault: { acme: other } })
     )
 
     await service.setTokens(
@@ -126,11 +126,11 @@ describe('TokenStorageService: one session cookie', () => {
       false
     )
     // untouched; read back with usedAt 0 (it has never been written by this BFF): the oldest
-    expect(sessionOf(jar).vault.commercetools).toEqual({ ...other, usedAt: 0 })
+    expect(sessionOf(jar).vault.acme).toEqual({ ...other, usedAt: 0 })
 
     await service.clearTokens()
     expect(sessionOf(jar).vault).toEqual({
-      commercetools: { ...other, usedAt: 0 },
+      acme: { ...other, usedAt: 0 },
     })
   })
 
@@ -145,7 +145,7 @@ describe('TokenStorageService: one session cookie', () => {
 
     const signedOut = createService(
       sessionCookie({
-        vault: { commercetools: { isAuthenticated: true, refreshToken: 'r' } },
+        vault: { acme: { isAuthenticated: true, refreshToken: 'r' } },
       })
     )
     signedOut.service.clearAllTokens()
@@ -239,13 +239,11 @@ describe('TokenStorageService: one session cookie', () => {
     await onMock.service.linkCustomer('mock-customer-1')
     const cookie = onMock.jar.get('session')
 
-    const onCommercetools = createService(cookie, {
-      commerce: 'commercetools',
+    const onAcme = createService(cookie, {
+      commerce: 'acme',
       auth: 'mock',
     })
-    await expect(
-      onCommercetools.service.getLinkedCustomerId()
-    ).resolves.toBeUndefined()
+    await expect(onAcme.service.getLinkedCustomerId()).resolves.toBeUndefined()
 
     // switching back finds it again
     await expect(

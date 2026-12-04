@@ -1,8 +1,8 @@
 import enUS from '@core/i18n/en-US.json'
 import deDE from '@core/i18n/de-DE.json'
+import { CATEGORIES } from '@core/integration-kit'
 
 const locales = { 'en-US': enUS, 'de-DE': deDE }
-const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth']
 const LABELS = [
   'title',
   'intro',

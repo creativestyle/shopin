@@ -34,7 +34,7 @@ const localePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
  * Token delivery strategy depends on the FRONTEND_URL protocol (domain is ignored):
  *
  * HTTPS (production): HttpOnly cookie with SameSite=None;Secure. Works in
- * Contentful's cross-site iframe. Token never appears in the URL, access logs, or Referer
+ * the CMS's cross-site iframe. Token never appears in the URL, access logs, or Referer
  * headers. The proxy reads the cookie and injects it into the internal rewrite URL as ?__pt=.
  *
  * HTTP (local dev, e.g. FRONTEND_URL=http://localhost:3000 or unset):

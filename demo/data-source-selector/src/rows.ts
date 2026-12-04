@@ -1,11 +1,10 @@
+import { CATEGORIES, type Category } from '@core/integration-kit'
 import {
-  CATEGORIES,
   decodeSelection,
   encodeSelection,
   unmetRequirement,
-  type Category,
   type Selection,
-} from '@core/integration-kit'
+} from '@core/integration-kit/core'
 
 /** An installed integration, as setup writes it for the switcher: its declared name and description. */
 export interface InstalledChoice {
