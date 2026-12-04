@@ -1,3 +1,5 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import { integration } from '..'
 import { createAlgoliaClient } from '../create-algolia-client'
 import { classifyAlgoliaError } from '../errors'
@@ -6,28 +8,19 @@ type Answer = { status: number; content: string; isTimedOut: boolean }
 
 /** Every host answers the way the test sets `answer`: the shop's client, on a requester the test controls. */
 let answer: Answer
-const send = jest.fn(async () => answer)
-jest.mock('algoliasearch', () => {
-  const actual =
-    jest.requireActual<typeof import('algoliasearch')>('algoliasearch')
-  return {
-    ...actual,
-    algoliasearch: (
-      ...[appId, apiKey, options]: Parameters<typeof actual.algoliasearch>
-    ) =>
-      actual.algoliasearch(appId, apiKey, { ...options, requester: { send } }),
-  }
-})
+const send = mock.fn(async () => answer)
 
 /** What a search throws when every host answers this way. */
 async function searchError(next: Answer): Promise<unknown> {
   answer = next
-  send.mockClear()
+  send.mock.resetCalls()
   const { client } = createAlgoliaClient({
     appId: 'APP',
     searchApiKey: 'key',
     indexName: 'products',
   })
+  // The transporter calls send() on the requester it holds, read at each request
+  mock.method(client.transporter.requester, 'send', send)
   return client
     .searchSingleIndex({ indexName: 'products', searchParams: { query: 'x' } })
     .then(() => {
@@ -44,56 +37,61 @@ const status = (code: number, message = 'm'): Answer => ({
 
 describe('classifyAlgoliaError', () => {
   it('reads hosts answering 5xx as unavailable', async () => {
-    expect(classifyAlgoliaError(await searchError(status(500)))).toBe(
+    assert.equal(
+      classifyAlgoliaError(await searchError(status(500))),
       'unavailable'
     )
   })
 
   it('reads unreachable hosts as unavailable', async () => {
-    expect(
+    assert.equal(
       classifyAlgoliaError(
         await searchError({ status: 0, content: '', isTimedOut: false })
-      )
-    ).toBe('unavailable')
+      ),
+      'unavailable'
+    )
   })
 
   it('reads hosts that all timed out as a timeout', async () => {
-    expect(
+    assert.equal(
       classifyAlgoliaError(
         await searchError({ status: 0, content: '', isTimedOut: true })
-      )
-    ).toBe('timeout')
+      ),
+      'timeout'
+    )
   })
 
   it('reads a rate limit as unavailable, at once', async () => {
-    expect(classifyAlgoliaError(await searchError(status(429)))).toBe(
+    assert.equal(
+      classifyAlgoliaError(await searchError(status(429))),
       'unavailable'
     )
-    expect(send).toHaveBeenCalledTimes(1)
+    assert.equal(send.mock.callCount(), 1)
   })
 
   it('reads an answer that is not JSON as a bad gateway', async () => {
-    expect(
+    assert.equal(
       classifyAlgoliaError(
         await searchError({
           status: 200,
           content: '<html>Maintenance</html>',
           isTimedOut: false,
         })
-      )
-    ).toBe('bad-gateway')
+      ),
+      'bad-gateway'
+    )
   })
 
-  it.each([400, 403, 404])(
-    'leaves a %i for a call our own code or config got wrong, so it stays a 500',
-    async (code) => {
-      expect(
-        classifyAlgoliaError(await searchError(status(code)))
-      ).toBeUndefined()
-    }
-  )
+  for (const code of [400, 403, 404]) {
+    it(`leaves a ${code} for a call our own code or config got wrong, so it stays a 500`, async () => {
+      assert.equal(
+        classifyAlgoliaError(await searchError(status(code))),
+        undefined
+      )
+    })
+  }
 })
 
 it('is the classifier the Algolia integration declares', () => {
-  expect(integration.classifyError).toBe(classifyAlgoliaError)
+  assert.equal(integration.classifyError, classifyAlgoliaError)
 })

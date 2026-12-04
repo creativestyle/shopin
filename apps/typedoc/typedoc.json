@@ -1,5 +1,6 @@
 {
   "entryPoints": ["../../core/contracts/src/**/*.ts"],
+  "exclude": ["../../core/contracts/src/testing/**"],
   "out": "docs",
   "includeVersion": true,
   "excludeExternals": false,

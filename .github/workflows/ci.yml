@@ -62,6 +62,31 @@ jobs:
       - name: Lockfile round trip
         run: npm run test:lock
 
+  integrations-mock:
+    name: Integrations (mock)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: 'package.json'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The committed config installs the mock integrations only
+      - name: Setup
+        run: npm run setup
+
+      # Their own tests and the port contracts against the mock, plus the demo's tests; the other vendors run locally
+      - name: Check integrations
+        run: npm run integrations:check
+
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest

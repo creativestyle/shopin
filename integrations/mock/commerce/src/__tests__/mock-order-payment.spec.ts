@@ -1,3 +1,5 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import {
   BadRequestException,
   ConflictException,
@@ -9,12 +11,12 @@ import { CartPaymentService, CartService, OrderService } from '../services'
 function createServices() {
   const cartService = new CartService(
     { getCurrentLanguage: () => 'en-US' } as never,
-    { setContext: jest.fn(), warn: jest.fn() } as never,
+    { setContext: mock.fn(), warn: mock.fn() } as never,
     { getOwner: async () => undefined } as never
   )
   const cartPaymentService = new CartPaymentService(cartService)
   const orderService = new OrderService(
-    { setContext: jest.fn(), info: jest.fn() } as never,
+    { setContext: mock.fn(), info: mock.fn() } as never,
     {} as never
   )
   return { cartService, cartPaymentService, orderService }
@@ -40,9 +42,9 @@ describe('mock orders from paid carts', () => {
     const services = createServices()
     const cartId = await cartWithPayment(services)
 
-    await expect(
-      services.orderService.createOrder({ cartId })
-    ).rejects.toMatchObject({ status: HttpStatus.PAYMENT_REQUIRED })
+    await assert.rejects(services.orderService.createOrder({ cartId }), {
+      status: HttpStatus.PAYMENT_REQUIRED,
+    })
   })
 
   it('orders the cart once the demo payment is authorized', async () => {
@@ -60,7 +62,7 @@ describe('mock orders from paid carts', () => {
     )
 
     const order = await services.orderService.createOrder({ cartId })
-    expect(order.id).toMatch(/^mock-order-/)
+    assert.match(order.id, /^mock-order-/)
   })
 
   it('refuses the order when the cart grew after the authorization', async () => {
@@ -73,9 +75,9 @@ describe('mock orders from paid carts', () => {
 
     await services.cartService.addToCart(cartId, 'p-1', undefined, 1)
 
-    await expect(
-      services.orderService.createOrder({ cartId })
-    ).rejects.toMatchObject({ status: HttpStatus.PAYMENT_REQUIRED })
+    await assert.rejects(services.orderService.createOrder({ cartId }), {
+      status: HttpStatus.PAYMENT_REQUIRED,
+    })
   })
 
   it('authorizes the grown cart again and then orders it', async () => {
@@ -94,9 +96,9 @@ describe('mock orders from paid carts', () => {
     )
 
     const cart = await services.cartService.getCart(cartId)
-    expect(cart.paymentInfo?.amount).toEqual(cart.grandTotal)
+    assert.deepEqual(cart.paymentInfo?.amount, cart.grandTotal)
     const order = await services.orderService.createOrder({ cartId })
-    expect(order.id).toMatch(/^mock-order-/)
+    assert.match(order.id, /^mock-order-/)
   })
 
   it('authorizes the current total when the cart changed after the redirect', async () => {
@@ -110,7 +112,7 @@ describe('mock orders from paid carts', () => {
     )
 
     const order = await services.orderService.createOrder({ cartId })
-    expect(order.id).toMatch(/^mock-order-/)
+    assert.match(order.id, /^mock-order-/)
   })
 
   it('replaces a demo authorization when the shopper picks another method', async () => {
@@ -127,11 +129,11 @@ describe('mock orders from paid carts', () => {
       paymentMethodName: 'Prepayment',
     })
 
-    expect(cart.paymentInfo?.method).toBe('prepayment')
+    assert.equal(cart.paymentInfo?.method, 'prepayment')
     // The new payment is not authorized yet
-    await expect(
-      services.orderService.createOrder({ cartId })
-    ).rejects.toMatchObject({ status: HttpStatus.PAYMENT_REQUIRED })
+    await assert.rejects(services.orderService.createOrder({ cartId }), {
+      status: HttpStatus.PAYMENT_REQUIRED,
+    })
   })
 
   it("keeps another provider's authorization", async () => {
@@ -142,26 +144,29 @@ describe('mock orders from paid carts', () => {
       'mollie'
     )
 
-    await expect(
+    await assert.rejects(
       services.cartPaymentService.setPaymentMethod(cartId, {
         paymentMethodId: 'prepayment',
         provider: DEMO_PAYMENT_PROVIDER,
         paymentMethodName: 'Prepayment',
-      })
-    ).rejects.toBeInstanceOf(ConflictException)
+      }),
+      ConflictException
+    )
 
     await services.cartService.addToCart(cartId, 'p-1', undefined, 1)
-    await expect(
-      services.cartPaymentService.verifyAndUpdatePaymentAmounts(cartId)
-    ).rejects.toThrow('cannot be updated')
+    await assert.rejects(
+      services.cartPaymentService.verifyAndUpdatePaymentAmounts(cartId),
+      { message: /cannot be updated/ }
+    )
   })
 
   it('authorizes only a payment made through the given provider', async () => {
     const services = createServices()
     const cartId = await cartWithPayment(services)
 
-    await expect(
-      services.cartPaymentService.recordPaymentAuthorization(cartId, 'mollie')
-    ).rejects.toBeInstanceOf(BadRequestException)
+    await assert.rejects(
+      services.cartPaymentService.recordPaymentAuthorization(cartId, 'mollie'),
+      BadRequestException
+    )
   })
 })

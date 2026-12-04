@@ -1,0 +1,261 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import {
+  recordingFetch,
+  replayFetch,
+  writeRecording,
+  type Exchange,
+  type Recording,
+} from './support/recording'
+
+const SECRET = 'planted-client-secret'
+const fixture = { productSlug: 'shirt-1', collectionSlug: 'shirts' }
+const exchange = (response: unknown, body?: unknown): Exchange => ({
+  method: 'GET',
+  url: '/carts/cart-1',
+  body,
+  status: 200,
+  response,
+})
+const recordingOf = (...exchanges: Exchange[]): Recording => ({
+  fixture,
+  exchanges,
+})
+const target = () =>
+  join(mkdtempSync(join(tmpdir(), 'recording-')), 'contract.json')
+
+describe('a recording that holds credentials or personal data is refused', () => {
+  const planted: [string, Exchange, string][] = [
+    [
+      'the client secret',
+      exchange({ note: `x ${SECRET} x` }),
+      '$.exchanges[0].response.note',
+    ],
+    [
+      'an access token',
+      exchange({ access_token: 'eyJabc' }),
+      '$.exchanges[0].response.access_token',
+    ],
+    [
+      'a refresh token',
+      exchange({ refresh_token: 'r-1' }),
+      '$.exchanges[0].response.refresh_token',
+    ],
+    [
+      'a refresh token in camel case',
+      exchange({ refreshToken: 'r-1' }),
+      '$.exchanges[0].response.refreshToken',
+    ],
+    [
+      'a client secret key',
+      exchange({ client_secret: 's-1' }),
+      '$.exchanges[0].response.client_secret',
+    ],
+    [
+      'a compound token key',
+      exchange({ bearerToken: 'b-1' }),
+      '$.exchanges[0].response.bearerToken',
+    ],
+    [
+      'a compound secret key',
+      exchange({ clientSecretKey: 's-1' }),
+      '$.exchanges[0].response.clientSecretKey',
+    ],
+    [
+      'an api key',
+      exchange({ 'x-api-key': 'k-1' }),
+      '$.exchanges[0].response.x-api-key',
+    ],
+    [
+      'an authorization header',
+      exchange({ headers: { Authorization: 'Bearer abc' } }),
+      '$.exchanges[0].response.headers.Authorization',
+    ],
+    [
+      'an e-mail address in any text',
+      exchange({ description: 'mail jane@example.com' }),
+      '$.exchanges[0].response.description',
+    ],
+    [
+      'an e-mail address in a path that ends in an image name',
+      exchange({
+        url: 'https://cdn.example.test/u/jane@example.com/avatar.png',
+      }),
+      '$.exchanges[0].response.url',
+    ],
+    [
+      'a shopper address',
+      exchange({ shippingAddress: { streetName: 'Main St' } }),
+      '$.exchanges[0].response.shippingAddress.streetName',
+    ],
+    [
+      'a name',
+      exchange({ firstName: 'Jane' }),
+      '$.exchanges[0].response.firstName',
+    ],
+    [
+      'a cart anonymous id',
+      exchange({ anonymousId: 'a-1' }),
+      '$.exchanges[0].response.anonymousId',
+    ],
+    [
+      'a cart customer id',
+      exchange({ customerId: 'c-1' }),
+      '$.exchanges[0].response.customerId',
+    ],
+    [
+      'a customer e-mail key',
+      exchange({ customerEmail: 'someone' }),
+      '$.exchanges[0].response.customerEmail',
+    ],
+    [
+      'an url-encoded e-mail address in a query',
+      {
+        ...exchange({}),
+        url: '/customers?where=email%3D%22jane%40example.com%22',
+      },
+      '$.exchanges[0].url',
+    ],
+    [
+      'personal data the request sent',
+      exchange({}, { email: 'x' }),
+      '$.exchanges[0].body.email',
+    ],
+  ]
+  for (const [what, planted_, path] of planted) {
+    it(`refuses ${what} and writes nothing`, () => {
+      const file = target()
+
+      assert.throws(
+        () => writeRecording(file, recordingOf(planted_), [SECRET]),
+        (error: Error) => error.message.includes(path)
+      )
+      assert.equal(existsSync(file), false)
+    })
+  }
+})
+
+describe('a clean recording', () => {
+  it('is written and replays what was recorded', async () => {
+    const recorded: Exchange[] = []
+    const real: typeof fetch = async () =>
+      Response.json({ results: [{ id: 'cat-1' }] })
+    const record = recordingFetch(real, recorded)
+    await record('https://auth.example.test/oauth/token', { method: 'POST' })
+    await record('https://api.example.test/project/categories?limit=500')
+    const file = target()
+
+    writeRecording(file, recordingOf(...recorded), [SECRET])
+
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as Recording
+    assert.deepEqual(
+      saved.exchanges.map((e) => e.url),
+      ['/categories?limit=500'],
+      'the token exchange is not recorded'
+    )
+    const unused = [...saved.exchanges]
+    const replay = replayFetch(unused)
+    const answer = await replay(
+      'https://elsewhere.test/other-project/categories?limit=500'
+    )
+    assert.deepEqual(await answer.json(), { results: [{ id: 'cat-1' }] })
+    assert.deepEqual(unused, [], 'a replayed call is used up')
+    await assert.rejects(
+      replay('https://elsewhere.test/project/categories?limit=1'),
+      /not in the recording: GET \/categories\?limit=1/
+    )
+  })
+})
+
+describe('the recorder keeps only what the contract reads', () => {
+  const real: typeof fetch = async () =>
+    Response.json({
+      results: [
+        {
+          id: 'cat-1',
+          createdBy: { clientId: 'other-client', user: { id: 'staff-1' } },
+          lastModifiedBy: { externalUserId: 'staff-2' },
+        },
+      ],
+    })
+
+  it('refuses a call outside the catalog reads, so a customer or cart is never recorded', async () => {
+    const record = recordingFetch(real, [])
+
+    await assert.rejects(
+      record('https://api.example.test/project/carts/cart-1'),
+      /not recorded: GET \/carts\/cart-1/
+    )
+  })
+
+  it('leaves out who created or changed a resource', async () => {
+    const recorded: Exchange[] = []
+
+    await recordingFetch(
+      real,
+      recorded
+    )('https://api.example.test/project/categories?limit=500')
+
+    assert.deepEqual(recorded[0]?.response, { results: [{ id: 'cat-1' }] })
+  })
+
+  it('records a key that only contains a credential word, and an image name with an @', () => {
+    const file = target()
+    const harmless = exchange({
+      searchKeywords: { en: [{ suggestTokenizer: { type: 'whitespace' } }] },
+      images: [{ url: 'https://cdn.example.test/shirt@2x.png' }],
+    })
+
+    writeRecording(file, recordingOf(harmless), [SECRET])
+
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as Recording
+    assert.deepEqual(saved.exchanges[0]?.response, harmless.response)
+  })
+
+  it('keeps the last recording byte for byte when the contract run failed', () => {
+    const file = target()
+    writeFileSync(file, 'the last good recording')
+
+    assert.throws(
+      () => writeRecording(file, recordingOf(), [SECRET], 1),
+      /The contract run failed \(exit code 1\): the last recording is kept/
+    )
+    assert.equal(readFileSync(file, 'utf8'), 'the last good recording')
+    assert.deepEqual(readdirSync(dirname(file)), ['contract.json'])
+  })
+
+  it('replays a recorded empty body with its status', async () => {
+    const recorded: Exchange[] = []
+    const real: typeof fetch = async () => new Response(null, { status: 204 })
+    await recordingFetch(
+      real,
+      recorded
+    )('https://api.example.test/project/categories?limit=500')
+
+    const answer = await replayFetch(recorded)(
+      'https://api.example.test/project/categories?limit=500'
+    )
+
+    assert.equal(answer.status, 204)
+    assert.equal(await answer.text(), '')
+  })
+
+  it('writes the recording readable by its owner only, also over an earlier one', () => {
+    const file = target()
+    writeFileSync(file, 'an earlier recording', { mode: 0o644 })
+
+    writeRecording(file, recordingOf(), [SECRET])
+
+    assert.equal(statSync(file).mode & 0o777, 0o600)
+  })
+})

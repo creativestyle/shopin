@@ -56,6 +56,7 @@ export default [
       "**/.turbo/**",
       "**/storybook-static/**",
       "**/coverage/**",
+      "**/.test/**",
       "**/test-results/**",
       "**/playwright-report/**",
       ".claude/**",
@@ -84,6 +85,24 @@ export default [
       // lists every allowed import on each run; ALLOW_ENTRIES above keeps the list from growing
       "shopin/integration-import-exception": ["warn", { allow: ALLOW }],
       "shopin/no-relative-integration-path": "error",
+    },
+  },
+  {
+    // core/contracts/src/testing holds test helpers (node:test): only tests import them
+    files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    ignores: ["**/__tests__/**", "**/*.{test,spec}.*", "**/test/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@core/contracts/testing/*"],
+              message: "Test helpers: import them from tests only.",
+            },
+          ],
+        },
+      ],
     },
   },
   {

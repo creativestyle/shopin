@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import {
   MockAnonymousSessionService,
   MockConfirmEmailService,
@@ -75,19 +77,21 @@ describe('mock auth services', () => {
       acceptTerms: true,
     })
 
-    await expect(
-      services.login.login({ email, password: PASSWORD })
-    ).rejects.toMatchObject({ status: 403 })
+    await assert.rejects(services.login.login({ email, password: PASSWORD }), {
+      status: 403,
+    })
 
     const { emailToken } = await services.emailToken.generateEmailToken({
       email,
     })
-    await expect(
-      services.confirm.confirmEmail({ tokenValue: emailToken ?? '' })
-    ).resolves.toEqual({ success: true })
-    await expect(
-      services.login.login({ email, password: PASSWORD })
-    ).resolves.toMatchObject({ success: true })
+    assert.deepEqual(
+      await services.confirm.confirmEmail({ tokenValue: emailToken ?? '' }),
+      { success: true }
+    )
+    assert.partialDeepStrictEqual(
+      await services.login.login({ email, password: PASSWORD }),
+      { success: true }
+    )
   })
 
   it('rejects a wrong password and a taken email', async () => {
@@ -95,18 +99,19 @@ describe('mock auth services', () => {
     const email = uniqueEmail()
     await registerVerified(services, email)
 
-    await expect(
-      services.login.login({ email, password: 'wrong' })
-    ).rejects.toMatchObject({ status: 401 })
-    await expect(
+    await assert.rejects(services.login.login({ email, password: 'wrong' }), {
+      status: 401,
+    })
+    await assert.rejects(
       services.register.register({
         firstName: 'Ada',
         lastName: 'Lovelace',
         email: email.toUpperCase(),
         password: PASSWORD,
         acceptTerms: true,
-      })
-    ).rejects.toMatchObject({ status: 409 })
+      }),
+      { status: 409 }
+    )
   })
 
   it('registers one customer when two sign-ups for an email arrive together', async () => {
@@ -124,25 +129,26 @@ describe('mock auth services', () => {
       services.register.register(signUp),
     ])
 
-    expect(results.map((r) => r.status).sort()).toEqual([
+    assert.deepEqual(results.map((r) => r.status).sort(), [
       'fulfilled',
       'rejected',
     ])
-    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
-      reason: { status: 409 },
-    })
+    const rejected = results.find((r) => r.status === 'rejected')
+    // the reason is an HttpException: partialDeepStrictEqual would compare its prototype too
+    assert.equal(rejected?.reason?.status, 409)
   })
 
   it('reports an unknown confirmation token as invalid', async () => {
     const services = createServices()
 
-    await expect(
-      services.confirm.confirmEmail({ tokenValue: 'nope' })
-    ).resolves.toEqual({
-      success: false,
-      statusCode: 400,
-      message: 'token_invalid',
-    })
+    assert.deepEqual(
+      await services.confirm.confirmEmail({ tokenValue: 'nope' }),
+      {
+        success: false,
+        statusCode: 400,
+        message: 'token_invalid',
+      }
+    )
   })
 
   it('keeps the customer signed in across a token refresh', async () => {
@@ -156,12 +162,13 @@ describe('mock auth services', () => {
 
     const refreshed = await services.refresh.refreshToken({ refreshToken })
 
-    expect(customerOf(refreshed.accessToken)).toBe(
+    assert.equal(
+      customerOf(refreshed.accessToken),
       findCustomerByEmail(email)?.id
     )
-    await expect(
-      services.refresh.refreshToken({ refreshToken })
-    ).rejects.toMatchObject({ status: 401 })
+    await assert.rejects(services.refresh.refreshToken({ refreshToken }), {
+      status: 401,
+    })
   })
 
   it('resets the password with a reset token', async () => {
@@ -177,9 +184,10 @@ describe('mock auth services', () => {
       newPassword: 'NewSecret456!',
     })
 
-    await expect(
-      services.login.login({ email, password: 'NewSecret456!' })
-    ).resolves.toMatchObject({ success: true })
+    assert.partialDeepStrictEqual(
+      await services.login.login({ email, password: 'NewSecret456!' }),
+      { success: true }
+    )
   })
 })
 
@@ -198,10 +206,11 @@ describe('mock sessions at sign-in and sign-out', () => {
 
     const signedIn = await services.login.login({ email, password: PASSWORD })
 
-    expect(handedOver).toEqual([
+    assert.deepEqual(handedOver, [
       [guestSessionId, findCustomerByEmail(email)?.id],
     ])
-    expect(customerOf(signedIn.accessToken)).toBe(
+    assert.equal(
+      customerOf(signedIn.accessToken),
       findCustomerByEmail(email)?.id
     )
   })
@@ -215,10 +224,11 @@ describe('mock sessions at sign-in and sign-out', () => {
 
     await services.login.login({ email, password: PASSWORD })
 
-    expect(getSessionId(guest.accessToken)).toBeUndefined()
-    await expect(
-      services.refresh.refreshToken({ refreshToken: guest.refreshToken })
-    ).rejects.toMatchObject({ status: 401 })
+    assert.equal(getSessionId(guest.accessToken), undefined)
+    await assert.rejects(
+      services.refresh.refreshToken({ refreshToken: guest.refreshToken }),
+      { status: 401 }
+    )
   })
 
   it('ends the whole session at sign-out', async () => {
@@ -230,9 +240,10 @@ describe('mock sessions at sign-in and sign-out', () => {
 
     await services.logout.logout(signedIn)
 
-    expect(getSessionId(signedIn.accessToken)).toBeUndefined()
-    await expect(
-      services.refresh.refreshToken({ refreshToken: signedIn.refreshToken })
-    ).rejects.toMatchObject({ status: 401 })
+    assert.equal(getSessionId(signedIn.accessToken), undefined)
+    await assert.rejects(
+      services.refresh.refreshToken({ refreshToken: signedIn.refreshToken }),
+      { status: 401 }
+    )
   })
 })
