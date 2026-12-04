@@ -26,6 +26,7 @@ export const OrderHistoryList: FC = () => {
   const router = useRouter()
   const pathname = usePathname()
   const t = useTranslations('orderHistory')
+  const tAccount = useTranslations('account.myAccount')
 
   const currentPage = Math.max(1, Number(searchParams.get('page')) || 1)
   const { orders, total, limit, offset, isLoading, error } = useOrders({
@@ -88,12 +89,16 @@ export const OrderHistoryList: FC = () => {
         <span />
       </OrderHistoryRow>
 
-      {orders.map((order) => (
-        <OrderHistoryItem
-          key={order.id}
-          order={order}
-        />
-      ))}
+      <ol aria-label={tAccount('ordersLabel')}>
+        {orders.map((order) => (
+          <li
+            key={order.id}
+            aria-label={t('orderNumber', { orderNumber: order.orderNumber })}
+          >
+            <OrderHistoryItem order={order} />
+          </li>
+        ))}
+      </ol>
 
       <div className='flex items-center justify-between border-t border-gray-200 pt-4'>
         <div className='text-sm text-gray-600'>
