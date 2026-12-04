@@ -73,7 +73,8 @@ function createService(
   const service = new CartPaymentService(
     { getClient: async () => client } as never,
     cartService as never,
-    { getCurrentLanguage: () => 'en-US' } as never
+    { getCurrentLanguage: () => 'en-US' } as never,
+    {} as never
   )
   return { service, cartService, createPayment, updatePayment }
 }

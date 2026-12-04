@@ -58,6 +58,10 @@ jobs:
       - name: Test
         run: npm run test
 
+      # Needs the npm registry: switching an integration there and back gives package-lock.json back
+      - name: Lockfile round trip
+        run: npm run test:lock
+
   integrations-mock:
     name: Integrations (mock)
     runs-on: ubuntu-latest

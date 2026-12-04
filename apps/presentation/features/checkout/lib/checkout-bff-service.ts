@@ -103,4 +103,15 @@ export class CheckoutService extends BaseService {
     })
     return data
   }
+
+  /**
+   * Authorize the cart's demo payment (the demo provider's Pay Now)
+   */
+  async authorizeDemoPayment(cartId: string): Promise<void> {
+    await this.post<null>(
+      '/payment/demo/authorize',
+      { cartId },
+      { allowEmpty: true }
+    )
+  }
 }

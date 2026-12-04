@@ -1,25 +1,20 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
-  rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
-import { resolveShop } from "@core/integration-kit";
+import { join } from "node:path";
+import { isValidSelection, resolveShop } from "@core/integration-kit";
 import {
   CONFIG_FILE,
   DEMO_GENERATED,
   GENERATED,
   STOREFRONT_GENERATED,
+  IMAGES_GENERATED,
   CONFIG_GENERATED,
   findIntegrations,
   loadConfig,
@@ -28,105 +23,17 @@ import {
 } from "./setup.mjs";
 import { use } from "./use.mjs";
 
-const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-/** A shop with the repository's real descriptors and package files, and the given config text. */
-/** Pass as the config body to start from the committed config/shop/shopin.config.ts itself, as written. */
-const COMMITTED = Symbol("the committed shop config");
-
-function tempShop(configBody, { env } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "shopin-setup-"));
-  const copy = (path) => {
-    if (existsSync(join(REPO, path))) {
-      cpSync(join(REPO, path), join(root, path), { recursive: true });
-    }
-  };
-  copy("package.json");
-  copy("config/shop/package.json");
-  for (const app of readdirSync(join(REPO, "apps"))) {
-    copy(`apps/${app}/package.json`);
-  }
-  const subdirs = (path) =>
-    readdirSync(join(REPO, path), { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name);
-  for (const id of subdirs("integrations")) {
-    for (const folder of subdirs(`integrations/${id}`)) {
-      copy(`integrations/${id}/${folder}/package.json`);
-      copy(`integrations/${id}/${folder}/src/descriptor.ts`);
-    }
-  }
-  mkdirSync(join(root, dirname(CONFIG_FILE)), { recursive: true });
-  if (configBody === COMMITTED) {
-    copy(CONFIG_FILE);
-  } else {
-    writeConfig(root, configBody);
-  }
-  if (env !== undefined) {
-    writeFileSync(join(root, ".env"), env);
-  }
-  // Descriptors import the kit from node_modules
-  symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"));
-  return root;
-}
-
-function writeConfig(root, body) {
-  writeFileSync(
-    join(root, CONFIG_FILE),
-    `import type { ShopConfig } from '@core/integration-kit'\n\nexport default {\n${body}\n} satisfies ShopConfig\n`,
-  );
-}
-
-/** Every file in the temp shop (outside node_modules) with its content. */
-function snapshot(root) {
-  const files = {};
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.name === "node_modules") {
-        continue;
-      }
-      if (entry.isDirectory()) {
-        walk(path);
-      } else {
-        files[relative(root, path)] = readFileSync(path, "utf8");
-      }
-    }
-  };
-  walk(root);
-  return files;
-}
-
-const changed = (before, after) =>
-  [...new Set([...Object.keys(before), ...Object.keys(after)])]
-    .filter((f) => before[f] !== after[f])
-    .sort();
-
-const readJson = (root, path) =>
-  JSON.parse(readFileSync(join(root, path), "utf8"));
-
-const integrationWorkspaces = (root) =>
-  readJson(root, "package.json").workspaces.filter((w) =>
-    w.startsWith("integrations/"),
-  );
-
-/** The integration packages a package.json depends on: an app's (`bff`), or the wiring's (`config/shop`). */
-const integrationDeps = (root, app) =>
-  Object.keys(
-    readJson(root, `${app.includes("/") ? app : `apps/${app}`}/package.json`)
-      .dependencies ?? {},
-  )
-    .filter((d) => d.startsWith("@integrations/"))
-    .sort();
-
-const withShop = (configBody, options, fn) => async () => {
-  const root = tempShop(configBody, options);
-  try {
-    await fn(root);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-};
+import {
+  COMMITTED,
+  REPO,
+  changed,
+  integrationDeps,
+  integrationWorkspaces,
+  readJson,
+  snapshot,
+  withShop,
+  writeConfig,
+} from "./test-shop.mjs";
 
 // --- the committed config ---
 
@@ -163,6 +70,7 @@ test("a valid config resolves; a category left out is empty", () => {
         psp: [],
         auth: ["mock"],
       },
+      own: {},
     },
   });
 });
@@ -185,30 +93,222 @@ test("an unknown category is refused with the known ones", () => {
     available,
   );
   assert.deepEqual(result.errors, [
-    'Unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
+    "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
   ]);
 });
+
+const reviews = { id: "acme", descriptor: { category: "reviews", env: [] } };
+
+test("a shop's own category, once declared, resolves next to SHOPin's; undeclared it is refused", () => {
+  const config = { demo: false, commerce: "mock", reviews: "acme" };
+  const declared = resolveShop({ ...config, categories: ["reviews"] }, [
+    ...available,
+    reviews,
+  ]);
+  assert.deepEqual(declared.ok && declared.shop.own, { reviews: ["acme"] });
+  assert.deepEqual(resolveShop(config, [...available, reviews]).errors, [
+    "Unknown category \"reviews\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['reviews'].",
+  ]);
+});
+
+test("a shop cannot declare one of SHOPin's categories, or a name that cannot be a key in generated code", () => {
+  const result = resolveShop(
+    {
+      demo: false,
+      commerce: "mock",
+      categories: ["search", "Reviews", "my-reviews", 3],
+    },
+    available,
+  );
+  assert.deepEqual(
+    result.errors,
+    ["search", "Reviews", "my-reviews", 3].map(
+      (name) =>
+        `categories: "${name}" cannot be a shop's own category; name it in lowercase letters and digits, starting with a letter (it is a key in generated code), and not commerce, search, cms, psp, auth, demo or categories.`,
+    ),
+  );
+  assert.deepEqual(
+    resolveShop(
+      { demo: false, commerce: "mock", categories: "reviews" },
+      available,
+    ).errors,
+    [
+      "categories must list the shop's own categories, e.g. categories: ['reviews'].",
+    ],
+  );
+});
+
+test("a shop's own category holds one integration, also with the demo on", () => {
+  const other = { id: "other", descriptor: { category: "reviews", env: [] } };
+  const config = { categories: ["reviews"], commerce: "mock" };
+  for (const demo of [false, true]) {
+    const result = resolveShop(
+      { ...config, demo, reviews: ["acme", "other"] },
+      [...available, reviews, other],
+    );
+    assert.deepEqual(result.errors, [
+      "reviews lists 2 integrations; a shop's own category uses one, also with the demo. Fix: keep one.",
+    ]);
+  }
+});
+
+/** An integration package of the temp shop: integrations/<vendor>/<category>, with its descriptor. */
+function addIntegration(root, vendor, category) {
+  const pkg = join(root, "integrations", vendor, category);
+  mkdirSync(join(pkg, "src"), { recursive: true });
+  writeFileSync(
+    join(pkg, "package.json"),
+    JSON.stringify({ name: `@integrations/${vendor}-${category}` }),
+  );
+  writeFileSync(
+    join(pkg, "src/descriptor.ts"),
+    `export const descriptor = { category: '${category}', name: 'Acme', description: '', env: [], options: {} }\n`,
+  );
+}
+
+test(
+  "setup and use accept a shop's own category once declared: setup wires its integration and keeps the declaration in the config it writes",
+  withShop(
+    "  demo: false,\n  categories: ['reviews'],\n  commerce: 'mock',",
+    {},
+    async (root) => {
+      addIntegration(root, "acme", "reviews");
+      // declared, no line yet: the declaration reaches the written config, no integration is wired
+      assert.equal((await setup(root, { install: false })).ok, true);
+      const declared = snapshot(root);
+      assert.match(
+        declared[CONFIG_GENERATED],
+        /categories: \["reviews"\] as const,/,
+      );
+      assert.doesNotMatch(declared[CONFIG_GENERATED], /reviews: "/);
+      assert.doesNotMatch(declared[GENERATED], /acme-reviews/);
+
+      assert.deepEqual(await use(root, ["reviews", "acme"]), { ok: true });
+      assert.equal((await loadConfig(root)).reviews, "acme");
+      const result = await setup(root, { install: false });
+      assert.equal(result.ok, true);
+      assert.ok(
+        integrationWorkspaces(root).includes("integrations/acme/reviews"),
+      );
+      assert.deepEqual(integrationDeps(root, "config/shop"), [
+        "@integrations/acme-reviews",
+        "@integrations/mock-commerce",
+      ]);
+      assert.match(
+        readFileSync(join(root, CONFIG_GENERATED), "utf8"),
+        /categories: \["reviews"\] as const,[\s\S]*reviews: "acme",/,
+      );
+      assert.match(
+        readFileSync(join(root, GENERATED), "utf8"),
+        /\{ id: "acme", integration: acmeReviews \}/,
+      );
+      const log = mock.method(console, "log", () => {});
+      try {
+        report(result);
+      } finally {
+        log.mock.restore();
+      }
+      assert.match(log.mock.calls[0].arguments[0], /\n {2}reviews: acme/);
+
+      // and out again: every file as it was
+      assert.deepEqual(await use(root, ["reviews", "none"]), { ok: true });
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.deepEqual(changed(declared, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "with the demo on, a shop's own category keeps one integration, so demo off gives the config and setup files back",
+  withShop(
+    "  demo: false,\n  categories: ['reviews'],\n  commerce: 'mock',\n  reviews: 'acme',",
+    {},
+    async (root) => {
+      addIntegration(root, "acme", "reviews");
+      addIntegration(root, "other", "reviews");
+      await setup(root, { install: false });
+      const before = snapshot(root);
+      for (const args of [
+        ["demo"],
+        ["reviews", "other"],
+        ["reviews", "acme"],
+      ]) {
+        assert.deepEqual(await use(root, args), { ok: true }, args.join(" "));
+      }
+      assert.equal((await loadConfig(root)).reviews, "acme");
+      assert.deepEqual(await use(root, ["demo", "off"]), { ok: true });
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "with a category declared, use and setup still refuse an unknown one and list SHOPin's categories and the shop's",
+  withShop(
+    "  demo: false,\n  categories: ['reviews'],\n  commerce: 'mock',",
+    {},
+    async (root) => {
+      const known =
+        "Known categories: commerce, search, cms, psp, auth, reviews.";
+      assert.deepEqual((await use(root, ["payments", "mock"])).errors, [
+        `Unknown category "payments". ${known} Fix: use one of them, or declare it in the shop config: categories: ['payments'].`,
+      ]);
+      addIntegration(root, "acme", "payments");
+      const before = snapshot(root);
+      assert.deepEqual((await setup(root, { install: false })).errors, [
+        `integrations/acme/payments/src/descriptor.ts declares the unknown category "payments". ${known} Fix: use one of them, or declare it in the shop config: categories: ['payments'].`,
+      ]);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "a shop's own category named like an object member (constructor) is set up like any other",
+  withShop(
+    "  demo: false,\n  categories: ['constructor'],\n  commerce: 'mock',\n  constructor: 'acme',",
+    {},
+    async (root) => {
+      addIntegration(root, "acme", "constructor");
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.ok(
+        integrationDeps(root, "config/shop").includes(
+          "@integrations/acme-constructor",
+        ),
+      );
+    },
+  ),
+);
+
+test(
+  "use on an own category named like an object member (constructor): none leaves its line out and back gives the file back",
+  withShop(
+    "  demo: false,\n  categories: ['constructor'],\n  commerce: 'mock',\n  constructor: 'acme',",
+    {},
+    async (root) => {
+      addIntegration(root, "acme", "constructor");
+      const file = join(root, CONFIG_FILE);
+      const original = readFileSync(file, "utf8");
+      assert.deepEqual(await use(root, ["constructor", "none"]), { ok: true });
+      assert.equal(Object.hasOwn(await loadConfig(root), "constructor"), false);
+      assert.deepEqual(await use(root, ["constructor", "acme"]), { ok: true });
+      assert.equal(readFileSync(file, "utf8"), original);
+    },
+  ),
+);
 
 test(
   "an integration package declaring an unknown category is refused with the known ones, before anything is written",
   withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
-    const pkg = join(root, "integrations/acme/payments");
-    mkdirSync(join(pkg, "src"), { recursive: true });
-    writeFileSync(
-      join(pkg, "package.json"),
-      JSON.stringify({ name: "@integrations/acme-payments" }),
-    );
-    writeFileSync(
-      join(pkg, "src/descriptor.ts"),
-      "export const descriptor = { category: 'payments', name: 'Acme', description: '', env: [], options: {} }\n",
-    );
+    addIntegration(root, "acme", "payments");
     const before = snapshot(root);
 
     const result = await setup(root, { install: false });
 
     assert.equal(result.ok, false);
     assert.deepEqual(result.errors, [
-      'integrations/acme/payments/src/descriptor.ts declares the unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
+      "integrations/acme/payments/src/descriptor.ts declares the unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
     ]);
     assert.deepEqual(changed(before, snapshot(root)), []);
   }),
@@ -270,6 +370,48 @@ test("a wrong pairing is refused and names the fix", () => {
   assert.deepEqual(result.errors, [
     'auth "acme" requires commerce "acme" (configured: "mock"). Fix: npm run use commerce mock auth mock, or npm run use auth acme commerce acme.',
   ]);
+});
+
+test("an integration of a shop's own category whose pairing is unmet is refused and names the fix", () => {
+  const needsAcme = {
+    id: "acme",
+    descriptor: {
+      category: "reviews",
+      env: [],
+      requires: { commerce: "acme" },
+    },
+  };
+  const result = resolveShop(
+    { demo: false, categories: ["reviews"], commerce: "mock", reviews: "acme" },
+    [...available, needsAcme],
+  );
+  assert.deepEqual(result.errors, [
+    'reviews "acme" requires commerce "acme" (configured: "mock"). Fix: npm run use reviews acme commerce acme.',
+  ]);
+});
+
+test("with the demo on, a selection that breaks an own category's pairing is not valid", () => {
+  const needsAcme = {
+    id: "acme",
+    descriptor: {
+      category: "reviews",
+      env: [],
+      requires: { commerce: "acme" },
+    },
+  };
+  const all = [...available, needsAcme];
+  const result = resolveShop(
+    {
+      demo: true,
+      categories: ["reviews"],
+      commerce: ["acme", "mock"],
+      reviews: "acme",
+    },
+    all,
+  );
+  assert.equal(result.ok, true);
+  assert.equal(isValidSelection({ commerce: "acme" }, result.shop, all), true);
+  assert.equal(isValidSelection({ commerce: "mock" }, result.shop, all), false);
 });
 
 test("several integrations in one category need the demo", () => {
@@ -339,7 +481,7 @@ test(
 );
 
 test(
-  "setup brings a vendor's support folders and names the missing env variables in .env",
+  "setup brings a vendor's support folders, lists the env variables .env does not name, and writes no .env",
   withShop(
     "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
     { env: "COMMERCETOOLS_PROJECT_KEY=shop\n" },
@@ -351,16 +493,29 @@ test(
         "integrations/commercetools/commerce",
         "integrations/commercetools/core",
       ]);
-      const env = readFileSync(join(root, ".env"), "utf8");
-      assert.match(env, /^COMMERCETOOLS_PROJECT_KEY=shop$/m);
-      assert.equal(env.match(/^COMMERCETOOLS_PROJECT_KEY=/gm).length, 1);
+      assert.equal(
+        readFileSync(join(root, ".env"), "utf8"),
+        "COMMERCETOOLS_PROJECT_KEY=shop\n",
+      );
+      assert.ok(!result.written.includes(".env"));
       for (const name of [
         "COMMERCETOOLS_CLIENT_ID",
         "COMMERCETOOLS_CLIENT_SECRET",
         "COMMERCETOOLS_STORE_KEYS",
       ]) {
-        assert.match(env, new RegExp(`^${name}=$`, "m"));
+        assert.ok(result.missingEnv.includes(name), name);
       }
+      assert.ok(!result.missingEnv.includes("COMMERCETOOLS_PROJECT_KEY"));
+      const log = mock.method(console, "log", () => {});
+      try {
+        report(result);
+      } finally {
+        log.mock.restore();
+      }
+      assert.match(
+        log.mock.calls.at(-1).arguments[0],
+        /^Set in \.env \(described in \.env\.example\): .*COMMERCETOOLS_CLIENT_ID/,
+      );
     },
   ),
 );
@@ -375,7 +530,7 @@ test(
       const result = await setup(root, { install: false });
       assert.equal(result.ok, false);
       assert.deepEqual(result.errors, [
-        'Unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
+        "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
       ]);
       assert.deepEqual(changed(before, snapshot(root)), []);
     },
@@ -400,7 +555,7 @@ test(
   withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
     const result = await use(root, ["payments", "mock"]);
     assert.deepEqual(result.errors, [
-      'Unknown category "payments". Known categories: commerce, search, cms, psp, auth.',
+      "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
     ]);
   }),
 );
@@ -427,7 +582,7 @@ test(
 );
 
 test(
-  "use switches a category by its one line, and with setup changes only the config, the setup files and .env",
+  "use switches a category by its one line, and with setup changes only the config and the setup files, never .env",
   withShop(
     "  demo: false,\n  // the shop's catalog\n  commerce: 'mock',\n  psp: 'mock',",
     { env: "FRONTEND_URL=http://localhost:3000\n" },
@@ -447,11 +602,13 @@ test(
       assert.deepEqual(
         changed(before, snapshot(root)),
         [
-          ".env",
           GENERATED,
           "config/shop/package.json",
           DEMO_GENERATED,
           STOREFRONT_GENERATED,
+          IMAGES_GENERATED,
+          // commercetools brings the storefront its image hosts
+          "apps/presentation/package.json",
           CONFIG_GENERATED,
           CONFIG_FILE,
           "package.json",
@@ -558,6 +715,170 @@ test(
       assert.deepEqual(changed(before, snapshot(root)), []);
     },
   ),
+);
+
+test(
+  "switching there and back, a category added and left out again with none, leaves the config as written (comment, no last comma), every setup file and .env byte for byte",
+  withShop(
+    "  demo: false,\n  commerce: 'mock', // the shop's catalog\n  auth: 'mock'",
+    { env: "FRONTEND_URL=http://localhost:3000\n" },
+    async (root) => {
+      await setup(root, { install: false });
+      const before = snapshot(root);
+      const there = [
+        ...["commerce", "commercetools", "auth", "commercetools"],
+        ...["search", "algolia"],
+      ];
+      assert.deepEqual(await use(root, there), { ok: true });
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.match(
+        readFileSync(join(root, CONFIG_FILE), "utf8"),
+        /^ {2}search: 'algolia',$/m,
+      );
+      assert.ok(changed(before, snapshot(root)).includes(GENERATED));
+      const back = ["commerce", "mock", "auth", "mock", "search", "none"];
+      assert.deepEqual(await use(root, back), { ok: true });
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "a category of the committed config left out and switched back returns to its place; a new key after a last line without a comma gets one",
+  withShop(COMMITTED, {}, async (root) => {
+    const original = readFileSync(join(root, CONFIG_FILE), "utf8");
+    for (const category of ["psp", "cms"]) {
+      const { [category]: id } = await loadConfig(root);
+      assert.deepEqual(await use(root, [category, "none"]), { ok: true });
+      assert.deepEqual(await use(root, [category, id]), { ok: true });
+      assert.equal(readFileSync(join(root, CONFIG_FILE), "utf8"), original);
+    }
+    writeConfig(root, "  demo: false,\n  commerce: 'mock'");
+    assert.deepEqual(await use(root, ["cms", "mock"]), { ok: true });
+    assert.deepEqual(await loadConfig(root), {
+      demo: false,
+      commerce: "mock",
+      cms: "mock",
+    });
+  }),
+);
+
+test(
+  "a config with CRLF line endings keeps them: a category left out and switched back gives the file back",
+  withShop(COMMITTED, {}, async (root) => {
+    const file = join(root, CONFIG_FILE);
+    const original = readFileSync(file, "utf8").replace(/\n/g, "\r\n");
+    writeFileSync(file, original);
+    assert.deepEqual(await use(root, ["cms", "none"]), { ok: true });
+    assert.doesNotMatch(readFileSync(file, "utf8"), /(^|[^\r])\n/);
+    assert.deepEqual(await use(root, ["cms", "mock"]), { ok: true });
+    assert.equal(readFileSync(file, "utf8"), original);
+  }),
+);
+
+test(
+  "a config out of category order comes back in category order: a re-added line goes after the nearest category before it",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  auth: 'mock',\n  cms: 'mock',",
+    {},
+    async (root) => {
+      const file = join(root, CONFIG_FILE);
+      assert.deepEqual(await use(root, ["cms", "none"]), { ok: true });
+      assert.deepEqual(await use(root, ["cms", "mock"]), { ok: true });
+      assert.match(
+        readFileSync(file, "utf8"),
+        /commerce: 'mock',\n {2}cms: 'mock',\n {2}auth: 'mock',/,
+      );
+    },
+  ),
+);
+
+test(
+  "use <category> none refuses, writing nothing, when a comment line sits above the key: switching back could not put it back",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  // pages and layout\n  cms: 'mock',\n  psp: 'mock',",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      assert.deepEqual((await use(root, ["cms", "none"])).errors, [
+        `${CONFIG_FILE}:6: the comment "// pages and layout" sits above "cms" and would stay behind; move or remove it by hand, then run the command again.`,
+      ]);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "use <category> none refuses when a blank line sits above the key, also below a comment: it would stay behind",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  // pages and layout\n\n  cms: 'mock',\n  psp: 'mock',",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      assert.deepEqual((await use(root, ["cms", "none"])).errors, [
+        `${CONFIG_FILE}:7: a blank line sits above "cms" and would stay behind; remove it by hand, then run the command again.`,
+      ]);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "use <category> none refuses when a blank line sits above the key, so switching back cannot move it",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n\n  cms: 'mock',\n  psp: 'mock',",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      assert.deepEqual((await use(root, ["cms", "none"])).errors, [
+        `${CONFIG_FILE}:6: a blank line sits above "cms" and would stay behind; remove it by hand, then run the command again.`,
+      ]);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "a block comment at the end of the line above is no comment line: none and back give the file back",
+  withShop(
+    "  demo: false,\n  commerce: 'mock', /* the platform */\n  cms: 'mock',\n  psp: 'mock',",
+    {},
+    async (root) => {
+      const file = join(root, CONFIG_FILE);
+      const original = readFileSync(file, "utf8");
+      assert.deepEqual(await use(root, ["cms", "none"]), { ok: true });
+      assert.deepEqual(await use(root, ["cms", "mock"]), { ok: true });
+      assert.equal(readFileSync(file, "utf8"), original);
+    },
+  ),
+);
+
+test(
+  "use refuses, writing nothing, when its edit would not give the intended config (a key inside a block comment)",
+  withShop(
+    "  demo: false,\n  /*\n  cms: 'mock',\n  */\n  commerce: 'mock',\n  cms: 'mock',",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      const result = await use(root, ["cms", "contentful"]);
+      assert.deepEqual(result.errors, [
+        `${CONFIG_FILE}: the edit would not give the intended config (is a key inside a comment?); edit it by hand.`,
+      ]);
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "use commerce none is refused: commerce is required",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    const before = snapshot(root);
+    const result = await use(root, ["commerce", "none"]);
+    assert.equal(result.ok, false);
+    assert.match(result.errors[0], /^commerce is required/);
+    assert.deepEqual(changed(before, snapshot(root)), []);
+  }),
 );
 
 test(
@@ -689,7 +1010,7 @@ test(
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.match(
         readFileSync(join(root, STOREFRONT_GENERATED), "utf8"),
-        /export const PaymentPage: ComponentType \| null = null/,
+        /export const PaymentPage: ComponentType<PaymentPageProps> \| null = null/,
       );
       assert.deepEqual(integrationDeps(root, "presentation"), []);
     },
@@ -710,6 +1031,97 @@ test(
       assert.deepEqual(integrationDeps(root, "presentation"), [
         "@integrations/mock-psp",
       ]);
+    },
+  ),
+);
+
+// --- what the configured integrations bring to the storefront: images (`exports["./images"]`), a CMS's preview
+// (`exports["./preview"]`) ---
+
+const images = (root) => readFileSync(join(root, IMAGES_GENERATED), "utf8");
+const server = (root) => readFileSync(join(root, STOREFRONT_GENERATED), "utf8");
+
+test(
+  "the storefront imports the images entry of each configured integration that has one, the configured CMS's preview, and depends on them",
+  withShop(
+    "  demo: false,\n  commerce: 'commercetools',\n  cms: 'contentful',",
+    {},
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.match(
+        images(root),
+        /import \{ images as commercetoolsCommerce \} from "@integrations\/commercetools-commerce\/images";\nimport \{ images as contentfulCms \} from "@integrations\/contentful-cms\/images";/,
+      );
+      assert.match(
+        images(root),
+        /export const imageSources: readonly ImageSource\[\] = \[\s*\.\.\.commercetoolsCommerce,\s*\.\.\.contentfulCms,?\s*\];/,
+      );
+      // client components read the images file: it imports no preview and no payment page
+      assert.doesNotMatch(images(root), /preview|page/);
+      // the server wiring refuses a client bundle, and takes the preview from the configured CMS
+      assert.match(server(root), /^import "server-only";$/m);
+      assert.match(
+        server(root),
+        /export \{ preview as cmsPreview \} from "@integrations\/contentful-cms\/preview";/,
+      );
+      assert.deepEqual(integrationDeps(root, "presentation"), [
+        "@integrations/commercetools-commerce",
+        "@integrations/contentful-cms",
+      ]);
+    },
+  ),
+);
+
+test(
+  "integrations without images or a preview bring nothing to the storefront",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    assert.equal((await setup(root, { install: false })).ok, true);
+    assert.match(
+      images(root),
+      /export const imageSources: readonly ImageSource\[\] = \[\];/,
+    );
+    // no CMS, no preview: the draft route answers 404
+    assert.match(
+      server(root),
+      /export const cmsPreview: CmsPreview \| null = null;/,
+    );
+    assert.deepEqual(integrationDeps(root, "presentation"), []);
+  }),
+);
+
+test(
+  "the mock CMS brings its preview",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  cms: 'mock',",
+    {},
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.match(
+        server(root),
+        /export \{ preview as cmsPreview \} from "@integrations\/mock-cms\/preview";/,
+      );
+      assert.deepEqual(integrationDeps(root, "presentation"), [
+        "@integrations/mock-cms",
+      ]);
+    },
+  ),
+);
+
+test(
+  "with several CMSes (demo), the preview is the configured default CMS's, the images every CMS's",
+  withShop(
+    "  demo: true,\n  commerce: 'mock',\n  cms: ['mock', 'contentful'],",
+    {},
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.match(
+        server(root),
+        /export \{ preview as cmsPreview \} from "@integrations\/mock-cms\/preview";/,
+      );
+      assert.match(
+        images(root),
+        /export const imageSources: readonly ImageSource\[\] = \[\.\.\.contentfulCms\];/,
+      );
     },
   ),
 );

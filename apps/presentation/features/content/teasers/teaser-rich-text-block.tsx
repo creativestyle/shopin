@@ -21,7 +21,7 @@ function createRenderNode(
     node: RichTextDocumentNode,
     index: number
   ): React.ReactNode {
-    const type = (node.nodeType ?? '').toString().toLowerCase()
+    const type = node.nodeType
     const renderChildren: RenderChildren = () =>
       node.content?.map((c, i) => renderNode(c, i)) ?? null
 

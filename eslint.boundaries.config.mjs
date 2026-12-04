@@ -16,29 +16,27 @@ import typescriptEslint from "typescript-eslint";
 import { shopinPlugin } from "@core/eslint-config/boundaries";
 
 /**
- * The composition root: the one file `npm run setup` writes from the shop config, which imports the configured
- * integration packages (their `integration` export, by package name only) for the BFF.
+ * The composition roots: the files `npm run setup` writes from the shop config, which import the configured
+ * integrations, per file through the package entries listed (export keys): the BFF's wiring their `integration`
+ * export ("."), the storefront's server wiring a CMS's preview ("./preview") and the psp's payment page ("./page"), its
+ * image file their image hosts ("./images", read by client components).
  */
 const WIRING = {
-  "@config/shop": "src/integrations.generated.ts",
-};
-
-/**
- * Every place outside integrations/ that may import an integration package: per package, per file, which ones.
- * - The storefront entry (the psp's payment page, wired by setup) goes when checkout hands the shopper to the payment integration's
- *   own page and the shop hosts no payment page.
- */
-const ALLOW = {
+  "@config/shop": { "src/integrations.generated.ts": ["."] },
   "@apps/presentation": {
-    "lib/integrations.generated.ts": ["@integrations/mock-psp"],
+    "lib/integrations.generated.ts": ["./preview", "./page"],
+    "lib/images.generated.ts": ["./images"],
   },
 };
+
+/** Every other place outside integrations/ that may import an integration package: per package, per file, which ones. */
+const ALLOW = {};
 
 /**
  * How many entries (package, file, integration) ALLOW holds today. Loading this config fails when the count
  * differs: lower it in the same change that removes an entry; never raise it to make room for a new one.
  */
-const ALLOW_ENTRIES = 1;
+const ALLOW_ENTRIES = 0;
 const allowEntries = Object.values(ALLOW)
   .flatMap((files) => Object.values(files))
   .reduce((count, integrations) => count + integrations.length, 0);
@@ -80,7 +78,10 @@ export default [
     plugins: { shopin: shopinPlugin },
     rules: {
       "shopin/integration-boundaries": "error",
-      "shopin/no-integration-imports": ["error", { allow: ALLOW, wiring: WIRING }],
+      "shopin/no-integration-imports": [
+        "error",
+        { allow: ALLOW, wiring: WIRING },
+      ],
       // lists every allowed import on each run; ALLOW_ENTRIES above keeps the list from growing
       "shopin/integration-import-exception": ["warn", { allow: ALLOW }],
       "shopin/no-relative-integration-path": "error",
