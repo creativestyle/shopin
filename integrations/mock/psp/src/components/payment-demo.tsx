@@ -1,21 +1,33 @@
 'use client'
 
+import { useState, useSyncExternalStore } from 'react'
 import { useParams } from 'next/navigation'
 import { useLocale } from 'next-intl'
+import type { PaymentPageProps } from '@core/contracts/cart/payment-method'
 
-export function PaymentDemo() {
+const subscribeNoop = () => () => {}
+
+export function PaymentDemo({ onPayNow }: PaymentPageProps) {
   const params = useParams()
   const locale = useLocale()
   const paymentId = params?.paymentId as string
+  const query = `paymentId=${encodeURIComponent(paymentId)}`
+  const [isPaying, setIsPaying] = useState(false)
+  // Pay Now stays disabled until hydration attaches its click handler
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false
+  )
 
-  const handlePayNow = () => {
-    // Redirect to success callback page which will handle order creation
-    window.location.href = `/${locale}/checkout/payment/success?paymentId=${paymentId}`
-  }
-
-  const handlePaymentFailure = () => {
-    // Redirect to failure callback page which will handle error display
-    window.location.href = `/${locale}/checkout/payment/failure?paymentId=${paymentId}`
+  const handlePayNow = async () => {
+    setIsPaying(true)
+    if (!(await onPayNow(paymentId))) {
+      setIsPaying(false)
+      return
+    }
+    // The success callback page creates the order
+    window.location.href = `/${locale}/checkout/payment/success?${query}`
   }
 
   return (
@@ -34,17 +46,19 @@ export function PaymentDemo() {
         <button
           type='button'
           onClick={handlePayNow}
+          disabled={!mounted || isPaying}
           className='inline-flex h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[40px] px-[30px] text-sm font-bold leading-tight text-white transition-all duration-200 bg-rose-700 hover:bg-rose-600 active:bg-rose-600 outline-none disabled:pointer-events-none disabled:cursor-default disabled:bg-gray-50 disabled:text-gray-300 w-full'
         >
           Pay Now
         </button>
-        <button
-          type='button'
-          onClick={handlePaymentFailure}
-          className='inline-flex h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[40px] border-2 border-gray-950 bg-white px-[30px] text-sm font-bold leading-tight text-gray-950 transition-all duration-200 hover:bg-gray-50 active:bg-gray-50 outline-none disabled:pointer-events-none disabled:cursor-default disabled:border-gray-300 disabled:bg-transparent disabled:text-gray-300 w-full'
+        {/* The failure callback page shows the error */}
+        <a
+          href={`/${locale}/checkout/payment/failure?${query}`}
+          aria-disabled={isPaying}
+          className='inline-flex h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[40px] border-2 border-gray-950 bg-white px-[30px] text-sm font-bold leading-tight text-gray-950 transition-all duration-200 hover:bg-gray-50 active:bg-gray-50 outline-none aria-disabled:pointer-events-none aria-disabled:cursor-default aria-disabled:border-gray-300 aria-disabled:bg-transparent aria-disabled:text-gray-300 w-full'
         >
           Simulate Failed Payment
-        </button>
+        </a>
       </div>
     </div>
   )

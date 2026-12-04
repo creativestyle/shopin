@@ -47,3 +47,23 @@ export const InitiatePaymentRequestSchema = z.object({
 export type InitiatePaymentRequest = z.infer<
   typeof InitiatePaymentRequestSchema
 >
+
+/** The demo payment provider (`provider` of its payment methods). */
+export const DEMO_PAYMENT_PROVIDER = 'mocked'
+
+/**
+ * Authorize demo payment request schema
+ */
+export const AuthorizeDemoPaymentRequestSchema = z.object({
+  cartId: z.string(),
+})
+
+export type AuthorizeDemoPaymentRequest = z.infer<
+  typeof AuthorizeDemoPaymentRequestSchema
+>
+
+/** What the storefront hands the configured psp's payment page. */
+export interface PaymentPageProps {
+  /** Authorizes the payment; resolves false when it was not authorized. */
+  onPayNow: (paymentId: string) => Promise<boolean>
+}

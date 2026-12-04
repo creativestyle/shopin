@@ -38,7 +38,8 @@ function SuggestionItem({
       <button
         type='button'
         onClick={onClick}
-        className='flex cursor-pointer items-center gap-2 text-left text-sm text-gray-700 hover:text-gray-950'
+        data-search-option
+        className='flex cursor-pointer items-center gap-2 lord-of-the-focus-ring text-left text-sm text-gray-700 hover:text-gray-950'
       >
         <SearchIcon className='size-4 flex-shrink-0 text-gray-400' />
         <span>
@@ -63,11 +64,64 @@ const boldRenderer = (chunks: React.ReactNode) => (
   <span className='font-bold'>{chunks}</span>
 )
 
+// Arrow keys move focus through suggestions and product cards, and back up to the input
+function moveFocus(
+  event: React.KeyboardEvent,
+  input: HTMLInputElement | null,
+  results: HTMLElement | null,
+  setQuery: React.Dispatch<React.SetStateAction<string>>
+) {
+  const options = Array.from(
+    results?.querySelectorAll<HTMLElement>('[data-search-option]') ?? []
+  )
+  const index = options.indexOf(event.target as HTMLElement)
+  if (index >= 0 && typeIntoInput(event, input, setQuery)) {
+    return
+  }
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+  if (!step || options.length === 0) {
+    return
+  }
+  if (index < 0 && (event.target !== input || step < 0)) {
+    return
+  }
+  event.preventDefault()
+  const next = index + step
+  if (next < 0) {
+    input?.focus()
+  } else {
+    options[Math.min(next, options.length - 1)]?.focus()
+  }
+}
+
+// Typing on a focused option keeps editing the search term
+function typeIntoInput(
+  event: React.KeyboardEvent,
+  input: HTMLInputElement | null,
+  setQuery: React.Dispatch<React.SetStateAction<string>>
+) {
+  if (event.ctrlKey || event.metaKey || event.altKey) {
+    return false
+  }
+  const printable = event.key.length === 1 && event.key !== ' '
+  if (!printable && event.key !== 'Backspace') {
+    return false
+  }
+  event.preventDefault()
+  setQuery((query) => (printable ? query + event.key : query.slice(0, -1)))
+  input?.focus()
+  return true
+}
+
 export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
   const t = useTranslations('common')
   const locale = useLocale()
   const router = useRouter()
   const [query, setQuery] = React.useState('')
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  const resultsRef = React.useRef<HTMLDivElement>(null)
+  const resultsId = React.useId()
+  const hintId = React.useId()
   const { results, isLoading } = useProductSearch(query)
 
   const suggestions = results?.suggestions ?? []
@@ -147,10 +201,26 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                 placeholder={t('searchPlaceholder')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) =>
+                  moveFocus(e, inputRef.current, resultsRef.current, setQuery)
+                }
+                ref={inputRef}
                 autoFocus
                 aria-label={t('searchPlaceholder')}
+                aria-describedby={hintId}
+                aria-controls={
+                  query.length >= MIN_SEARCH_QUERY_LENGTH
+                    ? resultsId
+                    : undefined
+                }
                 className='w-full border-none bg-transparent text-sm leading-normal font-normal text-gray-900 outline-none placeholder:text-gray-500'
               />
+              <span
+                id={hintId}
+                className='sr-only'
+              >
+                {t('searchKeyboardHint')}
+              </span>
             </form>
 
             {/* Close Button - Desktop only */}
@@ -162,7 +232,14 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
 
           {/* Search Results */}
           {query.length >= MIN_SEARCH_QUERY_LENGTH && (
-            <div className='border-t border-gray-100 px-5 py-6 lg:px-[30px]'>
+            <div
+              id={resultsId}
+              ref={resultsRef}
+              onKeyDown={(e) =>
+                moveFocus(e, inputRef.current, resultsRef.current, setQuery)
+              }
+              className='border-t border-gray-100 px-5 py-6 lg:px-[30px]'
+            >
               {isLoading && (
                 <div className='flex min-h-[400px] items-center justify-center'>
                   <span className='text-sm text-gray-500'>{t('loading')}</span>
@@ -189,13 +266,19 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                         {t('suggestions')}
                       </h3>
                       {suggestions.length > 0 ? (
-                        <ul className='flex flex-col gap-2'>
+                        <ul
+                          aria-label={t('suggestions')}
+                          className='flex flex-col gap-2'
+                        >
                           {suggestions.map((suggestion) => (
                             <SuggestionItem
                               key={suggestion}
                               suggestion={suggestion}
                               query={query}
-                              onClick={() => setQuery(suggestion)}
+                              onClick={() => {
+                                setQuery(suggestion)
+                                inputRef.current?.focus()
+                              }}
                             />
                           ))}
                         </ul>
@@ -222,6 +305,7 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                               locale={locale}
                               imageClassName='lg:h-60 lg:min-h-0 lg:grow-0 lg:basis-auto'
                               onClick={() => onOpenChange(false)}
+                              data-search-option
                             />
                           ))}
                         </div>

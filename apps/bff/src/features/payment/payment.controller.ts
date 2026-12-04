@@ -11,8 +11,11 @@ import {
   ApiTags,
   ApiOkResponse,
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiInternalServerErrorResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
 } from '@nestjs/swagger'
 import { SecureRateLimit } from '../../common/throttler/secure-rate-limit.decorator'
 import { PaymentService } from './payment.service'
@@ -20,11 +23,13 @@ import {
   PaymentMethodsResponseSchema,
   SetPaymentMethodRequestSchema,
   InitiatePaymentRequestSchema,
+  AuthorizeDemoPaymentRequestSchema,
 } from '@core/contracts/cart/payment-method'
 import type {
   PaymentMethodsResponse,
   SetPaymentMethodRequest,
   InitiatePaymentRequest,
+  AuthorizeDemoPaymentRequest,
 } from '@core/contracts/cart/payment-method'
 import { CartResponseSchema } from '@core/contracts/cart/cart'
 import type { CartResponse } from '@core/contracts/cart/cart'
@@ -60,7 +65,11 @@ export class PaymentController {
     description: 'Payment method set successfully',
   })
   @ApiBadRequestResponse({
-    description: 'Invalid request data',
+    description:
+      'Invalid request data, or a payment method that is not offered',
+  })
+  @ApiConflictResponse({
+    description: 'The cart payment is already processed and cannot be replaced',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
@@ -89,5 +98,29 @@ export class PaymentController {
     @ZodBody(InitiatePaymentRequestSchema) request: InitiatePaymentRequest
   ): Promise<{ paymentLink: string }> {
     return await this.paymentService.initiatePayment(request.cartId)
+  }
+
+  @Post('demo/authorize')
+  @SecureRateLimit()
+  @UseCsrfGuard()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({
+    description: 'Demo payment authorized',
+  })
+  @ApiBadRequestResponse({
+    description: 'Cart has no demo payment',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Cart not found, or the demo payment provider is not configured',
+  })
+  @ApiInternalServerErrorResponse({
+    description: 'Internal server error',
+  })
+  async authorizeDemoPayment(
+    @ZodBody(AuthorizeDemoPaymentRequestSchema)
+    request: AuthorizeDemoPaymentRequest
+  ): Promise<void> {
+    await this.paymentService.authorizeDemoPayment(request.cartId)
   }
 }
