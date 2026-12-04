@@ -155,6 +155,25 @@ Two suites live here:
 - **Platform** (`specs/`): variant routing, draft preview, ISR and locales against the recording mock
   BFF. Predates these rules; see "Open deviations" below.
 
+### Every test change starts and ends with INDEX.md
+
+[INDEX.md](INDEX.md) lists every test of both suites by title, and every helper, fixture and
+locator group they share, file-private ones included, with each one's first doc-comment paragraph.
+
+1. **Before** writing, changing, moving or deleting any test or helper here, read INDEX.md, then the
+   specs of the area and the helpers the change needs.
+2. **While** changing:
+   - A case an existing test covers gets no second test; the existing test is extended.
+   - A step, check or read that a helper already does is reused or extended, never written again
+     under another name. This holds inside a file too: a file-private helper in `pages.ts` is listed
+     in the index as well, and is reused like an exported one.
+   - When two helpers turn out to do the same, they are merged in the pull request that finds them,
+     and the move is named there (section 2).
+   - A new helper gets a doc comment: its first paragraph is the helper's line in the index.
+3. **After** changing, run `npm run test-index` and commit the updated INDEX.md with the change. Check
+   its diff lists what the change added and drops what it removed. INDEX.md is generated, never edited
+   by hand; `npm run lint` (the pre-commit hook and CI) fails while it is out of date.
+
 ### Shared code
 
 Journey shared code lives in `journeys/support/`. Specs import from it and define nothing of their own.
