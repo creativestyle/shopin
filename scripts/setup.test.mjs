@@ -521,6 +521,37 @@ test(
 );
 
 test(
+  "setup names the required variables unset in .env and the environment, before the BFF stops on them",
+  withShop(
+    "  demo: false,\n  commerce: 'commercetools',",
+    { env: "COMMERCETOOLS_PROJECT_KEY=shop\nCOMMERCETOOLS_CLIENT_ID=\n" },
+    async (root) => {
+      const result = await setup(root, {
+        install: false,
+        env: { COMMERCETOOLS_API_URL: "https://api.example" },
+      });
+      // empty counts as unset; the environment counts; an optional one (COMMERCETOOLS_STORE_KEYS) is not named
+      assert.deepEqual(result.unset, [
+        "COMMERCETOOLS_CLIENT_ID",
+        "COMMERCETOOLS_CLIENT_SECRET",
+        "COMMERCETOOLS_AUTH_URL",
+      ]);
+      const log = mock.method(console, "log", () => {});
+      try {
+        report(result);
+      } finally {
+        log.mock.restore();
+      }
+      const printed = log.mock.calls.map((c) => c.arguments[0]).join("\n");
+      assert.match(
+        printed,
+        /Set before starting the BFF: COMMERCETOOLS_CLIENT_ID, COMMERCETOOLS_CLIENT_SECRET, COMMERCETOOLS_AUTH_URL/,
+      );
+    },
+  ),
+);
+
+test(
   "setup refuses an unknown category, lists the known ones and changes nothing",
   withShop(
     "  demo: false,\n  commerce: 'mock',\n  payments: 'mock',",

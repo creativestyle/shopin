@@ -89,13 +89,16 @@ export class AuthService {
   }
 
   async logout(): Promise<void> {
-    const { logoutService } = this.dataSourceFactory.getAuthServices()
-    const tokens = await this.tokenStorageService.getTokens()
-    const logoutRequest: LogoutRequest = {
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+    // A sign-in whose platform rejected the credentials cannot end its session there; the shop's own still ends
+    if (this.dataSourceFactory.isAvailable('auth')) {
+      const { logoutService } = this.dataSourceFactory.getAuthServices()
+      const tokens = await this.tokenStorageService.getTokens()
+      const logoutRequest: LogoutRequest = {
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+      }
+      await logoutService.logout(logoutRequest)
     }
-    await logoutService.logout(logoutRequest)
 
     // Sign-out ends the session of every data source, not only the current one
     this.tokenStorageService.clearAllTokens()

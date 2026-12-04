@@ -1,4 +1,5 @@
-import { Module, Global, Scope } from '@nestjs/common'
+import { Module, Global, Logger, Scope } from '@nestjs/common'
+import type { CredentialsCheck } from '@core/integration-kit'
 import { REQUEST } from '@nestjs/core'
 import type { Request } from 'express'
 import { DataSourceFactory } from './data-source.factory'
@@ -8,12 +9,42 @@ import {
   SELECTION,
   selectionFor,
   SHOP_INTEGRATIONS,
+  type InstalledIntegration,
   type RequestSelection,
 } from '../shop/shop'
 // Present only with the demo on: without it no request can choose its integrations
 import { readSelection } from '@config/shop'
 
 const { all } = SHOP_INTEGRATIONS
+
+/** The integrations whose platform rejected the credentials at start: each one's check, once, in parallel. */
+const UNAVAILABLE = 'UNAVAILABLE'
+const checked = all.filter(({ integration }) => integration.credentialsCheck)
+async function checkCredentials(
+  checks: CredentialsCheck[]
+): Promise<Set<InstalledIntegration>> {
+  const logger = new Logger('Shop')
+  const accepted = await Promise.all(
+    checked.map(async ({ id, integration }, i) => {
+      try {
+        return await checks[i]!.check()
+      } catch (error) {
+        // A check that throws is no answer: the kit's rule, kept here for every integration
+        logger.warn(
+          `Could not check the credentials of ${integration.descriptor.category} "${id}" at start: ${error instanceof Error ? error.message : String(error)}`
+        )
+        return true
+      }
+    })
+  )
+  const unavailable = checked.filter((_, i) => !accepted[i])
+  for (const { id, integration } of unavailable) {
+    logger.error(
+      `${integration.descriptor.category} "${id}" is unavailable: its platform rejected the credentials. It answers 503 until the BFF starts with the right ones.`
+    )
+  }
+  return new Set(unavailable)
+}
 
 @Global()
 @Module({
@@ -34,13 +65,28 @@ const { all } = SHOP_INTEGRATIONS
         isPlatformSignIn(SHOP_INTEGRATIONS, selection),
     },
     {
+      provide: UNAVAILABLE,
+      // singletons only: built once, while the BFF starts
+      inject: checked.map(({ integration }) => integration.credentialsCheck!),
+      useFactory: (...checks: CredentialsCheck[]) => checkCredentials(checks),
+    },
+    {
       provide: DataSourceFactory,
-      inject: [SELECTION, ...all.map(({ integration }) => integration.port)],
-      useFactory: (selection: RequestSelection, ...ports: unknown[]) =>
+      inject: [
+        SELECTION,
+        UNAVAILABLE,
+        ...all.map(({ integration }) => integration.port),
+      ],
+      useFactory: (
+        selection: RequestSelection,
+        unavailable: Set<InstalledIntegration>,
+        ...ports: unknown[]
+      ) =>
         new DataSourceFactory(
           SHOP_INTEGRATIONS,
           new Map(all.map((installed, i) => [installed, ports[i]])),
-          selection
+          selection,
+          unavailable
         ),
     },
   ],

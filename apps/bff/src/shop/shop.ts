@@ -10,7 +10,9 @@ import {
   type ResolvedShop,
   type Selection,
 } from '@core/integration-kit'
+import { Logger } from '@nestjs/common'
 import { config, installed } from '@config/shop'
+import './shop-env'
 
 export interface InstalledIntegration {
   id: string
@@ -31,6 +33,77 @@ export interface ResolvedIntegrations {
  * without running setup takes effect after the next setup and build.
  */
 export function resolveIntegrations(
+  shopConfig: unknown,
+  packages: readonly InstalledIntegration[],
+  env: Readonly<Record<string, string | undefined>> = {}
+): ResolvedIntegrations {
+  const resolved = resolveInstalled(shopConfig, packages)
+  // Why each integration is left out: the required variables it lacks (an empty one counts as unset)
+  const left = new Map<InstalledIntegration, string>()
+  for (const installed of resolved.all) {
+    const names = installed.integration.descriptor.env.filter((n) => !env[n])
+    if (names.length) {
+      left.set(installed, `needs ${names.join(', ')}`)
+    }
+  }
+  if (!left.size) {
+    return resolved
+  }
+  // The installed integrations of a category, SHOPin's or the shop's own, in config order
+  const inCategory = (category: string) =>
+    resolved.all.filter((i) => i.integration.descriptor.category === category)
+  // then, until nothing more goes, what requires an integration left out
+  for (let more = true; more; ) {
+    more = false
+    for (const installed of resolved.all.filter((i) => !left.has(i))) {
+      const [needed, id] =
+        Object.entries(installed.integration.descriptor.requires ?? {}).find(
+          ([category, id]) =>
+            !inCategory(category).some(
+              (other) => other.id === id && !left.has(other)
+            )
+        ) ?? []
+      if (needed) {
+        left.set(installed, `requires ${needed} "${id}", which is left out`)
+        more = true
+      }
+    }
+  }
+  const describe = ([{ id, integration }, reason]: [
+    InstalledIntegration,
+    string,
+  ]) => `${integration.descriptor.category} "${id}" ${reason}`
+  // A shop stops; a demo leaves the integration out where its category keeps another one
+  const stops = [...left].filter(
+    ([{ integration }]) =>
+      !resolved.shop.demo ||
+      inCategory(integration.descriptor.category).every((other) =>
+        left.has(other)
+      )
+  )
+  if (stops.length) {
+    throw new Error(
+      `The BFF cannot start; set the variables in .env or the environment:\n${stops.map((l) => `  - ${describe(l)}`).join('\n')}`
+    )
+  }
+  new Logger('Shop').warn(
+    `Left out of the demo: ${[...left].map(describe).join('; ')}`
+  )
+  const config: Record<string, unknown> = {
+    demo: true,
+    categories: Object.keys(resolved.shop.own),
+  }
+  for (const { id, integration } of resolved.all.filter((i) => !left.has(i))) {
+    const category = integration.descriptor.category
+    config[category] = [...((config[category] as string[]) ?? []), id]
+  }
+  return resolveInstalled(
+    config,
+    packages.filter((installed) => !left.has(installed))
+  )
+}
+
+function resolveInstalled(
   shopConfig: unknown,
   packages: readonly InstalledIntegration[]
 ): ResolvedIntegrations {
@@ -72,7 +145,11 @@ export function resolveIntegrations(
   }
 }
 
-export const SHOP_INTEGRATIONS = resolveIntegrations(config, installed)
+export const SHOP_INTEGRATIONS = resolveIntegrations(
+  config,
+  installed,
+  process.env
+)
 
 /** The integrations one request uses: the config's defaults, or (demo only) the visitor's valid choice. */
 export interface RequestSelection {

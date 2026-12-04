@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseEnv } from "node:util";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const CONFIG_FILE = "config/shop/shopin.config.ts";
@@ -118,13 +119,11 @@ export async function checkShop(root, config) {
 /** The variables the configured integrations read that .env does not name: setup lists them, it never writes .env. */
 function missingEnv(root, { shop, available }) {
   const env = join(root, ".env");
-  const present = existsSync(env)
-    ? parseEnvNames(readFileSync(env, "utf8"))
-    : new Set();
+  const present = existsSync(env) ? parseEnv(readFileSync(env, "utf8")) : {};
   const read = available
     .filter((a) => inUse(shop, a.descriptor.category).includes(a.id))
-    .flatMap((a) => a.descriptor.env);
-  return [...new Set(read)].filter((name) => !present.has(name));
+    .flatMap((a) => [...a.descriptor.env, ...(a.descriptor.optionalEnv ?? [])]);
+  return [...new Set(read)].filter((name) => !(name in present));
 }
 
 /** The ids a resolved shop uses for a category, SHOPin's or its own. */
@@ -132,15 +131,6 @@ const inUse = (shop, category) =>
   Object.hasOwn(shop.categories, category)
     ? shop.categories[category]
     : shop.own[category];
-
-function parseEnvNames(text) {
-  return new Set(
-    text
-      .split("\n")
-      .map((line) => /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1])
-      .filter(Boolean),
-  );
-}
 
 /** The files setup writes for a resolved shop: { relative path: new content }, only those that change. */
 export async function planFiles(root, { shop, available, support }) {
@@ -453,7 +443,26 @@ export function writeFiles(root, files) {
 const run = (command, args, cwd) =>
   execFileSync(command, args, { cwd, stdio: "inherit" });
 
-export async function setup(root = REPO, { install = true, exec = run } = {}) {
+/** The required variables of the configured integrations that neither .env nor the environment sets (or sets empty). */
+function unsetEnv(root, { shop, available }, env) {
+  const envFile = join(root, ".env");
+  const values = {
+    ...(existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {}),
+    ...env,
+  };
+  return [
+    ...new Set(
+      available
+        .filter((a) => inUse(shop, a.descriptor.category).includes(a.id))
+        .flatMap(({ descriptor }) => descriptor.env),
+    ),
+  ].filter((name) => !values[name]);
+}
+
+export async function setup(
+  root = REPO,
+  { install = true, exec = run, env = process.env } = {},
+) {
   const config = await loadConfig(root);
   const checked = await checkShop(root, config);
   if (!checked.ok) {
@@ -479,6 +488,7 @@ export async function setup(root = REPO, { install = true, exec = run } = {}) {
     ok: true,
     shop: checked.shop,
     written,
+    unset: unsetEnv(root, checked, env),
     missingEnv: missingEnv(root, checked),
   };
 }
@@ -506,6 +516,10 @@ export function report(result) {
   console.log(
     `Shop${result.shop.demo ? " (demo on)" : ""}:\n${lines.join("\n")}`,
   );
+  if (result.unset.length) {
+    // Without them the BFF does not start (a demo leaves their integration out)
+    console.log(`Set before starting the BFF: ${result.unset.join(", ")}`);
+  }
   if (result.missingEnv.length) {
     console.log(
       `Set in .env (described in .env.example): ${result.missingEnv.join(", ")}`,

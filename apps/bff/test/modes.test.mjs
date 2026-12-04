@@ -16,38 +16,11 @@ import { randomBytes } from 'node:crypto'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
+import { STAND_INS, useStandIns } from './support/stand-ins.cjs'
 
 const key = () => randomBytes(32).toString('base64')
-// The E2E stack's stand-ins (test/e2e/stack/start-stack.ts, bffFallbackEnv): a vendor boots, a request fails fast
-const DEAD_URL = 'http://127.0.0.1:9'
-const STAND_INS = {
-  COMMERCETOOLS_CLIENT_ID: 'e2e',
-  COMMERCETOOLS_CLIENT_SECRET: 'e2e',
-  COMMERCETOOLS_PROJECT_KEY: 'e2e',
-  COMMERCETOOLS_API_URL: DEAD_URL,
-  COMMERCETOOLS_AUTH_URL: DEAD_URL,
-  CONTENTFUL_SPACE: 'e2e',
-  CONTENTFUL_ENVIRONMENT: 'e2e',
-  CONTENTFUL_ACCESS_TOKEN: 'e2e',
-  CONTENTFUL_PREVIEW_ACCESS_TOKEN: 'e2e',
-}
 const { installed } = await import('@config/shop')
-// The variables of the vendors the config serves (the mock reads none); set here, they win over the root .env
-const vendorEnv = new Set(
-  installed
-    .filter(({ id }) => id !== 'mock')
-    .flatMap(({ integration }) => integration.descriptor.env)
-)
-for (const name of Object.keys(process.env)) {
-  if (/^(COMMERCETOOLS|CONTENTFUL|ALGOLIA)_/.test(name)) {
-    delete process.env[name]
-  }
-}
-for (const name of vendorEnv) {
-  if (name in STAND_INS) {
-    process.env[name] = STAND_INS[name]
-  }
-}
+useStandIns(installed)
 Object.assign(process.env, {
   JWT_ENCRYPTION_KEY: key(),
   JWT_SIGNING_KEY: key(),
@@ -91,8 +64,8 @@ after(() => app?.close())
 test('a configured vendor runs on the stand-ins, never on credentials from the root .env', async () => {
   const { ConfigService } = await import('@nestjs/config')
   const configService = app.get(ConfigService)
-  for (const name of vendorEnv) {
-    if (name in STAND_INS) {
+  for (const { integration } of installed) {
+    for (const name of integration.descriptor.env) {
       assert.equal(configService.get(name), STAND_INS[name], name)
     }
   }
@@ -135,11 +108,21 @@ test("capabilities report the config's default for every category", async () => 
   const response = await request(app.getHttpServer())
     .get('/bff/capabilities')
     .expect(200)
-  assert.deepEqual(response.body, {
+  const { unavailable, ...served } = response.body
+  assert.deepEqual(served, {
     demo: config.demo,
     selection: 'shop',
     integrations: DEFAULTS,
   })
+  // Only Contentful and Algolia may be: their stand-ins reach the real hosts, which may reject them. commercetools'
+  // stand-in is a dead URL (no answer, never a rejection), and the mock checks nothing
+  const mayReject = CATEGORIES.filter((c) =>
+    ['contentful', 'algolia'].includes(DEFAULTS[c])
+  )
+  for (const [category, reason] of Object.entries(unavailable)) {
+    assert.ok(mayReject.includes(category), category)
+    assert.equal(reason, 'credentials-rejected')
+  }
 })
 
 /** A browser's cookie jar: the BFF's cookies are Secure, which supertest's agent does not send over http. */

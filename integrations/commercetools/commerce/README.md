@@ -12,7 +12,7 @@ Env are set in the **repo root `.env`**. See [root `.env.example`](../../../.env
 
 ## API client scopes
 
-Create the API client in **Merchant Center → Settings → Developer settings → API clients** (its key becomes `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET`). At start the BFF asks commercetools which scopes the client has and logs any it lacks; `manage_project` covers all of them.
+Create the API client in **Merchant Center → Settings → Developer settings → API clients** (its key becomes `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET`). At start the BFF asks commercetools for the client's token: a rejected client makes commerce (and commercetools sign-in) unavailable, an accepted one has its scopes checked, and any it lacks are logged; `manage_project` covers all of them.
 
 Every commercetools shop:
 

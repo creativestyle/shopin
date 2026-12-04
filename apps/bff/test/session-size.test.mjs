@@ -3,6 +3,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { useStandIns } from './support/stand-ins.cjs'
+
+// The token storage loads the shop, which starts only with its vendors' variables set
+useStandIns((await import('@config/shop')).installed)
 
 const { TokenStorageService } =
   await import('../dist/common/token-management/token-storage.service.js')
