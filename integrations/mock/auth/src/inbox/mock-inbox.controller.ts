@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common'
 import { readPasswordResetMail } from './password-reset-inbox'
 
-/** The mails the mock would send, for tests; served only where the BFF installs mock auth. */
+/** The mails the mock would send, for tests; served only with mock auth and MOCK_AUTH_TEST_INBOX=true. */
 @Controller('mock-auth/inbox')
 export class MockInboxController {
   @Get('password-reset')

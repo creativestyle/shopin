@@ -1,15 +1,24 @@
 import { Module } from '@nestjs/common'
+import { ConditionalModule } from '@nestjs/config'
 import { MockCoreModule } from '@integrations/mock-core'
 import * as services from './services/auth'
-import { MockInboxController } from './inbox/mock-inbox.controller'
+import {
+  MOCK_AUTH_TEST_INBOX,
+  MockInboxModule,
+} from './inbox/mock-inbox.module'
 import { MockAuthServiceProviderImpl } from './mock-auth-service-provider'
 
 export const MOCK_AUTH_SERVICE_PROVIDER = 'MOCK_AUTH_SERVICE_PROVIDER'
 
 @Module({
-  imports: [MockCoreModule],
-  // Its routes exist only where the BFF installs mock auth
-  controllers: [MockInboxController],
+  imports: [
+    MockCoreModule,
+    // Waits for .env: anyone could read a reset token here, so only test stacks turn it on
+    ConditionalModule.registerWhen(
+      MockInboxModule,
+      (env) => env[MOCK_AUTH_TEST_INBOX] === 'true'
+    ),
+  ],
   providers: [
     ...Object.values(services),
     {
