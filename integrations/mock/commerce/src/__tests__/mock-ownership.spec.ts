@@ -1,5 +1,7 @@
 import { randomUUID } from 'crypto'
 import { CartService, CustomerService, OrderService } from '..'
+import { CartPaymentService } from '../services'
+import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
 import {
   MockSessionService,
   endSession,
@@ -50,6 +52,20 @@ async function registerVerified(email: string) {
 }
 
 const guestSession = () => openSession().tokens
+
+/** Orders need an authorized payment. */
+async function payCart(
+  services: ReturnType<typeof createServices>,
+  cartId: string
+) {
+  const payment = new CartPaymentService(services.cart)
+  await payment.setPaymentMethod(cartId, {
+    paymentMethodId: 'invoice',
+    provider: DEMO_PAYMENT_PROVIDER,
+    paymentMethodName: 'Invoice',
+  })
+  await payment.recordPaymentAuthorization(cartId, DEMO_PAYMENT_PROVIDER)
+}
 
 /** Sign-in as mock auth does it: a fresh customer session, and the guest's session handed over and ended. */
 function signIn(customerId: string, guestAccessToken?: string) {
@@ -125,6 +141,7 @@ describe('mock customer, cart and order ownership', () => {
       country: 'US',
       email,
     })
+    await payCart(services, cart.id)
     const order = await services.order.createOrder({ cartId: cart.id })
 
     expect(order.email).toBe(email)
@@ -188,6 +205,7 @@ describe('mock customer, cart and order ownership', () => {
     const first = signIn(customerId)
     services.useToken(first.accessToken)
     const cart = await services.cart.createCart()
+    await payCart(services, cart.id)
     const order = await services.order.createOrder({ cartId: cart.id })
     endSession(first.sessionId)
 

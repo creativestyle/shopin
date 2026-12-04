@@ -29,12 +29,12 @@ const ALWAYS = [
   'view_project_settings',
   'manage_customers',
   'view_customers',
+  'manage_payments',
 ]
 // Customers and guests commercetools did not sign in: the project API on their behalf
 const OUTSIDE_SIGN_IN = [
   'manage_orders',
   'manage_shopping_lists',
-  'manage_payments',
   'view_shipping_methods or view_orders',
 ]
 
@@ -55,7 +55,6 @@ describe('commercetools start-up scope check', () => {
           ...ALWAYS,
           'manage_orders',
           'manage_shopping_lists',
-          'manage_payments',
           'view_orders'
         ),
         'shop',
@@ -96,7 +95,6 @@ describe('commercetools start-up scope check', () => {
 
     expect(missing).toEqual([
       'manage_shopping_lists',
-      'manage_payments',
       'view_shipping_methods or view_orders',
     ])
     expect(fetchToken).toHaveBeenCalledWith(

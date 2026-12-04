@@ -26,13 +26,14 @@ Every commercetools shop:
 | `view_project_settings`                                                                                              | The project (countries, currencies, languages)                            |
 | `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in |
 | `view_customers`                                                                                                     | Customer lookup by e-mail                                                 |
+| `manage_payments`                                                                                                    | The payment authorization an order needs (the demo payment records it)    |
 
 Only when the shop can serve a request without commercetools' own sign-in (an outside sign-in provider, or no sign-in at all), since commerce then acts for the shopper through the project API:
 
-| Scopes                                                      | Used for                              |
-| ----------------------------------------------------------- | ------------------------------------- |
-| `manage_orders`, `manage_shopping_lists`, `manage_payments` | Carts and orders, wishlists, payments |
-| `view_shipping_methods` or `view_orders`                    | Shipping methods for a cart           |
+| Scopes                                   | Used for                    |
+| ---------------------------------------- | --------------------------- |
+| `manage_orders`, `manage_shopping_lists` | Carts and orders, wishlists |
+| `view_shipping_methods` or `view_orders` | Shipping methods for a cart |
 
 Only when `cartFields.writable` names a field (see [Cart fields](#cart-fields)):
 

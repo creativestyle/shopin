@@ -11,6 +11,8 @@ import { ProductCollectionToolbarWrapper } from '@/features/productCollection/pr
 import { ActiveFilters } from '@/features/productCollection/active-filters'
 import { useFilterState } from '@/features/productCollection/use-filter-params'
 import { ITEMS_PER_PAGE, SEARCH_PARAM_PAGE, MIN_PAGE } from '@config/constants'
+import { Button } from '@/components/ui/button'
+import { Link } from '@/lib/navigation'
 
 interface SearchResultsContentProps {
   locale: string
@@ -94,6 +96,13 @@ export function SearchResultsContent({
             {t('emptyTitle', { query })}
           </p>
           <p className='text-base text-gray-300'>{t('emptyMessage')}</p>
+          <Button
+            variant='secondary'
+            scheme='black'
+            asChild
+          >
+            <Link href='/'>{t('emptyCta')}</Link>
+          </Button>
         </div>
       )}
 
