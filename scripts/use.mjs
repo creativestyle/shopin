@@ -19,7 +19,7 @@ const NONE = "none";
 
 const USAGE =
   "Usage: npm run use <category> <integration|none> [<category> <integration|none> ...]\n" +
-  "       (e.g. npm run use commerce commercetools auth commercetools)\n" +
+  "       (e.g. npm run use commerce mock auth mock)\n" +
   "       npm run use demo [off]";
 
 const literal = (value, quote = "'") =>
@@ -69,9 +69,7 @@ async function nextConfig(root, config, args) {
           ? { use: choice, options: demo }
           : choice;
       };
-      // Demo: every integration of a configured category, the current default first; off: the default alone,
-      // without the options the demo gave it
-      const [first] = choices;
+      // Demo: every integration of a configured category, the current default first; off: the default alone
       next[category] = on
         ? [
             ...choices,
@@ -79,9 +77,7 @@ async function nextConfig(root, config, args) {
               .map((a) => a.id)
               .filter((id) => !choices.some((c) => idOf(c) === id)),
           ].map(withDemo)
-        : isDeepStrictEqual(withDemo(idOf(first)), first)
-          ? idOf(first)
-          : first;
+        : choices[0];
     }
     return { next };
   }

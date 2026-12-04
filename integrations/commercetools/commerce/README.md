@@ -46,7 +46,7 @@ Each storefront language ([`config/locales.json`](../../../config/locales.json))
 commerce: { use: "commercetools", options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } } },
 ```
 
-A language without a store key stops the BFF at start, naming `storeKeys`; a key that names no Store fails each add to cart with a 500, and the BFF log names the key and the language. `npm run use` rewrites a choice with options when it is on one line; a choice written over several lines is edited by hand.
+`storeKeys` is required: setup and `npm run use` refuse commercetools commerce without it, and a language without a store key stops the BFF at start, naming `storeKeys`; a key that names no Store fails each add to cart with a 500, and the BFF log names the key and the language. `npm run use` rewrites a choice with options when it is on one line; a choice written over several lines is edited by hand.
 
 **Channels** are read from the store, not configured here. When the store has a distribution channel, product prices (product page, search, category listings, wishlist) and the lines added to the cart are priced by it; with several, the first is used and the BFF logs which. Stock stays summed over all supply channels. The BFF reads each store again after 5 minutes, so a Store channel change needs no restart; pages the storefront caches show it once they revalidate. A store that cannot be read is logged and read again on the next request; meanwhile prices are selected without a channel, and adding to the cart fails rather than add a line without its channel.
 

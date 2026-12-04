@@ -14,6 +14,8 @@ export const REQUIRED_CATEGORIES: readonly Category[] = ['commerce']
 export interface IntegrationOption {
   description: string
   default?: string | number | boolean
+  /** The integration cannot start without it: setup refuses a choice that leaves it out. */
+  required?: boolean
 }
 
 /** What an integration package declares about itself: one per package, in `src/descriptor.ts`. A shop's own
@@ -349,6 +351,19 @@ export function resolveShop(
       if (!known.includes(id)) {
         errors.push(
           `No ${key} integration "${id}". Available for ${key}: ${list(known)}.`
+        )
+      }
+    }
+    for (const choice of choices) {
+      const id = isChoiceWithOptions(choice) ? choice.use : choice
+      const given = isChoiceWithOptions(choice) ? choice.options : {}
+      const required = Object.entries(
+        available.find((a) => a.id === id && a.descriptor.category === key)
+          ?.descriptor.options ?? {}
+      ).filter(([name, option]) => option.required && !(name in given))
+      for (const [name] of required) {
+        errors.push(
+          `${key} "${id}" needs the option "${name}". Fix: give it in the shop config, e.g. ${key}: { use: '${id}', options: { ${name}: … } }.`
         )
       }
     }
