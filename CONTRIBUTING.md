@@ -12,7 +12,7 @@ Thank you for your interest in contributing to the SHOPin storefront accelerator
 
 - Run `npm run lint` and `npm run format` before committing.
 - Run `npm run check-types` to verify TypeScript.
-- Ensure tests pass: `npm run test`.
+- Ensure tests pass: `npm run test`; when the change touches `integrations/` or `demo/`, also `npm run integrations:check`.
 
 ## Submitting changes
 

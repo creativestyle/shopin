@@ -11,7 +11,7 @@ SHOPin Storefront Accelerator — a modular e-commerce storefront built as a Tur
 - **Frontend:** Next.js 16 (App Router, RSC), React 19 with React Compiler, Tailwind CSS 4, Radix UI, React Query, react-hook-form
 - **Backend:** NestJS 11, Express, Zod validation, Pino logging, jose (JWT/JWE)
 - **Docs:** Storybook 10 (with RSC support), Typedoc
-- **Testing:** Jest 30, Testing Library, Supertest
+- **Testing:** Jest 30 (apps), node:test (integrations, demo, scripts), Testing Library, Supertest
 - **Code quality:** ESLint 9, Prettier 3, TypeScript 5.x strict, Husky + lint-staged
 
 ## Monorepo layout
@@ -61,7 +61,8 @@ demo/               # Optional demo packages (removable for production)
 | `npm run use <cat> <name> …` | Switch categories' integrations in the shop config (checked together), then setup |
 | `npm run dev`                | Start all dev servers                                                             |
 | `npm run build`              | Production build                                                                  |
-| `npm run test`               | Run all tests                                                                     |
+| `npm run test`               | Run every test except the integrations' and demo packages'                        |
+| `npm run integrations:check` | Type-check, lint and test every installed integration and demo package            |
 | `npm run lint`               | ESLint across all packages                                                        |
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)            |
 | `npm run format`             | Prettier across all packages                                                      |
@@ -109,7 +110,7 @@ Before any Next.js work, find and read the relevant doc in `node_modules/next/di
 ## Quality checklist (before committing)
 
 1. `npm run check-types` — TypeScript passes
-2. `npm run test` — all tests pass
+2. `npm run test` — all tests pass; when the change touches `integrations/` or `demo/`, also `npm run integrations:check`
 3. `npm run lint` — no lint errors
 4. `npm run format` — apply formatting fixes (writes changes)
 
