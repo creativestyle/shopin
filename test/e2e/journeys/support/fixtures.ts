@@ -8,12 +8,12 @@
  *   skipped with a reason in CI. Both are reported as not run.
  * - On the local mock stack, any browser request to an outside host fails the test.
  * - `faults` drives the fault proxy and resets it after the test.
+ * - `newAccount` registers an account the test signs in to itself.
  * - `signedInTest` signs in (per test) as an account only its worker uses, with
  *   an empty cart. `freshAccountTest` signs in as an account of its own, for
  *   tests that change the password or e-mail.
- * - `newAccount` holds the details of an account a test registers itself;
- *   `customer` is a confirmed account the page is not signed in as, and
- *   `customerContext` a second browser signed in as it.
+ * - `newAccountContext` is a second browser signed in as `newAccount`;
+ *   `signUpAccount` holds the details of an account a test registers itself.
  * - On another integration, each test's cart and wishlist are emptied after it
  *   and every account is logged for the run's cleanup report.
  */
@@ -27,7 +27,7 @@ import {
 } from '@playwright/test'
 import { BFF_URL, STOREFRONT_URL, USES_EXTERNAL_STACK } from '../../config'
 import { isMockRun, resolveIntegrations } from '../../stack/integration-choice'
-import { bffApi, emptyCart, emptyWishlist } from './bff-api'
+import { bffApi, emptyCart, emptyWishlist, signInThroughBff } from './bff-api'
 import { journeyStorageState } from './cookies'
 import { faultProxy, type FaultProxy } from './faults'
 import { logCreated } from './run'
@@ -60,8 +60,8 @@ type StorageState = Awaited<ReturnType<typeof signIn>>
 type TestFixtures = {
   faults: FaultProxy
   newAccount: Account
-  customer: Account
-  customerContext: BrowserContext
+  newAccountContext: BrowserContext
+  signUpAccount: Account
   tagGuard: void
   outsideRequestGuard: void
   runDataCleanup: void
@@ -116,10 +116,7 @@ async function createAccount(browser: Browser, label: string) {
 
 async function signIn(browser: Browser, account: Account) {
   const context = await newApiContext(browser)
-  await bffApi(context.request).post('auth/login', {
-    email: account.email,
-    password: account.password,
-  })
+  await signInThroughBff(bffApi(context.request), account)
   const state = await context.storageState()
   await context.close()
   return state
@@ -220,7 +217,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await faultProxy.reset()
   },
 
-  newAccount: async ({ page }, use) => {
+  /** An account of its own, not signed in: for a guest who signs in later. */
+  newAccount: async ({ browser }, use) => {
+    await use(await createAccount(browser, 'new'))
+  },
+
+  signUpAccount: async ({ page }, use) => {
     const account = accountDetails('signup')
     let registered = false
     page.on('response', (response) => {
@@ -238,14 +240,10 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     }
   },
 
-  customer: async ({ browser }, use) => {
-    await use(await createAccount(browser, 'customer'))
-  },
-
-  customerContext: async (
+  newAccountContext: async (
     {
       browser,
-      customer,
+      newAccount,
       viewport,
       userAgent,
       locale,
@@ -265,7 +263,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       hasTouch,
       deviceScaleFactor,
       baseURL: STOREFRONT_URL,
-      storageState: await signIn(browser, customer),
+      storageState: await signIn(browser, newAccount),
     })
     const expectNoneBlocked = await blockOutsideRequests(context)
     await use(context)

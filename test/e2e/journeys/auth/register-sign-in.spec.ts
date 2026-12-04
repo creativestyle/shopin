@@ -23,15 +23,15 @@ test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
   test(
     'guest registers and keeps both cart lines',
     { tag: ['@desktop', '@priority-high', '@unverified'] },
-    async ({ page, newAccount }) => {
+    async ({ page, signUpAccount }) => {
       for (const href of await findProductUrls(page, 2)) {
         await addProductToCart(page, href)
       }
       const names = await readCartLineNames(page, 2)
 
       await openRoute(page, ROUTES.signUp)
-      await registerAndConfirm(page, newAccount)
-      await signInAs(page, newAccount)
+      await registerAndConfirm(page, signUpAccount)
+      await signInAs(page, signUpAccount)
 
       await expectCartLines(page, names)
     }
@@ -40,15 +40,15 @@ test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
   test(
     'customer signs in with a guest line and keeps it beside their earlier line',
     { tag: ['@desktop', '@priority-high', '@unverified'] },
-    async ({ page, customer, customerContext }) => {
+    async ({ page, newAccount, newAccountContext }) => {
       const [earlierHref, guestHref] = await findProductUrls(page, 2)
-      const earlier = await addCartLineIn(customerContext, earlierHref)
+      const earlier = await addCartLineIn(newAccountContext, earlierHref)
 
       await addProductToCart(page, guestHref)
       const [guest] = await readCartLineNames(page, 1)
 
       await openRoute(page, ROUTES.signIn)
-      await signInAs(page, customer)
+      await signInAs(page, newAccount)
       await expectCartLines(page, [guest, earlier])
     }
   )
@@ -56,12 +56,12 @@ test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
   test(
     'signing out leaves no customer lines in the cart',
     { tag: ['@desktop', '@priority-high', '@unverified'] },
-    async ({ page, customer, customerContext }) => {
+    async ({ page, newAccount, newAccountContext }) => {
       const [href] = await findProductUrls(page, 1)
-      const customerLine = await addCartLineIn(customerContext, href)
+      const customerLine = await addCartLineIn(newAccountContext, href)
 
       await openRoute(page, ROUTES.signIn)
-      await signInAs(page, customer)
+      await signInAs(page, newAccount)
       await expectCartLines(page, [customerLine])
 
       await signOut(page)
