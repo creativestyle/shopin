@@ -66,3 +66,11 @@ test("removing the whole commercetools vendor on the mock checks that npm ls lis
   );
   assert.ok(!new RegExp(leg.absent).test("├── @integrations/mock-core@0.0.0"));
 });
+
+test("removing the whole mock vendor does not count the demo's packages named after it", () => {
+  const leg = all.find((l) => l.name === "remove integrations/mock" && !l.demo);
+  const absent = new RegExp(leg.absent);
+  assert.ok(absent.test("├── @integrations/mock-core@0.0.0"));
+  assert.ok(!absent.test("├── @demo/mock-tracking-tags@0.0.0"));
+  assert.ok(!absent.test("├─┬ jest-mock@30.0.5"));
+});

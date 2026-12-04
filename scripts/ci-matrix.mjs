@@ -23,13 +23,9 @@ function paired(config, available) {
   for (const category of CATEGORIES) {
     const of = available.filter((a) => a.descriptor.category === category);
     if (next[category] === undefined) continue;
-    if (
-      fits(
-        next,
-        of.find((a) => a.id === next[category]),
-      )
-    )
-      continue;
+    // an id not on disk does not fit either
+    const current = of.find((a) => a.id === next[category]);
+    if (current && fits(next, current)) continue;
     const other = of.find((a) => fits(next, a));
     if (other) next[category] = other.id;
     else delete next[category];
@@ -78,8 +74,10 @@ export async function legs(root = REPO) {
       if (id) config[category] = id;
     }
     // npm ls must list none of it: its packages, and for a whole vendor its SDKs (named after it)
+    // (its own packages, an `@<vendor>/` scope, a package named after it; not another package that merely contains
+    // its name, such as the demo's mock tags)
     const absent = vendor
-      ? `[@/ ]${vendor}[-/@]`
+      ? `@integrations/${vendor}-|@${vendor}/|\\s${vendor}@`
       : gone.map((p) => `${p.packageName}@`).join("|");
     return [false, true].map((demo) => ({
       name: `remove ${name}${demo ? " (demo)" : ""}`,

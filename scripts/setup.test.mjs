@@ -105,6 +105,7 @@ const changed = (before, after) =>
     .filter((f) => before[f] !== after[f])
     .sort();
 
+const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 const readJson = (root, path) =>
   JSON.parse(readFileSync(join(root, path), "utf8"));
 
@@ -959,4 +960,97 @@ test(
       }
     },
   ),
+);
+
+test(
+  "a line the user adds below setup's block is theirs: setup never takes it back",
+  withShop(
+    "  demo: false,\n  commerce: 'commercetools',",
+    { env: "FRONTEND_URL=http://localhost:3000\n" },
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      const env = `${readFileSync(join(root, ".env"), "utf8")}JWT_SECRET=kept\n`;
+      writeFileSync(join(root, ".env"), env);
+      writeConfig(root, "  demo: false,\n  commerce: 'mock',");
+      rmSync(join(root, "integrations/commercetools"), { recursive: true });
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.equal(
+        readFileSync(join(root, ".env"), "utf8"),
+        "FRONTEND_URL=http://localhost:3000\nJWT_SECRET=kept\n",
+      );
+    },
+  ),
+);
+
+test(
+  "config:check names a root script that runs a deleted package, and leaves the developer's .env out",
+  withShop(
+    // the mock CMS reads a variable: setup would add its name to an empty .env
+    "  demo: false,\n  commerce: 'mock',\n  cms: 'mock',",
+    { env: "FRONTEND_URL=http://localhost:3000\n" },
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      const rootJson = readJson(root, "package.json");
+      rootJson.scripts = {
+        ...rootJson.scripts,
+        "auth:sync": "npm run sync -w @integrations/commercetools-auth",
+      };
+      writeFileSync(join(root, "package.json"), json(rootJson));
+      // a name setup would add to .env is no reason to fail
+      writeFileSync(join(root, ".env"), "");
+      assert.deepEqual(await configCheck(root), { ok: true, errors: [] });
+      rmSync(join(root, "integrations/commercetools/auth"), {
+        recursive: true,
+      });
+      assert.deepEqual(await configCheck(root), {
+        ok: false,
+        errors: [
+          "setup would change package.json. Fix: npm run setup, and commit what it writes.",
+        ],
+      });
+    },
+  ),
+);
+
+test(
+  "a root script for a package only switched away from, or naming a path that is no package, stays",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  cms: 'contentful',",
+    {},
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      const scripts = {
+        "cms:migrate": "npm run migrate -w @integrations/contentful-migration",
+        "lint:migration": "eslint integrations/contentful/migration",
+      };
+      const rootJson = readJson(root, "package.json");
+      rootJson.scripts = { ...rootJson.scripts, ...scripts };
+      writeFileSync(join(root, "package.json"), json(rootJson));
+      assert.equal((await use(root, ["cms", "mock"])).ok, true);
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.deepEqual(
+        Object.keys(readJson(root, "package.json").scripts).filter(
+          (s) => s in scripts,
+        ),
+        Object.keys(scripts),
+      );
+    },
+  ),
+);
+
+test(
+  "setup names a configured package that depends on an integration the config does not use",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    const path = "integrations/mock/commerce/package.json";
+    const pkg = readJson(root, path);
+    pkg.peerDependencies = {
+      ...pkg.peerDependencies,
+      "@integrations/contentful-cms": "*",
+    };
+    writeFileSync(join(root, path), json(pkg));
+    const result = await setup(root, { install: false });
+    assert.deepEqual(result.errors, [
+      "@integrations/mock-commerce depends on @integrations/contentful-cms, which the config does not use. Fix: configure it, or switch away from @integrations/mock-commerce.",
+    ]);
+  }),
 );

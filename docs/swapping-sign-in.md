@@ -1,0 +1,36 @@
+# Swapping the sign-in
+
+Sign-in is the `auth` category: an integration that signs shoppers up, in and out, and resets passwords. It answers
+with an `Identity` (`core/contracts/src/auth/identity.ts`): the provider, the person's stable id there, the e-mail and
+whether that e-mail is verified. Which commerce customer that person is, the BFF decides.
+
+## Two kinds of sign-in
+
+- **A platform's own sign-in** (commercetools auth, mock auth) keeps its accounts in the commerce platform. Its
+  descriptor `requires` that commerce, so setup refuses it with any other one, and at sign-in it may hand the
+  platform's customer over (`handover` in `SignInResult`), the guest's cart taken along.
+- **Any other sign-in** is linked by its identity, in `apps/bff/src/features/auth/customer-link.service.ts`: the
+  customer with external id `<provider>|<subject>`, else the customer with that verified e-mail (the external id is
+  attached), else a new customer. An unverified e-mail is refused. The guest's cart then becomes the customer's
+  (`adoptGuest`). From then on commerce acts for that customer through the commerce session (`COMMERCE_SESSION_TOKEN`).
+  The commerce integration does the finding and creating in its `CustomerLinkService`.
+
+A handover from a sign-in that does not require the configured commerce is ignored and logged.
+
+## Switching
+
+```bash
+npm run use auth <integration>
+```
+
+Leaving the `auth` line out of the shop config runs the shop without sign-in. A sign-in SHOPin has no package for
+is a new package `integrations/<vendor>/auth`: its port (`Port<'auth'>`, `getAuthServices()`) serves the services
+in `AllAuthServices` (`core/contracts/src/core/data-source-interfaces.ts`). `integrations/mock/auth` is the smallest
+one to start from, but it is the mock's own sign-in. In a copy for an outside sign-in:
+
+- drop `requires` from the descriptor: without it, the sign-in is linked as above and works with any commerce whose
+  `CustomerLinkService` finds and creates customers;
+- drop `@integrations/mock-core` (another vendor's core, which the boundary lint refuses) and its module: accounts
+  live at your provider;
+- send no `handover`: the BFF ignores it from a sign-in that does not require the configured commerce;
+- report `emailVerified` as your provider knows it: the BFF links by e-mail only when it is verified.

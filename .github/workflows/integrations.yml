@@ -69,9 +69,10 @@ jobs:
       - name: Check types
         run: npm run check-types
 
-      # The unit tests, the BFF's boot tests among them
+      # The packages' unit tests, the BFF's boot tests among them. Not the root tests: they check the repository as
+      # committed, which ci.yml does on every pull request
       - name: Test
-        run: npm run test
+        run: npx turbo run test
 
       - name: Nothing of the removed packages is installed
         if: matrix.leg.absent

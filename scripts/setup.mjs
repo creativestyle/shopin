@@ -123,22 +123,25 @@ export async function checkShop(root, config) {
   const result = resolveShop(config, found.available);
   const errors = [...found.errors, ...(result.ok ? [] : result.errors)];
   if (!errors.length) {
-    // A shop package that depends on an integration package no longer in integrations/
+    // A shop package that depends on an integration package the shop will not install (npm would look for it on
+    // the registry): deleted from integrations/, or not configured
     const present = new Set(
       [...found.available, ...found.support].map((p) => p.packageName),
     );
-    for (const { path, packageName } of shopPackages({
-      shop: result.shop,
-      ...found,
-    }).packages) {
+    const { packages } = shopPackages({ shop: result.shop, ...found });
+    const installed = new Set(packages.map((p) => p.packageName));
+    for (const { path, packageName } of packages) {
       const pkg = readJson(join(root, path, "package.json"));
       for (const dep of Object.keys({
         ...pkg.dependencies,
         ...pkg.devDependencies,
+        ...pkg.peerDependencies,
       })) {
-        if (dep.startsWith(INTEGRATION_SCOPE) && !present.has(dep)) {
+        if (dep.startsWith(INTEGRATION_SCOPE) && !installed.has(dep)) {
           errors.push(
-            `${packageName} depends on ${dep}, which is not in ${INTEGRATIONS}/. Fix: restore it, or switch away from ${packageName}.`,
+            present.has(dep)
+              ? `${packageName} depends on ${dep}, which the config does not use. Fix: configure it, or switch away from ${packageName}.`
+              : `${packageName} depends on ${dep}, which is not in ${INTEGRATIONS}/. Fix: restore it, or switch away from ${packageName}.`,
           );
         }
       }
@@ -150,21 +153,35 @@ export async function checkShop(root, config) {
 }
 
 const envName = (line) => /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1];
-/** Heads each block of names setup adds to .env: setup may take back what it added under it */
+/** Open and close each block of names setup adds to .env: setup may take back only what lies between the two */
 const ENV_HEADER =
   "# Added by npm run setup: read by the configured integrations, set their values";
+const ENV_END = "# End of what npm run setup added";
 
-/** .env without the names in setup's blocks that none of `read` is, and their emptied headers. */
+/** .env without the names in setup's closed blocks that none of `read` is, and without the blocks that empties. */
 function withoutUnread(env, read) {
-  let block = false;
-  const lines = env.split("\n").filter((line) => {
-    if (line === ENV_HEADER) return (block = true);
-    if (!line.trim() || line.startsWith("#")) block = false;
-    return !(block && envName(line) && !read.has(envName(line)));
-  });
-  return lines
-    .join("\n")
-    .replace(new RegExp(`\\n*${ENV_HEADER}(?=\\n\\n|\\n?$)`, "g"), "");
+  const lines = env.split("\n");
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const end = lines[i] === ENV_HEADER ? lines.indexOf(ENV_END, i) : -1;
+    const next = lines.indexOf(ENV_HEADER, i + 1);
+    // A block without its end (written before the end existed) is left as it is
+    if (end < 0 || (next >= 0 && next < end)) {
+      out.push(lines[i]);
+      continue;
+    }
+    const kept = lines
+      .slice(i + 1, end)
+      .filter((line) => !envName(line) || read.has(envName(line)));
+    if (kept.length) {
+      out.push(lines[i], ...kept, ENV_END);
+    } else {
+      // with the blank line setup put before it
+      while (out.at(-1) === "") out.pop();
+    }
+    i = end;
+  }
+  return out.join("\n");
 }
 
 /** The files setup writes for a resolved shop: { relative path: new content }, only those that change. */
@@ -204,15 +221,21 @@ export async function planFiles(root, { shop, available, support }) {
     ...rootJson.workspaces.filter((w) => !w.startsWith(`${INTEGRATIONS}/`)),
     ...packages.map((p) => p.path).sort(),
   ];
-  // No root script that runs an integration package the shop no longer has
-  const installed = new Set(packages.flatMap((p) => [p.packageName, p.path]));
+  // No root script that runs an integration package deleted from integrations/ (one only switched away from stays,
+  // for a switch back)
+  const onDisk = new Set([...available, ...support].map((p) => p.packageName));
+  const runsDeleted = (command) =>
+    (command.match(/@integrations\/[\w.-]+/g) ?? []).some(
+      (name) => !onDisk.has(name),
+    ) ||
+    [
+      ...command.matchAll(
+        /(?:^|[\s"'=]|\.\/)(integrations\/[\w.-]+\/[\w.-]+)/g,
+      ),
+    ].some(([, path]) => !existsSync(join(root, path)));
   rootJson.scripts = Object.fromEntries(
-    Object.entries(rootJson.scripts ?? {}).filter(([, command]) =>
-      (
-        command.match(
-          /@integrations\/[\w.-]+|\bintegrations\/[\w.-]+\/[\w.-]+/g,
-        ) ?? []
-      ).every((name) => installed.has(name)),
+    Object.entries(rootJson.scripts ?? {}).filter(
+      ([, command]) => !runsDeleted(command),
     ),
   );
   update("package.json", json(rootJson));
@@ -321,7 +344,7 @@ export async function planFiles(root, { shop, available, support }) {
     update(
       ".env",
       missing.length
-        ? `${env.replace(/\n*$/, "\n")}\n${ENV_HEADER}\n${missing.map((n) => `${n}=`).join("\n")}\n`
+        ? `${env.replace(/\n*$/, "\n")}\n${ENV_HEADER}\n${missing.map((n) => `${n}=`).join("\n")}\n${ENV_END}\n`
         : env,
     );
   }
@@ -542,10 +565,13 @@ export async function configCheck(root = REPO) {
   if (!checked.ok) {
     return checked;
   }
-  const errors = Object.keys(await planFiles(root, checked)).map(
-    (path) =>
-      `setup would change ${path}. Fix: npm run setup, and commit what it writes.`,
-  );
+  // .env is the developer's own and never committed: setup completes it, the check leaves it out
+  const errors = Object.keys(await planFiles(root, checked))
+    .filter((path) => path !== ".env")
+    .map(
+      (path) =>
+        `setup would change ${path}. Fix: npm run setup, and commit what it writes.`,
+    );
   const lockFile = join(root, "package-lock.json");
   if (existsSync(lockFile)) {
     const configured = new Set(

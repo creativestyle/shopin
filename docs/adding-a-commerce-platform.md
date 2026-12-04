@@ -1,0 +1,81 @@
+# Adding a commerce platform
+
+A commerce integration is a package that serves the commerce port: the twelve services in
+`PortServices['commerce']` (`core/integration-kit/src/index.ts`), whose methods and types are in
+`core/contracts/src/core/data-source-interfaces.ts`. Start from the mock commerce, which serves all of them from
+memory, and replace each service's source with calls to your platform. There is no scaffolding command.
+
+## 1. Copy the mock
+
+```bash
+cp -r integrations/mock/commerce integrations/<vendor>/commerce
+```
+
+In the copy:
+
+- `package.json`: name it `@integrations/<vendor>-commerce` (the boundary lint checks the name against the folders),
+  drop `@faker-js/faker` and `@integrations/mock-core`, add your platform's SDK. The `NODE_OPTIONS` in its `test`
+  script are only for faker (an ESM package): drop them too.
+- `src/descriptor.ts`: your platform's `name` and `description`, the `env` names it reads (setup adds them to
+  `.env`), its `options`.
+- `src/index.ts`: export `integration` with your module, its port token and a `classifyError` that reads your
+  platform's errors (`not-found`, `conflict`, `bad-request`, `bad-gateway`, `unavailable`, `timeout`;
+  `PortErrorKind`). The commercetools one is in `integrations/commercetools/commerce/src/index.ts`.
+- `src/generators/` and `src/helpers/generateSeed.ts` build the mock's invented data: delete them once nothing
+  uses them.
+
+## 2. Replace the sources
+
+| Mock code                                                                                                            | Replace with                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/client/client.module.ts` (`MockApi`, faker)                                                                     | Your platform's API client as a Nest provider. Read credentials with `ConfigService`, never `process.env`. A client your sign-in package shares goes into `integrations/<vendor>/core`                             |
+| `MockCoreModule`, `MockSessionService` (`@integrations/mock-core`)                                                   | Whom a request acts for: `COMMERCE_SESSION_TOKEN` (`CommerceSession.getOwner()`: a linked customer or a guest's anonymous id) when the sign-in is not yours; your own token under `ACCESS_TOKEN_TOKEN` when it is  |
+| `services/product.service.ts`, `product-collection.service.ts`, `product-search.service.ts`, `navigation.service.ts` | Catalog calls (product by slug, category with paging, sort, filters and price range, search, the category tree), mapped to the product, collection, search and navigation schemas                                  |
+| `services/store-config.service.ts`                                                                                   | The countries you ship to and sell in                                                                                                                                                                              |
+| `services/cart.service.ts`, `cart-payment.service.ts`                                                                | Your platform's cart: create, read, line items, addresses, shipping methods, discount codes, the payment method; carts kept in a `Map` today                                                                       |
+| `services/order.service.ts`                                                                                          | Order from cart, one order, the customer's orders                                                                                                                                                                  |
+| `services/customer.service.ts`, `customer-address.service.ts`                                                        | The signed-in customer's profile and address book                                                                                                                                                                  |
+| `services/customer-link.service.ts`                                                                                  | Find or create the customer for a sign-in that is not yours (external id `<provider>\|<subject>`, verified e-mail), and hand a guest's cart over (`adoptGuest`). With only your own sign-in, it still has to exist |
+| `services/wishlist.service.ts`                                                                                       | Wishlists (shopping lists), kept in a `Map` today                                                                                                                                                                  |
+| `src/mock-service-provider.ts`                                                                                       | Keep: the class behind the port token, returning the twelve services from `getServices()`                                                                                                                          |
+
+The types guide each method: the service interfaces in `core/contracts` say what is called with what, and each
+answer must parse with its schema. Optional schema fields may stay empty; the storefront then leaves that part out.
+
+## 3. Make it the shop's commerce
+
+Setup installs only what the shop config names, so the new package becomes a workspace, with its SDK installed, once
+the config uses it. The committed config signs in with the mock, which requires the mock commerce: `npm run use`
+refuses another commerce while that line stays and cannot leave a category out. Without a sign-in package for your
+platform, delete the `auth` line in `config/shop/shopin.config.ts` by hand first (the shop then serves guests only;
+see [Swapping the sign-in](swapping-sign-in.md)).
+
+```bash
+npm run use commerce <vendor>            # with your own sign-in package: npm run use commerce <vendor> auth <vendor>
+npm run config:check && npm run check-types && npm run lint && npm run test
+```
+
+The boundary lint runs over your package from the moment it exists; the CI matrix on `main` switches to it and
+removes it in turn without further setup.
+
+## 4. Run the contract suite
+
+`commerceContract` from `@core/integration-kit/testing` walks a shopper's path through every method (catalog, a
+guest cart through checkout, a customer linked from an outside sign-in with addresses and a wishlist, an order). It
+returns every answer that does not parse, every call that throws, and every write that did not take effect (a line
+not added, an address not stored, an order not listed). The mock runs it in
+`integrations/mock/commerce/src/__tests__/contract.spec.ts`, which builds the module with Nest's testing module and
+stand-ins for what the BFF provides (language, the commerce session's owner, a logger).
+
+The mock needs no account, so its run is part of `npm run test`. Against a real platform:
+
+- **Keep it out of `test`.** `npm run test` and the CI matrix run without your credentials (turbo passes no
+  variables a task does not list). Move the spec to its own script, e.g. `"test:contract": "jest --testRegex
+contract\\.spec\\.ts$"`, and exclude it from `test`.
+- **Give the stand-in what your module injects:** your token under `ACCESS_TOKEN_TOKEN` if your sign-in is the
+  platform's own, `ConfigModule.forRoot()` if you read credentials with `ConfigService`.
+- **Run it against a test project** with its credentials in the environment and a `discountCode` it accepts:
+
+```bash
+npm run test:contract -w @integrations/<vendor>-commerce
+```

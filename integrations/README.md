@@ -27,7 +27,7 @@ Every integration package has a descriptor (`src/descriptor.ts`, `defineIntegrat
 Each integration stands alone. A package sits at `integrations/<vendor>/<folder>` and is named `@integrations/<vendor>-<folder>`. A file in it imports only:
 
 - its own files (no relative path out of its folder) and its vendor's `core`, never another integration,
-- the kit's author API (`@core/integration-kit`; `@core/integration-kit/testing` once the kit ships its contract suite); its `/core` fails the lint and the type check (`@core/typescript-config/integration.json`, which maps it to a file that is a type error),
+- the kit's author API (`@core/integration-kit`, and in its tests `@core/integration-kit/testing`, the contract suite); its `/core` fails the lint and the type check (`@core/typescript-config/integration.json`, which maps it to a file that is a type error),
 - Node builtins and the packages its own `package.json` declares (`@core/contracts`, `@core/i18n`, `@config/constants`, a shared `@core` package, its SDK; for a type-only import, its `@types` package), never app, demo or test code.
 
 It never reaches `process`: it reads the environment through Nest's `ConfigService`, or what the host passes in (a CMS's `./preview` gets the storefront's environment). The package's `scripts/` folder and a tooling package (no descriptor and not a vendor's `core`, e.g. `contentful/migration`) are command-line tools, outside that rule.

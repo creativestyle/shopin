@@ -30,8 +30,10 @@ core/
   typescript-config/ # Shared tsconfig bases
   logger-config/    # Pino logger configuration
   draft-token/      # Draft mode utilities
+  integration-kit/  # Categories, descriptors, ports (author API); /core for setup and hosts; /testing: the commerce contract suite
 config/
   constants/        # Shared primitive constants and derived types
+  shop/             # The shop config (shopin.config.ts) and the wiring setup writes from it
 integrations/       # One package per vendor and category: integrations/<vendor>/<category> (@integrations/<vendor>-<category>)
   commercetools/core/       # What the commercetools parts share: server client, error helpers (no category)
   commercetools/commerce/   # Product catalog, cart, checkout, navigation
@@ -44,6 +46,7 @@ integrations/       # One package per vendor and category: integrations/<vendor>
   mock/cms/                 # Mock pages, header and footer
   mock/auth/                # Mock sign-in, kept in BFF memory
   mock/psp/                 # Mock payment port and the demo payment page it redirects to
+docs/               # Extending, extension points, replacing a platform, sign-in, upgrading, deploying the demo
 test/
   e2e/              # Playwright: platform specs, journey stack, smoke specs
 demo/               # Optional demo packages (removable for production)
@@ -64,6 +67,7 @@ demo/               # Optional demo packages (removable for production)
 | `npm run test`               | Run all tests                                                                     |
 | `npm run lint`               | ESLint across all packages                                                        |
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)            |
+| `npm run config:check`       | Fails when setup would change a file or an unconfigured integration is installed  |
 | `npm run format`             | Prettier across all packages                                                      |
 | `npm run format:check`       | Prettier check (non-mutating, CI gate)                                            |
 | `npm run check-types`        | TypeScript type checking                                                          |
