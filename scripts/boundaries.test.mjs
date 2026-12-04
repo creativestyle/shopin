@@ -48,6 +48,26 @@ test("the storefront's generated payment route may import the psp's page; no fil
   );
 });
 
+test("the wiring file in @config/shop may not import a psp's page", async () => {
+  assert.deepEqual(
+    await errors(
+      "config/shop/src/integrations.generated.ts",
+      "import PaymentPage from '@integrations/mock-psp/page'\n",
+    ),
+    ["shopin/no-integration-imports"],
+  );
+});
+
+test("the storefront's generated payment route may not import an integration's root", async () => {
+  assert.deepEqual(
+    await errors(
+      "apps/presentation/app/[variant]/[locale]/demo/payment/[paymentId]/page.tsx",
+      IMPORT,
+    ),
+    ["shopin/no-integration-imports"],
+  );
+});
+
 test("no other file of @config/shop may, and the wiring file may not reach into a package", async () => {
   assert.deepEqual(await errors("config/shop/src/other.ts", IMPORT), [
     "shopin/no-integration-imports",

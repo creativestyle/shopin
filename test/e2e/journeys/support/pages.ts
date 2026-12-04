@@ -12,6 +12,7 @@ import {
 import { STOREFRONT_URL } from '../../config'
 import { escapeRegExp, t, tPattern } from './i18n'
 import { ROUTES } from './test-data'
+import { MOCK_PSP_PAGE } from './test-data/mock'
 
 export const layout = {
   header: (page: Page) => page.getByRole('banner'),
@@ -137,15 +138,16 @@ export const setupPage = {
     }),
 }
 
-/** The mock psp's pretend provider page: an imitation of a foreign page, so not translated. */
+/** The mock psp's pretend provider page; its labels come from the mock's test data. */
 export const demoPaymentPage = {
-  heading: (page: Page) => h1(page, 'Demo Payment Provider'),
-  payNow: (page: Page) => page.getByRole('link', { name: 'Pay now' }),
+  heading: (page: Page) => h1(page, MOCK_PSP_PAGE.heading),
+  payNow: (page: Page) =>
+    page.getByRole('link', { name: MOCK_PSP_PAGE.payNow }),
   payConfirmedLater: (page: Page) =>
-    page.getByRole('link', { name: 'Pay, confirmed later' }),
-  fail: (page: Page) =>
-    page.getByRole('link', { name: 'Simulate failed payment' }),
-  cancel: (page: Page) => page.getByRole('link', { name: 'Cancel payment' }),
+    page.getByRole('link', { name: MOCK_PSP_PAGE.payConfirmedLater }),
+  fail: (page: Page) => page.getByRole('link', { name: MOCK_PSP_PAGE.fail }),
+  cancel: (page: Page) =>
+    page.getByRole('link', { name: MOCK_PSP_PAGE.cancel }),
 }
 
 /** Matches the page URL once it is at this storefront path (query string allowed). */

@@ -249,7 +249,8 @@ function allowedFor(context) {
     context.options[0]?.allow?.[own.name]?.[relativeFile] ?? [],
   );
   // the composition root: the file setup writes in that package, which wires the configured integrations
-  const wiring = context.options[0]?.wiring?.[own.name] === relativeFile;
+  const root = context.options[0]?.wiring?.[own.name];
+  const wiring = root?.file === relativeFile ? root.form : null;
   return { filename, own, relativeFile, allowed, wiring };
 }
 
@@ -285,10 +286,19 @@ export const noIntegrationImports = {
               },
             },
           },
-          // per package name, the one file (path relative to the package) that may import any integration package
+          // per package name, the one file (path relative to the package) that may import any integration package,
+          // and the one form it imports: the package by name ("root") or its storefront page ("page")
           wiring: {
             type: "object",
-            additionalProperties: { type: "string" },
+            additionalProperties: {
+              type: "object",
+              properties: {
+                file: { type: "string" },
+                form: { enum: ["root", "page"] },
+              },
+              required: ["file", "form"],
+              additionalProperties: false,
+            },
           },
         },
         additionalProperties: false,
@@ -335,8 +345,8 @@ export const noIntegrationImports = {
         name.startsWith("@integrations/") &&
         !allowed.has(name) &&
         // a wiring file imports integration packages by name (their `integration` export), or the storefront page
-        // a psp brings (its `./page` export)
-        !(wiring && (source === name || source === `${name}/page`))
+        // a psp brings (its `./page` export): only the form its entry names
+        !(wiring && source === (wiring === "root" ? name : `${name}/page`))
       ) {
         context.report({
           node,

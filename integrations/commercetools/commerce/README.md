@@ -85,6 +85,11 @@ This module is used by the BFF (Backend for Frontend) when the shop config (`con
 
 The shop config (`config/shop/shopin.config.ts`) chooses it for its category; `npm run setup` then wires its `integration` export into the BFF's wiring (`config/shop/src/integrations.generated.ts`).
 
+## Known limits
+
+- A paid order does not record the payment that paid it (no Payment resource or order Type yet), so a second paid
+  payment for the same cart goes unnoticed. It comes with the first real payment provider.
+
 ## License
 
 OSL-3.0 — see [root LICENSE](../../../LICENSE).

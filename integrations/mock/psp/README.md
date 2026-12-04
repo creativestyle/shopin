@@ -18,14 +18,20 @@ payment ends, and the provider returns them to the shop's one return route.
 The page links back to `/<locale>/checkout/payment/return?paymentId=…&result=…`. The first return fixes the result;
 later returns and notifications cannot change it:
 
-| Choice                  | Result    | The shop                                                                                                                                                                 |
-| ----------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Pay now                 | paid      | creates the order, shows the confirmation                                                                                                                                |
-| Pay, confirmed later    | pending   | shows "being processed"; 3 s later the mock confirms in the BFF's process and the order is created, as a real provider's notification (`POST /bff/payment/notify`) would |
-| Simulate failed payment | failed    | creates nothing, back to the payment step with a message                                                                                                                 |
-| Cancel payment          | cancelled | creates nothing, back to the payment step with a message                                                                                                                 |
+| Choice                  | Result    | The shop                                                                                           |
+| ----------------------- | --------- | -------------------------------------------------------------------------------------------------- |
+| Pay now                 | paid      | creates the order, shows the confirmation                                                          |
+| Pay, confirmed later    | pending   | shows "being processed"; 3 s later the mock confirms in the BFF's process and the order is created |
+| Simulate failed payment | failed    | creates nothing, back to the payment step with a message                                           |
+| Cancel payment          | cancelled | creates nothing, back to the payment step with a message                                           |
 
 The page imitates a foreign site, so its copy is not translated.
+
+`POST /bff/payment/notify` takes only `{ paymentId }` and asks the mock for the payment's state again. It does not
+read a real provider's notification (the provider's own body and signature); that comes with the first real provider.
+
+**Known limit:** an order does not record the payment that paid it, so a second paid payment for the same cart goes
+unnoticed. Recording it, locking the cart while paying and refunding a mismatch come with the first real provider.
 
 ## Removal
 

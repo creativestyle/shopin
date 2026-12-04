@@ -31,3 +31,12 @@ export const MOCK_DATA: IntegrationTestData = {
     },
   },
 }
+
+/** The mock psp's pretend provider page: an imitation of a foreign page, so the same in every locale. */
+export const MOCK_PSP_PAGE = {
+  heading: 'Demo Payment Provider',
+  payNow: 'Pay now',
+  payConfirmedLater: 'Pay, confirmed later',
+  fail: 'Simulate failed payment',
+  cancel: 'Cancel payment',
+}

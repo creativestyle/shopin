@@ -17,12 +17,16 @@ import { shopinPlugin } from "@core/eslint-config/boundaries";
 
 /**
  * The composition root: per package, the one file `npm run setup` writes from the shop config, which imports the
- * configured integration packages: their `integration` export for the BFF, and the configured psp's page (its
- * `./page` export) as the storefront's route for it, a file setup writes only for a psp with a page and git ignores.
+ * configured integration packages: their `integration` export for the BFF (`form: "root"`, the package by name), and
+ * the configured psp's page (`form: "page"`, its `./page` export) as the storefront's route for it, a file setup writes
+ * only for a psp with a page and git ignores. Each file may import only its own form.
  */
 const WIRING = {
-  "@config/shop": "src/integrations.generated.ts",
-  "@apps/presentation": "app/[variant]/[locale]/demo/payment/[paymentId]/page.tsx",
+  "@config/shop": { file: "src/integrations.generated.ts", form: "root" },
+  "@apps/presentation": {
+    file: "app/[variant]/[locale]/demo/payment/[paymentId]/page.tsx",
+    form: "page",
+  },
 };
 
 /** Every place outside integrations/ that may import an integration package: per package, per file, which ones. */
@@ -73,7 +77,10 @@ export default [
     plugins: { shopin: shopinPlugin },
     rules: {
       "shopin/integration-boundaries": "error",
-      "shopin/no-integration-imports": ["error", { allow: ALLOW, wiring: WIRING }],
+      "shopin/no-integration-imports": [
+        "error",
+        { allow: ALLOW, wiring: WIRING },
+      ],
       // lists every allowed import on each run; ALLOW_ENTRIES above keeps the list from growing
       "shopin/integration-import-exception": ["warn", { allow: ALLOW }],
       "shopin/no-relative-integration-path": "error",
