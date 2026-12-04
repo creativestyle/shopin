@@ -40,7 +40,7 @@ const status = (code: number, body: unknown): Answer => ({
 describe("Algolia's check at start", () => {
   afterEach(() => jest.restoreAllMocks())
 
-  it('fails when Algolia rejects the application id or key', async () => {
+  it('fails when Algolia rejects the search key (403)', async () => {
     expect(
       await check(
         status(403, {

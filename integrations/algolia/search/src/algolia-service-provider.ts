@@ -31,7 +31,10 @@ export class AlgoliaServiceProviderImpl
 /** How long the start waits for Algolia's answer to the check (its client retries over several hosts) */
 export const ALGOLIA_CHECK_TIMEOUT_MS = 5000
 
-/** Algolia's check at start, a singleton: false when Algolia rejected the application id or the search key (403). */
+/**
+ * Algolia's check at start, a singleton: false when Algolia rejects the search key (403). A wrong application id names
+ * hosts that do not answer, which counts as no answer: a warning at start, and the category stays available.
+ */
 @Injectable()
 export class AlgoliaCredentialsCheck implements CredentialsCheck {
   private readonly logger = new Logger('AlgoliaCredentials')
