@@ -102,12 +102,13 @@ commercetools through a fake API.
 - **Against a real commercetools project**, record the contract's calls once and replay them offline:
 
   ```bash
-  CONTRACT_PRODUCT_SLUG=<a product slug> CONTRACT_COLLECTION_SLUG=<a category slug> npm run record:contract
+  npm run record:contract
   npm run replay:contract
   ```
 
-  Recording reads the credentials from `.env` and writes
-  `integrations/commercetools/commerce/.recordings/contract.json`, which git ignores: never commit it. The token
+  Recording reads the credentials from `.env`, runs against the first category of the navigation that lists a
+  product, and writes `integrations/commercetools/commerce/.recordings/contract.json`, which git ignores: never
+  commit it. The token
   exchange and all headers are left out, and a recording that holds a credential or personal data (names, e-mail
   addresses, addresses, phone numbers, customer and anonymous ids) is refused: nothing is written.
 

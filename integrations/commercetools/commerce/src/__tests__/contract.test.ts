@@ -1,4 +1,4 @@
-import { after } from 'node:test'
+import { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,6 +10,7 @@ import { FilterableAttributesCacheService } from '../services/filterable-attribu
 import { NavigationService } from '../services/navigation.service'
 import { ProductCollectionService } from '../services/product-collection.service'
 import { ProductService } from '../services/product.service'
+import { discoverFixture } from './support/contract-fixture'
 import {
   FAKE_CATALOG,
   fakeCommercetoolsFetch,
@@ -40,18 +41,12 @@ const FAKE_ENV: Record<string, string> = {
 function backend(): {
   env: Record<string, string | undefined>
   fixture: Recording['fixture']
+  /** record mode: fills `fixture` from the project before the first case */
+  discover?: () => Promise<void>
 } {
   if (mode === 'record') {
-    const { CONTRACT_PRODUCT_SLUG, CONTRACT_COLLECTION_SLUG } = process.env
-    if (!CONTRACT_PRODUCT_SLUG || !CONTRACT_COLLECTION_SLUG) {
-      throw new Error(
-        'Recording needs CONTRACT_PRODUCT_SLUG and CONTRACT_COLLECTION_SLUG: a product and a category of the project'
-      )
-    }
-    const fixture = {
-      productSlug: CONTRACT_PRODUCT_SLUG,
-      collectionSlug: CONTRACT_COLLECTION_SLUG,
-    }
+    // filled by `discover` before the first case; the contract reads it inside its cases
+    const fixture = { productSlug: '', collectionSlug: '' }
     const exchanges: Exchange[] = []
     globalThis.fetch = recordingFetch(globalThis.fetch, exchanges)
     const secrets = [
@@ -62,7 +57,22 @@ function backend(): {
     process.once('exit', (code) =>
       writeRecording(RECORDING, { fixture, exchanges }, secrets, code)
     )
-    return { env: process.env, fixture }
+    // node:test starts a root hook once it is registered: this one needs the services, so it waits for them
+    const discover = async () => {
+      const { navigationService, productCollectionService } = services()
+      Object.assign(
+        fixture,
+        await discoverFixture(
+          await navigationService.getNavigation(),
+          async (slug) =>
+            (await productCollectionService.getProductCollection(slug, 1, 1))
+              .productList[0]?.slug
+        )
+      )
+      // replay reads the slugs from `fixture` and never discovers them: its calls are not the contract's
+      exchanges.length = 0
+    }
+    return { env: process.env, fixture, discover }
   }
   if (mode === 'replay') {
     if (!existsSync(RECORDING)) {
@@ -88,7 +98,7 @@ function backend(): {
 }
 
 // The client takes the global fetch when it is built: chosen before any client exists
-const { env, fixture } = backend()
+const { env, fixture, discover } = backend()
 const config = {
   getOrThrow: (key: string) => {
     const value = env[key]
@@ -100,19 +110,24 @@ const config = {
 } as ConfigService
 const language: LanguageProvider = { getCurrentLanguage: () => 'en-US' }
 
+function services() {
+  const client = new ServerClientService(config).getClient()
+  return {
+    productService: new ProductService(client, language),
+    productCollectionService: new ProductCollectionService(
+      client,
+      language,
+      new FilterableAttributesCacheService(client)
+    ),
+    navigationService: new NavigationService(client, language),
+  }
+}
+
 commercePortContract(
   `commercetools (${mode ?? 'fake client'})`,
-  () => {
-    const client = new ServerClientService(config).getClient()
-    return {
-      productService: new ProductService(client, language),
-      productCollectionService: new ProductCollectionService(
-        client,
-        language,
-        new FilterableAttributesCacheService(client)
-      ),
-      navigationService: new NavigationService(client, language),
-    }
-  },
+  services,
   fixture
 )
+if (discover) {
+  before(discover)
+}
