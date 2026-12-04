@@ -13,6 +13,8 @@ const ROOT = join(__dirname, '..')
 const INDEX = join(ROOT, 'INDEX.md')
 const isTs = (path: string) => path.endsWith('.ts')
 const isSpec = (path: string) => path.endsWith('.spec.ts')
+/** The test functions specs call: Playwright's and the signed-in ones of the journey fixtures. */
+const TEST_CALLS = new Set(['test', 'signedInTest', 'freshAccountTest'])
 
 /** Each suite's tests and the shared code its tests use. */
 const SUITES = [
@@ -154,7 +156,7 @@ function helpers(path: string): string[] {
   })
 }
 
-/** `test(...)` and `test.describe(...)` calls of a spec, with their titles. */
+/** `test(...)` and `test.describe(...)` calls of a spec (any of `TEST_CALLS`), with their titles. */
 function tests(path: string): string[] {
   const lines: string[] = []
   const visit = (node: ts.Node, depth: number) => {
@@ -167,13 +169,13 @@ function tests(path: string): string[] {
         (ts.isStringLiteral(title) ||
           ts.isNoSubstitutionTemplateLiteral(title) ||
           ts.isTemplateExpression(title))
-      if (isTitle && (callee === 'test' || callee === 'test.describe')) {
+      const [fn, method] = callee.split('.')
+      const isTest = TEST_CALLS.has(fn) && (!method || method === 'describe')
+      if (isTitle && isTest) {
         const text = ts.isStringLiteral(title)
           ? title.text
           : title.getText().slice(1, -1)
-        lines.push(
-          `${'  '.repeat(depth)}- ${callee === 'test' ? text : `**${text}**`}`
-        )
+        lines.push(`${'  '.repeat(depth)}- ${method ? `**${text}**` : text}`)
         next = depth + 1
       }
     }

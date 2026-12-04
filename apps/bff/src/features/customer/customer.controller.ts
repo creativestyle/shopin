@@ -43,6 +43,7 @@ import { ZodBody } from '../../common/validation/decorators/zod-body.decorator'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
 import { CartIdService } from '../cart-id/cart-id.service'
+import { WishlistIdService } from '../wishlist-id/wishlist-id.service'
 import {
   AddAddressRequest,
   AddAddressRequestSchema,
@@ -68,6 +69,7 @@ export class CustomerController {
     private readonly tokenProvider: TokenProvider,
     private readonly tokenStorageService: TokenStorageService,
     private readonly cartIdService: CartIdService,
+    private readonly wishlistIdService: WishlistIdService,
     private readonly authLogger: AuthLoggerService
   ) {}
 
@@ -143,8 +145,10 @@ export class CustomerController {
       await this.customerService.changeCustomerPassword(
         changeCustomerPasswordRequest
       )
-      await this.tokenStorageService.clearTokens()
-      this.cartIdService.deleteAllCartIds()
+      // The old password's session ends for every data source, as at sign-out
+      this.tokenStorageService.clearAllTokens()
+      await this.cartIdService.deleteCartIdsOfAllDataSources()
+      await this.wishlistIdService.deleteAllWishlistIds()
       this.authLogger.log({
         action: 'password_change',
         outcome: 'success',

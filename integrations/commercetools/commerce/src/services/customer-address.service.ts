@@ -13,6 +13,10 @@ import {
   MyCustomerWithAddressesResponseSchema,
 } from '../schemas/customer-address'
 import { MyCustomerUpdateAction } from '@commercetools/platform-sdk'
+import { isConcurrentModificationError } from '@integrations/commercetools-core'
+
+// Another update of the customer (a second click, another tab) can take the version first
+const MAX_UPDATE_ATTEMPTS = 3
 
 @Injectable({ scope: Scope.REQUEST })
 export class CommercetoolsCustomerAddressService {
@@ -35,27 +39,16 @@ export class CommercetoolsCustomerAddressService {
   async addAddress(
     addAddressRequest: AddAddressRequest
   ): Promise<AddressResponse> {
-    const { client, customer } = await this.getCurrentCustomer()
     const { isDefaultShipping, isDefaultBilling, ...addressData } =
       addAddressRequest
 
-    const response = await client
-      .me()
-      .post({
-        body: {
-          version: customer.version,
-          actions: [
-            {
-              action: 'addAddress',
-              address: addressData,
-            },
-          ],
-        },
-      })
-      .execute()
-
     const updatedCustomer = MyCustomerWithAddressesResponseSchema.parse(
-      response.body
+      await this.updateCustomer([
+        {
+          action: 'addAddress',
+          address: addressData,
+        },
+      ])
     )
     const newAddress =
       updatedCustomer.addresses?.[updatedCustomer.addresses.length - 1]
@@ -83,7 +76,7 @@ export class CommercetoolsCustomerAddressService {
       isDefaultBilling
     )
 
-    await this.executeCustomerUpdate(client, updatedCustomer.version, actions)
+    await this.updateCustomer(actions, updatedCustomer.version)
 
     return AddressResponseSchema.parse(newAddress)
   }
@@ -91,7 +84,6 @@ export class CommercetoolsCustomerAddressService {
   async updateAddress(
     updateAddressRequest: UpdateAddressRequest
   ): Promise<AddressResponse> {
-    const { client, customer } = await this.getCurrentCustomer()
     const { id, isDefaultShipping, isDefaultBilling, ...addressData } =
       updateAddressRequest
 
@@ -110,18 +102,8 @@ export class CommercetoolsCustomerAddressService {
       isDefaultBilling
     )
 
-    const response = await client
-      .me()
-      .post({
-        body: {
-          version: customer.version,
-          actions,
-        },
-      })
-      .execute()
-
     const updatedCustomer = MyCustomerWithAddressesResponseSchema.parse(
-      response.body
+      await this.updateCustomer(actions)
     )
     const updatedAddress = updatedCustomer.addresses?.find(
       (addr: MyCustomerAddressApiResponse) => addr.id === id
@@ -135,9 +117,7 @@ export class CommercetoolsCustomerAddressService {
   }
 
   async deleteAddress(addressId: string): Promise<void> {
-    const { client, customer } = await this.getCurrentCustomer()
-
-    await this.executeCustomerUpdate(client, customer.version, [
+    await this.updateCustomer([
       {
         action: 'removeAddress',
         addressId,
@@ -146,9 +126,7 @@ export class CommercetoolsCustomerAddressService {
   }
 
   async setDefaultShippingAddress(addressId: string): Promise<void> {
-    const { client, customer } = await this.getCurrentCustomer()
-
-    await this.executeCustomerUpdate(client, customer.version, [
+    await this.updateCustomer([
       {
         action: 'setDefaultShippingAddress',
         addressId,
@@ -157,9 +135,7 @@ export class CommercetoolsCustomerAddressService {
   }
 
   async setDefaultBillingAddress(addressId: string): Promise<void> {
-    const { client, customer } = await this.getCurrentCustomer()
-
-    await this.executeCustomerUpdate(client, customer.version, [
+    await this.updateCustomer([
       {
         action: 'setDefaultBillingAddress',
         addressId,
@@ -174,20 +150,35 @@ export class CommercetoolsCustomerAddressService {
     return { client, customer }
   }
 
-  private async executeCustomerUpdate(
-    client: Awaited<ReturnType<typeof this.userClientService.getClient>>,
-    version: number,
-    actions: MyCustomerUpdateAction[]
-  ): Promise<void> {
-    await client
-      .me()
-      .post({
-        body: {
-          version,
-          actions,
-        },
-      })
-      .execute()
+  /**
+   * Sends `actions` with the customer's current version (`version`, when the caller just got it), and resends them
+   * with the customer read again while commercetools refuses a version another update took first.
+   */
+  private async updateCustomer(
+    actions: MyCustomerUpdateAction[],
+    version?: number
+  ): Promise<unknown> {
+    const client = await this.userClientService.getClient()
+    for (let attempt = 1; ; attempt++) {
+      const currentVersion =
+        attempt === 1 && version !== undefined
+          ? version
+          : (await this.getCurrentCustomer()).customer.version
+      try {
+        const response = await client
+          .me()
+          .post({ body: { version: currentVersion, actions } })
+          .execute()
+        return response.body
+      } catch (error) {
+        if (
+          attempt >= MAX_UPDATE_ATTEMPTS ||
+          !isConcurrentModificationError(error)
+        ) {
+          throw error
+        }
+      }
+    }
   }
 
   private addDefaultAddressActions(
