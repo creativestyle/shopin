@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { addToast } from '@/components/ui/toast'
+import { authMutationKeys } from '@/features/auth/auth-keys'
 import { ChangePasswordForm } from '../customer-change-password-form'
 import { InvalidCurrentPasswordError } from '../lib/invalid-current-password-error'
 
@@ -24,10 +25,11 @@ jest.mock('@/components/ui/toast', () => ({
 
 const NS = 'account.myAccount.changePassword'
 
-function renderForm() {
-  const queryClient = new QueryClient({
+function renderForm(
+  queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   })
+) {
   render(
     <QueryClientProvider client={queryClient}>
       <ChangePasswordForm />
@@ -111,5 +113,24 @@ describe('ChangePasswordForm', () => {
     expect(
       await screen.findByText(`${NS}.errors.passwordsDoNotMatch`)
     ).toBeInTheDocument()
+  })
+
+  it('runs under the changePassword auth key, which the global auth handlers treat as a sign-out', async () => {
+    mockChangePassword.mockResolvedValue(undefined)
+    const queryClient = new QueryClient({
+      defaultOptions: { mutations: { retry: false } },
+    })
+    const user = renderForm(queryClient)
+
+    await submitValidForm(user)
+
+    await waitFor(() =>
+      expect(
+        queryClient
+          .getMutationCache()
+          .find({ mutationKey: authMutationKeys.changePassword() })?.state
+          .status
+      ).toBe('success')
+    )
   })
 })

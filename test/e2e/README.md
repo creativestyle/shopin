@@ -102,7 +102,7 @@ Fault specs need the local proxy and are skipped there.
 - Import `test` / `signedInTest` and `expect` from `journeys/support/fixtures`, never from `@playwright/test`.
 - Every test starts in its own browser context with its own guest cart; consent banner and demo notice are already answered.
 - `signedInTest` signs in per test as an account only its worker uses (registered and confirmed through the BFF once per worker), with its cart emptied. Signing out ends only that test's session.
-- A test that changes the password or e-mail uses `freshAccountTest`: an account of its own, so later tests of the worker can still sign in.
+- A test that changes the account (its name, addresses, password or e-mail) uses `freshAccountTest`: an account of its own, so later tests of the worker still sign in to the account they expect.
 - A guest who signs in later (for example, to find the guest's orders in the account) uses the `newAccount` fixture: an account of its own, not signed in.
 - `newAccountContext` is a second browser signed in as `newAccount`, to give that customer a cart before the test's guest signs in; a test that registers through the storefront uses `signUpAccount`'s details.
 - Wait for a state (URL, count, total, visible element), never for a fixed time.

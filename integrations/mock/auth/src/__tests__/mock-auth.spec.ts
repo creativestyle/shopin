@@ -1,8 +1,10 @@
+import { NotFoundException } from '@nestjs/common'
 import {
   MockAnonymousSessionService,
   MockConfirmEmailService,
   MockForgotPasswordService,
   MockGenerateEmailTokenService,
+  MockInboxController,
   MockLoginService,
   MockLogoutService,
   MockRefreshTokenService,
@@ -180,6 +182,33 @@ describe('mock auth services', () => {
     await expect(
       services.login.login({ email, password: 'NewSecret456!' })
     ).resolves.toMatchObject({ success: true })
+  })
+
+  it('puts the latest reset token into the inbox, for the address in any case', async () => {
+    const services = createServices()
+    const inbox = new MockInboxController()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+
+    await services.forgot.forgotPassword({ email })
+    const { passwordResetToken } = await services.forgot.forgotPassword({
+      email,
+    })
+
+    expect(inbox.passwordReset(email.toUpperCase())).toEqual({
+      token: passwordResetToken,
+    })
+  })
+
+  it('has no reset mail for an unknown address', async () => {
+    const services = createServices()
+    const inbox = new MockInboxController()
+    const email = uniqueEmail()
+
+    await services.forgot.forgotPassword({ email })
+
+    expect(() => inbox.passwordReset(email)).toThrow(NotFoundException)
+    expect(() => inbox.passwordReset()).toThrow(NotFoundException)
   })
 })
 

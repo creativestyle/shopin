@@ -1,0 +1,149 @@
+/**
+ * Account: profile, addresses, password. A customer renames themselves, keeps
+ * an address book, changes the password, and resets a forgotten one through
+ * the reset link; each change is checked where it shows next, not only in the
+ * form that made it.
+ */
+
+import { readPasswordResetToken, saveAddress } from '../support/bff-api'
+import { expect, freshAccountTest, test } from '../support/fixtures'
+import {
+  addressBook,
+  addSavedAddress,
+  changeName,
+  changePassword,
+  deleteSavedAddress,
+  editSavedAddress,
+  expectDefaultAddress,
+  expectName,
+  expectResetLinkMessage,
+  expectSignInRequired,
+  makeDefaultAddress,
+  openRoute,
+  requestPasswordReset,
+  resetPasswordThroughLink,
+  signInAs,
+} from '../support/pages'
+import {
+  EDITED_ADDRESS,
+  NEW_CUSTOMER_NAME,
+  newPassword,
+  ROUTES,
+  TEST_DATA,
+  uniqueEmail,
+} from '../support/test-data'
+
+test.describe(
+  'Account: profile, addresses, password',
+  { tag: '@account' },
+  () => {
+    freshAccountTest(
+      'customer changes the name and sees it after a reload',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page }) => {
+        await openRoute(page, ROUTES.accountMyData)
+        await changeName(page, NEW_CUSTOMER_NAME)
+
+        await page.reload()
+        await expectName(page, NEW_CUSTOMER_NAME)
+      }
+    )
+
+    freshAccountTest(
+      'customer adds an address and finds it after a reload',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page, freshAccount }) => {
+        await openRoute(page, ROUTES.accountAddresses)
+        await expect(addressBook.noAddresses(page)).toBeVisible()
+        await addSavedAddress(page, freshAccount.email)
+
+        await openRoute(page, ROUTES.accountAddresses)
+        await expect(addressBook.cards(page)).toHaveCount(1)
+        await expect(addressBook.card(page, TEST_DATA.address)).toBeVisible()
+      }
+    )
+
+    freshAccountTest(
+      'customer edits a saved address and finds the change after a reload',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page, freshAccount }) => {
+        await saveAddress(page.request, TEST_DATA.address, freshAccount.email)
+        await openRoute(page, ROUTES.accountAddresses)
+        await editSavedAddress(page, TEST_DATA.address, EDITED_ADDRESS)
+
+        await openRoute(page, ROUTES.accountAddresses)
+        await expect(addressBook.cards(page)).toHaveCount(1)
+        await expect(addressBook.card(page, EDITED_ADDRESS)).toBeVisible()
+      }
+    )
+
+    freshAccountTest(
+      'customer makes a saved address the default shipping and billing address',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page, freshAccount }) => {
+        await saveAddress(page.request, TEST_DATA.address, freshAccount.email)
+        await openRoute(page, ROUTES.accountAddresses)
+        await makeDefaultAddress(page, TEST_DATA.address)
+
+        await openRoute(page, ROUTES.accountAddresses)
+        await expectDefaultAddress(page, TEST_DATA.address)
+      }
+    )
+
+    freshAccountTest(
+      'customer deletes a saved address and it stays gone after a reload',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page, freshAccount }) => {
+        await saveAddress(page.request, TEST_DATA.address, freshAccount.email)
+        await openRoute(page, ROUTES.accountAddresses)
+        await deleteSavedAddress(page, TEST_DATA.address)
+
+        await openRoute(page, ROUTES.accountAddresses)
+        await expect(addressBook.noAddresses(page)).toBeVisible()
+        await expect(addressBook.cards(page)).toHaveCount(0)
+      }
+    )
+
+    freshAccountTest(
+      'customer changes the password and signs in with the new one',
+      { tag: ['@desktop', '@priority-high', '@unverified'] },
+      async ({ page, freshAccount }) => {
+        const password = newPassword()
+
+        await openRoute(page, ROUTES.accountChangePassword)
+        await changePassword(page, freshAccount.password, password)
+
+        await expectSignInRequired(page, ROUTES.account, freshAccount)
+        await signInAs(page, { ...freshAccount, password })
+      }
+    )
+
+    test(
+      'a password reset request reads the same for a known and an unknown e-mail',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page, newAccount }) => {
+        await requestPasswordReset(page, newAccount.email)
+        await expectResetLinkMessage(page)
+
+        await requestPasswordReset(page, uniqueEmail('unknown'))
+        await expectResetLinkMessage(page)
+      }
+    )
+
+    test(
+      'shopper sets a new password through the reset link and signs in with it',
+      { tag: ['@desktop', '@priority-high', '@mock-only', '@unverified'] },
+      async ({ page, request, newAccount }) => {
+        const password = newPassword()
+
+        await requestPasswordReset(page, newAccount.email)
+        const token = await readPasswordResetToken(request, newAccount.email)
+        await resetPasswordThroughLink(page, token, password)
+
+        // The reset must not sign the shopper in
+        await expectSignInRequired(page, ROUTES.account, newAccount)
+        await signInAs(page, { ...newAccount, password })
+      }
+    )
+  }
+)

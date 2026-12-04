@@ -11,7 +11,7 @@
  * - `newAccount` registers an account the test signs in to itself.
  * - `signedInTest` signs in (per test) as an account only its worker uses, with
  *   an empty cart. `freshAccountTest` signs in as an account of its own, for
- *   tests that change the password or e-mail.
+ *   tests that change the account: its name, addresses, password or e-mail.
  * - `newAccountContext` is a second browser signed in as `newAccount`;
  *   `signUpAccount` holds the details of an account a test registers itself.
  * - On another integration, each test's cart and wishlist are emptied after it
@@ -31,7 +31,7 @@ import { bffApi, emptyCart, emptyWishlist, signInThroughBff } from './bff-api'
 import { journeyStorageState } from './cookies'
 import { faultProxy, type FaultProxy } from './faults'
 import { logCreated } from './run'
-import { uniqueEmail } from './test-data'
+import { newPassword, uniqueEmail } from './test-data'
 
 const INTEGRATIONS = resolveIntegrations()
 
@@ -81,7 +81,7 @@ async function newApiContext(browser: Browser) {
 function accountDetails(label: string): Account {
   return {
     email: uniqueEmail(label),
-    password: `E2e-${Math.random().toString(36).slice(2, 10)}`,
+    password: newPassword(),
     firstName: 'E2E',
     lastName: label,
   }
@@ -282,8 +282,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
 /**
  * Signs in (per test) as the worker's account, with an empty cart. A test that
- * signs out ends only its own session; one that changes the password or
- * e-mail uses `freshAccountTest` instead.
+ * signs out ends only its own session; one that changes the account (its
+ * name, addresses, password or e-mail) uses `freshAccountTest` instead.
  */
 export const signedInTest = test.extend<{
   signedInState: StorageState
@@ -298,7 +298,7 @@ export const signedInTest = test.extend<{
   emptyCustomerCart: [emptyCustomerCartFixture, { auto: true }],
 })
 
-/** Signs in as an account of its own: for tests that change or end the account's access. */
+/** Signs in as an account of its own: for tests that change the account, its data or its access. */
 export const freshAccountTest = test.extend<{
   freshAccount: Account
   signedInState: StorageState

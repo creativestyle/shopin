@@ -219,8 +219,9 @@ The storefront runs in English and German, so a selector never contains English 
 - `signedInTest` signs in per test as an account only its worker uses (registered and confirmed
   through the BFF once per worker), with the customer's cart emptied before each test. A test that
   signs out ends only its own session.
-- A test that changes the password or e-mail, or otherwise ends the account's access, uses
-  `freshAccountTest`: an account of its own, so the worker's later tests can still sign in.
+- A test that changes the account (its name, addresses, password or e-mail) uses
+  `freshAccountTest`: an account of its own, so the worker's later tests still sign in to the
+  account they expect.
 - A guest who signs in later uses the `newAccount` fixture: an account of its own, registered and
   confirmed through the BFF but not signed in.
 - When that account needs state of its own first (a cart line), `newAccountContext` is a second
