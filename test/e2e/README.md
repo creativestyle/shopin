@@ -31,7 +31,6 @@ npm run e2e:headed                             # visible browser
 npm run e2e:ui                                 # Playwright UI mode
 npm run stack                                  # the journey stack alone (reused by later runs)
 npm run report                                 # open the last HTML report
-npm run test-index                             # rewrite INDEX.md after changing any test or helper
 ```
 
 Playwright starts everything it needs (recording mock BFF, both storefronts, the journey stack) and reuses servers that already run locally. In CI it always starts them fresh. These ports must be free (or hold a server from an earlier run): 3001 (recording mock BFF), 3002 (fake CMS), 3100 (platform storefront), 3200 (journey storefront), 4100 (fault proxy), 4101 (BFF).
