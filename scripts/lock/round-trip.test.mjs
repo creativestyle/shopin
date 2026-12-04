@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { loadConfig, setup } from "../setup.mjs";
-import { COMMITTED, REPO, withShop } from "../test-shop.mjs";
+import { COMMITTED, REPO, withShop, writeConfig } from "../test-shop.mjs";
 import { use } from "../use.mjs";
 
 test(
@@ -44,10 +44,19 @@ test(
       }
     };
     const lock = readFileSync(join(root, "package-lock.json"), "utf8");
-    const { commerce, auth } = await loadConfig(root);
-    assert.deepEqual(
-      await use(root, ["commerce", "commercetools", "auth", "commercetools"]),
-      { ok: true },
+    const config = await loadConfig(root);
+    const { commerce, auth } = config;
+    // commercetools commerce needs its storeKeys, which use cannot give: written into the config, as by hand
+    const storeKeys = { "en-US": "us-store", "de-DE": "eu-store" };
+    writeConfig(
+      root,
+      Object.entries({
+        ...config,
+        commerce: { use: "commercetools", options: { storeKeys } },
+        auth: "commercetools",
+      })
+        .map(([key, value]) => `  ${key}: ${JSON.stringify(value)},`)
+        .join("\n"),
     );
     assert.equal((await setup(root, { exec })).ok, true);
     assert.match(
