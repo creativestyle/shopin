@@ -92,7 +92,7 @@ A modular storefront accelerator with a NestJS Backend for Frontend (BFF), Next.
 
 `urlPrefix` must be unique across all locales. After editing it, rebuild `@config/constants` (`npm run build -w @config/constants`), then also:
 
-1. **commercetools** — create or designate a Store in the Merchant Center with the language, its currency and countries, and give its key for the new language in `storeKeys` or `COMMERCETOOLS_STORE_KEYS` (e.g. `fr-FR:fr-store`). See [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md).
+1. **commercetools** — create or designate a Store in the Merchant Center with the language, its currency and countries, and give its key for the new language in the shop config's `storeKeys` (e.g. `'fr-FR': 'fr-store'`). See [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md).
 2. **Translations** — add `apps/presentation/messages/{locale}.json`.
 3. **Contentful** _(if used)_ — ensure CMS content is translated for the new locale.
 

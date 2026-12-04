@@ -14,12 +14,13 @@ export const descriptor = defineIntegration({
     'COMMERCETOOLS_CLIENT_SECRET',
     'COMMERCETOOLS_API_URL',
     'COMMERCETOOLS_AUTH_URL',
-    'COMMERCETOOLS_STORE_KEYS',
   ],
   options: {
     storeKeys: {
       description:
-        "The commercetools Store per language, e.g. { 'en-US': 'us-store' }. A language left out takes its key from COMMERCETOOLS_STORE_KEYS.",
+        "The commercetools Store per language, e.g. { 'en-US': 'us-store' }. Every language needs one.",
     },
   },
+  // The demo project's stores
+  demo: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } },
 })

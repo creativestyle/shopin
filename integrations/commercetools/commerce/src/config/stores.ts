@@ -17,45 +17,47 @@ function checkLanguages(keys: Record<string, string>): void {
   for (const language of Object.keys(keys)) {
     if (!I18N_CONFIG.supportedLocales.includes(language as SupportedLocale)) {
       throw new Error(
-        `Unknown language "${language}". Languages: ${I18N_CONFIG.supportedLocales.join(', ')}.`
+        `Unknown language "${language}" in storeKeys. Languages: ${I18N_CONFIG.supportedLocales.join(', ')}.`
       )
     }
   }
 }
 
-/** `en-US:us-store,de-DE:eu-store` → `{ 'en-US': 'us-store', 'de-DE': 'eu-store' }` */
-function parseEnv(raw: string): Record<string, string> {
-  return Object.fromEntries(
-    raw
-      .split(',')
-      .map((pair) => pair.split(':').map((part) => part.trim()))
-      .filter(([language, key]) => language && key)
-  )
-}
-
-/**
- * The commercetools Store per language: from the `storeKeys` option of the shop config, else from
- * COMMERCETOOLS_STORE_KEYS. A language with neither stops the BFF at start.
- */
+/** The commercetools Store per language, from the `storeKeys` option of the shop config. A language without one stops the BFF at start. */
 export function resolveStoreKeys(
-  option: unknown,
-  env: string | undefined
+  option: unknown
 ): Record<SupportedLocale, string> {
-  const fromOption = StoreKeysSchema.optional().parse(option) ?? {}
-  const fromEnv = parseEnv(env ?? '')
-  checkLanguages(fromOption)
-  checkLanguages(fromEnv)
+  const parsed = StoreKeysSchema.optional().safeParse(option)
+  if (!parsed.success) {
+    throw new Error(
+      "storeKeys in the shop config's commerce options must be { language: storeKey }, e.g. { 'en-US': 'us-store' }."
+    )
+  }
+  const keys = parsed.data ?? {}
+  checkLanguages(keys)
   return Object.fromEntries(
     I18N_CONFIG.supportedLocales.map((language) => {
-      const key = fromOption[language] ?? fromEnv[language]
+      const key = keys[language]
       if (!key) {
         throw new Error(
-          `No commercetools Store for language "${language}": set storeKeys in the shop config's commerce options or COMMERCETOOLS_STORE_KEYS (e.g. en-US:us-store,de-DE:eu-store).`
+          `No commercetools Store for language "${language}": set storeKeys in the shop config's commerce options, e.g. { 'en-US': 'us-store' }.`
         )
       }
       return [language, key]
     })
   ) as Record<SupportedLocale, string>
+}
+
+/** A 404 for the store itself; a wrong project key also answers 404, with code General. */
+const isMissingStore = (err: unknown) => {
+  const { statusCode, body } = err as {
+    statusCode?: unknown
+    body?: { errors?: { code?: unknown }[] }
+  }
+  return (
+    statusCode === 404 &&
+    !!body?.errors?.some((e) => e.code === 'ResourceNotFound')
+  )
 }
 
 /** commercetools price selection: the query parameters that pick a variant's `price`. */
@@ -66,24 +68,24 @@ export interface PriceSelection {
   priceChannel?: string
 }
 
-/** Each language's commercetools Store, read once per process; the store's channels are configured there only. */
+/** How long a store read is kept: a Merchant Center change (channels, countries) shows within this time. */
+const STORE_TTL_MS = 5 * 60_000
+
+/** Each language's commercetools Store, kept for STORE_TTL_MS; the store's channels are configured there only. */
 @Injectable()
 export class CommercetoolsStores {
   private readonly logger = new Logger(CommercetoolsStores.name)
   private readonly keys: Record<SupportedLocale, string>
   private readonly cache = new Map<
     string,
-    Promise<CommercetoolsStoreApiResponse>
+    { store: Promise<CommercetoolsStoreApiResponse>; expires: number }
   >()
 
   constructor(
     @Inject(optionsToken(PORT)) options: IntegrationOptions,
     private readonly serverClientService: ServerClientService
   ) {
-    this.keys = resolveStoreKeys(
-      options.storeKeys,
-      process.env.COMMERCETOOLS_STORE_KEYS
-    )
+    this.keys = resolveStoreKeys(options.storeKeys)
   }
 
   storeKey(language: string): string {
@@ -102,26 +104,38 @@ export class CommercetoolsStores {
     required = false
   ): Promise<CommercetoolsStoreApiResponse | undefined> {
     const key = this.storeKey(language)
-    const store =
-      this.cache.get(key) ??
-      this.serverClientService
-        .getClient()
-        .stores()
-        .withKey({ key })
-        .get()
-        .execute()
-        .then(({ body }) => this.parse(key, body))
-    this.cache.set(key, store)
+    const cached = this.cache.get(key)
+    const entry =
+      cached && cached.expires > Date.now()
+        ? cached
+        : {
+            store: this.serverClientService
+              .getClient()
+              .stores()
+              .withKey({ key })
+              .get()
+              .execute()
+              .then(({ body }) => this.parse(key, body)),
+            expires: Date.now() + STORE_TTL_MS,
+          }
+    this.cache.set(key, entry)
     try {
-      return await store
+      return await entry.store
     } catch (err) {
-      if (this.cache.get(key) === store) {
+      if (this.cache.get(key) === entry) {
         this.cache.delete(key)
       }
       this.logger.warn(
         { err, ctStoreKey: key },
         `Failed to read commercetools Store "${key}".`
       )
+      // A store key that names no store is the shop config's fault, not a missing product or cart: a 500 that says so
+      if (required && isMissingStore(err)) {
+        throw new Error(
+          `commercetools Store "${key}" for "${language}" could not be read`,
+          { cause: err }
+        )
+      }
       if (required) {
         throw err
       }

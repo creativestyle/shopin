@@ -24,14 +24,20 @@ const USAGE =
 
 const literal = (value, quote = "'") =>
   Array.isArray(value)
-    ? `[${value.map((v) => `${quote}${v}${quote}`).join(", ")}]`
+    ? `[${value.map((v) => literal(v, quote)).join(", ")}]`
     : typeof value === "string"
       ? `${quote}${value}${quote}`
-      : String(value);
+      : value && typeof value === "object"
+        ? `{ ${Object.entries(value)
+            .map(
+              ([k, v]) =>
+                `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : literal(k, quote)}: ${literal(v, quote)}`,
+            )
+            .join(", ")} }`
+        : String(value);
 
-/** Whether a category's value holds `{ use, options }`, which only a person rewrites. */
-const hasOptions = (value) =>
-  [value ?? []].flat().some((choice) => typeof choice === "object");
+/** A choice's integration id: the choice itself, or its `use` when it has options. */
+const idOf = (choice) => (typeof choice === "string" ? choice : choice.use);
 
 /** The quote the config already uses (its commerce line), so a round trip gives the same file back. */
 const quoteOf = (text) => (/^\s*commerce:[^'"]*"/m.test(text) ? '"' : "'");
@@ -54,18 +60,28 @@ async function nextConfig(root, config, args) {
       if (current === undefined) {
         continue;
       }
-      const ids = [current].flat();
-      // Demo: every integration of a configured category, the current default first; off: the default alone
+      const choices = [current].flat();
+      const all = available.filter((a) => a.descriptor.category === category);
+      // A bare id takes the options its integration declares for the demo (e.g. the demo project's stores)
+      const withDemo = (choice) => {
+        const demo = all.find((a) => a.id === choice)?.descriptor.demo;
+        return typeof choice === "string" && demo
+          ? { use: choice, options: demo }
+          : choice;
+      };
+      // Demo: every integration of a configured category, the current default first; off: the default alone,
+      // without the options the demo gave it
+      const [first] = choices;
       next[category] = on
         ? [
-            ...new Set([
-              ...ids,
-              ...available
-                .filter((a) => a.descriptor.category === category)
-                .map((a) => a.id),
-            ]),
-          ]
-        : ids[0];
+            ...choices,
+            ...all
+              .map((a) => a.id)
+              .filter((id) => !choices.some((c) => idOf(c) === id)),
+          ].map(withDemo)
+        : isDeepStrictEqual(withDemo(idOf(first)), first)
+          ? idOf(first)
+          : first;
     }
     return { next };
   }
@@ -86,20 +102,22 @@ async function nextConfig(root, config, args) {
       continue;
     }
     const current = [config[category] ?? []].flat();
+    // The integration with the options the config already gives it
+    const choice = current.find((c) => idOf(c) === id) ?? id;
     // Demo keeps the others installed and makes this one the default; a shop's own category is not in the demo
     next[category] =
       config.demo && CATEGORIES.includes(category)
-        ? [...new Set([id, ...current])]
-        : id;
+        ? [choice, ...current.filter((c) => idOf(c) !== id)]
+        : choice;
   }
   return { next };
 }
 
-// A whole value on its key's line (a string, a one-line array, a boolean or null), between the key and an optional
+// A whole value on its key's line (a string, a one-line array or object, a boolean or null), between the key and an optional
 // comma and comment (`// …` or `/* … */`), and its line ending (LF or CRLF). Only the value is replaced, so switching
 // back gives the line back; `none` removes the whole line, a comment at its end included (a blank or comment line
 // right above it is refused: leftBehind).
-const VALUE = String.raw`'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|true|false|null`;
+const VALUE = String.raw`'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|\{[^\n]*?\}|true|false|null`;
 const keyLine = (key) =>
   new RegExp(
     String.raw`^([ \t]*)(${key}:[ \t]*)(${VALUE})([ \t]*,?[ \t]*(?:\/\/.*|\/\*.*\*\/)?)$(\r?\n|)`,
@@ -130,11 +148,6 @@ function editConfigText(text, config, next) {
   for (const key of new Set([...Object.keys(config), ...Object.keys(next)])) {
     if (literal(next[key]) === literal(config[key])) {
       continue;
-    }
-    if (hasOptions(next[key]) || hasOptions(config[key])) {
-      return {
-        error: `${CONFIG_FILE}: "${key}" has an integration with options; edit it by hand.`,
-      };
     }
     const line = keyLine(key);
     if (line.test(out)) {

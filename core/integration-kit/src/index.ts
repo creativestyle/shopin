@@ -26,6 +26,8 @@ export interface IntegrationDescriptor<C extends string = Category> {
   /** Environment variables the integration reads. */
   env: readonly string[]
   options: Readonly<Record<string, IntegrationOption>>
+  /** The options `npm run use demo` gives it in the shop config, e.g. the demo project's own store keys. */
+  demo?: IntegrationOptions
   /** Integrations it only works with, per category (e.g. a platform's own sign-in needs that platform's commerce). */
   requires?: Readonly<Partial<Record<Category, string>>>
 }
@@ -351,15 +353,15 @@ export function resolveShop(
       }
     }
     for (const choice of choices.filter(isChoiceWithOptions)) {
-      const declared = Object.keys(
+      const optionNames = Object.keys(
         available.find(
           (a) => a.id === choice.use && a.descriptor.category === key
         )?.descriptor.options ?? {}
       )
       for (const name of Object.keys(choice.options)) {
-        if (!declared.includes(name)) {
+        if (!optionNames.includes(name)) {
           errors.push(
-            `${key} "${choice.use}" has no option "${name}". Its options: ${list(declared)}.`
+            `${key} "${choice.use}" has no option "${name}". Its options: ${list(optionNames)}.`
           )
         }
       }

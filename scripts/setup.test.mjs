@@ -541,7 +541,6 @@ test(
       for (const name of [
         "COMMERCETOOLS_CLIENT_ID",
         "COMMERCETOOLS_CLIENT_SECRET",
-        "COMMERCETOOLS_STORE_KEYS",
       ]) {
         assert.ok(result.missingEnv.includes(name), name);
       }
@@ -609,21 +608,80 @@ test(
   }),
 );
 
+const DEMO_STORES = {
+  use: "commercetools",
+  options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } },
+};
+
 test(
-  "use leaves a category with an integration's options to a person, and changes nothing",
+  "use rewrites a category whose integration has options on one line, and keeps the options",
   withShop(
     "  demo: true,\n  commerce: [{ use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } }, 'mock'],",
     {},
     async (root) => {
-      const before = snapshot(root);
-      const result = await use(root, ["commerce", "mock"]);
-      assert.deepEqual(result, {
-        ok: false,
-        errors: [
-          'config/shop/shopin.config.ts: "commerce" has an integration with options; edit it by hand.',
-        ],
+      assert.deepEqual(await use(root, ["commerce", "mock"]), { ok: true });
+      assert.deepEqual((await loadConfig(root)).commerce, [
+        "mock",
+        DEMO_STORES,
+      ]);
+      assert.deepEqual(await use(root, ["commerce", "commercetools"]), {
+        ok: true,
       });
-      assert.deepEqual(changed(before, snapshot(root)), []);
+      assert.deepEqual((await loadConfig(root)).commerce, [
+        DEMO_STORES,
+        "mock",
+      ]);
+    },
+  ),
+);
+
+test(
+  "use outside the demo keeps the options of the integration it switches to",
+  withShop(
+    "  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'a', 'de-DE': 'b' } } },\n  auth: 'commercetools',",
+    {},
+    async (root) => {
+      const original = readFileSync(join(root, CONFIG_FILE), "utf8");
+      assert.deepEqual(
+        await use(root, ["commerce", "commercetools", "auth", "commercetools"]),
+        { ok: true },
+      );
+      assert.equal(readFileSync(join(root, CONFIG_FILE), "utf8"), original);
+    },
+  ),
+);
+
+test(
+  "use replaces a one-line choice with options up to its own closing brace, keeping the line's comment",
+  withShop(
+    "  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } }, // stores: see {README}\n  auth: 'mock',",
+    {},
+    async (root) => {
+      assert.deepEqual(await use(root, ["commerce", "mock"]), { ok: true });
+      assert.match(
+        readFileSync(join(root, CONFIG_FILE), "utf8"),
+        /\n {2}commerce: 'mock', \/\/ stores: see \{README\}\n/,
+      );
+    },
+  ),
+);
+
+test(
+  "use demo gives the commercetools commerce it adds, or finds bare, the demo project's stores",
+  withShop(
+    "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
+    {},
+    async (root) => {
+      const original = readFileSync(join(root, CONFIG_FILE), "utf8");
+      assert.deepEqual(await use(root, ["demo"]), { ok: true });
+      assert.deepEqual((await loadConfig(root)).commerce, [
+        DEMO_STORES,
+        "mock",
+      ]);
+      assert.equal((await setup(root, { install: false })).ok, true);
+      // and demo off takes the demo's stores out again
+      assert.deepEqual(await use(root, ["demo", "off"]), { ok: true });
+      assert.equal(readFileSync(join(root, CONFIG_FILE), "utf8"), original);
     },
   ),
 );
@@ -711,9 +769,8 @@ test(
       assert.equal((await setup(root, { install: false })).ok, true);
       const demo = await loadConfig(root);
       assert.equal(demo.demo, true);
-      // every commerce integration in the repository, the config's own first
-      assert.equal(demo.commerce[0], current);
-      assert.deepEqual([...demo.commerce].sort(), ["commercetools", "mock"]);
+      // every commerce integration in the repository, the config's own first; commercetools with the demo's stores
+      assert.deepEqual(demo.commerce, [current, DEMO_STORES]);
       assert.equal((await use(root, ["demo", "off"])).ok, true);
       assert.equal(readFileSync(join(root, CONFIG_FILE), "utf8"), original);
       // and setup after switching back writes every file as it was

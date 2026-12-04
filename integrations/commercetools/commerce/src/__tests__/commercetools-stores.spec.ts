@@ -1,47 +1,43 @@
 import { Logger } from '@nestjs/common'
+import { classifyCommercetoolsError } from '@integrations/commercetools-core'
 import { CommercetoolsStores, resolveStoreKeys } from '../config/stores'
 import { ProductService } from '../services/product.service'
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductCollectionService } from '../services/product-collection.service'
 import { CartService } from '../services/cart.service'
+import { descriptor } from '../descriptor'
 import { fakeStores } from './fake-stores'
 
 describe('store keys', () => {
-  it('come from the storeKeys option, one per language', () => {
-    expect(
-      resolveStoreKeys({ 'en-US': 'shop-us', 'de-DE': 'shop-eu' }, undefined)
-    ).toEqual({ 'en-US': 'shop-us', 'de-DE': 'shop-eu' })
-  })
-
-  it('come from COMMERCETOOLS_STORE_KEYS for a language the option leaves out', () => {
-    expect(
-      resolveStoreKeys({ 'en-US': 'us-store' }, 'en-US:env-us,de-DE:env-eu')
-    ).toEqual({ 'en-US': 'us-store', 'de-DE': 'env-eu' })
-  })
-
-  it('come from COMMERCETOOLS_STORE_KEYS alone when there is no option', () => {
-    expect(resolveStoreKeys(undefined, 'en-US:env-us,de-DE:env-eu')).toEqual({
-      'en-US': 'env-us',
-      'de-DE': 'env-eu',
+  it("come from the demo's storeKeys, which `npm run use demo` writes into the shop config", () => {
+    expect(resolveStoreKeys(descriptor.demo?.storeKeys)).toEqual({
+      'en-US': 'us-store',
+      'de-DE': 'eu-store',
     })
   })
 
-  it('refuse a language with neither, naming both places to set it', () => {
-    expect(() => resolveStoreKeys({ 'en-US': 'us-store' }, '')).toThrow(
-      'No commercetools Store for language "de-DE": set storeKeys in the shop config\'s commerce options or COMMERCETOOLS_STORE_KEYS (e.g. en-US:us-store,de-DE:eu-store).'
+  it('are required: a shop config without storeKeys stops the BFF, naming storeKeys', () => {
+    expect(() => resolveStoreKeys(undefined)).toThrow(
+      "No commercetools Store for language \"en-US\": set storeKeys in the shop config's commerce options, e.g. { 'en-US': 'us-store' }."
     )
   })
 
-  it('refuse a language the shop does not have', () => {
-    expect(() =>
-      resolveStoreKeys(
-        { 'en-US': 'us-store', 'de-DE': 'eu-store', 'fr-FR': 'fr-store' },
-        undefined
-      )
-    ).toThrow('Unknown language "fr-FR". Languages: en-US, de-DE.')
-    expect(() =>
-      resolveStoreKeys(undefined, 'en-US:a,de-DE:b,fr-FR:c')
-    ).toThrow('Unknown language "fr-FR". Languages: en-US, de-DE.')
+  it('come from the storeKeys option, one per language', () => {
+    expect(
+      resolveStoreKeys({ 'en-US': 'shop-us', 'de-DE': 'shop-eu' })
+    ).toEqual({ 'en-US': 'shop-us', 'de-DE': 'shop-eu' })
+  })
+
+  it('refuse a storeKeys that is not { language: storeKey }, naming where it is set', () => {
+    expect(() => resolveStoreKeys({ 'en-US': 42 })).toThrow(
+      "storeKeys in the shop config's commerce options must be { language: storeKey }"
+    )
+  })
+
+  it('refuse a language the shop does not have, naming storeKeys', () => {
+    expect(() => resolveStoreKeys({ 'en-GB': 'x' })).toThrow(
+      'Unknown language "en-GB" in storeKeys. Languages: en-US, de-DE.'
+    )
   })
 })
 
@@ -68,21 +64,6 @@ function fakeStoreClient(...answers: (object | Error)[]) {
 const channel = (id: string) => ({ typeId: 'channel', id })
 const priceChannel = async (stores: CommercetoolsStores) =>
   (await stores.priceSelection('de-DE')).priceChannel
-
-describe('the store per language', () => {
-  const env = process.env.COMMERCETOOLS_STORE_KEYS
-  afterEach(() => {
-    process.env.COMMERCETOOLS_STORE_KEYS = env
-  })
-
-  it('comes from COMMERCETOOLS_STORE_KEYS when the shop config gives no option', () => {
-    process.env.COMMERCETOOLS_STORE_KEYS = 'en-US:env-us,de-DE:env-eu'
-
-    const stores = new CommercetoolsStores({}, {} as never)
-
-    expect(stores.storeKey('de-DE')).toBe('env-eu')
-  })
-})
 
 describe('the price channel', () => {
   afterEach(() => jest.restoreAllMocks())
@@ -122,6 +103,27 @@ describe('the price channel', () => {
     await priceChannel(stores)
     await expect(priceChannel(stores)).resolves.toBe('eu-channel')
     expect(withKey).toHaveBeenCalledTimes(1)
+  })
+
+  it('is read again once five minutes have passed, so a Merchant Center change shows', async () => {
+    jest.useFakeTimers()
+    try {
+      const { stores, withKey } = fakeStoreClient(
+        { distributionChannels: [channel('old')] },
+        { distributionChannels: [channel('new')] }
+      )
+
+      await priceChannel(stores)
+      jest.advanceTimersByTime(5 * 60_000 - 1)
+      await expect(priceChannel(stores)).resolves.toBe('old')
+      expect(withKey).toHaveBeenCalledTimes(1)
+
+      jest.advanceTimersByTime(1)
+      await expect(priceChannel(stores)).resolves.toBe('new')
+      expect(withKey).toHaveBeenCalledTimes(2)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('is none when the store read fails, and the next request reads it again', async () => {
@@ -329,6 +331,52 @@ describe('a line added to the cart', () => {
       service.addToCart('cart-1', 'product-1', '1', 1)
     ).rejects.toThrow('down')
     expect(post).not.toHaveBeenCalled()
+  })
+
+  /** addToCart over a store read that fails with `error`: what it rejects with, and whether it posted */
+  async function addToCartFailing(error: Error) {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation()
+    const { stores } = fakeStoreClient(error)
+    const post = jest.fn()
+    const service = new CartService(
+      {
+        getClient: () => ({
+          me: () => ({ carts: () => ({ withId: () => ({ post }) }) }),
+        }),
+      } as never,
+      {} as never,
+      { getCurrentLanguage: () => 'de-DE' } as never,
+      stores
+    )
+    const rejected = await service
+      .addToCart('cart-1', 'product-1', '1', 1)
+      .catch((e: Error) => e)
+    return { rejected, posted: post.mock.calls.length > 0 }
+  }
+
+  const notFound = (code: string) =>
+    Object.assign(new Error('URI not found'), {
+      statusCode: 404,
+      body: { errors: [{ code }] },
+    })
+
+  it('is refused with a configuration error when the store key names no store, not as a missing product', async () => {
+    const missing = notFound('ResourceNotFound')
+
+    const { rejected, posted } = await addToCartFailing(missing)
+
+    expect(rejected).toEqual(
+      new Error('commercetools Store "eu-store" for "de-DE" could not be read')
+    )
+    expect((rejected as Error).cause).toBe(missing)
+    expect(classifyCommercetoolsError(rejected)).toBeUndefined()
+    expect(posted).toBe(false)
+  })
+
+  it('is refused with the error as it is on a 404 that is not a missing store (a wrong project key)', async () => {
+    const wrongProject = notFound('General')
+
+    expect((await addToCartFailing(wrongProject)).rejected).toBe(wrongProject)
   })
 
   it('names no channel when the store has none', async () => {
