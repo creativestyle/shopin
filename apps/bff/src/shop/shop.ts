@@ -16,7 +16,7 @@ import './shop-env'
 
 export interface InstalledIntegration {
   id: string
-  integration: IntegrationPackage
+  integration: IntegrationPackage<string>
 }
 
 export interface ResolvedIntegrations {
@@ -49,6 +49,9 @@ export function resolveIntegrations(
   if (!left.size) {
     return resolved
   }
+  // The installed integrations of a category, SHOPin's or the shop's own, in config order
+  const inCategory = (category: string) =>
+    resolved.all.filter((i) => i.integration.descriptor.category === category)
   // then, until nothing more goes, what requires an integration left out
   for (let more = true; more; ) {
     more = false
@@ -56,7 +59,7 @@ export function resolveIntegrations(
       const [needed, id] =
         Object.entries(installed.integration.descriptor.requires ?? {}).find(
           ([category, id]) =>
-            !resolved.byCategory[category as Category].some(
+            !inCategory(category).some(
               (other) => other.id === id && !left.has(other)
             )
         ) ?? []
@@ -74,7 +77,7 @@ export function resolveIntegrations(
   const stops = [...left].filter(
     ([{ integration }]) =>
       !resolved.shop.demo ||
-      resolved.byCategory[integration.descriptor.category].every((other) =>
+      inCategory(integration.descriptor.category).every((other) =>
         left.has(other)
       )
   )
@@ -86,16 +89,16 @@ export function resolveIntegrations(
   new Logger('Shop').warn(
     `Left out of the demo: ${[...left].map(describe).join('; ')}`
   )
-  const config = Object.fromEntries(
-    CATEGORIES.flatMap((category) => {
-      const ids = resolved.byCategory[category]
-        .filter((installed) => !left.has(installed))
-        .map(({ id }) => id)
-      return ids.length ? [[category, ids]] : []
-    })
-  )
+  const config: Record<string, unknown> = {
+    demo: true,
+    categories: Object.keys(resolved.shop.own),
+  }
+  for (const { id, integration } of resolved.all.filter((i) => !left.has(i))) {
+    const category = integration.descriptor.category
+    config[category] = [...((config[category] as string[]) ?? []), id]
+  }
   return resolveInstalled(
-    { demo: true, ...config },
+    config,
     packages.filter((installed) => !left.has(installed))
   )
 }
@@ -116,21 +119,29 @@ function resolveInstalled(
       `The shop config does not match the installed integrations; run npm run setup.\n${result.errors.map((e) => `  - ${e}`).join('\n')}`
     )
   }
+  const installed = (category: string, ids: string[]) =>
+    ids.map(
+      (id) =>
+        packages.find(
+          (p) => p.id === id && p.integration.descriptor.category === category
+        )!
+    )
   const byCategory = Object.fromEntries(
     CATEGORIES.map((category) => [
       category,
-      result.shop.categories[category].map(
-        (id) =>
-          packages.find(
-            (p) => p.id === id && p.integration.descriptor.category === category
-          )!
-      ),
+      installed(category, result.shop.categories[category]),
     ])
   ) as Record<Category, InstalledIntegration[]>
   return {
     shop: result.shop,
     byCategory,
-    all: CATEGORIES.flatMap((category) => byCategory[category]),
+    // the shop's own categories too: the BFF imports their modules (their port); their routes are a BFF feature module
+    all: [
+      ...CATEGORIES.flatMap((category) => byCategory[category]),
+      ...Object.entries(result.shop.own).flatMap(([category, ids]) =>
+        installed(category, ids)
+      ),
+    ],
   }
 }
 
@@ -204,9 +215,25 @@ export function isPlatformSignIn(
 /** Injection token: whether this request's sign-in is the selected commerce platform's own. */
 export const PLATFORM_SIGN_IN = 'PLATFORM_SIGN_IN'
 
-/** Whether the shop serves a category at all (its routes are mounted only then). */
-export const serves = (category: Category) =>
-  SHOP_INTEGRATIONS.byCategory[category].length > 0
+/** The shop's own categories, as the shop config declares them (`categories`): none unless it declares some. */
+export type OwnCategory = typeof config extends {
+  categories: readonly (infer C extends string)[]
+}
+  ? C
+  : never
+
+/**
+ * Whether the shop serves a category at all, SHOPin's or its own: its routes are mounted only then
+ * (`...(serves('reviews') ? [ReviewsModule] : [])`), so `npm run use <category> none` takes them down.
+ */
+export const serves = (
+  category: Category | OwnCategory,
+  { byCategory, shop }: ResolvedIntegrations = SHOP_INTEGRATIONS
+) =>
+  (Object.hasOwn(byCategory, category)
+    ? byCategory[category as Category]
+    : (shop.own[category] ?? [])
+  ).length > 0
 
 /**
  * Whether a request can be served without the commerce platform's own sign-in: the shop has no sign-in (guests

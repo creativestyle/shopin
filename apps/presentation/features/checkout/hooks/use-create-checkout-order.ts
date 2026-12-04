@@ -40,6 +40,10 @@ function handleOrderSuccess(
   redirectToComplete(router, order.id, token)
 }
 
+export function isPaymentRequiredError(error: unknown): boolean {
+  return HttpError.hasStatusCode(error, 402)
+}
+
 export function useCreateCheckoutOrder() {
   const router = useRouter()
   const t = useTranslations('checkout')
@@ -82,6 +86,12 @@ export function useCreateCheckoutOrder() {
           children: t('orderAlreadyExists'),
         })
         router.push('/')
+        return
+      }
+
+      // Unpaid cart: the review step shows the payment failure
+      if (isPaymentRequiredError(err)) {
+        router.replace('/checkout/review?paymentFailed=true')
         return
       }
 

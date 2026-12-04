@@ -95,7 +95,14 @@ const config: StorybookConfig = {
     config.plugins.push(
       new webpack.NormalModuleReplacementPlugin(/^node:/, (resource) => {
         resource.request = resource.request.replace(/^node:/, '')
-      })
+      }),
+      // Stories get no configured image hosts. Replaced before resolving: tsconfig paths would win over an alias.
+      new webpack.NormalModuleReplacementPlugin(
+        /^@\/lib\/images\.generated$/,
+        fileURLToPath(
+          new URL('../src/mocks/images.generated.ts', import.meta.url)
+        )
+      )
     )
 
     return config

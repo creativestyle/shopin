@@ -4,8 +4,8 @@ import { z } from 'zod'
 export type { Document, Block, Inline, Text } from '@contentful/rich-text-types'
 
 /**
- * Rich text node for traversal and mapping. Flexible shape (contract-compatible);
- * use Contentful's Document / Block / Inline / Text for strict API input typing.
+ * A Contentful rich text node as the API sends it, for traversal and mapping into the neutral format
+ * (any node type, mark or data; use Contentful's Document / Block / Inline / Text for strict typing).
  */
 export type RichTextNode = {
   nodeType?: string
@@ -14,6 +14,16 @@ export type RichTextNode = {
   value?: string
   marks?: unknown[]
 }
+
+export const RichTextNodeSchema: z.ZodType<RichTextNode> = z.lazy(() =>
+  z.object({
+    nodeType: z.string().optional(),
+    content: z.array(RichTextNodeSchema).optional(),
+    data: z.record(z.string(), z.unknown()).optional(),
+    value: z.string().optional(),
+    marks: z.array(z.unknown()).optional(),
+  })
+)
 
 const RichTextLinkAssetSchema = z.object({
   sys: z.object({ id: z.string().optional() }).optional(),

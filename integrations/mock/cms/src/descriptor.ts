@@ -6,5 +6,6 @@ export const descriptor = defineIntegration({
   description:
     'Sample home and content pages, header and footer. No account needed.',
   env: [],
+  optionalEnv: ['MOCK_CMS_PREVIEW_ORIGINS'],
   options: {},
 })

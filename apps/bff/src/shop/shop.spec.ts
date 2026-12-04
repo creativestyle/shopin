@@ -1,13 +1,15 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { parseEnv } from 'util'
+import { config, installed as shopInstalled } from '@config/shop'
 import type { Category } from '@core/integration-kit'
 import { resolveIntegrations, type InstalledIntegration } from './shop'
 import { loadEnvFile } from './shop-env'
 
 const installed = (
   id: string,
-  category: Category,
+  category: Category | 'reviews',
   env: string[] = [],
   optionalEnv: string[] = []
 ): InstalledIntegration => ({
@@ -37,6 +39,43 @@ const ids = (integrations: InstalledIntegration[]) =>
   integrations.map(({ id }) => id)
 
 describe('the variables a configured integration needs, at start', () => {
+  it('starts the default shop on the values .env.example ships', () => {
+    const env = parseEnv(
+      readFileSync(join(__dirname, '../../../../.env.example'), 'utf8')
+    )
+    expect(() => resolveIntegrations(config, shopInstalled, env)).not.toThrow()
+  })
+
+  it("keeps a shop's own category when a demo leaves a vendor out", () => {
+    const shop = resolveIntegrations(
+      {
+        demo: true,
+        categories: ['reviews'],
+        commerce: ['commercetools', 'mock'],
+        reviews: 'acme',
+      },
+      [ct, mock, installed('acme', 'reviews', ['ACME_KEY'])],
+      { ACME_KEY: 'key' }
+    )
+    expect(ids(shop.byCategory.commerce)).toEqual(['mock'])
+    expect(shop.shop.own).toEqual({ reviews: ['acme'] })
+  })
+
+  it("stops a demo whose own category's integration lacks its variables, naming it", () => {
+    expect(() =>
+      resolveIntegrations(
+        {
+          demo: true,
+          categories: ['reviews'],
+          commerce: 'mock',
+          reviews: 'acme',
+        },
+        [mock, installed('acme', 'reviews', ['ACME_KEY'])],
+        {}
+      )
+    ).toThrow(/reviews "acme" needs ACME_KEY$/m)
+  })
+
   it('stops a shop, naming exactly the unset variables', () => {
     expect(() =>
       resolveIntegrations({ demo: false, commerce: 'commercetools' }, [ct], {

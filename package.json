@@ -27,6 +27,7 @@
     "check-dependencies": "npm audit --audit-level=critical",
     "test": "turbo run test && npm run test:scripts",
     "test:scripts": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/*.test.mjs scripts/checks/*.test.mjs",
+    "test:lock": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/lock/*.test.mjs",
     "e2e": "turbo run e2e --",
     "prepare": "husky install || true",
     "check:shop-build": "node scripts/check-shop-build.mjs",

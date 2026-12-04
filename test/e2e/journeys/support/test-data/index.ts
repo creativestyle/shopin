@@ -4,6 +4,7 @@
  * (a category with products, a search term, a CMS page, an address).
  */
 
+import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 import { resolveIntegrations } from '../../../stack/integration-choice'
 import { LOCALE, localePath } from '../i18n'
 import { RUN_ID, workerLabel } from '../run'
@@ -21,6 +22,18 @@ const DATA_BY_COMMERCE: Record<string, IntegrationTestData> = {
 const commerce = resolveIntegrations().serves.commerce
 
 export const TEST_DATA = DATA_BY_COMMERCE[commerce][LOCALE]
+
+/** The shortest start of the search term the search popup answers. */
+export const SEARCH_PREFIX = TEST_DATA.searchTerm.slice(
+  0,
+  MIN_SEARCH_QUERY_LENGTH
+)
+
+/** Non-default payment method, as the mock psp (the only payment integration) labels it. */
+export const PAYMENT_METHOD = {
+  'en-US': 'Prepayment (Bank transfer in advance)',
+  'de-DE': 'Vorkasse (Überweisung im Voraus)',
+}[LOCALE]
 
 /** Checkout steps by their core/i18n id (`checkout.steps.<id>.title`). */
 export const CHECKOUT_STEP_PATHS = {
