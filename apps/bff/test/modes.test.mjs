@@ -62,7 +62,11 @@ const { AppModule } = await import('../dist/app.module.js')
 const { SHOP_INTEGRATIONS } = await import('../dist/shop/shop.js')
 const { config } = await import('@config/shop')
 const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth']
-const configured = (category) => [config[category] ?? []].flat()
+// An entry is an id, or { use, options } when the config gives the integration options
+const configured = (category) =>
+  [config[category] ?? []]
+    .flat()
+    .map((choice) => (typeof choice === 'object' ? choice.use : choice))
 /** What serves each category without a choice: the config's first (default) integration, or none. */
 const DEFAULTS = Object.fromEntries(
   CATEGORIES.map((category) => [category, configured(category)[0] ?? null])

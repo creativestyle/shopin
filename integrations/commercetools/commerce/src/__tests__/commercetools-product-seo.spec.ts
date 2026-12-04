@@ -1,3 +1,4 @@
+import { fakeStores } from './fake-stores'
 import { ProductService } from '..'
 
 function createService(
@@ -20,7 +21,11 @@ function createService(
   })
   const client = { productProjections: () => ({ get }) }
   const languageProvider = { getCurrentLanguage: () => language }
-  return new ProductService(client as never, languageProvider as never)
+  return new ProductService(
+    client as never,
+    languageProvider as never,
+    fakeStores()
+  )
 }
 
 describe('CommercetoolsProductService seo mapping', () => {

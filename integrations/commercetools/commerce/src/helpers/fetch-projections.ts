@@ -4,6 +4,7 @@ import {
   type ProductProjectionApiResponse,
 } from '../schemas/product-projection'
 import { buildInClause } from './build-in-clause'
+import type { PriceSelection } from '../config/stores'
 
 /**
  * Fetches Product Projections by product IDs.
@@ -16,8 +17,7 @@ export async function fetchProjectionsByIds(
   client: Client,
   ids: string[],
   language: string,
-  currency: string,
-  country: string
+  prices: PriceSelection
 ): Promise<ProductProjectionApiResponse[]> {
   if (ids.length === 0) {
     return []
@@ -32,8 +32,7 @@ export async function fetchProjectionsByIds(
         where: wherePredicate,
         staged: false,
         localeProjection: language,
-        priceCurrency: currency,
-        priceCountry: country,
+        ...prices,
         limit: ids.length,
       },
     })

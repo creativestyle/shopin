@@ -7,7 +7,9 @@ import {
   readdirSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { isValidSelection, resolveShop } from "@core/integration-kit";
 import {
   CONFIG_FILE,
@@ -34,6 +36,10 @@ import {
   withShop,
   writeConfig,
 } from "./test-shop.mjs";
+
+/** commercetools commerce with the option it requires, as a config line holds it */
+const CT_COMMERCE =
+  "{ use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } }";
 
 // --- the committed config ---
 
@@ -71,7 +77,64 @@ test("a valid config resolves; a category left out is empty", () => {
         auth: ["mock"],
       },
       own: {},
+      options: {},
     },
+  });
+});
+
+const withOption = [
+  {
+    id: "acme",
+    descriptor: {
+      category: "commerce",
+      env: [],
+      options: { storeKeys: { description: "" } },
+    },
+  },
+];
+
+test("an integration's options resolve with it", () => {
+  const storeKeys = { "en-US": "us-store" };
+  const result = resolveShop(
+    { demo: false, commerce: { use: "acme", options: { storeKeys } } },
+    withOption,
+  );
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.shop.categories.commerce, ["acme"]);
+  assert.deepEqual(result.shop.options, {
+    commerce: { acme: { storeKeys } },
+  });
+});
+
+test("an option the integration does not declare is refused with the declared ones", () => {
+  const result = resolveShop(
+    { demo: false, commerce: { use: "acme", options: { storeKey: "x" } } },
+    withOption,
+  );
+  assert.deepEqual(result, {
+    ok: false,
+    errors: [
+      'commerce "acme" has no option "storeKey". Its options: storeKeys.',
+    ],
+  });
+});
+
+test("an integration without an option it requires is refused, naming the option and where to give it", () => {
+  const result = resolveShop({ demo: false, commerce: "acme" }, [
+    {
+      id: "acme",
+      descriptor: {
+        category: "commerce",
+        env: [],
+        options: { storeKeys: { description: "", required: true } },
+      },
+    },
+  ]);
+  assert.deepEqual(result, {
+    ok: false,
+    errors: [
+      `commerce "acme" needs the option "storeKeys". Fix: give it in the shop config, e.g. commerce: { use: 'acme', options: { storeKeys: … } }.`,
+    ],
   });
 });
 
@@ -483,7 +546,7 @@ test(
 test(
   "setup brings a vendor's support folders, lists the env variables .env does not name, and writes no .env",
   withShop(
-    "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
+    `  demo: false,\n  commerce: ${CT_COMMERCE},\n  auth: 'commercetools',`,
     { env: "COMMERCETOOLS_PROJECT_KEY=shop\n" },
     async (root) => {
       const result = await setup(root, { install: false });
@@ -501,7 +564,6 @@ test(
       for (const name of [
         "COMMERCETOOLS_CLIENT_ID",
         "COMMERCETOOLS_CLIENT_SECRET",
-        "COMMERCETOOLS_STORE_KEYS",
       ]) {
         assert.ok(result.missingEnv.includes(name), name);
       }
@@ -516,6 +578,25 @@ test(
         log.mock.calls.at(-1).arguments[0],
         /^Set in \.env \(described in \.env\.example\): .*COMMERCETOOLS_CLIENT_ID/,
       );
+    },
+  ),
+);
+
+test(
+  "setup writes an integration's options into the wiring",
+  withShop(
+    "  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } },",
+    {},
+    async (root) => {
+      const result = await setup(root, { install: false });
+      assert.equal(result.ok, true);
+      const { config } = await import(
+        pathToFileURL(join(root, "config/shop/src/config.generated.ts")).href
+      );
+      assert.deepEqual(config.commerce, {
+        use: "commercetools",
+        options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } },
+      });
     },
   ),
 );
@@ -550,6 +631,104 @@ test(
   }),
 );
 
+const DEMO_STORES = {
+  use: "commercetools",
+  options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } },
+};
+
+test(
+  "use refuses commercetools commerce without its storeKeys, names where to give them, and changes nothing",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  auth: 'mock',",
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      const result = await use(root, [
+        ...["commerce", "commercetools", "auth", "commercetools"],
+      ]);
+      assert.deepEqual(result, {
+        ok: false,
+        errors: [
+          `commerce "commercetools" needs the option "storeKeys". Fix: give it in the shop config, e.g. commerce: { use: 'commercetools', options: { storeKeys: … } }.`,
+        ],
+      });
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test(
+  "use rewrites a category whose integration has options on one line, and keeps the options",
+  withShop(
+    "  demo: true,\n  commerce: [{ use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } }, 'mock'],",
+    {},
+    async (root) => {
+      assert.deepEqual(await use(root, ["commerce", "mock"]), { ok: true });
+      assert.deepEqual((await loadConfig(root)).commerce, [
+        "mock",
+        DEMO_STORES,
+      ]);
+      assert.deepEqual(await use(root, ["commerce", "commercetools"]), {
+        ok: true,
+      });
+      assert.deepEqual((await loadConfig(root)).commerce, [
+        DEMO_STORES,
+        "mock",
+      ]);
+    },
+  ),
+);
+
+test(
+  "use outside the demo keeps the options of the integration it switches to",
+  withShop(
+    "  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'a', 'de-DE': 'b' } } },\n  auth: 'commercetools',",
+    {},
+    async (root) => {
+      const original = readFileSync(join(root, CONFIG_FILE), "utf8");
+      assert.deepEqual(
+        await use(root, ["commerce", "commercetools", "auth", "commercetools"]),
+        { ok: true },
+      );
+      assert.equal(readFileSync(join(root, CONFIG_FILE), "utf8"), original);
+    },
+  ),
+);
+
+test(
+  "use replaces a one-line choice with options up to its own closing brace, keeping the line's comment",
+  withShop(
+    "  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } }, // stores: see {README}\n  auth: 'mock',",
+    {},
+    async (root) => {
+      assert.deepEqual(await use(root, ["commerce", "mock"]), { ok: true });
+      assert.match(
+        readFileSync(join(root, CONFIG_FILE), "utf8"),
+        /\n {2}commerce: 'mock', \/\/ stores: see \{README\}\n/,
+      );
+    },
+  ),
+);
+
+test(
+  "use demo gives the commercetools commerce it adds, or finds bare, the demo project's stores",
+  withShop(
+    "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
+    {},
+    async (root) => {
+      assert.deepEqual(await use(root, ["demo"]), { ok: true });
+      assert.deepEqual((await loadConfig(root)).commerce, [
+        DEMO_STORES,
+        "mock",
+      ]);
+      assert.equal((await setup(root, { install: false })).ok, true);
+      // and demo off keeps them: commercetools commerce without stores cannot start
+      assert.deepEqual(await use(root, ["demo", "off"]), { ok: true });
+      assert.deepEqual((await loadConfig(root)).commerce, DEMO_STORES);
+    },
+  ),
+);
+
 test(
   "use refuses an unknown category with the known ones",
   withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
@@ -563,7 +742,7 @@ test(
 test(
   "use refuses a value wrapped over several lines (hand-formatted) and changes nothing",
   withShop(
-    "  demo: true,\n  commerce: [\n    'mock',\n    'commercetools',\n  ],\n  auth: [\n    'mock',\n  ],",
+    `  demo: true,\n  commerce: [\n    'mock',\n    ${CT_COMMERCE},\n  ],\n  auth: [\n    'mock',\n  ],`,
     {},
     async (root) => {
       const before = snapshot(root);
@@ -584,20 +763,17 @@ test(
 test(
   "use switches a category by its one line, and with setup changes only the config and the setup files, never .env",
   withShop(
-    "  demo: false,\n  // the shop's catalog\n  commerce: 'mock',\n  psp: 'mock',",
+    "  demo: false,\n  commerce: 'mock',\n  // the shop's content\n  cms: 'mock',\n  psp: 'mock',",
     { env: "FRONTEND_URL=http://localhost:3000\n" },
     async (root) => {
       const before = snapshot(root);
-      assert.deepEqual(await use(root, ["commerce", "commercetools"]), {
+      assert.deepEqual(await use(root, ["cms", "contentful"]), {
         ok: true,
       });
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.equal(
         readFileSync(join(root, CONFIG_FILE), "utf8"),
-        before[CONFIG_FILE].replace(
-          "commerce: 'mock',",
-          "commerce: 'commercetools',",
-        ),
+        before[CONFIG_FILE].replace("cms: 'mock',", "cms: 'contentful',"),
       );
       assert.deepEqual(
         changed(before, snapshot(root)),
@@ -607,7 +783,7 @@ test(
           DEMO_GENERATED,
           STOREFRONT_GENERATED,
           IMAGES_GENERATED,
-          // commercetools brings the storefront its image hosts
+          // contentful brings the storefront its image hosts and preview
           "apps/presentation/package.json",
           CONFIG_GENERATED,
           CONFIG_FILE,
@@ -633,9 +809,8 @@ test(
       assert.equal((await setup(root, { install: false })).ok, true);
       const demo = await loadConfig(root);
       assert.equal(demo.demo, true);
-      // every commerce integration in the repository, the config's own first
-      assert.equal(demo.commerce[0], current);
-      assert.deepEqual([...demo.commerce].sort(), ["commercetools", "mock"]);
+      // every commerce integration in the repository, the config's own first; commercetools with the demo's stores
+      assert.deepEqual(demo.commerce, [current, DEMO_STORES]);
       assert.equal((await use(root, ["demo", "off"])).ok, true);
       assert.equal(readFileSync(join(root, CONFIG_FILE), "utf8"), original);
       // and setup after switching back writes every file as it was
@@ -698,19 +873,19 @@ test("the mock is one package per category plus its core, with no mock search", 
 test(
   "switching a category away and back leaves every file setup writes as it was",
   withShop(
-    "  demo: false,\n  commerce: 'mock',\n  psp: 'mock',",
+    "  demo: false,\n  commerce: 'mock',\n  cms: 'mock',\n  psp: 'mock',",
     {},
     async (root) => {
       // a dependency after the integrations, so a re-added one would land elsewhere
       writeFileSync(
         join(root, "config/shop/package.json"),
-        `${JSON.stringify({ name: "@config/shop", dependencies: { "@integrations/mock-commerce": "*", "@integrations/mock-psp": "*", zod: "*" } }, null, 2)}\n`,
+        `${JSON.stringify({ name: "@config/shop", dependencies: { "@integrations/mock-cms": "*", "@integrations/mock-commerce": "*", "@integrations/mock-psp": "*", zod: "*" } }, null, 2)}\n`,
       );
       await setup(root, { install: false });
       const before = snapshot(root);
-      assert.equal((await use(root, ["commerce", "commercetools"])).ok, true);
+      assert.equal((await use(root, ["cms", "contentful"])).ok, true);
       assert.equal((await setup(root, { install: false })).ok, true);
-      assert.equal((await use(root, ["commerce", "mock"])).ok, true);
+      assert.equal((await use(root, ["cms", "mock"])).ok, true);
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.deepEqual(changed(before, snapshot(root)), []);
     },
@@ -718,25 +893,22 @@ test(
 );
 
 test(
-  "switching there and back, a category added and left out again with none, leaves the config as written (comment, no last comma), every setup file and .env byte for byte",
+  "switching there and back, categories added and left out again with none, leaves the config as written (comment, no last comma), every setup file and .env byte for byte",
   withShop(
     "  demo: false,\n  commerce: 'mock', // the shop's catalog\n  auth: 'mock'",
     { env: "FRONTEND_URL=http://localhost:3000\n" },
     async (root) => {
       await setup(root, { install: false });
       const before = snapshot(root);
-      const there = [
-        ...["commerce", "commercetools", "auth", "commercetools"],
-        ...["search", "algolia"],
-      ];
+      const there = ["cms", "contentful", "psp", "mock"];
       assert.deepEqual(await use(root, there), { ok: true });
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.match(
         readFileSync(join(root, CONFIG_FILE), "utf8"),
-        /^ {2}search: 'algolia',$/m,
+        /^ {2}cms: 'contentful',$/m,
       );
       assert.ok(changed(before, snapshot(root)).includes(GENERATED));
-      const back = ["commerce", "mock", "auth", "mock", "search", "none"];
+      const back = ["cms", "none", "psp", "none"];
       assert.deepEqual(await use(root, back), { ok: true });
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.deepEqual(changed(before, snapshot(root)), []);
@@ -884,23 +1056,22 @@ test(
 test(
   "use switches several categories in one call, checked together; one pair alone is refused with the combined command",
   withShop(
-    "  demo: false,\n  commerce: 'mock',\n  auth: 'mock',",
+    `  demo: false,\n  commerce: ${CT_COMMERCE},\n  auth: 'commercetools',`,
     {},
     async (root) => {
       const before = snapshot(root);
-      const alone = await use(root, ["commerce", "commercetools"]);
+      const alone = await use(root, ["commerce", "mock"]);
       assert.deepEqual(alone.errors, [
-        'auth "mock" requires commerce "mock" (configured: "commercetools"). Fix: npm run use commerce commercetools auth commercetools, or npm run use auth mock commerce mock.',
+        'auth "commercetools" requires commerce "commercetools" (configured: "mock"). Fix: npm run use commerce mock auth mock, or npm run use auth commercetools commerce commercetools.',
       ]);
       assert.deepEqual(changed(before, snapshot(root)), []);
 
-      assert.deepEqual(
-        await use(root, ["commerce", "commercetools", "auth", "commercetools"]),
-        { ok: true },
-      );
+      assert.deepEqual(await use(root, ["commerce", "mock", "auth", "mock"]), {
+        ok: true,
+      });
       const config = await loadConfig(root);
-      assert.equal(config.commerce, "commercetools");
-      assert.equal(config.auth, "commercetools");
+      assert.equal(config.commerce, "mock");
+      assert.equal(config.auth, "mock");
       assert.equal((await setup(root, { install: false })).ok, true);
     },
   ),
@@ -1044,7 +1215,7 @@ const server = (root) => readFileSync(join(root, STOREFRONT_GENERATED), "utf8");
 test(
   "the storefront imports the images entry of each configured integration that has one, the configured CMS's preview, and depends on them",
   withShop(
-    "  demo: false,\n  commerce: 'commercetools',\n  cms: 'contentful',",
+    `  demo: false,\n  commerce: ${CT_COMMERCE},\n  cms: 'contentful',`,
     {},
     async (root) => {
       assert.equal((await setup(root, { install: false })).ok, true);

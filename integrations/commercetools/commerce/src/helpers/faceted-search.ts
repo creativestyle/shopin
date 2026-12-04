@@ -15,6 +15,7 @@ import {
 } from '../mappers/product-collection'
 import { mapProjectionsToCards } from '../mappers/search-results'
 import { fetchProjectionsByIds } from './fetch-projections'
+import type { PriceSelection } from '../config/stores'
 
 export interface FacetedSearchParams {
   client: Client
@@ -25,8 +26,7 @@ export interface FacetedSearchParams {
   facets: ProductSearchFacetExpression[]
   sortExpressions: SearchSorting[]
   language: string
-  currency: string
-  country: string
+  prices: PriceSelection
   limit: number
   offset: number
   filterableAttributes: FilterableAttribute[]
@@ -51,8 +51,7 @@ export async function executeFacetedSearch(
     facets,
     sortExpressions,
     language,
-    currency,
-    country,
+    prices,
     limit,
     offset,
     filterableAttributes,
@@ -105,7 +104,7 @@ export async function executeFacetedSearch(
   const ids = results.map((r) => r.id)
 
   const projections = ids.length
-    ? await fetchProjectionsByIds(client, ids, language, currency, country)
+    ? await fetchProjectionsByIds(client, ids, language, prices)
     : []
 
   return {

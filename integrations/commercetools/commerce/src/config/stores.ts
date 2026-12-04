@@ -1,60 +1,170 @@
-import type { SupportedLocale } from '@config/constants'
-import { I18N_CONFIG, getLocale } from '@config/constants'
+import { Inject, Injectable, Logger } from '@nestjs/common'
+import { optionsToken, type IntegrationOptions } from '@core/integration-kit'
+import { I18N_CONFIG, type SupportedLocale } from '@config/constants'
+import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
+import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
+import { ServerClientService } from '@integrations/commercetools-core'
+import { z } from 'zod'
+import { PORT } from '../descriptor'
+import {
+  CommercetoolsStoreApiResponseSchema,
+  type CommercetoolsStoreApiResponse,
+} from '../schemas/store-config'
 
-function parseStoreKeys(raw: string): Map<SupportedLocale, string> {
-  const map = new Map<SupportedLocale, string>()
-  if (!raw.trim()) {
-    return map
-  }
-  for (const pair of raw.split(',')) {
-    const idx = pair.indexOf(':')
-    if (idx > 0) {
-      const lang = pair.slice(0, idx).trim()
-      const key = pair.slice(idx + 1).trim()
-      if (lang && key) {
-        const isKnown = I18N_CONFIG.supportedLocales.includes(
-          lang as SupportedLocale
-        )
-        if (!isKnown) {
-          throw new Error(
-            `COMMERCETOOLS_STORE_KEYS contains unknown language "${lang}". ` +
-              `Valid values: ${I18N_CONFIG.supportedLocales.join(', ')}`
-          )
-        }
-        map.set(lang as SupportedLocale, key)
-      }
+const StoreKeysSchema = z.record(z.string(), z.string().min(1))
+
+function checkLanguages(keys: Record<string, string>): void {
+  for (const language of Object.keys(keys)) {
+    if (!I18N_CONFIG.supportedLocales.includes(language as SupportedLocale)) {
+      throw new Error(
+        `Unknown language "${language}" in storeKeys. Languages: ${I18N_CONFIG.supportedLocales.join(', ')}.`
+      )
     }
   }
-  return map
 }
 
-let storeKeyMap: Map<SupportedLocale, string> | null = null
-
-function getStoreKeyMap(): Map<SupportedLocale, string> {
-  if (storeKeyMap) {
-    return storeKeyMap
+/** The commercetools Store per language, from the `storeKeys` option of the shop config. A language without one stops the BFF at start. */
+export function resolveStoreKeys(
+  option: unknown
+): Record<SupportedLocale, string> {
+  const parsed = StoreKeysSchema.optional().safeParse(option)
+  if (!parsed.success) {
+    throw new Error(
+      "storeKeys in the shop config's commerce options must be { language: storeKey }, e.g. { 'en-US': 'us-store' }."
+    )
   }
-  const map = parseStoreKeys(process.env.COMMERCETOOLS_STORE_KEYS ?? '')
-  if (map.size > 0) {
-    for (const lang of I18N_CONFIG.supportedLocales) {
-      if (!map.has(lang)) {
+  const keys = parsed.data ?? {}
+  checkLanguages(keys)
+  return Object.fromEntries(
+    I18N_CONFIG.supportedLocales.map((language) => {
+      const key = keys[language]
+      if (!key) {
         throw new Error(
-          `COMMERCETOOLS_STORE_KEYS is missing an entry for language "${lang}". ` +
-            `Expected format: en-US:us-store,de-DE:eu-store`
+          `No commercetools Store for language "${language}": set storeKeys in the shop config's commerce options, e.g. { 'en-US': 'us-store' }.`
         )
       }
-    }
-  }
-  storeKeyMap = map
-  return storeKeyMap
+      return [language, key]
+    })
+  ) as Record<SupportedLocale, string>
 }
 
-export function getCtStoreKeyForLanguage(
-  language: SupportedLocale | string
-): string {
-  const overrideKey = getStoreKeyMap().get(language as SupportedLocale)
-  if (overrideKey) {
-    return overrideKey
+/** A 404 for the store itself; a wrong project key also answers 404, with code General. */
+const isMissingStore = (err: unknown) => {
+  const { statusCode, body } = err as {
+    statusCode?: unknown
+    body?: { errors?: { code?: unknown }[] }
   }
-  return getLocale(language).ctStoreKey
+  return (
+    statusCode === 404 &&
+    !!body?.errors?.some((e) => e.code === 'ResourceNotFound')
+  )
+}
+
+/** commercetools price selection: the query parameters that pick a variant's `price`. */
+export interface PriceSelection {
+  priceCurrency: string
+  priceCountry: string
+  /** The store's distribution channel, when it has one */
+  priceChannel?: string
+}
+
+/** How long a store read is kept: a Merchant Center change (channels, countries) shows within this time. */
+const STORE_TTL_MS = 5 * 60_000
+
+/** Each language's commercetools Store, kept for STORE_TTL_MS; the store's channels are configured there only. */
+@Injectable()
+export class CommercetoolsStores {
+  private readonly logger = new Logger(CommercetoolsStores.name)
+  private readonly keys: Record<SupportedLocale, string>
+  private readonly cache = new Map<
+    string,
+    { store: Promise<CommercetoolsStoreApiResponse>; expires: number }
+  >()
+
+  constructor(
+    @Inject(optionsToken(PORT)) options: IntegrationOptions,
+    private readonly serverClientService: ServerClientService
+  ) {
+    this.keys = resolveStoreKeys(options.storeKeys)
+  }
+
+  storeKey(language: string): string {
+    return (
+      this.keys[language as SupportedLocale] ??
+      this.keys[I18N_CONFIG.defaultLocale]
+    )
+  }
+
+  /**
+   * The language's store; one that cannot be read is logged, read again on the next call, and comes back
+   * `undefined`, or throws when `required` (a write that would keep the missing channel).
+   */
+  async getStore(
+    language: string,
+    required = false
+  ): Promise<CommercetoolsStoreApiResponse | undefined> {
+    const key = this.storeKey(language)
+    const cached = this.cache.get(key)
+    const entry =
+      cached && cached.expires > Date.now()
+        ? cached
+        : {
+            store: this.serverClientService
+              .getClient()
+              .stores()
+              .withKey({ key })
+              .get()
+              .execute()
+              .then(({ body }) => this.parse(key, body)),
+            expires: Date.now() + STORE_TTL_MS,
+          }
+    this.cache.set(key, entry)
+    try {
+      return await entry.store
+    } catch (err) {
+      if (this.cache.get(key) === entry) {
+        this.cache.delete(key)
+      }
+      this.logger.warn(
+        { err, ctStoreKey: key },
+        `Failed to read commercetools Store "${key}".`
+      )
+      // A store key that names no store is the shop config's fault, not a missing product or cart: a 500 that says so
+      if (required && isMissingStore(err)) {
+        throw new Error(
+          `commercetools Store "${key}" for "${language}" could not be read`,
+          { cause: err }
+        )
+      }
+      if (required) {
+        throw err
+      }
+      return undefined
+    }
+  }
+
+  /** The language's currency and country, and its store's distribution channel (the first when it has several). */
+  async priceSelection(
+    language: string,
+    { required = false } = {}
+  ): Promise<PriceSelection> {
+    const priceChannel = (await this.getStore(language, required))
+      ?.distributionChannels?.[0]?.id
+    return {
+      priceCurrency: resolveCurrencyFromLanguage(language),
+      priceCountry: resolveCountryFromLanguage(language),
+      ...(priceChannel && { priceChannel }),
+    }
+  }
+
+  private parse(key: string, body: unknown): CommercetoolsStoreApiResponse {
+    const store = CommercetoolsStoreApiResponseSchema.parse(body)
+    const channels = store.distributionChannels ?? []
+    if (channels.length > 1) {
+      this.logger.log(
+        `commercetools Store "${key}" has ${channels.length} distribution channels; prices use the first, "${channels[0]!.id}".`
+      )
+    }
+    return store
+  }
 }

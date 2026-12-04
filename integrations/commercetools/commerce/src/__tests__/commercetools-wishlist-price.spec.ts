@@ -1,3 +1,4 @@
+import { fakeStores } from './fake-stores'
 import { WishlistService } from '..'
 
 function price(
@@ -44,7 +45,8 @@ function projection(id: string, selected?: Price) {
 function createService(
   language: string,
   lineItems: unknown[],
-  projections: unknown[]
+  projections: unknown[],
+  ...distributionChannels: string[]
 ) {
   const shoppingList = { id: 'wishlist-1', version: 1, lineItems }
   const execute = (body: unknown) => ({
@@ -65,7 +67,8 @@ function createService(
   const languageProvider = { getCurrentLanguage: () => language }
   const service = new WishlistService(
     userClientService as never,
-    languageProvider as never
+    languageProvider as never,
+    fakeStores(...distributionChannels)
   )
   return { service, projectionsGet }
 }
@@ -110,5 +113,20 @@ describe('CommercetoolsWishlistService price selection', () => {
 
     expect(wishlist.itemCount).toBe(1)
     expect(wishlist.items[0]?.product.price).toBeUndefined()
+  })
+
+  it("is selected by the store's distribution channel, like the product page", async () => {
+    const { service, projectionsGet } = createService(
+      'de-DE',
+      [lineItem('a', [price('eur-de', 3000, 'EUR', 'DE')])],
+      [projection('a')],
+      'eu-channel'
+    )
+
+    await service.getWishlist('wishlist-1')
+
+    expect(projectionsGet).toHaveBeenCalledWith({
+      queryArgs: expect.objectContaining({ priceChannel: 'eu-channel' }),
+    })
   })
 })

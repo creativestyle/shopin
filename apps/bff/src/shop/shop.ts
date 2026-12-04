@@ -4,6 +4,7 @@ import {
   defaultSelection,
   encodeSelection,
   isValidSelection,
+  optionsToken,
   resolveShop,
   type Category,
   type IntegrationPackage,
@@ -70,6 +71,14 @@ export function resolveIntegrations(
       ),
     ],
   }
+}
+
+/** Each installed integration's options from the shop config, under its options token (none given: `{}`). */
+export function optionProviders({ shop, all }: ResolvedIntegrations) {
+  return all.map(({ id, integration }) => ({
+    provide: optionsToken(integration.port),
+    useValue: shop.options[integration.descriptor.category]?.[id] ?? {},
+  }))
 }
 
 export const SHOP_INTEGRATIONS = resolveIntegrations(config, installed)

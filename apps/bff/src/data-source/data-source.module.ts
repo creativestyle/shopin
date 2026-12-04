@@ -4,6 +4,7 @@ import type { Request } from 'express'
 import { DataSourceFactory } from './data-source.factory'
 import {
   isPlatformSignIn,
+  optionProviders,
   PLATFORM_SIGN_IN,
   SELECTION,
   selectionFor,
@@ -14,12 +15,15 @@ import {
 import { readSelection } from '@config/shop'
 
 const { all } = SHOP_INTEGRATIONS
+// Each integration's options from the shop config, under its port's options token
+const options = optionProviders(SHOP_INTEGRATIONS)
 
 @Global()
 @Module({
   // Only the integrations setup installed for the shop config
   imports: all.map(({ integration }) => integration.module as never),
   providers: [
+    ...options,
     {
       provide: SELECTION,
       scope: Scope.REQUEST,
@@ -44,6 +48,11 @@ const { all } = SHOP_INTEGRATIONS
         ),
     },
   ],
-  exports: [SELECTION, DataSourceFactory, PLATFORM_SIGN_IN],
+  exports: [
+    SELECTION,
+    DataSourceFactory,
+    PLATFORM_SIGN_IN,
+    ...options.map(({ provide }) => provide),
+  ],
 })
 export class DataSourceModule {}
