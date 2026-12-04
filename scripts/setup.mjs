@@ -104,32 +104,72 @@ export async function loadConfig(root) {
   return (await import(url)).default;
 }
 
+/** The configured integrations, and with them their vendors' support folders: the shop's packages. */
+function shopPackages({ shop, available, support }) {
+  const selected = available.filter((a) =>
+    shop.categories[a.descriptor.category].includes(a.id),
+  );
+  const vendors = new Set(selected.map((a) => a.id));
+  return {
+    selected,
+    packages: [...selected, ...support.filter((s) => vendors.has(s.id))],
+  };
+}
+
 /** Config + integrations → the resolved shop, or the errors that stop setup before it writes anything. */
 export async function checkShop(root, config) {
   const { resolveShop } = await kitCore();
   const found = await findIntegrations(root);
   const result = resolveShop(config, found.available);
   const errors = [...found.errors, ...(result.ok ? [] : result.errors)];
+  if (!errors.length) {
+    // A shop package that depends on an integration package no longer in integrations/
+    const present = new Set(
+      [...found.available, ...found.support].map((p) => p.packageName),
+    );
+    for (const { path, packageName } of shopPackages({
+      shop: result.shop,
+      ...found,
+    }).packages) {
+      const pkg = readJson(join(root, path, "package.json"));
+      for (const dep of Object.keys({
+        ...pkg.dependencies,
+        ...pkg.devDependencies,
+      })) {
+        if (dep.startsWith(INTEGRATION_SCOPE) && !present.has(dep)) {
+          errors.push(
+            `${packageName} depends on ${dep}, which is not in ${INTEGRATIONS}/. Fix: restore it, or switch away from ${packageName}.`,
+          );
+        }
+      }
+    }
+  }
   return errors.length
     ? { ok: false, errors }
     : { ok: true, shop: result.shop, ...found };
 }
 
-function parseEnvNames(text) {
-  return new Set(
-    text
-      .split("\n")
-      .map((line) => /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1])
-      .filter(Boolean),
-  );
+const envName = (line) => /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1];
+/** Heads each block of names setup adds to .env: setup may take back what it added under it */
+const ENV_HEADER =
+  "# Added by npm run setup: read by the configured integrations, set their values";
+
+/** .env without the names in setup's blocks that none of `read` is, and their emptied headers. */
+function withoutUnread(env, read) {
+  let block = false;
+  const lines = env.split("\n").filter((line) => {
+    if (line === ENV_HEADER) return (block = true);
+    if (!line.trim() || line.startsWith("#")) block = false;
+    return !(block && envName(line) && !read.has(envName(line)));
+  });
+  return lines
+    .join("\n")
+    .replace(new RegExp(`\\n*${ENV_HEADER}(?=\\n\\n|\\n?$)`, "g"), "");
 }
 
 /** The files setup writes for a resolved shop: { relative path: new content }, only those that change. */
 export async function planFiles(root, { shop, available, support }) {
-  const selected = available.filter((a) =>
-    shop.categories[a.descriptor.category].includes(a.id),
-  );
-  const vendors = new Set(selected.map((a) => a.id));
+  const { selected, packages } = shopPackages({ shop, available, support });
   // The configured (default) psp, when its package brings a storefront page (`exports["./page"]`)
   const psp = selected.find(
     (a) => a.descriptor.category === "psp" && a.id === shop.categories.psp[0],
@@ -149,7 +189,6 @@ export async function planFiles(root, { shop, available, support }) {
       a.id === shop.categories.cms[0] &&
       exported(a, "./preview"),
   );
-  const packages = [...selected, ...support.filter((s) => vendors.has(s.id))];
   const names = new Set(packages.map((p) => p.packageName));
   const files = {};
   const update = (path, content) => {
@@ -165,6 +204,17 @@ export async function planFiles(root, { shop, available, support }) {
     ...rootJson.workspaces.filter((w) => !w.startsWith(`${INTEGRATIONS}/`)),
     ...packages.map((p) => p.path).sort(),
   ];
+  // No root script that runs an integration package the shop no longer has
+  const installed = new Set(packages.flatMap((p) => [p.packageName, p.path]));
+  rootJson.scripts = Object.fromEntries(
+    Object.entries(rootJson.scripts ?? {}).filter(([, command]) =>
+      (
+        command.match(
+          /@integrations\/[\w.-]+|\bintegrations\/[\w.-]+\/[\w.-]+/g,
+        ) ?? []
+      ).every((name) => installed.has(name)),
+    ),
+  );
   update("package.json", json(rootJson));
 
   // Apps: no dependency on an integration that is not configured (npm would look for it on the registry)
@@ -259,18 +309,21 @@ export async function planFiles(root, { shop, available, support }) {
     );
   }
 
-  // .env (when there is one): every variable the configured integrations read is at least named
+  // .env (when there is one): every variable the configured integrations read is named. Of the names setup added,
+  // one goes only with the last integration in integrations/ that reads it: a switch keeps the values typed for it
   const envFile = join(root, ".env");
   if (existsSync(envFile)) {
-    const env = readFileSync(envFile, "utf8");
-    const present = parseEnvNames(env);
-    const missing = [
-      ...new Set(selected.flatMap(({ descriptor }) => descriptor.env)),
-    ].filter((name) => !present.has(name));
-    if (missing.length) {
-      files[".env"] =
-        `${env.replace(/\n*$/, "\n")}\n# Added by npm run setup: read by the configured integrations, set their values\n${missing.map((n) => `${n}=`).join("\n")}\n`;
-    }
+    const read = (integrations) =>
+      new Set(integrations.flatMap(({ descriptor }) => descriptor.env));
+    const env = withoutUnread(readFileSync(envFile, "utf8"), read(available));
+    const present = new Set(env.split("\n").map(envName));
+    const missing = [...read(selected)].filter((name) => !present.has(name));
+    update(
+      ".env",
+      missing.length
+        ? `${env.replace(/\n*$/, "\n")}\n${ENV_HEADER}\n${missing.map((n) => `${n}=`).join("\n")}\n`
+        : env,
+    );
   }
   return files;
 }
@@ -348,7 +401,9 @@ function generatedStorefront(pspPage, cms) {
           "",
           "// Only the variables the CMS declares (its descriptor's env)",
           "export const cmsPreview: CmsPreview = preview({",
-          ...cms.descriptor.env.map((name) => `  ${name}: process.env.${name},`),
+          ...cms.descriptor.env.map(
+            (name) => `  ${name}: process.env.${name},`,
+          ),
           "});",
         ]
       : [
@@ -478,6 +533,39 @@ export async function setup(root = REPO, { install = true, exec = run } = {}) {
   return { ok: true, shop: checked.shop, written };
 }
 
+/**
+ * npm run config:check: setup's dry run. Fails when setup would change a file, or when package-lock.json (what
+ * `npm ci` installs) holds an integration package the config does not use.
+ */
+export async function configCheck(root = REPO) {
+  const checked = await checkShop(root, await loadConfig(root));
+  if (!checked.ok) {
+    return checked;
+  }
+  const errors = Object.keys(await planFiles(root, checked)).map(
+    (path) =>
+      `setup would change ${path}. Fix: npm run setup, and commit what it writes.`,
+  );
+  const lockFile = join(root, "package-lock.json");
+  if (existsSync(lockFile)) {
+    const configured = new Set(
+      shopPackages(checked).packages.map((p) => p.path),
+    );
+    // a package's own entry, not the dependencies npm nests below it
+    const locked = Object.keys(readJson(lockFile).packages ?? {}).map((path) =>
+      path.split("/").slice(0, 3).join("/"),
+    );
+    for (const path of new Set(locked)) {
+      if (path.startsWith(`${INTEGRATIONS}/`) && !configured.has(path)) {
+        errors.push(
+          `${path} is installed (package-lock.json) but not configured. Fix: npm run setup.`,
+        );
+      }
+    }
+  }
+  return { ok: !errors.length, errors };
+}
+
 export function report(result) {
   if (!result.ok) {
     console.error(
@@ -501,10 +589,19 @@ export function report(result) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  // SHOPIN_SETUP_NO_INSTALL: check and write only (used by the setup tests)
-  report(
-    await setup(process.env.SHOPIN_ROOT ?? REPO, {
-      install: !process.env.SHOPIN_SETUP_NO_INSTALL,
-    }),
-  );
+  const root = process.env.SHOPIN_ROOT ?? REPO;
+  if (process.argv.includes("--check")) {
+    const result = await configCheck(root);
+    if (!result.ok) {
+      console.error(
+        `The shop is not what its config asks for:\n${result.errors.map((e) => `  - ${e}`).join("\n")}`,
+      );
+      process.exitCode = 1;
+    }
+  } else {
+    // SHOPIN_SETUP_NO_INSTALL: check and write only (used by the setup tests)
+    report(
+      await setup(root, { install: !process.env.SHOPIN_SETUP_NO_INSTALL }),
+    );
+  }
 }

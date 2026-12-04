@@ -1,0 +1,84 @@
+name: Integrations
+
+# Every `npm run use` key, and every integration package removed in turn (each part, each whole vendor with its
+# core), with and without the demo: the legs scripts/ci-matrix.mjs lists. Too many for every pull request.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  legs:
+    name: List the legs
+    runs-on: ubuntu-latest
+    outputs:
+      legs: ${{ steps.legs.outputs.legs }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: 'package.json'
+          cache: 'npm'
+      - run: npm ci
+      - id: legs
+        run: |
+          npx turbo run build --filter=@core/integration-kit... --output-logs=errors-only
+          echo "legs=$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-matrix.mjs)" >> "$GITHUB_OUTPUT"
+
+  leg:
+    name: ${{ matrix.leg.name }}
+    needs: legs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: ${{ fromJSON(needs.legs.outputs.legs) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: 'package.json'
+          cache: 'npm'
+      - run: npm ci
+
+      - name: Switch or remove
+        env:
+          LEG: ${{ matrix.leg.name }}
+        run: |
+          npx turbo run build --filter=@core/integration-kit... --output-logs=errors-only
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-matrix.mjs apply "$LEG"
+
+      - name: Setup
+        run: npm run setup
+
+      # The lockfile setup's install wrote installs as it is
+      - name: Clean install
+        run: npm ci
+
+      - name: Config check
+        run: npm run config:check
+
+      - name: Check types
+        run: npm run check-types
+
+      # The unit tests, the BFF's boot tests among them
+      - name: Test
+        run: npm run test
+
+      - name: Nothing of the removed packages is installed
+        if: matrix.leg.absent
+        env:
+          ABSENT: ${{ matrix.leg.absent }}
+        run: |
+          if npm ls --all 2>/dev/null | grep -E "$ABSENT"; then
+            echo "Still installed after the removal (above)"
+            exit 1
+          fi

@@ -1,0 +1,68 @@
+// The legs of the integrations workflow: every `npm run use` key, and every integration package removed in turn.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { resolveShop } from "@core/integration-kit/core";
+import { findIntegrations } from "./setup.mjs";
+import { legs } from "./ci-matrix.mjs";
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
+const { available } = await findIntegrations(REPO);
+const all = await legs(REPO);
+const names = all.map((leg) => leg.name);
+
+test("one use leg per integration the committed config does not use, its pairing switched with it", () => {
+  const uses = all.filter((leg) => leg.use);
+  assert.ok(uses.length > 0);
+  assert.ok(names.includes("use commerce commercetools auth commercetools"));
+  for (const a of available.filter((a) => a.id !== "mock")) {
+    assert.ok(
+      uses.some((leg) =>
+        leg.use.join(" ").includes(`${a.descriptor.category} ${a.id}`),
+      ),
+      `${a.path} has a use leg`,
+    );
+  }
+});
+
+test("every part and every whole vendor is removed, with and without the demo, on a config that holds without it", () => {
+  const vendors = [...new Set(available.map((a) => a.id))];
+  const units = [
+    ...available.map((a) => [a.path]),
+    // a whole vendor: its folder, with its core and tooling
+    ...vendors.map((id) => [`integrations/${id}`]),
+  ];
+  const removals = all.filter((leg) => leg.remove);
+  assert.equal(removals.length, units.length * 2);
+  for (const paths of units) {
+    for (const demo of [false, true]) {
+      const leg = removals.find(
+        (l) => l.demo === demo && l.remove.join() === paths.join(),
+      );
+      assert.ok(leg, `${paths.join(", ")} removed${demo ? " (demo)" : ""}`);
+      const left = available.filter(
+        (a) => !paths.some((path) => `${a.path}/`.startsWith(`${path}/`)),
+      );
+      assert.equal(
+        resolveShop({ demo: false, ...leg.config }, left).ok,
+        true,
+        leg.name,
+      );
+    }
+  }
+});
+
+test("removing the whole commercetools vendor on the mock checks that npm ls lists none of it", () => {
+  const leg = all.find(
+    (l) => l.name === "remove integrations/commercetools" && !l.demo,
+  );
+  assert.equal(leg.config.commerce, "mock");
+  assert.ok(
+    new RegExp(leg.absent).test("├── @commercetools/platform-sdk@8.1.0"),
+  );
+  assert.ok(
+    new RegExp(leg.absent).test("├── @integrations/commercetools-core@0.0.0"),
+  );
+  assert.ok(!new RegExp(leg.absent).test("├── @integrations/mock-core@0.0.0"));
+});

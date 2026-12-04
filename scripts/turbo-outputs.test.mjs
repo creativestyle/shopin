@@ -48,7 +48,10 @@ test("no turbo config outside integrations/ passes a vendor's environment variab
       .filter((glob) => !glob.startsWith("integrations/"))
       .flatMap((glob) =>
         glob.endsWith("/*")
-          ? readdirSync(join(REPO, glob.slice(0, -2))).map(
+          ? // a folder may be gone: the demo is removable
+            (existsSync(join(REPO, glob.slice(0, -2)))
+              ? readdirSync
+              : () => [])(join(REPO, glob.slice(0, -2))).map(
               (dir) => `${glob.slice(0, -1)}${dir}`,
             )
           : [glob],

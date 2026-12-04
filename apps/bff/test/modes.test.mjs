@@ -42,7 +42,7 @@ Object.assign(process.env, {
 const { AppModule } = await import('../dist/app.module.js')
 const { SHOP_INTEGRATIONS } = await import('../dist/shop/shop.js')
 const { config } = await import('@config/shop')
-const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth']
+const { CATEGORIES } = await import('@core/integration-kit')
 const configured = (category) => [config[category] ?? []].flat()
 /** What serves each category without a choice: the config's first (default) integration, or none. */
 const DEFAULTS = Object.fromEntries(

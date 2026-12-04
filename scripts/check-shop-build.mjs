@@ -1,6 +1,12 @@
 // npm run check:shop-build: a storefront built on a shop config (demo off) contains none of the demo. Searches the
 // build output for strings that only the demo packages contain; run after `next build`.
-import { readdirSync, readFileSync, readlinkSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  statSync,
+} from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,8 +20,13 @@ export const DEMO_MARKERS = [
   "IntegrationSelector",
 ];
 
-/** Every [file, marker] in `dir` (the build cache aside). */
+/** Every [file, marker] in `dir` (the build cache aside). A folder without a build throws: no scan passes on nothing. */
 export function findDemoCode(dir) {
+  if (!existsSync(join(dir, "BUILD_ID"))) {
+    throw new Error(
+      `No storefront build in ${dir}. Fix: build the storefront (next build) before the scan.`,
+    );
+  }
   const found = [];
   const walk = (path) => {
     for (const entry of readdirSync(path, { withFileTypes: true })) {
@@ -45,7 +56,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     dirname(fileURLToPath(import.meta.url)),
     "../apps/presentation/.next",
   );
-  const found = findDemoCode(build);
+  let found;
+  try {
+    found = findDemoCode(build);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
   if (found.length) {
     console.error(
       `The shop build contains demo code:\n${found.map(([f, m]) => `  ${f}: ${m}`).join("\n")}`,
