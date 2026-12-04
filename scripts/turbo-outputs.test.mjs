@@ -73,3 +73,21 @@ test("no turbo config outside integrations/ passes a vendor's environment variab
   assert.ok(configs.includes("turbo.json"), "the root turbo config is read");
   assert.deepEqual(named, []);
 });
+
+// A root script that runs a task turbo.json does not define fails only when it runs (CI's `turbo run e2e`).
+test("every turbo run in the root scripts names a task turbo.json defines", () => {
+  const { scripts } = JSON.parse(
+    readFileSync(join(REPO, "package.json"), "utf8"),
+  );
+  const { tasks } = JSON.parse(readFileSync(join(REPO, "turbo.json"), "utf8"));
+  const named = Object.values(scripts).flatMap((script) =>
+    [...script.matchAll(/turbo run((?:\s+[^-\s&|;]\S*)+)/g)].flatMap((run) =>
+      run[1].trim().split(/\s+/),
+    ),
+  );
+  assert.ok(named.includes("build"), "the root scripts are read");
+  assert.deepEqual(
+    [...new Set(named)].filter((task) => !(task in tasks)),
+    [],
+  );
+});
