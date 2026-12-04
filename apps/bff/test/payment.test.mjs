@@ -323,7 +323,10 @@ test(
     const paymentId = await startPayment(shopper)
     await shopper.addItem('p-2')
 
-    assert.equal((await shopper.returnFrom(paymentId, 'paid')).status, 'failed')
+    assert.equal(
+      (await shopper.returnFrom(paymentId, 'paid')).status,
+      'unordered'
+    )
     assert.equal(await shopper.lineItems(), 2)
   }
 )

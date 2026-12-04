@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 import {
   ConflictException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -84,19 +85,17 @@ export class PaymentService {
     return await cartPaymentService.setPaymentMethod(cartId, request)
   }
 
-  /** A payment for the caller's own cart (from their cookie, never from the request) at its current total. */
+  /**
+   * A payment for the caller's own cart (from their cookie, never from the request) at its current total. A cart
+   * already ordered (by the provider's confirmation while the shopper was away) reads as none: 404.
+   */
   async initiatePayment(): Promise<{ paymentLink: string }> {
     const cart = await this.cartService.getCart({ withInventory: false })
     if (!cart) {
       throw new NotFoundException('No cart to pay for')
     }
-    const { cartPaymentService, paymentService, paidOrderService } =
+    const { cartPaymentService, paymentService } =
       this.dataSourceFactory.getServices()
-    if (await paidOrderService.findOrder(cart.id)) {
-      // Ordered by the provider's confirmation while the shopper was away: the cookie still names the cart
-      await this.orderService.forgetOwnCart()
-      throw new ConflictException('This cart is already ordered')
-    }
     await cartPaymentService.verifyAndUpdatePaymentAmounts(cart.id)
     const payment = await paymentService.createPayment({
       cartId: cart.id,
@@ -175,7 +174,7 @@ export class PaymentService {
         { paymentId, cartId: result.cartId, amount: result.amount },
         reason
       )
-      return { status: 'failed' }
+      return { status: 'unordered' }
     }
     // A cart written to between check and order (409) is checked and ordered once more
     for (let attempt = 1; ; attempt++) {
@@ -188,6 +187,14 @@ export class PaymentService {
           ? { status: 'paid', order }
           : unordered('Paid amount differs from the cart total')
       } catch (error) {
+        // A 4xx refusal is final; anything else (5xx, network) is left for the next return or notification
+        if (
+          error instanceof HttpException &&
+          !(error instanceof ConflictException) &&
+          error.getStatus() < 500
+        ) {
+          return unordered(`Order refused: ${error.message}`)
+        }
         if (!(error instanceof ConflictException)) {
           throw error
         }

@@ -1,4 +1,9 @@
-import { ConflictException, Logger } from '@nestjs/common'
+import {
+  ConflictException,
+  Logger,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common'
 import { PaymentService } from '../payment.service'
 
 const amount = { regularPriceInCents: 1000, currency: 'EUR', fractionDigits: 2 }
@@ -40,6 +45,8 @@ function createService() {
 }
 
 describe('PaymentService.settle', () => {
+  afterEach(() => jest.restoreAllMocks())
+
   it('orders the cart for the amount the payment integration says was paid', async () => {
     const { service, paidOrderService } = createService()
 
@@ -47,11 +54,26 @@ describe('PaymentService.settle', () => {
     expect(paidOrderService.createOrder).toHaveBeenCalledWith('cart-1', amount)
   })
 
-  it('creates nothing when the cart total is not the amount paid', async () => {
+  it('creates nothing when the cart total is not the amount paid, and says paid but not ordered', async () => {
     const { service, paidOrderService } = createService()
     paidOrderService.createOrder.mockResolvedValue(null)
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'failed' })
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+  })
+
+  it('says paid but not ordered when the commerce integration refuses the order (422), and logs it for a refund', async () => {
+    const { service, paidOrderService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.createOrder.mockRejectedValue(
+      new UnprocessableEntityException()
+    )
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentId: 'pay-1', amount }),
+      expect.any(String)
+    )
   })
 
   it('shows the order the other caller created when both settle at once', async () => {
@@ -72,12 +94,26 @@ describe('PaymentService.settle', () => {
     expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
   })
 
-  it('calls a cart that keeps changing between check and order failed', async () => {
+  it('says paid but not ordered when the cart keeps changing between check and order', async () => {
     const { service, paidOrderService } = createService()
     paidOrderService.createOrder.mockRejectedValue(new ConflictException())
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'failed' })
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
     expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets an outage (503) through, unlogged, for the next return or notification', async () => {
+    const { service, paidOrderService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.createOrder.mockRejectedValue(
+      new ServiceUnavailableException()
+    )
+
+    await expect(service.settle('pay-1')).rejects.toBeInstanceOf(
+      ServiceUnavailableException
+    )
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(logged).not.toHaveBeenCalled()
   })
 
   it('lets any other error through', async () => {
@@ -85,19 +121,5 @@ describe('PaymentService.settle', () => {
     paidOrderService.createOrder.mockRejectedValue(new Error('down'))
 
     await expect(service.settle('pay-1')).rejects.toThrow('down')
-  })
-})
-
-describe('PaymentService.initiatePayment', () => {
-  it('starts no second payment for a cart the provider already got ordered, and forgets that cart', async () => {
-    const { service, paymentService, paidOrderService, orderService } =
-      createService()
-    paidOrderService.findOrder.mockResolvedValue(order)
-
-    await expect(service.initiatePayment()).rejects.toBeInstanceOf(
-      ConflictException
-    )
-    expect(paymentService.createPayment).not.toHaveBeenCalled()
-    expect(orderService.forgetOwnCart).toHaveBeenCalled()
   })
 })

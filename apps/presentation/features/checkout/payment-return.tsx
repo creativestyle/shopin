@@ -19,12 +19,18 @@ import {
 export const PENDING_POLL_MS = 2000
 export const PENDING_POLL_ATTEMPTS = 15
 
-type Shown = 'processing' | 'pending' | 'unconfirmed'
+type Shown = 'processing' | 'pending' | 'unconfirmed' | 'unordered'
+
+const SHOWN_KEY = {
+  pending: 'paymentPending',
+  unconfirmed: 'paymentUnconfirmed',
+  unordered: 'paymentUnordered',
+} as const
 
 /**
  * The shopper back from the payment provider: the BFF asks the payment integration. Paid opens the order's
- * confirmation; pending (or no answer) says so and asks again, then says it is unconfirmed; failed or cancelled goes
- * back to the payment step with a message.
+ * confirmation; pending (or no answer) says so and asks again, then says it is unconfirmed; paid but not ordered
+ * says it is refunded, with no way back to pay; failed or cancelled goes back to the payment step with a message.
  */
 export function PaymentReturn() {
   const t = useTranslations('checkout')
@@ -52,6 +58,10 @@ export function PaymentReturn() {
       router.replace(
         `/checkout/complete?${new URLSearchParams({ orderId: result.orderId, token })}`
       )
+      return 'done'
+    }
+    if (result?.status === 'unordered') {
+      setShown('unordered')
       return 'done'
     }
     if (result?.status === 'failed') {
@@ -93,11 +103,7 @@ export function PaymentReturn() {
     >
       {shown === 'processing' && <LoadingSpinner className='size-8' />}
       <p className='text-sm text-gray-600'>
-        {shown === 'processing'
-          ? t('processingOrder')
-          : shown === 'pending'
-            ? t('paymentPending')
-            : t('paymentUnconfirmed')}
+        {shown === 'processing' ? t('processingOrder') : t(SHOWN_KEY[shown])}
       </p>
     </div>
   )

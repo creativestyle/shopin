@@ -123,4 +123,21 @@ describe('PaymentReturn', () => {
       children: 'checkout.paymentFailure',
     })
   })
+
+  it('says the payment arrived but no order was placed, and neither asks again nor sends the shopper to pay', async () => {
+    jest.useFakeTimers()
+    mockReturnPayment.mockResolvedValue({ status: 'unordered' })
+
+    render(<PaymentReturn />)
+    await act(() =>
+      jest.advanceTimersByTimeAsync(PENDING_POLL_MS * PENDING_POLL_ATTEMPTS)
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'checkout.paymentUnordered'
+    )
+    expect(mockReturnPayment).toHaveBeenCalledTimes(1)
+    expect(mockReplace).not.toHaveBeenCalled()
+    expect(addToast).not.toHaveBeenCalled()
+  })
 })

@@ -62,8 +62,9 @@ export const PaymentNotifyRequestSchema = z.object({
 
 export type PaymentNotifyRequest = z.infer<typeof PaymentNotifyRequestSchema>
 
+/** `unordered`: paid, but the cart could not be ordered; the payment is refunded, the shopper must not pay again. */
 export const PaymentReturnResponseSchema = z.object({
-  status: z.enum(['paid', 'pending', 'failed']),
+  status: z.enum(['paid', 'pending', 'failed', 'unordered']),
   orderId: z.string().optional(),
 })
 

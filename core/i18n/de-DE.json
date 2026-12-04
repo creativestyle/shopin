@@ -715,6 +715,8 @@
     "paymentPending": "Ihre Zahlung wird bearbeitet. Ihre Bestellung wird aufgegeben, sobald der Zahlungsanbieter sie bestätigt.",
     "paymentFailure": "Zahlung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "paymentUnconfirmed": "Wir haben noch keine Rückmeldung vom Zahlungsanbieter. Wenn Ihre Zahlung erfolgreich ist, wird Ihre Bestellung ohne weiteres Zutun aufgegeben.",
+    "paymentUnordered": "Wir haben Ihre Zahlung erhalten, Ihre Bestellung konnte aber nicht aufgegeben werden. Sie müssen nicht erneut bezahlen: Die Zahlung wird erstattet.",
+    "orderAlreadyExists": "Dieser Warenkorb kann nicht mehr bezahlt werden. Falls Sie bereits bezahlt haben, finden Sie die Bestellbestätigung in Ihrer E-Mail und in Ihrer Bestellhistorie.",
     "steps": {
       "continueTo": "Weiter zu {step}",
       "completeLabel": "Fertig",

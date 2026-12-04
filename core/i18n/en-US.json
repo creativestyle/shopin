@@ -715,6 +715,8 @@
     "paymentPending": "Your payment is being processed. Your order is placed as soon as the payment provider confirms it.",
     "paymentFailure": "Payment failed. Please try again.",
     "paymentUnconfirmed": "We haven't heard from the payment provider yet. If your payment goes through, your order is placed with nothing more for you to do.",
+    "paymentUnordered": "We received your payment, but your order could not be placed. You don't need to pay again: the payment will be refunded.",
+    "orderAlreadyExists": "This cart can no longer be paid for. If you have already paid, your order confirmation is in your email and your order history.",
     "steps": {
       "continueTo": "Continue to {step}",
       "completeLabel": "Complete",

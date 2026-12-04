@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common'
+import {
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common'
 import { PaidOrderService } from '../services/paid-order.service'
 
 const money = (centAmount: number, currencyCode = 'EUR') => ({
@@ -87,15 +91,47 @@ describe('commercetools PaidOrderService.createOrder', () => {
     )
   })
 
-  it('lets any other refusal through as it is', async () => {
-    const refusal = httpError(400)
+  it('reports a cart already ordered as a conflict, and posts nothing', async () => {
+    const { service, post } = createService({
+      cart: async () => ({ ...rawCart, cartState: 'Ordered' }),
+    })
+
+    await expect(service.createOrder('cart-1', paid)).rejects.toBeInstanceOf(
+      ConflictException
+    )
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it.each([400, 422])(
+    'reports a %i refusal as the neutral refusal',
+    async (status) => {
+      const { service } = createService({
+        order: async () => {
+          throw httpError(status)
+        },
+      })
+
+      await expect(service.createOrder('cart-1', paid)).rejects.toBeInstanceOf(
+        UnprocessableEntityException
+      )
+    }
+  )
+
+  it.each([
+    [503, 'a server error'],
+    [0, 'no answer'],
+    [429, 'rate limited'],
+    [401, 'an expired token'],
+    [403, 'a missing scope'],
+  ])('lets %i (%s) through as it is, so it can be retried', async (status) => {
+    const outage = httpError(status)
     const { service } = createService({
       order: async () => {
-        throw refusal
+        throw outage
       },
     })
 
-    await expect(service.createOrder('cart-1', paid)).rejects.toBe(refusal)
+    await expect(service.createOrder('cart-1', paid)).rejects.toBe(outage)
   })
 
   it('reports a cart that does not exist as not found', async () => {

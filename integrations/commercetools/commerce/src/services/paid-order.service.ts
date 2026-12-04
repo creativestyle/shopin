@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
   Scope,
+  UnprocessableEntityException,
 } from '@nestjs/common'
 import type { PaidOrderService as PaidOrderPort } from '@core/contracts/core/data-source-interfaces'
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
@@ -83,6 +84,10 @@ export class PaidOrderService implements PaidOrderPort {
     paid: BasicPriceResponse
   ): Promise<OrderResponse | null> {
     const raw = await this.getRawCart(cartId)
+    // Ordered by the other caller (the provider's confirmation or the shopper's return) since it looked
+    if (raw.cartState === 'Ordered') {
+      throw new ConflictException('The cart was already ordered')
+    }
     const cart = mapCartToResponse(
       CartApiResponseSchema.parse(raw),
       this.languageProvider.getCurrentLanguage()
@@ -104,6 +109,14 @@ export class PaidOrderService implements PaidOrderPort {
     } catch (error) {
       if (hasStatusCode(error) && error.statusCode === 409) {
         throw new ConflictException('The cart changed or was already ordered')
+      }
+      // Refused for good (a discount no longer applies, stock checked at order). Anything else (no answer, 401/403,
+      // 429, 5xx) may still succeed later, or needs an operator, not a refund
+      if (
+        hasStatusCode(error) &&
+        (error.statusCode === 400 || error.statusCode === 422)
+      ) {
+        throw new UnprocessableEntityException('The cart cannot be ordered')
       }
       throw error
     }

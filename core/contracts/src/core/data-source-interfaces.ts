@@ -147,6 +147,7 @@ export interface AddDiscountCodeOptions {
 }
 
 export interface CartService {
+  /** NotFoundException also for a cart that already has its order: for the shop it is gone (no second payment). */
   getCart(cartId: string, options?: GetCartOptions): Promise<CartResponse>
   createCart(): Promise<CartResponse>
   addToCart(
@@ -299,7 +300,8 @@ export interface PaidOrderService {
   /**
    * The cart's order, only if its total is still `paid` (`isSameAmount`); null when it is not. The check and the
    * order are one step: a cart changed after the check is not ordered. ConflictException when the cart changed
-   * meanwhile or already has its order.
+   * meanwhile or already has its order. A refusal that will not change (cart gone, an order rule refused) is a 4xx
+   * HttpException such as NotFoundException or UnprocessableEntityException; anything else is retried.
    */
   createOrder(
     cartId: string,
