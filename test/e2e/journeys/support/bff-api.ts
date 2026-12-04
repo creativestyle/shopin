@@ -1,9 +1,11 @@
 /**
  * Calls to the BFF the way the storefront makes them (CSRF token, a demo selection,
- * language), for setting up state a test does not walk through itself.
+ * language), for setting up state a test does not walk through itself and for
+ * reading an outcome the storefront does not show.
  */
 
 import { expect, type APIRequestContext } from '@playwright/test'
+import type { OrdersResponse } from '@core/contracts/order/order'
 import { BFF_URL } from '../../config'
 import { LOCALE } from './i18n'
 
@@ -49,6 +51,19 @@ export function bffApi(request: APIRequestContext, selection?: string) {
     put: <T>(path: string, data: unknown) => send<T>('PUT', path, data),
     delete: <T>(path: string, data?: unknown) => send<T>('DELETE', path, data),
   }
+}
+
+/** Signs the session in; a guest's cart and orders join the account. */
+export async function signInThroughBff(
+  api: ReturnType<typeof bffApi>,
+  { email, password }: { email: string; password: string }
+) {
+  await api.post('auth/login', { email, password })
+}
+
+/** The signed-in customer's orders, newest first. */
+export async function listOrders(api: ReturnType<typeof bffApi>) {
+  return api.get<OrdersResponse>('order')
 }
 
 /** Removes every line of the session's cart; returns its id, if it has one. */
