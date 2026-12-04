@@ -1,35 +1,39 @@
 // The cart port contract against a real commercetools project. Not part of `npm run test`: run it with
-// `npm run test:contract -w @integrations/commercetools-commerce`, the COMMERCETOOLS_* variables of .env exported, and
-// the project set up as the integration's README says (the `shopin-cart` Type with `giftMessage`, two codes).
+// `npm run test:contract -w @integrations/commercetools-commerce`, the COMMERCETOOLS_* variables of .env exported. The
+// product and the cart Type are found in the project; the two discount codes are created and deleted (see the README).
 import { randomUUID } from 'node:crypto'
 import { ConfigService } from '@nestjs/config'
+import { I18N_CONFIG } from '@config/constants'
+import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
+import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
 import { describeCartPortContract } from '@core/contracts/testing/cart-port.contract'
 import { ServerClientService } from '@integrations/commercetools-core'
 import { CartService, cartFields } from '..'
 import { ownerScopedClient } from '../client/owner-scoped-client'
-
-const env = (name: string) => {
-  const value = process.env[name]
-  if (!value) {
-    throw new Error(`${name} is not set: see the integration's README`)
-  }
-  return value
-}
+import { prepareContractProject } from './cart-port-contract-setup'
 
 // What a developer adds to cart-fields.ts for the field the project's Type holds
 Object.assign(cartFields, { writable: ['giftMessage'] })
 
-const codes = env('COMMERCETOOLS_CONTRACT_DISCOUNT_CODES')
-  .split(',')
-  .map((code) => code.trim())
-  .filter(Boolean)
-if (codes.length !== 2) {
-  throw new Error(
-    'COMMERCETOOLS_CONTRACT_DISCOUNT_CODES needs two codes, comma-separated: see the integration README'
-  )
-}
-const [first, second] = codes as [string, string]
+const language = I18N_CONFIG.defaultLocale
+const run = randomUUID().slice(0, 8).toUpperCase()
+const codes: [string, string] = [
+  `SHOPIN-CONTRACT-${run}-A`,
+  `SHOPIN-CONTRACT-${run}-B`,
+]
 const server = new ServerClientService(new ConfigService(process.env))
+let project: Awaited<ReturnType<typeof prepareContractProject>> | undefined
+
+beforeAll(async () => {
+  project = await prepareContractProject(server.getClient(), {
+    codes,
+    currency: resolveCurrencyFromLanguage(language),
+    country: resolveCountryFromLanguage(language),
+  })
+})
+afterAll(async () => {
+  await project?.cleanUp()
+})
 
 describeCartPortContract('commercetools', {
   // A guest of its own per test, served through the project API as for a sign-in outside commercetools
@@ -38,17 +42,16 @@ describeCartPortContract('commercetools', {
       anonymousId: randomUUID(),
     })
     return new CartService({ getClient: async () => client } as never, server, {
-      getCurrentLanguage: () =>
-        process.env.COMMERCETOOLS_CONTRACT_LANGUAGE ?? 'en-US',
+      getCurrentLanguage: () => language,
     } as never)
   },
   newCart: async (service) => {
     const { id } = await service.createCart()
-    await service.addToCart(id, env('COMMERCETOOLS_CONTRACT_PRODUCT_ID'))
+    await service.addToCart(id, project!.productId)
     return id
   },
   discountCodes: {
-    valid: [first, second],
+    valid: codes,
     invalid: `SHOPIN-NO-SUCH-CODE-${randomUUID()}`,
   },
   writableField: 'giftMessage',

@@ -83,15 +83,17 @@ Without the Type, or for a method without a value, no delivery time is shown and
 
 Fields of your own on the cart live in a custom Type with key `shopin-cart` (`CART_TYPE_KEY` in `src/cart-fields.ts`), resource type id `order` (carts and orders share it). Name a field of that Type in `cartFields.writable` to let the shopper set it through `PUT /bff/cart/fields`; the BFF refuses any other name. Add fields the shopper only reads in `cartFields.read`, from any part of the commercetools cart. Values are strings (up to 500 characters), numbers or booleans. The first field set on a cart without a custom Type sets `shopin-cart` on it; a cart that already carries another Type (e.g. an extension's) is refused rather than overwritten. Names follow `^[a-z][A-Za-z0-9]{0,39}$`, at most 20 fields; a field `read` returns outside these limits is left out of the cart.
 
+A writable name must not also be a field of another Type a cart can carry: the cart is read by field name, not by Type (shopper tokens cannot expand it), so that Type's value would show as the shopper's.
+
 ### Cart contract against your project
 
 `npm run test:contract -w @integrations/commercetools-commerce` runs the cart port contract (discount codes, cart fields) against the project, with the `COMMERCETOOLS_*` variables of `.env` exported and:
 
 - the `shopin-cart` Type with a `giftMessage` field of type `String`, and `view_types` on the API client
-- two active discount codes that apply together (their cart discounts stacking) to a cart holding the product below
-- `COMMERCETOOLS_CONTRACT_DISCOUNT_CODES=<code1>,<code2>`, `COMMERCETOOLS_CONTRACT_PRODUCT_ID=<a product priced in the language's currency>`, optionally `COMMERCETOOLS_CONTRACT_LANGUAGE` (default `en-US`)
+- a published product whose master variant has a price in the currency of the shop's default language, for every customer (the first one found is used)
+- `manage_cart_discounts` and `manage_discount_codes`: the run creates two discount codes that stack, and deletes them and their cart discounts when it ends. Give the run an API client of its own with these scopes, exporting its id and secret as `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET` for the run only; never add them to the client the BFF uses, whose secret would then create discounts
 
-Each test makes a guest cart of its own, which is left in the project.
+What the project lacks is named in one error before any test runs. Each test makes a guest cart of its own, which is left in the project. A run that is killed leaves its cart discounts behind, expiring an hour after the run: their keys start with `shopin-contract-` and they are safe to delete.
 
 ## Service Provider
 
