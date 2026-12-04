@@ -11,7 +11,7 @@
  * - `newAccount` registers an account the test signs in to itself.
  * - `signedInTest` signs in (per test) as an account only its worker uses, with
  *   an empty cart. `freshAccountTest` signs in as an account of its own, for
- *   tests that sign out or change the password or e-mail.
+ *   tests that change the password, e-mail, addresses or order history.
  * - On another integration, each test's cart and wishlist are emptied after it
  *   and every account is logged for the run's cleanup report.
  */
@@ -209,8 +209,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
 /**
  * Signs in (per test) as the worker's account, with an empty cart. A test that
- * signs out ends only its own session; one that changes the password or
- * e-mail uses `freshAccountTest` instead.
+ * signs out ends only its own session; one that changes the password, e-mail,
+ * addresses or order history uses `freshAccountTest` instead.
  */
 export const signedInTest = test.extend<{
   signedInState: StorageState
@@ -225,7 +225,7 @@ export const signedInTest = test.extend<{
   emptyCustomerCart: [emptyCustomerCartFixture, { auto: true }],
 })
 
-/** Signs in as an account of its own: for tests that change or end the account's access. */
+/** Signs in as an account of its own: for tests that change the account (password, e-mail, addresses, orders) or end its access. */
 export const freshAccountTest = test.extend<{
   freshAccount: Account
   signedInState: StorageState
