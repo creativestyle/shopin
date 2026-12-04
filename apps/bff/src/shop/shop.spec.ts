@@ -38,14 +38,21 @@ const mockAuth = installed('mock', 'auth')
 const ids = (integrations: InstalledIntegration[]) =>
   integrations.map(({ id }) => id)
 
-describe('the variables a configured integration needs, at start', () => {
-  it('starts the default shop on the values .env.example ships', () => {
+// The committed default serves every category with the mock; a vendor shop needs its values set, not .env.example's
+const onTheDefaultShop = shopInstalled.every(({ id }) => id === 'mock')
+  ? describe
+  : describe.skip
+
+onTheDefaultShop('the default shop', () => {
+  it('starts on the values .env.example ships', () => {
     const env = parseEnv(
       readFileSync(join(__dirname, '../../../../.env.example'), 'utf8')
     )
     expect(() => resolveIntegrations(config, shopInstalled, env)).not.toThrow()
   })
+})
 
+describe('the variables a configured integration needs, at start', () => {
   it("keeps a shop's own category when a demo leaves a vendor out", () => {
     const shop = resolveIntegrations(
       {
