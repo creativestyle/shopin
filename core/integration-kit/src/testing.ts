@@ -302,7 +302,10 @@ export async function commerceContract({
     return list
   })
 
-  // The adopted cart becomes an order
+  // The adopted cart, its payment authorized, becomes an order
+  await check('recordPaymentAuthorization', undefined, () =>
+    s.cartPaymentService.recordPaymentAuthorization(id, 'contract')
+  )
   const order = await check('createOrder', OrderResponseSchema, () =>
     s.orderService.createOrder({ cartId: id })
   )

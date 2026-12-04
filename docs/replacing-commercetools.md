@@ -27,8 +27,8 @@ npm run setup
 npm run config:check
 ```
 
-Setup then leaves nothing of it: no workspace, dependency, generated import, root script that runs it, and none of
-the `.env` names setup added for it (names you wrote yourself, outside setup's blocks, stay). If a configured package
+Setup then leaves nothing of it: no workspace, dependency, generated import or root script that runs it. It never
+writes `.env`: delete the removed platform's credentials there yourself. If a configured package
 still depends on a deleted one, setup names it and changes nothing. `npm run config:check` fails while the lockfile
 still installs a removed package; `npm ci` after setup passes. Algolia search requires commercetools commerce: switch
 search away (or leave the line out) before removing commercetools.

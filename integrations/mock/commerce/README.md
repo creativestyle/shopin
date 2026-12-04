@@ -6,6 +6,8 @@ NestJS module that provides the mock commerce of the SHOPin storefront accelerat
 
 Implements the commerce port, like `@integrations/commercetools-commerce`. Its product search also serves the shop's search when no search integration is configured. Customers and sessions live in `@integrations/mock-core`, shared with `@integrations/mock-auth`; at sign-in the guest's carts and orders move to the customer through `onSignIn` there.
 
+A search term starting with `zzz` finds nothing, so tests can reach the empty search state.
+
 ## Service Provider
 
 `MockServiceProviderImpl` (token `MOCK_SERVICE_PROVIDER`) implements `Port<'commerce'>` from `@core/integration-kit`.

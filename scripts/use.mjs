@@ -5,7 +5,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { CATEGORIES } from "@core/integration-kit";
+import { knownCategories } from "@core/integration-kit/core";
 import {
   CONFIG_FILE,
   checkShop,
@@ -13,8 +15,11 @@ import {
   findIntegrations,
 } from "./setup.mjs";
 
+/** `npm run use <category> none` leaves the category out (the kit's reserved id: no integration is named so) */
+const NONE = "none";
+
 const USAGE =
-  "Usage: npm run use <category> <integration> [<category> <integration> ...]\n" +
+  "Usage: npm run use <category> <integration|none> [<category> <integration|none> ...]\n" +
   "       (e.g. npm run use commerce commercetools auth commercetools)\n" +
   "       npm run use demo [off]";
 
@@ -39,7 +44,7 @@ async function nextConfig(root, config, args) {
       return { error: USAGE };
     }
     const on = second === undefined;
-    const { available } = await findIntegrations(root);
+    const { available } = await findIntegrations(root, config);
     const next = { ...config, demo: on };
     for (const category of CATEGORIES) {
       const current = config[category];
@@ -68,47 +73,93 @@ async function nextConfig(root, config, args) {
   const next = { ...config };
   for (let i = 0; i < args.length; i += 2) {
     const [category, id] = [args[i], args[i + 1]];
-    if (!CATEGORIES.includes(category)) {
+    if (!knownCategories(config).includes(category)) {
       return {
-        error: `Unknown category "${category}". Known categories: ${CATEGORIES.join(", ")}.`,
+        error: `Unknown category "${category}". Known categories: ${knownCategories(config).join(", ")}. Fix: use one of them, or declare it in the shop config: categories: ['${category}'].`,
       };
     }
+    if (id === NONE) {
+      delete next[category];
+      continue;
+    }
     const current = [config[category] ?? []].flat();
-    // Demo keeps the others installed and makes this one the default
-    next[category] = config.demo ? [...new Set([id, ...current])] : id;
+    // Demo keeps the others installed and makes this one the default; a shop's own category is not in the demo
+    next[category] =
+      config.demo && CATEGORIES.includes(category)
+        ? [...new Set([id, ...current])]
+        : id;
   }
   return { next };
 }
 
-// A whole value on its key's line: a string, a one-line array, a boolean or null, then an optional comma and comment
-const ONE_LINE_VALUE = String.raw`(?:'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|true|false|null)[ \t]*,?[ \t]*(?:\/\/.*)?`;
+// A whole value on its key's line (a string, a one-line array, a boolean or null), between the key and an optional
+// comma and comment (`// …` or `/* … */`), and its line ending (LF or CRLF). Only the value is replaced, so switching
+// back gives the line back; `none` removes the whole line, a comment at its end included (a blank or comment line
+// right above it is refused: leftBehind).
+const VALUE = String.raw`'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|true|false|null`;
 const keyLine = (key) =>
-  new RegExp(`^(\\s*)${key}:[ \\t]*${ONE_LINE_VALUE}$`, "m");
+  new RegExp(
+    String.raw`^([ \t]*)(${key}:[ \t]*)(${VALUE})([ \t]*,?[ \t]*(?:\/\/.*|\/\*.*\*\/)?)$(\r?\n|)`,
+    "m",
+  );
 const notOnOneLine = (key) => ({
   error: `${CONFIG_FILE}: "${key}" is not on one line; edit it by hand.`,
 });
 
-/** Rewrites only the lines of the keys that changed; a key whose value is not whole on one line is left to a person. */
+/** `none` takes the key's line only: a blank or comment line right above it would stay behind, where switching back cannot put it. */
+function leftBehind(text, key) {
+  const before = text.slice(0, text.match(keyLine(key)).index).split(/\r?\n/);
+  const above = before.at(-2)?.trim();
+  const where = `${CONFIG_FILE}:${before.length - 1}:`;
+  if (above === "") {
+    return `${where} a blank line sits above "${key}" and would stay behind; remove it by hand, then run the command again.`;
+  }
+  return /^(\/\/|\/\*|\*)/.test(above ?? "")
+    ? `${where} the comment "${above}" sits above "${key}" and would stay behind; move or remove it by hand, then run the command again.`
+    : undefined;
+}
+
+/** Rewrites only the values of the keys that changed (a key left out: its line); a key whose value is not whole on one line is left to a person. */
 function editConfigText(text, config, next) {
   let out = text;
   const quote = quoteOf(text);
-  for (const key of Object.keys(next)) {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  for (const key of new Set([...Object.keys(config), ...Object.keys(next)])) {
     if (literal(next[key]) === literal(config[key])) {
       continue;
     }
     const line = keyLine(key);
     if (line.test(out)) {
-      out = out.replace(line, `$1${key}: ${literal(next[key], quote)},`);
-    } else if (key in config) {
-      return notOnOneLine(key);
-    } else if (keyLine("commerce").test(out)) {
-      // a new key goes after commerce, which must be whole on its line not to land inside it
-      out = out.replace(
-        keyLine("commerce"),
-        `$&\n$1${key}: ${literal(next[key], quote)},`,
+      const stays = !Object.hasOwn(next, key) && leftBehind(out, key);
+      if (stays) {
+        return { error: stays };
+      }
+      out = out.replace(line, (_line, indent, name, _value, rest, newline) =>
+        Object.hasOwn(next, key)
+          ? `${indent}${name}${literal(next[key], quote)}${rest}${newline}`
+          : "",
       );
+    } else if (Object.hasOwn(config, key)) {
+      return notOnOneLine(key);
     } else {
-      return notOnOneLine("commerce");
+      // a new key goes after the nearest category before it, in category order, that the file has (commerce at
+      // least), whose line must be whole not to land inside it: where it was left out only in a config in category
+      // order. That line gets a comma if it was the last, and keeps it when the key is removed again: byte for byte
+      // holds for configs in category order with trailing commas (Prettier's)
+      const known = knownCategories(next);
+      const after = known
+        .slice(0, known.indexOf(key))
+        .reverse()
+        .find((k) => keyLine(k).test(out));
+      if (!after) {
+        return notOnOneLine("commerce");
+      }
+      out = out.replace(
+        keyLine(after),
+        (_line, indent, name, value, rest, newline) =>
+          `${indent}${name}${value}${/^[ \t]*,/.test(rest) ? rest : `,${rest}`}${newline || eol}` +
+          `${indent}${key}: ${literal(next[key], quote)},${eol}`,
+      );
     }
   }
   return { text: out };
@@ -125,11 +176,23 @@ export async function use(root, args) {
     return checked;
   }
   const file = join(root, CONFIG_FILE);
-  const edited = editConfigText(readFileSync(file, "utf8"), config, next);
+  const original = readFileSync(file, "utf8");
+  const edited = editConfigText(original, config, next);
   if (edited.error) {
     return { ok: false, errors: [edited.error] };
   }
   writeFileSync(file, edited.text);
+  // The text edit found the lines by pattern: only the config it was meant to give counts (not a key in a comment)
+  const written = await loadConfig(root).catch(() => undefined);
+  if (!isDeepStrictEqual(written, next)) {
+    writeFileSync(file, original);
+    return {
+      ok: false,
+      errors: [
+        `${CONFIG_FILE}: the edit would not give the intended config (is a key inside a comment?); edit it by hand.`,
+      ],
+    };
+  }
   return { ok: true };
 }
 

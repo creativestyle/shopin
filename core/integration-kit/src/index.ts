@@ -14,8 +14,9 @@ export interface IntegrationOption {
   default?: string | number | boolean
 }
 
-/** What an integration package declares about itself: one per package, in `src/descriptor.ts`. */
-export interface IntegrationDescriptor<C extends Category = Category> {
+/** What an integration package declares about itself: one per package, in `src/descriptor.ts`. A shop's own
+ * category (declared in the shop config's `categories`) is any other name. */
+export interface IntegrationDescriptor<C extends string = Category> {
   category: C
   /** Shown to people, e.g. in the demo's provider switcher. */
   name: string
@@ -27,7 +28,7 @@ export interface IntegrationDescriptor<C extends Category = Category> {
   requires?: Readonly<Partial<Record<Category, string>>>
 }
 
-export function defineIntegration<C extends Category>(
+export function defineIntegration<C extends string>(
   descriptor: IntegrationDescriptor<C>
 ): IntegrationDescriptor<C> {
   return descriptor
@@ -81,7 +82,7 @@ export type ClassifyError = (error: unknown) => PortErrorKind | undefined
  * What an integration package exports as `integration`: its descriptor, the Nest module to import, and the token
  * under which that module provides the category's port (a provider implementing `Port<category>`).
  */
-export interface IntegrationPackage<C extends Category = Category> {
+export interface IntegrationPackage<C extends string = Category> {
   descriptor: IntegrationDescriptor<C>
   module: abstract new (...args: never[]) => unknown
   port: string
@@ -133,8 +134,10 @@ export type CmsPreviewEntry = (
 /**
  * The shop config (`config/shop/shopin.config.ts`): one integration per category, by its folder name
  * (`integrations/<integration>/<category>`). With `demo` on, a category may list several; the first is the default.
+ * A shop's own categories are declared in `categories` and named in the type: `satisfies ShopConfig<'reviews'>`.
  */
-export type ShopConfig = {
+export type ShopConfig<Own extends string = never> = {
   demo: boolean
+  categories?: readonly Own[]
   commerce: string | string[]
-} & Partial<Record<Exclude<Category, 'commerce'>, string | string[]>>
+} & Partial<Record<Exclude<Category, 'commerce'> | Own, string | string[]>>

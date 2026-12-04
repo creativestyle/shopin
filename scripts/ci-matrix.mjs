@@ -5,8 +5,10 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CATEGORIES } from "@core/integration-kit";
-import { REQUIRED_CATEGORIES } from "@core/integration-kit/core";
+import {
+  REQUIRED_CATEGORIES,
+  knownCategories,
+} from "@core/integration-kit/core";
 import { CONFIG_FILE, findIntegrations, loadConfig } from "./setup.mjs";
 import { use } from "./use.mjs";
 
@@ -18,9 +20,9 @@ const fits = (config, a) =>
   );
 
 /** `config` with each category whose pairing fails switched to an integration that fits, else left out. */
-function paired(config, available) {
+function paired(config, available, categories) {
   const next = { ...config };
-  for (const category of CATEGORIES) {
+  for (const category of categories) {
     const of = available.filter((a) => a.descriptor.category === category);
     if (next[category] === undefined) continue;
     // an id not on disk does not fit either
@@ -34,14 +36,18 @@ function paired(config, available) {
 }
 
 export async function legs(root = REPO) {
-  const { available, support } = await findIntegrations(root);
-  const { demo, ...base } = await loadConfig(root);
+  const shop = await loadConfig(root);
+  const { available, support } = await findIntegrations(root, shop);
+  // the shop's own categories (`categories`) go into every leg's config as they are
+  const { demo, categories: own, ...base } = shop;
+  const categories = knownCategories(shop);
   const uses = available
     .filter((a) => base[a.descriptor.category] !== a.id)
     .map((a) => {
       const target = paired(
         { ...base, [a.descriptor.category]: a.id, ...a.descriptor.requires },
         available,
+        categories,
       );
       if (Object.keys(base).some((category) => !(category in target))) {
         throw new Error(`${a.path}: npm run use cannot leave a category out`);
@@ -63,7 +69,7 @@ export async function legs(root = REPO) {
   const removals = units.flatMap(({ name, remove, vendor, gone }) => {
     const left = available.filter((a) => !gone.includes(a));
     const config = {};
-    for (const category of CATEGORIES) {
+    for (const category of categories) {
       const of = left.filter((a) => a.descriptor.category === category);
       const id = of.some((a) => a.id === base[category])
         ? base[category]
@@ -82,7 +88,8 @@ export async function legs(root = REPO) {
     return [false, true].map((demo) => ({
       name: `remove ${name}${demo ? " (demo)" : ""}`,
       remove,
-      config: paired(config, left),
+      config: paired(config, left, categories),
+      own,
       demo,
       absent,
     }));
@@ -105,11 +112,13 @@ async function apply(root, name) {
         }
         writeFileSync(
           join(root, CONFIG_FILE),
-          `import type { ShopConfig } from "@core/integration-kit";\n\nexport default {\n  demo: false,\n${Object.entries(
+          `import type { ShopConfig } from "@core/integration-kit";\n\nexport default {\n  demo: false,\n${leg.own ? `  categories: ${JSON.stringify(leg.own)},\n` : ""}${Object.entries(
             leg.config,
           )
             .map(([category, id]) => `  ${category}: "${id}",`)
-            .join("\n")}\n} satisfies ShopConfig;\n`,
+            .join(
+              "\n",
+            )}\n} satisfies ShopConfig${leg.own?.length ? `<${leg.own.map((c) => `"${c}"`).join(" | ")}>` : ""};\n`,
         );
         return leg.demo ? use(root, ["demo"]) : { ok: true };
       })();

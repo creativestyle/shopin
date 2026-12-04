@@ -67,6 +67,10 @@ jobs:
       - name: Test
         run: npm run test
 
+      # Needs the npm registry: switching an integration there and back gives package-lock.json back
+      - name: Lockfile round trip
+        run: npm run test:lock
+
   # The shop config, the demo config, and a tree with the demo removed
   e2e:
     name: E2E (Playwright, ${{ matrix.leg }})
