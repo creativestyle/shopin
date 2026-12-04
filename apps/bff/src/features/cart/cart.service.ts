@@ -6,6 +6,7 @@ import {
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import {
+  CartFieldsError,
   CartVersionConflictError,
   DiscountCodeError,
 } from '@core/contracts/cart/cart'
@@ -216,11 +217,13 @@ export class CartService extends BaseAuthenticatedService {
     if (Object.keys(request.fields).some((name) => !writable.has(name))) {
       throw new FrontendSafeException('notWritable')
     }
-    // A stale cart is not refilled: its fields belonged to the cart that is gone
-    return this.withCartId(
-      (cartId) => cartService.setCartFields(cartId, request.fields),
-      { retry: false }
-    )
+    return this.withCartId((cartId) =>
+      cartService.setCartFields(cartId, request.fields)
+    ).catch((error: unknown) => {
+      throw error instanceof CartFieldsError
+        ? new FrontendSafeException(error.reason)
+        : error
+    })
   }
 
   /**

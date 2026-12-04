@@ -182,7 +182,7 @@ export class CartController {
   @ApiOkResponse({ description: 'Cart fields set; a null value removes one' })
   @ApiBadRequestResponse({
     description:
-      'Invalid request data, or a field the commerce integration does not declare writable (reason notWritable)',
+      'Invalid request data; a field the commerce integration does not declare writable (reason notWritable); a cart carrying another platform Type (reason otherType); or a value of another type than the field takes (reason invalidValue)',
   })
   async setCartFields(
     @ZodBody(SetCartFieldsRequestSchema) request: SetCartFieldsRequest

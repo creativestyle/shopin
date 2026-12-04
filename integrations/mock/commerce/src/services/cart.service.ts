@@ -51,6 +51,11 @@ const MOCK_DELIVERY_TIMES: Record<string, Record<string, string>> = {
 // Simple in-memory store for mock carts
 // Cart IDs are stored in cookies, so we just need to persist cart data by ID
 export const cartStore = new Map<string, CartResponse>()
+
+/** Every write is a new version, as on commercetools. */
+export function saveCart(cart: CartResponse) {
+  cartStore.set(cart.id, { ...cart, version: (cart.version ?? 0) + 1 })
+}
 // Cart id -> owner: the customer once known, the guest session before
 export const cartOwnerStore = new Map<string, string>()
 
@@ -142,7 +147,7 @@ export function moveGuestCartsToCustomer(
       cartOwnerStore.set(guestCartId, customerOwner(customerId))
       continue
     }
-    cartStore.set(customerCartId, mergeLineItems(customerCart, guestCart))
+    saveCart(mergeLineItems(customerCart, guestCart))
     cartStore.delete(guestCartId)
     cartOwnerStore.delete(guestCartId)
   }
@@ -172,9 +177,8 @@ export class CartService {
     return CartResponseSchema.parse(cart)
   }
 
-  /** Every write is a new version, as on commercetools. */
   private async save(cart: CartResponse): Promise<CartResponse> {
-    cartStore.set(cart.id, { ...cart, version: (cart.version ?? 0) + 1 })
+    saveCart(cart)
     return this.getCart(cart.id)
   }
 

@@ -211,6 +211,18 @@ export class DiscountCodeError extends Error {
   }
 }
 
+export const CART_FIELDS_ERROR_REASONS = ['otherType', 'invalidValue'] as const
+
+export type CartFieldsErrorReason = (typeof CART_FIELDS_ERROR_REASONS)[number]
+
+/** Thrown by data-source implementations when the platform refuses cart fields the shopper sent. */
+export class CartFieldsError extends Error {
+  constructor(readonly reason: CartFieldsErrorReason) {
+    super(`Cart fields rejected: ${reason}`)
+    this.name = 'CartFieldsError'
+  }
+}
+
 /** Thrown when the cart changed after the version the caller checked. */
 export class CartVersionConflictError extends Error {
   constructor() {
