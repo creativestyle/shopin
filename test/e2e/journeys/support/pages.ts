@@ -689,13 +689,13 @@ export async function editSavedAddress(
   await expect(addressBook.card(page, edited)).toBeVisible()
 }
 
-/** Makes a saved address the default shipping and billing address from its card, one after the other. */
+/** Makes a saved address the default shipping and billing address from its card, both clicks without waiting. */
 export async function makeDefaultAddress(page: Page, address: Address) {
+  // A quick second click sends its update before the first is answered
   for (const kind of ['Shipping', 'Billing'] as const) {
     await addressBook.setDefault(page, address, kind).click()
-    // commercetools rejects a second customer update sent before the first is answered
-    await expect(addressBook.isDefault(page, address, kind)).toBeVisible()
   }
+  await expectDefaultAddress(page, address)
 }
 
 /** Checks a saved address's card says it is the default shipping and billing address. */

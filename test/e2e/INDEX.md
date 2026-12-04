@@ -202,7 +202,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `addressBook`: `add`, `noAddresses`, `sheet`, `save`, `cards`, `card`, `edit`, `delete`, `confirmDelete`, `setDefault`, `isDefault` — My Data's address book: a card per saved address, added and edited in a sheet.
 - `addSavedAddress(page, email)` — Adds the test-data address with `email` through the add sheet and waits for its card.
 - `editSavedAddress(page, address, edited)` — Changes a saved address into `edited` through its edit sheet and waits for the card to show it.
-- `makeDefaultAddress(page, address)` — Makes a saved address the default shipping and billing address from its card, one after the other.
+- `makeDefaultAddress(page, address)` — Makes a saved address the default shipping and billing address from its card, both clicks without waiting.
 - `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
 - `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
 - `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in.

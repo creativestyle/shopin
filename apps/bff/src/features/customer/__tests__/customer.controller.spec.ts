@@ -21,32 +21,46 @@ function createController(
   changeCustomerEmail: jest.Mock = jest.fn()
 ) {
   const authLogger = { log: jest.fn() }
-  const tokenStorageService = { clearTokens: jest.fn() }
-  const cartIdService = { deleteAllCartIds: jest.fn() }
+  const tokenStorageService = { clearAllTokens: jest.fn() }
+  const cartIdService = { deleteCartIdsOfAllDataSources: jest.fn() }
+  const wishlistIdService = { deleteAllWishlistIds: jest.fn() }
   const controller = new CustomerController(
     { changeCustomerPassword, changeCustomerEmail } as never,
     {} as never,
     tokenStorageService as never,
     cartIdService as never,
+    wishlistIdService as never,
     authLogger as never
   )
-  return { controller, authLogger, tokenStorageService }
+  return {
+    controller,
+    authLogger,
+    tokenStorageService,
+    cartIdService,
+    wishlistIdService,
+  }
 }
 
 const req = { headers: {} } as Request
 
 describe('CustomerController.changeCustomerPassword', () => {
-  it('logs success and clears the session', async () => {
-    const { controller, authLogger, tokenStorageService } = createController(
-      jest.fn().mockResolvedValue(undefined)
-    )
+  it('logs success and ends the session of every data source, as sign-out does', async () => {
+    const {
+      controller,
+      authLogger,
+      tokenStorageService,
+      cartIdService,
+      wishlistIdService,
+    } = createController(jest.fn().mockResolvedValue(undefined))
 
     await controller.changeCustomerPassword(req, REQUEST)
 
     expect(authLogger.log).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'password_change', outcome: 'success' })
     )
-    expect(tokenStorageService.clearTokens).toHaveBeenCalled()
+    expect(tokenStorageService.clearAllTokens).toHaveBeenCalled()
+    expect(cartIdService.deleteCartIdsOfAllDataSources).toHaveBeenCalled()
+    expect(wishlistIdService.deleteAllWishlistIds).toHaveBeenCalled()
   })
 
   it.each([
@@ -72,7 +86,7 @@ describe('CustomerController.changeCustomerPassword', () => {
         reason,
       })
     )
-    expect(tokenStorageService.clearTokens).not.toHaveBeenCalled()
+    expect(tokenStorageService.clearAllTokens).not.toHaveBeenCalled()
   })
 })
 
