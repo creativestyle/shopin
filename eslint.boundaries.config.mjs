@@ -16,20 +16,20 @@ import typescriptEslint from "typescript-eslint";
 import { shopinPlugin } from "@core/eslint-config/boundaries";
 
 /**
- * The composition root: per package, the one file `npm run setup` writes from the shop config, which imports the
- * configured integration packages: their `integration` export for the BFF (`form: "root"`, the package by name), and
- * the configured psp's page (`form: "page"`, its `./page` export) as the storefront's route for it, a file setup writes
- * only for a psp with a page and git ignores. Each file may import only its own form.
+ * The composition roots: the files `npm run setup` writes from the shop config, which import the configured
+ * integrations, per file through the package entries listed (export keys): the BFF's wiring their `integration`
+ * export ("."), the storefront's server wiring a CMS's preview ("./preview") and the psp's payment page ("./page"), its
+ * image file their image hosts ("./images", read by client components).
  */
 const WIRING = {
-  "@config/shop": { file: "src/integrations.generated.ts", form: "root" },
+  "@config/shop": { "src/integrations.generated.ts": ["."] },
   "@apps/presentation": {
-    file: "app/[variant]/[locale]/demo/payment/[paymentId]/page.tsx",
-    form: "page",
+    "lib/integrations.generated.ts": ["./preview", "./page"],
+    "lib/images.generated.ts": ["./images"],
   },
 };
 
-/** Every place outside integrations/ that may import an integration package: per package, per file, which ones. */
+/** Every other place outside integrations/ that may import an integration package: per package, per file, which ones. */
 const ALLOW = {};
 
 /**

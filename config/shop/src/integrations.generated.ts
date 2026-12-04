@@ -12,7 +12,10 @@ export const readSelection:
   | ((request: { headers: Record<string, unknown> }) => string | undefined)
   | undefined = undefined;
 
-export const installed: { id: string; integration: IntegrationPackage }[] = [
+export const installed: {
+  id: string;
+  integration: IntegrationPackage<string>;
+}[] = [
   { id: "mock", integration: mockAuth },
   { id: "mock", integration: mockCms },
   { id: "mock", integration: mockCommerce },

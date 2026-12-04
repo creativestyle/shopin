@@ -47,6 +47,7 @@
     "close": "Close",
     "searchPlaceholder": "What are you looking for?",
     "submitSearch": "Submit search",
+    "searchKeyboardHint": "Use the arrow keys to move through suggestions and products.",
     "suggestions": "Suggestions",
     "products": "Products",
     "showAllResults": "Show all results",
@@ -791,6 +792,7 @@
     "results": "results",
     "emptyTitle": "Your search for: \"{query}\" returned no results.",
     "emptyMessage": "Unfortunately, no results were found for your search term. Please try a different term or browse our assortment for inspiration.",
+    "emptyCta": "Continue shopping",
     "loading": "Loading...",
     "errors": {
       "queryMinLength": "Search query must be at least 3 characters",

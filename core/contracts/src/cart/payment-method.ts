@@ -69,3 +69,12 @@ export const PaymentReturnResponseSchema = z.object({
 })
 
 export type PaymentReturnResponse = z.infer<typeof PaymentReturnResponseSchema>
+
+/** The demo payment provider (`provider` of its payment methods). */
+export const DEMO_PAYMENT_PROVIDER = 'mocked'
+
+/** What the storefront's route hands the configured psp's payment page (`./page`, export `PaymentPage`). */
+export interface PaymentPageProps {
+  paymentId: string
+  locale: string
+}

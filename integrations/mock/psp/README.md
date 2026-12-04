@@ -10,8 +10,9 @@ payment ends, and the provider returns them to the shop's one return route.
 - `@integrations/mock-psp` — the psp port the BFF serves (`src/port`, built to CommonJS for the BFF): the mock payment
   methods, `createPayment` (a payment for the cart's total and the link to the pretend page) and `getPaymentResult`.
   Payments live in BFF memory.
-- `@integrations/mock-psp/page` — the pretend provider page (a Server Component, default export). `npm run setup`
-  routes it at `/demo/payment/<payment id>` through a generated, git-ignored route file.
+- `@integrations/mock-psp/page` — `PaymentPage`, the pretend provider page (a Server Component, `PaymentPageProps`).
+  `npm run setup` re-exports it in the storefront's `lib/integrations.generated.ts`, and the storefront's route
+  `/demo/payment/<payment id>` renders it.
 
 ## How a payment ends
 
@@ -33,9 +34,12 @@ read a real provider's notification (the provider's own body and signature); tha
 **Known limit:** an order does not record the payment that paid it, so a second paid payment for the same cart goes
 unnoticed. Recording it, locking the cart while paying and refunding a mismatch come with the first real provider.
 
-## Removal
+## Replacing it with a real provider
 
-See [demo/README.md](../../../demo/README.md) for removal steps.
+The shop orders a cart only when the payment integration's `getPaymentResult` says the payment is paid or authorized
+for the cart's current total. A real provider implements the same psp port. The commerce integrations replace a
+payment whose amount no longer matches the cart (or whose method the shopper changes) only for the demo provider; for
+any other provider with a successful transaction they refuse with 409.
 
 ## License
 

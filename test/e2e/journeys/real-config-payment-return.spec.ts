@@ -5,7 +5,12 @@
 
 import { placeOrderToPaymentPage } from './support/checkout'
 import { expect, test } from './support/fixtures'
-import { atPath, checkoutPages, demoPaymentPage } from './support/pages'
+import {
+  atPath,
+  checkoutPages,
+  demoPaymentPage,
+  orderCompletePage,
+} from './support/pages'
 import { ROUTES } from './support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
@@ -20,7 +25,7 @@ test.describe('Payment return', { tag: '@checkout' }, () => {
       await demoPaymentPage.payNow(page).click()
 
       await expect(page).toHaveURL(atPath(ROUTES.checkoutComplete))
-      await expect(checkoutPages.thankYou(page)).toBeVisible()
+      await expect(orderCompletePage.heading(page)).toBeVisible()
     }
   )
 
@@ -33,12 +38,12 @@ test.describe('Payment return', { tag: '@checkout' }, () => {
       await demoPaymentPage.payConfirmedLater(page).click()
 
       await expect(checkoutPages.paymentPending(page)).toBeVisible()
-      await expect(checkoutPages.paymentFailure(page)).toHaveCount(0)
+      await expect(checkoutPages.paymentFailedMessage(page)).toHaveCount(0)
       await expect(page).toHaveURL(atPath(ROUTES.checkoutComplete), {
         // the mock psp confirms 3 s later, the return page asks every 2 s
         timeout: 15_000,
       })
-      await expect(checkoutPages.thankYou(page)).toBeVisible()
+      await expect(orderCompletePage.heading(page)).toBeVisible()
     }
   )
 
@@ -51,7 +56,7 @@ test.describe('Payment return', { tag: '@checkout' }, () => {
       await demoPaymentPage.fail(page).click()
 
       await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('payment')))
-      await expect(checkoutPages.paymentFailure(page)).toBeVisible()
+      await expect(checkoutPages.paymentFailedMessage(page)).toBeVisible()
     }
   )
 
@@ -64,7 +69,7 @@ test.describe('Payment return', { tag: '@checkout' }, () => {
       await demoPaymentPage.cancel(page).click()
 
       await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('payment')))
-      await expect(checkoutPages.paymentFailure(page)).toBeVisible()
+      await expect(checkoutPages.paymentFailedMessage(page)).toBeVisible()
     }
   )
 })

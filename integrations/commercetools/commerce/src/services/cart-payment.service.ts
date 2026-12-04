@@ -8,7 +8,10 @@ import {
 } from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
-import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
+import {
+  DEMO_PAYMENT_PROVIDER,
+  SetPaymentMethodRequestSchema,
+} from '@core/contracts/cart/payment-method'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import { UserClientService } from '../client/user-client.service'
@@ -74,6 +77,22 @@ export class CartPaymentService {
       payment.obj?.transactions?.some(
         (transaction) => transaction.state === 'Success'
       ) ?? false
+    )
+  }
+
+  private hasSuccessCharge(payment: Payment): boolean {
+    return (
+      payment.obj?.transactions?.some(
+        ({ type, state }) => type === 'Charge' && state === 'Success'
+      ) ?? false
+    )
+  }
+
+  /** Only the demo can drop an authorization: a real provider must release its hold first. */
+  private isReplaceable(payment: Payment): boolean {
+    return (
+      payment.obj?.paymentMethodInfo?.paymentInterface ===
+        DEMO_PAYMENT_PROVIDER && !this.hasSuccessCharge(payment)
     )
   }
 
@@ -148,6 +167,34 @@ export class CartPaymentService {
     return response.body.id
   }
 
+  /** Swaps a demo authorization of another amount for a fresh payment at the cart total. */
+  private async replacePayment(
+    cart: CartResponse,
+    payment: Payment
+  ): Promise<void> {
+    const { method, paymentInterface, name } =
+      payment.obj?.paymentMethodInfo ?? {}
+    if (!method || !paymentInterface) {
+      throw new Error(`Payment ${payment.id} has no method to replace it with`)
+    }
+
+    const paymentId = await this.createPayment(
+      cart.grandTotal.regularPriceInCents,
+      cart.currency,
+      method,
+      paymentInterface,
+      method,
+      name
+    )
+    await this.cartService.updateCartWithActions(cart.id, [
+      {
+        action: 'removePayment',
+        payment: { typeId: 'payment', id: payment.id },
+      },
+      { action: 'addPayment', payment: { typeId: 'payment', id: paymentId } },
+    ])
+  }
+
   async setPaymentMethod(
     cartId: string,
     request: SetPaymentMethodRequest
@@ -167,10 +214,12 @@ export class CartPaymentService {
         return cart
       }
 
-      // Payment has Success transactions but different method - we can't change it
-      throw new ConflictException(
-        'Cannot change payment method: payment has already been successfully processed'
-      )
+      // Payment has Success transactions but different method - only a demo authorization can be replaced
+      if (!this.isReplaceable(existingPayment)) {
+        throw new ConflictException(
+          'Cannot change payment method: payment has already been successfully processed'
+        )
+      }
     }
 
     // If there's an existing payment with the same payment method (without Success transactions),
@@ -185,12 +234,11 @@ export class CartPaymentService {
       return cart
     }
 
-    // Build actions: remove existing payment if present (and doesn't have Success transactions), then add the new one
+    // Build actions: remove the existing payment if present, then add the new one
     const actions: CartUpdateAction[] = []
 
-    // Remove existing payment if it doesn't have Success transactions
-    // This includes payments with no transactions, Pending, Initial, or Failure states
-    if (existingPayment && !this.hasSuccessTransactions(existingPayment)) {
+    // Unprocessed, or a demo authorization (checked above)
+    if (existingPayment) {
       actions.push({
         action: 'removePayment',
         payment: {
@@ -229,7 +277,7 @@ export class CartPaymentService {
    * Verifies and updates payment amounts to match cart total
    * This should be called before redirecting to payment provider
    * @param cartId - The cart ID
-   * @throws Error if payment has transactions but amount doesn't match cart total
+   * @throws ConflictException if a charged payment, or another provider's authorization, no longer matches the cart total
    */
   async verifyAndUpdatePaymentAmounts(cartId: string): Promise<void> {
     const { cart, payment } = await this.getCartWithPayment(cartId)
@@ -248,7 +296,11 @@ export class CartPaymentService {
 
       if (paymentAmount !== cartTotal || paymentCurrency !== currencyCode) {
         if (this.hasSuccessTransactions(payment)) {
-          // Payment has Success transactions but amount doesn't match - this is a problem
+          if (this.isReplaceable(payment)) {
+            await this.replacePayment(cart, payment)
+            return
+          }
+          // A charge, or another provider's authorization, can't be swapped
           throw new ConflictException(
             `Payment amount (${paymentAmount} ${paymentCurrency}) does not match cart total (${cartTotal} ${currencyCode}). Payment has already been successfully processed and cannot be updated.`
           )

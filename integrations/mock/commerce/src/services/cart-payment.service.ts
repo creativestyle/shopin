@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { ConflictException, Injectable } from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
 import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
@@ -14,6 +14,16 @@ export class CartPaymentService {
   ): Promise<CartResponse> {
     const validatedRequest = SetPaymentMethodRequestSchema.parse(request)
     const cart = await this.cartService.getCart(cartId)
+
+    // A processed payment stays, as on commercetools
+    if (cart.paymentInfo?.status === 'paid') {
+      if (cart.paymentInfo.method === validatedRequest.paymentMethodId) {
+        return cart
+      }
+      throw new ConflictException(
+        'Cannot change payment method: payment has already been successfully processed'
+      )
+    }
 
     // The mock has no payment provider behind it: nothing is charged yet
     const updatedCart: CartResponse = {
@@ -36,6 +46,18 @@ export class CartPaymentService {
     const cart = await this.cartService.getCart(cartId)
     if (!cart.paymentInfo) {
       throw new Error('No payment method set for cart')
+    }
+    const { amount } = cart.paymentInfo
+    if (
+      amount.regularPriceInCents === cart.grandTotal.regularPriceInCents &&
+      amount.currency === cart.grandTotal.currency
+    ) {
+      return
+    }
+    if (cart.paymentInfo.status === 'paid') {
+      throw new ConflictException(
+        'Payment has already been successfully processed and cannot be updated.'
+      )
     }
     cartStore.set(cartId, {
       ...cart,

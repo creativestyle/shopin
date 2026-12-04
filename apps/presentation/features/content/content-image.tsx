@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import type { ContentImage } from '@core/contracts/content/content-image'
-import { contentImageLoader } from './lib/content-image-loader'
+import { imageProps } from '@/lib/image-loader'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -40,7 +40,7 @@ export function ContentImage({
 
   return (
     <Image
-      loader={contentImageLoader}
+      {...imageProps(url)}
       src={url}
       alt={image.alt}
       sizes={sizes}

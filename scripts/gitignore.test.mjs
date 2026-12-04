@@ -19,14 +19,3 @@ test("TypeScript build info is never part of a change, whatever its tsconfig is 
     assert.equal(ignored(path), true, path);
   }
 });
-
-test("the storefront route setup writes for a psp's own page is never part of a change", () => {
-  assert.equal(
-    ignored("apps/presentation/app/[variant]/[locale]/demo/payment/[paymentId]/page.tsx"),
-    true,
-  );
-  assert.equal(
-    ignored("apps/presentation/app/[variant]/[locale]/checkout/payment/return/page.tsx"),
-    false,
-  );
-});

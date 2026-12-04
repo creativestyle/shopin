@@ -11,6 +11,7 @@ import {
   ApiTags,
   ApiOkResponse,
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiInternalServerErrorResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -65,7 +66,11 @@ export class PaymentController {
     description: 'Payment method set successfully',
   })
   @ApiBadRequestResponse({
-    description: 'Invalid request data',
+    description:
+      'Invalid request data, or a payment method that is not offered',
+  })
+  @ApiConflictResponse({
+    description: 'The cart payment is already processed and cannot be replaced',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',

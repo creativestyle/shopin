@@ -16,8 +16,9 @@ export interface IntegrationOption {
   default?: string | number | boolean
 }
 
-/** What an integration package declares about itself: one per package, in `src/descriptor.ts`. */
-export interface IntegrationDescriptor<C extends Category = Category> {
+/** What an integration package declares about itself: one per package, in `src/descriptor.ts`. A shop's own
+ * category (declared in the shop config's `categories`) is any other name. */
+export interface IntegrationDescriptor<C extends string = Category> {
   category: C
   /** Shown to people, e.g. in the demo's provider switcher. */
   name: string
@@ -29,7 +30,7 @@ export interface IntegrationDescriptor<C extends Category = Category> {
   requires?: Readonly<Partial<Record<Category, string>>>
 }
 
-export function defineIntegration<C extends Category>(
+export function defineIntegration<C extends string>(
   descriptor: IntegrationDescriptor<C>
 ): IntegrationDescriptor<C> {
   return descriptor
@@ -84,7 +85,7 @@ export type ClassifyError = (error: unknown) => PortErrorKind | undefined
  * What an integration package exports as `integration`: its descriptor, the Nest module to import, and the token
  * under which that module provides the category's port (a provider implementing `Port<category>`).
  */
-export interface IntegrationPackage<C extends Category = Category> {
+export interface IntegrationPackage<C extends string = Category> {
   descriptor: IntegrationDescriptor<C>
   module: abstract new (...args: never[]) => unknown
   port: string
@@ -97,26 +98,65 @@ export interface IntegrationPackage<C extends Category = Category> {
   onPaymentConfirmed?: (listener: (paymentId: string) => void) => void
 }
 
+/** next/image's loader: the URL of `src` at `width` (and `quality`), from the host's own image service. */
+export type ImageLoader = (params: {
+  src: string
+  width: number
+  quality?: number
+}) => string
+
+/**
+ * Image hosts an integration serves, and the loader that sizes their images: its package's `./images` entry exports
+ * a list of them as `images`. Pure (no Nest, no SDK, no secret): client components bundle it.
+ */
+export interface ImageSource {
+  /** Host names; a subdomain of one matches too. */
+  hosts: readonly string[]
+  /** None: the host has no image service of its own, and Next's optimizer sizes its images. */
+  loader?: ImageLoader
+  /** Without a loader: the paths Next's optimizer may fetch, in its `remotePatterns` glob syntax. Default `/**`. */
+  pathname?: string
+}
+
+/**
+ * A CMS's preview: its package's `./preview` entry exports it as `preview` (server only). The origins allowed to
+ * frame preview pages (the CMS's editor), and how the storefront's draft route (`/api/draft`) reads the CMS's
+ * preview link when it is not `?secret=&slug=&locale=`. Without one, the draft route answers 404.
+ */
+export interface CmsPreview {
+  readRequest?(params: URLSearchParams): {
+    secret: string | null
+    slug: string | null
+    locale: string | null
+  }
+  /** Exact origins, e.g. `https://app.example.com`. */
+  origins: readonly string[]
+}
+
 /**
  * The shop config (`config/shop/shopin.config.ts`): one integration per category, by its folder name
  * (`integrations/<integration>/<category>`). With `demo` on, a category may list several; the first is the default.
+ * A shop's own categories are declared in `categories` and named in the type: `satisfies ShopConfig<'reviews'>`.
  */
-export type ShopConfig = {
+export type ShopConfig<Own extends string = never> = {
   demo: boolean
+  categories?: readonly Own[]
   commerce: string | string[]
-} & Partial<Record<Exclude<Category, 'commerce'>, string | string[]>>
+} & Partial<Record<Exclude<Category, 'commerce'> | Own, string | string[]>>
 
 /** An integration package found in the repository. */
 export interface AvailableIntegration {
   /** Its folder name under `integrations/`, the name the shop config uses. */
   id: string
-  descriptor: IntegrationDescriptor
+  descriptor: IntegrationDescriptor<string>
 }
 
 /** The config checked against the available integrations: per category, the ids in use (first = default). */
 export interface ResolvedShop {
   demo: boolean
   categories: Record<Category, string[]>
+  /** The shop's own categories, each declared one with the ids in use (none: empty) */
+  own: Record<string, string[]>
 }
 
 export type ResolveResult =
@@ -126,23 +166,40 @@ export type ResolveResult =
 const isCategory = (key: string): key is Category =>
   (CATEGORIES as readonly string[]).includes(key)
 
+const isOwnCategory = (name: unknown): name is string =>
+  typeof name === 'string' &&
+  /^[a-z][a-z0-9]*$/.test(name) &&
+  !isCategory(name) &&
+  name !== 'demo' &&
+  name !== 'categories'
+
+/** SHOPin's categories and the shop's own the config declares (`categories`), as far as they can be one. */
+export function knownCategories(config: unknown): string[] {
+  const declared = (config as { categories?: unknown } | undefined)?.categories
+  return [
+    ...CATEGORIES,
+    ...(Array.isArray(declared) ? declared.filter(isOwnCategory) : []),
+  ]
+}
+
 const list = (items: readonly string[]) =>
   items.length ? items.join(', ') : '(none)'
 
 /** What a pairing check needs to know of an integration. */
 export type PairingInfo = {
   id: string
-  descriptor: Pick<IntegrationDescriptor, 'category' | 'requires'>
+  descriptor: Pick<IntegrationDescriptor<string>, 'category' | 'requires'>
 }
 
 /** The first integration whose `requires` the given choice breaks: which one, and what it needs instead. */
-export function unmetRequirement(
-  choice: Partial<Record<Category, string>>,
+export function unmetRequirement<C extends string = Category>(
+  choice: Partial<Record<C | Category, string>>,
   available: readonly PairingInfo[]
 ):
-  | { category: Category; id: string; needed: Category; neededId: string }
+  | { category: C | Category; id: string; needed: Category; neededId: string }
   | undefined {
-  for (const category of CATEGORIES) {
+  // Every category of the choice, a shop's own ones included
+  for (const category of Object.keys(choice) as (C | Category)[]) {
     const id = choice[category]
     const descriptor = available.find(
       (a) => a.id === id && a.descriptor.category === category
@@ -159,8 +216,8 @@ export function unmetRequirement(
 }
 
 /** The first integration whose `requires` the given choice breaks, as an error that names the fix. */
-export function pairingError(
-  choice: Partial<Record<Category, string>>,
+export function pairingError<C extends string = Category>(
+  choice: Partial<Record<C | Category, string>>,
   available: readonly PairingInfo[]
 ): string | undefined {
   const unmet = unmetRequirement(choice, available)
@@ -217,17 +274,34 @@ export function resolveShop(
   }
   const demo = demoValue === true
 
+  const declared = (config as { categories?: unknown }).categories ?? []
+  if (!Array.isArray(declared)) {
+    errors.push(
+      "categories must list the shop's own categories, e.g. categories: ['reviews']."
+    )
+  }
+  for (const name of Array.isArray(declared) ? declared : []) {
+    if (!isOwnCategory(name)) {
+      errors.push(
+        `categories: "${String(name)}" cannot be a shop's own category; name it in lowercase letters and digits, starting with a letter (it is a key in generated code), and not ${CATEGORIES.join(', ')}, demo or categories.`
+      )
+    }
+  }
+  const allowed = knownCategories(config)
   const categories = Object.fromEntries(
     CATEGORIES.map((c) => [c, [] as string[]])
   ) as Record<Category, string[]>
+  const own: Record<string, string[]> = Object.fromEntries(
+    allowed.filter((c) => !isCategory(c)).map((c) => [c, []])
+  )
 
   for (const [key, value] of entries) {
-    if (key === 'demo') {
+    if (key === 'demo' || key === 'categories') {
       continue
     }
-    if (!isCategory(key)) {
+    if (!allowed.includes(key)) {
       errors.push(
-        `Unknown category "${key}". Known categories: ${CATEGORIES.join(', ')}.`
+        `Unknown category "${key}". Known categories: ${allowed.join(', ')}. Fix: use one of them, or declare it in the shop config: categories: ['${key}'].`
       )
       continue
     }
@@ -242,7 +316,11 @@ export function resolveShop(
       )
       continue
     }
-    if (ids.length > 1 && !demo) {
+    if (ids.length > 1 && !isCategory(key)) {
+      errors.push(
+        `${key} lists ${ids.length} integrations; a shop's own category uses one, also with the demo. Fix: keep one.`
+      )
+    } else if (ids.length > 1 && !demo) {
       errors.push(
         `${key} lists ${ids.length} integrations; a shop uses one per category. Fix: keep one, or npm run use demo.`
       )
@@ -257,7 +335,12 @@ export function resolveShop(
         )
       }
     }
-    categories[key] = [...new Set(ids as string[])]
+    const used = [...new Set(ids as string[])]
+    if (isCategory(key)) {
+      categories[key] = used
+    } else {
+      own[key] = used
+    }
   }
 
   for (const category of REQUIRED_CATEGORIES) {
@@ -272,9 +355,10 @@ export function resolveShop(
   }
 
   if (!errors.length) {
-    const defaults = Object.fromEntries(
-      CATEGORIES.map((c) => [c, categories[c][0]])
-    ) as Partial<Record<Category, string>>
+    // The default of every category, a shop's own ones included: their pairings hold too
+    const defaults: Partial<Record<string, string>> = Object.fromEntries(
+      Object.entries({ ...categories, ...own }).map(([c, ids]) => [c, ids[0]])
+    )
     const pairing = pairingError(defaults, available)
     if (pairing) {
       errors.push(pairing)
@@ -283,7 +367,7 @@ export function resolveShop(
 
   return errors.length
     ? { ok: false, errors }
-    : { ok: true, shop: { demo, categories } }
+    : { ok: true, shop: { demo, categories, own } }
 }
 
 /** One integration per category (`undefined`: the category is left out), as a demo visitor picks them. */
@@ -335,6 +419,16 @@ export function isValidSelection(
       const ids = shop.categories[category]
       const id = selection[category]
       return ids.length ? !!id && ids.includes(id) : id === undefined
-    }) && !pairingError(selection, available)
+    }) &&
+    // a shop's own categories keep their one integration, whose pairing must hold with the selection too
+    !pairingError(
+      {
+        ...selection,
+        ...Object.fromEntries(
+          Object.entries(shop.own).map(([c, ids]) => [c, ids[0]])
+        ),
+      },
+      available
+    )
   )
 }

@@ -1,6 +1,8 @@
-// The pretend provider's page, the default export of `./page`: npm run setup routes it at /demo/payment/<payment id>
-// (a generated route file the shop does not keep, which puts it in the page's <main>). Classes the shop's own
-// components use, since Tailwind does not scan this package. An imitation of a foreign page, so its copy is not translated.
+import type { PaymentPageProps } from '@core/contracts/cart/payment-method'
+
+// The pretend provider's page, `PaymentPage` of `./page`: npm run setup wires it into the storefront, whose
+// /demo/payment/<payment id> route renders it in the page's <main>. Classes the shop's own components use, since
+// Tailwind does not scan this package. An imitation of a foreign page, so its copy is not translated.
 
 const CHOICES = [
   { result: 'paid', label: 'Pay now', primary: true },
@@ -9,12 +11,7 @@ const CHOICES = [
   { result: 'cancelled', label: 'Cancel payment' },
 ] as const
 
-export default async function PaymentPage({
-  params,
-}: {
-  params: Promise<{ locale: string; paymentId: string }>
-}) {
-  const { locale, paymentId } = await params
+export function PaymentPage({ paymentId, locale }: PaymentPageProps) {
   const back = (result: string) =>
     `/${locale}/checkout/payment/return?${new URLSearchParams({ paymentId, result })}`
 

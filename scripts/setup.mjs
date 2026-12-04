@@ -1,13 +1,13 @@
 // npm run setup: checks config/shop/shopin.config.ts against the integrations in integrations/<id>/<category>,
 // and only when everything holds writes the files that make exactly those integrations part of the shop
-// (root workspaces, app dependencies, missing env names in .env), then installs and builds the core packages.
+// (root workspaces, app dependencies, the generated wiring), then installs and builds the core packages. It never
+// writes .env: it lists the variables the configured integrations read that .env does not name.
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,9 +24,14 @@ export const CONFIG_GENERATED = "config/shop/src/config.generated.ts";
 /** The package that holds the wiring: it depends on the configured integrations, the BFF on it */
 const WIRING_PACKAGE = "config/shop/package.json";
 export const DEMO_GENERATED = "apps/presentation/lib/demo.generated.ts";
-/** The storefront's route for the page a psp brings (the pretend provider page): written only for such a psp, git ignores it */
-export const PAYMENT_ROUTE =
-  "apps/presentation/app/[variant]/[locale]/demo/payment/[paymentId]/page.tsx";
+/** The storefront's server wiring: the configured CMS's preview and the psp's payment page */
+export const STOREFRONT_GENERATED =
+  "apps/presentation/lib/integrations.generated.ts";
+/** The storefront's image hosts with their loaders: client components read it */
+export const IMAGES_GENERATED = "apps/presentation/lib/images.generated.ts";
+/** The first line of every file setup writes */
+const HEADER =
+  "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.";
 const DEMO_SCOPE = "@demo/";
 /** The demo packages each app gets with the demo on, and only then */
 const DEMO_DEPENDENCIES = {
@@ -54,8 +59,8 @@ const kit = () => import("@core/integration-kit");
  * Every package under integrations/<id>/<folder>: those with src/descriptor.ts are integrations, the rest
  * (a vendor's core, migration tools) are support folders that come with any integration of that vendor.
  */
-export async function findIntegrations(root) {
-  const { CATEGORIES } = await kit();
+export async function findIntegrations(root, config) {
+  const categories = (await kit()).knownCategories(config);
   const available = [];
   const support = [];
   const errors = [];
@@ -72,9 +77,9 @@ export async function findIntegrations(root) {
         continue;
       }
       const { descriptor } = await import(pathToFileURL(file).href);
-      if (!CATEGORIES.includes(descriptor?.category)) {
+      if (!categories.includes(descriptor?.category)) {
         errors.push(
-          `${path}/src/descriptor.ts declares the unknown category "${descriptor?.category}". Known categories: ${CATEGORIES.join(", ")}.`,
+          `${path}/src/descriptor.ts declares the unknown category "${descriptor?.category}". Known categories: ${categories.join(", ")}. Fix: use one of them, or declare it in the shop config: categories: ['${descriptor?.category}'].`,
         );
         continue;
       }
@@ -102,13 +107,31 @@ export async function loadConfig(root) {
 /** Config + integrations → the resolved shop, or the errors that stop setup before it writes anything. */
 export async function checkShop(root, config) {
   const { resolveShop } = await kit();
-  const found = await findIntegrations(root);
+  const found = await findIntegrations(root, config);
   const result = resolveShop(config, found.available);
   const errors = [...found.errors, ...(result.ok ? [] : result.errors)];
   return errors.length
     ? { ok: false, errors }
     : { ok: true, shop: result.shop, ...found };
 }
+
+/** The variables the configured integrations read that .env does not name: setup lists them, it never writes .env. */
+function missingEnv(root, { shop, available }) {
+  const env = join(root, ".env");
+  const present = existsSync(env)
+    ? parseEnvNames(readFileSync(env, "utf8"))
+    : new Set();
+  const read = available
+    .filter((a) => inUse(shop, a.descriptor.category).includes(a.id))
+    .flatMap((a) => a.descriptor.env);
+  return [...new Set(read)].filter((name) => !present.has(name));
+}
+
+/** The ids a resolved shop uses for a category, SHOPin's or its own. */
+const inUse = (shop, category) =>
+  Object.hasOwn(shop.categories, category)
+    ? shop.categories[category]
+    : shop.own[category];
 
 function parseEnvNames(text) {
   return new Set(
@@ -122,7 +145,7 @@ function parseEnvNames(text) {
 /** The files setup writes for a resolved shop: { relative path: new content }, only those that change. */
 export async function planFiles(root, { shop, available, support }) {
   const selected = available.filter((a) =>
-    shop.categories[a.descriptor.category].includes(a.id),
+    inUse(shop, a.descriptor.category).includes(a.id),
   );
   const vendors = new Set(selected.map((a) => a.id));
   // The configured (default) psp, when its package brings a storefront page (`exports["./page"]`)
@@ -133,9 +156,19 @@ export async function planFiles(root, { shop, available, support }) {
     psp && readJson(join(root, psp.path, "package.json")).exports?.["./page"]
       ? psp
       : undefined;
+  const exported = (a, entry) =>
+    readJson(join(root, a.path, "package.json")).exports?.[entry];
+  // The configured integrations that serve images (`exports["./images"]`), and the configured (default) CMS's
+  // preview (`exports["./preview"]`)
+  const imageSources = selected.filter((a) => exported(a, "./images"));
+  const cmsPreview = selected.find(
+    (a) =>
+      a.descriptor.category === "cms" &&
+      a.id === shop.categories.cms[0] &&
+      exported(a, "./preview"),
+  );
   const packages = [...selected, ...support.filter((s) => vendors.has(s.id))];
   const names = new Set(packages.map((p) => p.packageName));
-  // { path: content }, or null to remove the file
   const files = {};
   const update = (path, content) => {
     const file = join(root, path);
@@ -170,8 +203,14 @@ export async function planFiles(root, { shop, available, support }) {
       }
     }
     pkg.dependencies ??= {};
-    if (app === "presentation" && pspPage) {
-      pkg.dependencies[pspPage.packageName] = "*";
+    if (app === "presentation") {
+      for (const { packageName } of [
+        ...imageSources,
+        cmsPreview ?? [],
+        pspPage ?? [],
+      ].flat()) {
+        pkg.dependencies[packageName] = "*";
+      }
     }
     // The demo's packages only in the demo: a shop build contains none of it
     for (const dep of shop.demo ? (DEMO_DEPENDENCIES[app] ?? []) : []) {
@@ -216,18 +255,18 @@ export async function planFiles(root, { shop, available, support }) {
     await formatted(root, GENERATED, generatedWiring(shop, selected)),
   );
   if (existsSync(join(root, "apps/presentation"))) {
-    if (pspPage) {
-      update(
-        PAYMENT_ROUTE,
-        await formatted(
-          root,
-          PAYMENT_ROUTE,
-          generatedPaymentRoute(pspPage),
-        ),
-      );
-    } else if (existsSync(join(root, PAYMENT_ROUTE))) {
-      files[PAYMENT_ROUTE] = null;
-    }
+    update(
+      STOREFRONT_GENERATED,
+      await formatted(
+        root,
+        STOREFRONT_GENERATED,
+        generatedStorefront(pspPage, cmsPreview),
+      ),
+    );
+    update(
+      IMAGES_GENERATED,
+      await formatted(root, IMAGES_GENERATED, generatedImages(imageSources)),
+    );
     update(
       DEMO_GENERATED,
       await formatted(
@@ -238,19 +277,6 @@ export async function planFiles(root, { shop, available, support }) {
     );
   }
 
-  // .env (when there is one): every variable the configured integrations read is at least named
-  const envFile = join(root, ".env");
-  if (existsSync(envFile)) {
-    const env = readFileSync(envFile, "utf8");
-    const present = parseEnvNames(env);
-    const missing = [
-      ...new Set(selected.flatMap(({ descriptor }) => descriptor.env)),
-    ].filter((name) => !present.has(name));
-    if (missing.length) {
-      files[".env"] =
-        `${env.replace(/\n*$/, "\n")}\n# Added by npm run setup: read by the configured integrations, set their values\n${missing.map((n) => `${n}=`).join("\n")}\n`;
-    }
-  }
   return files;
 }
 
@@ -262,27 +288,6 @@ async function formatted(root, path, text) {
   return prettier.format(text, { ...options, filepath });
 }
 
-const GENERATED_HEADER =
-  "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.";
-
-/** The storefront route for a psp's page: the route context every [variant]/[locale] route sets, then the page. */
-const generatedPaymentRoute = (pspPage) =>
-  [
-    GENERATED_HEADER,
-    `import PaymentPage from "${pspPage.packageName}/page";`,
-    'import { initRouteContext } from "@/lib/request-context/route-context";',
-    'import { PageContent } from "@/components/layout/page-shell";',
-    "",
-    "type Props = { params: Promise<{ variant: string; locale: string; paymentId: string }> };",
-    "",
-    "export default async function Page({ params }: Props) {",
-    "  const { variant, locale } = await params;",
-    "  initRouteContext({ variant, locale });",
-    '  return (<PageContent className="flex flex-col bg-gray-50"><PaymentPage params={params} /></PageContent>);',
-    "}",
-    "",
-  ].join("\n");
-
 const camel = (text) => text.replace(/[-_/]+(\w)/g, (_, c) => c.toUpperCase());
 const quoted = (ids) =>
   ids.length === 1
@@ -292,10 +297,13 @@ const quoted = (ids) =>
 /** config/shop/src/config.generated.ts: the resolved config, importing nothing. */
 function generatedConfig(shop) {
   return [
-    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
+    HEADER,
     "export const config = {",
     `  demo: ${shop.demo},`,
-    ...Object.entries(shop.categories)
+    ...(Object.keys(shop.own).length
+      ? [`  categories: ${JSON.stringify(Object.keys(shop.own))} as const,`]
+      : []),
+    ...Object.entries({ ...shop.categories, ...shop.own })
       .filter(([, ids]) => ids.length)
       .map(([category, ids]) => `  ${category}: ${quoted(ids)},`),
     "};",
@@ -306,7 +314,7 @@ function generatedConfig(shop) {
 /** config/shop/src/integrations.generated.ts: the config (re-exported), and the `integration` export of each package. */
 function generatedWiring(shop, selected) {
   const lines = [
-    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
+    HEADER,
     'import type { IntegrationPackage } from "@core/integration-kit";',
     ...selected.map(
       (a) =>
@@ -325,7 +333,7 @@ function generatedWiring(shop, selected) {
           "export const readSelection: ((request: { headers: Record<string, unknown> }) => string | undefined) | undefined = undefined;",
         ]),
     "",
-    "export const installed: { id: string; integration: IntegrationPackage }[] = [",
+    "export const installed: { id: string; integration: IntegrationPackage<string> }[] = [",
     ...selected.map(
       (a) =>
         `  { id: "${a.id}", integration: ${camel(`${a.id}-${a.descriptor.category}`)} },`,
@@ -336,14 +344,53 @@ function generatedWiring(shop, selected) {
   return lines.join("\n");
 }
 
+/** apps/presentation/lib/integrations.generated.ts (server only): the configured CMS's preview and the psp's payment page (null without them). */
+function generatedStorefront(pspPage, cms) {
+  return [
+    HEADER,
+    'import "server-only";',
+    ...(cms
+      ? [`export { preview as cmsPreview } from "${cms.packageName}/preview";`]
+      : [
+          'import type { CmsPreview } from "@core/integration-kit";',
+          "",
+          "// No CMS preview: the draft route answers 404",
+          "export const cmsPreview: CmsPreview | null = null;",
+        ]),
+    ...(pspPage
+      ? [`export { PaymentPage } from "${pspPage.packageName}/page";`]
+      : [
+          'import type { ComponentType } from "react";',
+          'import type { PaymentPageProps } from "@core/contracts/cart/payment-method";',
+          "",
+          "// No psp with a storefront page: the payment page route answers 404",
+          "export const PaymentPage: ComponentType<PaymentPageProps> | null = null;",
+        ]),
+    "",
+  ].join("\n");
+}
+
+/** apps/presentation/lib/images.generated.ts: the `images` list of each configured integration that serves images. */
+function generatedImages(sources) {
+  const name = (a) => camel(`${a.id}-${a.descriptor.category}`);
+  return [
+    HEADER,
+    'import type { ImageSource } from "@core/integration-kit";',
+    ...sources.map(
+      (a) => `import { images as ${name(a)} } from "${a.packageName}/images";`,
+    ),
+    "",
+    `export const imageSources: readonly ImageSource[] = [${sources.map((a) => `...${name(a)}`).join(", ")}];`,
+    "",
+  ].join("\n");
+}
+
 /**
  * apps/presentation/lib/demo.generated.ts: with the demo on, its components and what the switcher offers (the
  * installed integrations by their declared name and description, and every selection that can work); else null.
  */
 async function generatedDemo(shop, selected) {
-  const header = [
-    "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.",
-  ];
+  const header = [HEADER];
   if (!shop.demo) {
     return [
       ...header,
@@ -398,10 +445,6 @@ async function generatedDemo(shop, selected) {
 
 export function writeFiles(root, files) {
   for (const [path, content] of Object.entries(files)) {
-    if (content === null) {
-      rmSync(join(root, path));
-      continue;
-    }
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), content);
   }
@@ -432,7 +475,12 @@ export async function setup(root = REPO, { install = true, exec = run } = {}) {
       }
     }
   }
-  return { ok: true, shop: checked.shop, written };
+  return {
+    ok: true,
+    shop: checked.shop,
+    written,
+    missingEnv: missingEnv(root, checked),
+  };
 }
 
 export function report(result) {
@@ -449,12 +497,20 @@ export function report(result) {
     process.exitCode = 1;
     return;
   }
-  const lines = Object.entries(result.shop.categories).map(
+  const lines = Object.entries({
+    ...result.shop.categories,
+    ...result.shop.own,
+  }).map(
     ([category, ids]) => `  ${category}: ${ids.length ? ids.join(", ") : "-"}`,
   );
   console.log(
     `Shop${result.shop.demo ? " (demo on)" : ""}:\n${lines.join("\n")}`,
   );
+  if (result.missingEnv.length) {
+    console.log(
+      `Set in .env (described in .env.example): ${result.missingEnv.join(", ")}`,
+    );
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

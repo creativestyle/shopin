@@ -41,6 +41,24 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Remote images go through the loader of the integration that hosts them (or load unoptimised): next.config allows no integration host
+  // for Next's optimizer, so an <Image> without it breaks on that host. Not the Logo: a Server Component (it cannot
+  // pass a function to <Image>) showing the shop's own local brand asset.
+  {
+    files: ['**/*.tsx'],
+    ignores: ['components/ui/logo.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "JSXOpeningElement[name.name='Image']:not(:has(JSXSpreadAttribute > CallExpression[callee.name='imageProps']))",
+          message:
+            'Give every next/image <Image> {...imageProps(src)} (@/lib/image-loader): the configured integrations size their own images.',
+        },
+      ],
+    },
+  },
   // In [variant]/[locale] route files, initRouteContext must be called to initialise both
   // the next-intl locale and the server BFF variant. This rule enforces that contract —
   // see the requireInitRouteContext rule above.

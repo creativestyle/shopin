@@ -248,9 +248,8 @@ function allowedFor(context) {
   const allowed = new Set(
     context.options[0]?.allow?.[own.name]?.[relativeFile] ?? [],
   );
-  // the composition root: the file setup writes in that package, which wires the configured integrations
-  const root = context.options[0]?.wiring?.[own.name];
-  const wiring = root?.file === relativeFile ? root.form : null;
+  // a composition root setup writes: the package entries (export keys, "." = the package) it may import
+  const wiring = context.options[0]?.wiring?.[own.name]?.[relativeFile] ?? [];
   return { filename, own, relativeFile, allowed, wiring };
 }
 
@@ -286,18 +285,16 @@ export const noIntegrationImports = {
               },
             },
           },
-          // per package name, the one file (path relative to the package) that may import any integration package,
-          // and the one form it imports: the package by name ("root") or its storefront page ("page")
+          // per package name, per file (path relative to the package) that may import any integration package:
+          // the package entries it may import, as export keys ("." the package itself, "./images", …)
           wiring: {
             type: "object",
             additionalProperties: {
               type: "object",
-              properties: {
-                file: { type: "string" },
-                form: { enum: ["root", "page"] },
+              additionalProperties: {
+                type: "array",
+                items: { type: "string", pattern: "^\\.(/[a-z-]+)?$" },
               },
-              required: ["file", "form"],
-              additionalProperties: false,
             },
           },
         },
@@ -344,9 +341,8 @@ export const noIntegrationImports = {
       } else if (
         name.startsWith("@integrations/") &&
         !allowed.has(name) &&
-        // a wiring file imports integration packages by name (their `integration` export), or the storefront page
-        // a psp brings (its `./page` export): only the form its entry names
-        !(wiring && source === (wiring === "root" ? name : `${name}/page`))
+        // a wiring file imports any integration package, through the entries it lists only
+        !wiring.some((entry) => source === name + entry.slice(1))
       ) {
         context.report({
           node,

@@ -1,9 +1,11 @@
 import {
+  BadRequestException,
   ConflictException,
   Logger,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common'
+import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
 import { PaymentService } from '../payment.service'
 
 const amount = { regularPriceInCents: 1000, currency: 'EUR', fractionDigits: 2 }
@@ -19,12 +21,18 @@ function createService() {
       status: 'paid',
     })),
     createPayment: jest.fn(),
+    getPaymentMethods: jest.fn(async () => ({
+      paymentMethods: [{ id: 'invoice', provider: DEMO_PAYMENT_PROVIDER }],
+    })),
   }
   const paidOrderService = {
     findOrder: jest.fn(async () => null as typeof order | null),
     createOrder: jest.fn(async () => order as typeof order | null),
   }
-  const cartPaymentService = { verifyAndUpdatePaymentAmounts: jest.fn() }
+  const cartPaymentService = {
+    verifyAndUpdatePaymentAmounts: jest.fn(),
+    setPaymentMethod: jest.fn(),
+  }
   const orderService = { forgetOwnCart: jest.fn() }
   const service = new PaymentService(
     {
@@ -36,12 +44,19 @@ function createService() {
     } as never,
     {
       getCart: async () => ({ id: 'cart-1', grandTotal: amount }),
+      getOrCreateCartId: async () => 'cart-1',
     } as never,
     orderService as never,
     { setCookie: jest.fn(), createCookieOptions: jest.fn() } as never,
     { getOrThrow: () => 'key' } as never
   )
-  return { service, paymentService, paidOrderService, orderService }
+  return {
+    service,
+    paymentService,
+    paidOrderService,
+    orderService,
+    cartPaymentService,
+  }
 }
 
 describe('PaymentService.settle', () => {
@@ -121,5 +136,36 @@ describe('PaymentService.settle', () => {
     paidOrderService.createOrder.mockRejectedValue(new Error('down'))
 
     await expect(service.settle('pay-1')).rejects.toThrow('down')
+  })
+})
+
+describe('PaymentService.setPaymentMethod', () => {
+  const request = {
+    paymentMethodId: 'invoice',
+    provider: DEMO_PAYMENT_PROVIDER,
+    paymentMethodName: 'Invoice',
+  }
+
+  it('sets a payment method the provider offers', async () => {
+    const { service, cartPaymentService } = createService()
+
+    await service.setPaymentMethod(request)
+
+    expect(cartPaymentService.setPaymentMethod).toHaveBeenCalledWith(
+      'cart-1',
+      request
+    )
+  })
+
+  it.each([
+    ['a provider', { provider: 'mollie' }],
+    ['a method', { paymentMethodId: 'credit-card' }],
+  ])('refuses %s the provider does not offer', async (_, change) => {
+    const { service, cartPaymentService } = createService()
+
+    await expect(
+      service.setPaymentMethod({ ...request, ...change })
+    ).rejects.toBeInstanceOf(BadRequestException)
+    expect(cartPaymentService.setPaymentMethod).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   Injectable,
@@ -80,8 +81,17 @@ export class PaymentService {
   ): Promise<CartResponse> {
     // Data source re-reads the cart via me(), which checks ownership
     const cartId = await this.cartService.getOrCreateCartId()
-    const cartPaymentService =
-      this.dataSourceFactory.getServices().cartPaymentService
+    const { cartPaymentService, paymentService } =
+      this.dataSourceFactory.getServices()
+    const { paymentMethods } = await paymentService.getPaymentMethods(cartId)
+    if (
+      !paymentMethods.some(
+        ({ id, provider }) =>
+          id === request.paymentMethodId && provider === request.provider
+      )
+    ) {
+      throw new BadRequestException('Payment method is not offered')
+    }
     return await cartPaymentService.setPaymentMethod(cartId, request)
   }
 
