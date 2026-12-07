@@ -18,6 +18,15 @@ import { isConcurrentModificationError } from '@integrations/commercetools-core'
 // Another update of the customer (a second click, another tab) can take the version first
 const MAX_UPDATE_ATTEMPTS = 3
 
+/** Actions that do the same when sent twice; adding or changing an address is not resent. */
+const REPEATABLE_ACTIONS = new Set<MyCustomerUpdateAction['action']>([
+  'addShippingAddressId',
+  'addBillingAddressId',
+  'setDefaultShippingAddress',
+  'setDefaultBillingAddress',
+  'removeAddress',
+])
+
 @Injectable({ scope: Scope.REQUEST })
 export class CommercetoolsCustomerAddressService {
   constructor(private readonly userClientService: UserClientService) {}
@@ -151,14 +160,20 @@ export class CommercetoolsCustomerAddressService {
   }
 
   /**
-   * Sends `actions` with the customer's current version (`version`, when the caller just got it), and resends them
-   * with the customer read again while commercetools refuses a version another update took first.
+   * Sends `actions` with the customer's current version (`version`, when the caller just got it). When all of them
+   * are repeatable, resends them with the customer read again while commercetools refuses a version another update
+   * took first.
    */
   private async updateCustomer(
     actions: MyCustomerUpdateAction[],
     version?: number
   ): Promise<unknown> {
     const client = await this.userClientService.getClient()
+    const attempts = actions.every(({ action }) =>
+      REPEATABLE_ACTIONS.has(action)
+    )
+      ? MAX_UPDATE_ATTEMPTS
+      : 1
     for (let attempt = 1; ; attempt++) {
       const currentVersion =
         attempt === 1 && version !== undefined
@@ -171,10 +186,7 @@ export class CommercetoolsCustomerAddressService {
           .execute()
         return response.body
       } catch (error) {
-        if (
-          attempt >= MAX_UPDATE_ATTEMPTS ||
-          !isConcurrentModificationError(error)
-        ) {
+        if (attempt >= attempts || !isConcurrentModificationError(error)) {
           throw error
         }
       }

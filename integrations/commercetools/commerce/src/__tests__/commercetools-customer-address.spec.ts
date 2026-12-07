@@ -87,6 +87,34 @@ describe('CommercetoolsCustomerAddressService updates', () => {
     expect(post).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    [
+      'adding an address',
+      (service: CommercetoolsCustomerAddressService) =>
+        service.addAddress({ country: 'DE' } as never),
+    ],
+    [
+      'changing an address',
+      (service: CommercetoolsCustomerAddressService) =>
+        service.updateAddress({ id: 'address-1', country: 'DE' } as never),
+    ],
+  ])(
+    'does not resend %s, which a second send would repeat',
+    async (_, send) => {
+      const { service, post } = createService(
+        [3, 4],
+        [
+          () => {
+            throw conflict
+          },
+        ]
+      )
+
+      await expect(send(service)).rejects.toBe(conflict)
+      expect(post).toHaveBeenCalledTimes(1)
+    }
+  )
+
   it('links a new address with the version its adding returned', async () => {
     const { service, post } = createService(
       [3],

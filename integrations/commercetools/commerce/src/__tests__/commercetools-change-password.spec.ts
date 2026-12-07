@@ -49,6 +49,7 @@ describe('CommercetoolsCustomerService.changeCustomerPassword', () => {
     ['400 with another code', ctError(400, 'InvalidField')],
     ['400 without errors', ctError(400)],
     ['401 with InvalidCurrentPassword', ctError(401, 'InvalidCurrentPassword')],
+    ['409 with another code', ctError(409, 'DuplicateField')],
     ['a network error', new Error('ECONNRESET')],
   ])('rethrows %s unchanged without retrying', async (_, error) => {
     const execute = jest.fn().mockRejectedValue(error)

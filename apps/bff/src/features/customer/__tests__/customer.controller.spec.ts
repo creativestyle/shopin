@@ -16,16 +16,22 @@ function contractError(status: HttpStatus, code: string): HttpException {
   return new HttpException({ statusCode: status, code }, status)
 }
 
+const TOKENS = { accessToken: 'access-1', refreshToken: 'refresh-1' }
+
 function createController(
   changeCustomerPassword: jest.Mock,
-  changeCustomerEmail: jest.Mock = jest.fn()
+  changeCustomerEmail: jest.Mock = jest.fn(),
+  revokeSession: jest.Mock = jest.fn().mockResolvedValue(undefined)
 ) {
   const authLogger = { log: jest.fn() }
-  const tokenStorageService = { clearAllTokens: jest.fn() }
+  const tokenStorageService = {
+    clearAllTokens: jest.fn(),
+    getTokens: jest.fn().mockResolvedValue(TOKENS),
+  }
   const cartIdService = { deleteCartIdsOfAllDataSources: jest.fn() }
   const wishlistIdService = { deleteAllWishlistIds: jest.fn() }
   const controller = new CustomerController(
-    { changeCustomerPassword, changeCustomerEmail } as never,
+    { changeCustomerPassword, changeCustomerEmail, revokeSession } as never,
     {} as never,
     tokenStorageService as never,
     cartIdService as never,
@@ -38,6 +44,7 @@ function createController(
     tokenStorageService,
     cartIdService,
     wishlistIdService,
+    revokeSession,
   }
 }
 
@@ -51,6 +58,7 @@ describe('CustomerController.changeCustomerPassword', () => {
       tokenStorageService,
       cartIdService,
       wishlistIdService,
+      revokeSession,
     } = createController(jest.fn().mockResolvedValue(undefined))
 
     await controller.changeCustomerPassword(req, REQUEST)
@@ -58,9 +66,48 @@ describe('CustomerController.changeCustomerPassword', () => {
     expect(authLogger.log).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'password_change', outcome: 'success' })
     )
+    expect(revokeSession).toHaveBeenCalledWith(TOKENS)
+    expect(revokeSession.mock.invocationCallOrder[0]).toBeLessThan(
+      tokenStorageService.clearAllTokens.mock.invocationCallOrder[0]!
+    )
     expect(tokenStorageService.clearAllTokens).toHaveBeenCalled()
     expect(cartIdService.deleteCartIdsOfAllDataSources).toHaveBeenCalled()
     expect(wishlistIdService.deleteAllWishlistIds).toHaveBeenCalled()
+  })
+
+  it('still succeeds when clearing the old session fails', async () => {
+    const { controller, authLogger, cartIdService } = createController(
+      jest.fn().mockResolvedValue(undefined)
+    )
+    cartIdService.deleteCartIdsOfAllDataSources.mockRejectedValue(
+      new Error('cookie write failed')
+    )
+
+    await expect(
+      controller.changeCustomerPassword(req, REQUEST)
+    ).resolves.toBeUndefined()
+
+    expect(authLogger.log).toHaveBeenCalledTimes(1)
+    expect(authLogger.log).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'password_change', outcome: 'success' })
+    )
+  })
+
+  it('still succeeds and clears the session when revoking the old tokens fails', async () => {
+    const { controller, authLogger, tokenStorageService } = createController(
+      jest.fn().mockResolvedValue(undefined),
+      jest.fn(),
+      jest.fn().mockRejectedValue(new Error('revoke failed'))
+    )
+
+    await expect(
+      controller.changeCustomerPassword(req, REQUEST)
+    ).resolves.toBeUndefined()
+
+    expect(authLogger.log).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'password_change', outcome: 'success' })
+    )
+    expect(tokenStorageService.clearAllTokens).toHaveBeenCalled()
   })
 
   it.each([
@@ -71,9 +118,14 @@ describe('CustomerController.changeCustomerPassword', () => {
     ],
     ['any other failure', new Error('boom'), 'error'],
   ])('logs %s with reason %s', async (_, error, reason) => {
-    const { controller, authLogger, tokenStorageService } = createController(
-      jest.fn().mockRejectedValue(error)
-    )
+    const {
+      controller,
+      authLogger,
+      tokenStorageService,
+      cartIdService,
+      wishlistIdService,
+      revokeSession,
+    } = createController(jest.fn().mockRejectedValue(error))
 
     await expect(controller.changeCustomerPassword(req, REQUEST)).rejects.toBe(
       error
@@ -86,7 +138,10 @@ describe('CustomerController.changeCustomerPassword', () => {
         reason,
       })
     )
+    expect(revokeSession).not.toHaveBeenCalled()
     expect(tokenStorageService.clearAllTokens).not.toHaveBeenCalled()
+    expect(cartIdService.deleteCartIdsOfAllDataSources).not.toHaveBeenCalled()
+    expect(wishlistIdService.deleteAllWishlistIds).not.toHaveBeenCalled()
   })
 })
 

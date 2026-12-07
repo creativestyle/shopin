@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpException,
   HttpStatus,
+  Logger,
   Param,
   Post,
   Put,
@@ -64,6 +65,8 @@ import {
 @ApiTags('customer')
 @UseInterceptors(TokenRefreshInterceptor)
 export class CustomerController {
+  private readonly logger = new Logger(CustomerController.name)
+
   constructor(
     private readonly customerService: CustomerService,
     private readonly tokenProvider: TokenProvider,
@@ -145,15 +148,6 @@ export class CustomerController {
       await this.customerService.changeCustomerPassword(
         changeCustomerPasswordRequest
       )
-      // The old password's session ends for every data source, as at sign-out
-      this.tokenStorageService.clearAllTokens()
-      await this.cartIdService.deleteCartIdsOfAllDataSources()
-      await this.wishlistIdService.deleteAllWishlistIds()
-      this.authLogger.log({
-        action: 'password_change',
-        outcome: 'success',
-        ...authLogContextFromRequest(req),
-      })
     } catch (err) {
       this.authLogger.log({
         action: 'password_change',
@@ -164,6 +158,40 @@ export class CustomerController {
         ...authLogContextFromRequest(req),
       })
       throw err
+    }
+    this.authLogger.log({
+      action: 'password_change',
+      outcome: 'success',
+      ...authLogContextFromRequest(req),
+    })
+    // The old password's session ends for every data source, as at sign-out
+    await this.endOldSession()
+  }
+
+  /** Ends the old password's session; a failed step is logged only, as the password has already changed. */
+  private async endOldSession(): Promise<void> {
+    await this.warnOnFailure('Revoking the old session', async () =>
+      this.customerService.revokeSession(
+        await this.tokenStorageService.getTokens()
+      )
+    )
+    await this.warnOnFailure('Clearing the old session', async () => {
+      this.tokenStorageService.clearAllTokens()
+      await this.cartIdService.deleteCartIdsOfAllDataSources()
+      await this.wishlistIdService.deleteAllWishlistIds()
+    })
+  }
+
+  private async warnOnFailure(
+    step: string,
+    run: () => Promise<void>
+  ): Promise<void> {
+    try {
+      await run()
+    } catch (error) {
+      this.logger.warn(
+        `${step} after a password change failed: ${error instanceof Error ? error.message : String(error)}`
+      )
     }
   }
 

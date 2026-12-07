@@ -5,11 +5,13 @@ import {
   MockForgotPasswordService,
   MockGenerateEmailTokenService,
   MockInboxController,
+  MOCK_AUTH_TEST_INBOX,
   MockLoginService,
   MockLogoutService,
   MockRefreshTokenService,
   MockRegisterService,
   MockResetPasswordService,
+  isTestInboxOn,
 } from '..'
 import {
   MockSessionService,
@@ -209,6 +211,22 @@ describe('mock auth services', () => {
 
     expect(() => inbox.passwordReset(email)).toThrow(NotFoundException)
     expect(() => inbox.passwordReset()).toThrow(NotFoundException)
+  })
+})
+
+describe('isTestInboxOn', () => {
+  it('serves the inbox only for the exact value true', () => {
+    expect(isTestInboxOn({ [MOCK_AUTH_TEST_INBOX]: 'true' })).toBe(true)
+  })
+
+  it.each([
+    ['unset', undefined],
+    ['empty', ''],
+    ['1', '1'],
+    ['TRUE', 'TRUE'],
+    ['false', 'false'],
+  ])('keeps the inbox off when the variable is %s', (_, value) => {
+    expect(isTestInboxOn({ [MOCK_AUTH_TEST_INBOX]: value })).toBe(false)
   })
 })
 

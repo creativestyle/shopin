@@ -8,6 +8,7 @@
  *   skipped with a reason in CI. Both are reported as not run.
  * - On the local mock stack, any browser request to an outside host fails the test.
  * - `faults` drives the fault proxy and resets it after the test.
+ * - `mockInbox` reads the mail mock auth keeps; skipped on a deployed stack.
  * - `newAccount` registers an account the test signs in to itself.
  * - `signedInTest` signs in (per test) as an account only its worker uses, with
  *   an empty cart. `freshAccountTest` signs in as an account of its own, for
@@ -27,7 +28,13 @@ import {
 } from '@playwright/test'
 import { BFF_URL, STOREFRONT_URL, USES_EXTERNAL_STACK } from '../../config'
 import { isMockRun, resolveIntegrations } from '../../stack/integration-choice'
-import { bffApi, emptyCart, emptyWishlist, signInThroughBff } from './bff-api'
+import {
+  bffApi,
+  emptyCart,
+  emptyWishlist,
+  readPasswordResetToken,
+  signInThroughBff,
+} from './bff-api'
 import { journeyStorageState } from './cookies'
 import { faultProxy, type FaultProxy } from './faults'
 import { logCreated } from './run'
@@ -55,10 +62,16 @@ export interface Account {
   lastName: string
 }
 
+/** The mail mock auth keeps instead of sending it. */
+export interface MockInbox {
+  passwordResetToken(email: string): Promise<string>
+}
+
 type StorageState = Awaited<ReturnType<typeof signIn>>
 
 type TestFixtures = {
   faults: FaultProxy
+  mockInbox: MockInbox
   newAccount: Account
   newAccountContext: BrowserContext
   signUpAccount: Account
@@ -215,6 +228,17 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await faultProxy.reset()
     await use(faultProxy)
     await faultProxy.reset()
+  },
+
+  /** The local stack's mock inbox; a deployed stack keeps it off, so the test is skipped there. */
+  mockInbox: async ({ request }, use, testInfo) => {
+    testInfo.skip(
+      USES_EXTERNAL_STACK,
+      'needs the mock inbox of the local stack'
+    )
+    await use({
+      passwordResetToken: (email) => readPasswordResetToken(request, email),
+    })
   },
 
   /** An account of its own, not signed in: for a guest who signs in later. */

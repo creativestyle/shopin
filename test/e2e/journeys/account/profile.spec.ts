@@ -5,7 +5,7 @@
  * form that made it.
  */
 
-import { readPasswordResetToken, saveAddress } from '../support/bff-api'
+import { saveAddress } from '../support/bff-api'
 import { expect, freshAccountTest, test } from '../support/fixtures'
 import {
   addressBook,
@@ -133,11 +133,11 @@ test.describe(
     test(
       'shopper sets a new password through the reset link and signs in with it',
       { tag: ['@desktop', '@priority-high', '@mock-only', '@unverified'] },
-      async ({ page, request, newAccount }) => {
+      async ({ page, mockInbox, newAccount }) => {
         const password = newPassword()
 
         await requestPasswordReset(page, newAccount.email)
-        const token = await readPasswordResetToken(request, newAccount.email)
+        const token = await mockInbox.passwordResetToken(newAccount.email)
         await resetPasswordThroughLink(page, token, password)
 
         // The reset must not sign the shopper in
