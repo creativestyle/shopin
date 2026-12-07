@@ -100,8 +100,10 @@ commercetools through a fake API.
   (`npm run use demo off`, then the lines you changed).
 
 - **Against a real commercetools project**, record the contract's calls once and replay them offline:
+  both need commercetools commerce installed (restore the config afterwards, as above).
 
   ```bash
+  npm run use commerce commercetools auth commercetools   # installs commercetools commerce; auth must match
   npm run record:contract
   npm run replay:contract
   ```
