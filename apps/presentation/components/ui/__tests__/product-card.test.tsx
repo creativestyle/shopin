@@ -89,7 +89,7 @@ describe('ProductCard', () => {
       />
     )
     const img = screen.getByRole('img', { name: 'Shirt' })
-    expect(img).not.toHaveAttribute('loading', 'lazy')
+    expect(img).not.toHaveAttribute('loading')
     expect(img).toHaveAttribute('fetchpriority', 'high')
   })
 
