@@ -80,7 +80,7 @@ describe('AuthService.login', () => {
       {
         success: true,
         identity: {
-          provider: 'commercetools',
+          provider: 'acme',
           subject: 'ct-1',
           email: 'a@example.com',
           emailVerified: true,

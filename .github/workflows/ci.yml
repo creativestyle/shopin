@@ -40,6 +40,15 @@ jobs:
       - name: Format check
         run: npm run format:check
 
+      # Before setup builds anything: they need only a clone and npm ci
+      - name: Root tests on a fresh checkout
+        run: npm run test:scripts
+
+      # The committed tree is what the config asks for: setup would change no file, the lockfile holds no integration
+      # the config does not use, no root script runs a removed package
+      - name: Config check
+        run: npm run config:check
+
       # A fresh checkout has no dist/: setup must build what config/shop compiles against.
       # After the format check, which would otherwise read the built files.
       - name: Setup
@@ -62,10 +71,15 @@ jobs:
       - name: Lockfile round trip
         run: npm run test:lock
 
+  # The shop config, the demo config, and a tree with the demo removed
   e2e:
-    name: E2E (Playwright)
+    name: E2E (Playwright, ${{ matrix.leg }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [shop, demo, demo-removed]
 
     steps:
       - name: Checkout
@@ -80,12 +94,27 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Demo on
+        if: matrix.leg == 'demo'
+        run: npm run use demo
+
+      # What the README says removes the demo: its folder and the storefront's style sources in it
+      - name: Remove the demo
+        if: matrix.leg == 'demo-removed'
+        run: |
+          rm -rf demo
+          sed -i '/demo\//d' apps/presentation/app/globals.css
+
       # The wiring the build uses is the one the config asks for, not a stale committed one
       - name: Setup
         run: npm run setup
 
       - name: Setup output is committed
+        if: matrix.leg == 'shop'
         run: git diff --exit-code
+
+      - name: Config check
+        run: npm run config:check
 
       # BFF plus the storefront's production (standalone) build with .env.e2e
       - name: Build for E2E
@@ -93,6 +122,7 @@ jobs:
 
       # The shop config has the demo off: its storefront build carries none of the demo
       - name: Check the shop build has no demo code
+        if: matrix.leg != 'demo'
         run: npm run check:shop-build
 
       # Only the browser the projects use
@@ -102,13 +132,13 @@ jobs:
 
       # Mock data source for every category: no credentials, no outside service
       - name: Run E2E suite
-        run: npm run e2e
+        run: npm run ${{ matrix.leg == 'demo' && 'e2e:demo' || 'e2e' }}
 
       - name: Upload report and traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.leg }}
           path: |
             test/e2e/playwright-report
             test/e2e/test-results

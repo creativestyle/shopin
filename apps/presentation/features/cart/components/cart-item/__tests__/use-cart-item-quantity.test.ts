@@ -134,6 +134,75 @@ describe('useCartItemQuantity', () => {
     })
   })
 
+  describe('handleDecrease', () => {
+    it('decreases and sends the new quantity after the debounce', async () => {
+      const { result } = renderQuantityHook(createItem({ quantity: 3 }))
+
+      act(() => result.current.handleDecrease())
+      expect(result.current.optimisticQuantity).toBe(2)
+      expect(mockHandleUpdate).not.toHaveBeenCalled()
+
+      await flushDebounce()
+      expect(mockHandleUpdate).toHaveBeenCalledWith({
+        lineItemId: 'line-item-1',
+        quantity: 2,
+      })
+    })
+  })
+
+  describe('debounced updates', () => {
+    it('sends one update with the final quantity for clicks within the debounce', async () => {
+      const { result } = renderQuantityHook(
+        createItem({ quantity: 1, maxQuantity: 10 })
+      )
+      const clickThenWait = (click: () => void) => {
+        act(() => click())
+        act(() => jest.advanceTimersByTime(DEBOUNCE_MS - 1))
+      }
+
+      clickThenWait(() => result.current.handleIncrease())
+      clickThenWait(() => result.current.handleIncrease())
+      clickThenWait(() => result.current.handleIncrease())
+      act(() => result.current.handleDecrease())
+      expect(result.current.optimisticQuantity).toBe(3)
+      expect(mockHandleUpdate).not.toHaveBeenCalled()
+
+      await flushDebounce()
+      expect(mockHandleUpdate).toHaveBeenCalledTimes(1)
+      expect(mockHandleUpdate).toHaveBeenCalledWith({
+        lineItemId: 'line-item-1',
+        quantity: 3,
+      })
+    })
+
+    it('rolls back to the server quantity when the update fails', async () => {
+      mockHandleUpdate.mockResolvedValue({ success: false, error: new Error() })
+      const { result } = renderQuantityHook(
+        createItem({ quantity: 1, maxQuantity: 5 })
+      )
+
+      act(() => result.current.handleIncrease())
+      expect(result.current.optimisticQuantity).toBe(2)
+
+      await flushDebounce()
+      expect(result.current.optimisticQuantity).toBe(1)
+    })
+  })
+
+  it('shows a quantity changed on the server', async () => {
+    const { result, rerender } = renderHook(
+      ({ item }) => useCartItemQuantity({ item, debounceMs: DEBOUNCE_MS }),
+      { initialProps: { item: createItem({ quantity: 1 }) } }
+    )
+
+    rerender({ item: createItem({ quantity: 4 }) })
+    // Fake timers also hold the microtask the sync is queued on
+    act(() => jest.runAllTicks())
+
+    expect(result.current.optimisticQuantity).toBe(4)
+    expect(mockHandleUpdate).not.toHaveBeenCalled()
+  })
+
   describe('handleDirectInputChange', () => {
     it('clamps typed values to max', async () => {
       const { result } = renderQuantityHook(

@@ -46,7 +46,7 @@ describe('getRequestVariant / setRequestVariant', () => {
   it('returns the value after setRequestVariant is called', () => {
     const { getRequestVariant, setRequestVariant } = loadFreshVariant()
     const value = {
-      integrations: 'commercetools_none_contentful_none_commercetools',
+      integrations: 'acme_none_pages_none_acme',
     }
     setRequestVariant(value)
     expect(getRequestVariant()).toBe(value)
@@ -55,10 +55,10 @@ describe('getRequestVariant / setRequestVariant', () => {
   it('returns the latest value when setRequestVariant is called twice', () => {
     const { getRequestVariant, setRequestVariant } = loadFreshVariant()
     setRequestVariant({
-      integrations: 'commercetools_none_contentful_none_commercetools',
+      integrations: 'acme_none_pages_none_acme',
     })
     const second = {
-      integrations: 'commercetools_algolia_contentful_none_commercetools',
+      integrations: 'acme_finder_pages_none_acme',
     }
     setRequestVariant(second)
     expect(getRequestVariant()).toBe(second)
@@ -93,8 +93,8 @@ describe('runWithRequestVariant / ALS context', () => {
       }))
       jest.mock('@/lib/variant/variant-key', () => {
         const ALLOWED = [
-          'commercetools_none_contentful_none_commercetools',
-          'commercetools_algolia_contentful_none_commercetools',
+          'acme_none_pages_none_acme',
+          'acme_finder_pages_none_acme',
         ]
         return {
           decodeVariant: (segment: string) => ({
@@ -114,7 +114,7 @@ describe('runWithRequestVariant / ALS context', () => {
   it('returns the value passed to runWithRequestVariant inside the callback', () => {
     const { getRequestVariant, runWithRequestVariant } = loadModule()
     const value = {
-      integrations: 'commercetools_algolia_contentful_none_commercetools',
+      integrations: 'acme_finder_pages_none_acme',
     }
     let captured: Record<string, string> | undefined
     runWithRequestVariant(value, () => {
@@ -126,7 +126,7 @@ describe('runWithRequestVariant / ALS context', () => {
   it('returns undefined outside the runWithRequestVariant callback', () => {
     const { getRequestVariant, runWithRequestVariant } = loadModule()
     const value = {
-      integrations: 'commercetools_algolia_contentful_none_commercetools',
+      integrations: 'acme_finder_pages_none_acme',
     }
     runWithRequestVariant(value, () => {})
     expect(getRequestVariant()).toBeUndefined()
@@ -136,10 +136,10 @@ describe('runWithRequestVariant / ALS context', () => {
     const { getRequestVariant, setRequestVariant, runWithRequestVariant } =
       loadModule()
     const holderValue = {
-      integrations: 'commercetools_none_contentful_none_commercetools',
+      integrations: 'acme_none_pages_none_acme',
     }
     const alsValue = {
-      integrations: 'commercetools_algolia_contentful_none_commercetools',
+      integrations: 'acme_finder_pages_none_acme',
     }
     setRequestVariant(holderValue)
     let captured: Record<string, string> | undefined
@@ -152,7 +152,7 @@ describe('runWithRequestVariant / ALS context', () => {
   it('propagates correctly across awaits inside the run', async () => {
     const { getRequestVariant, runWithRequestVariant } = loadModule()
     const value = {
-      integrations: 'commercetools_algolia_contentful_none_commercetools',
+      integrations: 'acme_finder_pages_none_acme',
     }
     let captured: Record<string, string> | undefined
     await runWithRequestVariant(value, async () => {
@@ -165,14 +165,11 @@ describe('runWithRequestVariant / ALS context', () => {
   it('runWithRequestVariantFromSegment decodes the segment and sets ALS context', () => {
     const { getRequestVariant, runWithRequestVariantFromSegment } = loadModule()
     let captured: Record<string, string> | undefined
-    runWithRequestVariantFromSegment(
-      '~commercetools_algolia_contentful_none_commercetools',
-      () => {
-        captured = getRequestVariant()
-      }
-    )
+    runWithRequestVariantFromSegment('~acme_finder_pages_none_acme', () => {
+      captured = getRequestVariant()
+    })
     expect(captured).toEqual({
-      integrations: 'commercetools_algolia_contentful_none_commercetools',
+      integrations: 'acme_finder_pages_none_acme',
     })
   })
 
@@ -187,9 +184,7 @@ describe('runWithRequestVariant / ALS context', () => {
 
   it('setRequestVariantFromSegment leaves the holder untouched for an invalid segment', () => {
     const { getRequestVariant, setRequestVariantFromSegment } = loadModule()
-    setRequestVariantFromSegment(
-      'commercetools_none_contentful_none_commercetools'
-    )
+    setRequestVariantFromSegment('acme_none_pages_none_acme')
     expect(getRequestVariant()).toBeUndefined()
   })
 })

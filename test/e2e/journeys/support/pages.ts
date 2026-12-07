@@ -20,8 +20,10 @@ import type { Account } from './fixtures'
 import { escapeRegExp, LOCALE, t, tCapture, tPattern } from './i18n'
 import {
   ADDRESS_LINES,
+  addressLines,
   ROUTES,
   TEST_DATA,
+  type Address,
   type CheckoutStep,
 } from './test-data'
 
@@ -427,7 +429,7 @@ export async function addToBasket(page: Page, variantId?: string) {
   expect((await request.response())?.ok(), 'add-to-cart response').toBe(true)
 }
 
-const cartLineLabel = tCapture('cart.item.quantityFor', 'name')
+const cartLineName = tCapture('cart.item.quantityFor', 'name')
 
 /** Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control. */
 export const cartLines = {
@@ -445,15 +447,29 @@ export const cartLines = {
     }),
 }
 
+/** Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them. */
+async function readCartLineNamesIn(
+  scope: Locator,
+  count: number
+): Promise<string[]> {
+  await expect(cartLines.all(scope)).toHaveCount(count)
+  // Test data, not a check: line names depend on the integration
+  const labels = await cartLines
+    .all(scope)
+    .evaluateAll((groups) =>
+      groups.map((group) => group.getAttribute('aria-label') ?? '')
+    )
+  const names = labels.map((label) => cartLineName.exec(label)?.[1] ?? '')
+  for (const name of names) {
+    expect(name, 'cart line product name').toBeTruthy()
+  }
+  return names
+}
+
 /** The product name of the only line of the cart shown inside `scope`. */
 export async function readOnlyCartLine(scope: Locator): Promise<string> {
-  await expect(cartLines.all(scope)).toHaveCount(1)
-  // Test data, not a check: the line's name depends on the integration
-  const name = cartLineLabel.exec(
-    (await cartLines.all(scope).getAttribute('aria-label')) ?? ''
-  )?.[1]
-  expect(name, 'cart line product name').toBeTruthy()
-  return name ?? ''
+  const [name] = await readCartLineNamesIn(scope, 1)
+  return name
 }
 
 /** The sheet that opens after adding to the cart, titled with the cart's item count. */
@@ -677,10 +693,7 @@ export const cartPage = {
       .main(page)
       .getByRole('link', { name: t('cart.checkout'), exact: true }),
   /** The cart lines, one quantity switcher each, named after the product. */
-  lines: (page: Page) =>
-    layout
-      .main(page)
-      .getByRole('group', { name: tPattern('cart.item.quantityFor') }),
+  lines: (page: Page) => cartLines.all(layout.main(page)),
   line: (page: Page, name: string) =>
     layout.main(page).getByRole('group', {
       name: t('cart.item.quantityFor', { name }),
@@ -717,22 +730,13 @@ export const cartPage = {
     layout.main(page).getByText(summaryRowText(labelKey)),
 }
 
-const cartLineName = tCapture('cart.item.quantityFor', 'name')
-
 /** Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them. */
 export async function readCartLineNames(
   page: Page,
   count: number
 ): Promise<string[]> {
   await openRoute(page, ROUTES.cart)
-  await expect(cartPage.lines(page)).toHaveCount(count)
-  // Test data, not a check: line names depend on the integration
-  const labels = await cartPage
-    .lines(page)
-    .evaluateAll((groups) =>
-      groups.map((group) => group.getAttribute('aria-label') ?? '')
-    )
-  return labels.map((label) => cartLineName.exec(label)?.[1] ?? '')
+  return readCartLineNamesIn(layout.main(page), count)
 }
 
 /** Opens the cart and checks it holds exactly these products, one line of one piece each. */
@@ -852,7 +856,7 @@ export const authPages = {
     page.getByRole('button', {
       name: t('account.forgotPassword.submitButton'),
     }),
-  /** A sign-in or sign-up field by its label key; password fields have no textbox role. */
+  /** A field of a sign-in, sign-up or password form by its label key; password fields have no textbox role. */
   field: (page: Page, labelKey: string) =>
     layout.main(page).getByLabel(fieldName(labelKey)),
   /** The sign-up terms checkbox, named by the sentence linking terms and privacy policy. */
@@ -868,6 +872,14 @@ export const authPages = {
     }),
   emailVerified: (page: Page) =>
     layout.main(page).getByText(t('account.signIn.emailVerified')),
+  /** What sign-in says after a password reset. */
+  passwordReset: (page: Page) =>
+    layout.main(page).getByText(t('account.signIn.passwordReset')),
+  resetPasswordButton: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.resetPassword.submitButton'),
+      exact: true,
+    }),
 }
 
 /** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
@@ -923,6 +935,37 @@ export async function expectSignInRequired(
   await expect(page.getByText(account.email)).toHaveCount(0)
 }
 
+/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way. */
+export async function requestPasswordReset(page: Page, email: string) {
+  await openRoute(page, ROUTES.forgotPassword)
+  await authPages.field(page, 'account.forgotPassword.emailLabel').fill(email)
+  await authPages.sendResetLinkButton(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.forgotPasswordSuccess))
+}
+
+/** Checks the forgot-password success page: the same words whether or not the address has an account. */
+export async function expectResetLinkMessage(page: Page) {
+  await expect(authSubpages.forgotPasswordSuccess(page)).toBeVisible()
+  await expect(
+    authSubpages.forgotPasswordSuccessDescription(page)
+  ).toBeVisible()
+}
+
+/** Opens a password reset link, sets `password` and waits for sign-in to confirm the reset. */
+export async function resetPasswordThroughLink(
+  page: Page,
+  token: string,
+  password: string
+) {
+  await openRoute(page, ROUTES.resetPasswordLink(token))
+  for (const key of ['newPasswordLabel', 'confirmPasswordLabel']) {
+    await authPages.field(page, `account.resetPassword.${key}`).fill(password)
+  }
+  await authPages.resetPasswordButton(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.signIn))
+  await expect(authPages.passwordReset(page)).toBeVisible()
+}
+
 export const accountPages = {
   overviewHeading: (page: Page) =>
     h1(page, tPattern('account.myAccount.overviewWelcomeMessage')),
@@ -933,12 +976,229 @@ export const accountPages = {
       exact: true,
     }),
   myDataHeading: (page: Page) => h1(page, t('account.myAccount.myDataLabel')),
+  /** The submit button of My Data's password tab. */
+  changePassword: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.changePassword.submitButtonLabel'),
+      exact: true,
+    }),
   /** The selected tab of My Data: personalDataLabel, addressesLabel or changePasswordLabel. */
   myDataTab: (page: Page, labelKey: string) =>
     page.getByRole('tab', {
       name: t(`account.myAccount.${labelKey}`),
       selected: true,
     }),
+}
+
+/** My Data's contact data: a card listing the customer's details, edited in a sheet. */
+export const contactData = {
+  edit: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.customerData.edit'),
+      exact: true,
+    }),
+  sheet: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('account.myAccount.customerData.title'),
+      exact: true,
+    }),
+  /** A field of the sheet by its key under `account.myAccount.customerData`, such as firstName. */
+  field: (page: Page, key: string) =>
+    contactData.sheet(page).getByRole('textbox', {
+      name: fieldName(`account.myAccount.customerData.${key}`),
+    }),
+  save: (page: Page) =>
+    contactData.sheet(page).getByRole('button', {
+      name: t('account.myAccount.save'),
+      exact: true,
+    }),
+  /** A value the card lists, such as the first name. */
+  value: (page: Page, value: string) =>
+    layout
+      .main(page)
+      .getByRole('definition')
+      .filter({ hasText: new RegExp(`^${escapeRegExp(value)}$`) }),
+}
+
+/** Changes the customer's first and last name in the contact data sheet and waits for the card to show them. */
+export async function changeName(
+  page: Page,
+  name: { firstName: string; lastName: string }
+) {
+  await contactData.edit(page).click()
+  await contactData.field(page, 'firstName').fill(name.firstName)
+  await contactData.field(page, 'lastName').fill(name.lastName)
+  await contactData.save(page).click()
+  await expect(contactData.sheet(page)).toBeHidden()
+  await expectName(page, name)
+}
+
+/** Checks the contact data card shows this first and last name. */
+export async function expectName(
+  page: Page,
+  name: { firstName: string; lastName: string }
+) {
+  await expect(contactData.value(page, name.firstName)).toBeVisible()
+  await expect(contactData.value(page, name.lastName)).toBeVisible()
+}
+
+/** The name a saved address's card and buttons go by: its name and street lines. */
+const savedAddressName = (address: Address) =>
+  addressLines(address).slice(0, 2).join(', ')
+
+/** A saved address's edit button inside `scope`; the page itself when it serves as a card's `has` filter. */
+const savedAddressEdit = (scope: Page | Locator, address: Address) =>
+  scope.getByRole('button', {
+    name: t('account.myAccount.addresses.editAriaLabel', {
+      address: savedAddressName(address),
+    }),
+    exact: true,
+  })
+
+type DefaultKind = 'Shipping' | 'Billing'
+
+/** My Data's address book: a card per saved address, added and edited in a sheet. */
+export const addressBook = {
+  add: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.addresses.addAddress'),
+      exact: true,
+    }),
+  noAddresses: (page: Page) =>
+    layout.main(page).getByText(t('account.myAccount.addresses.noAddresses'), {
+      exact: true,
+    }),
+  /** The sheet that adds an address, or edits one. */
+  sheet: (page: Page, mode: 'add' | 'edit') =>
+    page.getByRole('dialog', {
+      name: t(
+        mode === 'add'
+          ? 'account.myAccount.addresses.addAddress'
+          : 'account.myAccount.addresses.edit'
+      ),
+      exact: true,
+    }),
+  save: (sheet: Locator) =>
+    sheet.getByRole('button', {
+      name: t('account.myAccount.save'),
+      exact: true,
+    }),
+  /** Every saved address's card. */
+  cards: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('group')
+      .filter({
+        has: page.getByRole('button', {
+          name: tPattern('account.myAccount.addresses.editAriaLabel'),
+        }),
+      }),
+  /** A saved address's card, found by its edit button. */
+  card: (page: Page, address: Address) =>
+    layout
+      .main(page)
+      .getByRole('group')
+      .filter({ has: savedAddressEdit(page, address) }),
+  edit: (page: Page, address: Address) =>
+    savedAddressEdit(layout.main(page), address),
+  delete: (page: Page, address: Address) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.addresses.deleteAriaLabel', {
+        address: savedAddressName(address),
+      }),
+      exact: true,
+    }),
+  /** The card's confirmation of a delete. */
+  confirmDelete: (page: Page, address: Address) =>
+    addressBook
+      .card(page, address)
+      .getByRole('alertdialog')
+      .getByRole('button', {
+        name: t('account.myAccount.addresses.delete'),
+        exact: true,
+      }),
+  /** The card's button that makes the address the default one of this kind. */
+  setDefault: (page: Page, address: Address, kind: DefaultKind) =>
+    addressBook.card(page, address).getByRole('button', {
+      name: t(`account.myAccount.addresses.setDefault${kind}`),
+      exact: true,
+    }),
+  /** The card's badge saying the address is the default one of this kind. */
+  isDefault: (page: Page, address: Address, kind: DefaultKind) =>
+    addressBook.card(page, address).getByRole('button', {
+      name: t(`account.myAccount.addresses.default${kind}`),
+      exact: true,
+    }),
+}
+
+/** Adds the test-data address with `email` through the add sheet and waits for its card. */
+export async function addSavedAddress(page: Page, email: string) {
+  await addressBook.add(page).click()
+  const sheet = addressBook.sheet(page, 'add')
+  await fillAddressForm(sheet, email)
+  await addressBook.save(sheet).click()
+  await expect(sheet).toBeHidden()
+  await expect(addressBook.card(page, TEST_DATA.address)).toBeVisible()
+}
+
+/** Changes a saved address into `edited` through its edit sheet and waits for the card to show it. */
+export async function editSavedAddress(
+  page: Page,
+  address: Address,
+  edited: Address
+) {
+  await addressBook.edit(page, address).click()
+  const sheet = addressBook.sheet(page, 'edit')
+  const { countryCode, ...fields } = edited
+  expect(countryCode, 'the edit keeps the country').toBe(address.countryCode)
+  await fillAddressFields(sheet, fields)
+  await addressBook.save(sheet).click()
+  await expect(sheet).toBeHidden()
+  await expect(addressBook.card(page, edited)).toBeVisible()
+}
+
+/** Makes a saved address the default shipping and billing address from its card, both clicks without waiting. */
+export async function makeDefaultAddress(page: Page, address: Address) {
+  // A quick second click sends its update before the first is answered
+  for (const kind of ['Shipping', 'Billing'] as const) {
+    await addressBook.setDefault(page, address, kind).click()
+  }
+  await expectDefaultAddress(page, address)
+}
+
+/** Checks a saved address's card says it is the default shipping and billing address. */
+export async function expectDefaultAddress(page: Page, address: Address) {
+  for (const kind of ['Shipping', 'Billing'] as const) {
+    await expect(addressBook.isDefault(page, address, kind)).toBeVisible()
+  }
+}
+
+/** Deletes a saved address from its card, confirming the delete, and waits for the card to go. */
+export async function deleteSavedAddress(page: Page, address: Address) {
+  await addressBook.delete(page, address).click()
+  await addressBook.confirmDelete(page, address).click()
+  await expect(addressBook.card(page, address)).toHaveCount(0)
+}
+
+/** Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in. */
+export async function changePassword(
+  page: Page,
+  currentPassword: string,
+  newPassword: string
+) {
+  const fields = {
+    currentPassword,
+    newPassword,
+    confirmNewPassword: newPassword,
+  }
+  for (const [key, value] of Object.entries(fields)) {
+    await authPages
+      .field(page, `account.myAccount.changePassword.${key}`)
+      .fill(value)
+  }
+  await accountPages.changePassword(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.signIn))
+  await expect(authPages.signInButton(page)).toBeVisible()
 }
 
 export const checkoutPages = {
@@ -1131,12 +1391,20 @@ const addressForm = {
     page.getByRole('option', { name: countryName(countryCode), exact: true }),
 }
 
+/** Fills these text fields of the address form inside `scope`, by their keys under `address.form.fields`. */
+export async function fillAddressFields(
+  scope: Locator,
+  fields: Record<string, string>
+) {
+  for (const [key, value] of Object.entries(fields)) {
+    await addressForm.field(scope, key).fill(value)
+  }
+}
+
 /** Fills the address form inside `scope` with the test-data address and the e-mail. */
 export async function fillAddressForm(scope: Locator, email: string) {
   const { countryCode, ...fields } = TEST_DATA.address
-  for (const [key, value] of Object.entries({ ...fields, email })) {
-    await addressForm.field(scope, key).fill(value)
-  }
+  await fillAddressFields(scope, { ...fields, email })
   await addressForm.country(scope).click()
   await addressForm.countryOption(scope.page(), countryCode).click()
   await expect(addressForm.country(scope)).toContainText(
@@ -1267,6 +1535,8 @@ export const authSubpages = {
     page.getByText(t('account.resetPassword.errors.tokenRequired')),
   forgotPasswordSuccess: (page: Page) =>
     page.getByText(t('account.forgotPassword.successTitle')),
+  forgotPasswordSuccessDescription: (page: Page) =>
+    page.getByText(t('account.forgotPassword.successDescription')),
   verifyEmailTokenRequired: (page: Page) =>
     page.getByText(t('account.registrationSuccess.errors.tokenRequired')),
 }

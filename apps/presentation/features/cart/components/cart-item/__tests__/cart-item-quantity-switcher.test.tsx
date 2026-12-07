@@ -70,4 +70,19 @@ describe('CartItemQuantitySwitcher', () => {
     )
     expect(handleRemoveClick).toHaveBeenCalledTimes(1)
   })
+
+  it('locks the quantity while the line is being removed', () => {
+    mockQuantity(2)
+    render(
+      <CartItemQuantitySwitcher
+        item={createItem(2)}
+        itemName='Shirt'
+        onRemoveClick={jest.fn()}
+        isRemoving
+      />
+    )
+
+    expect(screen.getByRole('button', { name: /increaseTo/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /decreaseTo/ })).toBeDisabled()
+  })
 })

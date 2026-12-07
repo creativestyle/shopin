@@ -20,19 +20,21 @@ Integration packages, one per vendor and category (`integrations/<vendor>/<categ
 
 Each package is named `@integrations/<vendor>-<category>` after its folders (for example `@integrations/commercetools-auth`). The integrations of one category: `ls -d integrations/*/search`.
 
-Every integration package has a descriptor (`src/descriptor.ts`, `defineIntegration` from `@core/integration-kit`): its category, name, description, the environment variables it reads, its options and the integrations it `requires`. Its index exports `integration`: the descriptor, its Nest module, and the token under which that module provides the category's port. A vendor that serves several categories keeps one package per category, so one part (say commercetools auth) is removed by deleting its folder (and its line in the shop config). Code its parts share goes into `integrations/<vendor>/core` (`@integrations/<vendor>-core`), which has no category and no descriptor, and comes along with any of the vendor's integrations.
+Every integration package has a descriptor (`src/descriptor.ts`, `defineIntegration` from `@core/integration-kit`): its category, name, description, the environment variables it reads, its options, the integrations it `requires` and, for a demo psp only, `demoAuthorization`. Its index exports `integration`: the descriptor, its Nest module, and the token under which that module provides the category's port. A vendor that serves several categories keeps one package per category, so one part (say commercetools auth) is removed by deleting its folder (and its line in the shop config). Code its parts share goes into `integrations/<vendor>/core` (`@integrations/<vendor>-core`), which has no category and no descriptor, and comes along with any of the vendor's integrations.
 
 ## Boundaries
 
-Each integration stands alone in its imports. A file in `integrations/<vendor>/<category>` may not import:
+Each integration stands alone. A package sits at `integrations/<vendor>/<folder>` and is named `@integrations/<vendor>-<folder>`. A file in it imports only:
 
-- another integration package (`@integrations/*` other than its own and its vendor's `core`),
-- app, demo or test code (`@apps/*`, `@demo/*`, `@test/*`),
-- a relative path that leaves its own folder.
+- its own files (no relative path out of its folder) and its vendor's `core`, never another integration,
+- the kit's author API (`@core/integration-kit`, and in its tests `@core/integration-kit/testing`, the contract suite); its `/core` fails the lint and the type check (`@core/typescript-config/integration.json`, which maps it to a file that is a type error),
+- Node builtins and the packages its own `package.json` declares (`@core/contracts`, `@core/i18n`, `@config/constants`, a shared `@core` package, its SDK; for a type-only import, its `@types` package), never app, demo or test code.
 
-`npm run lint:boundaries` (part of `npm run lint`) enforces this across the whole repo with the rules in [`core/eslint-config/rules/boundaries.js`](../core/eslint-config/rules/boundaries.js), configured in [`eslint.boundaries.config.mjs`](../eslint.boundaries.config.mjs). The same run checks the other direction: code outside `integrations/` imports no integration package and no vendor SDK, except the files that config's `ALLOW` list names, and no relative import path goes through an `integrations/` folder. `eslint-disable` comments have no effect on these rules. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into its `integrations/<vendor>/core` (commercetools: one server client for `commerce` and `auth`).
+It never reaches `process`: it reads the environment through Nest's `ConfigService`, or what the host passes in (a CMS's `./preview` gets the variables its descriptor declares). The package's `scripts/` folder and a tooling package (no descriptor and not a vendor's `core`, e.g. `contentful/migration`) are command-line tools, outside that rule.
 
-The storefront still imports `mock/psp`'s demo payment page (`@integrations/mock-psp/page`, its `ALLOW` entry): the mock payment port sends checkout to its `/demo/mocked-payment-step/...` route. That ends once checkout hands the shopper to the payment integration's own page and the shop hosts no payment page.
+`npm run lint:boundaries` (part of `npm run lint`) enforces this across the whole repo with the rules in [`core/eslint-config/rules/boundaries.js`](../core/eslint-config/rules/boundaries.js), configured in [`eslint.boundaries.config.mjs`](../eslint.boundaries.config.mjs). The same run checks the other direction: code outside `integrations/` imports no integration package and no vendor SDK except the composition roots setup writes, `apps/`, `core/` and `config/constants` import no demo package, `apps/` and `core/` name no vendor and branch on no provider id, and no relative import path goes through an `integrations/` folder. There is no list of exceptions, and `eslint-disable` comments have no effect on these rules. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into its `integrations/<vendor>/core` (commercetools: one server client for `commerce` and `auth`).
+
+The storefront's server wiring imports the configured psp's payment page (`@integrations/mock-psp/page`): the mock payment port sends checkout to its `/demo/mocked-payment-step/...` route. That ends once checkout hands the shopper to the payment integration's own page and the shop hosts no payment page.
 
 ## How the BFF uses them
 

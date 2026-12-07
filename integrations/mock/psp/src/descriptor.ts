@@ -7,4 +7,5 @@ export const descriptor = defineIntegration({
     'A demo payment page that lets you approve or decline the payment. No account needed.',
   env: ['FRONTEND_URL'],
   options: {},
+  demoAuthorization: true,
 })

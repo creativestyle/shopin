@@ -8,7 +8,7 @@ import {
   addProductToCart,
   openCheckoutFromCart,
   placeOrderThroughBff,
-  saveDefaultAddress,
+  saveAddress,
   shipToBillingAddressAndReview,
 } from '../support/checkout'
 import { expect, freshAccountTest as test } from '../support/fixtures'
@@ -33,7 +33,7 @@ test.describe('Registered checkout', { tag: '@checkout' }, () => {
       tag: ['@desktop', '@mobile', '@priority-critical', '@unverified'],
     },
     async ({ page, freshAccount }) => {
-      await saveDefaultAddress(page, freshAccount.email)
+      await saveAddress(page, freshAccount.email, { asDefault: true })
       const earlierOrderNumber = await placeOrderThroughBff(page)
 
       await addProductToCart(page)

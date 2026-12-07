@@ -6,7 +6,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { CATEGORIES, knownCategories } from "@core/integration-kit";
+import { CATEGORIES } from "@core/integration-kit";
+import { knownCategories } from "@core/integration-kit/core";
 import {
   CONFIG_FILE,
   checkShop,

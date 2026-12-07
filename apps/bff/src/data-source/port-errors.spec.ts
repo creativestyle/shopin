@@ -41,8 +41,8 @@ describe('portError', () => {
     )
   })
 
-  it('logs the system code of a fetch error the commercetools client wraps in its NetworkError', () => {
-    // What @commercetools/ts-client throws when fetch gets no answer
+  it('logs the system code of a fetch error a platform client wraps in its NetworkError', () => {
+    // What a platform's HTTP client throws when fetch gets no answer
     const noAnswer = {
       body: null,
       error: Object.assign(new Error('fetch failed'), {

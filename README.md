@@ -3,7 +3,7 @@
 [![License: OSL-3.0](https://img.shields.io/badge/License-OSL--3.0-blue.svg)](https://opensource.org/licenses/OSL-3.0)
 [![Build Status](https://github.com/creativestyle/shopin/actions/workflows/ci.yml/badge.svg)](https://github.com/creativestyle/shopin/actions)
 
-A modular storefront accelerator with a NestJS Backend for Frontend (BFF), Next.js presentation app, and pluggable data sources. Swap e-commerce backends and CMSs via a data-source layer; built for flexibility and type-safe development in a monorepo. **[Turborepo](https://turbo.build/repo)** orchestrates the monorepo: builds, tasks, and caching across all apps and packages.
+A storefront you build your shop from: a Next.js storefront (catalog, search, cart, checkout, customer account, CMS pages) that talks to one NestJS Backend for Frontend (BFF), which serves each part (commerce, search, CMS, payment, sign-in) from the integration the shop config names. It ships integrations for commercetools, Algolia and Contentful, and a mock of each part that runs with no account. **[Turborepo](https://turbo.build/repo)** orchestrates the monorepo: builds, tasks, and caching across all apps and packages.
 
 ## Features
 
@@ -11,11 +11,13 @@ A modular storefront accelerator with a NestJS Backend for Frontend (BFF), Next.
 - **Pluggable data sources** — Switch backends (e.g. e-commerce API, mock) and optionally attach a CMS for pages and layout. SHOPin ships with one integration set; you can add or replace integrations.
 - **Turborepo** — [Turborepo](https://turbo.build/repo) orchestrates builds, tasks, and caching across the monorepo. Shared packages for contracts, i18n, config, and tooling.
 - **Demo tooling** — Optional data-source selector and mocked flows for development; safe to remove for production.
-- **Documentation** — [Storybook](apps/storybook/README.md) for UI components, [Typedoc](apps/typedoc/README.md) for API docs.
+- **Documentation** — [docs/](docs/README.md) for extending, replacing a platform, sign-in and upgrading; [Storybook](apps/storybook/README.md) for UI components, [Typedoc](apps/typedoc/README.md) for API docs.
 
 ## Quick start
 
-**Prerequisites:** Node.js ≥ 22.
+**Prerequisites:** Node.js ≥ 24 and npm ≥ 11.11 (`engines` in [package.json](package.json)).
+
+The first 10 minutes: steps 1–3 run the whole shop on the mock, no account needed. Open the storefront, put a product in the cart and check out (the mock payment page confirms it), then switch one part to a real platform: put its credentials in `.env` (the names are in [.env.example](.env.example)) and run `npm run use <category> <integration>`, e.g. `npm run use cms contentful`. [docs/](docs/README.md) covers what comes after.
 
 1. **Clone and install**
 
@@ -31,7 +33,7 @@ A modular storefront accelerator with a NestJS Backend for Frontend (BFF), Next.
    cp .env.example .env
    ```
 
-   Minimum for local dev: BFF URLs (with `/bff`), `FRONTEND_URL` and the four BFF security keys (JWT/CSRF); the committed shop config runs on the mock. Commercetools, Contentful and Algolia credentials are needed only once the shop config chooses them. See the table in [.env.example](.env.example).
+   Minimum for local dev: BFF URLs (with `/bff`), `FRONTEND_URL` and the four BFF security keys (JWT/CSRF); the committed shop config runs on the mock. Commercetools, Contentful and Algolia credentials are needed only once the shop config chooses them. See the table in [.env.example](.env.example). Credentials go in `.env`: variables exported in your shell don't reach the turbo tasks (`dev`, `start:local`, `e2e`).
 
 3. **Setup and run**
 
@@ -67,6 +69,7 @@ A modular storefront accelerator with a NestJS Backend for Frontend (BFF), Next.
 | ---------------------------- | ---------------------------------------------------------------------------------- |
 | `npm run setup`              | Check `config/shop/shopin.config.ts`, install only its integrations.               |
 | `npm run use <cat> <name> …` | Switch categories' integrations in the shop config (checked together), then setup. |
+| `npm run config:check`       | Fail when setup would change a file or an unconfigured integration is installed.   |
 | `npm run dev`                | Start all development servers (presentation, BFF, Storybook, Typedoc).             |
 | `npm run build`              | Production build for apps.                                                         |
 | `npm run test`               | Run tests.                                                                         |
@@ -74,7 +77,7 @@ A modular storefront accelerator with a NestJS Backend for Frontend (BFF), Next.
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)             |
 | `npm run format`             | Format the codebase.                                                               |
 | `npm run check-types`        | Type-check TypeScript.                                                             |
-| `npm run check-dependencies` | `npm audit --audit-level=high`.                                                    |
+| `npm run check-dependencies` | `npm audit --audit-level=critical`.                                                |
 | `npm run start:local`        | Run production builds locally (run `npm run build` first).                         |
 
 **Contentful migrations** — Run from the package: `npm run migrate -w @integrations/contentful-migration --` (from root) or `npm run migrate --` from [integrations/contentful/migration](integrations/contentful/migration/README.md). See that README for subcommands.
@@ -114,7 +117,7 @@ After updating `LOCALE_CONFIG`, also:
 
 ## How integrations work
 
-The architecture aims to keep **core, BFF, and presentation as platform-agnostic as possible**. Only the **integrations** (in `integrations/`) hold platform-specific logic and data; they talk to a given e-commerce API, CMS, or mock, and **map** that data into the shared, agnostic types from [core/contracts](core/contracts/README.md). Each integration implements the same contract interfaces: it fetches or writes in the backend’s format, then returns or accepts the shared types (Zod schemas and TypeScript types). The BFF chooses which integration to use per request (data source) and exposes a **single API** to the frontend. The **presentation** app only talks to the BFF and stays agnostic of the backend. To add a new backend: implement an integration that fulfils the contract, register it in the BFF’s data-source layer ([apps/bff/README.md](apps/bff/README.md)), and extend contracts only if the domain requires it.
+The architecture aims to keep **core, BFF, and presentation as platform-agnostic as possible**. Only the **integrations** (in `integrations/`) hold platform-specific logic and data; they talk to a given e-commerce API, CMS, or mock, and **map** that data into the shared, agnostic types from [core/contracts](core/contracts/README.md). Each integration implements the same contract interfaces: it fetches or writes in the backend’s format, then returns or accepts the shared types (Zod schemas and TypeScript types). The BFF chooses which integration to use per request (data source) and exposes a **single API** to the frontend. The **presentation** app only talks to the BFF and stays agnostic of the backend. To add a new backend: write an integration package that fulfils the contract ([docs/adding-a-commerce-platform.md](docs/adding-a-commerce-platform.md)), name it in the shop config and run `npm run setup`, which wires it into the BFF; extend contracts only if the domain requires it.
 
 What the storefront itself needs from an integration comes from two package entries, wired by `npm run setup`: `./images`, the image hosts it serves with their loader (client components read them; an image on a host no integration declares loads as given, unoptimised), and a CMS's `./preview` (server only: which origins may frame preview pages, and how `/api/draft` reads its preview link if not `?secret=&slug=&locale=`; without one, `/api/draft` answers 404). With several CMSes (demo), the preview is the default CMS's. The mock CMS takes its preview origins from `MOCK_CMS_PREVIEW_ORIGINS`. Rich text arrives in SHOPin's neutral format: each CMS integration maps its own into it.
 

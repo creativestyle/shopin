@@ -11,16 +11,18 @@ type Props = {
   className?: string
   sizes?: string
   preload?: boolean
+  eager?: boolean
 }
 
 /**
  * Renders a content image from the contract (url, alt, width, height).
- * Uses next/image with a loader that builds URLs (e.g. Contentful w/q/fm);
+ * Uses next/image with a loader that builds URLs (e.g. a CMS image service's w/q/fm);
  * integrations pass a single base URL. Next.js calls the loader per width for srcset.
  *
  * When `preload` is true, Next 16's `preload` prop is forwarded, which injects a
  * `<link rel="preload">` into `<head>`, and `fetchPriority="high"` is set on the
  * rendered img element (required for Lighthouse LCP audits).
+ * When only `eager` is true, the image skips lazy loading without a preload.
  */
 export function ContentImage({
   image,
@@ -28,6 +30,7 @@ export function ContentImage({
   className,
   sizes,
   preload,
+  eager,
 }: Props) {
   const url = image.url?.trim()
   if (!url) {
@@ -46,7 +49,11 @@ export function ContentImage({
       sizes={sizes}
       className={cn({ 'object-cover': useFill }, className)}
       {...(useFill ? { fill: true } : { width: width!, height: height! })}
-      {...(preload ? { preload: true, fetchPriority: 'high' as const } : {})}
+      {...(preload
+        ? { preload: true, fetchPriority: 'high' as const }
+        : eager
+          ? { loading: 'eager' as const }
+          : {})}
     />
   )
 }
