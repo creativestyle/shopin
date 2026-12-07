@@ -223,7 +223,7 @@ describe('CarouselNavigation', () => {
       expect(focus).toHaveBeenCalledWith({ preventScroll: true })
     })
 
-    it('does not move focus from an arrow focused by a mouse click', () => {
+    it('moves focus even when the arrow is not keyboard-focused', () => {
       const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
       const prevButton = getPrevButton()!
       prevButton.focus()
@@ -233,7 +233,7 @@ describe('CarouselNavigation', () => {
 
       rerenderWith({ currentIndex: 1 })
 
-      expect(getNextButton()).not.toHaveFocus()
+      expect(getNextButton()).toHaveFocus()
     })
 
     it('leaves focus alone when an unfocused arrow disappears', () => {

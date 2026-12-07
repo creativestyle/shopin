@@ -43,14 +43,14 @@ export function CarouselNavigation({
     to: NavDirection
   } | null>(null)
 
-  // Remember a keyboard-focused arrow that unmounts at the carousel boundary
+  // Remember a focused arrow that unmounts
   const createButtonRef =
     (direction: NavDirection) => (el: HTMLButtonElement | null) => {
       const ref = direction === 'prev' ? prevButtonRef : nextButtonRef
       ref.current = el
       return () => {
         ref.current = null
-        if (el?.matches(':focus-visible')) {
+        if (el && el.ownerDocument.activeElement === el) {
           lostFocusRef.current = {
             from: el,
             to: direction === 'prev' ? 'next' : 'prev',

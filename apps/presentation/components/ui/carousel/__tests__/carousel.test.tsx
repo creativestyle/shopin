@@ -237,10 +237,11 @@ describe('Carousel', () => {
   })
 
   describe('Focus when navigation is no longer needed', () => {
-    const renderCarousel = (slideCount: number) => (
+    const renderCarousel = (slideCount: number, navigation = true) => (
       <Carousel
         gridConfig={3}
         scrollbar={false}
+        navigation={navigation}
       >
         {Array.from({ length: slideCount }, (_, i) => (
           <CarouselSlide key={i}>Slide {i + 1}</CarouselSlide>
@@ -248,8 +249,7 @@ describe('Carousel', () => {
       </Carousel>
     )
 
-    it('moves focus from an arrow to the slides container when all slides fit', () => {
-      const { rerender } = render(renderCarousel(6))
+    const focusNextArrow = (rendered: ReturnType<typeof render>) => {
       const scroller = screen
         .getByRole('region')
         .querySelector<HTMLElement>('[role=group]')!
@@ -257,8 +257,22 @@ describe('Carousel', () => {
       Object.defineProperty(scroller, 'clientWidth', { value: 300 })
       fireEvent.scroll(scroller)
       screen.getByRole('button', { name: /nextSlide/ }).focus()
+      return { ...rendered, scroller }
+    }
+
+    it('moves focus from an arrow to the slides container when all slides fit', () => {
+      const { rerender, scroller } = focusNextArrow(render(renderCarousel(6)))
 
       rerender(renderCarousel(3))
+
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      expect(scroller).toHaveFocus()
+    })
+
+    it('moves focus from an arrow to the slides container when navigation is turned off', () => {
+      const { rerender, scroller } = focusNextArrow(render(renderCarousel(6)))
+
+      rerender(renderCarousel(6, false))
 
       expect(screen.queryByRole('button')).not.toBeInTheDocument()
       expect(scroller).toHaveFocus()
