@@ -12,9 +12,9 @@ import {
   cartPage,
   expectCartAmounts,
   expectHomePage,
-  openOneLineCart,
   promoCodeSection,
   readCartAmounts,
+  readCartLineNames,
   removeCartLine,
 } from '../support/pages'
 import { t } from '../support/i18n'
@@ -26,12 +26,12 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
     { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page }) => {
       await addProductToCart(page)
-      const name = await openOneLineCart(page)
+      const [name] = await readCartLineNames(page, 1)
       const { subtotal } = await readCartAmounts(page)
 
       await cartPage.increaseLineQuantity(page, name, 2).click()
 
-      await expect(cartPage.lineQuantityInput(page, name)).toHaveValue('2')
+      await expect(cartPage.lineQuantity(page, name)).toHaveValue('2')
       await expect(cartPage.heading(page, 2)).toBeVisible()
       await expectCartAmounts(page, {
         subtotal: 2 * subtotal,
@@ -46,13 +46,13 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
     { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page }) => {
       await addProductToCart(page)
-      const name = await openOneLineCart(page)
+      const [name] = await readCartLineNames(page, 1)
 
       await removeCartLine(page, name)
 
       await expect(cartPage.heading(page, 0)).toBeVisible()
       await expect(cartPage.emptyMessage(page)).toBeVisible()
-      await expect(cartPage.lineQuantities(page)).toHaveCount(0)
+      await expect(cartPage.lines(page)).toHaveCount(0)
 
       await cartPage.continueShopping(page).click()
       await expectHomePage(page)
@@ -65,7 +65,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
     async ({ page }) => {
       const { code, discount } = TEST_DATA.discountCode
       await addProductToCart(page)
-      await openOneLineCart(page)
+      await readCartLineNames(page, 1)
       const { subtotal } = await readCartAmounts(page)
 
       await applyPromoCode(page, code)
@@ -87,7 +87,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
     { tag: ['@desktop', '@priority-medium', '@unverified'] },
     async ({ page }) => {
       await addProductToCart(page)
-      await openOneLineCart(page)
+      await readCartLineNames(page, 1)
       const amounts = await readCartAmounts(page)
 
       await applyPromoCode(page, INVALID_DISCOUNT_CODE)
@@ -112,7 +112,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
       const { code } = TEST_DATA.discountCode
       await addProductToCart(page)
       await applyDiscountCode(bffApi(page.context().request), code)
-      await openOneLineCart(page)
+      await readCartLineNames(page, 1)
       await expect(promoCodeSection.applied(page, code)).toBeVisible()
       const { subtotal } = await readCartAmounts(page)
 

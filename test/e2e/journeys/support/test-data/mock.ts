@@ -3,13 +3,33 @@ import type { IntegrationTestData } from './types'
 // A fixture code of the mock cart: a fixed 10.00 off
 const MOCK_DISCOUNT_CODE = { code: 'SAVE10', discount: () => 1000 }
 
-// Generated from the slug or term; a term starting with zzz finds nothing
+// Generated from the slug or term; a term starting with zzz finds nothing.
+// Navigation, catalog and product pages are generated from fixed seeds and
+// slugs; the same in both locales. The two product slugs were picked because
+// their seeds give a discount and none: recheck them when the mock's price
+// generator changes. Only one product is in two categories: the mock's
+// PRODUCT_IN_TWO_CATEGORIES (integrations/mock/commerce)
+const MOCK_BROWSE = {
+  navigationItem: 'Beauty',
+  categoryPath: '/c/beauty-0',
+  filter: { facet: 'Brand', option: 'Nike' },
+  productName: 'Oriental Cotton Computer',
+}
+
 export const MOCK_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'shirt',
     noMatchTerm: 'zzzqx',
     cmsPagePath: '/about',
+    browse: MOCK_BROWSE,
+    cartLineShowsProductName: false,
+    discountedProductPath: '/p/e2e-discounted-product',
+    regularProductPath: '/p/e2e-regular-product',
+    productInTwoCategories: {
+      name: 'Sleek Marble Gloves',
+      categoryPaths: ['/c/e2e-category-a', '/c/e2e-category-b'],
+    },
     address: {
       firstName: 'E2E',
       lastName: 'Shopper',
@@ -30,6 +50,14 @@ export const MOCK_DATA: IntegrationTestData = {
     searchTerm: 'hemd',
     noMatchTerm: 'zzzqx',
     cmsPagePath: '/about',
+    browse: MOCK_BROWSE,
+    cartLineShowsProductName: false,
+    discountedProductPath: '/p/e2e-discounted-product',
+    regularProductPath: '/p/e2e-regular-product',
+    productInTwoCategories: {
+      name: 'Sleek Marble Gloves',
+      categoryPaths: ['/c/e2e-category-a', '/c/e2e-category-b'],
+    },
     address: {
       firstName: 'E2E',
       lastName: 'Shopper',
