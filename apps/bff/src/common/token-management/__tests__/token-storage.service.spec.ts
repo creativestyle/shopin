@@ -201,7 +201,10 @@ describe('TokenStorageService: one session cookie', () => {
   })
 
   it('leaves the session as it was when encryption fails: nothing is written before it succeeds', async () => {
-    const other = createService(undefined, { commerce: 'mock', auth: 'auth0' })
+    const other = createService(undefined, {
+      commerce: 'mock',
+      auth: 'outside',
+    })
     await other.service.setTokens(
       { accessToken: 'a0', refreshToken: 'r0', expiresIn: 60 },
       true
@@ -221,16 +224,19 @@ describe('TokenStorageService: one session cookie', () => {
   })
 
   it('hands the linked customer only to the sign-in that linked it', async () => {
-    const auth0 = createService(undefined, { commerce: 'mock', auth: 'auth0' })
-    await auth0.service.linkCustomer('linked-by-auth0')
-    const session = auth0.jar.get('session')
+    const outside = createService(undefined, {
+      commerce: 'mock',
+      auth: 'outside',
+    })
+    await outside.service.linkCustomer('linked-by-outside')
+    const session = outside.jar.get('session')
 
     const other = createService(session, { commerce: 'mock', auth: 'mock' })
-    const same = createService(session, { commerce: 'mock', auth: 'auth0' })
+    const same = createService(session, { commerce: 'mock', auth: 'outside' })
 
     await expect(other.service.getLinkedCustomerId()).resolves.toBeUndefined()
     await expect(same.service.getLinkedCustomerId()).resolves.toBe(
-      'linked-by-auth0'
+      'linked-by-outside'
     )
   })
 

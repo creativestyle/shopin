@@ -234,6 +234,8 @@ export const integrationBoundaries = {
         "'{{source}}' is not for this integration. It imports only its own files, its vendor's core, @core/integration-kit (and /testing) and the packages its package.json declares, never app, demo or test code.",
       process:
         "An integration does not reach process: it reads the environment through its options (Nest's ConfigService, or what the host passes in). Command-line tools go into the package's scripts/ folder.",
+      scriptsImport:
+        "'{{source}}' is in the package's scripts/, which may reach process. Runtime code does not import it: pass what it needs through its options.",
       relativeEscape:
         "'{{source}}' leaves this package ({{pkg}}). Import only files inside the package; use a package import for anything else.",
     },
@@ -260,6 +262,17 @@ export const integrationBoundaries = {
             node,
             messageId: "relativeEscape",
             data: { source, pkg: own.name ?? path.basename(own.dir) },
+          });
+        } else if (
+          checksProcess &&
+          `${target}${path.sep}`.startsWith(
+            path.join(own.dir, "scripts") + path.sep,
+          )
+        ) {
+          context.report({
+            node,
+            messageId: "scriptsImport",
+            data: { source },
           });
         }
         return;
@@ -564,17 +577,34 @@ export const noVendorName = {
         });
       }
     }
-    function branch(node, literal) {
-      if (
-        !TEST_FILE.test(file) &&
-        literal?.type === "Literal" &&
-        ids.includes(literal.value)
+    /** The string an operand stands for: a literal (`'x'`, `` `x` ``, `'x' as const`), or the local `const` it
+     * names. An imported constant or a member (`PSP.DEMO`) is not followed. */
+    function stringOf(operand) {
+      let node = operand;
+      while (
+        /^TS(As|Satisfies|NonNull)Expression$|^TSTypeAssertion$/.test(
+          node?.type,
+        )
       )
-        context.report({
-          node,
-          messageId: "providerBranch",
-          data: { id: literal.value },
-        });
+        node = node.expression;
+      if (node?.type === "Literal") return node.value;
+      if (node?.type === "TemplateLiteral" && !node.expressions.length)
+        return node.quasis[0].value.cooked;
+      if (node?.type !== "Identifier") return undefined;
+      for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
+        const variable = scope.set.get(node.name);
+        if (variable) {
+          const def = variable.defs.find((d) => d.type === "Variable");
+          return def?.parent.kind === "const"
+            ? stringOf(def.node.init)
+            : undefined;
+        }
+      }
+    }
+    function branch(node, operand) {
+      const id = stringOf(operand);
+      if (!TEST_FILE.test(file) && ids.includes(id))
+        context.report({ node, messageId: "providerBranch", data: { id } });
     }
 
     return {

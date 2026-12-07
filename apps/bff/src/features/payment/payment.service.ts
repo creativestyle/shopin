@@ -14,9 +14,6 @@ import type {
 } from '@core/contracts/cart/payment-method'
 import type { CartResponse } from '@core/contracts/cart/cart'
 
-/** The payment integration whose page the demo authorization stands in for. */
-const DEMO_PSP = 'mock'
-
 @Injectable()
 export class PaymentService {
   constructor(
@@ -65,9 +62,7 @@ export class PaymentService {
 
   /** The demo provider's "Pay Now": authorizes the caller's own demo payment. */
   async authorizeDemoPayment(cartId: string): Promise<void> {
-    if (
-      this.dataSourceFactory.getCapabilities().integrations.psp !== DEMO_PSP
-    ) {
+    if (!this.dataSourceFactory.pspAuthorizesDemoPayment()) {
       throw new NotFoundException('No demo payment provider')
     }
     // Same 404 as an unknown cart

@@ -162,6 +162,10 @@ ruleTester.run("integration-boundaries", integrationBoundaries, {
       code: "const key = process.env.SYNC_KEY",
     },
     {
+      filename: commerce("scripts/sync.ts"),
+      code: "import { key } from './env'",
+    },
+    {
       filename: integration("acme/migration/migrations/client.ts"),
       code: "const space = process.env.SPACE",
     },
@@ -336,6 +340,17 @@ ruleTester.run("integration-boundaries", integrationBoundaries, {
       filename: acmeCore("src/client.ts"),
       code: "const secret = process.env.ACME_SECRET",
       errors: [{ messageId: "process" }],
+    },
+    // runtime code reaches process through the package's scripts/ no more than directly
+    {
+      filename: commerce("src/x.ts"),
+      code: "import { key } from '../scripts/env'",
+      errors: [{ messageId: "scriptsImport" }],
+    },
+    {
+      filename: commerce("src/x.ts"),
+      code: "import { key } from '../scripts'",
+      errors: [{ messageId: "scriptsImport" }],
     },
     // relative paths that leave the package
     {
@@ -701,6 +716,15 @@ ruleTester.run("no-vendor-name", noVendorName, {
       filename: commerce("src/x.ts"),
       code: "// the Acme client\nconst acmeClient = 1",
     },
+    // only a const names a literal: a let, or a parameter shadowing the const, is not followed
+    {
+      filename: app("src/x.ts"),
+      code: "let P = 'mock'\nif (id !== P) {}",
+    },
+    {
+      filename: app("src/x.ts"),
+      code: "const P = 'mock'\nfunction f(P: string) { if (id !== P) {} }",
+    },
   ],
   invalid: [
     {
@@ -745,6 +769,33 @@ ruleTester.run("no-vendor-name", noVendorName, {
     {
       filename: core("src/x.ts"),
       code: "switch (provider) { case 'mock': break }",
+      errors: [{ messageId: "providerBranch" }],
+    },
+    // through a const
+    {
+      filename: app("src/x.ts"),
+      code: "const P = 'mock'\nif (id !== P) {}",
+      errors: [{ messageId: "providerBranch" }],
+    },
+    {
+      filename: core("src/x.ts"),
+      code: "const P = 'mock'\nfunction f() { switch (provider) { case P: break } }",
+      errors: [{ messageId: "providerBranch" }],
+    },
+    // as TypeScript writes it: as const, a template, a type of the same name
+    {
+      filename: app("src/x.ts"),
+      code: "const P = 'mock' as const\nif (id !== P) {}",
+      errors: [{ messageId: "providerBranch" }],
+    },
+    {
+      filename: app("src/x.ts"),
+      code: "if (id !== `mock`) {}",
+      errors: [{ messageId: "providerBranch" }],
+    },
+    {
+      filename: app("src/x.ts"),
+      code: "type P = 'x'\nconst P = 'mock'\nif (id === P) {}",
       errors: [{ messageId: "providerBranch" }],
     },
   ],

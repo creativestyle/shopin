@@ -101,7 +101,7 @@ export async function legs(root = REPO) {
   return [...unique, ...removals];
 }
 
-async function apply(root, name) {
+export async function apply(root, name) {
   const leg = (await legs(root)).find((l) => l.name === name);
   if (!leg) throw new Error(`No leg "${name}"`);
   const result = leg.use

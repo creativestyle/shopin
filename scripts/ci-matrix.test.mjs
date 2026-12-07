@@ -1,11 +1,13 @@
 // The legs of the integrations workflow: every `npm run use` key, and every integration package removed in turn.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveShop } from "@core/integration-kit/core";
-import { findIntegrations } from "./setup.mjs";
-import { legs } from "./ci-matrix.mjs";
+import { findIntegrations, loadConfig } from "./setup.mjs";
+import { apply, legs } from "./ci-matrix.mjs";
+import { withShop } from "./test-shop.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { available } = await findIntegrations(REPO);
@@ -74,3 +76,22 @@ test("removing the whole mock vendor does not count the demo's packages named af
   assert.ok(!absent.test("├── @demo/mock-tracking-tags@0.0.0"));
   assert.ok(!absent.test("├─┬ jest-mock@30.0.5"));
 });
+
+test(
+  "applying a removal leg deletes its folder and writes a shop config that loads and resolves",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  cms: 'mock',\n  psp: 'mock',",
+    {},
+    async (root) => {
+      const leg = (await legs(root)).find(
+        (l) => l.name === "remove integrations/mock" && !l.demo,
+      );
+      await apply(root, leg.name);
+      assert.equal(existsSync(join(root, "integrations/mock")), false);
+      const config = await loadConfig(root);
+      assert.deepEqual(config, { demo: false, ...leg.config });
+      const { available } = await findIntegrations(root, config);
+      assert.equal(resolveShop(config, available).ok, true);
+    },
+  ),
+);

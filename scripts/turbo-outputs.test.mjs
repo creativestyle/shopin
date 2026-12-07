@@ -30,6 +30,47 @@ test("every setup task that builds dist/ declares it as a cached output", () => 
   assert.deepEqual(missing, []);
 });
 
+/** The vendor variables (`<VENDOR>_…`) the turbo configs pass to their tasks, as `<path>: <name>`. */
+function vendorPassThrough(vendors, configs) {
+  return configs.flatMap(({ path, json }) =>
+    [json, ...Object.values(json.tasks ?? {})]
+      .flatMap((entry) =>
+        ["env", "passThroughEnv", "globalEnv", "globalPassThroughEnv"].flatMap(
+          (key) => entry[key] ?? [],
+        ),
+      )
+      .filter((name) => vendors.some((vendor) => name.startsWith(`${vendor}_`)))
+      .map((name) => `${path}: ${name}`),
+  );
+}
+
+test("the pass-through check names a vendor's variable in any of a config's lists", () => {
+  assert.deepEqual(
+    vendorPassThrough(
+      ["ACME"],
+      [
+        {
+          path: "turbo.json",
+          json: {
+            globalEnv: ["NODE_ENV", "ACME_A"],
+            globalPassThroughEnv: ["ACME_B"],
+            tasks: {
+              build: { env: ["ACME_C"] },
+              dev: { passThroughEnv: ["ACME_D", "ACMEX_ID"] },
+            },
+          },
+        },
+      ],
+    ),
+    [
+      "turbo.json: ACME_A",
+      "turbo.json: ACME_B",
+      "turbo.json: ACME_C",
+      "turbo.json: ACME_D",
+    ],
+  );
+});
+
 // A vendor's variables reach its integration through the BFF's environment (.env), never through a turbo
 // pass-through, so the build names no vendor.
 test("no turbo config outside integrations/ passes a vendor's environment variables", () => {
@@ -58,20 +99,16 @@ test("no turbo config outside integrations/ passes a vendor's environment variab
       ),
   ]
     .map((dir) => join(dir, "turbo.json"))
-    .filter((path) => existsSync(join(REPO, path)));
-  const named = configs.flatMap((path) => {
-    const json = JSON.parse(readFileSync(join(REPO, path), "utf8"));
-    const lists = [json, ...Object.values(json.tasks ?? {})].flatMap((entry) =>
-      ["env", "passThroughEnv", "globalEnv", "globalPassThroughEnv"].flatMap(
-        (key) => entry[key] ?? [],
-      ),
-    );
-    return lists
-      .filter((name) => vendors.some((vendor) => name.startsWith(`${vendor}_`)))
-      .map((name) => `${path}: ${name}`);
-  });
-  assert.ok(configs.includes("turbo.json"), "the root turbo config is read");
-  assert.deepEqual(named, []);
+    .filter((path) => existsSync(join(REPO, path)))
+    .map((path) => ({
+      path,
+      json: JSON.parse(readFileSync(join(REPO, path), "utf8")),
+    }));
+  assert.ok(
+    configs.some(({ path }) => path === "turbo.json"),
+    "the root turbo config is read",
+  );
+  assert.deepEqual(vendorPassThrough(vendors, configs), []);
 });
 
 // A root script that runs a task turbo.json does not define fails only when it runs (CI's `turbo run e2e`).

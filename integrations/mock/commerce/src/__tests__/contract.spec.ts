@@ -58,6 +58,41 @@ it('holds the commerce contract', async () => {
   expect(await contract()).toEqual([])
 })
 
+it.each([
+  ['is no collection', () => Promise.reject(new Error('not found'))],
+  ['lists nothing', undefined],
+])(
+  'finds a product past a first navigation entry that %s',
+  async (_, answer) => {
+    const problems = await contract((s) => {
+      const { getNavigation } = s.navigationService
+      s.navigationService.getNavigation = async () => {
+        const navigation = await getNavigation.call(s.navigationService)
+        return {
+          ...navigation,
+          items: [
+            { ...navigation.items[0]!, href: '/none' },
+            ...navigation.items,
+          ],
+        }
+      }
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (slug, ...rest) => {
+        const found = await getProductCollection.call(
+          collections,
+          slug,
+          ...rest
+        )
+        return slug !== 'none'
+          ? found
+          : ((await answer?.()) ?? { ...found, productList: [] })
+      }
+    })
+    expect(problems).toEqual([])
+  }
+)
+
 // The suite itself: a write that answers a valid shape but does nothing is named
 it.each<[string, (services: Services) => void]>([
   [
@@ -82,7 +117,56 @@ it.each<[string, (services: Services) => void]>([
         limit: 10,
       })),
   ],
-])('names a %s that does nothing', async (method, sabotage) => {
-  const problems = await contract(sabotage)
-  expect(problems.some((p) => p.startsWith(`${method}`))).toBe(true)
-})
+  [
+    'addDiscountCode',
+    (s) => (s.cartService.addDiscountCode = (id) => s.cartService.getCart(id)),
+  ],
+  [
+    'changeCustomerEmail',
+    (s) =>
+      (s.customerService.changeCustomerEmail = async () => {
+        throw new TypeError('a bug, not a refusal')
+      }),
+  ],
+  [
+    'changeCustomerEmail',
+    (s) =>
+      (s.customerService.changeCustomerEmail = () =>
+        s.customerService.getCurrentCustomer()),
+  ],
+  [
+    'getOrder',
+    (s) => {
+      // hands any caller the order last created, whoever owns it
+      const { createOrder } = s.orderService
+      let last: Awaited<ReturnType<typeof createOrder>>
+      s.orderService.createOrder = async (request) =>
+        (last = await createOrder.call(s.orderService, request))
+      s.orderService.getOrder = async () => last
+    },
+  ],
+  [
+    'getOrder',
+    (s) => {
+      // refuses guests, hands any signed-in customer the order last created
+      const { createOrder, getOrder } = s.orderService
+      let last: Awaited<ReturnType<typeof createOrder>>
+      s.orderService.createOrder = async (request) =>
+        (last = await createOrder.call(s.orderService, request))
+      s.orderService.getOrder = async (id) =>
+        owner && 'customerId' in owner
+          ? last
+          : getOrder.call(s.orderService, id)
+    },
+  ],
+])(
+  'names a %s that does nothing or the wrong thing',
+  async (method, sabotage) => {
+    const problems = await contract(sabotage)
+    expect(
+      problems.some(
+        (p) => p.startsWith(`${method}:`) || p.startsWith(`${method} threw`)
+      )
+    ).toBe(true)
+  }
+)

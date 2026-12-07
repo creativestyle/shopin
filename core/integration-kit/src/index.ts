@@ -26,6 +26,9 @@ export interface IntegrationDescriptor<C extends string = Category> {
   options: Readonly<Record<string, IntegrationOption>>
   /** Integrations it only works with, per category (e.g. a platform's own sign-in needs that platform's commerce). */
   requires?: Readonly<Partial<Record<Category, string>>>
+  /** A psp whose payment page authorizes through the BFF's demo route, with no provider behind it: the BFF then
+   * records an authorization on the shopper's word. Read for the psp only; a real payment provider never sets it. */
+  demoAuthorization?: boolean
 }
 
 export function defineIntegration<C extends string>(

@@ -3,7 +3,7 @@
  * specific to a provider.
  */
 export interface Identity {
-  /** The identity provider, e.g. `mock` or an outside provider such as `auth0`. */
+  /** The identity provider, e.g. `mock`, or the id of an outside sign-in integration. */
   provider: string
   /** The person's stable id at that provider. */
   subject: string

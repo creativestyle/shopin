@@ -3,12 +3,15 @@
   "private": true,
   "dependencies": {
     "@acme/sdk": "*",
+    "@apps/bff": "*",
     "@config/constants": "*",
     "@core/contracts": "*",
     "@core/i18n": "*",
     "@core/integration-kit": "*",
     "@core/logger-config": "*",
-    "@nestjs/common": "*"
+    "@demo/data-source-selector": "*",
+    "@nestjs/common": "*",
+    "@test/e2e": "*"
   },
   "devDependencies": {
     "@core/eslint-config": "*",

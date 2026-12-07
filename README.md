@@ -33,7 +33,7 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
    cp .env.example .env
    ```
 
-   Minimum for local dev: BFF URLs (with `/bff`), `FRONTEND_URL` and the four BFF security keys (JWT/CSRF); the committed shop config runs on the mock. Commercetools, Contentful and Algolia credentials are needed only once the shop config chooses them. See the table in [.env.example](.env.example).
+   Minimum for local dev: BFF URLs (with `/bff`), `FRONTEND_URL` and the four BFF security keys (JWT/CSRF); the committed shop config runs on the mock. Commercetools, Contentful and Algolia credentials are needed only once the shop config chooses them. See the table in [.env.example](.env.example). Credentials go in `.env`: variables exported in your shell don't reach the turbo tasks (`dev`, `start:local`, `e2e`).
 
 3. **Setup and run**
 

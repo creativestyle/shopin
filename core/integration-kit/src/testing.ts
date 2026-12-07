@@ -1,7 +1,10 @@
 // `@core/integration-kit/testing`: what an integration's own tests use to show it holds its category's contract.
 import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import { ProductResponseSchema } from '@core/contracts/product/product'
-import { ProductCollectionResponseSchema } from '@core/contracts/product-collection/product-collection'
+import {
+  ProductCollectionResponseSchema,
+  type ProductCollectionResponse,
+} from '@core/contracts/product-collection/product-collection'
 import { ProductSearchResponseSchema } from '@core/contracts/product-search/product-search'
 import { MainNavigationResponseSchema } from '@core/contracts/navigation/main-navigation'
 import { StoreConfigResponseSchema } from '@core/contracts/store-config/store-config'
@@ -45,6 +48,21 @@ const VOID: Schema = {
             issues: [{ path: [], message: 'answers a value, not nothing' }],
           },
         },
+}
+
+/** A refusal is an error carrying a 4xx status (Nest's `getStatus()`, or the platform's `statusCode`); anything else
+ * is rethrown, so the call is reported */
+function refused(error: unknown): typeof REFUSED {
+  const { getStatus, statusCode } = (error ?? {}) as {
+    getStatus?: () => number
+    statusCode?: number
+  }
+  const status =
+    typeof getStatus === 'function' ? getStatus.call(error) : statusCode
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    return REFUSED
+  }
+  throw error
 }
 
 /** Fails the call it is in: a write that answered a valid shape but did not take effect */
@@ -104,15 +122,40 @@ export async function commerceContract({
     MainNavigationResponseSchema,
     () => s.navigationService.getNavigation()
   )
-  const slug = navigation?.items[0]?.href.split('/').filter(Boolean).at(-1)
+  // the first navigation entry that lists a product
   const collection = await check(
     'getProductCollection',
     ProductCollectionResponseSchema,
-    () => s.productCollectionService.getProductCollection(slug ?? '', 1, 12)
+    async () => {
+      const slugs = (navigation?.items ?? []).map((item) =>
+        item.href.split('/').filter(Boolean).at(-1)
+      )
+      // an entry that is no collection (it throws) or lists nothing: the next one; the last answer is checked
+      let last: unknown
+      for (const slug of slugs) {
+        try {
+          const found = await s.productCollectionService.getProductCollection(
+            slug ?? '',
+            1,
+            12
+          )
+          if (found.productList.length) {
+            return found
+          }
+          last = found
+        } catch (error) {
+          last = error
+        }
+      }
+      if (last instanceof Error) {
+        throw last
+      }
+      return last as ProductCollectionResponse | undefined
+    }
   )
   const listed = collection?.productList[0]
   if (!listed) {
-    return [...problems, 'the first navigation entry lists no product']
+    return [...problems, 'no navigation entry lists a product']
   }
   await check('getProduct', ProductResponseSchema, () =>
     s.productService.getProduct(listed.slug)
@@ -157,22 +200,37 @@ export async function commerceContract({
     )
     return cart
   })
-  await check('setBillingAddress', CartResponseSchema, () =>
-    carts.setBillingAddress(id, ADDRESS)
-  )
+  await check('setBillingAddress', CartResponseSchema, async () => {
+    const cart = await carts.setBillingAddress(id, ADDRESS)
+    expect(
+      cart.billingAddress?.city === ADDRESS.city,
+      'the cart does not hold the billing address'
+    )
+    return cart
+  })
   const methods = await check(
     'getShippingMethods',
     ShippingMethodsResponseSchema,
     () => carts.getShippingMethods(id)
   )
-  await check('setShippingMethod', CartResponseSchema, () =>
-    carts.setShippingMethod(id, {
-      shippingMethodId: methods?.shippingMethods[0]?.id ?? '',
-    })
-  )
+  await check('setShippingMethod', CartResponseSchema, async () => {
+    const shippingMethodId = methods?.shippingMethods[0]?.id ?? ''
+    const cart = await carts.setShippingMethod(id, { shippingMethodId })
+    expect(
+      cart.shippingInfo?.shippingMethodId === shippingMethodId,
+      'the cart does not hold the shipping method'
+    )
+    return cart
+  })
   if (discountCode) {
-    const discounted = await check('addDiscountCode', CartResponseSchema, () =>
-      carts.addDiscountCode(id, discountCode)
+    const discounted = await check(
+      'addDiscountCode',
+      CartResponseSchema,
+      async () => {
+        const cart = await carts.addDiscountCode(id, discountCode)
+        expect(!!cart.discountCodes?.length, 'the cart holds no code')
+        return cart
+      }
     )
     const code = discounted?.discountCodes?.[0]?.id ?? ''
     await check('removeDiscountCode', CartResponseSchema, async () => {
@@ -222,9 +280,11 @@ export async function commerceContract({
       throw new Error('not found')
     }
   })
-  await check('attachExternalId', undefined, () =>
-    links.attachExternalId(customer.id, `contract|${run}-second`)
-  )
+  await check('attachExternalId', undefined, async () => {
+    await links.attachExternalId(customer.id, `contract|${run}-second`)
+    const found = await links.findByExternalId(`contract|${run}-second`)
+    expect(found?.id === customer.id, 'the second id finds no customer')
+  })
   await check('adoptGuest', undefined, () =>
     links.adoptGuest('contract-guest', customer.id)
   )
@@ -237,9 +297,17 @@ export async function commerceContract({
   await check('getCurrentCustomer', CustomerResponseSchema, () =>
     s.customerService.getCurrentCustomer()
   )
-  await check('updateCustomer', CustomerResponseSchema, () =>
-    s.customerService.updateCustomer({ firstName: 'Ada', lastName: 'King' })
-  )
+  await check('updateCustomer', CustomerResponseSchema, async () => {
+    const updated = await s.customerService.updateCustomer({
+      firstName: 'Ada',
+      lastName: 'King',
+    })
+    expect(
+      updated.firstName === 'Ada' && updated.lastName === 'King',
+      'the customer does not have the new names'
+    )
+    return updated
+  })
 
   const addresses = s.customerAddressService
   const address = await check('addAddress', AddressResponseSchema, () =>
@@ -251,15 +319,31 @@ export async function commerceContract({
     () => addresses.getAddresses()
   )
   const addressId = address?.id ?? listedAddress?.addresses[0]?.id ?? ''
-  await check('updateAddress', AddressResponseSchema, () =>
-    addresses.updateAddress({ ...ADDRESS, id: addressId, city: 'Hamburg' })
-  )
-  await check('setDefaultShippingAddress', undefined, () =>
-    addresses.setDefaultShippingAddress(addressId)
-  )
-  await check('setDefaultBillingAddress', undefined, () =>
-    addresses.setDefaultBillingAddress(addressId)
-  )
+  await check('updateAddress', AddressResponseSchema, async () => {
+    const updated = await addresses.updateAddress({
+      ...ADDRESS,
+      id: addressId,
+      city: 'Hamburg',
+    })
+    expect(updated.city === 'Hamburg', 'the address is not in Hamburg')
+    return updated
+  })
+  await check('setDefaultShippingAddress', undefined, async () => {
+    await addresses.setDefaultShippingAddress(addressId)
+    const { defaultShippingAddressId } = await addresses.getAddresses()
+    expect(
+      defaultShippingAddressId === addressId,
+      'not the default shipping address'
+    )
+  })
+  await check('setDefaultBillingAddress', undefined, async () => {
+    await addresses.setDefaultBillingAddress(addressId)
+    const { defaultBillingAddressId } = await addresses.getAddresses()
+    expect(
+      defaultBillingAddressId === addressId,
+      'not the default billing address'
+    )
+  })
   await check('deleteAddress', undefined, async () => {
     const extra = await addresses.addAddress({ ...ADDRESS, city: 'Munich' })
     await addresses.deleteAddress(extra.id ?? '')
@@ -309,9 +393,33 @@ export async function commerceContract({
   const order = await check('createOrder', OrderResponseSchema, () =>
     s.orderService.createOrder({ cartId: id })
   )
-  await check('getOrder', OrderResponseSchema, () =>
-    s.orderService.getOrder(order?.id ?? '')
+  await check('getOrder', OrderResponseSchema, async () => {
+    const read = await s.orderService.getOrder(order?.id ?? '')
+    expect(read.id === order?.id, 'not the order asked for')
+    return read
+  })
+  // an order is read only by its owner: not by a guest, not by another customer
+  const other = await check('create', undefined, () =>
+    links.create(
+      {
+        ...identity,
+        subject: `${identity.subject}-other`,
+        email: `other-${identity.email}`,
+      },
+      `contract|${run}-other`
+    )
   )
+  for (const owner of [
+    { anonymousId: 'contract-other' },
+    ...(other ? [{ customerId: other.id }] : []),
+  ]) {
+    actAs(owner)
+    await check('getOrder', undefined, async () => {
+      const read = await s.orderService.getOrder(order?.id ?? '').catch(refused)
+      expect(read === REFUSED, 'another owner read the order')
+    })
+  }
+  actAs({ customerId: customer.id })
   await check('getOrders', OrdersResponseSchema, async () => {
     const orders = await s.orderService.getOrders()
     expect(
@@ -333,18 +441,27 @@ export async function commerceContract({
   })
 
   // Both need the customer's password at the platform, which a customer linked from an outside sign-in may not
-  // have: a refusal is an answer, a returned customer must parse
+  // have: a refusal is an answer, a returned customer must parse and hold the new email
   const refusedOr = (schema: Schema): Schema => ({
     safeParse: (value) =>
       value === REFUSED ? { success: true } : schema.safeParse(value),
   })
-  await check('changeCustomerEmail', refusedOr(CustomerResponseSchema), () =>
-    s.customerService
-      .changeCustomerEmail({
-        email: 'changed@example.com',
-        currentPassword: 'contract-password',
-      })
-      .catch(() => REFUSED)
+  await check(
+    'changeCustomerEmail',
+    refusedOr(CustomerResponseSchema),
+    async () => {
+      const changed = await s.customerService
+        .changeCustomerEmail({
+          email: 'changed@example.com',
+          currentPassword: 'contract-password',
+        })
+        .catch(refused)
+      expect(
+        changed === REFUSED || changed.email === 'changed@example.com',
+        'the customer does not have the new email'
+      )
+      return changed
+    }
   )
   await check('changeCustomerPassword', refusedOr(VOID), () =>
     s.customerService
@@ -352,7 +469,7 @@ export async function commerceContract({
         currentPassword: 'contract-password',
         newPassword: 'contract-password-2',
       })
-      .catch(() => REFUSED)
+      .catch(refused)
   )
   return problems
 }

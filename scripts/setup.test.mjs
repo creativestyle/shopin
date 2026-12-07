@@ -526,6 +526,44 @@ test(
 );
 
 test(
+  "after a switch, setup lists the .env names no configured integration reads any more, and leaves .env as it is",
+  withShop(
+    "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
+    {
+      env: "COMMERCETOOLS_PROJECT_KEY=shop\nFRONTEND_URL=http://localhost:3000\nLOG_LEVEL=info\n",
+    },
+    async (root) => {
+      assert.deepEqual((await setup(root, { install: false })).unusedEnv, []);
+      assert.equal(
+        (await use(root, ["commerce", "mock", "auth", "mock"])).ok,
+        true,
+      );
+      const result = await setup(root, { install: false });
+      assert.equal(result.ok, true);
+      // FRONTEND_URL is not a vendor's name (the apps read it too), LOG_LEVEL no integration's
+      assert.deepEqual(result.unusedEnv, ["COMMERCETOOLS_PROJECT_KEY"]);
+      assert.equal(
+        readFileSync(join(root, ".env"), "utf8"),
+        "COMMERCETOOLS_PROJECT_KEY=shop\nFRONTEND_URL=http://localhost:3000\nLOG_LEVEL=info\n",
+      );
+      const log = mock.method(console, "log", () => {});
+      try {
+        report(result);
+      } finally {
+        log.mock.restore();
+      }
+      assert.ok(
+        log.mock.calls.some(({ arguments: [line] }) =>
+          /^No configured integration reads \(remove from \.env\): COMMERCETOOLS_PROJECT_KEY$/.test(
+            line,
+          ),
+        ),
+      );
+    },
+  ),
+);
+
+test(
   "setup refuses an unknown category, lists the known ones and changes nothing",
   withShop(
     "  demo: false,\n  commerce: 'mock',\n  payments: 'mock',",

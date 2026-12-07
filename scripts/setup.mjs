@@ -153,16 +153,34 @@ export async function checkShop(root, config) {
     : { ok: true, shop: result.shop, ...found };
 }
 
-/** The variables the configured integrations read that .env does not name: setup lists them, it never writes .env. */
-function missingEnv(root, { shop, available }) {
+/**
+ * What .env lacks and what it holds for nothing: the variables the configured integrations read that it does not
+ * name, and the names it holds that an integration in integrations/ declares under its vendor's prefix but no
+ * configured one reads (a deleted package's names are not known). Setup lists them; it never writes .env.
+ */
+function envNames(root, { shop, available }) {
   const env = join(root, ".env");
   const present = existsSync(env)
     ? parseEnvNames(readFileSync(env, "utf8"))
     : new Set();
-  const read = available
-    .filter((a) => inUse(shop, a.descriptor.category).includes(a.id))
-    .flatMap((a) => a.descriptor.env);
-  return [...new Set(read)].filter((name) => !present.has(name));
+  const configured = (a) => inUse(shop, a.descriptor.category).includes(a.id);
+  const read = new Set(
+    available.filter(configured).flatMap((a) => a.descriptor.env),
+  );
+  // an integration's own names carry its vendor's prefix; others (FRONTEND_URL) the apps read too
+  const declared = new Set(
+    available.flatMap((a) =>
+      a.descriptor.env.filter((name) =>
+        name.startsWith(`${a.id.toUpperCase().replaceAll("-", "_")}_`),
+      ),
+    ),
+  );
+  return {
+    missingEnv: [...read].filter((name) => !present.has(name)),
+    unusedEnv: [...present].filter(
+      (name) => declared.has(name) && !read.has(name),
+    ),
+  };
 }
 
 /** The ids a resolved shop uses for a category, SHOPin's or its own. */
@@ -541,7 +559,7 @@ export async function setup(root = REPO, { install = true, exec = run } = {}) {
     ok: true,
     shop: checked.shop,
     written,
-    missingEnv: missingEnv(root, checked),
+    ...envNames(root, checked),
   };
 }
 
@@ -604,6 +622,11 @@ export function report(result) {
   if (result.missingEnv.length) {
     console.log(
       `Set in .env (described in .env.example): ${result.missingEnv.join(", ")}`,
+    );
+  }
+  if (result.unusedEnv.length) {
+    console.log(
+      `No configured integration reads (remove from .env): ${result.unusedEnv.join(", ")}`,
     );
   }
 }

@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common'
 import { randomUUID } from 'crypto'
 import { CartService, CustomerService, OrderService } from '..'
 import { CartPaymentService } from '../services'
@@ -152,6 +153,27 @@ describe('mock customer, cart and order ownership', () => {
     await expect(services.order.getOrders()).resolves.toMatchObject({
       total: 0,
     })
+  })
+
+  it('answers not found for an order another owner placed', async () => {
+    const services = createServices()
+    services.useToken(guestSession().accessToken)
+    const cart = await services.cart.createCart()
+    await services.cart.addToCart(cart.id, 'p-1')
+    await payCart(services, cart.id)
+    const order = await services.order.createOrder({ cartId: cart.id })
+    await expect(services.order.getOrder(order.id)).resolves.toMatchObject({
+      id: order.id,
+    })
+
+    services.useToken(guestSession().accessToken)
+    await expect(services.order.getOrder(order.id)).rejects.toBeInstanceOf(
+      NotFoundException
+    )
+    services.useToken(undefined)
+    await expect(services.order.getOrder(order.id)).rejects.toBeInstanceOf(
+      NotFoundException
+    )
   })
 
   it('checks the password and uniqueness when changing the email', async () => {

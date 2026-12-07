@@ -69,7 +69,7 @@ import proxy, { config as proxyConfig } from '../proxy'
 import { encodeSelection } from '@core/integration-kit/core'
 import { APP_ROUTE_SEGMENTS } from '@/lib/app-route-segments'
 
-// ─── Constants (real values from @config/constants) ──────────────────────────
+// ─── Constants (from the @/lib/variant/registry mock in jest.setup.ts) ──────────────────────────
 const DEFAULT_VARIANT = '~acme_none_pages_none_acme'
 const ALT_VARIANT = '~acme_finder_pages_none_acme'
 const BASE = 'http://localhost'

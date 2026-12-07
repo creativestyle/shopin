@@ -19,7 +19,7 @@ const encryption = new TokenEncryptionService(
 )
 const DAY = 24 * 60 * 60 * 1000
 const b64 = (n) => randomBytes(n).toString('base64url')
-/** An RS256 JWT with claims, like an outside provider (Auth0) issues: about 1.1 KB. */
+/** An RS256 JWT with claims, like an outside provider issues: about 1.1 KB. */
 const jwt = () =>
   ['eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9', b64(700), b64(256)].join('.')
 const outsideTokens = () => ({
@@ -79,8 +79,8 @@ for (const [name, before, signIn] of [
   [
     'a demo visitor with mock, acme and an outside provider',
     {
-      vault: { acme: ACME(), auth0: OUTSIDE() },
-      customers: { acme: { customerId: randomUUID(), via: 'auth0' } },
+      vault: { acme: ACME(), outside: OUTSIDE() },
+      customers: { acme: { customerId: randomUUID(), via: 'outside' } },
     },
     () => ({ ...MOCK(), expiresIn: 86400 }),
   ],

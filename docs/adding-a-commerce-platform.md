@@ -45,13 +45,12 @@ answer must parse with its schema. Optional schema fields may stay empty; the st
 ## 3. Make it the shop's commerce
 
 Setup installs only what the shop config names, so the new package becomes a workspace, with its SDK installed, once
-the config uses it. The committed config signs in with the mock, which requires the mock commerce: `npm run use`
-refuses another commerce while that line stays and cannot leave a category out. Without a sign-in package for your
-platform, delete the `auth` line in `config/shop/shopin.config.ts` by hand first (the shop then serves guests only;
-see [Swapping the sign-in](swapping-sign-in.md)).
+the config uses it. The committed config signs in with the mock, which requires the mock commerce, so switch the
+sign-in in the same call: `auth none` leaves it out (the shop then serves guests only; see
+[Swapping the sign-in](swapping-sign-in.md)).
 
 ```bash
-npm run use commerce <vendor>            # with your own sign-in package: npm run use commerce <vendor> auth <vendor>
+npm run use commerce <vendor> auth none  # with your own sign-in package: npm run use commerce <vendor> auth <vendor>
 npm run config:check && npm run check-types && npm run lint && npm run test
 ```
 
