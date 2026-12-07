@@ -40,6 +40,8 @@ const ACTIONS = {
     'setShippingMethod',
     'addPayment',
     'removePayment',
+    'setCustomType',
+    'setCustomField',
   ]),
   orders: new Set<string>(),
   shoppingLists: new Set(['addLineItem', 'removeLineItem']),

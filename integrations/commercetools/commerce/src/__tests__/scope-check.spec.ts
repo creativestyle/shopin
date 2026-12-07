@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common'
 import { CommercetoolsCredentialsCheck, missingScopes } from '../scope-check'
+import { cartFields } from '../cart-fields'
 
 const config = {
   getOrThrow: (name: string) =>
@@ -60,6 +61,18 @@ describe('commercetools start-up credentials and scope check', () => {
         true
       )
     ).toEqual([])
+  })
+
+  it('names view_types once the shop declares a cart field', () => {
+    const declared = cartFields.writable
+    Object.assign(cartFields, { writable: ['giftMessage'] })
+    try {
+      expect(missingScopes(granted(...ALWAYS), 'shop', false)).toEqual([
+        'view_types',
+      ])
+    } finally {
+      Object.assign(cartFields, { writable: declared })
+    }
   })
 
   it('manage_project covers everything; a scope of another project does not count', () => {

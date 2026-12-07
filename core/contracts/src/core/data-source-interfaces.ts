@@ -41,6 +41,7 @@ import type {
 } from '@core/contracts/customer/customer'
 import type {
   CartResponse,
+  SetCartFieldsRequest,
   SetBillingAddressRequest,
   SetShippingAddressRequest,
 } from '@core/contracts/cart/cart'
@@ -183,6 +184,12 @@ export interface CartService {
     discountCodeId: string
   ): Promise<CartResponse>
   getActiveCart(): Promise<CartResponse | null>
+  /** Names `setCartFields` accepts from the shopper; the BFF checks every request against them. */
+  readonly writableCartFields: readonly string[]
+  setCartFields(
+    cartId: string,
+    fields: SetCartFieldsRequest['fields']
+  ): Promise<CartResponse>
 }
 
 export interface CartPaymentService {

@@ -155,21 +155,40 @@ Two suites live here:
 - **Platform** (`specs/`): variant routing, draft preview, ISR and locales against the recording mock
   BFF. Predates these rules; see "Open deviations" below.
 
+### Every test change starts and ends with INDEX.md
+
+[INDEX.md](INDEX.md) lists every test of both suites by title, and every helper, fixture and
+locator group they share, file-private ones included, with each one's first doc-comment paragraph.
+
+1. **Before** writing, changing, moving or deleting any test or helper here, read INDEX.md, then the
+   specs of the area and the helpers the change needs.
+2. **While** changing:
+   - A case an existing test covers gets no second test; the existing test is extended.
+   - A step, check or read that a helper already does is reused or extended, never written again
+     under another name. This holds inside a file too: a file-private helper in `pages.ts` is listed
+     in the index as well, and is reused like an exported one.
+   - When two helpers turn out to do the same, they are merged in the pull request that finds them,
+     and the move is named there (section 2).
+   - A new helper gets a doc comment: its first paragraph is the helper's line in the index.
+3. **After** changing, run `npm run test-index` and commit the updated INDEX.md with the change. Check
+   its diff lists what the change added and drops what it removed. INDEX.md is generated, never edited
+   by hand; `npm run lint` (the pre-commit hook and CI) fails while it is out of date.
+
 ### Shared code
 
 Journey shared code lives in `journeys/support/`. Specs import from it and define nothing of their own.
 
-| File          | Holds                                                                                                                                  |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `fixtures.ts` | `test`, `signedInTest`, `freshAccountTest`, `expect`; the `faults` and `account` fixtures; the tag, outside-request and cleanup guards |
-| `pages.ts`    | Named locators grouped by page area (`layout`, `productList`, …) and page steps such as `openRoute()`                                  |
-| `i18n.ts`     | `t()` / `tPattern()` over `core/i18n`, `LOCALE` (from `E2E_LOCALE`), `localePath()`                                                    |
-| `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES`, `PAYMENT_METHOD` and `uniqueEmail()`                          |
-| `checkout.ts` | `addProductToCart()`; `prepareCheckout()`: a cart with a product and every checkout step filled through the BFF                        |
-| `run.ts`      | The run id and the log of what the run created, for its cleanup report                                                                 |
-| `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, data source, language)                                       |
-| `faults.ts`   | The fault proxy's control: `fail()`, `hang()`, `delay()`, `list()`, `reset()`                                                          |
-| `cookies.ts`  | The cookies every context starts with (consent, demo notice, data source)                                                              |
+| File          | Holds                                                                                                                                                                |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixtures.ts` | `test`, `signedInTest`, `freshAccountTest`, `expect`; `faults`, `account`, `newAccount` fixtures; tag, outside-request, cleanup guards                               |
+| `pages.ts`    | Named locators grouped by page area (`layout`, `productList`, …) and page steps such as `openRoute()`, `placeOrder()`, `expectOrderConfirmation()`                   |
+| `i18n.ts`     | `t()` / `tPattern()` over `core/i18n`, `LOCALE` (from `E2E_LOCALE`), `localePath()`                                                                                  |
+| `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES`, `ADDRESS_LINES`, `PAYMENT_METHOD`, `OTHER_PAYMENT_METHOD`, `uniqueEmail()`                  |
+| `checkout.ts` | `addProductToCart()`, `walkGuestCheckoutToReview()`, `choosePaymentMethodAndReview()`, `ordersAfterSignIn()`; `prepareCheckout()`: every step filled through the BFF |
+| `run.ts`      | The run id and the log of what the run created, for its cleanup report                                                                                               |
+| `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, a demo selection, language), and BFF reads that check an outcome (`listOrders()`)          |
+| `faults.ts`   | The fault proxy's control: `fail()`, `hang()`, `delay()`, `list()`, `reset()`                                                                                        |
+| `cookies.ts`  | The cookies every context starts with (consent, demo notice, data source)                                                                                            |
 
 Platform shared code is `helpers/`, `fixtures.ts` and `mock-bff/fixtures.ts`.
 
@@ -182,8 +201,8 @@ The storefront runs in English and German, so a selector never contains English 
   break a selector, and a restyle does not touch roles. `tPattern()` builds a pattern when part of the
   text is dynamic.
 - **Text from outside `core/i18n`** (product names, delivery methods) comes from the integration's
-  test-data file, per locale. Payment labels sit in `test-data/index.ts` (`PAYMENT_METHOD`), because
-  the mock psp is the only payment integration.
+  test-data file, per locale. Payment labels sit in `test-data/index.ts` (`PAYMENT_METHOD`,
+  `OTHER_PAYMENT_METHOD`), because the mock psp is the only payment integration.
 - **Ids and attributes** only where no role and name identify the element, with a comment when the
   reason is not obvious. No `data-testid` so far; if one is needed, it is added to the app component
   and used through a named locator.
@@ -202,6 +221,8 @@ The storefront runs in English and German, so a selector never contains English 
   signs out ends only its own session.
 - A test that changes the password or e-mail, or otherwise ends the account's access, uses
   `freshAccountTest`: an account of its own, so the worker's later tests can still sign in.
+- A guest who signs in later uses the `newAccount` fixture: an account of its own, registered and
+  confirmed through the BFF but not signed in.
 - A test builds any other state itself, through page steps or `bff-api.ts`.
 
 ### Test data
