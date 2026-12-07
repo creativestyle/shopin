@@ -18,8 +18,9 @@ export const descriptor = defineIntegration({
   options: {
     storeKeys: {
       description:
-        "The commercetools Store per language, e.g. { 'en-US': 'us-store' }. Every language needs one.",
+        "The commercetools Store per language, e.g. { 'en-US': 'us-store' }. Every language needs one, from here or COMMERCETOOLS_STORE_KEYS.",
       required: true,
+      env: 'COMMERCETOOLS_STORE_KEYS',
     },
   },
   // The demo project's stores

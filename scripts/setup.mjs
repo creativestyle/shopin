@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseEnv } from "node:util";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const CONFIG_FILE = "config/shop/shopin.config.ts";
@@ -108,7 +109,7 @@ export async function loadConfig(root) {
 export async function checkShop(root, config) {
   const { resolveShop } = await kit();
   const found = await findIntegrations(root, config);
-  const result = resolveShop(config, found.available);
+  const result = resolveShop(config, found.available, setEnv(root));
   const errors = [...found.errors, ...(result.ok ? [] : result.errors)];
   return errors.length
     ? { ok: false, errors }
@@ -132,6 +133,14 @@ const inUse = (shop, category) =>
   Object.hasOwn(shop.categories, category)
     ? shop.categories[category]
     : shop.own[category];
+
+/** The variables with a non-empty value as the BFF reads them: .env, where the environment does not set them already. */
+function setEnv(root) {
+  const env = join(root, ".env");
+  const file = existsSync(env) ? parseEnv(readFileSync(env, "utf8")) : {};
+  const merged = { ...file, ...process.env };
+  return new Set(Object.keys(merged).filter((name) => merged[name]));
+}
 
 function parseEnvNames(text) {
   return new Set(

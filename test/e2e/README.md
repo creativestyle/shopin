@@ -57,7 +57,7 @@ Both storefronts run from the same `build:e2e` output and share its on-disk cach
 
 ### Integrations
 
-A run uses the integrations the shop config installed (`config/shop/shopin.config.ts`; the committed config is mock for every category). Another integration is a config change, then setup and a new build. commercetools commerce needs its `storeKeys`, so write it by hand (`commerce: { use: "commercetools", options: { storeKeys: { … } } }, auth: "commercetools"`), then:
+A run uses the integrations the shop config installed (`config/shop/shopin.config.ts`; the committed config is mock for every category). Another integration is a config change, then setup and a new build. commercetools commerce needs its `storeKeys` or `COMMERCETOOLS_STORE_KEYS` in `.env`; without the variable, write it by hand (`commerce: { use: "commercetools", options: { storeKeys: { … } } }, auth: "commercetools"`), then:
 
 ```bash
 npm run setup && npm run build   # setup from the repo root, build in test/e2e

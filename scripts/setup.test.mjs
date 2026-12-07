@@ -36,6 +36,9 @@ import {
   writeConfig,
 } from "./test-shop.mjs";
 
+// Setup counts COMMERCETOOLS_STORE_KEYS from the environment too: a developer's shell must not decide these tests
+delete process.env.COMMERCETOOLS_STORE_KEYS;
+
 /** commercetools commerce with the option it requires, as a config line holds it */
 const CT_COMMERCE =
   "{ use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } }";
@@ -135,6 +138,20 @@ test("an integration without an option it requires is refused, naming the option
       `commerce "acme" needs the option "storeKeys". Fix: give it in the shop config, e.g. commerce: { use: 'acme', options: { storeKeys: … } }.`,
     ],
   });
+});
+
+test("a required option with a variable is given by it when set, else refused naming both", () => {
+  const options = {
+    storeKeys: { description: "", required: true, env: "ACME_KEYS" },
+  };
+  const acme = [
+    { id: "acme", descriptor: { category: "commerce", env: [], options } },
+  ];
+  const config = { demo: false, commerce: "acme" };
+  assert.equal(resolveShop(config, acme, new Set(["ACME_KEYS"])).ok, true);
+  assert.deepEqual(resolveShop(config, acme, new Set()).errors, [
+    `commerce "acme" needs the option "storeKeys" or ACME_KEYS. Fix: give it in the shop config, e.g. commerce: { use: 'acme', options: { storeKeys: … } }, or set ACME_KEYS in .env.`,
+  ]);
 });
 
 test("an integration folder whose name cannot be part of a selection is refused, by its folder", () => {
@@ -648,12 +665,62 @@ test(
       assert.deepEqual(result, {
         ok: false,
         errors: [
-          `commerce "commercetools" needs the option "storeKeys". Fix: give it in the shop config, e.g. commerce: { use: 'commercetools', options: { storeKeys: … } }.`,
+          `commerce "commercetools" needs the option "storeKeys" or COMMERCETOOLS_STORE_KEYS. Fix: give it in the shop config, e.g. commerce: { use: 'commercetools', options: { storeKeys: … } }, or set COMMERCETOOLS_STORE_KEYS in .env.`,
         ],
       });
       assert.deepEqual(changed(before, snapshot(root)), []);
     },
   ),
+);
+
+test(
+  "use and setup take commercetools commerce without storeKeys when .env sets COMMERCETOOLS_STORE_KEYS",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  auth: 'mock',",
+    { env: "COMMERCETOOLS_STORE_KEYS=en-US:us-store,de-DE:eu-store\n" },
+    async (root) => {
+      const args = ["commerce", "commercetools", "auth", "commercetools"];
+      assert.deepEqual(await use(root, args), { ok: true });
+      assert.equal((await setup(root, { install: false })).ok, true);
+    },
+  ),
+);
+
+const NO_STORE_KEYS = `commerce "commercetools" needs the option "storeKeys" or COMMERCETOOLS_STORE_KEYS. Fix: give it in the shop config, e.g. commerce: { use: 'commercetools', options: { storeKeys: … } }, or set COMMERCETOOLS_STORE_KEYS in .env.`;
+
+/** use with COMMERCETOOLS_STORE_KEYS in the environment as given (undefined: not there), then put back as it was */
+async function useWithEnv(root, value) {
+  process.env.COMMERCETOOLS_STORE_KEYS = value;
+  if (value === undefined) delete process.env.COMMERCETOOLS_STORE_KEYS;
+  try {
+    return await use(root, ["commerce", "commercetools"]);
+  } finally {
+    delete process.env.COMMERCETOOLS_STORE_KEYS;
+  }
+}
+
+for (const [env, shell] of [
+  ["COMMERCETOOLS_STORE_KEYS=\n", undefined],
+  ['COMMERCETOOLS_STORE_KEYS=""\n', undefined],
+  ["COMMERCETOOLS_STORE_KEYS= # later\n", undefined],
+  ["COMMERCETOOLS_STORE_KEYS=en-US:a,de-DE:b\n", ""],
+]) {
+  test(
+    `.env ${JSON.stringify(env)} with ${JSON.stringify(shell)} in the environment does not stand in for storeKeys, as the BFF reads them`,
+    withShop("  demo: false,\n  commerce: 'mock',", { env }, async (root) => {
+      assert.deepEqual(await useWithEnv(root, shell), {
+        ok: false,
+        errors: [NO_STORE_KEYS],
+      });
+    }),
+  );
+}
+
+test(
+  "use takes commercetools commerce without storeKeys when the environment sets COMMERCETOOLS_STORE_KEYS",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    assert.deepEqual(await useWithEnv(root, "en-US:a,de-DE:b"), { ok: true });
+  }),
 );
 
 test(

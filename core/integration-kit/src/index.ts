@@ -16,6 +16,8 @@ export interface IntegrationOption {
   default?: string | number | boolean
   /** The integration cannot start without it: setup refuses a choice that leaves it out. */
   required?: boolean
+  /** The variable that gives the option when the shop config does not: setup takes a non-empty value as given. */
+  env?: string
 }
 
 /** What an integration package declares about itself: one per package, in `src/descriptor.ts`. A shop's own
@@ -272,7 +274,10 @@ const isIntegrationId = (id: string) => /^[a-z0-9-]+$/.test(id) && id !== NONE
 
 export function resolveShop(
   config: unknown,
-  available: readonly AvailableIntegration[]
+  available: readonly AvailableIntegration[],
+  /** The variables set to a non-empty value (.env, the environment): setup passes them. Without them (the BFF at
+   * start, before .env is read) an option a variable can give is left to the integration's own check. */
+  setEnv?: ReadonlySet<string>
 ): ResolveResult {
   const errors: string[] = []
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
@@ -360,10 +365,15 @@ export function resolveShop(
       const required = Object.entries(
         available.find((a) => a.id === id && a.descriptor.category === key)
           ?.descriptor.options ?? {}
-      ).filter(([name, option]) => option.required && !(name in given))
-      for (const [name] of required) {
+      ).filter(
+        ([name, option]) =>
+          option.required &&
+          !(name in given) &&
+          !(option.env && (!setEnv || setEnv.has(option.env)))
+      )
+      for (const [name, { env }] of required) {
         errors.push(
-          `${key} "${id}" needs the option "${name}". Fix: give it in the shop config, e.g. ${key}: { use: '${id}', options: { ${name}: … } }.`
+          `${key} "${id}" needs the option "${name}"${env ? ` or ${env}` : ''}. Fix: give it in the shop config, e.g. ${key}: { use: '${id}', options: { ${name}: … } }${env ? `, or set ${env} in .env` : ''}.`
         )
       }
     }

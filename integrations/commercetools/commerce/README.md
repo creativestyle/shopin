@@ -8,7 +8,7 @@ This module implements the commerce port (`Port<'commerce'>` from `@core/integra
 
 ## Environment Variables
 
-Env are set in the **repo root `.env`**. See [root `.env.example`](../../../.env.example) for descriptions. This module uses: `COMMERCETOOLS_CLIENT_ID`, `COMMERCETOOLS_CLIENT_SECRET`, `COMMERCETOOLS_PROJECT_KEY`, `COMMERCETOOLS_API_URL`, `COMMERCETOOLS_AUTH_URL`.
+Env are set in the **repo root `.env`**. See [root `.env.example`](../../../.env.example) for descriptions. This module uses: `COMMERCETOOLS_CLIENT_ID`, `COMMERCETOOLS_CLIENT_SECRET`, `COMMERCETOOLS_PROJECT_KEY`, `COMMERCETOOLS_API_URL`, `COMMERCETOOLS_AUTH_URL`, `COMMERCETOOLS_STORE_KEYS`.
 
 ## API client scopes
 
@@ -52,11 +52,11 @@ Each storefront language ([`config/locales.json`](../../../config/locales.json))
 commerce: { use: "commercetools", options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } } },
 ```
 
-`storeKeys` is required: setup and `npm run use` refuse commercetools commerce without it, and a language without a store key stops the BFF at start, naming `storeKeys`; a key that names no Store fails each add to cart with a 500, and the BFF log names the key and the language. `npm run use` rewrites a choice with options when it is on one line; a choice written over several lines is edited by hand.
+A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,de-DE:eu-store`, in `.env` or the environment); `storeKeys` wins for the languages it names. Setup and `npm run use` refuse commercetools commerce with neither, and a language with neither stops the BFF at start, naming both; a key that names no Store fails each add to cart with a 500, and the BFF log names the key and the language. `npm run use` rewrites a choice with options when it is on one line; a choice written over several lines is edited by hand.
 
 **Channels** are read from the store, not configured here. When the store has a distribution channel, product prices (product page, search, category listings, wishlist) and the lines added to the cart are priced by it; with several, the first is used and the BFF logs which. Stock stays summed over all supply channels. The BFF reads each store again after 5 minutes, so a Store channel change needs no restart; pages the storefront caches show it once they revalidate. A store that cannot be read is logged and read again on the next request; meanwhile prices are selected without a channel, and adding to the cart fails rather than add a line without its channel.
 
-**When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `storeKeys`.
+**When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `storeKeys` or `COMMERCETOOLS_STORE_KEYS`.
 
 **Shipping-country dropdown** — the address form in checkout reads the store's `countries` list directly from the commercetools Store resource. To control which countries appear in the dropdown:
 

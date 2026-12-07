@@ -43,3 +43,17 @@ describe('optionProviders', () => {
     ])
   })
 })
+
+describe('resolveIntegrations', () => {
+  it('starts without a required option that a variable can give: the integration checks the variable itself', () => {
+    const commercetools = installed('commercetools', 'commerce')
+    commercetools.integration.descriptor.options = {
+      storeKeys: { description: '', required: true, env: 'STORE_KEYS' },
+    }
+    expect(() =>
+      resolveIntegrations({ demo: false, commerce: 'commercetools' }, [
+        commercetools,
+      ])
+    ).not.toThrow()
+  })
+})

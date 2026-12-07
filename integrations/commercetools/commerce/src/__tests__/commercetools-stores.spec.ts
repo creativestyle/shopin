@@ -8,34 +8,64 @@ import { CartService } from '../services/cart.service'
 import { descriptor } from '../descriptor'
 import { fakeStores } from './fake-stores'
 
+// The provider reads COMMERCETOOLS_STORE_KEYS: a developer's shell must not decide these tests
+beforeEach(() => delete process.env.COMMERCETOOLS_STORE_KEYS)
+
 describe('store keys', () => {
+  it('are read by the provider from COMMERCETOOLS_STORE_KEYS when the shop config gives none', () => {
+    process.env.COMMERCETOOLS_STORE_KEYS = 'en-US:env-us,de-DE:env-eu'
+    expect(new CommercetoolsStores({}, {} as never).storeKey('de-DE')).toBe(
+      'env-eu'
+    )
+  })
+
   it("come from the demo's storeKeys, which `npm run use demo` writes into the shop config", () => {
-    expect(resolveStoreKeys(descriptor.demo?.storeKeys)).toEqual({
+    expect(resolveStoreKeys(descriptor.demo?.storeKeys, undefined)).toEqual({
       'en-US': 'us-store',
       'de-DE': 'eu-store',
     })
   })
 
-  it('are required: a shop config without storeKeys stops the BFF, naming storeKeys', () => {
-    expect(() => resolveStoreKeys(undefined)).toThrow(
-      "No commercetools Store for language \"en-US\": set storeKeys in the shop config's commerce options, e.g. { 'en-US': 'us-store' }."
+  it('are required: with neither storeKeys nor COMMERCETOOLS_STORE_KEYS the BFF stops, naming both', () => {
+    expect(() => resolveStoreKeys(undefined, undefined)).toThrow(
+      "No commercetools Store for language \"en-US\": set storeKeys in the shop config's commerce options, e.g. { 'en-US': 'us-store' }, or COMMERCETOOLS_STORE_KEYS, e.g. en-US:us-store,de-DE:eu-store."
+    )
+  })
+
+  it('come from COMMERCETOOLS_STORE_KEYS when the shop config gives no storeKeys', () => {
+    expect(
+      resolveStoreKeys(undefined, ' en-US:env-us , de-DE:env-eu ')
+    ).toEqual({ 'en-US': 'env-us', 'de-DE': 'env-eu' })
+  })
+
+  it('take storeKeys over COMMERCETOOLS_STORE_KEYS per language; the variable fills the rest', () => {
+    expect(
+      resolveStoreKeys({ 'en-US': 'shop-us' }, 'en-US:env-us,de-DE:env-eu')
+    ).toEqual({ 'en-US': 'shop-us', 'de-DE': 'env-eu' })
+  })
+
+  it('refuse a language the shop does not have in COMMERCETOOLS_STORE_KEYS, naming the variable', () => {
+    expect(() =>
+      resolveStoreKeys({ 'en-US': 'a', 'de-DE': 'b' }, 'en-GB:x')
+    ).toThrow(
+      'Unknown language "en-GB" in COMMERCETOOLS_STORE_KEYS. Languages: en-US, de-DE.'
     )
   })
 
   it('come from the storeKeys option, one per language', () => {
     expect(
-      resolveStoreKeys({ 'en-US': 'shop-us', 'de-DE': 'shop-eu' })
+      resolveStoreKeys({ 'en-US': 'shop-us', 'de-DE': 'shop-eu' }, undefined)
     ).toEqual({ 'en-US': 'shop-us', 'de-DE': 'shop-eu' })
   })
 
   it('refuse a storeKeys that is not { language: storeKey }, naming where it is set', () => {
-    expect(() => resolveStoreKeys({ 'en-US': 42 })).toThrow(
+    expect(() => resolveStoreKeys({ 'en-US': 42 }, undefined)).toThrow(
       "storeKeys in the shop config's commerce options must be { language: storeKey }"
     )
   })
 
   it('refuse a language the shop does not have, naming storeKeys', () => {
-    expect(() => resolveStoreKeys({ 'en-GB': 'x' })).toThrow(
+    expect(() => resolveStoreKeys({ 'en-GB': 'x' }, undefined)).toThrow(
       'Unknown language "en-GB" in storeKeys. Languages: en-US, de-DE.'
     )
   })
