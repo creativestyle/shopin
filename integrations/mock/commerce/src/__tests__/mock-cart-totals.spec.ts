@@ -38,3 +38,20 @@ describe('mock CartService totals', () => {
     expect(undiscounted.grandTotal.regularPriceInCents).toBe(1300)
   })
 })
+
+describe('mock CartService discount codes held together', () => {
+  it('sums the discounts of the codes on the cart, and keeps the other when one is removed', async () => {
+    const service = createService()
+    const { id } = await service.createCart()
+    await service.addToCart(id, 'p-1', undefined, 3)
+
+    await service.addDiscountCode(id, 'SAVE10')
+    const both = await service.addDiscountCode(id, 'SAVE5')
+    expect(both.discountAmount?.regularPriceInCents).toBe(1500)
+    expect(both.grandTotal.regularPriceInCents).toBe(1500)
+
+    const one = await service.removeDiscountCode(id, 'mock-discount-SAVE10')
+    expect(one.discountAmount?.regularPriceInCents).toBe(500)
+    expect(one.grandTotal.regularPriceInCents).toBe(2500)
+  })
+})
