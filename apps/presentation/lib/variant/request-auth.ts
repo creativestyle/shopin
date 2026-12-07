@@ -1,4 +1,4 @@
-import { decodeSelection } from '@core/integration-kit'
+import { decodeSelection } from '@core/integration-kit/core'
 import { demo } from '@/lib/demo.generated'
 import { getRequestVariant } from '@/lib/request-context/variant'
 

@@ -1,0 +1,476 @@
+// `@core/integration-kit/testing`: what an integration's own tests use to show it holds its category's contract.
+import type { CommerceOwner } from '@core/contracts/core/request-providers'
+import { ProductResponseSchema } from '@core/contracts/product/product'
+import {
+  ProductCollectionResponseSchema,
+  type ProductCollectionResponse,
+} from '@core/contracts/product-collection/product-collection'
+import { ProductSearchResponseSchema } from '@core/contracts/product-search/product-search'
+import { MainNavigationResponseSchema } from '@core/contracts/navigation/main-navigation'
+import { StoreConfigResponseSchema } from '@core/contracts/store-config/store-config'
+import { CartResponseSchema } from '@core/contracts/cart/cart'
+import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
+import { CustomerResponseSchema } from '@core/contracts/customer/customer'
+import {
+  AddressResponseSchema,
+  AddressesResponseSchema,
+} from '@core/contracts/customer/address'
+import {
+  OrderResponseSchema,
+  OrdersResponseSchema,
+} from '@core/contracts/order/order'
+import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
+import type { PortServices } from './index'
+
+interface Schema {
+  safeParse(value: unknown): {
+    success: boolean
+    error?: { issues: { path: PropertyKey[]; message: string }[] }
+  }
+}
+
+/** A commerce port's services, and how to make them act for an owner, as the BFF session does. */
+export interface CommerceContractTarget {
+  services: PortServices['commerce']
+  actAs(owner: CommerceOwner): void
+  /** A code the platform accepts; without one, the discount methods are not called */
+  discountCode?: string
+}
+
+const REFUSED = Symbol('refused')
+const VOID: Schema = {
+  safeParse: (value) =>
+    value === undefined
+      ? { success: true }
+      : {
+          success: false,
+          error: {
+            issues: [{ path: [], message: 'answers a value, not nothing' }],
+          },
+        },
+}
+
+/** A refusal is an error carrying a 4xx status (Nest's `getStatus()`, or the platform's `statusCode`); anything else
+ * is rethrown, so the call is reported */
+function refused(error: unknown): typeof REFUSED {
+  const { getStatus, statusCode } = (error ?? {}) as {
+    getStatus?: () => number
+    statusCode?: number
+  }
+  const status =
+    typeof getStatus === 'function' ? getStatus.call(error) : statusCode
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    return REFUSED
+  }
+  throw error
+}
+
+/** Fails the call it is in: a write that answered a valid shape but did not take effect */
+function expect(holds: boolean | undefined, what: string): void {
+  if (!holds) {
+    throw new Error(what)
+  }
+}
+
+const ADDRESS = {
+  firstName: 'Ada',
+  lastName: 'Lovelace',
+  streetName: 'Main Street 1',
+  postalCode: '10115',
+  city: 'Berlin',
+  country: 'DE',
+  email: 'contract@example.com',
+}
+
+/**
+ * The commerce contract: a shopper's path through every method of the port (catalog, a guest cart, a customer
+ * linked from an outside sign-in with addresses, wishlist and an order), each answer parsed with its contract
+ * schema. Returns the problems; none when the port holds.
+ */
+export async function commerceContract({
+  services: s,
+  actAs,
+  discountCode,
+}: CommerceContractTarget): Promise<string[]> {
+  const problems: string[] = []
+  async function check<T>(
+    name: string,
+    schema: Schema | undefined,
+    call: () => Promise<T>
+  ): Promise<T | undefined> {
+    try {
+      const value = await call()
+      const issues = schema?.safeParse(value).error?.issues ?? []
+      for (const issue of issues) {
+        problems.push(`${name}: ${issue.path.join('.')} ${issue.message}`)
+      }
+      return value
+    } catch (error) {
+      problems.push(
+        `${name} threw: ${error instanceof Error ? error.message : String(error)}`
+      )
+      return undefined
+    }
+  }
+
+  // Catalog: a collection from the navigation, its first product, a search for it
+  await check('getStoreConfig', StoreConfigResponseSchema, () =>
+    s.storeConfigService.getStoreConfig()
+  )
+  const navigation = await check(
+    'getNavigation',
+    MainNavigationResponseSchema,
+    () => s.navigationService.getNavigation()
+  )
+  // the first navigation entry that lists a product
+  const collection = await check(
+    'getProductCollection',
+    ProductCollectionResponseSchema,
+    async () => {
+      const slugs = (navigation?.items ?? []).map((item) =>
+        item.href.split('/').filter(Boolean).at(-1)
+      )
+      // an entry that is no collection (it throws) or lists nothing: the next one; the last answer is checked
+      let last: unknown
+      for (const slug of slugs) {
+        try {
+          const found = await s.productCollectionService.getProductCollection(
+            slug ?? '',
+            1,
+            12
+          )
+          if (found.productList.length) {
+            return found
+          }
+          last = found
+        } catch (error) {
+          last = error
+        }
+      }
+      if (last instanceof Error) {
+        throw last
+      }
+      return last as ProductCollectionResponse | undefined
+    }
+  )
+  const listed = collection?.productList[0]
+  if (!listed) {
+    return [...problems, 'no navigation entry lists a product']
+  }
+  await check('getProduct', ProductResponseSchema, () =>
+    s.productService.getProduct(listed.slug)
+  )
+  await check('searchProducts', ProductSearchResponseSchema, () =>
+    s.productSearchService.searchProducts({ query: listed.name, limit: 12 })
+  )
+
+  // A new guest and customer each run: the suite may run several times against one platform
+  const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
+  // A guest's cart, through checkout
+  actAs({ anonymousId: `contract-guest-${run}` })
+  const carts = s.cartService
+  const created = await check('createCart', CartResponseSchema, () =>
+    carts.createCart()
+  )
+  if (!created) {
+    return problems
+  }
+  const id = created.id
+  const added = await check('addToCart', CartResponseSchema, async () => {
+    const cart = await carts.addToCart(id, listed.id, undefined, 1)
+    expect(
+      cart.lineItems.some((l) => l.productId === listed.id && l.quantity === 1),
+      'no line of the product with quantity 1'
+    )
+    return cart
+  })
+  const line = added?.lineItems[0]?.id ?? ''
+  await check('updateCartItem', CartResponseSchema, async () => {
+    const cart = await carts.updateCartItem(id, line, 2)
+    expect(
+      cart.lineItems.find((l) => l.id === line)?.quantity === 2,
+      'the line does not have quantity 2'
+    )
+    return cart
+  })
+  await check('getCart', CartResponseSchema, () => carts.getCart(id))
+  await check('setShippingAddress', CartResponseSchema, async () => {
+    const cart = await carts.setShippingAddress(id, ADDRESS)
+    expect(
+      cart.shippingAddress?.city === ADDRESS.city,
+      'the cart does not hold the address'
+    )
+    return cart
+  })
+  await check('setBillingAddress', CartResponseSchema, async () => {
+    const cart = await carts.setBillingAddress(id, ADDRESS)
+    expect(
+      cart.billingAddress?.city === ADDRESS.city,
+      'the cart does not hold the billing address'
+    )
+    return cart
+  })
+  const methods = await check(
+    'getShippingMethods',
+    ShippingMethodsResponseSchema,
+    () => carts.getShippingMethods(id)
+  )
+  await check('setShippingMethod', CartResponseSchema, async () => {
+    const shippingMethodId = methods?.shippingMethods[0]?.id ?? ''
+    const cart = await carts.setShippingMethod(id, { shippingMethodId })
+    expect(
+      cart.shippingInfo?.shippingMethodId === shippingMethodId,
+      'the cart does not hold the shipping method'
+    )
+    return cart
+  })
+  if (discountCode) {
+    const discounted = await check(
+      'addDiscountCode',
+      CartResponseSchema,
+      async () => {
+        const cart = await carts.addDiscountCode(id, discountCode)
+        expect(!!cart.discountCodes?.length, 'the cart holds no code')
+        return cart
+      }
+    )
+    const code = discounted?.discountCodes?.[0]?.id ?? ''
+    await check('removeDiscountCode', CartResponseSchema, async () => {
+      const cart = await carts.removeDiscountCode(id, code)
+      expect(!cart.discountCodes?.length, 'the code is still on the cart')
+      return cart
+    })
+  }
+  await check('setPaymentMethod', CartResponseSchema, () =>
+    s.cartPaymentService.setPaymentMethod(id, {
+      paymentMethodId: 'contract',
+      provider: 'contract',
+      paymentMethodName: 'Contract',
+    })
+  )
+  await check('verifyAndUpdatePaymentAmounts', undefined, () =>
+    s.cartPaymentService.verifyAndUpdatePaymentAmounts(id)
+  )
+  await check('getActiveCart', CartResponseSchema.nullable(), () =>
+    carts.getActiveCart()
+  )
+
+  // A customer an outside sign-in links, who takes the guest's cart over
+  const links = s.customerLinkService
+  const identity = {
+    provider: 'contract',
+    subject: `contract-${run}`,
+    email: `contract-${run}@example.com`,
+    emailVerified: true,
+  }
+  const customer = await check('create', undefined, () =>
+    links.create(identity, `contract|${run}`)
+  )
+  if (!customer) {
+    return problems
+  }
+  await check('findByExternalId', undefined, async () => {
+    const found = await links.findByExternalId(`contract|${run}`)
+    if (found?.id !== customer.id) {
+      throw new Error('not the created customer')
+    }
+  })
+  await check('findByEmail', undefined, async () => {
+    if (!(await links.findByEmail(identity.email))) {
+      throw new Error('not found')
+    }
+  })
+  await check('attachExternalId', undefined, async () => {
+    await links.attachExternalId(customer.id, `contract|${run}-second`)
+    const found = await links.findByExternalId(`contract|${run}-second`)
+    expect(found?.id === customer.id, 'the second id finds no customer')
+  })
+  await check('adoptGuest', undefined, () =>
+    links.adoptGuest(`contract-guest-${run}`, customer.id)
+  )
+  actAs({ customerId: customer.id })
+  await check('adoptGuest', CartResponseSchema, async () => {
+    const cart = await carts.getActiveCart()
+    expect(cart?.id === id, "the customer's active cart is not the guest's")
+    return cart
+  })
+  await check('getCurrentCustomer', CustomerResponseSchema, () =>
+    s.customerService.getCurrentCustomer()
+  )
+  await check('updateCustomer', CustomerResponseSchema, async () => {
+    const updated = await s.customerService.updateCustomer({
+      firstName: 'Ada',
+      lastName: 'King',
+    })
+    expect(
+      updated.firstName === 'Ada' && updated.lastName === 'King',
+      'the customer does not have the new names'
+    )
+    return updated
+  })
+
+  const addresses = s.customerAddressService
+  const address = await check('addAddress', AddressResponseSchema, () =>
+    addresses.addAddress(ADDRESS)
+  )
+  const listedAddress = await check(
+    'getAddresses',
+    AddressesResponseSchema,
+    () => addresses.getAddresses()
+  )
+  const addressId = address?.id ?? listedAddress?.addresses[0]?.id ?? ''
+  await check('updateAddress', AddressResponseSchema, async () => {
+    const updated = await addresses.updateAddress({
+      ...ADDRESS,
+      id: addressId,
+      city: 'Hamburg',
+    })
+    expect(updated.city === 'Hamburg', 'the address is not in Hamburg')
+    return updated
+  })
+  await check('setDefaultShippingAddress', undefined, async () => {
+    await addresses.setDefaultShippingAddress(addressId)
+    const { defaultShippingAddressId } = await addresses.getAddresses()
+    expect(
+      defaultShippingAddressId === addressId,
+      'not the default shipping address'
+    )
+  })
+  await check('setDefaultBillingAddress', undefined, async () => {
+    await addresses.setDefaultBillingAddress(addressId)
+    const { defaultBillingAddressId } = await addresses.getAddresses()
+    expect(
+      defaultBillingAddressId === addressId,
+      'not the default billing address'
+    )
+  })
+  await check('deleteAddress', undefined, async () => {
+    const extra = await addresses.addAddress({ ...ADDRESS, city: 'Munich' })
+    await addresses.deleteAddress(extra.id ?? '')
+    const left = await addresses.getAddresses()
+    if (left.addresses.some((a) => a.id === extra.id)) {
+      throw new Error('the deleted address is still listed')
+    }
+  })
+
+  const wishlists = s.wishlistService
+  const wishlist = await check(
+    'getOrCreateWishlist',
+    WishlistResponseSchema,
+    () => wishlists.getOrCreateWishlist()
+  )
+  const wishlistId = wishlist?.id ?? ''
+  const wished = await check(
+    'addToWishlist',
+    WishlistResponseSchema,
+    async () => {
+      const list = await wishlists.addToWishlist(wishlistId, {
+        productId: listed.id,
+      })
+      expect(
+        list.items.some((i) => i.product.id === listed.id),
+        'the wishlist does not hold the product'
+      )
+      return list
+    }
+  )
+  await check('getWishlist', WishlistResponseSchema, () =>
+    wishlists.getWishlist(wishlistId)
+  )
+  await check('removeFromWishlist', WishlistResponseSchema, async () => {
+    const item = wished?.items[0]?.id ?? ''
+    const list = await wishlists.removeFromWishlist(wishlistId, {
+      lineItemId: item,
+    })
+    expect(!list.items.some((i) => i.id === item), 'the item is still listed')
+    return list
+  })
+
+  // The adopted cart, its payment authorized, becomes an order
+  await check('recordPaymentAuthorization', undefined, () =>
+    s.cartPaymentService.recordPaymentAuthorization(id, 'contract')
+  )
+  const order = await check('createOrder', OrderResponseSchema, () =>
+    s.orderService.createOrder({ cartId: id })
+  )
+  await check('getOrder', OrderResponseSchema, async () => {
+    const read = await s.orderService.getOrder(order?.id ?? '')
+    expect(read.id === order?.id, 'not the order asked for')
+    return read
+  })
+  // an order is read only by its owner: not by a guest, not by another customer
+  const other = await check('create', undefined, () =>
+    links.create(
+      {
+        ...identity,
+        subject: `${identity.subject}-other`,
+        email: `other-${identity.email}`,
+      },
+      `contract|${run}-other`
+    )
+  )
+  for (const owner of [
+    { anonymousId: 'contract-other' },
+    ...(other ? [{ customerId: other.id }] : []),
+  ]) {
+    actAs(owner)
+    await check('getOrder', undefined, async () => {
+      const read = await s.orderService.getOrder(order?.id ?? '').catch(refused)
+      expect(read === REFUSED, 'another owner read the order')
+    })
+  }
+  actAs({ customerId: customer.id })
+  await check('getOrders', OrdersResponseSchema, async () => {
+    const orders = await s.orderService.getOrders()
+    expect(
+      orders.orders.some((o) => o.id === order?.id),
+      'the new order is not listed'
+    )
+    return orders
+  })
+  await check('removeCartItem', CartResponseSchema, async () => {
+    const next = await carts.createCart()
+    const withItem = await carts.addToCart(next.id, listed.id, undefined, 1)
+    const removed = withItem.lineItems[0]?.id ?? ''
+    const cart = await carts.removeCartItem(next.id, removed)
+    expect(
+      !cart.lineItems.some((l) => l.id === removed),
+      'the line is still there'
+    )
+    return cart
+  })
+
+  // Both need the customer's password at the platform, which a customer linked from an outside sign-in may not
+  // have: a refusal is an answer, a returned customer must parse and hold the new email
+  const refusedOr = (schema: Schema): Schema => ({
+    safeParse: (value) =>
+      value === REFUSED ? { success: true } : schema.safeParse(value),
+  })
+  await check(
+    'changeCustomerEmail',
+    refusedOr(CustomerResponseSchema),
+    async () => {
+      const changed = await s.customerService
+        .changeCustomerEmail({
+          email: 'changed@example.com',
+          currentPassword: 'contract-password',
+        })
+        .catch(refused)
+      expect(
+        changed === REFUSED || changed.email === 'changed@example.com',
+        'the customer does not have the new email'
+      )
+      return changed
+    }
+  )
+  await check('changeCustomerPassword', refusedOr(VOID), () =>
+    s.customerService
+      .changeCustomerPassword({
+        currentPassword: 'contract-password',
+        newPassword: 'contract-password-2',
+      })
+      .catch(refused)
+  )
+  return problems
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "http://json.schemastore.org/tsconfig",
+  "//": "For integration packages, next to their base config: the kit's core is not theirs, so importing it fails the type check. Its target is a type error on purpose.",
+  "compilerOptions": {
+    "paths": {
+      "@core/integration-kit/core": ["./kit-core-is-not-for-integrations.ts"]
+    }
+  }
+}

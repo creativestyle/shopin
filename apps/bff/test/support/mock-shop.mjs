@@ -1,6 +1,6 @@
 // Boot tests that build on the mock: the wiring setup wrote, patched before the built BFF loads so only the mock's
 // packages serve (no vendor module starts, nothing reaches a network).
-const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth']
+import { CATEGORIES } from '@core/integration-kit'
 
 const isMock =
   (category) =>
@@ -9,7 +9,7 @@ const isMock =
 
 /**
  * Serves `categories` with the mock and leaves every other category out. Returns the node:test options for the
- * file's cases: a skip with the reason when setup did not install a mock package they need (e.g. commercetools
+ * file's cases: a skip with the reason when setup did not install a mock package they need (e.g. a vendor
  * serves commerce), else none.
  */
 export function onlyTheMock(wiring, categories) {

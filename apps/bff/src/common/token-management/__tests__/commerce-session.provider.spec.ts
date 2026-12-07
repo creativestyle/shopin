@@ -11,7 +11,7 @@ function provider(
   return new CommerceSessionProvider(storage as never, platformSignIn)
 }
 
-// The owner is what keeps commercetools' own sign-in on me(): sign-in links a customer for every provider
+// The owner is what keeps a platform's own sign-in on me(): sign-in links a customer for every provider
 describe('CommerceSessionProvider: whom commerce acts for', () => {
   it("is nobody on the platform's own sign-in, even with a linked customer and a guest id", async () => {
     await expect(

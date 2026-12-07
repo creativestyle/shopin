@@ -1,4 +1,21 @@
 {
   "name": "@integrations/acme-commerce",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@acme/sdk": "*",
+    "@apps/bff": "*",
+    "@config/constants": "*",
+    "@config/shop": "*",
+    "@core/contracts": "*",
+    "@core/i18n": "*",
+    "@core/integration-kit": "*",
+    "@core/logger-config": "*",
+    "@demo/data-source-selector": "*",
+    "@nestjs/common": "*",
+    "@test/e2e": "*"
+  },
+  "devDependencies": {
+    "@core/eslint-config": "*",
+    "@types/express": "*"
+  }
 }

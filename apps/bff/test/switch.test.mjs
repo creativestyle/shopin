@@ -8,6 +8,7 @@ import { Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
+import { INTEGRATIONS_HEADER } from '@config/constants'
 import { onlyTheMock } from './support/mock-shop.mjs'
 
 const key = () => randomBytes(32).toString('base64')
@@ -75,10 +76,12 @@ if (!CASES.skip) {
     }
   )
 }
-// The demo's header reader: already the wiring's own with the demo on (a read-only export there)
-wiring.readSelection ??= (
-  await import('@demo/data-source-header-reader')
-).readSelection
+// A stand-in for the demo's header reader (apps import no demo package), mirroring
+// demo/data-source-header-reader/src/index.ts: change both together. Already the wiring's own with the demo on
+wiring.readSelection ??= ({ headers }) => {
+  const value = headers[INTEGRATIONS_HEADER.toLowerCase()]
+  return typeof value === 'string' ? value : undefined
+}
 // Not built at all when a case cannot run: nothing starts
 const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
 

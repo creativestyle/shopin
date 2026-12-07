@@ -27,11 +27,14 @@ The commerce integrations replace an authorized payment whose amount no longer m
 shopper changes) only for the demo provider. For any other provider they refuse with 409 until the provider can release
 its own authorization.
 
-Switching the shop's psp (`npm run use psp <integration>`) turns the demo authorization off: `POST
+The route is open only while the chosen psp's descriptor sets `demoAuthorization`, as this one does. Switching the
+shop's psp (`npm run use psp <integration>`) turns the demo authorization off: `POST
 /payment/demo/authorize` then answers 404. To remove it altogether, delete:
 
-- BFF: the `demo/authorize` route in `apps/bff/src/features/payment/payment.controller.ts` and
-  `PaymentService.authorizeDemoPayment` with its tests.
+- BFF: the `demo/authorize` route in `apps/bff/src/features/payment/payment.controller.ts`,
+  `PaymentService.authorizeDemoPayment` and `DataSourceFactory.pspAuthorizesDemoPayment` with their tests.
+- Kit: `demoAuthorization` in `IntegrationDescriptor` (`core/integration-kit/src/index.ts`), which this package's
+  descriptor sets.
 - Storefront: `payment-step.tsx` under `apps/presentation/app/[variant]/[locale]/demo/mocked-payment-step/[paymentId]/`
   (render the provider's page without `onPayNow`), `checkout-use-authorize-demo-payment.ts`, `authorizeDemoPayment` in
   `checkout-bff-service.ts` and its key in `checkout-keys.ts` (all in `apps/presentation/features/checkout/`).
