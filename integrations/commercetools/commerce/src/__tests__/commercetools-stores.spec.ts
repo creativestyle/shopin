@@ -71,6 +71,12 @@ describe('store keys', () => {
   })
 })
 
+const notFound = (code: string) =>
+  Object.assign(new Error('URI not found'), {
+    statusCode: 404,
+    body: { errors: [{ code }] },
+  })
+
 const STORE_KEYS = { 'en-US': 'us-store', 'de-DE': 'eu-store' }
 
 function fakeStoreClient(...answers: (object | Error)[]) {
@@ -154,6 +160,58 @@ describe('the price channel', () => {
     } finally {
       jest.useRealTimers()
     }
+  })
+
+  it('stays the earlier store when a read after five minutes fails, which is logged and tried again on the next request', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
+    jest.useFakeTimers()
+    try {
+      const { stores, withKey } = fakeStoreClient(
+        { distributionChannels: [channel('old')] },
+        new Error('down'),
+        { distributionChannels: [channel('new')] }
+      )
+
+      await priceChannel(stores)
+      jest.advanceTimersByTime(5 * 60_000)
+      await expect(priceChannel(stores)).resolves.toBe('old')
+      await expect(priceChannel(stores)).resolves.toBe('new')
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(withKey).toHaveBeenCalledTimes(3)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  /** A write's price selection once a read after five minutes fails with `failure` */
+  async function writeAfterFailedRefresh(failure: Error) {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation()
+    jest.useFakeTimers()
+    try {
+      const { stores } = fakeStoreClient(
+        { distributionChannels: [channel('old')] },
+        failure
+      )
+      await priceChannel(stores)
+      jest.advanceTimersByTime(5 * 60_000)
+      return await stores.priceSelection('de-DE', { required: true })
+    } finally {
+      jest.useRealTimers()
+    }
+  }
+
+  it('stays the earlier one for a write when a read after five minutes fails', async () => {
+    await expect(
+      writeAfterFailedRefresh(new Error('down'))
+    ).resolves.toMatchObject({ priceChannel: 'old' })
+  })
+
+  it('is refused for a write once the store no longer exists, though it was read before', async () => {
+    await expect(
+      writeAfterFailedRefresh(notFound('ResourceNotFound'))
+    ).rejects.toEqual(
+      new Error('commercetools Store "eu-store" for "de-DE" could not be read')
+    )
   })
 
   it('is none when the store read fails, and the next request reads it again', async () => {
@@ -383,12 +441,6 @@ describe('a line added to the cart', () => {
       .catch((e: Error) => e)
     return { rejected, posted: post.mock.calls.length > 0 }
   }
-
-  const notFound = (code: string) =>
-    Object.assign(new Error('URI not found'), {
-      statusCode: 404,
-      body: { errors: [{ code }] },
-    })
 
   it('is refused with a configuration error when the store key names no store, not as a missing product', async () => {
     const missing = notFound('ResourceNotFound')

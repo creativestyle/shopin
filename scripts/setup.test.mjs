@@ -154,6 +154,13 @@ test("a required option with a variable is given by it when set, else refused na
   ]);
 });
 
+test("options given beside use, not under options, are refused naming the shape, and only that", () => {
+  const config = { demo: false, commerce: { use: "acme", storeKeys: {} } };
+  assert.deepEqual(resolveShop(config, available).errors, [
+    `commerce: options go under options, e.g. commerce: { use: 'acme', options: { storeKeys: … } }.`,
+  ]);
+});
+
 test("an integration folder whose name cannot be part of a selection is refused, by its folder", () => {
   const result = resolveShop({ demo: false, commerce: "mock" }, [
     ...available,
@@ -745,6 +752,32 @@ test(
   ),
 );
 
+const DEMO_HINT =
+  ", or use npm run use demo, which keeps every integration with its options";
+for (const [demo, commerce, args, hint] of [
+  [false, CT_COMMERCE, ["commerce", "mock"], DEMO_HINT],
+  [false, CT_COMMERCE, ["cms", "mock", "commerce", "none"], ""],
+  [true, `[${CT_COMMERCE}, 'mock']`, ["commerce", "none"], ""],
+]) {
+  test(
+    `use ${args.join(" ")} ${demo ? "in" : "outside"} the demo refuses to drop commercetools' options, and changes nothing`,
+    withShop(
+      `  demo: ${demo},\n  commerce: ${commerce},\n  cms: 'mock',`,
+      {},
+      async (root) => {
+        const before = snapshot(root);
+        assert.deepEqual(await use(root, args), {
+          ok: false,
+          errors: [
+            `commerce: switching away from "commercetools" would drop its options, and switching back could not give them back. Fix: move them aside by hand first${hint}.`,
+          ],
+        });
+        assert.deepEqual(changed(before, snapshot(root)), []);
+      },
+    ),
+  );
+}
+
 test(
   "use outside the demo keeps the options of the integration it switches to",
   withShop(
@@ -764,13 +797,13 @@ test(
 test(
   "use replaces a one-line choice with options up to its own closing brace, keeping the line's comment",
   withShop(
-    "  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } }, // stores: see {README}\n  auth: 'mock',",
+    "  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } } }, // stores: see {README}\n  auth: 'commercetools',",
     {},
     async (root) => {
-      assert.deepEqual(await use(root, ["commerce", "mock"]), { ok: true });
+      assert.deepEqual(await use(root, ["demo"]), { ok: true });
       assert.match(
         readFileSync(join(root, CONFIG_FILE), "utf8"),
-        /\n {2}commerce: 'mock', \/\/ stores: see \{README\}\n/,
+        /\n {2}commerce: \[\{ use: 'commercetools', options: \{ storeKeys: \{ 'en-US': 'us-store', 'de-DE': 'eu-store' \} \} \}, 'mock'\], \/\/ stores: see \{README\}\n/,
       );
     },
   ),
@@ -1122,9 +1155,11 @@ test(
 test(
   "use switches several categories in one call, checked together; one pair alone is refused with the combined command",
   withShop(
-    `  demo: false,\n  commerce: ${CT_COMMERCE},\n  auth: 'commercetools',`,
-    {},
+    "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
+    { env: "COMMERCETOOLS_STORE_KEYS=en-US:us-store,de-DE:eu-store\n" },
     async (root) => {
+      // The stores come from .env: the shop the test starts from is set up as it is
+      assert.equal((await setup(root, { install: false })).ok, true);
       const before = snapshot(root);
       const alone = await use(root, ["commerce", "mock"]);
       assert.deepEqual(alone.errors, [

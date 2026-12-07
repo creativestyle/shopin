@@ -335,8 +335,19 @@ export function resolveShop(
       ids.length === 0 ||
       !ids.every((id): id is string => typeof id === 'string')
     ) {
+      // { use, storeKeys } for { use, options: { storeKeys } }: name the shape rather than the integration
+      const unwrapped = choices.find(
+        (c): c is { use: string } =>
+          typeof (c as { use?: unknown })?.use === 'string' &&
+          Object.keys(c as object).some((k) => k !== 'use' && k !== 'options')
+      )
+      const extra =
+        unwrapped &&
+        Object.keys(unwrapped).find((k) => k !== 'use' && k !== 'options')
       errors.push(
-        `${key} must name an integration, e.g. ${key}: '${available.find((a) => a.descriptor.category === key)?.id ?? 'mock'}'.`
+        unwrapped
+          ? `${key}: options go under options, e.g. ${key}: { use: '${unwrapped.use}', options: { ${extra}: … } }.`
+          : `${key} must name an integration, e.g. ${key}: '${available.find((a) => a.descriptor.category === key)?.id ?? 'mock'}'.`
       )
       continue
     }
@@ -401,7 +412,8 @@ export function resolveShop(
   }
 
   for (const category of REQUIRED_CATEGORIES) {
-    if (!categories[category].length) {
+    // A category given in a shape not understood already has its error
+    if (!categories[category].length && !(category in config)) {
       const known = available
         .filter((a) => a.descriptor.category === category)
         .map((a) => a.id)

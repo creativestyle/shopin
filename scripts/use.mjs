@@ -93,18 +93,33 @@ async function nextConfig(root, config, args) {
         error: `Unknown category "${category}". Known categories: ${knownCategories(config).join(", ")}. Fix: use one of them, or declare it in the shop config: categories: ['${category}'].`,
       };
     }
+    const current = [config[category] ?? []].flat();
+    const demo = config.demo && CATEGORIES.includes(category);
+    // Outside the demo (or with none) the others leave the config: their options would be lost to a switch back
+    const dropped = current.find(
+      (c) =>
+        c && typeof c === "object" && idOf(c) !== id && (!demo || id === NONE),
+    );
+    if (dropped) {
+      // The demo keeps the others for a switch, not for none, and never holds a shop's own category
+      const hint =
+        id !== NONE && CATEGORIES.includes(category)
+          ? ", or use npm run use demo, which keeps every integration with its options"
+          : "";
+      return {
+        error: `${category}: switching away from "${dropped.use}" would drop its options, and switching back could not give them back. Fix: move them aside by hand first${hint}.`,
+      };
+    }
     if (id === NONE) {
       delete next[category];
       continue;
     }
-    const current = [config[category] ?? []].flat();
     // The integration with the options the config already gives it
     const choice = current.find((c) => idOf(c) === id) ?? id;
     // Demo keeps the others installed and makes this one the default; a shop's own category is not in the demo
-    next[category] =
-      config.demo && CATEGORIES.includes(category)
-        ? [choice, ...current.filter((c) => idOf(c) !== id)]
-        : choice;
+    next[category] = demo
+      ? [choice, ...current.filter((c) => idOf(c) !== id)]
+      : choice;
   }
   return { next };
 }

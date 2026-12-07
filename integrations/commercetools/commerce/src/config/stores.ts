@@ -93,6 +93,8 @@ export class CommercetoolsStores {
     string,
     { store: Promise<CommercetoolsStoreApiResponse>; expires: number }
   >()
+  /** The last store each key read: served while a later read fails */
+  private readonly lastRead = new Map<string, CommercetoolsStoreApiResponse>()
 
   constructor(
     @Inject(optionsToken(PORT)) options: IntegrationOptions,
@@ -112,8 +114,9 @@ export class CommercetoolsStores {
   }
 
   /**
-   * The language's store; one that cannot be read is logged, read again on the next call, and comes back
-   * `undefined`, or throws when `required` (a write that would keep the missing channel).
+   * The language's store; one that cannot be read is logged, read again on the next call, and comes back as the
+   * store read before (unless it no longer exists), else `undefined`, or throws when `required` (a write that would
+   * keep the missing channel).
    */
   async getStore(
     language: string,
@@ -131,7 +134,11 @@ export class CommercetoolsStores {
               .withKey({ key })
               .get()
               .execute()
-              .then(({ body }) => this.parse(key, body)),
+              .then(({ body }) => {
+                const store = this.parse(key, body)
+                this.lastRead.set(key, store)
+                return store
+              }),
             expires: Date.now() + STORE_TTL_MS,
           }
     this.cache.set(key, entry)
@@ -145,6 +152,11 @@ export class CommercetoolsStores {
         { err, ctStoreKey: key },
         `Failed to read commercetools Store "${key}".`
       )
+      // A store that no longer exists is not served from memory: the 404 handling below applies
+      const last = isMissingStore(err) ? undefined : this.lastRead.get(key)
+      if (last) {
+        return last
+      }
       // A store key that names no store is the shop config's fault, not a missing product or cart: a 500 that says so
       if (required && isMissingStore(err)) {
         throw new Error(
