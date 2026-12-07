@@ -116,14 +116,20 @@ export async function checkShop(root, config) {
     : { ok: true, shop: result.shop, ...found };
 }
 
-/** The variables the configured integrations read that .env does not name: setup lists them, it never writes .env. */
-function missingEnv(root, { shop, available }) {
-  const env = join(root, ".env");
-  const present = existsSync(env) ? parseEnv(readFileSync(env, "utf8")) : {};
+/** The variables the configured integrations read that neither .env nor the environment names, and `unset` does not
+ * already list: setup lists them, it never writes .env. */
+function missingEnv(root, { shop, available }, env, unset) {
+  const envFile = join(root, ".env");
+  const present = {
+    ...(existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {}),
+    ...env,
+  };
   const read = available
     .filter((a) => inUse(shop, a.descriptor.category).includes(a.id))
     .flatMap((a) => [...a.descriptor.env, ...(a.descriptor.optionalEnv ?? [])]);
-  return [...new Set(read)].filter((name) => !(name in present));
+  return [...new Set(read)].filter(
+    (name) => !(name in present) && !unset.includes(name),
+  );
 }
 
 /** The ids a resolved shop uses for a category, SHOPin's or its own. */
@@ -484,12 +490,13 @@ export async function setup(
       }
     }
   }
+  const unset = unsetEnv(root, checked, env);
   return {
     ok: true,
     shop: checked.shop,
     written,
-    unset: unsetEnv(root, checked, env),
-    missingEnv: missingEnv(root, checked),
+    unset,
+    missingEnv: missingEnv(root, checked, env, unset),
   };
 }
 

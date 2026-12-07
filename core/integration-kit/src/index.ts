@@ -101,7 +101,8 @@ export interface IntegrationPackage<C extends string = Category> {
   port: string
   /** Reads the platform's failures; the BFF answers each kind with its status. None: errors pass as thrown. */
   classifyError?: ClassifyError
-  /** The `CredentialsCheck` class the module provides and exports (its own token). None: always available. */
+  /** The `CredentialsCheck` class the module provides and exports (its own token). None: always available. Run for
+   * SHOPin's categories only; an integration of a shop's own category is never checked. */
   credentialsCheck?: abstract new (...args: never[]) => CredentialsCheck
 }
 

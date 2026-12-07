@@ -17,9 +17,12 @@ import { readSelection } from '@config/shop'
 
 const { all } = SHOP_INTEGRATIONS
 
-/** The integrations whose platform rejected the credentials at start: each one's check, once, in parallel. */
+/** The integrations whose platform rejected the credentials at start: each one's check, once, in parallel. SHOPin's
+ * categories only: a shop's own category gets its raw port (`own()`), so nothing would answer 503 for it. */
 const UNAVAILABLE = 'UNAVAILABLE'
-const checked = all.filter(({ integration }) => integration.credentialsCheck)
+const checked = Object.values(SHOP_INTEGRATIONS.byCategory)
+  .flat()
+  .filter(({ integration }) => integration.credentialsCheck)
 async function checkCredentials(
   checks: CredentialsCheck[]
 ): Promise<Set<InstalledIntegration>> {

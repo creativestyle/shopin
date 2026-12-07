@@ -486,7 +486,7 @@ test(
     "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
     { env: "COMMERCETOOLS_PROJECT_KEY=shop\n" },
     async (root) => {
-      const result = await setup(root, { install: false });
+      const result = await setup(root, { install: false, env: {} });
       assert.equal(result.ok, true);
       assert.deepEqual(integrationWorkspaces(root), [
         "integrations/commercetools/auth",
@@ -498,14 +498,14 @@ test(
         "COMMERCETOOLS_PROJECT_KEY=shop\n",
       );
       assert.ok(!result.written.includes(".env"));
+      // required ones are named once, on the line before the BFF stops; .env's line keeps the optional one
       for (const name of [
         "COMMERCETOOLS_CLIENT_ID",
         "COMMERCETOOLS_CLIENT_SECRET",
-        "COMMERCETOOLS_STORE_KEYS",
       ]) {
-        assert.ok(result.missingEnv.includes(name), name);
+        assert.ok(result.unset.includes(name), name);
       }
-      assert.ok(!result.missingEnv.includes("COMMERCETOOLS_PROJECT_KEY"));
+      assert.deepEqual(result.missingEnv, ["COMMERCETOOLS_STORE_KEYS"]);
       const log = mock.method(console, "log", () => {});
       try {
         report(result);
@@ -514,7 +514,7 @@ test(
       }
       assert.match(
         log.mock.calls.at(-1).arguments[0],
-        /^Set in \.env \(described in \.env\.example\): .*COMMERCETOOLS_CLIENT_ID/,
+        /^Set in \.env \(described in \.env\.example\): COMMERCETOOLS_STORE_KEYS$/,
       );
     },
   ),
@@ -536,6 +536,8 @@ test(
         "COMMERCETOOLS_CLIENT_SECRET",
         "COMMERCETOOLS_AUTH_URL",
       ]);
+      // the second line keeps only what the first does not name: no name in both, none the environment sets
+      assert.deepEqual(result.missingEnv, ["COMMERCETOOLS_STORE_KEYS"]);
       const log = mock.method(console, "log", () => {});
       try {
         report(result);

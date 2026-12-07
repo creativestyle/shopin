@@ -57,6 +57,43 @@ if (!CASES.skip) {
     throw new Error('the check itself failed')
   })
 }
+// A shop's own category: the BFF hands out its raw port (no 503), so its check must not run at start
+let ownChecks = 0
+if (!CASES.skip) {
+  class Check {}
+  class Reviews {}
+  Module({
+    providers: [
+      {
+        provide: Check,
+        useValue: {
+          check: async () => {
+            ownChecks++
+            return false
+          },
+        },
+      },
+      { provide: 'acme-reviews', useValue: {} },
+    ],
+    exports: [Check, 'acme-reviews'],
+  })(Reviews)
+  Object.assign(wiring.config, { categories: ['reviews'], reviews: 'acme' })
+  wiring.installed.push({
+    id: 'acme',
+    integration: {
+      descriptor: {
+        category: 'reviews',
+        name: 'acme',
+        description: 'acme',
+        env: [],
+        options: {},
+      },
+      module: Reviews,
+      port: 'acme-reviews',
+      credentialsCheck: Check,
+    },
+  })
+}
 // Not built at all when a case cannot run: nothing starts
 const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
 const { HttpErrorFilter } =
@@ -177,6 +214,12 @@ test(
     const response = await request(app.getHttpServer()).get('/bff/store-config')
     assert.equal(response.status, 200)
   }
+)
+
+test(
+  "a shop's own category is not checked at start: only SHOPin's categories can answer 503",
+  CASES,
+  () => assert.equal(ownChecks, 0)
 )
 
 test(
