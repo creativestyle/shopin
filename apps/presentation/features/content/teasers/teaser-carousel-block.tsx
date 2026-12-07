@@ -14,9 +14,11 @@ import {
 function TeaserCarouselItemContent({
   item,
   preload,
+  eager,
 }: {
   item: TeaserCarouselItem
   preload?: boolean
+  eager?: boolean
 }) {
   return (
     <>
@@ -28,6 +30,7 @@ function TeaserCarouselItemContent({
             className='object-cover'
             sizes='280px'
             preload={preload}
+            eager={eager}
           />
         </div>
       )}
@@ -43,10 +46,12 @@ function TeaserCarouselItemContent({
 export function TeaserCarouselBlock({
   teaser,
   imagePreload,
+  imageEager,
   carouselId,
 }: {
   teaser: CarouselTeaser
   imagePreload?: boolean
+  imageEager?: boolean
   carouselId?: string
 }) {
   const { title, items } = teaser
@@ -81,6 +86,9 @@ export function TeaserCarouselBlock({
                       imagePreload &&
                       index < CONTENT_CAROUSEL_PRELOAD_ITEM_COUNT
                     }
+                    eager={
+                      imageEager && index < CONTENT_CAROUSEL_PRELOAD_ITEM_COUNT
+                    }
                   />
                 </CmsLink>
               ) : (
@@ -88,6 +96,9 @@ export function TeaserCarouselBlock({
                   item={item}
                   preload={
                     imagePreload && index < CONTENT_CAROUSEL_PRELOAD_ITEM_COUNT
+                  }
+                  eager={
+                    imageEager && index < CONTENT_CAROUSEL_PRELOAD_ITEM_COUNT
                   }
                 />
               )}

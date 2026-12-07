@@ -1,11 +1,14 @@
 'use client'
 
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import ChevronLeftIcon from '@/public/icons/chevron-left.svg'
 import ChevronRightIcon from '@/public/icons/chevron-right.svg'
 import type { CarouselNavigationProps } from '@/types/carousel'
 import { cn } from '@/lib/utils'
 import { Button } from '../button'
+
+type NavDirection = 'prev' | 'next'
 
 /* TODO: Adjust button positions when tiles are impleneted! */
 export function CarouselNavigation({
@@ -33,10 +36,53 @@ export function CarouselNavigation({
     ? 'right-0 translate-x-full'
     : 'right-(--_fullbleed) mr-6'
 
+  const prevButtonRef = useRef<HTMLButtonElement | null>(null)
+  const nextButtonRef = useRef<HTMLButtonElement | null>(null)
+  const lostFocusRef = useRef<{
+    from: HTMLButtonElement
+    to: NavDirection
+  } | null>(null)
+
+  // Remember a keyboard-focused arrow that unmounts at the carousel boundary
+  const createButtonRef =
+    (direction: NavDirection) => (el: HTMLButtonElement | null) => {
+      const ref = direction === 'prev' ? prevButtonRef : nextButtonRef
+      ref.current = el
+      return () => {
+        ref.current = null
+        if (el?.matches(':focus-visible')) {
+          lostFocusRef.current = {
+            from: el,
+            to: direction === 'prev' ? 'next' : 'prev',
+          }
+        }
+      }
+    }
+  const [prevButtonCallbackRef] = useState(() => createButtonRef('prev'))
+  const [nextButtonCallbackRef] = useState(() => createButtonRef('next'))
+
+  // Move focus to the opposite arrow, or the scroller, instead of <body>
+  useLayoutEffect(() => {
+    const lostFocus = lostFocusRef.current
+    if (!lostFocus) {
+      return
+    }
+    lostFocusRef.current = null
+    if (lostFocus.from.isConnected) {
+      return
+    }
+    const button =
+      lostFocus.to === 'next' ? nextButtonRef.current : prevButtonRef.current
+    ;(button ?? document.getElementById(carouselId))?.focus({
+      preventScroll: true,
+    })
+  })
+
   return (
     <div className={className}>
       {!isAtStart && (
         <Button
+          ref={prevButtonCallbackRef}
           type='button'
           variant='secondary'
           scheme='white'
@@ -56,6 +102,7 @@ export function CarouselNavigation({
 
       {isNextSlidePossible && (
         <Button
+          ref={nextButtonCallbackRef}
           type='button'
           variant='secondary'
           scheme='white'

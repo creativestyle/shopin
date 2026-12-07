@@ -11,6 +11,7 @@ type Props = {
   className?: string
   sizes?: string
   preload?: boolean
+  eager?: boolean
 }
 
 /**
@@ -21,6 +22,7 @@ type Props = {
  * When `preload` is true, Next 16's `preload` prop is forwarded, which injects a
  * `<link rel="preload">` into `<head>`, and `fetchPriority="high"` is set on the
  * rendered img element (required for Lighthouse LCP audits).
+ * When only `eager` is true, the image skips lazy loading without a preload.
  */
 export function ContentImage({
   image,
@@ -28,6 +30,7 @@ export function ContentImage({
   className,
   sizes,
   preload,
+  eager,
 }: Props) {
   const url = image.url?.trim()
   if (!url) {
@@ -46,7 +49,11 @@ export function ContentImage({
       sizes={sizes}
       className={cn({ 'object-cover': useFill }, className)}
       {...(useFill ? { fill: true } : { width: width!, height: height! })}
-      {...(preload ? { preload: true, fetchPriority: 'high' as const } : {})}
+      {...(preload
+        ? { preload: true, fetchPriority: 'high' as const }
+        : eager
+          ? { loading: 'eager' as const }
+          : {})}
     />
   )
 }
