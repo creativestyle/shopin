@@ -95,6 +95,14 @@ export const ROUTES = {
   accountChangePassword: localePath('/account/my-data/change-password'),
   category: localePath(TEST_DATA.categoryPath),
   cmsPage: TEST_DATA.cmsPagePath && localePath(TEST_DATA.cmsPagePath),
+  browseCategory: localePath(TEST_DATA.browse.categoryPath),
+  discountedProduct: localePath(TEST_DATA.discountedProductPath),
+  regularProduct:
+    TEST_DATA.regularProductPath && localePath(TEST_DATA.regularProductPath),
+  categoriesOfSharedProduct:
+    TEST_DATA.productInTwoCategories?.categoryPaths.map((path) =>
+      localePath(path)
+    ),
   search: (term: string) =>
     `${localePath('/search')}?q=${encodeURIComponent(term)}`,
   mockedPaymentStep: (paymentId: string) =>

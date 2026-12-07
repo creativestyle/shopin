@@ -5,7 +5,7 @@
  * form that made it.
  */
 
-import { saveAddress } from '../support/bff-api'
+import { saveAddress } from '../support/checkout'
 import { expect, freshAccountTest, test } from '../support/fixtures'
 import {
   addressBook,
@@ -67,7 +67,7 @@ test.describe(
       'customer edits a saved address and finds the change after a reload',
       { tag: ['@desktop', '@priority-medium', '@unverified'] },
       async ({ page, freshAccount }) => {
-        await saveAddress(page.request, TEST_DATA.address, freshAccount.email)
+        await saveAddress(page, freshAccount.email)
         await openRoute(page, ROUTES.accountAddresses)
         await editSavedAddress(page, TEST_DATA.address, EDITED_ADDRESS)
 
@@ -81,7 +81,7 @@ test.describe(
       'customer makes a saved address the default shipping and billing address',
       { tag: ['@desktop', '@priority-medium', '@unverified'] },
       async ({ page, freshAccount }) => {
-        await saveAddress(page.request, TEST_DATA.address, freshAccount.email)
+        await saveAddress(page, freshAccount.email)
         await openRoute(page, ROUTES.accountAddresses)
         await makeDefaultAddress(page, TEST_DATA.address)
 
@@ -94,7 +94,7 @@ test.describe(
       'customer deletes a saved address and it stays gone after a reload',
       { tag: ['@desktop', '@priority-medium', '@unverified'] },
       async ({ page, freshAccount }) => {
-        await saveAddress(page.request, TEST_DATA.address, freshAccount.email)
+        await saveAddress(page, freshAccount.email)
         await openRoute(page, ROUTES.accountAddresses)
         await deleteSavedAddress(page, TEST_DATA.address)
 

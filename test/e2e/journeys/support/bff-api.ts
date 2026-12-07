@@ -8,7 +8,6 @@ import { expect, type APIRequestContext } from '@playwright/test'
 import type { OrdersResponse } from '@core/contracts/order/order'
 import { BFF_URL } from '../../config'
 import { LOCALE } from './i18n'
-import type { Address } from './test-data'
 
 export function bffApi(request: APIRequestContext, selection?: string) {
   const headers = {
@@ -121,18 +120,4 @@ export async function readPasswordResetToken(
     `mock-auth/inbox/password-reset?email=${encodeURIComponent(email)}`
   )
   return token
-}
-
-/** Saves `address` with `email` to the signed-in customer's address book, as no default. */
-export async function saveAddress(
-  request: APIRequestContext,
-  address: Address,
-  email: string
-) {
-  const { countryCode, ...fields } = address
-  await bffApi(request).post('customer/me/addresses', {
-    ...fields,
-    country: countryCode,
-    email,
-  })
 }
