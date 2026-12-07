@@ -4,7 +4,7 @@ import { PaymentService } from '../payment.service'
 
 const OWN_CART_ID = 'own-cart'
 
-function createService(psp: string | null = 'mock') {
+function createService(demoAuthorization = true) {
   const cartPaymentService = {
     recordPaymentAuthorization: jest.fn(),
     setPaymentMethod: jest.fn(),
@@ -21,7 +21,7 @@ function createService(psp: string | null = 'mock') {
   const tokenProvider = { getAuthStatus: jest.fn().mockResolvedValue(false) }
   const dataSourceFactory = {
     getServices: () => ({ cartPaymentService, paymentService }),
-    getCapabilities: () => ({ integrations: { psp } }),
+    pspAuthorizesDemoPayment: () => demoAuthorization,
   }
   const cartService = {
     getOrCreateCartId: jest.fn().mockResolvedValue(OWN_CART_ID),
@@ -48,11 +48,8 @@ describe('PaymentService.authorizeDemoPayment', () => {
     )
   })
 
-  it.each([
-    ['another provider', 'mollie'],
-    ['no provider', null],
-  ])('answers 404 with %s configured', async (_, psp) => {
-    const { service, cartPaymentService } = createService(psp)
+  it('answers 404 when the psp has no demo authorization (another psp, or none)', async () => {
+    const { service, cartPaymentService } = createService(false)
 
     await expect(
       service.authorizeDemoPayment(OWN_CART_ID)
