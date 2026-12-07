@@ -8,8 +8,6 @@ import type { CarouselNavigationProps } from '@/types/carousel'
 import { cn } from '@/lib/utils'
 import { Button } from '../button'
 
-type NavDirection = 'prev' | 'next'
-
 /* TODO: Adjust button positions when tiles are impleneted! */
 export function CarouselNavigation({
   currentIndex,
@@ -36,53 +34,34 @@ export function CarouselNavigation({
     ? 'right-0 translate-x-full'
     : 'right-(--_fullbleed) mr-6'
 
-  const prevButtonRef = useRef<HTMLButtonElement | null>(null)
-  const nextButtonRef = useRef<HTMLButtonElement | null>(null)
-  const lostFocusRef = useRef<{
-    from: HTMLButtonElement
-    to: NavDirection
-  } | null>(null)
+  const lostFocusFromRef = useRef<HTMLButtonElement | null>(null)
 
   // Remember a focused arrow that unmounts
-  const createButtonRef =
-    (direction: NavDirection) => (el: HTMLButtonElement | null) => {
-      const ref = direction === 'prev' ? prevButtonRef : nextButtonRef
-      ref.current = el
-      return () => {
-        ref.current = null
-        if (el && el.ownerDocument.activeElement === el) {
-          lostFocusRef.current = {
-            from: el,
-            to: direction === 'prev' ? 'next' : 'prev',
-          }
-        }
+  const [trackArrowFocus] = useState(
+    () => (el: HTMLButtonElement | null) => () => {
+      if (el && el.ownerDocument.activeElement === el) {
+        lostFocusFromRef.current = el
       }
     }
-  const [prevButtonCallbackRef] = useState(() => createButtonRef('prev'))
-  const [nextButtonCallbackRef] = useState(() => createButtonRef('next'))
+  )
 
-  // Move focus to the opposite arrow, or the scroller, instead of <body>
+  // Keep focus in the carousel instead of <body>, without reversing direction
   useLayoutEffect(() => {
-    const lostFocus = lostFocusRef.current
-    if (!lostFocus) {
+    const from = lostFocusFromRef.current
+    if (!from) {
       return
     }
-    lostFocusRef.current = null
-    if (lostFocus.from.isConnected) {
-      return
+    lostFocusFromRef.current = null
+    if (!from.isConnected) {
+      document.getElementById(carouselId)?.focus({ preventScroll: true })
     }
-    const button =
-      lostFocus.to === 'next' ? nextButtonRef.current : prevButtonRef.current
-    ;(button ?? document.getElementById(carouselId))?.focus({
-      preventScroll: true,
-    })
   })
 
   return (
     <div className={className}>
       {!isAtStart && (
         <Button
-          ref={prevButtonCallbackRef}
+          ref={trackArrowFocus}
           type='button'
           variant='secondary'
           scheme='white'
@@ -102,7 +81,7 @@ export function CarouselNavigation({
 
       {isNextSlidePossible && (
         <Button
-          ref={nextButtonCallbackRef}
+          ref={trackArrowFocus}
           type='button'
           variant='secondary'
           scheme='white'

@@ -184,24 +184,26 @@ describe('CarouselNavigation', () => {
       }
     }
 
-    it('moves focus to the next arrow when the focused previous arrow disappears', () => {
+    const getScroller = () => screen.getByTestId('scroller')
+
+    it('moves focus to the slides container when the focused previous arrow disappears', () => {
       const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
       getPrevButton()!.focus()
 
       rerenderWith({ currentIndex: 1 })
 
       expect(getPrevButton()).not.toBeInTheDocument()
-      expect(getNextButton()).toHaveFocus()
+      expect(getScroller()).toHaveFocus()
     })
 
-    it('moves focus to the previous arrow when the focused next arrow disappears', () => {
+    it('moves focus to the slides container when the focused next arrow disappears', () => {
       const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
       getNextButton()!.focus()
 
       rerenderWith({ currentIndex: 2, isNextSlidePossible: false })
 
       expect(getNextButton()).not.toBeInTheDocument()
-      expect(getPrevButton()).toHaveFocus()
+      expect(getScroller()).toHaveFocus()
     })
 
     it('moves focus to the slides container when no arrow is left', () => {
@@ -210,13 +212,13 @@ describe('CarouselNavigation', () => {
 
       rerenderWith({ currentIndex: 1, isNextSlidePossible: false })
 
-      expect(screen.getByTestId('scroller')).toHaveFocus()
+      expect(getScroller()).toHaveFocus()
     })
 
     it('moves focus without scrolling the page', () => {
       const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
       getPrevButton()!.focus()
-      const focus = jest.spyOn(getNextButton()!, 'focus')
+      const focus = jest.spyOn(getScroller(), 'focus')
 
       rerenderWith({ currentIndex: 1 })
 
@@ -233,7 +235,7 @@ describe('CarouselNavigation', () => {
 
       rerenderWith({ currentIndex: 1 })
 
-      expect(getNextButton()).toHaveFocus()
+      expect(getScroller()).toHaveFocus()
     })
 
     it('leaves focus alone when an unfocused arrow disappears', () => {
