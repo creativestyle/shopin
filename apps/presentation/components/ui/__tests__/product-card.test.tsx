@@ -136,6 +136,21 @@ describe('ProductCard', () => {
     expect(container.textContent).not.toMatch(/€|\d+,\d{2}/)
   })
 
+  it('is an article named after its product', () => {
+    render(
+      <ProductCard
+        data={{
+          slug: 'shirt',
+          name: 'Shirt',
+          image: { src: '/a.jpg', alt: 'Shirt' },
+          id: '1',
+        }}
+        locale='de'
+      />
+    )
+    expect(screen.getByRole('article', { name: 'Shirt' })).toBeInTheDocument()
+  })
+
   it('shows the amount when the product has a price', () => {
     const data: ProductCardResponse = {
       slug: 'nice-product',
