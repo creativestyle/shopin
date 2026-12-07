@@ -10,7 +10,7 @@ import {
   DEMO_PAYMENT_PROVIDER,
   SetPaymentMethodRequestSchema,
 } from '@core/contracts/cart/payment-method'
-import { CartService, cartStore } from './cart.service'
+import { CartService, saveCart } from './cart.service'
 
 type PaymentInfo = NonNullable<CartResponse['paymentInfo']>
 
@@ -67,8 +67,8 @@ export class CartPaymentService {
       },
     }
 
-    cartStore.set(cartId, updatedCart)
-    return updatedCart
+    saveCart(updatedCart)
+    return this.cartService.getCart(cartId)
   }
 
   /** The cart may have changed since the payment was set (a discount code, a quantity): bring its amount up to date. */
@@ -93,7 +93,7 @@ export class CartPaymentService {
       // A demo authorization of another amount lapses
       authorizationStore.delete(cartId)
     }
-    cartStore.set(cartId, {
+    saveCart({
       ...cart,
       paymentInfo: { ...cart.paymentInfo, amount: cart.grandTotal },
     })

@@ -3,6 +3,7 @@
 import { CartItem } from './components/cart-item/cart-item'
 import { CartSummary } from './components/cart-summary'
 import { CartActions } from './components/cart-actions'
+import { CartExtra } from './cart-extra'
 import { EmptyCart } from './components/empty-cart'
 import { useTranslations } from 'next-intl'
 import { useCart } from './cart-use-cart'
@@ -40,6 +41,7 @@ export function CartContent() {
             />
           ))}
         </div>
+        <CartExtra cart={cart} />
       </div>
       <div className='h-fit xl:sticky xl:top-4 xl:w-full xl:max-w-lg'>
         <CartSummary
