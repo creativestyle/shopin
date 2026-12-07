@@ -152,11 +152,11 @@ export const Carousel = ({
       }
     >
       <div className='relative row-start-1 focus-within:[&_button[type=button]]:opacity-100 [&:hover_button[type=button]]:opacity-100'>
-        {/* Navigation arrows */}
-        {navigation && needsNavigation && (
+        {/* Navigation arrows; stays mounted so a focused arrow can hand off focus */}
+        {navigation && (
           <CarouselNavigation
-            currentIndex={isAtStart ? 1 : 2}
-            isNextSlidePossible={isNextSlidePossible}
+            currentIndex={isAtStart || !needsNavigation ? 1 : 2}
+            isNextSlidePossible={needsNavigation && isNextSlidePossible}
             onSlideToPrev={slideToPrev}
             onSlideToNext={slideToNext}
             carouselId={carouselId}

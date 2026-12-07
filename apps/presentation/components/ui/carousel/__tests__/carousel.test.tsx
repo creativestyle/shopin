@@ -235,4 +235,33 @@ describe('Carousel', () => {
       )
     })
   })
+
+  describe('Focus when navigation is no longer needed', () => {
+    const renderCarousel = (slideCount: number) => (
+      <Carousel
+        gridConfig={3}
+        scrollbar={false}
+      >
+        {Array.from({ length: slideCount }, (_, i) => (
+          <CarouselSlide key={i}>Slide {i + 1}</CarouselSlide>
+        ))}
+      </Carousel>
+    )
+
+    it('moves focus from an arrow to the slides container when all slides fit', () => {
+      const { rerender } = render(renderCarousel(6))
+      const scroller = screen
+        .getByRole('region')
+        .querySelector<HTMLElement>('[role=group]')!
+      Object.defineProperty(scroller, 'scrollWidth', { value: 600 })
+      Object.defineProperty(scroller, 'clientWidth', { value: 300 })
+      fireEvent.scroll(scroller)
+      screen.getByRole('button', { name: /nextSlide/ }).focus()
+
+      rerender(renderCarousel(3))
+
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      expect(scroller).toHaveFocus()
+    })
+  })
 })
