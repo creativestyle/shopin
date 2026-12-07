@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, type MouseEvent } from 'react'
+import { type FC, type MouseEvent, useId } from 'react'
 import { Link } from '@/lib/navigation'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
@@ -26,6 +26,7 @@ export const OrderHistoryDetail: FC<OrderHistoryDetailProps> = ({
   const router = useRouter()
   const searchParams = useSearchParams()
   const { order, isLoading, error } = useOrderDetail(orderId)
+  const itemsHeadingId = useId()
 
   const handleBack = (e: MouseEvent<HTMLAnchorElement>) => {
     if (searchParams.get('from') === 'orders' && window.history.length > 1) {
@@ -95,15 +96,25 @@ export const OrderHistoryDetail: FC<OrderHistoryDetailProps> = ({
       />
 
       <div className='mb-6 space-y-0'>
-        <h3 className='mb-2 font-medium'>{t('items')}</h3>
-        {order.lineItems.map((item) => (
-          <OrderDetailLineItem
-            key={item.id}
-            item={item}
-            currency={order.currency}
-            locale={locale}
-          />
-        ))}
+        <h3
+          id={itemsHeadingId}
+          className='mb-2 font-medium'
+        >
+          {t('items')}
+        </h3>
+        <ul
+          role='list'
+          aria-labelledby={itemsHeadingId}
+        >
+          {order.lineItems.map((item) => (
+            <OrderDetailLineItem
+              key={item.id}
+              item={item}
+              currency={order.currency}
+              locale={locale}
+            />
+          ))}
+        </ul>
       </div>
 
       <OrderDetailSummary

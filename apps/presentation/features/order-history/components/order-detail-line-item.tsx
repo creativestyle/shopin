@@ -19,7 +19,7 @@ export const OrderDetailLineItem: FC<OrderDetailLineItemProps> = ({
   const t = useTranslations('orderHistory')
 
   return (
-    <div className='flex gap-4 border-b border-gray-200 py-6 first:pt-0 last:border-0'>
+    <li className='flex gap-4 border-b border-gray-200 py-6 first:pt-0 last:border-0'>
       {item.imageUrl ? (
         <div className='relative h-28 w-28 shrink-0 overflow-hidden rounded border border-gray-200 bg-gray-50'>
           <Image
@@ -91,6 +91,6 @@ export const OrderDetailLineItem: FC<OrderDetailLineItemProps> = ({
           />
         </div>
       </div>
-    </div>
+    </li>
   )
 }
