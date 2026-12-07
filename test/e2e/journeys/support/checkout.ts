@@ -1,10 +1,10 @@
 /**
- * Checkout preparation and walks: a product put in the cart from its page, a
- * guest walked to the review step and, for tests that start inside checkout,
- * every earlier step filled through the BFF.
+ * Checkout preparation and walks: a product put in the cart from its page (also
+ * in another session's browser), a guest walked to the review step and, for
+ * tests that start inside checkout, every earlier step filled through the BFF.
  */
 
-import { expect, type Page } from '@playwright/test'
+import { expect, type BrowserContext, type Page } from '@playwright/test'
 import { bffApi, listOrders, signInThroughBff } from './bff-api'
 import type { Account } from './fixtures'
 import {
@@ -16,18 +16,31 @@ import {
   findProductUrl,
   openRoute,
   productPage,
+  readCartLineNames,
 } from './pages'
 import { ROUTES, TEST_DATA, uniqueEmail } from './test-data'
 
-/** Adds a product of the test-data category from its product page. */
-export async function addProductToCart(page: Page) {
-  await openRoute(page, await findProductUrl(page))
+/** Adds a product from its product page: the one at `href`, or one of the test-data category. */
+export async function addProductToCart(page: Page, href?: string) {
+  await openRoute(page, href ?? (await findProductUrl(page)))
   const added = page.waitForResponse(
     (res) =>
       res.url().includes('/cart/items') && res.request().method() === 'POST'
   )
   await productPage.addToBasket(page).click()
   expect((await added).ok(), 'add to cart').toBe(true)
+}
+
+/** Adds the product at `href` in another session's browser and returns its cart line's name. */
+export async function addCartLineIn(
+  context: BrowserContext,
+  href: string
+): Promise<string> {
+  const page = await context.newPage()
+  await addProductToCart(page, href)
+  const [name] = await readCartLineNames(page, 1)
+  await page.close()
+  return name
 }
 
 /** Walks a guest from an empty cart to the review step with the test data and `paymentMethod`. */
