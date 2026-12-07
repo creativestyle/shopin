@@ -8,6 +8,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 ### Tests
 
+#### journeys/auth/register-sign-in.spec.ts
+
+- **Register, sign in, guest cart kept**
+  - guest registers and keeps both cart lines
+  - customer signs in with a guest line and keeps it beside their earlier line
+  - signing out leaves no customer lines in the cart
+  - after sign-out the account and orders lead to sign-in without customer data
+
 #### journeys/checkout/guest-checkout.spec.ts
 
 - **Guest checkout**
@@ -92,8 +100,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/checkout.ts
 
-- `addProductToCart(page)` — Adds a product of the test-data category from its product page.
+- `addProductToCart(page, href)` — Adds a product from its product page: the one at `href`, or one of the test-data category.
 - `openCheckoutFromCart(page)` — Opens the cart from the add-to-cart sheet and goes on to checkout.
+- `addCartLineIn(context, href)` — Adds the product at `href` in another session's browser and returns its cart line's name.
 - `walkGuestCheckoutToReview(page, { email, paymentMethod })` — Walks a guest from an empty cart to the review step with the test data and `paymentMethod`.
 - `shipToBillingAddressAndReview(page, paymentMethod)` — On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step.
 - `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.
@@ -119,8 +128,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `MOCK_ONLY_TAG`
 - `LOCAL_ONLY_TAG`
 - `newApiContext(browser)` _(this file only)_
+- `accountDetails(label)` _(this file only)_
+- `logAccount(email)` _(this file only)_
 - `createAccount(browser, label)` _(this file only)_ — Registers and confirms an account through the BFF.
 - `signIn(browser, account)` _(this file only)_
+- `blockOutsideRequests(context)` _(this file only)_ — On the local mock stack, aborts browser requests to outside hosts; the returned check fails if any were made.
+- `cleanUpSession(context, testInfo)` _(this file only)_ — Empties the session's cart and wishlist on integrations that keep them, logging what it could not.
 - `emptyCustomerCartFixture({ context }, use)` _(this file only)_
 - `test`
 - `signedInTest` — Signs in (per test) as the worker's account, with an empty cart. A test that signs out ends only its own session; one that changes the password, e-mail, addresses or order history uses `freshAccountTest` instead.
@@ -183,10 +196,16 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page showing these headings, not a not-found page.
 - `expectProductPage(page, href)` — Checks the shopper is on the product page a product link led to.
 - `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
-- `cartPage`: `heading`, `emptyMessage`, `checkout`
+- `cartPage`: `heading`, `emptyMessage`, `checkout`, `lines`, `line`, `lineQuantity`
+- `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
+- `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
 - `wishlistPage`: `heading`
-- `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`
-- `accountPages`: `overviewHeading`, `ordersHeading`, `myDataHeading`, `myDataTab`
+- `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`
+- `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.
+- `signInAs(page, account)` — Fills and sends the sign-in form and waits for the account overview it leads to.
+- `signOut(page)` — Signs out from the account overview and waits for the sign-in page it leads to.
+- `expectSignInRequired(page, path, account)` — Opens a signed-in route and checks it sends a guest to sign-in without showing the account.
+- `accountPages`: `overviewHeading`, `ordersHeading`, `logout`, `myDataHeading`, `myDataTab`
 - `checkoutPages`: `step`, `activeStep`, `paymentCallbackHeading`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
 - `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
 - `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.
@@ -194,7 +213,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readOneLineSummary(page)` — Reads the one cart line's name and the total from the checkout summary.
 - `expectOrderConfirmation(page, order)` — Checks the confirmation of a one-line order to the test-data address; returns its number.
 - `readOrderNumber(page)` _(this file only)_ — Reads the order number from the confirmation's order-number line.
-- `addressFieldName(key)` _(this file only)_ — Label of an address form field; the storefront marks required ones with a trailing `*`.
+- `fieldName(labelKey)` _(this file only)_ — Label of a form field; the storefront marks required ones with a trailing `*`.
+- `addressFieldName(key)` _(this file only)_
 - `countryName(countryCode)` _(this file only)_
 - `addressForm`: `field`, `country`, `countryOption` _(this file only)_
 - `fillAddressForm(scope, email)` — Fills the address form inside `scope` with the test-data address and the e-mail.
@@ -214,6 +234,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `declineOnMockedPaymentPage(page)` — Declines the payment on the demo payment page and waits for the review step.
 - `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed).
 - `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
+- `findProductUrls(page, count)` — Opens the test-data category and returns the product pages of `count` products it lists, no two sharing a name.
 - `findProductUrl(page)` — Opens the test-data category and returns the URL of a product it lists.
 - `expireStorefrontCache(request)` — Expires the journey storefront's Data Cache, so its next render fetches from the BFF.
 - `storefrontStatus(request, path)` — Status of a storefront page fetched without a browser (only its server talks to the BFF).
