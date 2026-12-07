@@ -164,8 +164,11 @@ export async function commerceContract({
     s.productSearchService.searchProducts({ query: listed.name, limit: 12 })
   )
 
+  // A new guest and customer each run: the suite may run several times against one platform
+  const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
   // A guest's cart, through checkout
-  actAs({ anonymousId: 'contract-guest' })
+  actAs({ anonymousId: `contract-guest-${run}` })
   const carts = s.cartService
   const created = await check('createCart', CartResponseSchema, () =>
     carts.createCart()
@@ -255,8 +258,6 @@ export async function commerceContract({
 
   // A customer an outside sign-in links, who takes the guest's cart over
   const links = s.customerLinkService
-  // A new customer each run: the suite may run several times against one platform
-  const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const identity = {
     provider: 'contract',
     subject: `contract-${run}`,
@@ -286,7 +287,7 @@ export async function commerceContract({
     expect(found?.id === customer.id, 'the second id finds no customer')
   })
   await check('adoptGuest', undefined, () =>
-    links.adoptGuest('contract-guest', customer.id)
+    links.adoptGuest(`contract-guest-${run}`, customer.id)
   )
   actAs({ customerId: customer.id })
   await check('adoptGuest', CartResponseSchema, async () => {

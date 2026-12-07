@@ -199,7 +199,7 @@ function importVisitors(check) {
 }
 
 /** Workspace code an integration never imports, declared or not. */
-const APP_CODE = /^@(apps|demo|test)\//;
+const APP_CODE = /^@(apps|demo|test)\/|^@config\/shop$/;
 const KIT = "@core/integration-kit";
 /** `@types/<name>` for a package name (`@scope/name` → `@types/scope__name`). */
 const typesOf = (name) => `@types/${name.replace(/^@/, "").replace("/", "__")}`;
@@ -564,15 +564,26 @@ export const noVendorName = {
       return {};
     const ids = integrationFolders(findRepoRoot(path.dirname(filename)));
     const vendors = ids.filter((id) => !COMMON_WORDS.has(id));
-    const pattern = vendors.length && new RegExp(vendors.join("|"), "gi");
+    const pattern =
+      vendors.length &&
+      new RegExp(
+        vendors.map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"),
+        "gi",
+      );
     const sourceCode = context.sourceCode ?? context.getSourceCode();
 
     function name(node, text) {
-      // a match runs on into no lowercase letter: `acmeClient` and `ACME_URL` name it, `AcmeAnything` in `acmeanything` not
+      // a match starts a word (after no letter, after a lowercase letter when capitalised, or as `Acme` after a capital)
+      // and runs on into no lowercase letter: `acmeClient`, `isAcme`, `IAcmeClient` and `ACME_URL` name it,
+      // `acmeanything` and `anotherThing` (other) not
       const vendor =
         pattern &&
         [...(text ?? "").matchAll(pattern)].find(
-          (m) => !/[a-z]/.test(text[m.index + m[0].length] ?? ""),
+          (m) =>
+            !/[a-z]/.test(text[m.index + m[0].length] ?? "") &&
+            (!/[a-z]/i.test(text[m.index - 1] ?? "") ||
+              /[a-z][A-Z]/.test(text.slice(m.index - 1, m.index + 1)) ||
+              /^[A-Z][a-z]/.test(m[0])),
         )?.[0];
       if (vendor) {
         const short = text.length > 60 ? `${text.slice(0, 57)}...` : text;
@@ -619,10 +630,25 @@ export const noVendorName = {
           name(comment, comment.value);
       },
       Literal: (node) =>
-        typeof node.value === "string" && name(node, node.value),
+        name(
+          node,
+          typeof node.value === "string" ? node.value : node.regex?.pattern,
+        ),
       TemplateElement: (node) => name(node, node.value.cooked),
       JSXText: (node) => name(node, node.value),
       Identifier: (node) => name(node, node.name),
+      JSXIdentifier: (node) => name(node, node.name),
+      PrivateIdentifier: (node) => name(node, node.name),
+      // `['mock'].includes(id)`, `[P].indexOf(id)`
+      CallExpression(node) {
+        const callee = node.callee;
+        if (
+          callee.type === "MemberExpression" &&
+          callee.object.type === "ArrayExpression" &&
+          ["includes", "indexOf"].includes(callee.property.name)
+        )
+          for (const element of callee.object.elements) branch(node, element);
+      },
       BinaryExpression(node) {
         if (COMPARISON.has(node.operator)) {
           branch(node, node.left);

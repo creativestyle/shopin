@@ -290,6 +290,12 @@ ruleTester.run("integration-boundaries", integrationBoundaries, {
       code: "import { fixture } from '@test/e2e/fixtures'",
       errors: [{ messageId: "notAllowed" }],
     },
+    // the shop config imports every integration: declared or not
+    {
+      filename: commerce("src/x.ts"),
+      code: "import { shop } from '@config/shop'",
+      errors: [{ messageId: "notAllowed" }],
+    },
     // the kit's core is not for integrations
     {
       filename: commerce("src/x.ts"),
@@ -710,6 +716,8 @@ ruleTester.run("no-vendor-name", noVendorName, {
     },
     // a vendor's name run on into a longer lowercase word is not that name
     { filename: app("src/x.ts"), code: "const isAcmeanything = 1" },
+    // nor is a vendor's name inside a longer word
+    { filename: app("src/x.ts"), code: "const anotherThing = 1" },
     // a composition root setup writes imports the configured integrations by name
     {
       filename: app("src/integrations.generated.ts"),
@@ -765,6 +773,34 @@ ruleTester.run("no-vendor-name", noVendorName, {
       languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
       errors: [{ messageId: "vendorName" }],
     },
+    {
+      filename: app("src/x.tsx"),
+      code: "const a = <p acmeId={1} />",
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+      errors: [{ messageId: "vendorName" }],
+    },
+    {
+      filename: app("src/x.ts"),
+      code: "class C { #acmeKey = 1 }",
+      errors: [{ messageId: "vendorName" }],
+    },
+    {
+      filename: app("src/x.ts"),
+      code: "const host = /api\\.acme\\.io/",
+      errors: [{ messageId: "vendorName" }],
+    },
+    // a name after a lowercase one: camelCase
+    {
+      filename: app("src/x.ts"),
+      code: "const isAcme = 1",
+      errors: [{ messageId: "vendorName" }],
+    },
+    // a capitalised name after a capital: a prefix or an acronym
+    {
+      filename: app("src/x.ts"),
+      code: "interface IAcmeClient {}",
+      errors: [{ messageId: "vendorName" }],
+    },
     // a provider-id branch
     {
       filename: app("src/x.ts"),
@@ -801,6 +837,17 @@ ruleTester.run("no-vendor-name", noVendorName, {
     {
       filename: app("src/x.ts"),
       code: "type P = 'x'\nconst P = 'mock'\nif (id === P) {}",
+      errors: [{ messageId: "providerBranch" }],
+    },
+    // a list of ids
+    {
+      filename: app("src/x.ts"),
+      code: "if (['mock', 'x'].includes(id)) {}",
+      errors: [{ messageId: "providerBranch" }],
+    },
+    {
+      filename: core("src/x.ts"),
+      code: "const P = 'mock'\nif ([P].indexOf(id) >= 0) {}",
       errors: [{ messageId: "providerBranch" }],
     },
   ],

@@ -23,6 +23,8 @@ In the copy:
   `PortErrorKind`). The commercetools one is in `integrations/commercetools/commerce/src/index.ts`.
 - `src/generators/` and `src/helpers/generateSeed.ts` build the mock's invented data: delete them once nothing
   uses them.
+- `src/__tests__/`: delete `mock-*.spec.ts`, which test the mock's own data. Keep `contract.spec.ts`, with its
+  `MockApiModule` import changed to your client module.
 
 ## 2. Replace the sources
 
@@ -70,7 +72,9 @@ The mock needs no account, so its run is part of `npm run test`. Against a real 
 
 - **Keep it out of `test`.** `npm run test` and the CI matrix run without your credentials (turbo passes no
   variables a task does not list). Move the spec to its own script, e.g. `"test:contract": "jest --testRegex
-contract\\.spec\\.ts$"`, and exclude it from `test`.
+contract\\.spec\\.ts$"`, and exclude it from `test`: set the package's jest `testRegex` to
+  `^(?!.*contract\\.spec\\.ts$).*\\.spec\\.ts$` (the script's `--testRegex` overrides it). Not
+  `testPathIgnorePatterns`, which applies to the script's run too.
 - **Give the stand-in what your module injects:** your token under `ACCESS_TOKEN_TOKEN` if your sign-in is the
   platform's own, `ConfigModule.forRoot()` if you read credentials with `ConfigService`.
 - **Run it against a test project** with its credentials in the environment and a `discountCode` it accepts:

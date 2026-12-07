@@ -1230,6 +1230,24 @@ test(
 );
 
 test(
+  "config:check passes when the lockfile keeps an integration npm marks extraneous",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    assert.equal((await setup(root, { install: false })).ok, true);
+    writeFileSync(
+      join(root, "package-lock.json"),
+      JSON.stringify({
+        packages: {
+          "integrations/mock/commerce": { name: "@integrations/mock-commerce" },
+          "integrations/mock/core": { name: "@integrations/mock-core" },
+          "integrations/mock/auth": { extraneous: true },
+        },
+      }),
+    );
+    assert.deepEqual(await configCheck(root), { ok: true, errors: [] });
+  }),
+);
+
+test(
   "removing one part of a vendor, then the whole vendor: no import, config line or script is left",
   withShop(
     "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
@@ -1309,7 +1327,7 @@ test(
 );
 
 test(
-  "a root script for a package only switched away from, or naming a path that is no package, stays",
+  "a root script for a package only switched away from, naming a path that is no package, or filtering by a glob, stays",
   withShop(
     "  demo: false,\n  commerce: 'mock',\n  cms: 'contentful',",
     {},
@@ -1318,6 +1336,7 @@ test(
       const scripts = {
         "cms:migrate": "npm run migrate -w @integrations/contentful-migration",
         "lint:migration": "eslint integrations/contentful/migration",
+        "test:mock": "turbo run test --filter=@integrations/mock-*",
       };
       const rootJson = readJson(root, "package.json");
       rootJson.scripts = { ...rootJson.scripts, ...scripts };

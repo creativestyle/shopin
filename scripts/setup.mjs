@@ -239,7 +239,7 @@ export async function planFiles(root, { shop, available, support }) {
   // for a switch back)
   const onDisk = new Set([...available, ...support].map((p) => p.packageName));
   const runsDeleted = (command) =>
-    (command.match(/@integrations\/[\w.-]+/g) ?? []).some(
+    (command.match(/@integrations\/[\w.-]+(?![\w.*-])/g) ?? []).some(
       (name) => !onDisk.has(name),
     ) ||
     [
@@ -581,10 +581,11 @@ export async function configCheck(root = REPO) {
     const configured = new Set(
       shopPackages(checked).packages.map((p) => p.path),
     );
-    // a package's own entry, not the dependencies npm nests below it
-    const locked = Object.keys(readJson(lockFile).packages ?? {}).map((path) =>
-      path.split("/").slice(0, 3).join("/"),
-    );
+    // a package's own entry, not the dependencies npm nests below it; npm keeps a workspace dropped from the root
+    // package.json as `extraneous`
+    const locked = Object.entries(readJson(lockFile).packages ?? {})
+      .filter(([, entry]) => !entry.extraneous)
+      .map(([path]) => path.split("/").slice(0, 3).join("/"));
     for (const path of new Set(locked)) {
       if (path.startsWith(`${INTEGRATIONS}/`) && !configured.has(path)) {
         errors.push(

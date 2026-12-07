@@ -23,7 +23,7 @@ const folders = (path) =>
     .filter((entry) => entry.isDirectory())
     .map((entry) => `${path}/${entry.name}`);
 
-test("every integration's tsconfigs take integration.json last, and set no paths of their own", () => {
+test("every integration's tsconfigs take integration.json last, and set no paths or baseUrl of their own", () => {
   // integrations and vendor cores (tooling packages, without a descriptor, are not built into the shop)
   const packages = folders("integrations")
     .flatMap(folders)
@@ -41,8 +41,9 @@ test("every integration's tsconfigs take integration.json last, and set no paths
         const { extends: base, compilerOptions } = JSON.parse(
           readFileSync(join(REPO, path), "utf8"),
         );
-        // `paths` is replaced, not merged: a later base or the file's own would drop the mapping
-        if (compilerOptions?.paths) return true;
+        // `paths` is replaced, not merged: a later base or the file's own would drop the mapping; a `baseUrl` moves
+        // where it resolves from
+        if (compilerOptions?.paths || compilerOptions?.baseUrl) return true;
         // a tsconfig extending the package's own tsconfig.json inherits it
         return (
           base !== "./tsconfig.json" && [base].flat().at(-1) !== INTEGRATION

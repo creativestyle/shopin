@@ -5,6 +5,7 @@
     "@acme/sdk": "*",
     "@apps/bff": "*",
     "@config/constants": "*",
+    "@config/shop": "*",
     "@core/contracts": "*",
     "@core/i18n": "*",
     "@core/integration-kit": "*",

@@ -47,7 +47,7 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling
 - **`NEXT_DRAFT_MODE_SECRET`** – CMS draft/preview (only when the configured CMS has a preview)
 
-Each integration declares the variables it reads in its `src/descriptor.ts`; `npm run setup` adds the missing names to
+Each integration declares the variables it reads in its `src/descriptor.ts`; `npm run setup` lists the names missing from
 `.env`. For the full list and descriptions, see [root `.env.example`](../../.env.example) and the [root README – Installation](../../README.md#installation).
 
 ## License
