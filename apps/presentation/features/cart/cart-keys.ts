@@ -12,5 +12,6 @@ export const cartKeys = {
       [...cartKeys.all, 'mutations', 'applyDiscountCode'] as const,
     removeDiscountCode: () =>
       [...cartKeys.all, 'mutations', 'removeDiscountCode'] as const,
+    setFields: () => [...cartKeys.all, 'mutations', 'setFields'] as const,
   },
 }
