@@ -11,6 +11,7 @@ import type {
   AddressResponse,
   AddressesResponse,
 } from '@core/contracts/customer/address'
+import type { LogoutRequest } from '@core/contracts/auth/logout'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 
 @Injectable()
@@ -35,6 +36,12 @@ export class CustomerService {
   }): Promise<void> {
     const { customerService } = this.dataSourceFactory.getServices()
     return customerService.changeCustomerPassword(changeCustomerPasswordRequest)
+  }
+
+  /** Revokes the session's tokens at the auth integration, as sign-out does. */
+  async revokeSession(tokens: LogoutRequest): Promise<void> {
+    const { logoutService } = this.dataSourceFactory.getAuthServices()
+    await logoutService.logout(tokens)
   }
 
   async changeCustomerEmail(

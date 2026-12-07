@@ -110,12 +110,16 @@ function testDataAddress(email: string) {
   return { ...address, country: countryCode, email }
 }
 
-/** Saves the test-data address to the signed-in customer's address book as default billing and shipping address. */
-export async function saveDefaultAddress(page: Page, email: string) {
+/** Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address. */
+export async function saveAddress(
+  page: Page,
+  email: string,
+  { asDefault = false } = {}
+) {
   await bffApi(page.context().request).post('customer/me/addresses', {
     ...testDataAddress(email),
-    isDefaultBilling: true,
-    isDefaultShipping: true,
+    isDefaultBilling: asDefault,
+    isDefaultShipping: asDefault,
   })
 }
 

@@ -8,6 +8,18 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 ### Tests
 
+#### journeys/account/profile.spec.ts
+
+- **Account: profile, addresses, password**
+  - customer changes the name and sees it after a reload
+  - customer adds an address and finds it after a reload
+  - customer edits a saved address and finds the change after a reload
+  - customer makes a saved address the default shipping and billing address
+  - customer deletes a saved address and it stays gone after a reload
+  - customer changes the password and signs in with the new one
+  - a password reset request reads the same for a known and an unknown e-mail
+  - shopper sets a new password through the reset link and signs in with it
+
 #### journeys/auth/register-sign-in.spec.ts
 
 - **Register, sign in, guest cart kept**
@@ -97,6 +109,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `emptyWishlist(api)` — Removes every item of the session's wishlist; returns its id, if it has one.
 - `bffStatus(request, route, options)` — Status of a plain GET to a BFF route, e.g. bffStatus(request, 'csrf/token').
 - `cartProductIds(api)` — The product ids in the session's cart, in order (none without a cart).
+- `readPasswordResetToken(request, email)` — The token of the latest password reset mail to `email`, from the inbox only mock auth serves.
 
 #### journeys/support/checkout.ts
 
@@ -108,7 +121,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.
 - `ordersAfterSignIn(page, account)` — Signs the page's guest session in as `account` and lists its orders, the guest's included.
 - `testDataAddress(email)` _(this file only)_ — The test-data address with `email`, as the BFF takes it.
-- `saveDefaultAddress(page, email)` — Saves the test-data address to the signed-in customer's address book as default billing and shipping address.
+- `saveAddress(page, email, { asDefault = false })` — Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address.
 - `prepareCheckout(page)` — A cart with a product and every checkout step completed, ready for review.
 - `placeOrderThroughBff(page)` — Places an order of one product through the BFF, paid on the demo payment provider; returns its number.
 
@@ -136,8 +149,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `cleanUpSession(context, testInfo)` _(this file only)_ — Empties the session's cart and wishlist on integrations that keep them, logging what it could not.
 - `emptyCustomerCartFixture({ context }, use)` _(this file only)_
 - `test`
-- `signedInTest` — Signs in (per test) as the worker's account, with an empty cart. A test that signs out ends only its own session; one that changes the password, e-mail, addresses or order history uses `freshAccountTest` instead.
-- `freshAccountTest` — Signs in as an account of its own: for tests that change the account (password, e-mail, addresses, orders) or end its access.
+- `signedInTest` — Signs in (per test) as the worker's account, with an empty cart. A test that signs out ends only its own session; one that changes the account (its name, addresses, password, e-mail or order history) uses `freshAccountTest` instead.
+- `freshAccountTest` — Signs in as an account of its own: for tests that change the account (name, password, e-mail, addresses, orders) or end its access.
 
 #### journeys/support/i18n.ts
 
@@ -200,12 +213,27 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
 - `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
 - `wishlistPage`: `heading`
-- `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`
+- `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`, `passwordReset`, `resetPasswordButton`
 - `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.
 - `signInAs(page, account)` — Fills and sends the sign-in form and waits for the account overview it leads to.
 - `signOut(page)` — Signs out from the account overview and waits for the sign-in page it leads to.
 - `expectSignInRequired(page, path, account)` — Opens a signed-in route and checks it sends a guest to sign-in without showing the account.
-- `accountPages`: `overviewHeading`, `ordersHeading`, `logout`, `myDataHeading`, `myDataTab`
+- `requestPasswordReset(page, email)` — Sends the forgot-password form for `email` and waits for the page saying a link is on its way.
+- `expectResetLinkMessage(page)` — Checks the forgot-password success page: the same words whether or not the address has an account.
+- `resetPasswordThroughLink(page, token, password)` — Opens a password reset link, sets `password` and waits for sign-in to confirm the reset.
+- `accountPages`: `overviewHeading`, `ordersHeading`, `logout`, `myDataHeading`, `changePassword`, `myDataTab`
+- `contactData`: `edit`, `sheet`, `field`, `save`, `value` — My Data's contact data: a card listing the customer's details, edited in a sheet.
+- `changeName(page, name)` — Changes the customer's first and last name in the contact data sheet and waits for the card to show them.
+- `expectName(page, name)` — Checks the contact data card shows this first and last name.
+- `savedAddressName(address)` _(this file only)_ — The name a saved address's card and buttons go by: its name and street lines.
+- `savedAddressEdit(scope, address)` _(this file only)_ — A saved address's edit button inside `scope`; the page itself when it serves as a card's `has` filter.
+- `addressBook`: `add`, `noAddresses`, `sheet`, `save`, `cards`, `card`, `edit`, `delete`, `confirmDelete`, `setDefault`, `isDefault` — My Data's address book: a card per saved address, added and edited in a sheet.
+- `addSavedAddress(page, email)` — Adds the test-data address with `email` through the add sheet and waits for its card.
+- `editSavedAddress(page, address, edited)` — Changes a saved address into `edited` through its edit sheet and waits for the card to show it.
+- `makeDefaultAddress(page, address)` — Makes a saved address the default shipping and billing address from its card, both clicks without waiting.
+- `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
+- `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
+- `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in.
 - `checkoutPages`: `step`, `activeStep`, `paymentCallbackHeading`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
 - `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
 - `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.
@@ -217,6 +245,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `addressFieldName(key)` _(this file only)_
 - `countryName(countryCode)` _(this file only)_
 - `addressForm`: `field`, `country`, `countryOption` _(this file only)_
+- `fillAddressFields(scope, fields)` — Fills these text fields of the address form inside `scope`, by their keys under `address.form.fields`.
 - `fillAddressForm(scope, email)` — Fills the address form inside `scope` with the test-data address and the e-mail.
 - `amountPattern(amount)` _(this file only)_ — Pattern source of a price as the storefront prints it; without an amount, any amount (captured).
 - `totalRowText(amount)` _(this file only)_ — Text of a price summary's total row; without an amount, any amount (captured).
@@ -227,7 +256,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectOrderList(page, orderNumbers)` — Checks the order list shows exactly these orders, in this order.
 - `orderDetailPage`: `heading`, `orderNumber`, `lines`, `line`, `address`, `total`
 - `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its one line, the test-data address for shipping and billing, and its total.
-- `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `verifyEmailTokenRequired`
+- `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
 - `mockedPaymentPage`: `payNow`, `failPayment`
 - `payOnMockedPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.
@@ -256,14 +285,18 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/support/test-data/index.ts
 
 - `TEST_DATA`
+- `addressLines(address)` — An address as the storefront prints it, line by line, without its country.
 - `ADDRESS_LINES` — The test-data address as the storefront prints it, line by line.
+- `EDITED_ADDRESS`: `streetNumber` — The test-data address with another street number, for editing a saved address.
+- `NEW_CUSTOMER_NAME`: `firstName`, `lastName` — A name to give a customer: neither part is one an account starts with.
 - `SEARCH_PREFIX` — The shortest start of the search term the search popup answers.
 - `PAYMENT_METHOD` — Non-default payment method, as the mock psp (the only payment integration) labels it.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `mockedPaymentStep`, `checkoutStep`, `paymentSuccess`, `paymentFailure`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `mockedPaymentStep`, `checkoutStep`, `paymentSuccess`, `paymentFailure`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
+- `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
 
 #### journeys/support/test-data/mock.ts

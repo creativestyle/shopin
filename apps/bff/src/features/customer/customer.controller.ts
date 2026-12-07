@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpException,
   HttpStatus,
+  Logger,
   Param,
   Post,
   Put,
@@ -43,6 +44,7 @@ import { ZodBody } from '../../common/validation/decorators/zod-body.decorator'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
 import { CartIdService } from '../cart-id/cart-id.service'
+import { WishlistIdService } from '../wishlist-id/wishlist-id.service'
 import {
   AddAddressRequest,
   AddAddressRequestSchema,
@@ -63,11 +65,14 @@ import {
 @ApiTags('customer')
 @UseInterceptors(TokenRefreshInterceptor)
 export class CustomerController {
+  private readonly logger = new Logger(CustomerController.name)
+
   constructor(
     private readonly customerService: CustomerService,
     private readonly tokenProvider: TokenProvider,
     private readonly tokenStorageService: TokenStorageService,
     private readonly cartIdService: CartIdService,
+    private readonly wishlistIdService: WishlistIdService,
     private readonly authLogger: AuthLoggerService
   ) {}
 
@@ -143,13 +148,6 @@ export class CustomerController {
       await this.customerService.changeCustomerPassword(
         changeCustomerPasswordRequest
       )
-      await this.tokenStorageService.clearTokens()
-      this.cartIdService.deleteAllCartIds()
-      this.authLogger.log({
-        action: 'password_change',
-        outcome: 'success',
-        ...authLogContextFromRequest(req),
-      })
     } catch (err) {
       this.authLogger.log({
         action: 'password_change',
@@ -160,6 +158,40 @@ export class CustomerController {
         ...authLogContextFromRequest(req),
       })
       throw err
+    }
+    this.authLogger.log({
+      action: 'password_change',
+      outcome: 'success',
+      ...authLogContextFromRequest(req),
+    })
+    // The old password's session ends for every data source, as at sign-out
+    await this.endOldSession()
+  }
+
+  /** Ends the old password's session; a failed step is logged only, as the password has already changed. */
+  private async endOldSession(): Promise<void> {
+    await this.warnOnFailure('Revoking the old session', async () =>
+      this.customerService.revokeSession(
+        await this.tokenStorageService.getTokens()
+      )
+    )
+    await this.warnOnFailure('Clearing the old session', async () => {
+      this.tokenStorageService.clearAllTokens()
+      await this.cartIdService.deleteCartIdsOfAllDataSources()
+      await this.wishlistIdService.deleteAllWishlistIds()
+    })
+  }
+
+  private async warnOnFailure(
+    step: string,
+    run: () => Promise<void>
+  ): Promise<void> {
+    try {
+      await run()
+    } catch (error) {
+      this.logger.warn(
+        `${step} after a password change failed: ${error instanceof Error ? error.message : String(error)}`
+      )
     }
   }
 

@@ -10,6 +10,8 @@ export const authMutationKeys = {
   confirmEmail: () => [...authMutationKeys.all, 'confirmEmail'] as const,
   forgotPassword: () => [...authMutationKeys.all, 'forgotPassword'] as const,
   resetPassword: () => [...authMutationKeys.all, 'resetPassword'] as const,
+  /** Changing the password signs the customer out, as logout does. */
+  changePassword: () => [...authMutationKeys.all, 'changePassword'] as const,
   resendVerificationEmail: () =>
     [...authMutationKeys.all, 'resendVerificationEmail'] as const,
 }
@@ -21,6 +23,7 @@ export type AuthMutationKind =
   | 'confirmEmail'
   | 'forgotPassword'
   | 'resetPassword'
+  | 'changePassword'
   | 'resendVerificationEmail'
 
 export function isAuthMutationKey(
@@ -36,6 +39,7 @@ export function isAuthMutationKey(
       'confirmEmail',
       'forgotPassword',
       'resetPassword',
+      'changePassword',
       'resendVerificationEmail',
     ].includes(String(key[1]))
   )
