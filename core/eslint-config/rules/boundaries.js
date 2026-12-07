@@ -249,9 +249,15 @@ export const integrationBoundaries = {
     const tooling =
       !fs.existsSync(path.join(own.dir, "src/descriptor.ts")) &&
       path.basename(own.dir) !== "core";
+    // a test may read its environment (a contract test against a real platform); the shipped code may not
+    const inPackage = path
+      .relative(own.dir, filename)
+      .split(path.sep)
+      .join("/");
     const checksProcess =
       !tooling &&
-      !filename.startsWith(path.join(own.dir, "scripts") + path.sep);
+      !filename.startsWith(path.join(own.dir, "scripts") + path.sep) &&
+      !TEST_FILE.test(inPackage);
 
     function check(node, source) {
       if (typeof source !== "string") return;

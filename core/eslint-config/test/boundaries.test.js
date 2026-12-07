@@ -153,6 +153,11 @@ ruleTester.run("integration-boundaries", integrationBoundaries, {
       code: "const m = await import(`${base}/x`)",
     },
     // process: a local of that name, the package's scripts/ folder, and a tooling package (no descriptor)
+    // a test reads its credentials from the environment (a contract test against a real platform)
+    {
+      filename: commerce("src/__tests__/x.contract.ts"),
+      code: "const config = new ConfigService(process.env)",
+    },
     {
       filename: commerce("src/x.ts"),
       code: "const process = (x: number) => x\nprocess(1)",
