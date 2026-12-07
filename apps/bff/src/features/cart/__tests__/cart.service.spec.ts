@@ -162,6 +162,54 @@ describe('CartService.applyDiscountCode', () => {
   })
 })
 
+describe('CartService passes cart edits to the integration', () => {
+  function createPassThroughService() {
+    const cartService = {
+      updateCartItem: jest.fn().mockResolvedValue(CART),
+      removeCartItem: jest.fn().mockResolvedValue(CART),
+      removeDiscountCode: jest.fn().mockResolvedValue(CART),
+    }
+    const service = new CartService(
+      { getServices: () => ({ cartService }) } as never,
+      {} as never,
+      {} as never,
+      {} as never
+    )
+    jest.spyOn(service, 'getOrCreateCartId').mockResolvedValue('cart-1')
+    return { service, cartService }
+  }
+
+  it('updates a line on the current cart', async () => {
+    const { service, cartService } = createPassThroughService()
+
+    await expect(
+      service.updateCartItem({ lineItemId: 'li-1', quantity: 3 })
+    ).resolves.toBe(CART)
+    expect(cartService.updateCartItem).toHaveBeenCalledWith('cart-1', 'li-1', 3)
+  })
+
+  it('removes a line from the current cart', async () => {
+    const { service, cartService } = createPassThroughService()
+
+    await expect(service.removeCartItem({ lineItemId: 'li-1' })).resolves.toBe(
+      CART
+    )
+    expect(cartService.removeCartItem).toHaveBeenCalledWith('cart-1', 'li-1')
+  })
+
+  it('removes a discount code from the current cart by its id', async () => {
+    const { service, cartService } = createPassThroughService()
+
+    await expect(
+      service.removeDiscountCode({ discountCodeId: 'dc-1' })
+    ).resolves.toBe(CART)
+    expect(cartService.removeDiscountCode).toHaveBeenCalledWith(
+      'cart-1',
+      'dc-1'
+    )
+  })
+})
+
 const STALE_ID = 'stale-cart'
 const FRESH_ID = 'fresh-cart'
 
