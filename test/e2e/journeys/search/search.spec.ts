@@ -10,12 +10,12 @@ import {
   chooseSearchProduct,
   expectHomePage,
   expectPagination,
+  expectProductPage,
   expectSearchProducts,
   openRoute,
   openSearch,
   pickSearchWord,
   productList,
-  productPage,
   readOtherSearchWord,
   readPageHeadings,
   readProductHref,
@@ -45,8 +45,7 @@ test.describe('Search', { tag: '@search' }, () => {
       const href = await readProductHref(searchPopup.product(page, name))
 
       await chooseSearchProduct(page, name, isMobile)
-      await expect(page).toHaveURL(atPath(href))
-      await expect(productPage.addToBasket(page)).toBeVisible()
+      await expectProductPage(page, href)
     }
   )
 
@@ -71,8 +70,7 @@ test.describe('Search', { tag: '@search' }, () => {
       const name = await readUniqueProductName(productList.tiles(page), term)
       const href = await readProductHref(productList.tile(page, name))
       await productList.tile(page, name).click()
-      await expect(page).toHaveURL(atPath(href))
-      await expect(productPage.addToBasket(page)).toBeVisible()
+      await expectProductPage(page, href)
     }
   )
 

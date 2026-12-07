@@ -11,7 +11,9 @@
  * - `newAccount` registers an account the test signs in to itself.
  * - `signedInTest` signs in (per test) as an account only its worker uses, with
  *   an empty cart. `freshAccountTest` signs in as an account of its own, for
- *   tests that sign out or change the password or e-mail.
+ *   tests that change the password, e-mail, addresses or order history.
+ * - `newAccountContext` is a second browser signed in as `newAccount`;
+ *   `signUpAccount` holds the details of an account a test registers itself.
  * - On another integration, each test's cart and wishlist are emptied after it
  *   and every account is logged for the run's cleanup report.
  */
@@ -21,6 +23,7 @@ import {
   expect,
   type Browser,
   type BrowserContext,
+  type TestInfo,
 } from '@playwright/test'
 import { BFF_URL, STOREFRONT_URL, USES_EXTERNAL_STACK } from '../../config'
 import { isMockRun, resolveIntegrations } from '../../stack/integration-choice'
@@ -57,6 +60,8 @@ type StorageState = Awaited<ReturnType<typeof signIn>>
 type TestFixtures = {
   faults: FaultProxy
   newAccount: Account
+  newAccountContext: BrowserContext
+  signUpAccount: Account
   tagGuard: void
   outsideRequestGuard: void
   runDataCleanup: void
@@ -73,14 +78,29 @@ async function newApiContext(browser: Browser) {
   })
 }
 
-/** Registers and confirms an account through the BFF. */
-async function createAccount(browser: Browser, label: string) {
-  const account: Account = {
+function accountDetails(label: string): Account {
+  return {
     email: uniqueEmail(label),
     password: `E2e-${Math.random().toString(36).slice(2, 10)}`,
     firstName: 'E2E',
     lastName: label,
   }
+}
+
+function logAccount(email: string) {
+  if (CLEANS_UP) {
+    logCreated({
+      kind: 'account',
+      id: email,
+      cleaned: false,
+      reason: 'the BFF has no endpoint to delete a customer',
+    })
+  }
+}
+
+/** Registers and confirms an account through the BFF. */
+async function createAccount(browser: Browser, label: string) {
+  const account = accountDetails(label)
   const context = await newApiContext(browser)
   const api = bffApi(context.request)
   const { emailToken } = await api.post<{ emailToken?: string }>(
@@ -90,14 +110,7 @@ async function createAccount(browser: Browser, label: string) {
   expect(emailToken, 'register returns the confirmation token').toBeTruthy()
   await api.post('auth/confirm-email', { tokenValue: emailToken })
   await context.close()
-  if (CLEANS_UP) {
-    logCreated({
-      kind: 'account',
-      id: account.email,
-      cleaned: false,
-      reason: 'the BFF has no endpoint to delete a customer',
-    })
-  }
+  logAccount(account.email)
   return account
 }
 
@@ -107,6 +120,49 @@ async function signIn(browser: Browser, account: Account) {
   const state = await context.storageState()
   await context.close()
   return state
+}
+
+/** On the local mock stack, aborts browser requests to outside hosts; the returned check fails if any were made. */
+async function blockOutsideRequests(context: BrowserContext) {
+  if (USES_EXTERNAL_STACK || !isMockRun(INTEGRATIONS)) {
+    return () => {}
+  }
+  const blocked: string[] = []
+  await context.route(
+    (url) => !LOCAL_HOSTS.has(url.hostname),
+    (route) => {
+      blocked.push(route.request().url())
+      return route.abort('blockedbyclient')
+    }
+  )
+  return () => expect(blocked, 'Browser requests to outside hosts').toEqual([])
+}
+
+/** Empties the session's cart and wishlist on integrations that keep them, logging what it could not. */
+async function cleanUpSession(context: BrowserContext, testInfo: TestInfo) {
+  if (!CLEANS_UP) {
+    return
+  }
+  // The mock forgets everything with its BFF; other backends keep it
+  const api = bffApi(context.request)
+  for (const [kind, empty] of [
+    ['cart', emptyCart],
+    ['wishlist', emptyWishlist],
+  ] as const) {
+    try {
+      const id = await empty(api)
+      if (id) {
+        logCreated({ kind, id, cleaned: true })
+      }
+    } catch (error) {
+      logCreated({
+        kind,
+        id: testInfo.titlePath.join(' › '),
+        cleaned: false,
+        reason: String(error),
+      })
+    }
+  }
 }
 
 async function emptyCustomerCartFixture(
@@ -139,20 +195,9 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   outsideRequestGuard: [
     async ({ context }, use) => {
-      if (USES_EXTERNAL_STACK || !isMockRun(INTEGRATIONS)) {
-        await use()
-        return
-      }
-      const blocked: string[] = []
-      await context.route(
-        (url) => !LOCAL_HOSTS.has(url.hostname),
-        (route) => {
-          blocked.push(route.request().url())
-          return route.abort('blockedbyclient')
-        }
-      )
+      const expectNoneBlocked = await blockOutsideRequests(context)
       await use()
-      expect(blocked, 'Browser requests to outside hosts').toEqual([])
+      expectNoneBlocked()
     },
     { auto: true },
   ],
@@ -160,29 +205,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   runDataCleanup: [
     async ({ context }, use, testInfo) => {
       await use()
-      if (!CLEANS_UP) {
-        return
-      }
-      // The mock forgets everything with its BFF; other backends keep it
-      const api = bffApi(context.request)
-      for (const [kind, empty] of [
-        ['cart', emptyCart],
-        ['wishlist', emptyWishlist],
-      ] as const) {
-        try {
-          const id = await empty(api)
-          if (id) {
-            logCreated({ kind, id, cleaned: true })
-          }
-        } catch (error) {
-          logCreated({
-            kind,
-            id: testInfo.titlePath.join(' › '),
-            cleaned: false,
-            reason: String(error),
-          })
-        }
-      }
+      await cleanUpSession(context, testInfo)
     },
     { auto: true },
   ],
@@ -199,6 +222,58 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await use(await createAccount(browser, 'new'))
   },
 
+  signUpAccount: async ({ page }, use) => {
+    const account = accountDetails('signup')
+    let registered = false
+    page.on('response', (response) => {
+      if (
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname.endsWith('/auth/register') &&
+        response.ok()
+      ) {
+        registered = true
+      }
+    })
+    await use(account)
+    if (registered) {
+      logAccount(account.email)
+    }
+  },
+
+  newAccountContext: async (
+    {
+      browser,
+      newAccount,
+      viewport,
+      userAgent,
+      locale,
+      timezoneId,
+      isMobile,
+      hasTouch,
+      deviceScaleFactor,
+    },
+    use,
+    testInfo
+  ) => {
+    // The project's device, as the test's own context has it
+    const context = await browser.newContext({
+      viewport,
+      userAgent,
+      locale,
+      timezoneId,
+      isMobile,
+      hasTouch,
+      deviceScaleFactor,
+      baseURL: STOREFRONT_URL,
+      storageState: await signIn(browser, newAccount),
+    })
+    const expectNoneBlocked = await blockOutsideRequests(context)
+    await use(context)
+    await cleanUpSession(context, testInfo)
+    await context.close()
+    expectNoneBlocked()
+  },
+
   account: [
     async ({ browser }, use, workerInfo) => {
       await use(await createAccount(browser, `worker${workerInfo.workerIndex}`))
@@ -209,8 +284,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
 /**
  * Signs in (per test) as the worker's account, with an empty cart. A test that
- * signs out ends only its own session; one that changes the password or
- * e-mail uses `freshAccountTest` instead.
+ * signs out ends only its own session; one that changes the password, e-mail,
+ * addresses or order history uses `freshAccountTest` instead.
  */
 export const signedInTest = test.extend<{
   signedInState: StorageState
@@ -225,7 +300,7 @@ export const signedInTest = test.extend<{
   emptyCustomerCart: [emptyCustomerCartFixture, { auto: true }],
 })
 
-/** Signs in as an account of its own: for tests that change or end the account's access. */
+/** Signs in as an account of its own: for tests that change the account (password, e-mail, addresses, orders) or end its access. */
 export const freshAccountTest = test.extend<{
   freshAccount: Account
   signedInState: StorageState
