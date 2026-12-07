@@ -26,8 +26,13 @@ function createService() {
     })),
   }
   const paidOrderService = {
-    findOrder: jest.fn(async () => null as typeof order | null),
-    createOrder: jest.fn(async () => order as typeof order | null),
+    findOrder: jest.fn(
+      async () => null as { order: typeof order; paymentId?: string } | null
+    ),
+    createOrder: jest.fn<
+      Promise<typeof order | null>,
+      [cartId: string, payment: { id: string }]
+    >(async () => order),
   }
   const cartPaymentService = {
     verifyAndUpdatePaymentAmounts: jest.fn(),
@@ -66,7 +71,74 @@ describe('PaymentService.settle', () => {
     const { service, paidOrderService } = createService()
 
     expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
-    expect(paidOrderService.createOrder).toHaveBeenCalledWith('cart-1', amount)
+    expect(paidOrderService.createOrder).toHaveBeenCalledWith('cart-1', {
+      id: 'pay-1',
+      amount,
+      status: 'paid',
+    })
+  })
+
+  it('orders nothing for a second payment of an ordered cart, and logs it for a refund', async () => {
+    const { service, paidOrderService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.findOrder.mockResolvedValue({ order, paymentId: 'pay-1' })
+
+    expect(await service.settle('pay-2')).toEqual({ status: 'unordered' })
+    expect(paidOrderService.createOrder).not.toHaveBeenCalled()
+    expect(logged).toHaveBeenCalledWith(
+      { paymentId: 'pay-2', cartId: 'cart-1', amount },
+      expect.any(String)
+    )
+  })
+
+  it('orders nothing for a payment of a cart whose order recorded no payment, and logs it for a refund', async () => {
+    const { service, paidOrderService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.findOrder.mockResolvedValue({ order })
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(paidOrderService.createOrder).not.toHaveBeenCalled()
+    expect(logged).toHaveBeenCalledWith(
+      { paymentId: 'pay-1', cartId: 'cart-1', amount },
+      expect.any(String)
+    )
+  })
+
+  it('ends the same payment arriving twice (return, then notification) in its one order', async () => {
+    const { service, paidOrderService } = createService()
+    const orders: { order: typeof order; paymentId: string }[] = []
+    paidOrderService.findOrder.mockImplementation(async () => orders[0] ?? null)
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.createOrder.mockImplementation(
+      async (_cartId: string, payment: { id: string }) => {
+        orders.push({ order, paymentId: payment.id })
+        return order
+      }
+    )
+
+    expect(await service.settle('pay-1', { status: 'paid' })).toEqual({
+      status: 'paid',
+      order,
+    })
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(logged).not.toHaveBeenCalled()
+  })
+
+  it('orders nothing when another payment ordered the cart meanwhile (409), and logs it for a refund', async () => {
+    const { service, paidOrderService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.createOrder.mockRejectedValue(new ConflictException())
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ order, paymentId: 'pay-2' })
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(logged).toHaveBeenCalledWith(
+      { paymentId: 'pay-1', cartId: 'cart-1', amount },
+      expect.any(String)
+    )
   })
 
   it('creates nothing when the cart total is not the amount paid, and says paid but not ordered', async () => {
@@ -96,7 +168,7 @@ describe('PaymentService.settle', () => {
     paidOrderService.createOrder.mockRejectedValue(new ConflictException())
     paidOrderService.findOrder
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce({ order, paymentId: 'pay-1' })
 
     expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
   })

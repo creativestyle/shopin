@@ -8,6 +8,7 @@ function cart(payment?: {
   method: string
   amountPlanned?: number
   transactions?: Transaction[]
+  interfaceId?: string
 }) {
   return {
     id: 'cart-1',
@@ -21,6 +22,7 @@ function cart(payment?: {
           id: 'pay-1',
           obj: {
             version: 3,
+            interfaceId: payment.interfaceId,
             paymentMethodInfo: {
               method: payment.method,
               paymentInterface: 'psp',
@@ -63,6 +65,17 @@ function createService(body: unknown, updatePayment = jest.fn()) {
   )
   return { service, cartService, createPayment, updatePayment }
 }
+
+/** A payment recorded for a provider payment whose order then failed: that payment is being refunded. */
+const spent = (method: string) => ({
+  method,
+  interfaceId: 'psp-a',
+  transactions: [{ type: 'Charge', state: 'Success' }],
+})
+const replaced = [
+  { action: 'removePayment', payment: { typeId: 'payment', id: 'pay-1' } },
+  { action: 'addPayment', payment: { typeId: 'payment', id: 'pay-2' } },
+]
 
 const request = {
   paymentMethodId: 'invoice',
@@ -118,6 +131,20 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
     expect(createPayment).not.toHaveBeenCalled()
   })
 
+  it.each(['invoice', 'card'])(
+    'replaces a spent payment (recorded, its order failed and refunded) when %s is chosen',
+    async (method) => {
+      const { service, cartService } = createService(cart(spent(method)))
+
+      await service.setPaymentMethod('cart-1', request)
+
+      expect(cartService.updateCartWithActions).toHaveBeenCalledWith(
+        'cart-1',
+        replaced
+      )
+    }
+  )
+
   it('replaces an open payment of another method', async () => {
     const { service, cartService } = createService(cart({ method: 'card' }))
 
@@ -131,6 +158,31 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 })
 
 describe('CommercetoolsCartPaymentService verifyAndUpdatePaymentAmounts', () => {
+  it.each([2000, 1500])(
+    'replaces a spent payment of %i with a fresh one at the cart total, so the next payment can be recorded',
+    async (amountPlanned) => {
+      const { service, cartService, createPayment, updatePayment } =
+        createService(cart({ ...spent('invoice'), amountPlanned }))
+
+      await service.verifyAndUpdatePaymentAmounts('cart-1')
+
+      expect(createPayment).toHaveBeenCalledWith({
+        body: expect.objectContaining({
+          amountPlanned: money(2000),
+          paymentMethodInfo: expect.objectContaining({
+            method: 'invoice',
+            paymentInterface: 'psp',
+          }),
+        }),
+      })
+      expect(cartService.updateCartWithActions).toHaveBeenCalledWith(
+        'cart-1',
+        replaced
+      )
+      expect(updatePayment).not.toHaveBeenCalled()
+    }
+  )
+
   it('moves an open payment to the cart total, at the payment’s own version', async () => {
     const { service, updatePayment } = createService(
       cart({ method: 'invoice', amountPlanned: 1500 })

@@ -18,8 +18,11 @@ import {
 export const orderStore = new Map<string, OrderResponse>()
 // Order id -> mock session that placed it, for the customer's order history
 export const orderOwnerStore = new Map<string, string>()
-// Cart id -> order id, so a repeated order answers 409 like commercetools
-export const orderedCartStore = new Map<string, string>()
+// Cart id -> its order and the payment that paid it, so a repeated order answers 409 like commercetools
+export const orderedCartStore = new Map<
+  string,
+  { orderId: string; paymentId: string }
+>()
 
 /** At sign-in, the guest's orders join the customer's history, as in commercetools. */
 export function moveGuestOrdersToCustomer(

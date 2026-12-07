@@ -19,6 +19,7 @@ import type {
 } from '@core/contracts/cart/payment-method'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
+import type { PaidOrder } from '@core/contracts/core/data-source-interfaces'
 
 type Settled = {
   status: PaymentReturnResponse['status']
@@ -158,8 +159,10 @@ export class PaymentService {
 
   /**
    * Asks the payment integration for the payment and, when it is paid or authorized, has the commerce integration
-   * create the cart's order if the cart's total is still the amount paid (checked and ordered in one step), once: the provider's notification and the shopper's return may come
-   * in either order, and both end with the same order. `params`: the query of the shopper's return, if it is one.
+   * create the cart's order if the cart's total is still the amount paid (checked and ordered in one step), once:
+   * the provider's notification and the shopper's return may come in either order, and both end with the same order.
+   * A cart another payment ordered is not this payment's: unordered, for a refund. `params`: the query of the
+   * shopper's return, if it is one.
    */
   async settle(
     paymentId: string,
@@ -174,10 +177,6 @@ export class PaymentService {
     if (result.status !== 'paid' && result.status !== 'authorized') {
       return { status: 'failed' }
     }
-    const existing = await paidOrderService.findOrder(result.cartId)
-    if (existing) {
-      return { status: 'paid', order: existing }
-    }
     const unordered = (reason: string): Settled => {
       // Paid with no order: the payment needs a refund
       this.logger.error(
@@ -186,13 +185,23 @@ export class PaymentService {
       )
       return { status: 'unordered' }
     }
+    // The cart's order answers as paid only the payment that paid it; any other payment of it is refunded
+    const ordered = ({ order, paymentId: paidBy }: PaidOrder): Settled =>
+      paidBy === paymentId
+        ? { status: 'paid', order }
+        : unordered('Cart already ordered by another payment')
+    const existing = await paidOrderService.findOrder(result.cartId)
+    if (existing) {
+      return ordered(existing)
+    }
     // A cart written to between check and order (409) is checked and ordered once more
     for (let attempt = 1; ; attempt++) {
       try {
-        const order = await paidOrderService.createOrder(
-          result.cartId,
-          result.amount
-        )
+        const order = await paidOrderService.createOrder(result.cartId, {
+          id: paymentId,
+          amount: result.amount,
+          status: result.status,
+        })
         return order
           ? { status: 'paid', order }
           : unordered('Paid amount differs from the cart total')
@@ -208,9 +217,9 @@ export class PaymentService {
         if (!(error instanceof ConflictException)) {
           throw error
         }
-        const order = await paidOrderService.findOrder(result.cartId)
-        if (order) {
-          return { status: 'paid', order }
+        const found = await paidOrderService.findOrder(result.cartId)
+        if (found) {
+          return ordered(found)
         }
         if (attempt === 2) {
           return unordered('Cart changed after payment')

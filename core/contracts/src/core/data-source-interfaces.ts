@@ -290,22 +290,33 @@ export interface PaymentService {
   ): Promise<PaymentResult>
 }
 
+/** A payment the payment integration confirmed: what the order records as the payment that paid it. */
+export type ConfirmedPayment = {
+  id: string
+  amount: BasicPriceResponse
+  status: 'paid' | 'authorized'
+}
+
+/** A cart's order and the id of the payment that paid it (absent when the order recorded none). */
+export type PaidOrder = { order: OrderResponse; paymentId?: string }
+
 /**
  * Turns a paid cart into its order as the shop itself, without the shopper's session: the provider's confirmation
  * may arrive when the shopper is gone. Only for a cart the payment integration confirmed as paid.
  */
 export interface PaidOrderService {
-  /** The order made from the cart, if there is one already. */
-  findOrder(cartId: string): Promise<OrderResponse | null>
+  /** The order made from the cart, if there is one already, with the payment that paid it. */
+  findOrder(cartId: string): Promise<PaidOrder | null>
   /**
-   * The cart's order, only if its total is still `paid` (`isSameAmount`); null when it is not. The check and the
-   * order are one step: a cart changed after the check is not ordered. ConflictException when the cart changed
-   * meanwhile or already has its order. A refusal that will not change (cart gone, an order rule refused) is a 4xx
+   * The cart's order, recording `payment` as the one that paid it, only if the cart's total is still
+   * `payment.amount` (`isSameAmount`); null when it is not. The check and the order are one step: a cart changed after
+   * the check is not ordered. ConflictException when the cart changed meanwhile or already has its order. A refusal
+   * that will not change (cart gone, an order rule refused, the cart's payment recorded for another payment) is a 4xx
    * HttpException such as NotFoundException or UnprocessableEntityException; anything else is retried.
    */
   createOrder(
     cartId: string,
-    paid: BasicPriceResponse
+    payment: ConfirmedPayment
   ): Promise<OrderResponse | null>
 }
 

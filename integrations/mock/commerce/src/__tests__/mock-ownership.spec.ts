@@ -39,7 +39,11 @@ function createServices() {
       /** The cart ordered as paid in full */
       place: async (cartId: string) => {
         const total = (await cart.getCart(cartId)).grandTotal
-        const order = await paidOrder.createOrder(cartId, total)
+        const order = await paidOrder.createOrder(cartId, {
+          id: `pay-${cartId}`,
+          amount: total,
+          status: 'paid',
+        })
         expect(order).not.toBeNull()
         return order!
       },

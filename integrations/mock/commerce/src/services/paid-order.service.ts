@@ -5,8 +5,11 @@ import {
 } from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
 import { randomUUID } from 'crypto'
-import type { PaidOrderService as PaidOrderPort } from '@core/contracts/core/data-source-interfaces'
-import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
+import type {
+  ConfirmedPayment,
+  PaidOrder,
+  PaidOrderService as PaidOrderPort,
+} from '@core/contracts/core/data-source-interfaces'
 import { isSameAmount } from '@core/contracts/core/basic-price'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderResponseSchema } from '@core/contracts/order/order'
@@ -20,14 +23,16 @@ export class PaidOrderService implements PaidOrderPort {
     this.logger.setContext(PaidOrderService.name)
   }
 
-  async findOrder(cartId: string): Promise<OrderResponse | null> {
-    return orderStore.get(orderedCartStore.get(cartId) ?? '') ?? null
+  async findOrder(cartId: string): Promise<PaidOrder | null> {
+    const { orderId = '', paymentId } = orderedCartStore.get(cartId) ?? {}
+    const order = orderStore.get(orderId)
+    return order ? { order, paymentId } : null
   }
 
   /** The check and the order with no `await` in between: nothing can change the cart meanwhile. */
   async createOrder(
     cartId: string,
-    paid: BasicPriceResponse
+    payment: ConfirmedPayment
   ): Promise<OrderResponse | null> {
     if (orderedCartStore.has(cartId)) {
       throw new ConflictException('Order already exists for this cart')
@@ -36,7 +41,7 @@ export class PaidOrderService implements PaidOrderPort {
     if (!cart) {
       throw new NotFoundException(`Cart not found: ${cartId}`)
     }
-    if (!isSameAmount(cart.grandTotal, paid)) {
+    if (!isSameAmount(cart.grandTotal, payment.amount)) {
       return null
     }
 
@@ -58,7 +63,10 @@ export class PaidOrderService implements PaidOrderPort {
     cartOwnerStore.delete(cartId)
     cartStore.delete(cartId)
     orderStore.set(order.id, order)
-    orderedCartStore.set(cartId, order.id)
+    orderedCartStore.set(cartId, {
+      orderId: order.id,
+      paymentId: payment.id,
+    })
     this.logger.info({ orderId: order.id }, 'Order created')
 
     return order

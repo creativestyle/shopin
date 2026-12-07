@@ -88,6 +88,15 @@ export class CartPaymentService {
     )
   }
 
+  /**
+   * Recorded for a provider payment (`interfaceId`, which commercetools never changes) on a cart that is still open: that
+   * payment's order failed and it is being refunded. Its record stays; the cart gets a fresh payment. (An ordered cart
+   * never reaches here: the shop reads it as gone.)
+   */
+  private isSpent(payment: Payment): boolean {
+    return Boolean(payment.obj?.interfaceId)
+  }
+
   /** Only the demo can drop an authorization: a real provider must release its hold first. */
   private isReplaceable(payment: Payment): boolean {
     return (
@@ -167,7 +176,7 @@ export class CartPaymentService {
     return response.body.id
   }
 
-  /** Swaps a demo authorization of another amount for a fresh payment at the cart total. */
+  /** Swaps a demo authorization of another amount, or a spent payment, for a fresh payment at the cart total. */
   private async replacePayment(
     cart: CartResponse,
     payment: Payment
@@ -205,8 +214,15 @@ export class CartPaymentService {
     const { cart, payment: existingPayment } =
       await this.getCartWithPayment(cartId)
 
+    // A spent payment is replaced below, whatever the method
+    const spent = existingPayment && this.isSpent(existingPayment)
+
     // If there's an existing payment with Success transactions, check if it matches the requested method
-    if (existingPayment && this.hasSuccessTransactions(existingPayment)) {
+    if (
+      existingPayment &&
+      !spent &&
+      this.hasSuccessTransactions(existingPayment)
+    ) {
       const existingMethod = existingPayment.obj?.paymentMethodInfo?.method
 
       if (existingMethod === validatedRequest.paymentMethodId) {
@@ -226,6 +242,7 @@ export class CartPaymentService {
     // reuse it instead of creating a duplicate
     if (
       existingPayment &&
+      !spent &&
       existingPayment.obj?.paymentMethodInfo?.method ===
         validatedRequest.paymentMethodId &&
       !this.hasSuccessTransactions(existingPayment)
@@ -284,6 +301,11 @@ export class CartPaymentService {
 
     const cartTotal = cart.grandTotal.regularPriceInCents
     const currencyCode = cart.currency
+
+    if (payment && this.isSpent(payment)) {
+      await this.replacePayment(cart, payment)
+      return
+    }
 
     // System only handles one payment per cart
     // Validate and update payment amount if cart total changed

@@ -168,6 +168,8 @@ const PaymentSchema = z.object({
   obj: z
     .object({
       version: z.number(),
+      // The provider's payment id, once a confirmed payment is recorded on it
+      interfaceId: z.string().optional(),
       transactions: z
         .array(
           z.object({
