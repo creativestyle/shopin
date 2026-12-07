@@ -155,14 +155,17 @@ describe('useCartItemQuantity', () => {
       const { result } = renderQuantityHook(
         createItem({ quantity: 1, maxQuantity: 10 })
       )
+      const clickThenWait = (click: () => void) => {
+        act(() => click())
+        act(() => jest.advanceTimersByTime(DEBOUNCE_MS - 1))
+      }
 
-      act(() => {
-        result.current.handleIncrease()
-        result.current.handleIncrease()
-        result.current.handleIncrease()
-        result.current.handleDecrease()
-      })
+      clickThenWait(() => result.current.handleIncrease())
+      clickThenWait(() => result.current.handleIncrease())
+      clickThenWait(() => result.current.handleIncrease())
+      act(() => result.current.handleDecrease())
       expect(result.current.optimisticQuantity).toBe(3)
+      expect(mockHandleUpdate).not.toHaveBeenCalled()
 
       await flushDebounce()
       expect(mockHandleUpdate).toHaveBeenCalledTimes(1)

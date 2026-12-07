@@ -2,13 +2,21 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CartItemActions } from '../cart-item-actions'
 
+jest.mock('next-intl', () => ({
+  useTranslations:
+    (namespace?: string) => (key: string, values?: Record<string, string>) => {
+      const fullKey = namespace ? `${namespace}.${key}` : key
+      return values ? `${fullKey}:${Object.values(values).join(',')}` : fullKey
+    },
+}))
+
 jest.mock('@/features/wishlist/wishlist-toggle-button', () => ({
   WishlistToggleButton: () => null,
 }))
 
 describe('CartItemActions', () => {
   it.each([
-    ['icon-only', 'cart.item.removeNamed'],
+    ['icon-only', 'cart.item.removeNamed:Shirt'],
     ['with-text', 'cart.item.removeAction'],
   ] as const)(
     'asks to remove the line from the %s remove button',

@@ -22,7 +22,9 @@ function createController() {
     applyDiscountCode: jest
       .fn()
       .mockResolvedValue({ ...CART, platformOnly: 'x' }),
-    removeDiscountCode: jest.fn().mockResolvedValue(CART),
+    removeDiscountCode: jest
+      .fn()
+      .mockResolvedValue({ ...CART, platformOnly: 'x' }),
   }
   return {
     controller: new CartController(cartService as never),

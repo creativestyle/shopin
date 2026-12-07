@@ -3,6 +3,14 @@ import userEvent from '@testing-library/user-event'
 import type { LineItemResponse } from '@core/contracts/cart/cart'
 import { CartItemRemovalConfirmation } from '../cart-item-removal-confirmation'
 
+jest.mock('next-intl', () => ({
+  useTranslations:
+    (namespace?: string) => (key: string, values?: Record<string, string>) => {
+      const fullKey = namespace ? `${namespace}.${key}` : key
+      return values ? `${fullKey}:${Object.values(values).join(',')}` : fullKey
+    },
+}))
+
 const item = {
   id: 'line-1',
   productId: 'product-1',
@@ -31,7 +39,7 @@ describe('CartItemRemovalConfirmation', () => {
 
     expect(
       screen.getByRole('alertdialog', {
-        name: 'cart.item.removeConfirmation.message',
+        name: 'cart.item.removeConfirmation.message:Shirt',
       })
     ).toBeInTheDocument()
     expect(

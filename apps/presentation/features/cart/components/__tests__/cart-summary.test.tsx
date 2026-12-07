@@ -51,7 +51,9 @@ describe('CartSummary', () => {
     expect(rowOf('cart.summary.subtotal')).toHaveTextContent('€30.00')
     expect(rowOf('cart.summary.discount')).toHaveTextContent('-€10.00')
     expect(rowOf('cart.summary.shipping')).toHaveTextContent('€5.00')
-    expect(screen.getByText('€25.00')).toBeInTheDocument()
+    expect(
+      screen.getByText('cart.summary.total').closest('div')?.parentElement
+    ).toHaveTextContent('€25.00')
   })
 
   it('hides the discount row without a discount', () => {
