@@ -110,3 +110,11 @@ export async function cartProductIds(api: ReturnType<typeof bffApi>) {
   )
   return (cart?.lineItems ?? []).map(({ productId }) => productId)
 }
+
+/** Applies a promo code to the session's cart, as the cart page's field does. */
+export async function applyDiscountCode(
+  api: ReturnType<typeof bffApi>,
+  code: string
+) {
+  await api.post('cart/discount-code', { code })
+}

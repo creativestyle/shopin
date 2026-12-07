@@ -1,5 +1,11 @@
 import type { IntegrationTestData } from './types'
 
+// A code of the project: 10% off the cart total, any cart, no end date
+const CT_DISCOUNT_CODE = {
+  code: 'SAVE10',
+  discount: (subtotal: number) => Math.round(subtotal / 10),
+}
+
 // Catalog of the commercetools project in the root .env; update if it changes
 export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'en-US': {
@@ -20,6 +26,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
       option: 'DHL Standard Delivery (2-3 business days)',
       name: 'US Delivery',
     },
+    discountCode: CT_DISCOUNT_CODE,
   },
   'de-DE': {
     categoryPath: '/c/microphones',
@@ -38,5 +45,6 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
       option: 'DHL Expresslieferung (1 Werktag)',
       name: 'Express Delivery',
     },
+    discountCode: CT_DISCOUNT_CODE,
   },
 }
