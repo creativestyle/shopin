@@ -5,7 +5,9 @@ import {
   CartResponseSchema,
   ApplyDiscountCodeRequestSchema,
   RemoveDiscountCodeRequestSchema,
+  SetCartFieldsRequestSchema,
   type CartResponse,
+  type SetCartFieldsRequest,
 } from '@core/contracts/cart/cart'
 import { BaseService } from '@/lib/bff/services/base-service'
 import { toPromoCodeError } from './promo-code-error'
@@ -97,6 +99,13 @@ export class CartService extends BaseService {
       '/cart/discount-code',
       validatedRequest
     )
+    return CartResponseSchema.parse(data)
+  }
+
+  /** A null value removes the field. */
+  async setCartFields(request: SetCartFieldsRequest): Promise<CartResponse> {
+    const validatedRequest = SetCartFieldsRequestSchema.parse(request)
+    const data = await this.put<CartResponse>('/cart/fields', validatedRequest)
     return CartResponseSchema.parse(data)
   }
 

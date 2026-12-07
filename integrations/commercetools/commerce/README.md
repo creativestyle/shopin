@@ -35,6 +35,12 @@ Only when the shop can serve a request without commercetools' own sign-in (an ou
 | `manage_orders`, `manage_shopping_lists` | Carts and orders, wishlists |
 | `view_shipping_methods` or `view_orders` | Shipping methods for a cart |
 
+Only when `cartFields.writable` names a field (see [Cart fields](#cart-fields)):
+
+| Scopes       | Used for                                         |
+| ------------ | ------------------------------------------------ |
+| `view_types` | The cart Type's id, to tell it from another Type |
+
 Scopes count literally: commercetools advises not to rely on one scope implying another.
 
 ## Configuring stores and shipping destinations
@@ -73,6 +79,22 @@ The delivery estimate shown next to each option in the checkout delivery step, o
 Create the Type in **Merchant Center → Settings → Project settings → Custom Types** (or through the API), then set a value per language on each shipping method under **Settings → Project settings → Shipping methods**, e.g. `en-US: "2-3 business days"`, `de-DE: "2-3 Werktage"`. The storefront puts the value after a label ("Delivery in {time}" in English, "Lieferzeit: {time}" in German), so enter only the time span.
 
 Without the Type, or for a method without a value, no delivery time is shown and everything else works as before. A field with a different type (e.g. a plain `String`) is ignored rather than failing the cart or order request.
+
+## Cart fields
+
+Fields of your own on the cart live in a custom Type with key `shopin-cart` (`CART_TYPE_KEY` in `src/cart-fields.ts`), resource type id `order` (carts and orders share it). Name a field of that Type in `cartFields.writable` to let the shopper set it through `PUT /bff/cart/fields`; the BFF refuses any other name. Add fields the shopper only reads in `cartFields.read`, from any part of the commercetools cart. Values are strings (up to 500 characters), numbers or booleans. The first field set on a cart without a custom Type sets `shopin-cart` on it; a cart that already carries another Type (e.g. an extension's) is refused rather than overwritten. Names follow `^[a-z][A-Za-z0-9]{0,39}$`, at most 20 fields; a field `read` returns outside these limits is left out of the cart.
+
+A writable name must not also be a field of another Type a cart can carry: the cart is read by field name, not by Type (shopper tokens cannot expand it), so that Type's value would show as the shopper's.
+
+### Cart contract against your project
+
+`npm run test:contract -w @integrations/commercetools-commerce` runs the cart port contract (discount codes, cart fields) against the project, with the `COMMERCETOOLS_*` variables of `.env` exported and:
+
+- the `shopin-cart` Type with a `giftMessage` field of type `String`, and `view_types` on the API client
+- a published product whose master variant has a price in the currency of the shop's default language, for every customer (the first one found is used)
+- `manage_cart_discounts` and `manage_discount_codes`: the run creates two discount codes that stack, and deletes them and their cart discounts when it ends. Give the run an API client of its own with these scopes, exporting its id and secret as `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET` for the run only; never add them to the client the BFF uses, whose secret would then create discounts
+
+What the project lacks is named in one error before any test runs. Each test makes a guest cart of its own, which is left in the project. A run that is killed leaves its cart discounts behind, expiring an hour after the run: their keys start with `shopin-contract-` and they are safe to delete.
 
 ## Service Provider
 

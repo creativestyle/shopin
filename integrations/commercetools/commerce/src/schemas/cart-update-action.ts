@@ -77,6 +77,12 @@ export const SetCustomFieldActionSchema = z.object({
   value: z.union([z.string(), z.number(), z.boolean()]).optional(),
 })
 
+export const SetCustomTypeActionSchema = z.object({
+  action: z.literal('setCustomType'),
+  type: z.object({ typeId: z.literal('type'), key: z.string() }),
+  fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+})
+
 export const AddPaymentActionSchema = z.object({
   action: z.literal('addPayment'),
   payment: z.object({
@@ -115,6 +121,7 @@ export const CartUpdateActionSchema = z.discriminatedUnion('action', [
   SetShippingMethodActionSchema,
   RecalculateCartActionSchema,
   SetCustomFieldActionSchema,
+  SetCustomTypeActionSchema,
   AddPaymentActionSchema,
   RemovePaymentActionSchema,
   AddDiscountCodeActionSchema,

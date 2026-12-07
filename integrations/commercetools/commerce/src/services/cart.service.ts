@@ -11,11 +11,14 @@ import { CommercetoolsStores } from '../config/stores'
 import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type {
+  CartFields,
   CartResponse,
+  SetCartFieldsRequest,
   SetBillingAddressRequest,
   SetShippingAddressRequest,
 } from '@core/contracts/cart/cart'
 import {
+  CartFieldsError,
   CartResponseSchema,
   CartVersionConflictError,
   DiscountCodeError,
@@ -31,6 +34,7 @@ import type {
 import { UserClientService } from '../client/user-client.service'
 import { ServerClientService } from '@integrations/commercetools-core'
 import { mapCartToResponse } from '../mappers/cart'
+import { CART_TYPE_KEY, cartFields } from '../cart-fields'
 import { mapShippingMethodsToResponse } from '../mappers/shipping-method'
 import { buildInClause } from '../helpers/build-in-clause'
 import {
@@ -83,6 +87,10 @@ export class CartService {
     private readonly stores: CommercetoolsStores
   ) {}
 
+  get writableCartFields() {
+    return cartFields.writable
+  }
+
   private async getCurrentLanguage(): Promise<string> {
     return this.languageProvider.getCurrentLanguage()
   }
@@ -100,6 +108,10 @@ export class CartService {
   }
 
   private async getCartVersion(cartId: string): Promise<number> {
+    return (await this.getRawCart(cartId)).version
+  }
+
+  private async getRawCart(cartId: string): Promise<CartApiResponse> {
     const client = await this.getClient()
     try {
       const response = await client
@@ -109,7 +121,7 @@ export class CartService {
         .get()
         .execute()
 
-      return CartApiResponseSchema.parse(response.body).version
+      return CartApiResponseSchema.parse(response.body)
     } catch (error) {
       if (isNotFoundError(error)) {
         throw new NotFoundException(`Cart not found: ${cartId}`)
@@ -544,6 +556,74 @@ export class CartService {
     }
 
     return this.updateCartWithAction(cartId, actionData)
+  }
+
+  /** The first field on a cart without a custom Type sets the cart Type; null removes a field. */
+  async setCartFields(
+    cartId: string,
+    fields: SetCartFieldsRequest['fields']
+  ): Promise<CartResponse> {
+    const cart = await this.getRawCart(cartId)
+    const language = await this.getCurrentLanguage()
+    // Nothing to remove from a cart without a Type: setting the Type for no field would only add it
+    if (!cart.custom?.type && Object.values(fields).every((v) => v === null)) {
+      return this.getCart(cartId)
+    }
+    // Setting the cart Type over another would wipe that Type's fields (e.g. an extension's). The Type is compared
+    // by id: shopper tokens cannot expand it.
+    const typeId = cart.custom?.type?.id
+    if (typeId && typeId !== (await this.getCartTypeId())) {
+      Logger.warn(
+        `Cart ${cartId} carries the custom Type ${typeId}, not "${CART_TYPE_KEY}": its cart fields cannot be set`,
+        CartService.name
+      )
+      throw new CartFieldsError('otherType')
+    }
+    const actions: CartUpdateAction[] = cart.custom?.type
+      ? Object.entries(fields).map(([name, value]) => ({
+          action: 'setCustomField',
+          name,
+          ...(value !== null && { value }),
+        }))
+      : [
+          {
+            action: 'setCustomType',
+            type: { typeId: 'type', key: CART_TYPE_KEY },
+            fields: Object.fromEntries(
+              Object.entries(fields).filter(
+                (entry): entry is [string, CartFields[string]] =>
+                  entry[1] !== null
+              )
+            ),
+          },
+        ]
+    const updated = await this.updateCartWithActionsRaw(
+      cartId,
+      actions,
+      cart.version
+    ).catch((error: unknown) => {
+      // A value of another type than the field's (e.g. a number for a String field)
+      const { statusCode, body } = error as {
+        statusCode?: unknown
+        body?: { errors?: { code?: unknown }[] }
+      }
+      throw statusCode === 400 &&
+        body?.errors?.some((e) => e.code === 'InvalidField')
+        ? new CartFieldsError('invalidValue')
+        : error
+    })
+    return this.processCartResponse(updated, language, true)
+  }
+
+  /** Needs `view_types` on the API client (the scope check asks for it once fields are declared). */
+  private async getCartTypeId(): Promise<string> {
+    const response = await this.serverClientService
+      .getClient()
+      .types()
+      .withKey({ key: CART_TYPE_KEY })
+      .get()
+      .execute()
+    return response.body.id
   }
 
   /**
