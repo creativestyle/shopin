@@ -20,7 +20,8 @@
     "test": "npm run test:build && node --test --test-timeout=10000 \".test/**/*.{spec,test}.js\"",
     "test:build": "rm -rf .test && tsc -p tsconfig.json --outDir .test --incremental false",
     "contract:record": "npm run test:build && CONTRACT_MODE=record node --env-file=../../../.env --test .test/__tests__/contract.test.js",
-    "contract:replay": "npm run test:build && CONTRACT_MODE=replay node --test .test/__tests__/contract.test.js"
+    "contract:replay": "npm run test:build && CONTRACT_MODE=replay node --test .test/__tests__/contract.test.js",
+    "test:contract": "npm run test:build && node --test --test-concurrency=1 --test-timeout=30000 .test/__tests__/commercetools-cart-port.contract.js"
   },
   "dependencies": {
     "@commercetools/platform-sdk": "^8.13.0",

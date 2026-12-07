@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it, mock } from 'node:test'
-import { CartResponseSchema } from '@core/contracts/cart/cart'
+import {
+  CartResponseSchema,
+  CartVersionConflictError,
+} from '@core/contracts/cart/cart'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
 import { CartService } from '..'
 import { CartPaymentService } from '../services/cart-payment.service'
@@ -50,9 +53,28 @@ describe('mock CartPaymentService', () => {
 
     await paymentService.verifyAndUpdatePaymentAmounts(id)
 
-    const { paymentInfo } = await cartService.getCart(id)
+    const { paymentInfo, version } = await cartService.getCart(id)
     assert.deepEqual(paymentInfo?.amount, discounted.grandTotal)
+    assert.equal(version, discounted.version! + 1)
     assert.equal(paymentInfo?.name, 'Invoice')
+  })
+
+  it('setting the payment is a new cart version, as every other write', async () => {
+    const { cartService, paymentService } = createServices()
+    const { id } = await cartService.createCart()
+    const { version } = await cartService.addToCart(id, 'p-1')
+
+    const paid = await paymentService.setPaymentMethod(id, {
+      paymentMethodId: 'invoice',
+      provider: 'mocked',
+      paymentMethodName: 'Invoice',
+    })
+
+    assert.equal(paid.version, version! + 1)
+    await assert.rejects(
+      cartService.addDiscountCode(id, 'SAVE10', { expectedVersion: version }),
+      CartVersionConflictError
+    )
   })
 })
 

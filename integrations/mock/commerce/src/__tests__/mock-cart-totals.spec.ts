@@ -40,3 +40,20 @@ describe('mock CartService totals', () => {
     assert.equal(undiscounted.grandTotal.regularPriceInCents, 1300)
   })
 })
+
+describe('mock CartService discount codes held together', () => {
+  it('sums the discounts of the codes on the cart, and keeps the other when one is removed', async () => {
+    const service = createService()
+    const { id } = await service.createCart()
+    await service.addToCart(id, 'p-1', undefined, 3)
+
+    await service.addDiscountCode(id, 'SAVE10')
+    const both = await service.addDiscountCode(id, 'SAVE5')
+    assert.equal(both.discountAmount?.regularPriceInCents, 1500)
+    assert.equal(both.grandTotal.regularPriceInCents, 1500)
+
+    const one = await service.removeDiscountCode(id, 'mock-discount-SAVE10')
+    assert.equal(one.discountAmount?.regularPriceInCents, 500)
+    assert.equal(one.grandTotal.regularPriceInCents, 2500)
+  })
+})

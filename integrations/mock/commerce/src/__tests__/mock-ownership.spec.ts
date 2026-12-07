@@ -102,7 +102,11 @@ describe('mock customer, cart and order ownership', () => {
     const customerId = await registerVerified(uniqueEmail())
     services.useToken(signIn(customerId).accessToken)
     const customerCart = await services.cart.createCart()
-    await services.cart.addToCart(customerCart.id, 'p-1', 'v-1')
+    const { version } = await services.cart.addToCart(
+      customerCart.id,
+      'p-1',
+      'v-1'
+    )
 
     const guest = guestSession()
     services.useToken(guest.accessToken)
@@ -122,6 +126,8 @@ describe('mock customer, cart and order ownership', () => {
       ]
     )
     assert.equal(active?.itemCount, 3)
+    // The merge is a write: a check made before it no longer holds
+    assert.equal(active?.version, version! + 1)
     await assert.rejects(services.cart.getCart(guestCart.id), {
       status: 404,
     })
