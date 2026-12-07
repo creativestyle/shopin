@@ -16,6 +16,7 @@ import {
   type SortOption,
 } from '@config/constants'
 import { STOREFRONT_URL } from '../../config'
+import type { Account } from './fixtures'
 import { escapeRegExp, LOCALE, t, tCapture, tPattern } from './i18n'
 import {
   ADDRESS_LINES,
@@ -426,7 +427,7 @@ export async function addToBasket(page: Page, variantId?: string) {
   expect((await request.response())?.ok(), 'add-to-cart response').toBe(true)
 }
 
-const cartLineLabel = tCapture('cart.item.quantityFor', 'name')
+const cartLineName = tCapture('cart.item.quantityFor', 'name')
 
 /** Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control. */
 export const cartLines = {
@@ -444,15 +445,29 @@ export const cartLines = {
     }),
 }
 
+/** Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them. */
+async function readCartLineNamesIn(
+  scope: Locator,
+  count: number
+): Promise<string[]> {
+  await expect(cartLines.all(scope)).toHaveCount(count)
+  // Test data, not a check: line names depend on the integration
+  const labels = await cartLines
+    .all(scope)
+    .evaluateAll((groups) =>
+      groups.map((group) => group.getAttribute('aria-label') ?? '')
+    )
+  const names = labels.map((label) => cartLineName.exec(label)?.[1] ?? '')
+  for (const name of names) {
+    expect(name, 'cart line product name').toBeTruthy()
+  }
+  return names
+}
+
 /** The product name of the only line of the cart shown inside `scope`. */
 export async function readOnlyCartLine(scope: Locator): Promise<string> {
-  await expect(cartLines.all(scope)).toHaveCount(1)
-  // Test data, not a check: the line's name depends on the integration
-  const name = cartLineLabel.exec(
-    (await cartLines.all(scope).getAttribute('aria-label')) ?? ''
-  )?.[1]
-  expect(name, 'cart line product name').toBeTruthy()
-  return name ?? ''
+  const [name] = await readCartLineNamesIn(scope, 1)
+  return name
 }
 
 /** The sheet that opens after adding to the cart, titled with the cart's item count. */
@@ -665,6 +680,35 @@ export const cartPage = {
     layout
       .main(page)
       .getByRole('link', { name: t('cart.checkout'), exact: true }),
+  /** The cart lines, one quantity switcher each, named after the product. */
+  lines: (page: Page) => cartLines.all(layout.main(page)),
+  line: (page: Page, name: string) =>
+    layout.main(page).getByRole('group', {
+      name: t('cart.item.quantityFor', { name }),
+      exact: true,
+    }),
+  lineQuantity: (page: Page, name: string) =>
+    cartPage.line(page, name).getByRole('spinbutton'),
+}
+
+/** Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them. */
+export async function readCartLineNames(
+  page: Page,
+  count: number
+): Promise<string[]> {
+  await openRoute(page, ROUTES.cart)
+  return readCartLineNamesIn(layout.main(page), count)
+}
+
+/** Opens the cart and checks it holds exactly these products, one line of one piece each. */
+export async function expectCartLines(page: Page, names: string[]) {
+  await openRoute(page, ROUTES.cart)
+  await expect(cartPage.heading(page, names.length)).toBeVisible()
+  await expect(cartPage.lines(page)).toHaveCount(names.length)
+  for (const name of names) {
+    await expect(cartPage.line(page, name)).toHaveCount(1)
+    await expect(cartPage.lineQuantity(page, name)).toHaveValue('1')
+  }
 }
 
 export const wishlistPage = {
@@ -683,12 +727,86 @@ export const authPages = {
     page.getByRole('button', {
       name: t('account.forgotPassword.submitButton'),
     }),
+  /** A sign-in or sign-up field by its label key; password fields have no textbox role. */
+  field: (page: Page, labelKey: string) =>
+    layout.main(page).getByLabel(fieldName(labelKey)),
+  /** The sign-up terms checkbox, named by the sentence linking terms and privacy policy. */
+  acceptTerms: (page: Page) =>
+    layout.main(page).getByRole('checkbox', {
+      name: startsWith(t('account.signUp.termsTextPrefix').trim()),
+    }),
+  /** Stands in for the confirmation e-mail's link until an e-mail service is set up. */
+  confirmEmail: (page: Page) =>
+    layout.main(page).getByRole('link', {
+      name: t('account.registrationSuccess.confirmButton'),
+      exact: true,
+    }),
+  emailVerified: (page: Page) =>
+    layout.main(page).getByText(t('account.signIn.emailVerified')),
+}
+
+/** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
+export async function registerAndConfirm(page: Page, account: Account) {
+  const fields = {
+    firstNameLabel: account.firstName,
+    lastNameLabel: account.lastName,
+    emailLabel: account.email,
+    passwordLabel: account.password,
+    confirmPasswordLabel: account.password,
+  }
+  for (const [key, value] of Object.entries(fields)) {
+    await authPages.field(page, `account.signUp.${key}`).fill(value)
+  }
+  await authPages.acceptTerms(page).check()
+  await authPages.signUpButton(page).click()
+
+  await authPages.confirmEmail(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.signIn))
+  await expect(authPages.emailVerified(page)).toBeVisible()
+}
+
+/** Fills and sends the sign-in form and waits for the account overview it leads to. */
+export async function signInAs(page: Page, account: Account) {
+  await authPages.field(page, 'account.signIn.emailLabel').fill(account.email)
+  await authPages
+    .field(page, 'account.signIn.passwordLabel')
+    .fill(account.password)
+  await authPages.signInButton(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.account))
+  await expect(accountPages.overviewHeading(page)).toBeVisible()
+}
+
+/** Signs out from the account overview and waits for the sign-in page it leads to. */
+export async function signOut(page: Page) {
+  await openRoute(page, ROUTES.account)
+  await accountPages.logout(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.signIn))
+  await expect(authPages.signInButton(page)).toBeVisible()
+}
+
+/** Opens a signed-in route and checks it sends a guest to sign-in without showing the account. */
+export async function expectSignInRequired(
+  page: Page,
+  path: string,
+  account: Account
+) {
+  await openRoute(page, path)
+  await expect(page).toHaveURL(atPath(ROUTES.signIn))
+  await expect(authPages.signInButton(page)).toBeVisible()
+  await expect(accountPages.overviewHeading(page)).toBeHidden()
+  await expect(accountPages.ordersHeading(page)).toBeHidden()
+  await expect(page.getByText(account.email)).toHaveCount(0)
 }
 
 export const accountPages = {
   overviewHeading: (page: Page) =>
     h1(page, tPattern('account.myAccount.overviewWelcomeMessage')),
   ordersHeading: (page: Page) => h1(page, t('account.myAccount.ordersLabel')),
+  logout: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.logout'),
+      exact: true,
+    }),
   myDataHeading: (page: Page) => h1(page, t('account.myAccount.myDataLabel')),
   /** The selected tab of My Data: personalDataLabel, addressesLabel or changePasswordLabel. */
   myDataTab: (page: Page, labelKey: string) =>
@@ -718,6 +836,13 @@ export const checkoutPages = {
       name: t('checkout.steps.continueTo', {
         step: t(`checkout.steps.${next}.title`),
       }),
+    }),
+  /** The test-data address in the signed-in customer's address book, a radio named by its lines (the country follows). */
+  savedAddress: (page: Page, step: CheckoutStep) =>
+    checkoutPages.activeStep(page, step).getByRole('radio', {
+      name: new RegExp(
+        `^${ADDRESS_LINES.map(escapeRegExp).join('\\s+')}(\\s|$)`
+      ),
     }),
   sameAsBilling: (page: Page) =>
     checkoutPages
@@ -856,9 +981,12 @@ const readOrderNumber = (page: Page) =>
     'order number'
   )
 
-/** Label of an address form field; the storefront marks required ones with a trailing `*`. */
+/** Label of a form field; the storefront marks required ones with a trailing `*`. */
+const fieldName = (labelKey: string) =>
+  new RegExp(`^${escapeRegExp(t(labelKey))}\\*?$`)
+
 const addressFieldName = (key: string) =>
-  new RegExp(`^${escapeRegExp(t(`address.form.fields.${key}`))}\\*?$`)
+  fieldName(`address.form.fields.${key}`)
 
 // Country names come from the browser's Intl in the storefront's locale, not core/i18n
 const countryName = (countryCode: string) =>
@@ -891,15 +1019,17 @@ export async function fillAddressForm(scope: Locator, email: string) {
   )
 }
 
+/** Pattern source of a price as the storefront prints it; without an amount, any amount (captured). */
+const amountPattern = (amount?: string) =>
+  // Any spaces match: some currencies use non-breaking ones
+  amount ? escapeRegExp(amount).replace(/\s+/g, '\\s+') : '(.+?)'
+
 /** Text of a price summary's total row; without an amount, any amount (captured). */
 const totalRowText = (amount?: string) =>
   new RegExp(
     `^${escapeRegExp(t('cart.summary.total'))}\\s*\\(${escapeRegExp(
       t('cart.summary.taxNote')
-    )}\\)\\s*${
-      // Any spaces match: some currencies use non-breaking ones
-      amount ? escapeRegExp(amount).replace(/\s+/g, '\\s+') : '(.+?)'
-    }\\s*$`
+    )}\\)\\s*${amountPattern(amount)}\\s*$`
   )
 
 /** The total row of the price summary inside `scope`. */
@@ -914,8 +1044,97 @@ export const readTotal = (scope: Locator) =>
 const readSummaryTotal = (page: Page) =>
   readTotal(checkoutPages.orderSummary(page))
 
+/** The account's order list, newest first; each order is named by its number. */
+export const orderHistoryPage = {
+  list: (page: Page) =>
+    layout.main(page).getByRole('list', {
+      name: t('account.myAccount.ordersLabel'),
+      exact: true,
+    }),
+  orders: (page: Page) =>
+    orderHistoryPage
+      .list(page)
+      .getByRole('listitem', { name: tPattern('orderHistory.orderNumber') }),
+  order: (page: Page, orderNumber: string) =>
+    orderHistoryPage.list(page).getByRole('listitem', {
+      name: t('orderHistory.orderNumber', { orderNumber }),
+      exact: true,
+    }),
+  viewOrder: (page: Page, orderNumber: string) =>
+    orderHistoryPage
+      .order(page, orderNumber)
+      .getByRole('link', { name: t('orderHistory.viewOrder'), exact: true }),
+}
+
+/** Checks the order list shows exactly these orders, in this order. */
+export async function expectOrderList(page: Page, orderNumbers: string[]) {
+  await expect(orderHistoryPage.list(page)).toBeVisible()
+  // Attributes, not a locator check: no retrying check compares several elements' names in order
+  await expect
+    .poll(
+      () =>
+        orderHistoryPage
+          .orders(page)
+          .evaluateAll((items) =>
+            items.map((item) => item.getAttribute('aria-label'))
+          ),
+      { message: 'orders listed, newest first' }
+    )
+    .toEqual(
+      orderNumbers.map((orderNumber) =>
+        t('orderHistory.orderNumber', { orderNumber })
+      )
+    )
+}
+
 export const orderDetailPage = {
   heading: (page: Page) => h1(page, t('account.myAccount.orderDetailLabel')),
+  orderNumber: (page: Page, orderNumber: string) =>
+    layout.main(page).getByRole('heading', {
+      name: t('orderHistory.orderNumber', { orderNumber }),
+      exact: true,
+    }),
+  lines: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('list', { name: t('orderHistory.items'), exact: true })
+      .getByRole('listitem'),
+  line: (page: Page, name: string) =>
+    orderDetailPage
+      .lines(page)
+      .filter({ has: page.getByText(name, { exact: true }) }),
+  address: (page: Page, kind: 'shippingAddress' | 'billingAddress') =>
+    layout
+      .main(page)
+      .getByRole('region', { name: t(`orderHistory.${kind}`), exact: true }),
+  total: (page: Page, amount: string) =>
+    layout
+      .main(page)
+      .getByText(
+        new RegExp(
+          `^${escapeRegExp(t('orderHistory.total'))}\\s*${amountPattern(amount)}$`
+        )
+      ),
+}
+
+/** Checks an order's detail page shows its number, its one line, the test-data address for shipping and billing, and its total. */
+export async function expectOneLineOrderDetail(
+  page: Page,
+  order: { orderNumber: string; itemName: string; total: string }
+) {
+  await expect(
+    orderDetailPage.orderNumber(page, order.orderNumber)
+  ).toBeVisible()
+  await expect(orderDetailPage.lines(page)).toHaveCount(1)
+  await expect(orderDetailPage.line(page, order.itemName)).toBeVisible()
+  for (const kind of ['shippingAddress', 'billingAddress'] as const) {
+    for (const line of ADDRESS_LINES) {
+      await expect(
+        orderDetailPage.address(page, kind).getByText(line, { exact: true })
+      ).toBeVisible()
+    }
+  }
+  await expect(orderDetailPage.total(page, order.total)).toBeVisible()
 }
 
 export const authSubpages = {
@@ -981,17 +1200,51 @@ export async function openRoute(
   }
 }
 
-/** Opens the test-data category and returns the URL of a product it lists. */
-export async function findProductUrl(page: Page): Promise<string> {
+/** Opens the test-data category and returns the product pages of `count` products it lists, no two sharing a name. */
+export async function findProductUrls(
+  page: Page,
+  count: number
+): Promise<string[]> {
   await openRoute(page, ROUTES.category)
   const tiles = productList.tiles(page)
-  await expect(tiles).not.toHaveCount(0)
+  await expect
+    .poll(() => tiles.count(), { message: `at least ${count} product tiles` })
+    .toBeGreaterThanOrEqual(count)
   // Test data, not a locator: any product the category lists will do, so read
-  // every tile's link and take one instead of pointing at a tile by position
-  const [href] = await tiles.evaluateAll((links) =>
-    links.map((link) => link.getAttribute('href') ?? '')
+  // every tile's link and take some instead of pointing at a tile by position
+  const tileLinks = await tiles.evaluateAll((links) =>
+    links.map((link) => ({
+      label: link.getAttribute('aria-label') ?? '',
+      href: link.getAttribute('href') ?? '',
+    }))
   )
-  expect(href, 'product tile link').toMatch(/\/p\/.+variantId=/)
+  // Cart lines are told apart by name, so no two picks may share one
+  const picked: { name: string; href: string }[] = []
+  for (const { label, href } of tileLinks) {
+    const name = productLinkLabel.exec(label)?.[1] ?? ''
+    const path = href.split('?')[0]
+    if (
+      picked.length < count &&
+      picked.every(
+        (other) => other.name !== name && other.href.split('?')[0] !== path
+      )
+    ) {
+      picked.push({ name, href })
+    }
+  }
+  expect(
+    picked.length,
+    `${count} products with different names among ${tileLinks.map(({ label }) => label).join(', ')}`
+  ).toBe(count)
+  for (const { href } of picked) {
+    expect(href, 'product tile link').toMatch(/\/p\/.+variantId=/)
+  }
+  return picked.map(({ href }) => href)
+}
+
+/** Opens the test-data category and returns the URL of a product it lists. */
+export async function findProductUrl(page: Page): Promise<string> {
+  const [href] = await findProductUrls(page, 1)
   return href
 }
 
