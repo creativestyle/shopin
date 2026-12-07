@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common'
 import {
+  CartFieldsError,
   CartVersionConflictError,
   DiscountCodeError,
 } from '@core/contracts/cart/cart'
@@ -173,6 +174,8 @@ describe('CartService stale cart recovery', () => {
     removeCartItem: jest.Mock
     getActiveCart: jest.Mock
     getShippingMethods: jest.Mock
+    setCartFields: jest.Mock
+    writableCartFields: string[]
   }
   let cartIdService: {
     getGuestCartId: jest.Mock
@@ -194,6 +197,8 @@ describe('CartService stale cart recovery', () => {
       removeCartItem: jest.fn(),
       getActiveCart: jest.fn().mockResolvedValue(null),
       getShippingMethods: jest.fn(),
+      setCartFields: jest.fn(),
+      writableCartFields: ['giftMessage'],
     }
     cartIdService = {
       getGuestCartId: jest.fn().mockResolvedValue(STALE_ID),
@@ -347,6 +352,54 @@ describe('CartService stale cart recovery', () => {
       expect(cartIdService.deleteGuestCartId).toHaveBeenCalledTimes(1)
       expect(dataSourceCartService.removeCartItem).toHaveBeenCalledTimes(1)
     })
+  })
+
+  describe('setCartFields', () => {
+    it('clears a stale id, creates a new cart and saves the fields on it', async () => {
+      const fields = { giftMessage: 'Hello' }
+      dataSourceCartService.setCartFields
+        .mockRejectedValueOnce(new NotFoundException('Cart not found'))
+        .mockResolvedValueOnce({ id: FRESH_ID, fields })
+      dataSourceCartService.getCart.mockRejectedValue(
+        new NotFoundException('Cart not found')
+      )
+
+      await expect(service.setCartFields({ fields })).resolves.toEqual({
+        id: FRESH_ID,
+        fields,
+      })
+      expect(cartIdService.setGuestCartId).toHaveBeenCalledWith(FRESH_ID)
+      expect(dataSourceCartService.setCartFields).toHaveBeenNthCalledWith(
+        2,
+        FRESH_ID,
+        fields
+      )
+    })
+
+    it('passes any other error from the integration through unchanged', async () => {
+      const conflict = new CartVersionConflictError()
+      dataSourceCartService.setCartFields.mockRejectedValue(conflict)
+
+      await expect(
+        service.setCartFields({ fields: { giftMessage: 'Hello' } })
+      ).rejects.toBe(conflict)
+    })
+
+    it.each(['otherType', 'invalidValue'] as const)(
+      'answers a %s refusal from the integration as a frontend-safe 400',
+      async (reason) => {
+        dataSourceCartService.setCartFields.mockRejectedValue(
+          new CartFieldsError(reason)
+        )
+
+        const error = await service
+          .setCartFields({ fields: { giftMessage: 'Hello' } })
+          .catch((e: unknown) => e)
+
+        expect(error).toBeInstanceOf(FrontendSafeException)
+        expect(error).toHaveProperty('reason', reason)
+      }
+    )
   })
 
   describe('getShippingMethods', () => {

@@ -249,6 +249,8 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
 
   it.each([
     ['carts', 'my-cart', 'addLineItem'],
+    ['carts', 'my-cart', 'setCustomType'],
+    ['carts', 'my-cart', 'setCustomField'],
     ['shoppingLists', 'my-list', 'removeLineItem'],
     ['payments', 'my-payment', 'changeAmountPlanned'],
   ] as const)(

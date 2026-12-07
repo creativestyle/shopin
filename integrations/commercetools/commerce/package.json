@@ -17,7 +17,8 @@
     "format": "prettier --write ./src",
     "format:check": "prettier --check --ignore-unknown ./src",
     "check-types": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "test:contract": "jest --testRegex '\\.contract\\.ts$' --runInBand --testTimeout=30000"
   },
   "dependencies": {
     "@commercetools/platform-sdk": "^8.13.0",
