@@ -429,7 +429,7 @@ export async function addToBasket(page: Page, variantId?: string) {
   expect((await request.response())?.ok(), 'add-to-cart response').toBe(true)
 }
 
-const cartLineLabel = tCapture('cart.item.quantityFor', 'name')
+const cartLineName = tCapture('cart.item.quantityFor', 'name')
 
 /** Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control. */
 export const cartLines = {
@@ -447,15 +447,29 @@ export const cartLines = {
     }),
 }
 
+/** Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them. */
+async function readCartLineNamesIn(
+  scope: Locator,
+  count: number
+): Promise<string[]> {
+  await expect(cartLines.all(scope)).toHaveCount(count)
+  // Test data, not a check: line names depend on the integration
+  const labels = await cartLines
+    .all(scope)
+    .evaluateAll((groups) =>
+      groups.map((group) => group.getAttribute('aria-label') ?? '')
+    )
+  const names = labels.map((label) => cartLineName.exec(label)?.[1] ?? '')
+  for (const name of names) {
+    expect(name, 'cart line product name').toBeTruthy()
+  }
+  return names
+}
+
 /** The product name of the only line of the cart shown inside `scope`. */
 export async function readOnlyCartLine(scope: Locator): Promise<string> {
-  await expect(cartLines.all(scope)).toHaveCount(1)
-  // Test data, not a check: the line's name depends on the integration
-  const name = cartLineLabel.exec(
-    (await cartLines.all(scope).getAttribute('aria-label')) ?? ''
-  )?.[1]
-  expect(name, 'cart line product name').toBeTruthy()
-  return name ?? ''
+  const [name] = await readCartLineNamesIn(scope, 1)
+  return name
 }
 
 /** The sheet that opens after adding to the cart, titled with the cart's item count. */
@@ -669,10 +683,7 @@ export const cartPage = {
       .main(page)
       .getByRole('link', { name: t('cart.checkout'), exact: true }),
   /** The cart lines, one quantity switcher each, named after the product. */
-  lines: (page: Page) =>
-    layout
-      .main(page)
-      .getByRole('group', { name: tPattern('cart.item.quantityFor') }),
+  lines: (page: Page) => cartLines.all(layout.main(page)),
   line: (page: Page, name: string) =>
     layout.main(page).getByRole('group', {
       name: t('cart.item.quantityFor', { name }),
@@ -682,22 +693,13 @@ export const cartPage = {
     cartPage.line(page, name).getByRole('spinbutton'),
 }
 
-const cartLineName = tCapture('cart.item.quantityFor', 'name')
-
 /** Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them. */
 export async function readCartLineNames(
   page: Page,
   count: number
 ): Promise<string[]> {
   await openRoute(page, ROUTES.cart)
-  await expect(cartPage.lines(page)).toHaveCount(count)
-  // Test data, not a check: line names depend on the integration
-  const labels = await cartPage
-    .lines(page)
-    .evaluateAll((groups) =>
-      groups.map((group) => group.getAttribute('aria-label') ?? '')
-    )
-  return labels.map((label) => cartLineName.exec(label)?.[1] ?? '')
+  return readCartLineNamesIn(layout.main(page), count)
 }
 
 /** Opens the cart and checks it holds exactly these products, one line of one piece each. */

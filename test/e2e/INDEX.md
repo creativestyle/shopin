@@ -28,6 +28,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - signing out leaves no customer lines in the cart
   - after sign-out the account and orders lead to sign-in without customer data
 
+#### journeys/browse/browse-to-cart.spec.ts
+
+- **Browse to cart**
+  - browses from the menu to a filtered, sorted category and adds a variant to the cart
+  - a discounted product shows its badge, reduced price, earlier price and 30-day lowest price
+  - a product without a discount shows no discount
+  - a product two categories list opens the same product page from both
+
 #### journeys/checkout/guest-checkout.spec.ts
 
 - **Guest checkout**
@@ -192,6 +200,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `pickOtherVariant(page)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id.
 - `addToBasket(page, variantId)` — Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant.
 - `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
+- `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
 - `readOnlyCartLine(scope)` — The product name of the only line of the cart shown inside `scope`.
 - `addToCartDialog`: `dialog`, `goToCart` — The sheet that opens after adding to the cart, titled with the cart's item count.
 - `searchPopup`: `opener`, `dialog`, `input`, `suggestions`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
