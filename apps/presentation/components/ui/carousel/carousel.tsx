@@ -102,6 +102,7 @@ export const Carousel = ({
 
   // Check if navigation/scrollbar is needed (more than one group of slides)
   const needsNavigation = slides.length > slidesPerView
+  const showArrows = navigation && needsNavigation
 
   // Arrow keys move by slide group; Safari does not focus scroll containers on its own
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -151,18 +152,16 @@ export const Carousel = ({
         } as React.CSSProperties
       }
     >
-      <div className='relative row-start-1 focus-within:[&_button[type=button]]:opacity-100 [&:hover_button[type=button]]:opacity-100'>
-        {/* Navigation arrows */}
-        {navigation && needsNavigation && (
-          <CarouselNavigation
-            currentIndex={isAtStart ? 1 : 2}
-            isNextSlidePossible={isNextSlidePossible}
-            onSlideToPrev={slideToPrev}
-            onSlideToNext={slideToNext}
-            carouselId={carouselId}
-            size={navigationSize}
-          />
-        )}
+      <div className='relative row-start-1 has-focus-visible:[&_button[type=button]]:opacity-100 [&:hover_button[type=button]]:opacity-100'>
+        {/* Navigation arrows; stays mounted so a focused arrow can hand off focus */}
+        <CarouselNavigation
+          currentIndex={isAtStart || !showArrows ? 1 : 2}
+          isNextSlidePossible={showArrows && isNextSlidePossible}
+          onSlideToPrev={slideToPrev}
+          onSlideToNext={slideToNext}
+          carouselId={carouselId}
+          size={navigationSize}
+        />
 
         {/* Slides container */}
         <div

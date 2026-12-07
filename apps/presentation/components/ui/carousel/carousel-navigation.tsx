@@ -1,5 +1,6 @@
 'use client'
 
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import ChevronLeftIcon from '@/public/icons/chevron-left.svg'
 import ChevronRightIcon from '@/public/icons/chevron-right.svg'
@@ -33,10 +34,34 @@ export function CarouselNavigation({
     ? 'right-0 translate-x-full'
     : 'right-(--_fullbleed) mr-6'
 
+  const lostFocusFromRef = useRef<HTMLButtonElement | null>(null)
+
+  // Remember a focused arrow that unmounts
+  const [trackArrowFocus] = useState(
+    () => (el: HTMLButtonElement | null) => () => {
+      if (el && el.ownerDocument.activeElement === el) {
+        lostFocusFromRef.current = el
+      }
+    }
+  )
+
+  // Keep focus in the carousel instead of <body>, without reversing direction
+  useLayoutEffect(() => {
+    const from = lostFocusFromRef.current
+    if (!from) {
+      return
+    }
+    lostFocusFromRef.current = null
+    if (!from.isConnected) {
+      document.getElementById(carouselId)?.focus({ preventScroll: true })
+    }
+  })
+
   return (
     <div className={className}>
       {!isAtStart && (
         <Button
+          ref={trackArrowFocus}
           type='button'
           variant='secondary'
           scheme='white'
@@ -56,6 +81,7 @@ export function CarouselNavigation({
 
       {isNextSlidePossible && (
         <Button
+          ref={trackArrowFocus}
           type='button'
           variant='secondary'
           scheme='white'
