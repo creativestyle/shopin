@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import { ZodError } from 'zod'
 import { CartService } from '../cart-bff-service'
 import { PromoCodeError } from '../promo-code-error'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
@@ -64,6 +65,43 @@ describe('CartService.removeDiscountCode', () => {
     await expect(
       service.removeDiscountCode({ discountCodeId: '  ' })
     ).rejects.toThrow()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('CartService.setCartFields', () => {
+  const cart = {
+    id: 'cart-1',
+    lineItems: [],
+    subtotal: { regularPriceInCents: 0, currency: 'EUR', fractionDigits: 2 },
+    grandTotal: { regularPriceInCents: 0, currency: 'EUR', fractionDigits: 2 },
+    currency: 'EUR',
+    itemCount: 0,
+    fields: { giftMessage: 'Happy birthday' },
+  }
+
+  it('puts the fields to the BFF and returns the cart with them', async () => {
+    const { service, fetchMock } = createService(jsonResponse(200, cart))
+
+    const saved = await service.setCartFields({
+      fields: { giftMessage: 'Happy birthday' },
+    })
+
+    const [path, init] = fetchMock.mock.calls.at(-1)!
+    expect([path, init?.method, JSON.parse(String(init?.body))]).toEqual([
+      '/cart/fields',
+      'PUT',
+      { fields: { giftMessage: 'Happy birthday' } },
+    ])
+    expect(saved.fields).toEqual({ giftMessage: 'Happy birthday' })
+  })
+
+  it('rejects a field name the contract does not allow before calling the BFF', async () => {
+    const { service, fetchMock } = createService(jsonResponse(200, cart))
+
+    await expect(
+      service.setCartFields({ fields: { 'gift-message': 'x' } })
+    ).rejects.toBeInstanceOf(ZodError)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
