@@ -1,7 +1,7 @@
 /**
  * Wishlist: a product a guest saves with the heart follows them into their
  * account at sign-in; a customer with two saved products takes one off the
- * wishlist and moves the other to the cart.
+ * wishlist and adds the other to the cart, where it stays on the wishlist too.
  */
 
 import { expect, freshAccountTest, test } from '../support/fixtures'
@@ -46,7 +46,7 @@ test.describe('Wishlist', { tag: '@wishlist' }, () => {
   )
 
   freshAccountTest(
-    'customer saves two products, takes one off the wishlist and moves the other to the cart',
+    'customer saves two products, takes one off the wishlist and adds the other to the cart, keeping it saved',
     { tag: ['@desktop', '@priority-medium', '@unverified'] },
     async ({ page }) => {
       const products = await findProducts(page, 2)
@@ -68,6 +68,7 @@ test.describe('Wishlist', { tag: '@wishlist' }, () => {
         ? kept
         : await readOnlyCartLine(miniCart)
       await expectCartLines(page, [line])
+      await expectWishlist(page, [kept])
     }
   )
 })
