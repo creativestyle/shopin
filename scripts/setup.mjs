@@ -240,7 +240,8 @@ export async function planFiles(root, { shop, available, support }) {
   const onDisk = new Set([...available, ...support].map((p) => p.packageName));
   const runsDeleted = (command) =>
     (command.match(/@integrations\/[\w.-]+(?![\w.*-])/g) ?? []).some(
-      (name) => !onDisk.has(name),
+      // turbo's `--filter=<pkg>...` (the package and its dependencies) is not part of the name
+      (name) => !onDisk.has(name.replace(/\.{3}$/, "")),
     ) ||
     [
       ...command.matchAll(

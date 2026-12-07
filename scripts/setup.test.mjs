@@ -1354,6 +1354,22 @@ test(
 );
 
 test(
+  "a root script filtering by a package and its dependencies stays while the package is configured, and goes with its folder",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    const script = "turbo run build --filter=@integrations/mock-commerce...";
+    const rootJson = readJson(root, "package.json");
+    rootJson.scripts = { ...rootJson.scripts, "build:mock": script };
+    writeFileSync(join(root, "package.json"), json(rootJson));
+    assert.equal((await setup(root, { install: false })).ok, true);
+    assert.equal(readJson(root, "package.json").scripts["build:mock"], script);
+    assert.equal((await use(root, ["commerce", "commercetools"])).ok, true);
+    rmSync(join(root, "integrations/mock/commerce"), { recursive: true });
+    assert.equal((await setup(root, { install: false })).ok, true);
+    assert.ok(!("build:mock" in readJson(root, "package.json").scripts));
+  }),
+);
+
+test(
   "setup names a configured package that depends on an integration the config does not use",
   withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
     const path = "integrations/mock/commerce/package.json";
