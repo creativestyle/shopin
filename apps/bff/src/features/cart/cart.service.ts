@@ -6,6 +6,7 @@ import {
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import {
+  CartFieldsError,
   CartVersionConflictError,
   DiscountCodeError,
 } from '@core/contracts/cart/cart'
@@ -17,6 +18,7 @@ import type {
   SetShippingAddressRequest,
   ApplyDiscountCodeRequest,
   RemoveDiscountCodeRequest,
+  SetCartFieldsRequest,
 } from '@core/contracts/cart/cart'
 import { FrontendSafeException } from '../../common/errors/frontend-safe.exception'
 import type {
@@ -206,6 +208,22 @@ export class CartService extends BaseAuthenticatedService {
     const cartId = await this.getOrCreateCartId()
     const cartService = this.getCartService()
     return await cartService.removeDiscountCode(cartId, request.discountCodeId)
+  }
+
+  /** The one guard for every integration: the shopper writes only the fields it declares writable. */
+  async setCartFields(request: SetCartFieldsRequest): Promise<CartResponse> {
+    const cartService = this.getCartService()
+    const writable = new Set(cartService.writableCartFields)
+    if (Object.keys(request.fields).some((name) => !writable.has(name))) {
+      throw new FrontendSafeException('notWritable')
+    }
+    return this.withCartId((cartId) =>
+      cartService.setCartFields(cartId, request.fields)
+    ).catch((error: unknown) => {
+      throw error instanceof CartFieldsError
+        ? new FrontendSafeException(error.reason)
+        : error
+    })
   }
 
   /**

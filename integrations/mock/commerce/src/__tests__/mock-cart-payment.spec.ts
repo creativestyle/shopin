@@ -1,4 +1,7 @@
-import { CartResponseSchema } from '@core/contracts/cart/cart'
+import {
+  CartResponseSchema,
+  CartVersionConflictError,
+} from '@core/contracts/cart/cart'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
 import { CartService } from '..'
 import { CartPaymentService } from '../services/cart-payment.service'
@@ -48,9 +51,27 @@ describe('mock CartPaymentService', () => {
 
     await paymentService.verifyAndUpdatePaymentAmounts(id)
 
-    const { paymentInfo } = await cartService.getCart(id)
+    const { paymentInfo, version } = await cartService.getCart(id)
     expect(paymentInfo?.amount).toEqual(discounted.grandTotal)
+    expect(version).toBe(discounted.version! + 1)
     expect(paymentInfo?.name).toBe('Invoice')
+  })
+
+  it('setting the payment is a new cart version, as every other write', async () => {
+    const { cartService, paymentService } = createServices()
+    const { id } = await cartService.createCart()
+    const { version } = await cartService.addToCart(id, 'p-1')
+
+    const paid = await paymentService.setPaymentMethod(id, {
+      paymentMethodId: 'invoice',
+      provider: 'mocked',
+      paymentMethodName: 'Invoice',
+    })
+
+    expect(paid.version).toBe(version! + 1)
+    await expect(
+      cartService.addDiscountCode(id, 'SAVE10', { expectedVersion: version })
+    ).rejects.toBeInstanceOf(CartVersionConflictError)
   })
 })
 

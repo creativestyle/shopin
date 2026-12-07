@@ -1,13 +1,18 @@
 /**
- * Checkout preparation and walks: a product put in the cart from its page, a
- * guest walked to the review step and, for tests that start inside checkout,
- * every earlier step filled through the BFF.
+ * Checkout preparation and walks: a product put in the cart from its page (also
+ * in another session's browser), a guest walked to the review step and, for
+ * tests that start inside checkout, every earlier step filled through the BFF.
+ * Also a saved address and an earlier order of a signed-in customer, set up
+ * through the BFF.
  */
 
-import { expect, type Page } from '@playwright/test'
+import { expect, type BrowserContext, type Page } from '@playwright/test'
+import type { PaymentReturnResponse } from '@core/contracts/cart/payment-method'
+import type { OrderResponse } from '@core/contracts/order/order'
 import { bffApi, listOrders, signInThroughBff } from './bff-api'
 import type { Account } from './fixtures'
 import {
+  addToBasket,
   addToCartDialog,
   atPath,
   cartPage,
@@ -16,19 +21,34 @@ import {
   fillAddressForm,
   findProductUrl,
   openRoute,
-  productPage,
+  readCartLineNames,
 } from './pages'
 import { ROUTES, TEST_DATA, uniqueEmail } from './test-data'
 
-/** Adds a product of the test-data category from its product page. */
-export async function addProductToCart(page: Page) {
-  await openRoute(page, await findProductUrl(page))
-  const added = page.waitForResponse(
-    (res) =>
-      res.url().includes('/cart/items') && res.request().method() === 'POST'
-  )
-  await productPage.addToBasket(page).click()
-  expect((await added).ok(), 'add to cart').toBe(true)
+/** Adds a product from its product page: the one at `href`, or one of the test-data category. */
+export async function addProductToCart(page: Page, href?: string) {
+  await openRoute(page, href ?? (await findProductUrl(page)))
+  await addToBasket(page)
+}
+
+/** Opens the cart from the add-to-cart sheet and goes on to checkout. */
+export async function openCheckoutFromCart(page: Page) {
+  await expect(addToCartDialog.dialog(page, 1)).toBeVisible()
+  await addToCartDialog.goToCart(page).click()
+  await expect(cartPage.heading(page, 1)).toBeVisible()
+  await cartPage.checkout(page).click()
+}
+
+/** Adds the product at `href` in another session's browser and returns its cart line's name. */
+export async function addCartLineIn(
+  context: BrowserContext,
+  href: string
+): Promise<string> {
+  const page = await context.newPage()
+  await addProductToCart(page, href)
+  const [name] = await readCartLineNames(page, 1)
+  await page.close()
+  return name
 }
 
 /** Walks a guest from an empty cart to the review step with the test data and `paymentMethod`. */
@@ -37,11 +57,7 @@ export async function walkGuestCheckoutToReview(
   { email, paymentMethod }: { email: string; paymentMethod: string }
 ) {
   await addProductToCart(page)
-  await expect(addToCartDialog.dialog(page, 1)).toBeVisible()
-  await addToCartDialog.goToCart(page).click()
-  await expect(cartPage.heading(page, 1)).toBeVisible()
-
-  await cartPage.checkout(page).click()
+  await openCheckoutFromCart(page)
   await checkoutPages.orderAsGuest(page).click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('billing')))
 
@@ -49,6 +65,14 @@ export async function walkGuestCheckoutToReview(
   await checkoutPages.continueTo(page, 'billing', 'shipping').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('shipping')))
 
+  await shipToBillingAddressAndReview(page, paymentMethod)
+}
+
+/** On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step. */
+export async function shipToBillingAddressAndReview(
+  page: Page,
+  paymentMethod: string
+) {
   await expect(checkoutPages.sameAsBilling(page)).toBeChecked()
   await checkoutPages.continueTo(page, 'shipping', 'deliveryMethod').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('deliveryMethod')))
@@ -82,16 +106,26 @@ export async function ordersAfterSignIn(page: Page, account: Account) {
   return listOrders(api)
 }
 
+/** The test-data address with `email`, as the BFF takes it. */
+function testDataAddress(email: string) {
+  const { countryCode, ...address } = TEST_DATA.address
+  return { ...address, country: countryCode, email }
+}
+
+/** Saves the test-data address to the signed-in customer's address book as default billing and shipping address. */
+export async function saveDefaultAddress(page: Page, email: string) {
+  await bffApi(page.context().request).post('customer/me/addresses', {
+    ...testDataAddress(email),
+    isDefaultBilling: true,
+    isDefaultShipping: true,
+  })
+}
+
 /** A cart with a product and every checkout step completed, ready for review. */
 export async function prepareCheckout(page: Page) {
   await addProductToCart(page)
   const api = bffApi(page.context().request)
-  const { countryCode, ...address } = TEST_DATA.address
-  const fullAddress = {
-    ...address,
-    country: countryCode,
-    email: uniqueEmail('checkout'),
-  }
+  const fullAddress = testDataAddress(uniqueEmail('checkout'))
   await api.put('cart/billing-address', fullAddress)
   await api.put('cart/shipping-address', fullAddress)
 
@@ -126,4 +160,23 @@ export async function placeOrderToPaymentPage(page: Page) {
   await checkoutPages.acceptTerms(page).check()
   await checkoutPages.buyNow(page).click()
   await expect(demoPaymentPage.heading(page)).toBeVisible()
+}
+
+/** Places an order of one product through the BFF, paid on the mock payment provider; returns its number. */
+export async function placeOrderThroughBff(page: Page): Promise<string> {
+  await prepareCheckout(page)
+  const api = bffApi(page.context().request)
+  const { paymentLink } = await api.post<{ paymentLink: string }>(
+    'payment/initiate',
+    {}
+  )
+  // The mock provider's page is /demo/payment/<payment id>; its pay link returns with result=paid
+  const paymentId = new URL(paymentLink).pathname.split('/').pop()
+  const { status, orderId } = await api.post<PaymentReturnResponse>(
+    'payment/return',
+    { paymentId, params: { result: 'paid' } }
+  )
+  expect(status, 'payment return').toBe('paid')
+  const { orderNumber } = await api.get<OrderResponse>(`order/${orderId}`)
+  return orderNumber
 }

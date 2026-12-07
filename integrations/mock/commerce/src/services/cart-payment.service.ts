@@ -2,7 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
 import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
-import { CartService, cartStore } from './cart.service'
+import { CartService, saveCart } from './cart.service'
 
 @Injectable()
 export class CartPaymentService {
@@ -37,8 +37,8 @@ export class CartPaymentService {
       },
     }
 
-    cartStore.set(cartId, updatedCart)
-    return updatedCart
+    saveCart(updatedCart)
+    return this.cartService.getCart(cartId)
   }
 
   /** The cart may have changed since the payment was set (a discount code, a quantity): bring its amount up to date. */
@@ -59,7 +59,7 @@ export class CartPaymentService {
         'Payment has already been successfully processed and cannot be updated.'
       )
     }
-    cartStore.set(cartId, {
+    saveCart({
       ...cart,
       paymentInfo: { ...cart.paymentInfo, amount: cart.grandTotal },
     })

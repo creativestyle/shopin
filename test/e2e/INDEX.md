@@ -8,6 +8,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 ### Tests
 
+#### journeys/auth/register-sign-in.spec.ts
+
+- **Register, sign in, guest cart kept**
+  - guest registers and keeps both cart lines
+  - customer signs in with a guest line and keeps it beside their earlier line
+  - signing out leaves no customer lines in the cart
+  - after sign-out the account and orders lead to sign-in without customer data
+
 #### journeys/checkout/guest-checkout.spec.ts
 
 - **Guest checkout**
@@ -17,6 +25,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Payment failure**
   - guest retries a declined payment with another method and gets one order
+
+#### journeys/checkout/registered-checkout.spec.ts
+
+- **Registered checkout**
+  - signed-in customer checks out with the saved address and finds the order first in the order history
 
 #### journeys/real-config-payment-return.spec.ts
 
@@ -94,12 +107,18 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/checkout.ts
 
-- `addProductToCart(page)` — Adds a product of the test-data category from its product page.
+- `addProductToCart(page, href)` — Adds a product from its product page: the one at `href`, or one of the test-data category.
+- `openCheckoutFromCart(page)` — Opens the cart from the add-to-cart sheet and goes on to checkout.
+- `addCartLineIn(context, href)` — Adds the product at `href` in another session's browser and returns its cart line's name.
 - `walkGuestCheckoutToReview(page, { email, paymentMethod })` — Walks a guest from an empty cart to the review step with the test data and `paymentMethod`.
+- `shipToBillingAddressAndReview(page, paymentMethod)` — On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step.
 - `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.
 - `ordersAfterSignIn(page, account)` — Signs the page's guest session in as `account` and lists its orders, the guest's included.
+- `testDataAddress(email)` _(this file only)_ — The test-data address with `email`, as the BFF takes it.
+- `saveDefaultAddress(page, email)` — Saves the test-data address to the signed-in customer's address book as default billing and shipping address.
 - `prepareCheckout(page)` — A cart with a product and every checkout step completed, ready for review.
 - `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
+- `placeOrderThroughBff(page)` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number.
 
 #### journeys/support/cookies.ts
 
@@ -117,12 +136,16 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `MOCK_ONLY_TAG`
 - `LOCAL_ONLY_TAG`
 - `newApiContext(browser)` _(this file only)_
+- `accountDetails(label)` _(this file only)_
+- `logAccount(email)` _(this file only)_
 - `createAccount(browser, label)` _(this file only)_ — Registers and confirms an account through the BFF.
 - `signIn(browser, account)` _(this file only)_
+- `blockOutsideRequests(context)` _(this file only)_ — On the local mock stack, aborts browser requests to outside hosts; the returned check fails if any were made.
+- `cleanUpSession(context, testInfo)` _(this file only)_ — Empties the session's cart and wishlist on integrations that keep them, logging what it could not.
 - `emptyCustomerCartFixture({ context }, use)` _(this file only)_
 - `test`
-- `signedInTest` — Signs in (per test) as the worker's account, with an empty cart. A test that signs out ends only its own session; one that changes the password or e-mail uses `freshAccountTest` instead.
-- `freshAccountTest` — Signs in as an account of its own: for tests that change or end the account's access.
+- `signedInTest` — Signs in (per test) as the worker's account, with an empty cart. A test that signs out ends only its own session; one that changes the password, e-mail, addresses or order history uses `freshAccountTest` instead.
+- `freshAccountTest` — Signs in as an account of its own: for tests that change the account (password, e-mail, addresses, orders) or end its access.
 
 #### journeys/support/i18n.ts
 
@@ -139,16 +162,34 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/support/pages.ts
 
 - `layout`: `header`, `main`, `pageHeadings`
-- `productList`: `tiles`, `tile`, `pagination`
+- `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
+- `productLinks(scope)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
+- `productLink(scope, name)` _(this file only)_
+- `productList`: `tiles`, `tile`, `pagination`, `prices`
 - `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
 - `readProductHref(link)` — The product page a product link leads to.
+- `outsideInert(page)` _(this file only)_
+- `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll` _(this file only)_ — The main navigation: links in the header on desktop, a menu sheet on the phone.
+- `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_
 - `h1(page, name)` _(this file only)_
-- `categoryPage`: `sortBy`
-- `productPage`: `buyBox`, `addToBasket`
+- `categoryPage`: `sortBy`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`
+- `facetOptionLabel(option)` _(this file only)_
+- `applyFilter(page, { facet, option })` — Applies one facet option in the filter drawer.
+- `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
+- `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
+- `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
+- `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
+- `productPage`: `buyBox`, `addToBasket`, `heading`, `optionGroups`, `option`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
+- `amountOf(price)` _(this file only)_ — The amount of a price text in minor units, to compare two prices of one currency.
+- `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
+- `pickOtherVariant(page)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id.
+- `addToBasket(page, variantId)` — Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant.
+- `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
+- `readOnlyCartLine(scope)` — The product name of the only line of the cart shown inside `scope`.
 - `addToCartDialog`: `dialog`, `goToCart` — The sheet that opens after adding to the cart, titled with the cart's item count.
-- `searchPopup`: `opener`, `dialog`, `input`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
+- `searchPopup`: `opener`, `dialog`, `input`, `suggestions`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
 - `openSearch(page)` — Opens the header search.
 - `typeInSearch(page, text)` — Types into the open search key by key, as a shopper does.
 - `submitSearch(page, term)` — Types a term into the open search and submits it with Enter.
@@ -161,26 +202,39 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `notFoundPage`: `heading`
 - `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page showing these headings, not a not-found page.
+- `expectProductPage(page, href)` — Checks the shopper is on the product page a product link led to.
 - `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
-- `cartPage`: `heading`, `emptyMessage`, `checkout`
+- `cartPage`: `heading`, `emptyMessage`, `checkout`, `lines`, `line`, `lineQuantity`
+- `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
+- `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
 - `wishlistPage`: `heading`
-- `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`
-- `accountPages`: `overviewHeading`, `ordersHeading`, `myDataHeading`, `myDataTab`
-- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentPending`, `orderAsGuest`, `continueTo`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
+- `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`
+- `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.
+- `signInAs(page, account)` — Fills and sends the sign-in form and waits for the account overview it leads to.
+- `signOut(page)` — Signs out from the account overview and waits for the sign-in page it leads to.
+- `expectSignInRequired(page, path, account)` — Opens a signed-in route and checks it sends a guest to sign-in without showing the account.
+- `accountPages`: `overviewHeading`, `ordersHeading`, `logout`, `myDataHeading`, `myDataTab`
+- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
 - `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
 - `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.
 - `placeOrder(page)` — Accepts the terms on the review step and buys, which opens the payment page.
 - `readOneLineSummary(page)` — Reads the one cart line's name and the total from the checkout summary.
 - `expectOrderConfirmation(page, order)` — Checks the confirmation of a one-line order to the test-data address; returns its number.
 - `readOrderNumber(page)` _(this file only)_ — Reads the order number from the confirmation's order-number line.
-- `addressFieldName(key)` _(this file only)_ — Label of an address form field; the storefront marks required ones with a trailing `*`.
+- `fieldName(labelKey)` _(this file only)_ — Label of a form field; the storefront marks required ones with a trailing `*`.
+- `addressFieldName(key)` _(this file only)_
 - `countryName(countryCode)` _(this file only)_
 - `addressForm`: `field`, `country`, `countryOption` _(this file only)_
 - `fillAddressForm(scope, email)` — Fills the address form inside `scope` with the test-data address and the e-mail.
+- `amountPattern(amount)` _(this file only)_ — Pattern source of a price as the storefront prints it; without an amount, any amount (captured).
 - `totalRowText(amount)` _(this file only)_ — Text of a price summary's total row; without an amount, any amount (captured).
 - `summaryTotal(scope, amount)` — The total row of the price summary inside `scope`.
+- `readTotal(scope)` — Reads the total of the price summary inside `scope`, to compare it with another summary's.
 - `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
-- `orderDetailPage`: `heading`
+- `orderHistoryPage`: `list`, `orders`, `order`, `viewOrder` — The account's order list, newest first; each order is named by its number.
+- `expectOrderList(page, orderNumbers)` — Checks the order list shows exactly these orders, in this order.
+- `orderDetailPage`: `heading`, `orderNumber`, `lines`, `line`, `address`, `total`
+- `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its one line, the test-data address for shipping and billing, and its total.
 - `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
 - `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.
@@ -188,6 +242,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `declineOnDemoPaymentPage(page)` — Declines the payment on the demo payment page and waits for the payment step.
 - `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed).
 - `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
+- `findProductUrls(page, count)` — Opens the test-data category and returns the product pages of `count` products it lists, no two sharing a name.
 - `findProductUrl(page)` — Opens the test-data category and returns the URL of a product it lists.
 - `expireStorefrontCache(request)` — Expires the journey storefront's Data Cache, so its next render fetches from the BFF.
 - `storefrontStatus(request, path)` — Status of a storefront page fetched without a browser (only its server talks to the BFF).
@@ -215,7 +270,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
 
