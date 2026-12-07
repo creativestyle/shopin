@@ -89,7 +89,10 @@ export const OrderHistoryList: FC = () => {
         <span />
       </OrderHistoryRow>
 
-      <ol aria-label={tAccount('ordersLabel')}>
+      <ol
+        role='list'
+        aria-label={tAccount('ordersLabel')}
+      >
         {orders.map((order) => (
           <li
             key={order.id}

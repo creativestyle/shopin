@@ -102,7 +102,10 @@ export const OrderHistoryDetail: FC<OrderHistoryDetailProps> = ({
         >
           {t('items')}
         </h3>
-        <ul aria-labelledby={itemsHeadingId}>
+        <ul
+          role='list'
+          aria-labelledby={itemsHeadingId}
+        >
           {order.lineItems.map((item) => (
             <OrderDetailLineItem
               key={item.id}
