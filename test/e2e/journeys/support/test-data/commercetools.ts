@@ -3,7 +3,12 @@ import type { IntegrationTestData } from './types'
 // A code of the project: 10% off the cart total, any cart, no end date
 const CT_DISCOUNT_CODE = {
   code: 'SAVE10',
-  discount: (subtotal: number) => Math.round(subtotal / 10),
+  // commercetools rounds half to even by default (Cart priceRoundingMode)
+  discount: (subtotal: number) => {
+    const down = Math.floor(subtotal / 10)
+    const rest = subtotal % 10
+    return rest > 5 || (rest === 5 && down % 2 === 1) ? down + 1 : down
+  },
 }
 
 // Catalog of the commercetools project in the root .env; update if it changes.
