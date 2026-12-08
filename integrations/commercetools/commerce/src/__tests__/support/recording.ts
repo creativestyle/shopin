@@ -1,4 +1,11 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname } from 'node:path'
 
 /**
@@ -15,6 +22,8 @@ export interface Exchange {
 }
 
 export interface Recording {
+  /** COMMERCETOOLS_STORE_KEYS of the recorded run: replay asks for the same stores */
+  storeKeys: string
   exchanges: Exchange[]
 }
 
@@ -213,4 +222,41 @@ export function writeRecording(
     mode: 0o600,
   })
   renameSync(temporary, file)
+}
+
+/** Record mode: `fetch` records the real project's reads; `save` writes them with the run's store keys */
+export function recordBackend(
+  file: string,
+  env: Record<string, string | undefined>,
+  realFetch: typeof fetch
+) {
+  const exchanges: Exchange[] = []
+  const secrets = [
+    env.COMMERCETOOLS_CLIENT_ID ?? '',
+    env.COMMERCETOOLS_CLIENT_SECRET ?? '',
+  ]
+  const storeKeys = env.COMMERCETOOLS_STORE_KEYS ?? ''
+  return {
+    fetch: recordingFetch(realFetch, exchanges),
+    // only a run that passed whole replaces the last recording: a failed case, hook or cancelled suite exits non-zero
+    save: (exitCode: number) =>
+      writeRecording(file, { storeKeys, exchanges }, secrets, exitCode),
+  }
+}
+
+/** Replay mode: `fetch` answers from the recording, `env` is `fakeEnv` under the recorded store keys, `unused` what
+ * was recorded and not yet asked for */
+export function replayBackend(file: string, fakeEnv: Record<string, string>) {
+  if (!existsSync(file)) {
+    throw new Error(
+      `No recording at ${file}: run npm run record:contract first`
+    )
+  }
+  const recording = JSON.parse(readFileSync(file, 'utf8')) as Recording
+  const unused = [...recording.exchanges]
+  return {
+    fetch: replayFetch(unused),
+    env: { ...fakeEnv, COMMERCETOOLS_STORE_KEYS: recording.storeKeys },
+    unused,
+  }
 }

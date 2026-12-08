@@ -132,6 +132,27 @@ const sabotages: [string, (services: Services) => void][] = [
     },
   ],
   [
+    'getProduct',
+    (s) => {
+      // a product without an id
+      const products = s.productService
+      const { getProduct } = products
+      products.getProduct = async (slug) => {
+        const found = await getProduct.call(products, slug)
+        return { ...found, product: { ...found.product, id: '' } }
+      }
+    },
+  ],
+  // the answer a failed store read leaves (no country), and a store country the project does not list
+  ...[[], ['XX']].map((shippingCountries): [string, (s: Services) => void] => [
+    'getStoreConfig',
+    (s) =>
+      (s.storeConfigService.getStoreConfig = async () => ({
+        shippingCountries,
+        projectCountries: ['US'],
+      })),
+  ]),
+  [
     'updateCartItem',
     (s) => (s.cartService.updateCartItem = (id) => s.cartService.getCart(id)),
   ],

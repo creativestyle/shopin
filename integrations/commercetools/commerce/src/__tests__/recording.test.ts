@@ -10,8 +10,15 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import type { ConfigService } from '@nestjs/config'
+import { I18N_CONFIG } from '@config/constants'
+import { ServerClientService } from '@integrations/commercetools-core'
+import { StoreConfigService } from '../services/store-config.service'
+import { FAKE_ENV, fakeCommercetoolsFetch } from './support/fake-commercetools'
 import {
+  recordBackend,
   recordingFetch,
+  replayBackend,
   replayFetch,
   writeRecording,
   type Exchange,
@@ -26,7 +33,10 @@ const exchange = (response: unknown, body?: unknown): Exchange => ({
   status: 200,
   response,
 })
-const recordingOf = (...exchanges: Exchange[]): Recording => ({ exchanges })
+const recordingOf = (...exchanges: Exchange[]): Recording => ({
+  storeKeys: '',
+  exchanges,
+})
 const target = () =>
   join(mkdtempSync(join(tmpdir(), 'recording-')), 'contract.json')
 
@@ -212,11 +222,13 @@ describe('the recorder keeps only what the contract reads', () => {
   it('refuses a write to a read path, so the store or the project is never changed', async () => {
     const record = recordingFetch(real, [])
 
-    for (const path of ['/stores/us-store', '']) {
-      await assert.rejects(
-        record(`https://api.example.test/project${path}`, { method: 'POST' }),
-        new RegExp(`not recorded: POST ${path} is not`)
-      )
+    for (const method of ['POST', 'DELETE']) {
+      for (const path of ['/stores/us-store', '']) {
+        await assert.rejects(
+          record(`https://api.example.test/project${path}`, { method }),
+          new RegExp(`not recorded: ${method} ${path} is not`)
+        )
+      }
     }
   })
 
@@ -293,4 +305,36 @@ describe('the recorder keeps only what the contract reads', () => {
 
     assert.equal(statSync(file).mode & 0o777, 0o600)
   })
+})
+
+it('replays a recorded run under its store keys, so the store config reads the recorded store', async () => {
+  const storeKeys = I18N_CONFIG.supportedLocales
+    .map((locale) => `${locale}:my-store`)
+    .join(',')
+  const file = target()
+  const storeConfig = (env: Record<string, string | undefined>) => {
+    const config = {
+      get: (key: string) => env[key],
+      getOrThrow: (key: string) => env[key],
+    } as ConfigService
+    const language = { getCurrentLanguage: () => 'en-US' as const }
+    const server = new ServerClientService(config)
+    return new StoreConfigService(server, config, language).getStoreConfig()
+  }
+  const realFetch = globalThis.fetch
+  try {
+    const recordEnv = { ...FAKE_ENV, COMMERCETOOLS_STORE_KEYS: storeKeys }
+    const record = recordBackend(file, recordEnv, fakeCommercetoolsFetch)
+    globalThis.fetch = record.fetch
+    await storeConfig(recordEnv)
+    record.save(0)
+
+    const replay = replayBackend(file, FAKE_ENV)
+    globalThis.fetch = replay.fetch
+    const { shippingCountries } = await storeConfig(replay.env)
+    assert.deepEqual(shippingCountries, ['US'], 'the recorded store is read')
+    assert.deepEqual(replay.unused, [])
+  } finally {
+    globalThis.fetch = realFetch
+  }
 })

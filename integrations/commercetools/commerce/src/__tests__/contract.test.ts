@@ -1,6 +1,5 @@
 import { after, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ConfigService } from '@nestjs/config'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
@@ -12,14 +11,8 @@ import { ProductCollectionService } from '../services/product-collection.service
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductService } from '../services/product.service'
 import { StoreConfigService } from '../services/store-config.service'
-import { fakeCommercetoolsFetch } from './support/fake-commercetools'
-import {
-  recordingFetch,
-  replayFetch,
-  writeRecording,
-  type Exchange,
-  type Recording,
-} from './support/recording'
+import { FAKE_ENV, fakeCommercetoolsFetch } from './support/fake-commercetools'
+import { recordBackend, replayBackend } from './support/recording'
 
 /**
  * The catalog part of the commerce contract against commercetools. CONTRACT_MODE picks the backend: unset, a fake
@@ -28,37 +21,20 @@ import {
 const RECORDING = join(__dirname, '../../.recordings/contract.json')
 const mode = process.env.CONTRACT_MODE
 
-const FAKE_ENV: Record<string, string> = {
-  COMMERCETOOLS_PROJECT_KEY: 'fake-project',
-  COMMERCETOOLS_CLIENT_ID: 'fake-client',
-  COMMERCETOOLS_CLIENT_SECRET: 'fake-secret',
-  COMMERCETOOLS_API_URL: 'https://api.fake.commercetools.test',
-  COMMERCETOOLS_AUTH_URL: 'https://auth.fake.commercetools.test',
-}
-
 function backend(): Record<string, string | undefined> {
   if (mode === 'record') {
-    const exchanges: Exchange[] = []
-    globalThis.fetch = recordingFetch(globalThis.fetch, exchanges)
-    const secrets = [
-      process.env.COMMERCETOOLS_CLIENT_ID ?? '',
-      process.env.COMMERCETOOLS_CLIENT_SECRET ?? '',
-    ]
-    // only a run that passed whole replaces the last recording: a failed case, hook or cancelled suite exits non-zero
-    process.once('exit', (code) =>
-      writeRecording(RECORDING, { exchanges }, secrets, code)
+    const { fetch, save } = recordBackend(
+      RECORDING,
+      process.env,
+      globalThis.fetch
     )
+    globalThis.fetch = fetch
+    process.once('exit', save)
     return process.env
   }
   if (mode === 'replay') {
-    if (!existsSync(RECORDING)) {
-      throw new Error(
-        `No recording at ${RECORDING}: run npm run record:contract first`
-      )
-    }
-    const recording = JSON.parse(readFileSync(RECORDING, 'utf8')) as Recording
-    const unused = [...recording.exchanges]
-    globalThis.fetch = replayFetch(unused)
+    const { fetch, env, unused } = replayBackend(RECORDING, FAKE_ENV)
+    globalThis.fetch = fetch
     // a call the integration no longer makes is a change the recording should show
     after(() =>
       assert.deepEqual(
@@ -67,7 +43,7 @@ function backend(): Record<string, string | undefined> {
         'recorded calls the contract no longer makes'
       )
     )
-    return FAKE_ENV
+    return env
   }
   globalThis.fetch = fakeCommercetoolsFetch
   return FAKE_ENV

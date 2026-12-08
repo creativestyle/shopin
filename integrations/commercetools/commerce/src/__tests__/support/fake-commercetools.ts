@@ -2,6 +2,15 @@
  * A stand-in for the commercetools HTTP API: a `fetch` that answers the token endpoint and the catalog and
  * store-config reads the commerce catalog contract makes, from a small synthetic catalog. An unexpected request fails loudly.
  */
+/** The environment the fake answers under */
+export const FAKE_ENV: Record<string, string> = {
+  COMMERCETOOLS_PROJECT_KEY: 'fake-project',
+  COMMERCETOOLS_CLIENT_ID: 'fake-client',
+  COMMERCETOOLS_CLIENT_SECRET: 'fake-secret',
+  COMMERCETOOLS_API_URL: 'https://api.fake.commercetools.test',
+  COMMERCETOOLS_AUTH_URL: 'https://auth.fake.commercetools.test',
+}
+
 const money = (centAmount: number) => ({
   type: 'centPrecision' as const,
   currencyCode: 'USD',

@@ -120,9 +120,17 @@ const COLLECTION_PAGE = 2
 
 /** The catalog reads: a collection from the navigation, its first product, a search for it. Answers that product */
 async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
-  await check('getStoreConfig', StoreConfigResponseSchema, () =>
-    s.storeConfigService.getStoreConfig()
-  )
+  await check('getStoreConfig', StoreConfigResponseSchema, async () => {
+    const { shippingCountries, projectCountries } =
+      await s.storeConfigService.getStoreConfig()
+    // checkout offers only the shipping countries, the address book only the project countries
+    expect(
+      shippingCountries.length > 0 &&
+        shippingCountries.every((code) => projectCountries.includes(code)),
+      'no shipping country, or one the project does not list'
+    )
+    return { shippingCountries, projectCountries }
+  })
   const navigation = await check(
     'getNavigation',
     MainNavigationResponseSchema,
