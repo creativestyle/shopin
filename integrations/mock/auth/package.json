@@ -25,6 +25,8 @@
     "@core/eslint-config": "*",
     "@core/prettier-config": "*",
     "@core/typescript-config": "*",
+    "@nestjs/platform-express": "^11.2.7",
+    "@nestjs/testing": "^11.2.7",
     "@types/jest": "^30.0.0",
     "jest": "^30.0.5",
     "ts-jest": "^29.4.9"

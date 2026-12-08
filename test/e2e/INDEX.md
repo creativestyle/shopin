@@ -60,6 +60,24 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Registered checkout**
   - signed-in customer checks out with the saved address and finds the order first in the order history
 
+#### journeys/errors/error-states.fault.spec.ts
+
+- **Error states: a failing backend**
+  - a category whose data request fails shows a message without technical detail, and lists its products once it answers
+  - an order that cannot be created after payment shows only the translated message, and a retry places it
+  - with every BFF connection dropped a product page shows a message instead of failing, and the storefront serves it once the BFF is back
+
+#### journeys/errors/error-states.spec.ts
+
+- **Error states**
+  - an unknown product URL shows the not-found page with status 404
+  - a sold-out variant cannot be added to the cart
+  - a cart cookie of a cart that is gone gives a fresh cart without an error
+  - a valid correlation id sent to the BFF comes back unchanged
+  - a missing or invalid correlation id is replaced by a new one
+  - a BFF error answer carries a correlation id too
+  - browser code on the storefront reads the correlation id of a BFF answer
+
 #### journeys/locale/language-switch.spec.ts
 
 - **Language, store and currency switch**
@@ -104,6 +122,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - fails only the chosen route until reset
   - limits a fault to the given number of requests
   - holds a hanging route without answering
+  - closes a dropped route without answering
   - the storefront server goes through the proxy too
 
 #### smoke/storefront-routes.spec.ts
@@ -130,15 +149,21 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/bff-api.ts
 
+- `UUID_V4` — A UUID v4, the form of a BFF correlation id.
 - `bffApi(request, selection)`
 - `signInThroughBff(api, { email, password })` — Signs the session in; a guest's cart and orders join the account.
 - `listOrders(api)` — The signed-in customer's orders, newest first.
 - `emptyCart(api)` — Removes every line of the session's cart; returns its id, if it has one.
 - `emptyWishlist(api)` — Removes every item of the session's wishlist; returns its id, if it has one.
+- `plainGet(request, route, options)` _(this file only)_ — A plain GET to a BFF route, without a session's CSRF token; `headers` are sent too.
 - `bffStatus(request, route, options)` — Status of a plain GET to a BFF route, e.g. bffStatus(request, 'csrf/token').
+- `bffResponse(request, route, headers)` — Status and headers (lower-case names) of a plain GET to a BFF route sent with `headers`, such as an Origin.
 - `cartProductIds(api)` — The product ids in the session's cart, in order (none without a cart).
 - `applyDiscountCode(api, code)` — Applies a promo code to the session's cart, as the cart page's field does.
 - `readPasswordResetToken(request, email)` — The token of the latest password reset mail to `email`, from the inbox only mock auth serves.
+- `readGuestCartCookie(context)` — The guest cart cookie's value, as the BFF last set it; undefined without one.
+- `outdateGuestCartCookie(context)` — Points the session's guest cart cookie at a cart the backend does not know, as one gone from the store; returns that id.
+- `readCorrelationIdInBrowser(page, route)` — Reads the correlation id of a BFF answer from browser code on the page's origin, as the storefront's own code would.
 
 #### journeys/support/checkout.ts
 
@@ -152,6 +177,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `testDataAddress(email)` _(this file only)_ — The test-data address with `email`, as the BFF takes it.
 - `saveAddress(page, email, { asDefault = false })` — Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address.
 - `prepareCheckout(page)` — A cart with a product and every checkout step completed, ready for review.
+- `payThroughBff(page)` — Pays for the session's prepared cart on the demo payment provider, through the BFF; returns the cart's id.
 - `placeOrderThroughBff(page)` — Places an order of one product through the BFF, paid on the demo payment provider; returns its number.
 
 #### journeys/support/cookies.ts
@@ -163,7 +189,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `bffRoute(route)` _(this file only)_ — Path pattern for a BFF route, e.g. bffRoute('cart/items') → ^/bff/cart/items
 - `control(method, rule)` _(this file only)_
-- `faultProxy`: `fail`, `hang`, `delay`, `list`, `totalHits`, `reset`
+- `faultProxy`: `fail`, `drop`, `hang`, `delay`, `list`, `totalHits`, `reset`
 
 #### journeys/support/fixtures.ts
 
@@ -247,11 +273,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `searchHeading(term)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count.
 - `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`
 - `notFoundPage`: `heading`
+- `errorState`: `message` — What a page shows in place of content it could not load.
+- `expectNoTechnicalDetail(page, status)` — Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id.
 - `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these.
 - `expectProductPage(page, href)` — Checks the shopper is on the product page a product link led to.
 - `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
-- `cartPage`: `heading`, `emptyMessage`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `prices`, `summaryRow`
+- `cartPage`: `heading`, `emptyMessage`, `loadError`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `prices`, `summaryRow`
 - `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
 - `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
 - `summaryRowText(labelKey)` _(this file only)_ — Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign).
@@ -289,7 +317,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
 - `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
 - `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in.
-- `checkoutPages`: `step`, `activeStep`, `paymentCallbackHeading`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
+- `checkoutPages`: `step`, `activeStep`, `paymentCallbackHeading`, `orderCreationError`, `retryOrder`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
 - `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
 - `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.
 - `placeOrder(page)` — Accepts the terms on the review step and buys, which opens the payment page.
@@ -352,7 +380,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `otherLocale`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `mockedPaymentStep`, `checkoutStep`, `paymentSuccess`, `paymentFailure`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `BFF_ROUTES`: `all`, `productCollection`, `order`, `csrfToken`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `soldOutVariant`, `otherLocale`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `mockedPaymentStep`, `checkoutStep`, `paymentSuccess`, `paymentFailure`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.

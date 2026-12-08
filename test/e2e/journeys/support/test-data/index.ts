@@ -86,6 +86,19 @@ export const PLACEHOLDER_IDS = {
   token: 'e2e-token',
 }
 
+/** A product slug no integration knows; the mock reserves slugs starting with `zzz` for this. */
+const UNKNOWN_PRODUCT_SLUG = 'zzz-e2e-no-such-product'
+
+/** BFF routes a test fails through the fault proxy or reads itself; '' is every route. */
+export const BFF_ROUTES = {
+  all: '',
+  productCollection: 'productCollection',
+  order: 'order',
+  csrfToken: 'csrf/token',
+  /** A route the BFF does not have: it answers 404. */
+  noSuchRoute: 'e2e-no-such-route',
+}
+
 export const ROUTES = {
   home: localePath('/'),
   cart: localePath('/cart'),
@@ -103,6 +116,9 @@ export const ROUTES = {
   cmsPage: TEST_DATA.cmsPagePath && localePath(TEST_DATA.cmsPagePath),
   browseCategory: localePath(TEST_DATA.browse.categoryPath),
   discountedProduct: localePath(TEST_DATA.discountedProductPath),
+  unknownProduct: localePath(`/p/${UNKNOWN_PRODUCT_SLUG}`),
+  soldOutVariant:
+    TEST_DATA.soldOutVariantPath && localePath(TEST_DATA.soldOutVariantPath),
   /** Pages of `OTHER_LOCALE`, where a language switch leads. */
   otherLocale: {
     category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),

@@ -28,8 +28,18 @@ async function control(method: string, rule?: FaultRule) {
 
 export const faultProxy = {
   /** Answer matching requests with an error status (default 500). */
-  fail: async (route: string, rule: Omit<FaultRule, 'path' | 'hang'> = {}) => {
+  fail: async (
+    route: string,
+    rule: Omit<FaultRule, 'path' | 'hang' | 'drop'> = {}
+  ) => {
     await control('POST', { ...rule, path: bffRoute(route) })
+  },
+  /** Close matching requests' connections without an answer (a BFF gone mid-request). */
+  drop: async (
+    route: string,
+    rule: Pick<FaultRule, 'method' | 'times'> = {}
+  ) => {
+    await control('POST', { ...rule, path: bffRoute(route), drop: true })
   },
   /** Never answer matching requests until the test ends. */
   hang: async (
