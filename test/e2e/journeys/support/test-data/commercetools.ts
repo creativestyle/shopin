@@ -1,5 +1,16 @@
 import type { IntegrationTestData } from './types'
 
+// A code of the project: 10% off the cart total, any cart, no end date
+const CT_DISCOUNT_CODE = {
+  code: 'SAVE10',
+  // commercetools rounds half to even by default (Cart priceRoundingMode)
+  discount: (subtotal: number) => {
+    const down = Math.floor(subtotal / 10)
+    const rest = subtotal % 10
+    return rest > 5 || (rest === 5 && down % 2 === 1) ? down + 1 : down
+  },
+}
+
 // Catalog of the commercetools project in the root .env; update if it changes.
 // Every product there is discounted, and only the V-Plugin Starter Bundle has a
 // 30-day lowest price. No product is assigned to two categories, so the
@@ -33,6 +44,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
       option: 'DHL Standard Delivery (2-3 business days)',
       name: 'US Delivery',
     },
+    discountCode: CT_DISCOUNT_CODE,
   },
   'de-DE': {
     categoryPath: '/c/microphones',
@@ -59,5 +71,6 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
       option: 'DHL Expresslieferung (1 Werktag)',
       name: 'Express Delivery',
     },
+    discountCode: CT_DISCOUNT_CODE,
   },
 }

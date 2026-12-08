@@ -38,6 +38,8 @@ export interface LocaleTestData {
   }
   /** A delivery method for that address: `option` as the delivery step lists it, `name` as the order shows it. */
   deliveryMethod: { option: string; name: string }
+  /** A promo code that applies to any cart, and the discount it gives on a subtotal (amounts in cents). */
+  discountCode: { code: string; discount: (subtotal: number) => number }
 }
 
 export type IntegrationTestData = Record<Locale, LocaleTestData>

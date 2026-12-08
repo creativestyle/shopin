@@ -36,6 +36,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a product without a discount shows no discount
   - a product two categories list opens the same product page from both
 
+#### journeys/cart/cart-edit-promo-code.spec.ts
+
+- **Cart edit and promo code**
+  - changing a line quantity updates the totals
+  - removing the last line shows the empty cart with a way back
+  - a valid promo code adds a discount line and lowers the total
+  - an invalid promo code shows an error and keeps the total
+  - removing a promo code takes its discount off the total
+
 #### journeys/checkout/guest-checkout.spec.ts
 
 - **Guest checkout**
@@ -117,6 +126,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `emptyWishlist(api)` — Removes every item of the session's wishlist; returns its id, if it has one.
 - `bffStatus(request, route, options)` — Status of a plain GET to a BFF route, e.g. bffStatus(request, 'csrf/token').
 - `cartProductIds(api)` — The product ids in the session's cart, in order (none without a cart).
+- `applyDiscountCode(api, code)` — Applies a promo code to the session's cart, as the cart page's field does.
 - `readPasswordResetToken(request, email)` — The token of the latest password reset mail to `email`, from the inbox only mock auth serves.
 
 #### journeys/support/checkout.ts
@@ -215,12 +225,19 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`
 - `notFoundPage`: `heading`
 - `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
-- `expectHomePage(page, headings)` — Checks the shopper is on the home page showing these headings, not a not-found page.
+- `expectHomePage(page, headings)` — Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these.
 - `expectProductPage(page, href)` — Checks the shopper is on the product page a product link led to.
 - `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
-- `cartPage`: `heading`, `emptyMessage`, `checkout`, `lines`, `line`, `lineQuantity`
+- `cartPage`: `heading`, `emptyMessage`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `summaryRow`
 - `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
 - `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
+- `summaryRowText(labelKey)` _(this file only)_ — Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign).
+- `promoCodeSection`: `opener`, `section`, `input`, `apply`, `applied`, `remove`, `status`, `error` — The promo code field in the cart summary: an accordion, open while a code is applied.
+- `removeCartLine(page, name)` — Removes the line through its confirmation.
+- `applyPromoCode(page, code)` — On a cart without a code (the field starts closed): opens it and applies `code`; the outcome is left to the test.
+- `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
+- `readCartAmounts(page)` — Reads the cart page's subtotal, discount (0 without its row) and total.
+- `expectCartAmounts(page, amounts)` — Checks, retrying, that the cart page's summary shows these amounts.
 - `wishlistPage`: `heading`
 - `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`, `passwordReset`, `resetPasswordButton`
 - `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.
@@ -301,6 +318,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `SEARCH_PREFIX` — The shortest start of the search term the search popup answers.
 - `PAYMENT_METHOD` — Non-default payment method, as the mock psp (the only payment integration) labels it.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
+- `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `mockedPaymentStep`, `checkoutStep`, `paymentSuccess`, `paymentFailure`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
