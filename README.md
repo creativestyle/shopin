@@ -85,9 +85,9 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 
 ## Vendor and demo tests
 
-Each integration's tests live in its package and run on `node:test`. The commerce port contract
-([core/contracts/src/testing](core/contracts/src/testing)) runs against every commerce integration: the mock, and
-commercetools through a fake API.
+Each integration's tests live in its package and run on `node:test`. The commerce contract (`commerceContract` in
+[core/integration-kit/src/testing.ts](core/integration-kit/src/testing.ts)) runs against every commerce integration:
+the whole suite against the mock, its catalog part (`commerceCatalogContract`) against commercetools through a fake API.
 
 - **CI** ("Integrations (mock)") runs `npm run integrations:check` with the committed config: the mock integrations,
   the contract against the mock, and the demo's tests.
@@ -111,8 +111,8 @@ commercetools through a fake API.
   npm run replay:contract
   ```
 
-  Recording reads the credentials from `.env`, runs against the first category of the navigation that lists a
-  product, and writes `integrations/commercetools/commerce/.recordings/contract.json`, which git ignores: never
+  Recording reads the credentials from `.env`, makes the catalog and store-config reads (the store, the project)
+  against the first category of the navigation that lists a product, and writes `integrations/commercetools/commerce/.recordings/contract.json`, which git ignores: never
   commit it. The token
   exchange and all headers are left out, and a recording that holds a credential or personal data (names, e-mail
   addresses, addresses, phone numbers, customer and anonymous ids) is refused: nothing is written.

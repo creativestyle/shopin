@@ -2,7 +2,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 /**
- * Records the commerce port contract's calls against a real commercetools project, and replays them. The token
+ * Records the commerce catalog contract's calls against a real commercetools project, and replays them. The token
  * exchange and all headers are never kept; a recording that holds a credential or personal data is refused whole.
  */
 export interface Exchange {
@@ -15,7 +15,6 @@ export interface Exchange {
 }
 
 export interface Recording {
-  fixture: { productSlug: string; collectionSlug: string }
   exchanges: Exchange[]
 }
 
@@ -41,9 +40,9 @@ async function read(...[input, init]: Parameters<typeof fetch>) {
   }
 }
 
-/** The catalog reads the contract makes: nothing else (a cart, a customer) is ever recorded */
+/** The catalog and store-config (the store, the project) reads the contract makes: no cart or customer is ever recorded */
 const RECORDED =
-  /^\/(product-projections|categories|product-types|products\/search)(\?|$)/
+  /^(\/(product-projections|categories|product-types|products\/search|stores\/[^/?]+))?(\?|$)/
 /** Who created or changed a resource (staff, API clients, customers): never needed, never kept */
 const AUDIT_KEYS = new Set(['createdBy', 'lastModifiedBy'])
 const withoutAudit = (value: unknown): unknown =>

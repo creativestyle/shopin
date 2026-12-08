@@ -97,6 +97,26 @@ for (const [name, answer] of [
 // The suite itself: a write that answers a valid shape but does nothing is named
 const sabotages: [string, (services: Services) => void][] = [
   [
+    'getProductCollection',
+    (s) => {
+      // answers one product more than the page asks for
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (slug, page, limit) => {
+        const found = await getProductCollection.call(
+          collections,
+          slug,
+          page,
+          limit
+        )
+        const first = found.productList[0]
+        return first
+          ? { ...found, productList: Array((limit ?? 0) + 1).fill(first) }
+          : found
+      }
+    },
+  ],
+  [
     'updateCartItem',
     (s) => (s.cartService.updateCartItem = (id) => s.cartService.getCart(id)),
   ],

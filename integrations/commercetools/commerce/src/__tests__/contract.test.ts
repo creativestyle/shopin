@@ -1,20 +1,18 @@
-import { after, before } from 'node:test'
+import { after, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ConfigService } from '@nestjs/config'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
-import { commercePortContract } from '@core/contracts/testing/commerce-port.contract'
+import { commerceCatalogContract } from '@core/integration-kit/testing'
 import { ServerClientService } from '@integrations/commercetools-core'
 import { FilterableAttributesCacheService } from '../services/filterable-attributes-cache.service'
 import { NavigationService } from '../services/navigation.service'
 import { ProductCollectionService } from '../services/product-collection.service'
+import { ProductSearchService } from '../services/product-search.service'
 import { ProductService } from '../services/product.service'
-import { discoverFixture } from './support/contract-fixture'
-import {
-  FAKE_CATALOG,
-  fakeCommercetoolsFetch,
-} from './support/fake-commercetools'
+import { StoreConfigService } from '../services/store-config.service'
+import { fakeCommercetoolsFetch } from './support/fake-commercetools'
 import {
   recordingFetch,
   replayFetch,
@@ -24,8 +22,8 @@ import {
 } from './support/recording'
 
 /**
- * The commerce port contract against commercetools. CONTRACT_MODE picks the backend: unset, a fake API; `record`, the
- * real project in .env, written to RECORDING (never committed); `replay`, that recording.
+ * The catalog part of the commerce contract against commercetools. CONTRACT_MODE picks the backend: unset, a fake
+ * API; `record`, the real project in .env, written to RECORDING (never committed); `replay`, that recording.
  */
 const RECORDING = join(__dirname, '../../.recordings/contract.json')
 const mode = process.env.CONTRACT_MODE
@@ -38,15 +36,8 @@ const FAKE_ENV: Record<string, string> = {
   COMMERCETOOLS_AUTH_URL: 'https://auth.fake.commercetools.test',
 }
 
-function backend(): {
-  env: Record<string, string | undefined>
-  fixture: Recording['fixture']
-  /** record mode: fills `fixture` from the project before the first case */
-  discover?: () => Promise<void>
-} {
+function backend(): Record<string, string | undefined> {
   if (mode === 'record') {
-    // filled by `discover` before the first case; the contract reads it inside its cases
-    const fixture = { productSlug: '', collectionSlug: '' }
     const exchanges: Exchange[] = []
     globalThis.fetch = recordingFetch(globalThis.fetch, exchanges)
     const secrets = [
@@ -55,24 +46,9 @@ function backend(): {
     ]
     // only a run that passed whole replaces the last recording: a failed case, hook or cancelled suite exits non-zero
     process.once('exit', (code) =>
-      writeRecording(RECORDING, { fixture, exchanges }, secrets, code)
+      writeRecording(RECORDING, { exchanges }, secrets, code)
     )
-    // node:test starts a root hook once it is registered: this one needs the services, so it waits for them
-    const discover = async () => {
-      const { navigationService, productCollectionService } = services()
-      Object.assign(
-        fixture,
-        await discoverFixture(
-          await navigationService.getNavigation(),
-          async (slug) =>
-            (await productCollectionService.getProductCollection(slug, 1, 1))
-              .productList[0]?.slug
-        )
-      )
-      // replay reads the slugs from `fixture` and never discovers them: its calls are not the contract's
-      exchanges.length = 0
-    }
-    return { env: process.env, fixture, discover }
+    return process.env
   }
   if (mode === 'replay') {
     if (!existsSync(RECORDING)) {
@@ -91,15 +67,16 @@ function backend(): {
         'recorded calls the contract no longer makes'
       )
     )
-    return { env: FAKE_ENV, fixture: recording.fixture }
+    return FAKE_ENV
   }
   globalThis.fetch = fakeCommercetoolsFetch
-  return { env: FAKE_ENV, fixture: FAKE_CATALOG }
+  return FAKE_ENV
 }
 
 // The client takes the global fetch when it is built: chosen before any client exists
-const { env, fixture, discover } = backend()
+const env = backend()
 const config = {
+  get: (key: string) => env[key],
   getOrThrow: (key: string) => {
     const value = env[key]
     if (!value) {
@@ -110,24 +87,24 @@ const config = {
 } as ConfigService
 const language: LanguageProvider = { getCurrentLanguage: () => 'en-US' }
 
-function services() {
-  const client = new ServerClientService(config).getClient()
-  return {
-    productService: new ProductService(client, language),
+it(`holds the commerce catalog contract (${mode ?? 'fake client'})`, async () => {
+  const server = new ServerClientService(config)
+  const client = server.getClient()
+  const attributes = new FilterableAttributesCacheService(client)
+  const problems = await commerceCatalogContract({
+    storeConfigService: new StoreConfigService(server, config, language),
+    navigationService: new NavigationService(client, language),
     productCollectionService: new ProductCollectionService(
       client,
       language,
-      new FilterableAttributesCacheService(client)
+      attributes
     ),
-    navigationService: new NavigationService(client, language),
-  }
-}
-
-commercePortContract(
-  `commercetools (${mode ?? 'fake client'})`,
-  services,
-  fixture
-)
-if (discover) {
-  before(discover)
-}
+    productService: new ProductService(client, language),
+    productSearchService: new ProductSearchService(
+      client,
+      language,
+      attributes
+    ),
+  })
+  assert.deepEqual(problems, [])
+})

@@ -82,22 +82,14 @@ const ADDRESS = {
   email: 'contract@example.com',
 }
 
-/**
- * The commerce contract: a shopper's path through every method of the port (catalog, a guest cart, a customer
- * linked from an outside sign-in with addresses, wishlist and an order), each answer parsed with its contract
- * schema. Returns the problems; none when the port holds.
- */
-export async function commerceContract({
-  services: s,
-  actAs,
-  discountCode,
-}: CommerceContractTarget): Promise<string[]> {
-  const problems: string[] = []
-  async function check<T>(
+/** Runs `call`, adds what its answer breaks in `schema` or what it threw to `problems`, and passes the answer on */
+const checker =
+  (problems: string[]) =>
+  async <T>(
     name: string,
     schema: Schema | undefined,
     call: () => Promise<T>
-  ): Promise<T | undefined> {
+  ): Promise<T | undefined> => {
     try {
       const value = await call()
       const issues = schema?.safeParse(value).error?.issues ?? []
@@ -113,7 +105,18 @@ export async function commerceContract({
     }
   }
 
-  // Catalog: a collection from the navigation, its first product, a search for it
+type CatalogServices = Pick<
+  PortServices['commerce'],
+  | 'storeConfigService'
+  | 'navigationService'
+  | 'productCollectionService'
+  | 'productService'
+  | 'productSearchService'
+>
+const PAGE = 12
+
+/** The catalog reads: a collection from the navigation, its first product, a search for it. Answers that product */
+async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
   await check('getStoreConfig', StoreConfigResponseSchema, () =>
     s.storeConfigService.getStoreConfig()
   )
@@ -137,9 +140,14 @@ export async function commerceContract({
           const found = await s.productCollectionService.getProductCollection(
             slug ?? '',
             1,
-            12
+            PAGE
           )
           if (found.productList.length) {
+            expect(
+              found.productList.length <= PAGE &&
+                found.total >= found.productList.length,
+              `a page of more than ${PAGE} products, or more than its total`
+            )
             return found
           }
           last = found
@@ -154,15 +162,47 @@ export async function commerceContract({
     }
   )
   const listed = collection?.productList[0]
-  if (!listed) {
-    return [...problems, 'no navigation entry lists a product']
+  if (listed) {
+    await check('getProduct', ProductResponseSchema, () =>
+      s.productService.getProduct(listed.slug)
+    )
+    await check('searchProducts', ProductSearchResponseSchema, () =>
+      s.productSearchService.searchProducts({ query: listed.name, limit: PAGE })
+    )
   }
-  await check('getProduct', ProductResponseSchema, () =>
-    s.productService.getProduct(listed.slug)
-  )
-  await check('searchProducts', ProductSearchResponseSchema, () =>
-    s.productSearchService.searchProducts({ query: listed.name, limit: 12 })
-  )
+  return listed
+}
+
+const NO_PRODUCT = 'no navigation entry lists a product'
+
+/**
+ * The catalog part of the commerce contract: the reads a shop makes before any cart or customer, for a platform
+ * the suite may only read from. Returns the problems; none when the catalog holds.
+ */
+export async function commerceCatalogContract(
+  services: CatalogServices
+): Promise<string[]> {
+  const problems: string[] = []
+  const listed = await catalog(checker(problems), services)
+  return listed ? problems : [...problems, NO_PRODUCT]
+}
+
+/**
+ * The commerce contract: a shopper's path through every method of the port (catalog, a guest cart, a customer
+ * linked from an outside sign-in with addresses, wishlist and an order), each answer parsed with its contract
+ * schema. Returns the problems; none when the port holds.
+ */
+export async function commerceContract({
+  services: s,
+  actAs,
+  discountCode,
+}: CommerceContractTarget): Promise<string[]> {
+  const problems: string[] = []
+  const check = checker(problems)
+  const listed = await catalog(check, s)
+  if (!listed) {
+    return [...problems, NO_PRODUCT]
+  }
 
   // A new guest and customer each run: the suite may run several times against one platform
   const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`

@@ -1,6 +1,6 @@
 /**
- * A stand-in for the commercetools HTTP API: a `fetch` that answers the token endpoint and the catalog reads the
- * commerce port contract makes, from a small synthetic catalog. An unexpected request fails loudly.
+ * A stand-in for the commercetools HTTP API: a `fetch` that answers the token endpoint and the catalog and
+ * store-config reads the commerce catalog contract makes, from a small synthetic catalog. An unexpected request fails loudly.
  */
 const money = (centAmount: number) => ({
   type: 'centPrecision' as const,
@@ -45,8 +45,6 @@ const product = (n: number) => {
 }
 const PRODUCTS = [1, 2, 3].map(product)
 
-export const FAKE_CATALOG = { productSlug: 'shirt-1', collectionSlug: 'shirts' }
-
 const quoted = (text: string) =>
   [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1])
 
@@ -60,6 +58,12 @@ function answer(method: string, url: URL, body: unknown): unknown {
         ? CATEGORIES.filter((c) => c.slug['en-US'] === slug)
         : CATEGORIES,
     }
+  }
+  if (method === 'GET' && path.startsWith('/stores/')) {
+    return { key: path.slice('/stores/'.length), countries: [{ code: 'US' }] }
+  }
+  if (method === 'GET' && path === '') {
+    return { key: 'fake-project', countries: ['US'] }
   }
   if (method === 'GET' && path === '/product-types') {
     return { results: [] }

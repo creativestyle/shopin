@@ -19,7 +19,6 @@ import {
 } from './support/recording'
 
 const SECRET = 'planted-client-secret'
-const fixture = { productSlug: 'shirt-1', collectionSlug: 'shirts' }
 const exchange = (response: unknown, body?: unknown): Exchange => ({
   method: 'GET',
   url: '/carts/cart-1',
@@ -27,10 +26,7 @@ const exchange = (response: unknown, body?: unknown): Exchange => ({
   status: 200,
   response,
 })
-const recordingOf = (...exchanges: Exchange[]): Recording => ({
-  fixture,
-  exchanges,
-})
+const recordingOf = (...exchanges: Exchange[]): Recording => ({ exchanges })
 const target = () =>
   join(mkdtempSync(join(tmpdir(), 'recording-')), 'contract.json')
 
@@ -210,6 +206,19 @@ describe('the recorder keeps only what the contract reads', () => {
     await assert.rejects(
       record('https://api.example.test/project/carts/cart-1'),
       /not recorded: GET \/carts\/cart-1/
+    )
+  })
+
+  it('records the store-config reads: the store and the project', async () => {
+    const recorded: Exchange[] = []
+    const record = recordingFetch(real, recorded)
+
+    await record('https://api.example.test/project/stores/us-store')
+    await record('https://api.example.test/project')
+
+    assert.deepEqual(
+      recorded.map(({ url }) => url),
+      ['/stores/us-store', '']
     )
   })
 
