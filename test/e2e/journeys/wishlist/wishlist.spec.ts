@@ -1,10 +1,10 @@
 /**
  * Wishlist: a product a guest saves with the heart follows them into their
- * account at sign-in; a customer with two saved products takes one off the
- * wishlist and adds the other to the cart, where it stays on the wishlist too.
+ * account at sign-in; there they save a second one, take the first off the
+ * wishlist and add the second to the cart, where it stays on the wishlist too.
  */
 
-import { expect, freshAccountTest, test } from '../support/fixtures'
+import { expect, test } from '../support/fixtures'
 import {
   addToCartDialog,
   addWishlistItemToCart,
@@ -24,51 +24,41 @@ import { ROUTES, TEST_DATA } from '../support/test-data'
 
 test.describe('Wishlist', { tag: '@wishlist' }, () => {
   test(
-    'guest saves a product and finds it on the account wishlist after signing in',
+    'guest saves a product, keeps it after signing in, saves a second, removes the first and adds the second to the cart',
     { tag: ['@desktop', '@priority-medium', '@unverified'] },
     async ({ page, newAccount }) => {
-      const [product] = await findProducts(page, 1)
-      await saveToWishlist(page, product.name)
-      const [item] = TEST_DATA.wishlistShowsProductName
-        ? [product.name]
+      const [first, second] = await findProducts(page, 2)
+      await saveToWishlist(page, first.name)
+      const [firstItem] = TEST_DATA.wishlistShowsProductName
+        ? [first.name]
         : await readWishlistNames(page, 1)
-      await expectWishlist(page, [item])
+      await expectWishlist(page, [firstItem])
 
       await openRoute(page, ROUTES.signIn)
       await signInAs(page, newAccount)
-      await expectWishlist(page, [item])
+      await expectWishlist(page, [firstItem])
 
       await openRoute(page, ROUTES.category)
       await expect(
-        productCards.wishlistToggle(layout.main(page), product.name)
+        productCards.wishlistToggle(layout.main(page), first.name)
       ).toHaveAttribute('aria-pressed', 'true')
-    }
-  )
-
-  freshAccountTest(
-    'customer saves two products, takes one off the wishlist and adds the other to the cart, keeping it saved',
-    { tag: ['@desktop', '@priority-medium', '@unverified'] },
-    async ({ page }) => {
-      const products = await findProducts(page, 2)
-      for (const { name } of products) {
-        await saveToWishlist(page, name)
-      }
-      const [removed, kept] = TEST_DATA.wishlistShowsProductName
-        ? products.map(({ name }) => name)
+      await saveToWishlist(page, second.name)
+      const [, secondItem] = TEST_DATA.wishlistShowsProductName
+        ? [first.name, second.name]
         : await readWishlistNames(page, 2)
-      await expectWishlist(page, [removed, kept])
+      await expectWishlist(page, [firstItem, secondItem])
 
-      await removeFromWishlist(page, removed)
-      await expectWishlist(page, [kept])
+      await removeFromWishlist(page, firstItem)
+      await expectWishlist(page, [secondItem])
 
-      await addWishlistItemToCart(page, kept)
+      await addWishlistItemToCart(page, secondItem)
       const miniCart = addToCartDialog.dialog(page, 1)
       await expect(miniCart).toBeVisible()
       const line = TEST_DATA.cartLineShowsProductName
-        ? kept
+        ? secondItem
         : await readOnlyCartLine(miniCart)
       await expectCartLines(page, [line])
-      await expectWishlist(page, [kept])
+      await expectWishlist(page, [secondItem])
     }
   )
 })

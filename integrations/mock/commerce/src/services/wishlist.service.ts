@@ -22,7 +22,7 @@ import {
 // Wishlist IDs can be stored in localStorage on the client side
 export const wishlistStore = new Map<string, WishlistResponse>()
 
-/** A generated card as the wishlist keeps it: the requested product and, when named, only the requested variant, as on commercetools. */
+/** A generated card as the wishlist keeps it: the requested product and one variant (the requested one, else the first), as on commercetools. */
 export function wishlistProduct(
   card: ProductCardResponse,
   { productId, variantId }: AddToWishlistRequest,
@@ -31,7 +31,8 @@ export function wishlistProduct(
   return {
     ...card,
     id: productId!,
-    ...(variantId && { variantId, variantCount: undefined }),
+    ...(variantId && { variantId }),
+    variantCount: undefined,
     price: card.price && { ...card.price, currency },
   }
 }

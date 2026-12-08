@@ -72,8 +72,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/wishlist/wishlist.spec.ts
 
 - **Wishlist**
-  - guest saves a product and finds it on the account wishlist after signing in
-  - customer saves two products, takes one off the wishlist and adds the other to the cart, keeping it saved
+  - guest saves a product, keeps it after signing in, saves a second, removes the first and adds the second to the cart
 
 #### smoke/account-routes.spec.ts
 

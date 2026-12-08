@@ -31,13 +31,13 @@ describe('mock wishlist product', () => {
     })
   })
 
-  it('keeps the generated variants to choose from when the request names none', () => {
+  it('keeps the first generated variant alone when the request names none', () => {
     expect(
       wishlistProduct(card, { productId: 'product-1' }, 'USD')
     ).toMatchObject({
       id: 'product-1',
       variantId: 'generated-variant',
-      variantCount: 4,
+      variantCount: undefined,
     })
   })
 })
