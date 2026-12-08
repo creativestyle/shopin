@@ -37,7 +37,7 @@ const localePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
  * the CMS's cross-site iframe. Token never appears in the URL, access logs, or Referer
  * headers. The proxy reads the cookie and injects it into the internal rewrite URL as ?__pt=.
  *
- * HTTP (local dev, NEXT_DRAFT_MODE_HTTPS unset or not "true"):
+ * HTTP (dev, or NEXT_DRAFT_MODE_HTTPS=false):
  * URL param ?__pt=. SameSite=None;Secure requires HTTPS so cookies cannot be forwarded
  * cross-site on plain HTTP. The signed, short-lived token rides in the URL; the preview
  * page validates it and renders draft content. The StripPreviewToken client component

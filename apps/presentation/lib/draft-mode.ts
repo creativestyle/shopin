@@ -50,13 +50,14 @@ export function isSiteHttps(): boolean {
   if (value === 'false') {
     return false
   }
+  const fallback = process.env.NODE_ENV === 'production'
   if (value && !warnedUnknown) {
     warnedUnknown = true
     console.warn(
-      `NEXT_DRAFT_MODE_HTTPS="${value}" is neither true nor false and is ignored.`
+      `NEXT_DRAFT_MODE_HTTPS="${value}" is neither true nor false; using ${fallback} (the ${process.env.NODE_ENV} default).`
     )
   }
-  return process.env.NODE_ENV === 'production'
+  return fallback
 }
 
 function getSecret(): string {

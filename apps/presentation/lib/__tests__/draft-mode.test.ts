@@ -76,13 +76,17 @@ describe('isSiteHttps', () => {
     expect(isSiteHttps()).toBe(false)
   })
 
-  it('warns once when the value is neither true nor false', () => {
+  it('warns once with the fallback when the value is neither true nor false', () => {
     const fresh = loadIsSiteHttps()
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    setFlag('yes')
-    fresh()
+    setFlag('flase')
+    setNodeEnv('production')
+    expect(fresh()).toBe(true)
     fresh()
     expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(
+      'NEXT_DRAFT_MODE_HTTPS="flase" is neither true nor false; using true (the production default).'
+    )
   })
 
   it.each([['true'], ['false'], [''], [undefined]])(
