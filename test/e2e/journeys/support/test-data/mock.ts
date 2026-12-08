@@ -25,6 +25,7 @@ export const MOCK_DATA: IntegrationTestData = {
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,
+    wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
     productInTwoCategories: {
@@ -53,6 +54,7 @@ export const MOCK_DATA: IntegrationTestData = {
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,
+    wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
     productInTwoCategories: {

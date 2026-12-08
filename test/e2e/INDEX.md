@@ -87,6 +87,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - picking a search word puts it in the box and suggests its products
   - Escape closes the search and keeps the shopper on the page
 
+#### journeys/wishlist/wishlist.spec.ts
+
+- **Wishlist**
+  - guest saves a product, keeps it after signing in, saves a second, removes the first and adds the second to the cart
+
 #### smoke/account-routes.spec.ts
 
 - **Account routes**
@@ -215,6 +220,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `productLinks(scope)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
 - `productLink(scope, name)` _(this file only)_
 - `productList`: `tiles`, `tile`, `pagination`, `prices`
+- `readProductNames(links)` _(this file only)_ — The product names of product links, in the order the page shows them: test data, not a check.
+- `productCards`: `card`, `wishlistToggle`, `addToBasket` — Product cards inside `scope` (a category, the wishlist), each an article named after its product.
 - `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
 - `readProductHref(link)` — The product page a product link leads to.
 - `outsideInert(page)` _(this file only)_
@@ -235,6 +242,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `amountOf(price)` _(this file only)_ — The amount of a price text in minor units, to compare two prices of one currency.
 - `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
 - `pickOtherVariant(page)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id.
+- `sendsToBff(page, method, route, act)` _(this file only)_ — Runs `act` and checks the BFF answered the first request it sends (`method` to a route ending in `route`); returns that request.
 - `addToBasket(page, variantId)` — Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant.
 - `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
 - `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
@@ -267,7 +275,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
 - `readCartAmounts(page)` — Reads the cart page's subtotal, discount (0 without its row) and total.
 - `expectCartAmounts(page, amounts)` — Checks, retrying, that the cart page's summary shows these amounts.
-- `wishlistPage`: `heading`
+- `wishlistPage`: `heading`, `items`, `item` — The wishlist: a product card per item, titled with the item count.
+- `waitForWishlistQuery(page)` _(this file only)_ — Waits until React runs on the page: the wishlist hearts and badge ask the BFF for the wishlist once they mount.
+- `saveToWishlist(page, name)` — Taps the heart of a product the page lists and waits until the wishlist holds it.
+- `readWishlistNames(page, count)` — Opens the wishlist, checks it has `count` items and returns their product names, as the wishlist shows them.
+- `expectWishlist(page, names)` — Opens the wishlist and checks it holds exactly these products.
+- `removeFromWishlist(page, name)` — Takes a product off the open wishlist with its heart and waits for its card to go.
+- `addWishlistItemToCart(page, name)` — Adds a product of the open wishlist to the cart from its card.
 - `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`, `passwordReset`, `resetPasswordButton`
 - `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.
 - `signInAs(page, account)` — Fills and sends the sign-in form and waits for the account overview it leads to.
@@ -318,7 +332,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `declineOnMockedPaymentPage(page)` — Declines the payment on the demo payment page and waits for the review step.
 - `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed).
 - `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
-- `findProductUrls(page, count)` — Opens the test-data category and returns the product pages of `count` products it lists, no two sharing a name.
+- `findProducts(page, count)` — Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses.
+- `findProductUrls(page, count)` — Opens the test-data category and returns the product pages of `count` products it lists, each under a name no other tile uses.
 - `findProductUrl(page)` — Opens the test-data category and returns the URL of a product it lists.
 - `expireStorefrontCache(request)` — Expires the journey storefront's Data Cache, so its next render fetches from the BFF.
 - `storefrontStatus(request, path)` — Status of a storefront page fetched without a browser (only its server talks to the BFF).
