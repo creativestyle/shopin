@@ -8,7 +8,7 @@ export const descriptor = defineIntegration({
     'CONTENTFUL_SPACE',
     'CONTENTFUL_ENVIRONMENT',
     'CONTENTFUL_ACCESS_TOKEN',
-    'CONTENTFUL_PREVIEW_ACCESS_TOKEN',
   ],
+  optionalEnv: ['CONTENTFUL_PREVIEW_ACCESS_TOKEN'],
   options: {},
 })

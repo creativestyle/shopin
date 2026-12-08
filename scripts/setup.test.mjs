@@ -491,7 +491,7 @@ test(
     "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
     { env: "COMMERCETOOLS_PROJECT_KEY=shop\n" },
     async (root) => {
-      const result = await setup(root, { install: false });
+      const result = await setup(root, { install: false, env: {} });
       assert.equal(result.ok, true);
       assert.deepEqual(integrationWorkspaces(root), [
         "integrations/commercetools/auth",
@@ -503,14 +503,14 @@ test(
         "COMMERCETOOLS_PROJECT_KEY=shop\n",
       );
       assert.ok(!result.written.includes(".env"));
+      // required ones are named once, on the line before the BFF stops; .env's line keeps the optional one
       for (const name of [
         "COMMERCETOOLS_CLIENT_ID",
         "COMMERCETOOLS_CLIENT_SECRET",
-        "COMMERCETOOLS_STORE_KEYS",
       ]) {
-        assert.ok(result.missingEnv.includes(name), name);
+        assert.ok(result.unset.includes(name), name);
       }
-      assert.ok(!result.missingEnv.includes("COMMERCETOOLS_PROJECT_KEY"));
+      assert.deepEqual(result.missingEnv, ["COMMERCETOOLS_STORE_KEYS"]);
       const log = mock.method(console, "log", () => {});
       try {
         report(result);
@@ -519,7 +519,40 @@ test(
       }
       assert.match(
         log.mock.calls.at(-1).arguments[0],
-        /^Set in \.env \(described in \.env\.example\): .*COMMERCETOOLS_CLIENT_ID/,
+        /^Set in \.env \(described in \.env\.example\): COMMERCETOOLS_STORE_KEYS$/,
+      );
+    },
+  ),
+);
+
+test(
+  "setup names the required variables unset in .env and the environment, before the BFF stops on them",
+  withShop(
+    "  demo: false,\n  commerce: 'commercetools',",
+    { env: "COMMERCETOOLS_PROJECT_KEY=shop\nCOMMERCETOOLS_CLIENT_ID=\n" },
+    async (root) => {
+      const result = await setup(root, {
+        install: false,
+        env: { COMMERCETOOLS_API_URL: "https://api.example" },
+      });
+      // empty counts as unset; the environment counts; an optional one (COMMERCETOOLS_STORE_KEYS) is not named
+      assert.deepEqual(result.unset, [
+        "COMMERCETOOLS_CLIENT_ID",
+        "COMMERCETOOLS_CLIENT_SECRET",
+        "COMMERCETOOLS_AUTH_URL",
+      ]);
+      // the second line keeps only what the first does not name: no name in both, none the environment sets
+      assert.deepEqual(result.missingEnv, ["COMMERCETOOLS_STORE_KEYS"]);
+      const log = mock.method(console, "log", () => {});
+      try {
+        report(result);
+      } finally {
+        log.mock.restore();
+      }
+      const printed = log.mock.calls.map((c) => c.arguments[0]).join("\n");
+      assert.match(
+        printed,
+        /Set before starting the BFF: COMMERCETOOLS_CLIENT_ID, COMMERCETOOLS_CLIENT_SECRET, COMMERCETOOLS_AUTH_URL/,
       );
     },
   ),
@@ -530,7 +563,7 @@ test(
   withShop(
     "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
     {
-      env: "COMMERCETOOLS_PROJECT_KEY=shop\nFRONTEND_URL=http://localhost:3000\nLOG_LEVEL=info\n",
+      env: "COMMERCETOOLS_PROJECT_KEY=shop\nCOMMERCETOOLS_STORE_KEYS=x\nFRONTEND_URL=http://localhost:3000\nLOG_LEVEL=info\n",
     },
     async (root) => {
       assert.deepEqual((await setup(root, { install: false })).unusedEnv, []);
@@ -540,11 +573,14 @@ test(
       );
       const result = await setup(root, { install: false });
       assert.equal(result.ok, true);
-      // FRONTEND_URL is not a vendor's name (the apps read it too), LOG_LEVEL no integration's
-      assert.deepEqual(result.unusedEnv, ["COMMERCETOOLS_PROJECT_KEY"]);
+      // an optional name counts too; FRONTEND_URL is not a vendor's name (the apps read it too), LOG_LEVEL no integration's
+      assert.deepEqual(result.unusedEnv, [
+        "COMMERCETOOLS_PROJECT_KEY",
+        "COMMERCETOOLS_STORE_KEYS",
+      ]);
       assert.equal(
         readFileSync(join(root, ".env"), "utf8"),
-        "COMMERCETOOLS_PROJECT_KEY=shop\nFRONTEND_URL=http://localhost:3000\nLOG_LEVEL=info\n",
+        "COMMERCETOOLS_PROJECT_KEY=shop\nCOMMERCETOOLS_STORE_KEYS=x\nFRONTEND_URL=http://localhost:3000\nLOG_LEVEL=info\n",
       );
       const log = mock.method(console, "log", () => {});
       try {
@@ -554,7 +590,7 @@ test(
       }
       assert.ok(
         log.mock.calls.some(({ arguments: [line] }) =>
-          /^No configured integration reads \(remove from \.env\): COMMERCETOOLS_PROJECT_KEY$/.test(
+          /^No configured integration reads \(remove from \.env\): COMMERCETOOLS_PROJECT_KEY, COMMERCETOOLS_STORE_KEYS$/.test(
             line,
           ),
         ),
