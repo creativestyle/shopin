@@ -24,6 +24,8 @@ export interface LocaleTestData {
   discountedProductPath: string
   /** A product page without a discount; undefined when every product of the integration is discounted. */
   regularProductPath?: string
+  /** A product page showing a sold-out variant, without the locale prefix; undefined while the integration reports no variant's availability. */
+  soldOutVariantPath?: string
   /** A product assigned to two categories, neither inside the other; undefined while the integration's data has none. */
   productInTwoCategories?: { name: string; categoryPaths: [string, string] }
   /** A shippable address of the store (its country is offered for delivery). */

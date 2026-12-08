@@ -155,15 +155,21 @@ export async function prepareCheckout(page: Page) {
   })
 }
 
-/** Places an order of one product through the BFF, paid on the demo payment provider; returns its number. */
-export async function placeOrderThroughBff(page: Page): Promise<string> {
-  await prepareCheckout(page)
+/** Pays for the session's prepared cart on the demo payment provider, through the BFF; returns the cart's id. */
+export async function payThroughBff(page: Page): Promise<string> {
   const api = bffApi(page.context().request)
   const cart = await api.get<{ id: string }>('cart')
   await api.post('payment/initiate', { cartId: cart.id })
   await api.post('payment/demo/authorize', { cartId: cart.id })
-  const { orderNumber } = await api.post<OrderResponse>('order', {
-    cartId: cart.id,
-  })
+  return cart.id
+}
+
+/** Places an order of one product through the BFF, paid on the demo payment provider; returns its number. */
+export async function placeOrderThroughBff(page: Page): Promise<string> {
+  await prepareCheckout(page)
+  const cartId = await payThroughBff(page)
+  const { orderNumber } = await bffApi(
+    page.context().request
+  ).post<OrderResponse>('order', { cartId })
   return orderNumber
 }

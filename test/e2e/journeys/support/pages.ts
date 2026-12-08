@@ -16,6 +16,7 @@ import {
   type SortOption,
 } from '@config/constants'
 import { STOREFRONT_URL } from '../../config'
+import { INJECTED_FAULT_MESSAGE } from '../../fault-proxy/server'
 import type { Account } from './fixtures'
 import { escapeRegExp, LOCALE, t, tCapture, tPattern } from './i18n'
 import {
@@ -170,6 +171,7 @@ export async function expectPagination(page: Page, totalPages: number) {
 }
 
 const startsWith = (text: string) => new RegExp(`^${escapeRegExp(text)}`)
+const exactly = (text: string) => new RegExp(`^${escapeRegExp(text)}$`)
 const h1 = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { level: 1, name })
 
@@ -639,6 +641,37 @@ export const notFoundPage = {
   heading: (page: Page) => h1(page, t('notFound.title')),
 }
 
+/** What a page shows in place of content it could not load. */
+export const errorState = {
+  /** The translated message a server-rendered page shows for a failed data request. */
+  message: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('alert')
+      .filter({ hasText: exactly(t('common.errors.internalServerError')) }),
+}
+
+/** Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id. */
+export async function expectNoTechnicalDetail(page: Page, status?: number) {
+  const details = [
+    // The storefront's own error text reads "500 … (BFF POST /order, correlationId: …)"
+    /\bBFF\b|\/bff\b/,
+    /correlation/i,
+    INJECTED_FAULT_MESSAGE,
+    /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/i,
+    // The status alone: not part of a price, an amount or another number
+    ...(status
+      ? [new RegExp(`(?<![\\d.,$€£]\\s?)${status}(?![\\d,]|\\.\\d|\\s?[$€£%])`)]
+      : []),
+  ]
+  for (const detail of details) {
+    // Rendered text only: the page's scripts carry ids and routes no shopper sees
+    await expect(page.locator('body')).not.toContainText(detail, {
+      useInnerText: true,
+    })
+  }
+}
+
 /** Texts of the page's level-1 headings, to recognise the page again later. */
 export async function readPageHeadings(page: Page): Promise<string[]> {
   await expect(layout.pageHeadings(page)).not.toHaveCount(0)
@@ -682,6 +715,8 @@ export const cartPage = {
     h1(page, t('cart.titleWithCount', { count })),
   emptyMessage: (page: Page) =>
     layout.main(page).getByText(t('cart.empty.message')),
+  /** The message the cart shows when it could not be loaded. */
+  loadError: (page: Page) => page.getByText(t('cart.errors.fetchCart')),
   /** The empty cart's way back to the home page. */
   continueShopping: (page: Page) =>
     layout.main(page).getByRole('link', {
@@ -1213,6 +1248,17 @@ export const checkoutPages = {
     checkoutPages.step(page, step),
   paymentCallbackHeading: (page: Page) =>
     h1(page, t('checkout.paymentProcessing')),
+  /** The payment callback's message when the order could not be created after payment. */
+  orderCreationError: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('alert')
+      .filter({ hasText: exactly(t('checkout.orderCreationError')) }),
+  /** The payment callback's button that tries to create the order again. */
+  retryOrder: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('button', { name: t('checkout.retry'), exact: true }),
   orderAsGuest: (page: Page) =>
     page.getByRole('button', { name: t('checkout.guest.button') }),
   /** A step's button that moves on to the next step. */

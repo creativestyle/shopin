@@ -11,22 +11,29 @@
  *                             start script restarts the BFF)
  */
 
+import { randomUUID } from 'node:crypto'
 import http from 'node:http'
+import { CORRELATION_ID_HEADER } from '@config/constants'
 
 export interface FaultRule {
   /** Regular expression source matched against the request path, e.g. "^/bff/cart". */
   path: string
   method?: string
-  /** Answer with this status (default 500) unless `hang` or a plain `delayMs` is set. */
+  /** Answer with this status (default 500) unless `hang`, `drop` or a plain `delayMs` is set. */
   status?: number
   body?: unknown
   /** Never answer; the request is held until the rules are reset. */
   hang?: boolean
+  /** Close the connection without an answer, as a BFF going down mid-request does. */
+  drop?: boolean
   /** Wait this long first; without `status` the request is then forwarded as usual. */
   delayMs?: number
   /** Apply to this many matching requests, then stop (default: all). */
   times?: number
 }
+
+/** The message of an injected error's body, unless the rule gives its own. */
+export const INJECTED_FAULT_MESSAGE = 'Injected by fault proxy'
 
 export const FAULTS_PATH = '/__e2e/faults'
 export const READY_PATH = '/__e2e/ready'
@@ -150,12 +157,15 @@ export function createFaultProxy(
     const origin = req.headers.origin
     res.writeHead(rule.status ?? 500, {
       'content-type': 'application/json',
+      // A correlation id as the BFF's answers carry, for the storefront to show or not
+      [CORRELATION_ID_HEADER]: randomUUID(),
       ...(origin && {
         'access-control-allow-origin': origin,
         'access-control-allow-credentials': 'true',
+        'access-control-expose-headers': CORRELATION_ID_HEADER,
       }),
     })
-    res.end(JSON.stringify(rule.body ?? { message: 'Injected by fault proxy' }))
+    res.end(JSON.stringify(rule.body ?? { message: INJECTED_FAULT_MESSAGE }))
   }
 
   return http.createServer((req, res) => {
@@ -186,6 +196,10 @@ export function createFaultProxy(
     const rule = matchRule(req)
     if (!rule) {
       forward(req, res)
+      return
+    }
+    if (rule.drop) {
+      req.socket.destroy()
       return
     }
     if (rule.hang) {

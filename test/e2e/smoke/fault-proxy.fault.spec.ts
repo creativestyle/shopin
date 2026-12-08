@@ -53,6 +53,19 @@ test.describe('Fault proxy', { tag: '@smoke' }, () => {
   )
 
   test(
+    'closes a dropped route without answering',
+    { tag: TAGS },
+    async ({ faults, request }) => {
+      await faults.drop('csrf/token')
+
+      await expect(bffStatus(request, 'csrf/token')).rejects.toThrow(
+        /socket hang up|ECONNRESET/
+      )
+      expect(await bffStatus(request, 'store-config')).toBe(200)
+    }
+  )
+
+  test(
     'the storefront server goes through the proxy too',
     { tag: TAGS },
     async ({ faults, request }) => {
