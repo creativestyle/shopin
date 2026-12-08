@@ -56,13 +56,27 @@ describe('PaymentNotifier', () => {
     expect(payments.settle).toHaveBeenCalledWith('pay-1')
   })
 
-  it('forgets the oldest selection past its cap, and keeps the newest', async () => {
+  it("forgets a settled payment's selection: a later confirmation of it runs on the defaults", async () => {
+    const { notifier, moduleRef, settled } = createNotifier()
+    notifier.remember('pay-1', 'acme_none_mock_mock_acme')
+
+    await settled('pay-1')
+    await settled('pay-1')
+
+    expect(moduleRef.registerRequestByContextId).toHaveBeenLastCalledWith(
+      { headers: {}, cookies: {} },
+      expect.anything()
+    )
+  })
+
+  it('forgets only the oldest selection past its cap, and keeps the others', async () => {
     const { notifier, moduleRef, settled } = createNotifier()
     for (let i = 0; i <= PaymentNotifier.MAX_SELECTIONS; i++) {
       notifier.remember(`pay-${i}`, 'acme_none_mock_mock_acme')
     }
 
     await settled('pay-0')
+    await settled('pay-1')
     await settled(`pay-${PaymentNotifier.MAX_SELECTIONS}`)
 
     expect(
@@ -71,6 +85,10 @@ describe('PaymentNotifier', () => {
       )
     ).toEqual([
       { headers: {}, cookies: {} },
+      {
+        headers: { 'x-integrations': 'acme_none_mock_mock_acme' },
+        cookies: {},
+      },
       {
         headers: { 'x-integrations': 'acme_none_mock_mock_acme' },
         cookies: {},
