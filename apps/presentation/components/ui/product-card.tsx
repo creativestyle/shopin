@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useId } from 'react'
 import Image from 'next/image'
 import { Link } from '@/lib/navigation'
 import { imageProps } from '@/lib/image-loader'
@@ -33,8 +33,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const href = getProductHref(data.slug, data.variantId)
   const t = useTranslations('productCard')
+  const nameId = useId()
   return (
-    <div
+    <article
+      aria-labelledby={nameId}
       className={cn(
         'group relative mx-auto flex w-full flex-col border-2 border-transparent bg-white transition-colors',
         'has-hover:border-gray-300 has-focus-visible:border-gray-300',
@@ -82,7 +84,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <div className='pointer-events-none relative flex w-full shrink-0 flex-col items-center gap-2 bg-white px-4 py-3 lg:gap-4 lg:p-4'>
         <div className='relative flex w-full shrink-0 flex-col items-center gap-2'>
           <div className='relative flex w-full shrink-0 flex-col items-center gap-1'>
-            <p className='w-min min-w-full text-center text-sm/[1.1] font-bold text-gray-700'>
+            <p
+              id={nameId}
+              className='w-min min-w-full text-center text-sm/[1.1] font-bold text-gray-700'
+            >
               {data.name}
             </p>
           </div>
@@ -110,6 +115,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
         <div className='relative flex shrink-0 items-start gap-1 opacity-0 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:group-has-[>a:focus-visible]:opacity-100'></div>
       </div>
-    </div>
+    </article>
   )
 }
