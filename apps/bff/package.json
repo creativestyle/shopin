@@ -1,6 +1,6 @@
 {
   "name": "@apps/bff",
-  "description": "NestJS Backend for Frontend (BFF) exposing a unified e-commerce API over multiple data sources (Commercetools, mock).",
+  "description": "NestJS Backend for Frontend (BFF) exposing a unified e-commerce API over the integrations the shop config chooses.",
   "author": "creativestyle GmbH",
   "private": true,
   "scripts": {
@@ -90,6 +90,9 @@
     "transformIgnorePatterns": [
       "/node_modules/",
       "/dist/"
+    ],
+    "setupFiles": [
+      "<rootDir>/../test/support/unit-stand-ins.cjs"
     ]
   }
 }

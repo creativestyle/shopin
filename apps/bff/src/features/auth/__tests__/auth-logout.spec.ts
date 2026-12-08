@@ -14,7 +14,10 @@ describe('AuthService.logout', () => {
     }
     const wishlistIdService = { deleteAllWishlistIds: jest.fn() }
     const service = new AuthService(
-      { getAuthServices: () => ({ logoutService }) } as never,
+      {
+        isAvailable: () => true,
+        getAuthServices: () => ({ logoutService }),
+      } as never,
       tokenStorageService as never,
       cartIdService as never,
       wishlistIdService as never,

@@ -15,6 +15,7 @@ export function fakeStores(...distributionChannels: string[]) {
   }
   return new CommercetoolsStores(
     { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } },
+    { get: () => undefined } as never,
     { getClient: () => client } as never
   )
 }

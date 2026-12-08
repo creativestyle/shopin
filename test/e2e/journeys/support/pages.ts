@@ -10,12 +10,20 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test'
+import {
+  ITEMS_PER_PAGE,
+  SORT_OPTIONS,
+  type SortOption,
+} from '@config/constants'
 import { STOREFRONT_URL } from '../../config'
+import type { Account } from './fixtures'
 import { escapeRegExp, LOCALE, t, tCapture, tPattern } from './i18n'
 import {
   ADDRESS_LINES,
+  addressLines,
   ROUTES,
   TEST_DATA,
+  type Address,
   type CheckoutStep,
 } from './test-data'
 
@@ -26,21 +34,37 @@ export const layout = {
   pageHeadings: (page: Page) => page.getByRole('heading', { level: 1 }),
 }
 
+/** Reads the first group of `pattern` in a visible element's text: test data, not a check. */
+async function readMatch(
+  element: Locator,
+  pattern: RegExp,
+  what: string
+): Promise<string> {
+  await expect(element).toBeVisible()
+  const value = pattern.exec((await element.textContent())?.trim() ?? '')?.[1]
+  expect(value, what).toBeTruthy()
+  return value ?? ''
+}
+
+/** Product cards' links inside `scope`, named after their product. */
+const productLinks = (scope: Locator) =>
+  scope.getByRole('link', { name: tPattern('productCard.linkAriaLabel') })
+const productLink = (scope: Locator, name: string) =>
+  scope.getByRole('link', {
+    name: t('productCard.linkAriaLabel', { name }),
+    exact: true,
+  })
+
 export const productList = {
-  tiles: (page: Page) =>
-    layout
-      .main(page)
-      .getByRole('link', { name: tPattern('productCard.linkAriaLabel') }),
-  tile: (page: Page, name: string) =>
-    layout.main(page).getByRole('link', {
-      name: t('productCard.linkAriaLabel', { name }),
-      exact: true,
-    }),
+  tiles: (page: Page) => productLinks(layout.main(page)),
+  tile: (page: Page, name: string) => productLink(layout.main(page), name),
   pagination: (page: Page) =>
     layout.main(page).getByRole('navigation', {
       name: t('pagination.ariaLabel'),
       exact: true,
     }),
+  // No role marks a tile's price: DecoratedPrice gives the price shown a <data> with its amount
+  prices: (page: Page) => layout.main(page).locator('data[value]'),
 }
 
 const productLinkLabel = tCapture('productCard.linkAriaLabel', 'name')
@@ -76,6 +100,60 @@ export async function readProductHref(link: Locator): Promise<string> {
   return href ?? ''
 }
 
+// Playwright's role selectors ignore `inert`; the phone menu keeps its other levels in the DOM as inert
+const outsideInert = (page: Page) => page.locator(':not([inert], [inert] *)')
+
+/** The main navigation: links in the header on desktop, a menu sheet on the phone. */
+const mainNavigation = {
+  link: (page: Page, name: string) =>
+    layout.header(page).getByRole('link', { name, exact: true }),
+  logo: (page: Page) =>
+    layout
+      .header(page)
+      .getByRole('link', { name: t('common.logoHomeLink'), exact: true }),
+  menuButton: (page: Page) =>
+    layout
+      .header(page)
+      .getByRole('button', { name: t('common.toggleMobileMenu'), exact: true }),
+  menu: (page: Page) =>
+    page.getByRole('dialog', { name: t('common.navigation'), exact: true }),
+  /** An entry with subcategories: a button that opens its level of the menu. */
+  menuEntry: (page: Page, name: string) =>
+    mainNavigation
+      .menu(page)
+      .getByRole('button', { name, exact: true })
+      .and(outsideInert(page)),
+  viewAll: (page: Page) =>
+    mainNavigation
+      .menu(page)
+      .getByRole('link', { name: t('common.viewAll'), exact: true })
+      .and(outsideInert(page)),
+}
+
+/** Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu. */
+export async function openFromNavigation(
+  page: Page,
+  name: string,
+  isMobile: boolean
+) {
+  if (!isMobile) {
+    await mainNavigation.link(page, name).click()
+    // The pointer leaves the menu, as a shopper's does; until then its subcategories cover the page
+    await mainNavigation.logo(page).hover()
+    return
+  }
+  // The menu button is server-rendered: a tap before hydration does nothing, so tap again while it stays closed
+  await expect(async () => {
+    if (!(await mainNavigation.menu(page).isVisible())) {
+      await mainNavigation.menuButton(page).click()
+    }
+    await expect(mainNavigation.menu(page)).toBeVisible({ timeout: 1_000 })
+  }).toPass()
+  await mainNavigation.menuEntry(page, name).click()
+  await mainNavigation.viewAll(page).click()
+  await expect(mainNavigation.menu(page)).toBeHidden()
+}
+
 /** Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page. */
 export async function expectPagination(page: Page, totalPages: number) {
   if (totalPages <= 1) {
@@ -101,7 +179,140 @@ const h1 = (page: Page, name: string | RegExp) =>
 export const categoryPage = {
   sortBy: (page: Page) =>
     page.getByRole('combobox', { name: t('productCollection.topbar.sortBy') }),
+  sortOption: (page: Page, option: SortOption) =>
+    page.getByRole('option', {
+      name: t(`productCollection.sorting.${option}`),
+      exact: true,
+    }),
+  allFilters: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('productCollection.topbar.allFilters'),
+      exact: true,
+    }),
+  filterDrawer: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('productCollection.filters.drawerTitle'),
+      exact: true,
+    }),
+  /** A facet's section in the drawer, by the label the integration gives it; once chosen, its options follow. */
+  facet: (page: Page, facet: string) =>
+    categoryPage.filterDrawer(page).getByRole('button', {
+      name: new RegExp(`^${escapeRegExp(facet)}( \\(\\d+\\): .+)?$`),
+    }),
+  /** A facet option's checkbox, named by its label and product count. */
+  facetOption: (page: Page, option: string) =>
+    categoryPage
+      .filterDrawer(page)
+      .getByRole('checkbox', { name: facetOptionLabel(option) }),
+  facetOptionText: (page: Page, option: string) =>
+    categoryPage.filterDrawer(page).getByText(facetOptionLabel(option)),
+  applyFilters: (page: Page) =>
+    categoryPage.filterDrawer(page).getByRole('button', {
+      name: t('productCollection.filters.applyFilters'),
+      exact: true,
+    }),
+  /** The applied-filter chip, a button that removes it. */
+  activeFilter: (page: Page, facet: string, option: string) =>
+    layout.main(page).getByRole('button', {
+      name: t('productCollection.filters.removeChipAria', {
+        name: `${facet}: ${option}`,
+      }),
+      exact: true,
+    }),
 }
+
+const facetOptionLabel = (option: string) =>
+  new RegExp(`^${escapeRegExp(option)} \\((\\d+)\\)$`)
+
+export interface AppliedFilter {
+  /** Products the list showed before the filter. */
+  listedBefore: number
+  /** What the drawer counted for the option: products, or variants on some integrations. */
+  optionCount: number
+}
+
+/** Applies one facet option in the filter drawer. */
+export async function applyFilter(
+  page: Page,
+  { facet, option }: { facet: string; option: string }
+): Promise<AppliedFilter> {
+  await expect(productList.tiles(page)).not.toHaveCount(0)
+  // Test data, not a check: what the list shows depends on the catalog
+  const listedBefore = await productList.tiles(page).count()
+  await categoryPage.allFilters(page).click()
+  await expect(categoryPage.filterDrawer(page)).toBeVisible()
+  await categoryPage.facet(page, facet).click()
+  const count = await readMatch(
+    categoryPage.facetOptionText(page, option),
+    facetOptionLabel(option),
+    `product count of ${facet}: ${option}`
+  )
+
+  await categoryPage.facetOption(page, option).click()
+  await expect(categoryPage.facetOption(page, option)).toBeChecked()
+  await categoryPage.applyFilters(page).click()
+  await expect(categoryPage.filterDrawer(page)).toBeHidden()
+  return { listedBefore, optionCount: Number(count) }
+}
+
+/** Checks the list shows fewer products than before the filter, but some, and no more than the option counted. */
+export async function expectFilteredList(
+  page: Page,
+  { listedBefore, optionCount }: AppliedFilter
+) {
+  const listed = () => productList.tiles(page).count()
+  await expect
+    .poll(listed, { message: 'filter narrows the list' })
+    .toBeLessThan(listedBefore)
+  await expect
+    .poll(listed, { message: 'filter keeps products' })
+    .toBeGreaterThan(0)
+  await expect
+    .poll(listed, { message: 'no more products than the option counted' })
+    .toBeLessThanOrEqual(Math.min(optionCount, ITEMS_PER_PAGE))
+}
+
+/** Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows. */
+export async function chooseSort(page: Page, option: SortOption) {
+  await categoryPage.sortBy(page).click()
+  await categoryPage.sortOption(page, option).click()
+  await expect(categoryPage.sortBy(page)).toHaveText(
+    t(`productCollection.sorting.${option}`)
+  )
+}
+
+/** Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`). */
+export async function expectSortedByPrice(
+  page: Page,
+  option: typeof SORT_OPTIONS.PRICE_ASC | typeof SORT_OPTIONS.PRICE_DESC
+) {
+  const direction = option === SORT_OPTIONS.PRICE_ASC ? 1 : -1
+  await expect
+    .poll(
+      async () => {
+        const tiles = await productList.tiles(page).count()
+        const prices = await productList
+          .prices(page)
+          .evaluateAll((elements) =>
+            elements.map((element) => Number(element.getAttribute('value')))
+          )
+        return (
+          tiles > 1 &&
+          prices.length === tiles &&
+          prices.every(
+            (price, index) =>
+              index === 0 || direction * (price - prices[index - 1]) >= 0
+          )
+        )
+      },
+      { message: `two or more listed prices in ${option} order, one per tile` }
+    )
+    .toBe(true)
+}
+
+/** Matches a URL whose query has this parameter value. */
+export const withSearchParam = (name: string, value: string) => (url: URL) =>
+  url.searchParams.get(name) === value
 
 export const productPage = {
   buyBox: (page: Page) =>
@@ -112,6 +323,153 @@ export const productPage = {
     productPage
       .buyBox(page)
       .getByRole('button', { name: t('product.buyBox.addToBasket') }),
+  heading: (page: Page, name: string) =>
+    productPage
+      .buyBox(page)
+      .getByRole('heading', { level: 1, name, exact: true }),
+  /** One per option the variants differ by (color, size, …), named by its label. */
+  optionGroups: (page: Page) => productPage.buyBox(page).getByRole('group'),
+  option: (page: Page, group: string, option: string) =>
+    productPage
+      .buyBox(page)
+      .getByRole('group', { name: group, exact: true })
+      .getByRole('button', { name: option, exact: true }),
+  // Every integration words its discount badge as the percentage off, e.g. -10%
+  discountBadge: (page: Page) => productPage.buyBox(page).getByText(/^-\d+%$/),
+  earlierPrice: (page: Page) => productPage.buyBox(page).getByRole('deletion'),
+  reducedPrice: (page: Page) => productPage.buyBox(page).getByRole('insertion'),
+  lowestPriceOf30Days: (page: Page) =>
+    productPage
+      .buyBox(page)
+      .getByText(startsWith(t('product.buyBox.omnibusPrice'))),
+}
+
+/** The amount of a price text in minor units, to compare two prices of one currency. */
+const amountOf = async (price: Locator) =>
+  Number(((await price.textContent()) ?? '').replace(/\D/g, ''))
+
+/** Checks the product page's reduced price is below its earlier, struck-through price. */
+export async function expectReducedBelowEarlier(page: Page) {
+  await expect(productPage.reducedPrice(page)).toBeVisible()
+  await expect(productPage.earlierPrice(page)).toBeVisible()
+  await expect
+    .poll(
+      async () =>
+        (await amountOf(productPage.reducedPrice(page))) <
+        (await amountOf(productPage.earlierPrice(page))),
+      { message: 'reduced price below the earlier one' }
+    )
+    .toBe(true)
+}
+
+/**
+ * Picks a variant other than the one the product page shows, through its
+ * options, and waits for the page to show it. Returns the new variant's id.
+ */
+export async function pickOtherVariant(page: Page): Promise<string> {
+  const shown = new URL(page.url()).searchParams.get('variantId')
+  expect(shown, 'the product page shows a variant').toBeTruthy()
+  await expect(productPage.optionGroups(page)).not.toHaveCount(0)
+  // Test data, not a check: any option that leads to another variant will do.
+  // With every option of the shown variant selected, an enabled unselected one does.
+  // Attributes, not roles: swatches and sizes mark selection with aria-selected,
+  // which Playwright's role filters do not read on buttons
+  const choices = await productPage.optionGroups(page).evaluateAll((groups) =>
+    groups.flatMap((group) => {
+      const name =
+        document
+          .getElementById(group.getAttribute('aria-labelledby') ?? '')
+          ?.textContent?.trim() ?? ''
+      return Array.from(group.querySelectorAll('button'))
+        .filter(
+          (button) =>
+            !button.disabled &&
+            (button.getAttribute('aria-selected') === 'false' ||
+              button.getAttribute('aria-pressed') === 'false')
+        )
+        .map((button) => ({
+          group: name,
+          option:
+            button.getAttribute('aria-label') ??
+            button.textContent?.trim() ??
+            '',
+        }))
+    })
+  )
+  const [choice] = choices
+  expect(choice, 'an option leading to another variant').toBeTruthy()
+
+  await productPage.option(page, choice.group, choice.option).click()
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get('variantId') !== shown
+  )
+  const picked = new URL(page.url()).searchParams.get('variantId')
+  expect(
+    picked,
+    `${choice.group}: ${choice.option} leads to exactly one variant`
+  ).toBeTruthy()
+  return picked ?? ''
+}
+
+/** Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant. */
+export async function addToBasket(page: Page, variantId?: string) {
+  const added = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname.endsWith('/cart/items')
+  )
+  await productPage.addToBasket(page).click()
+  const request = await added
+  if (variantId) {
+    expect(request.postDataJSON(), 'add-to-cart request').toMatchObject({
+      variantId,
+      quantity: 1,
+    })
+  }
+  expect((await request.response())?.ok(), 'add-to-cart response').toBe(true)
+}
+
+const cartLineName = tCapture('cart.item.quantityFor', 'name')
+
+/** Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control. */
+export const cartLines = {
+  all: (scope: Locator) =>
+    scope.getByRole('group', { name: tPattern('cart.item.quantityFor') }),
+  product: (scope: Locator, name: string) =>
+    scope.getByRole('link', { name, exact: true }),
+  quantity: (scope: Locator, name: string, value: number) =>
+    scope.getByRole('spinbutton', {
+      name: t('common.quantitySwitcher.currentValue', {
+        label: t('cart.item.quantityFor', { name }),
+        value,
+      }),
+      exact: true,
+    }),
+}
+
+/** Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them. */
+async function readCartLineNamesIn(
+  scope: Locator,
+  count: number
+): Promise<string[]> {
+  await expect(cartLines.all(scope)).toHaveCount(count)
+  // Test data, not a check: line names depend on the integration
+  const labels = await cartLines
+    .all(scope)
+    .evaluateAll((groups) =>
+      groups.map((group) => group.getAttribute('aria-label') ?? '')
+    )
+  const names = labels.map((label) => cartLineName.exec(label)?.[1] ?? '')
+  for (const name of names) {
+    expect(name, 'cart line product name').toBeTruthy()
+  }
+  return names
+}
+
+/** The product name of the only line of the cart shown inside `scope`. */
+export async function readOnlyCartLine(scope: Locator): Promise<string> {
+  const [name] = await readCartLineNamesIn(scope, 1)
+  return name
 }
 
 /** The sheet that opens after adding to the cart, titled with the cart's item count. */
@@ -149,27 +507,20 @@ export const searchPopup = {
     searchPopup
       .dialog(page)
       .getByRole('textbox', { name: t('common.searchPlaceholder') }),
-  /** The search-word suggestions, each a button named by its word. */
-  words: (page: Page) =>
+  suggestions: (page: Page) =>
     searchPopup
       .dialog(page)
-      .getByRole('list', { name: t('common.suggestions') })
-      .getByRole('button'),
+      .getByRole('list', { name: t('common.suggestions') }),
+  /** The search-word suggestions, each a button named by its word. */
+  words: (page: Page) => searchPopup.suggestions(page).getByRole('button'),
   word: (page: Page, word: string) =>
     searchPopup
-      .dialog(page)
-      .getByRole('list', { name: t('common.suggestions') })
+      .suggestions(page)
       .getByRole('button', { name: word, exact: true }),
   /** The product suggestions, links to the product pages. */
-  products: (page: Page) =>
-    searchPopup
-      .dialog(page)
-      .getByRole('link', { name: tPattern('productCard.linkAriaLabel') }),
+  products: (page: Page) => productLinks(searchPopup.dialog(page)),
   product: (page: Page, name: string) =>
-    searchPopup.dialog(page).getByRole('link', {
-      name: t('productCard.linkAriaLabel', { name }),
-      exact: true,
-    }),
+    productLink(searchPopup.dialog(page), name),
 }
 
 /** Opens the header search. */
@@ -295,11 +646,21 @@ export async function readPageHeadings(page: Page): Promise<string[]> {
   return layout.pageHeadings(page).allTextContents()
 }
 
-/** Checks the shopper is on the home page showing these headings, not a not-found page. */
-export async function expectHomePage(page: Page, headings: string[]) {
+/** Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these. */
+export async function expectHomePage(page: Page, headings?: string[]) {
   await expect(page).toHaveURL(atPath(ROUTES.home))
-  await expect(layout.pageHeadings(page)).toHaveText(headings)
+  if (headings) {
+    await expect(layout.pageHeadings(page)).toHaveText(headings)
+  } else {
+    await expect(layout.pageHeadings(page)).not.toHaveCount(0)
+  }
   await expect(notFoundPage.heading(page)).toBeHidden()
+}
+
+/** Checks the shopper is on the product page a product link led to. */
+export async function expectProductPage(page: Page, href: string) {
+  await expect(page).toHaveURL(atPath(href))
+  await expect(productPage.addToBasket(page)).toBeVisible()
 }
 
 /** Reads the result count from the search page's heading. */
@@ -307,14 +668,13 @@ export async function readSearchResultCount(
   page: Page,
   term: string
 ): Promise<number> {
-  const heading = searchPage.resultHeading(page, term)
-  await expect(heading).toBeVisible()
-  // Test data, not a check: the count depends on the catalog
-  const count = searchHeading(term).exec(
-    (await heading.textContent())?.trim() ?? ''
-  )?.[1]
-  expect(count, 'search result count').toMatch(/^\d+$/)
-  return Number(count)
+  return Number(
+    await readMatch(
+      searchPage.resultHeading(page, term),
+      searchHeading(term),
+      'search result count'
+    )
+  )
 }
 
 export const cartPage = {
@@ -322,10 +682,162 @@ export const cartPage = {
     h1(page, t('cart.titleWithCount', { count })),
   emptyMessage: (page: Page) =>
     layout.main(page).getByText(t('cart.empty.message')),
+  /** The empty cart's way back to the home page. */
+  continueShopping: (page: Page) =>
+    layout.main(page).getByRole('link', {
+      name: t('cart.empty.continueShopping'),
+      exact: true,
+    }),
   checkout: (page: Page) =>
     layout
       .main(page)
       .getByRole('link', { name: t('cart.checkout'), exact: true }),
+  /** The cart lines, one quantity switcher each, named after the product. */
+  lines: (page: Page) => cartLines.all(layout.main(page)),
+  line: (page: Page, name: string) =>
+    layout.main(page).getByRole('group', {
+      name: t('cart.item.quantityFor', { name }),
+      exact: true,
+    }),
+  lineQuantity: (page: Page, name: string) =>
+    cartPage.line(page, name).getByRole('spinbutton'),
+  /** The switcher's plus button, named after the quantity it sets. */
+  increaseLineQuantity: (page: Page, name: string, to: number) =>
+    cartPage.line(page, name).getByRole('button', {
+      name: t('common.quantitySwitcher.increaseTo', {
+        label: t('cart.item.quantityFor', { name }),
+        value: to,
+      }),
+      exact: true,
+    }),
+  /** The switcher's minus button at quantity 1: it removes the line, once confirmed. */
+  removeLine: (page: Page, name: string) =>
+    cartPage.line(page, name).getByRole('button', {
+      name: t('cart.item.removeNamed', { name }),
+      exact: true,
+    }),
+  removeLineDialog: (page: Page, name: string) =>
+    page.getByRole('alertdialog', {
+      name: t('cart.item.removeConfirmation.message', { name }),
+    }),
+  confirmRemoveLine: (page: Page, name: string) =>
+    cartPage.removeLineDialog(page, name).getByRole('button', {
+      name: t('cart.item.removeConfirmation.confirm'),
+      exact: true,
+    }),
+  /** A row of the cart's price summary by its label key, e.g. `cart.summary.discount`. */
+  summaryRow: (page: Page, labelKey: string) =>
+    layout.main(page).getByText(summaryRowText(labelKey)),
+}
+
+/** Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them. */
+export async function readCartLineNames(
+  page: Page,
+  count: number
+): Promise<string[]> {
+  await openRoute(page, ROUTES.cart)
+  return readCartLineNamesIn(layout.main(page), count)
+}
+
+/** Opens the cart and checks it holds exactly these products, one line of one piece each. */
+export async function expectCartLines(page: Page, names: string[]) {
+  await openRoute(page, ROUTES.cart)
+  await expect(cartPage.heading(page, names.length)).toBeVisible()
+  await expect(cartPage.lines(page)).toHaveCount(names.length)
+  for (const name of names) {
+    await expect(cartPage.line(page, name)).toHaveCount(1)
+    await expect(cartPage.lineQuantity(page, name)).toHaveValue('1')
+  }
+}
+
+/** Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign). */
+const summaryRowText = (labelKey: string) =>
+  new RegExp(`^${escapeRegExp(t(labelKey))}\\s*([^\\p{L}]*\\d[^\\p{L}]*)$`, 'u')
+
+/** The promo code field in the cart summary: an accordion, open while a code is applied. */
+export const promoCodeSection = {
+  opener: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('cart.summary.promoCode'),
+      exact: true,
+    }),
+  section: (page: Page) =>
+    layout.main(page).getByRole('region', {
+      name: t('cart.summary.promoCode'),
+      exact: true,
+    }),
+  input: (page: Page) =>
+    promoCodeSection.section(page).getByRole('textbox', {
+      name: t('cart.promoCode.label'),
+      exact: true,
+    }),
+  apply: (page: Page) =>
+    promoCodeSection.section(page).getByRole('button', {
+      name: t('cart.promoCode.apply'),
+      exact: true,
+    }),
+  applied: (page: Page, code: string) =>
+    promoCodeSection
+      .section(page)
+      .getByText(t('cart.promoCode.applied', { code }), { exact: true }),
+  remove: (page: Page, code: string) =>
+    promoCodeSection.section(page).getByRole('button', {
+      name: t('cart.promoCode.removeAriaLabel', { code }),
+      exact: true,
+    }),
+  /** The announced success line; empty until a code is applied or removed. */
+  status: (page: Page) => promoCodeSection.section(page).getByRole('status'),
+  /** The announced error line; empty until a code is refused. */
+  error: (page: Page) => promoCodeSection.section(page).getByRole('alert'),
+}
+
+/** Removes the line through its confirmation. */
+export async function removeCartLine(page: Page, name: string) {
+  await cartPage.removeLine(page, name).click()
+  await cartPage.confirmRemoveLine(page, name).click()
+}
+
+/** On a cart without a code (the field starts closed): opens it and applies `code`; the outcome is left to the test. */
+export async function applyPromoCode(page: Page, code: string) {
+  await promoCodeSection.opener(page).click()
+  await promoCodeSection.input(page).fill(code)
+  await promoCodeSection.apply(page).click()
+}
+
+/** Amounts of the cart page's price summary, in cents. */
+export interface CartAmounts {
+  subtotal: number
+  discount: number
+  total: number
+}
+
+/** An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents. */
+const toCents = (amount: string) => Number(amount.replace(/\D/g, ''))
+
+/** Reads the cart page's subtotal, discount (0 without its row) and total. */
+export async function readCartAmounts(page: Page): Promise<CartAmounts> {
+  const rowAmount = async (labelKey: string) =>
+    toCents(
+      await readMatch(
+        cartPage.summaryRow(page, labelKey),
+        summaryRowText(labelKey),
+        labelKey
+      )
+    )
+  const hasDiscount =
+    (await cartPage.summaryRow(page, 'cart.summary.discount').count()) > 0
+  return {
+    subtotal: await rowAmount('cart.summary.subtotal'),
+    discount: hasDiscount ? await rowAmount('cart.summary.discount') : 0,
+    total: toCents(await readTotal(layout.main(page))),
+  }
+}
+
+/** Checks, retrying, that the cart page's summary shows these amounts. */
+export async function expectCartAmounts(page: Page, amounts: CartAmounts) {
+  await expect
+    .poll(() => readCartAmounts(page), { message: 'cart summary amounts' })
+    .toEqual(amounts)
 }
 
 export const wishlistPage = {
@@ -344,19 +856,349 @@ export const authPages = {
     page.getByRole('button', {
       name: t('account.forgotPassword.submitButton'),
     }),
+  /** A field of a sign-in, sign-up or password form by its label key; password fields have no textbox role. */
+  field: (page: Page, labelKey: string) =>
+    layout.main(page).getByLabel(fieldName(labelKey)),
+  /** The sign-up terms checkbox, named by the sentence linking terms and privacy policy. */
+  acceptTerms: (page: Page) =>
+    layout.main(page).getByRole('checkbox', {
+      name: startsWith(t('account.signUp.termsTextPrefix').trim()),
+    }),
+  /** Stands in for the confirmation e-mail's link until an e-mail service is set up. */
+  confirmEmail: (page: Page) =>
+    layout.main(page).getByRole('link', {
+      name: t('account.registrationSuccess.confirmButton'),
+      exact: true,
+    }),
+  emailVerified: (page: Page) =>
+    layout.main(page).getByText(t('account.signIn.emailVerified')),
+  /** What sign-in says after a password reset. */
+  passwordReset: (page: Page) =>
+    layout.main(page).getByText(t('account.signIn.passwordReset')),
+  resetPasswordButton: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.resetPassword.submitButton'),
+      exact: true,
+    }),
+}
+
+/** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
+export async function registerAndConfirm(page: Page, account: Account) {
+  const fields = {
+    firstNameLabel: account.firstName,
+    lastNameLabel: account.lastName,
+    emailLabel: account.email,
+    passwordLabel: account.password,
+    confirmPasswordLabel: account.password,
+  }
+  for (const [key, value] of Object.entries(fields)) {
+    await authPages.field(page, `account.signUp.${key}`).fill(value)
+  }
+  await authPages.acceptTerms(page).check()
+  await authPages.signUpButton(page).click()
+
+  await authPages.confirmEmail(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.signIn))
+  await expect(authPages.emailVerified(page)).toBeVisible()
+}
+
+/** Fills and sends the sign-in form and waits for the account overview it leads to. */
+export async function signInAs(page: Page, account: Account) {
+  await authPages.field(page, 'account.signIn.emailLabel').fill(account.email)
+  await authPages
+    .field(page, 'account.signIn.passwordLabel')
+    .fill(account.password)
+  await authPages.signInButton(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.account))
+  await expect(accountPages.overviewHeading(page)).toBeVisible()
+}
+
+/** Signs out from the account overview and waits for the sign-in page it leads to. */
+export async function signOut(page: Page) {
+  await openRoute(page, ROUTES.account)
+  await accountPages.logout(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.signIn))
+  await expect(authPages.signInButton(page)).toBeVisible()
+}
+
+/** Opens a signed-in route and checks it sends a guest to sign-in without showing the account. */
+export async function expectSignInRequired(
+  page: Page,
+  path: string,
+  account: Account
+) {
+  await openRoute(page, path)
+  await expect(page).toHaveURL(atPath(ROUTES.signIn))
+  await expect(authPages.signInButton(page)).toBeVisible()
+  await expect(accountPages.overviewHeading(page)).toBeHidden()
+  await expect(accountPages.ordersHeading(page)).toBeHidden()
+  await expect(page.getByText(account.email)).toHaveCount(0)
+}
+
+/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way. */
+export async function requestPasswordReset(page: Page, email: string) {
+  await openRoute(page, ROUTES.forgotPassword)
+  await authPages.field(page, 'account.forgotPassword.emailLabel').fill(email)
+  await authPages.sendResetLinkButton(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.forgotPasswordSuccess))
+}
+
+/** Checks the forgot-password success page: the same words whether or not the address has an account. */
+export async function expectResetLinkMessage(page: Page) {
+  await expect(authSubpages.forgotPasswordSuccess(page)).toBeVisible()
+  await expect(
+    authSubpages.forgotPasswordSuccessDescription(page)
+  ).toBeVisible()
+}
+
+/** Opens a password reset link, sets `password` and waits for sign-in to confirm the reset. */
+export async function resetPasswordThroughLink(
+  page: Page,
+  token: string,
+  password: string
+) {
+  await openRoute(page, ROUTES.resetPasswordLink(token))
+  for (const key of ['newPasswordLabel', 'confirmPasswordLabel']) {
+    await authPages.field(page, `account.resetPassword.${key}`).fill(password)
+  }
+  await authPages.resetPasswordButton(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.signIn))
+  await expect(authPages.passwordReset(page)).toBeVisible()
 }
 
 export const accountPages = {
   overviewHeading: (page: Page) =>
     h1(page, tPattern('account.myAccount.overviewWelcomeMessage')),
   ordersHeading: (page: Page) => h1(page, t('account.myAccount.ordersLabel')),
+  logout: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.logout'),
+      exact: true,
+    }),
   myDataHeading: (page: Page) => h1(page, t('account.myAccount.myDataLabel')),
+  /** The submit button of My Data's password tab. */
+  changePassword: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.changePassword.submitButtonLabel'),
+      exact: true,
+    }),
   /** The selected tab of My Data: personalDataLabel, addressesLabel or changePasswordLabel. */
   myDataTab: (page: Page, labelKey: string) =>
     page.getByRole('tab', {
       name: t(`account.myAccount.${labelKey}`),
       selected: true,
     }),
+}
+
+/** My Data's contact data: a card listing the customer's details, edited in a sheet. */
+export const contactData = {
+  edit: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.customerData.edit'),
+      exact: true,
+    }),
+  sheet: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('account.myAccount.customerData.title'),
+      exact: true,
+    }),
+  /** A field of the sheet by its key under `account.myAccount.customerData`, such as firstName. */
+  field: (page: Page, key: string) =>
+    contactData.sheet(page).getByRole('textbox', {
+      name: fieldName(`account.myAccount.customerData.${key}`),
+    }),
+  save: (page: Page) =>
+    contactData.sheet(page).getByRole('button', {
+      name: t('account.myAccount.save'),
+      exact: true,
+    }),
+  /** A value the card lists, such as the first name. */
+  value: (page: Page, value: string) =>
+    layout
+      .main(page)
+      .getByRole('definition')
+      .filter({ hasText: new RegExp(`^${escapeRegExp(value)}$`) }),
+}
+
+/** Changes the customer's first and last name in the contact data sheet and waits for the card to show them. */
+export async function changeName(
+  page: Page,
+  name: { firstName: string; lastName: string }
+) {
+  await contactData.edit(page).click()
+  await contactData.field(page, 'firstName').fill(name.firstName)
+  await contactData.field(page, 'lastName').fill(name.lastName)
+  await contactData.save(page).click()
+  await expect(contactData.sheet(page)).toBeHidden()
+  await expectName(page, name)
+}
+
+/** Checks the contact data card shows this first and last name. */
+export async function expectName(
+  page: Page,
+  name: { firstName: string; lastName: string }
+) {
+  await expect(contactData.value(page, name.firstName)).toBeVisible()
+  await expect(contactData.value(page, name.lastName)).toBeVisible()
+}
+
+/** The name a saved address's card and buttons go by: its name and street lines. */
+const savedAddressName = (address: Address) =>
+  addressLines(address).slice(0, 2).join(', ')
+
+/** A saved address's edit button inside `scope`; the page itself when it serves as a card's `has` filter. */
+const savedAddressEdit = (scope: Page | Locator, address: Address) =>
+  scope.getByRole('button', {
+    name: t('account.myAccount.addresses.editAriaLabel', {
+      address: savedAddressName(address),
+    }),
+    exact: true,
+  })
+
+type DefaultKind = 'Shipping' | 'Billing'
+
+/** My Data's address book: a card per saved address, added and edited in a sheet. */
+export const addressBook = {
+  add: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.addresses.addAddress'),
+      exact: true,
+    }),
+  noAddresses: (page: Page) =>
+    layout.main(page).getByText(t('account.myAccount.addresses.noAddresses'), {
+      exact: true,
+    }),
+  /** The sheet that adds an address, or edits one. */
+  sheet: (page: Page, mode: 'add' | 'edit') =>
+    page.getByRole('dialog', {
+      name: t(
+        mode === 'add'
+          ? 'account.myAccount.addresses.addAddress'
+          : 'account.myAccount.addresses.edit'
+      ),
+      exact: true,
+    }),
+  save: (sheet: Locator) =>
+    sheet.getByRole('button', {
+      name: t('account.myAccount.save'),
+      exact: true,
+    }),
+  /** Every saved address's card. */
+  cards: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('group')
+      .filter({
+        has: page.getByRole('button', {
+          name: tPattern('account.myAccount.addresses.editAriaLabel'),
+        }),
+      }),
+  /** A saved address's card, found by its edit button. */
+  card: (page: Page, address: Address) =>
+    layout
+      .main(page)
+      .getByRole('group')
+      .filter({ has: savedAddressEdit(page, address) }),
+  edit: (page: Page, address: Address) =>
+    savedAddressEdit(layout.main(page), address),
+  delete: (page: Page, address: Address) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.addresses.deleteAriaLabel', {
+        address: savedAddressName(address),
+      }),
+      exact: true,
+    }),
+  /** The card's confirmation of a delete. */
+  confirmDelete: (page: Page, address: Address) =>
+    addressBook
+      .card(page, address)
+      .getByRole('alertdialog')
+      .getByRole('button', {
+        name: t('account.myAccount.addresses.delete'),
+        exact: true,
+      }),
+  /** The card's button that makes the address the default one of this kind. */
+  setDefault: (page: Page, address: Address, kind: DefaultKind) =>
+    addressBook.card(page, address).getByRole('button', {
+      name: t(`account.myAccount.addresses.setDefault${kind}`),
+      exact: true,
+    }),
+  /** The card's badge saying the address is the default one of this kind. */
+  isDefault: (page: Page, address: Address, kind: DefaultKind) =>
+    addressBook.card(page, address).getByRole('button', {
+      name: t(`account.myAccount.addresses.default${kind}`),
+      exact: true,
+    }),
+}
+
+/** Adds the test-data address with `email` through the add sheet and waits for its card. */
+export async function addSavedAddress(page: Page, email: string) {
+  await addressBook.add(page).click()
+  const sheet = addressBook.sheet(page, 'add')
+  await fillAddressForm(sheet, email)
+  await addressBook.save(sheet).click()
+  await expect(sheet).toBeHidden()
+  await expect(addressBook.card(page, TEST_DATA.address)).toBeVisible()
+}
+
+/** Changes a saved address into `edited` through its edit sheet and waits for the card to show it. */
+export async function editSavedAddress(
+  page: Page,
+  address: Address,
+  edited: Address
+) {
+  await addressBook.edit(page, address).click()
+  const sheet = addressBook.sheet(page, 'edit')
+  const { countryCode, ...fields } = edited
+  expect(countryCode, 'the edit keeps the country').toBe(address.countryCode)
+  await fillAddressFields(sheet, fields)
+  await addressBook.save(sheet).click()
+  await expect(sheet).toBeHidden()
+  await expect(addressBook.card(page, edited)).toBeVisible()
+}
+
+/** Makes a saved address the default shipping and billing address from its card, both clicks without waiting. */
+export async function makeDefaultAddress(page: Page, address: Address) {
+  // A quick second click sends its update before the first is answered
+  for (const kind of ['Shipping', 'Billing'] as const) {
+    await addressBook.setDefault(page, address, kind).click()
+  }
+  await expectDefaultAddress(page, address)
+}
+
+/** Checks a saved address's card says it is the default shipping and billing address. */
+export async function expectDefaultAddress(page: Page, address: Address) {
+  for (const kind of ['Shipping', 'Billing'] as const) {
+    await expect(addressBook.isDefault(page, address, kind)).toBeVisible()
+  }
+}
+
+/** Deletes a saved address from its card, confirming the delete, and waits for the card to go. */
+export async function deleteSavedAddress(page: Page, address: Address) {
+  await addressBook.delete(page, address).click()
+  await addressBook.confirmDelete(page, address).click()
+  await expect(addressBook.card(page, address)).toHaveCount(0)
+}
+
+/** Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in. */
+export async function changePassword(
+  page: Page,
+  currentPassword: string,
+  newPassword: string
+) {
+  const fields = {
+    currentPassword,
+    newPassword,
+    confirmNewPassword: newPassword,
+  }
+  for (const [key, value] of Object.entries(fields)) {
+    await authPages
+      .field(page, `account.myAccount.changePassword.${key}`)
+      .fill(value)
+  }
+  await accountPages.changePassword(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.signIn))
+  await expect(authPages.signInButton(page)).toBeVisible()
 }
 
 export const checkoutPages = {
@@ -379,6 +1221,13 @@ export const checkoutPages = {
       name: t('checkout.steps.continueTo', {
         step: t(`checkout.steps.${next}.title`),
       }),
+    }),
+  /** The test-data address in the signed-in customer's address book, a radio named by its lines (the country follows). */
+  savedAddress: (page: Page, step: CheckoutStep) =>
+    checkoutPages.activeStep(page, step).getByRole('radio', {
+      name: new RegExp(
+        `^${ADDRESS_LINES.map(escapeRegExp).join('\\s+')}(\\s|$)`
+      ),
     }),
   sameAsBilling: (page: Page) =>
     checkoutPages
@@ -509,26 +1358,20 @@ export async function expectOrderConfirmation(
 }
 
 /** Reads the order number from the confirmation's order-number line. */
-async function readOrderNumber(page: Page): Promise<string> {
-  const line = orderCompletePage.orderNumber(page)
-  await expect(line).toBeVisible()
-  const pattern = new RegExp(
-    `^${escapeRegExp(t('checkout.complete.orderNumber')).replace(
-      escapeRegExp('{orderNumber}'),
-      '(\\S+)'
-    )}$`
+// Any text: commercetools may show the order id instead of a number
+const readOrderNumber = (page: Page) =>
+  readMatch(
+    orderCompletePage.orderNumber(page),
+    tCapture('checkout.complete.orderNumber', 'orderNumber'),
+    'order number'
   )
-  // Test data, not a check: commercetools may show the order id instead of a number
-  const orderNumber = pattern.exec(
-    (await line.textContent())?.trim() ?? ''
-  )?.[1]
-  expect(orderNumber, 'order number').toBeTruthy()
-  return orderNumber ?? ''
-}
 
-/** Label of an address form field; the storefront marks required ones with a trailing `*`. */
+/** Label of a form field; the storefront marks required ones with a trailing `*`. */
+const fieldName = (labelKey: string) =>
+  new RegExp(`^${escapeRegExp(t(labelKey))}\\*?$`)
+
 const addressFieldName = (key: string) =>
-  new RegExp(`^${escapeRegExp(t(`address.form.fields.${key}`))}\\*?$`)
+  fieldName(`address.form.fields.${key}`)
 
 // Country names come from the browser's Intl in the storefront's locale, not core/i18n
 const countryName = (countryCode: string) =>
@@ -548,12 +1391,20 @@ const addressForm = {
     page.getByRole('option', { name: countryName(countryCode), exact: true }),
 }
 
+/** Fills these text fields of the address form inside `scope`, by their keys under `address.form.fields`. */
+export async function fillAddressFields(
+  scope: Locator,
+  fields: Record<string, string>
+) {
+  for (const [key, value] of Object.entries(fields)) {
+    await addressForm.field(scope, key).fill(value)
+  }
+}
+
 /** Fills the address form inside `scope` with the test-data address and the e-mail. */
 export async function fillAddressForm(scope: Locator, email: string) {
   const { countryCode, ...fields } = TEST_DATA.address
-  for (const [key, value] of Object.entries({ ...fields, email })) {
-    await addressForm.field(scope, key).fill(value)
-  }
+  await fillAddressFields(scope, { ...fields, email })
   await addressForm.country(scope).click()
   await addressForm.countryOption(scope.page(), countryCode).click()
   await expect(addressForm.country(scope)).toContainText(
@@ -561,35 +1412,122 @@ export async function fillAddressForm(scope: Locator, email: string) {
   )
 }
 
+/** Pattern source of a price as the storefront prints it; without an amount, any amount (captured). */
+const amountPattern = (amount?: string) =>
+  // Any spaces match: some currencies use non-breaking ones
+  amount ? escapeRegExp(amount).replace(/\s+/g, '\\s+') : '(.+?)'
+
 /** Text of a price summary's total row; without an amount, any amount (captured). */
 const totalRowText = (amount?: string) =>
   new RegExp(
     `^${escapeRegExp(t('cart.summary.total'))}\\s*\\(${escapeRegExp(
       t('cart.summary.taxNote')
-    )}\\)\\s*${
-      // Any spaces match: some currencies use non-breaking ones
-      amount ? escapeRegExp(amount).replace(/\s+/g, '\\s+') : '(.+?)'
-    }\\s*$`
+    )}\\)\\s*${amountPattern(amount)}\\s*$`
   )
 
 /** The total row of the price summary inside `scope`. */
 export const summaryTotal = (scope: Locator, amount?: string) =>
   scope.getByText(totalRowText(amount))
 
+/** Reads the total of the price summary inside `scope`, to compare it with another summary's. */
+export const readTotal = (scope: Locator) =>
+  readMatch(summaryTotal(scope), totalRowText(), 'summary total')
+
 /** Reads the total the checkout summary shows, to compare it with the order's later. */
-async function readSummaryTotal(page: Page): Promise<string> {
-  const row = summaryTotal(checkoutPages.orderSummary(page))
-  await expect(row).toBeVisible()
-  // Test data, not a check: the amount depends on the product and delivery
-  const amount = totalRowText().exec(
-    (await row.textContent())?.trim() ?? ''
-  )?.[1]
-  expect(amount, 'summary total').toBeTruthy()
-  return amount ?? ''
+const readSummaryTotal = (page: Page) =>
+  readTotal(checkoutPages.orderSummary(page))
+
+/** The account's order list, newest first; each order is named by its number. */
+export const orderHistoryPage = {
+  list: (page: Page) =>
+    layout.main(page).getByRole('list', {
+      name: t('account.myAccount.ordersLabel'),
+      exact: true,
+    }),
+  orders: (page: Page) =>
+    orderHistoryPage
+      .list(page)
+      .getByRole('listitem', { name: tPattern('orderHistory.orderNumber') }),
+  order: (page: Page, orderNumber: string) =>
+    orderHistoryPage.list(page).getByRole('listitem', {
+      name: t('orderHistory.orderNumber', { orderNumber }),
+      exact: true,
+    }),
+  viewOrder: (page: Page, orderNumber: string) =>
+    orderHistoryPage
+      .order(page, orderNumber)
+      .getByRole('link', { name: t('orderHistory.viewOrder'), exact: true }),
+}
+
+/** Checks the order list shows exactly these orders, in this order. */
+export async function expectOrderList(page: Page, orderNumbers: string[]) {
+  await expect(orderHistoryPage.list(page)).toBeVisible()
+  // Attributes, not a locator check: no retrying check compares several elements' names in order
+  await expect
+    .poll(
+      () =>
+        orderHistoryPage
+          .orders(page)
+          .evaluateAll((items) =>
+            items.map((item) => item.getAttribute('aria-label'))
+          ),
+      { message: 'orders listed, newest first' }
+    )
+    .toEqual(
+      orderNumbers.map((orderNumber) =>
+        t('orderHistory.orderNumber', { orderNumber })
+      )
+    )
 }
 
 export const orderDetailPage = {
   heading: (page: Page) => h1(page, t('account.myAccount.orderDetailLabel')),
+  orderNumber: (page: Page, orderNumber: string) =>
+    layout.main(page).getByRole('heading', {
+      name: t('orderHistory.orderNumber', { orderNumber }),
+      exact: true,
+    }),
+  lines: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('list', { name: t('orderHistory.items'), exact: true })
+      .getByRole('listitem'),
+  line: (page: Page, name: string) =>
+    orderDetailPage
+      .lines(page)
+      .filter({ has: page.getByText(name, { exact: true }) }),
+  address: (page: Page, kind: 'shippingAddress' | 'billingAddress') =>
+    layout
+      .main(page)
+      .getByRole('region', { name: t(`orderHistory.${kind}`), exact: true }),
+  total: (page: Page, amount: string) =>
+    layout
+      .main(page)
+      .getByText(
+        new RegExp(
+          `^${escapeRegExp(t('orderHistory.total'))}\\s*${amountPattern(amount)}$`
+        )
+      ),
+}
+
+/** Checks an order's detail page shows its number, its one line, the test-data address for shipping and billing, and its total. */
+export async function expectOneLineOrderDetail(
+  page: Page,
+  order: { orderNumber: string; itemName: string; total: string }
+) {
+  await expect(
+    orderDetailPage.orderNumber(page, order.orderNumber)
+  ).toBeVisible()
+  await expect(orderDetailPage.lines(page)).toHaveCount(1)
+  await expect(orderDetailPage.line(page, order.itemName)).toBeVisible()
+  for (const kind of ['shippingAddress', 'billingAddress'] as const) {
+    for (const line of ADDRESS_LINES) {
+      await expect(
+        orderDetailPage.address(page, kind).getByText(line, { exact: true })
+      ).toBeVisible()
+    }
+  }
+  await expect(orderDetailPage.total(page, order.total)).toBeVisible()
 }
 
 export const authSubpages = {
@@ -597,6 +1535,8 @@ export const authSubpages = {
     page.getByText(t('account.resetPassword.errors.tokenRequired')),
   forgotPasswordSuccess: (page: Page) =>
     page.getByText(t('account.forgotPassword.successTitle')),
+  forgotPasswordSuccessDescription: (page: Page) =>
+    page.getByText(t('account.forgotPassword.successDescription')),
   verifyEmailTokenRequired: (page: Page) =>
     page.getByText(t('account.registrationSuccess.errors.tokenRequired')),
 }
@@ -655,17 +1595,51 @@ export async function openRoute(
   }
 }
 
-/** Opens the test-data category and returns the URL of a product it lists. */
-export async function findProductUrl(page: Page): Promise<string> {
+/** Opens the test-data category and returns the product pages of `count` products it lists, no two sharing a name. */
+export async function findProductUrls(
+  page: Page,
+  count: number
+): Promise<string[]> {
   await openRoute(page, ROUTES.category)
   const tiles = productList.tiles(page)
-  await expect(tiles).not.toHaveCount(0)
+  await expect
+    .poll(() => tiles.count(), { message: `at least ${count} product tiles` })
+    .toBeGreaterThanOrEqual(count)
   // Test data, not a locator: any product the category lists will do, so read
-  // every tile's link and take one instead of pointing at a tile by position
-  const [href] = await tiles.evaluateAll((links) =>
-    links.map((link) => link.getAttribute('href') ?? '')
+  // every tile's link and take some instead of pointing at a tile by position
+  const tileLinks = await tiles.evaluateAll((links) =>
+    links.map((link) => ({
+      label: link.getAttribute('aria-label') ?? '',
+      href: link.getAttribute('href') ?? '',
+    }))
   )
-  expect(href, 'product tile link').toMatch(/\/p\/.+variantId=/)
+  // Cart lines are told apart by name, so no two picks may share one
+  const picked: { name: string; href: string }[] = []
+  for (const { label, href } of tileLinks) {
+    const name = productLinkLabel.exec(label)?.[1] ?? ''
+    const path = href.split('?')[0]
+    if (
+      picked.length < count &&
+      picked.every(
+        (other) => other.name !== name && other.href.split('?')[0] !== path
+      )
+    ) {
+      picked.push({ name, href })
+    }
+  }
+  expect(
+    picked.length,
+    `${count} products with different names among ${tileLinks.map(({ label }) => label).join(', ')}`
+  ).toBe(count)
+  for (const { href } of picked) {
+    expect(href, 'product tile link').toMatch(/\/p\/.+variantId=/)
+  }
+  return picked.map(({ href }) => href)
+}
+
+/** Opens the test-data category and returns the URL of a product it lists. */
+export async function findProductUrl(page: Page): Promise<string> {
+  const [href] = await findProductUrls(page, 1)
   return href
 }
 

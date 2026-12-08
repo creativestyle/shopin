@@ -2,6 +2,7 @@ import type { IntegrationPackage } from '@core/integration-kit'
 import { descriptor, PORT } from './descriptor'
 import { CommercetoolsApiModule } from './commercetools-api.module'
 import { classifyCommercetoolsError } from '@integrations/commercetools-core'
+import { CommercetoolsCredentialsCheck } from './scope-check'
 
 export * from './commercetools-api.module'
 export * from './client/client.module'
@@ -26,4 +27,5 @@ export const integration: IntegrationPackage<'commerce'> = {
   module: CommercetoolsApiModule,
   port: PORT,
   classifyError: classifyCommercetoolsError,
+  credentialsCheck: CommercetoolsCredentialsCheck,
 }

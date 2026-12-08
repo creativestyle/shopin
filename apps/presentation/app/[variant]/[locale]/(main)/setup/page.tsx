@@ -1,11 +1,10 @@
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
+import { CATEGORIES } from '@core/integration-kit'
 import { initRouteContext } from '@/lib/request-context/route-context'
 import { decodeVariant } from '@/lib/variant/variant-key'
 import { demo } from '@/lib/demo.generated'
 import { StandardContainer } from '@/components/ui/standard-container'
-
-const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth'] as const
 
 /** The demo's provider switcher; a shop (demo off) has none: 404. */
 export default async function Page({

@@ -63,8 +63,9 @@ function DecoratedPrice({
         wrapperClassName
       )}
     >
+      {/* del/ins mark the earlier and the reduced price in the markup */}
       {originalPrice !== undefined && (
-        <span
+        <del
           className={cn(
             'text-right text-sm/[1.6] text-gray-600 line-through',
             originalPriceClassName
@@ -74,13 +75,20 @@ function DecoratedPrice({
             currency,
             fractionDigits,
           })}
-        </span>
+        </del>
       )}
       <span
         className={cn(variants({ variant, size, className }), 'text-right')}
         {...props}
       >
-        <span>{formattedPrice}</span>
+        {/* data carries the amount in minor units, for code that compares prices */}
+        {originalPrice !== undefined ? (
+          <ins className='no-underline'>
+            <data value={price}>{formattedPrice}</data>
+          </ins>
+        ) : (
+          <data value={price}>{formattedPrice}</data>
+        )}
       </span>
       {taxNote && (
         <span className='text-sm/[1.6] text-gray-600'>{taxNote}</span>

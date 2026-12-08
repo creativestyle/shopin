@@ -3,6 +3,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { useStandIns } from './support/stand-ins.cjs'
+
+// The token storage loads the shop, which starts only with its vendors' variables set
+useStandIns((await import('@config/shop')).installed)
 
 const { TokenStorageService } =
   await import('../dist/common/token-management/token-storage.service.js')
@@ -19,7 +23,7 @@ const encryption = new TokenEncryptionService(
 )
 const DAY = 24 * 60 * 60 * 1000
 const b64 = (n) => randomBytes(n).toString('base64url')
-/** An RS256 JWT with claims, like an outside provider (Auth0) issues: about 1.1 KB. */
+/** An RS256 JWT with claims, like an outside provider issues: about 1.1 KB. */
 const jwt = () =>
   ['eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9', b64(700), b64(256)].join('.')
 const outsideTokens = () => ({
@@ -36,7 +40,7 @@ const entry = (accessToken, refreshToken, usedAt = 1) => ({
   usedAt,
 })
 const MOCK = () => entry(b64(24), b64(24))
-const COMMERCETOOLS = () => entry(b64(24), `shopin-demo:${b64(32)}`)
+const ACME = () => entry(b64(24), `shopin-demo:${b64(32)}`)
 const OUTSIDE = (usedAt) => entry(jwt(), b64(48), usedAt)
 
 /** A browser that already holds `session`, and the BFF's storage for the shop's auth integration (mock). */
@@ -72,15 +76,15 @@ const sessionIn = async (jar) =>
 for (const [name, before, signIn] of [
   ['the shop with one outside provider', undefined, outsideTokens],
   [
-    'a demo visitor with mock and commercetools',
-    { vault: { commercetools: COMMERCETOOLS() } },
+    'a demo visitor with mock and acme',
+    { vault: { acme: ACME() } },
     () => ({ ...MOCK(), expiresIn: 86400 }),
   ],
   [
-    'a demo visitor with mock, commercetools and an outside provider',
+    'a demo visitor with mock, acme and an outside provider',
     {
-      vault: { commercetools: COMMERCETOOLS(), auth0: OUTSIDE() },
-      customers: { commercetools: { customerId: randomUUID(), via: 'auth0' } },
+      vault: { acme: ACME(), outside: OUTSIDE() },
+      customers: { acme: { customerId: randomUUID(), via: 'outside' } },
     },
     () => ({ ...MOCK(), expiresIn: 86400 }),
   ],
@@ -103,7 +107,7 @@ for (const [name, before, signIn] of [
 test('a session that would pass 4 KB gives up the least recently used other sign-in, and keeps the active one', async () => {
   const { jar, service } = await browser({
     vault: { a: OUTSIDE(1), b: OUTSIDE(3), c: OUTSIDE(2) },
-    customers: { commercetools: { customerId: 'linked-by-a', via: 'a' } },
+    customers: { acme: { customerId: 'linked-by-a', via: 'a' } },
   })
   await service.setTokens({ ...MOCK(), expiresIn: 86400 }, true)
 
@@ -117,7 +121,7 @@ test('a session that would pass 4 KB gives up the least recently used other sign
 
 test('the active sign-in is never given up, even when it alone is too big', async () => {
   const { jar, service } = await browser({
-    vault: { commercetools: COMMERCETOOLS() },
+    vault: { acme: ACME() },
   })
   await service.setTokens(
     { accessToken: b64(4000), refreshToken: b64(48), expiresIn: 86400 },

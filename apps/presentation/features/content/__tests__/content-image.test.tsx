@@ -38,4 +38,40 @@ describe('ContentImage', () => {
       'https://cdn.example/a.jpg?w=3840'
     )
   })
+
+  it('lazy-loads an image by default', () => {
+    render(
+      <ContentImage image={{ url: 'https://cdn.example/a.jpg', alt: 'A' }} />
+    )
+    expect(screen.getByRole('img', { name: 'A' })).toHaveAttribute(
+      'loading',
+      'lazy'
+    )
+  })
+
+  it('loads an eager image right away without raising its priority', () => {
+    render(
+      <ContentImage
+        image={{ url: 'https://cdn.example/a.jpg', alt: 'A' }}
+        eager
+      />
+    )
+    const img = screen.getByRole('img', { name: 'A' })
+    expect(img).toHaveAttribute('loading', 'eager')
+    expect(img).not.toHaveAttribute('fetchpriority')
+  })
+
+  it('gives a preloaded image high priority, even when also eager', () => {
+    render(
+      <ContentImage
+        image={{ url: 'https://cdn.example/a.jpg', alt: 'A' }}
+        preload
+        eager
+      />
+    )
+    expect(screen.getByRole('img', { name: 'A' })).toHaveAttribute(
+      'fetchpriority',
+      'high'
+    )
+  })
 })

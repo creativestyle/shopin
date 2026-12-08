@@ -8,15 +8,19 @@ import { CartService } from '../services/cart.service'
 import { descriptor } from '../descriptor'
 import { fakeStores } from './fake-stores'
 
-// The provider reads COMMERCETOOLS_STORE_KEYS: a developer's shell must not decide these tests
-beforeEach(() => delete process.env.COMMERCETOOLS_STORE_KEYS)
-
 describe('store keys', () => {
   it('are read by the provider from COMMERCETOOLS_STORE_KEYS when the shop config gives none', () => {
-    process.env.COMMERCETOOLS_STORE_KEYS = 'en-US:env-us,de-DE:env-eu'
-    expect(new CommercetoolsStores({}, {} as never).storeKey('de-DE')).toBe(
-      'env-eu'
-    )
+    const config = {
+      get: (name: string) =>
+        name === 'COMMERCETOOLS_STORE_KEYS'
+          ? 'en-US:env-us,de-DE:env-eu'
+          : undefined,
+    }
+    expect(
+      new CommercetoolsStores({}, config as never, {} as never).storeKey(
+        'de-DE'
+      )
+    ).toBe('env-eu')
   })
 
   it("come from the demo's storeKeys, which `npm run use demo` writes into the shop config", () => {
@@ -108,9 +112,11 @@ function fakeStoreClient(...answers: (object | Error)[]) {
   }
   const withKey = jest.fn().mockReturnValue({ get })
   const client = { stores: () => ({ withKey }) }
-  const stores = new CommercetoolsStores({ storeKeys: STORE_KEYS }, {
-    getClient: () => client,
-  } as never)
+  const stores = new CommercetoolsStores(
+    { storeKeys: STORE_KEYS },
+    { get: () => undefined } as never,
+    { getClient: () => client } as never
+  )
   return { stores, withKey }
 }
 

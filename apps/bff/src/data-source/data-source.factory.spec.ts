@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common'
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
 import {
   outsideSignIn,
@@ -146,6 +147,7 @@ describe('DataSourceFactory', () => {
         psp: 'mock',
         auth: 'mock',
       },
+      unavailable: {},
     })
     expect(
       createFactory({ demo: false, commerce: 'mock' }).getCapabilities()
@@ -157,6 +159,32 @@ describe('DataSourceFactory', () => {
       psp: null,
       auth: null,
     })
+  })
+
+  it('lets the psp authorize demo payments only when its descriptor says so', () => {
+    const demoPsp = stubPackage('mock', 'psp')
+    demoPsp.integration.descriptor = {
+      ...demoPsp.integration.descriptor,
+      demoAuthorization: true,
+    }
+    const withDemo = installed.map((p) =>
+      p.integration.descriptor.category === 'psp' ? demoPsp : p
+    )
+    expect(createFactory(allMock, withDemo).pspAuthorizesDemoPayment()).toBe(
+      true
+    )
+    expect(createFactory(allMock).pspAuthorizesDemoPayment()).toBe(false)
+    // a demo with both psps, the request on the other one
+    const other = createFactory(
+      { ...allMock, demo: true, psp: ['acme', 'mock'] },
+      [...withDemo, stubPackage('acme', 'psp')]
+    )
+    expect(other.pspAuthorizesDemoPayment()).toBe(false)
+    const noPsp: Record<string, unknown> = { ...allMock }
+    delete noPsp.psp
+    expect(createFactory(noPsp, withDemo).pspAuthorizesDemoPayment()).toBe(
+      false
+    )
   })
 
   it("loads the integration of a shop's own category with the others (its Nest module is imported)", () => {
@@ -206,9 +234,9 @@ describe('DataSourceFactory', () => {
 
   it('stops at start when the config names an integration setup did not install', () => {
     expect(() =>
-      resolveIntegrations({ ...allMock, commerce: 'commercetools' }, installed)
+      resolveIntegrations({ ...allMock, commerce: 'acme' }, installed)
     ).toThrow(
-      /run npm run setup\.\n {2}- No commerce integration "commercetools"\. Available for commerce: mock\./
+      /run npm run setup\.\n {2}- No commerce integration "acme"\. Available for commerce: mock\./
     )
   })
 })
@@ -322,4 +350,59 @@ describe('DataSourceFactory platform failures', () => {
       await expect(port.fail()).rejects.toBe(platformError)
     }
   )
+})
+
+describe('a category whose platform rejected the credentials at start', () => {
+  const integrations = resolveIntegrations(allMock, installed)
+  const cms = integrations.byCategory.cms[0]!
+  const getPage = jest.fn()
+  const factory = new DataSourceFactory(
+    integrations,
+    new Map(
+      integrations.all.map((i) => [
+        i,
+        i === cms
+          ? {
+              getServices: () => ({
+                pageService: { getPage },
+                layoutService: {},
+              }),
+            }
+          : ports[i.integration.port as string],
+      ])
+    ),
+    selectionFor(integrations, undefined),
+    new Set([cms])
+  )
+
+  it('answers 503 naming only the category, without reaching the platform', () => {
+    const { pageService } = factory.getServices()
+    const call = () =>
+      (pageService as unknown as { getPage(): unknown }).getPage()
+    expect(call).toThrow(ServiceUnavailableException)
+    const thrown = (() => {
+      try {
+        return call()
+      } catch (error) {
+        return error
+      }
+    })()
+    expect((thrown as ServiceUnavailableException).getResponse()).toEqual({
+      message: 'cms is unavailable',
+      code: 'cms-unavailable',
+    })
+    expect(getPage).not.toHaveBeenCalled()
+  })
+
+  it('is reported in capabilities with a fixed reason', () => {
+    expect(factory.getCapabilities().unavailable).toEqual({
+      cms: 'credentials-rejected',
+    })
+    expect(factory.isAvailable('cms')).toBe(false)
+  })
+
+  it('leaves the other categories serving', () => {
+    expect(factory.getServices().cartService).toEqual({ name: 'mock-cart' })
+    expect(factory.isAvailable('commerce')).toBe(true)
+  })
 })

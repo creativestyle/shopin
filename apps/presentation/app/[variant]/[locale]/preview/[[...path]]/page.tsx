@@ -102,7 +102,7 @@ export default async function PreviewPage({
     await getContentPage(slug, true)
   } catch (error) {
     // Only a genuine "no such page" (BFF 404) maps to notFound() — matching the published
-    // catch-all in [...page]/page.tsx. Non-404 errors (transient BFF/Contentful failures,
+    // catch-all in [...page]/page.tsx. Non-404 errors (transient BFF/CMS failures,
     // schema-validation errors) deliberately DON'T 404 here: we fall through to <ContentPage>,
     // whose request-cached re-fetch hits the same rejection and renders its localized inline
     // ErrorDisplay inside the editor chrome. This is an intentional preview-only divergence from

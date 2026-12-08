@@ -66,12 +66,12 @@ jest.mock('@/lib/integrations.generated', () => ({
 // ─── System under test ───────────────────────────────────────────────────────
 // Import AFTER mocks so the module picks up our mock for createMiddleware.
 import proxy, { config as proxyConfig } from '../proxy'
-import { encodeSelection } from '@core/integration-kit'
+import { encodeSelection } from '@core/integration-kit/core'
 import { APP_ROUTE_SEGMENTS } from '@/lib/app-route-segments'
 
-// ─── Constants (real values from @config/constants) ──────────────────────────
-const DEFAULT_VARIANT = '~commercetools_none_contentful_none_commercetools'
-const ALT_VARIANT = '~commercetools_algolia_contentful_none_commercetools'
+// ─── Constants (from the @/lib/variant/registry mock in jest.setup.ts) ──────────────────────────
+const DEFAULT_VARIANT = '~acme_none_pages_none_acme'
+const ALT_VARIANT = '~acme_finder_pages_none_acme'
 const BASE = 'http://localhost'
 
 // Preview tokens used across preview tests, minted with the real signer so they pass
@@ -241,8 +241,7 @@ describe('preview path routing — default locale', () => {
   it('uses default variant even when a integrations cookie is present', () => {
     const res = proxy(
       makeRequest('/preview/slug', {
-        cookie:
-          'integrations=commercetools_algolia_contentful_none_commercetools',
+        cookie: 'integrations=acme_finder_pages_none_acme',
       })
     )
     expect(rewritePath(res)).toBe(`/${DEFAULT_VARIANT}/en/preview/slug`)
@@ -616,8 +615,7 @@ describe('cookie-based variant (internal rewrite, clean URL)', () => {
   it('rewrites to alt-variant internally when the non-default cookie is present', () => {
     const res = proxy(
       makeRequest('/en/product', {
-        cookie:
-          'integrations=commercetools_algolia_contentful_none_commercetools',
+        cookie: 'integrations=acme_finder_pages_none_acme',
       })
     )
     expect(res.status).not.toBe(302)
@@ -637,7 +635,7 @@ describe('cookie-based variant (internal rewrite, clean URL)', () => {
   it('rewrites to default-variant when the default integrations cookie is present', () => {
     const res = proxy(
       makeRequest('/en/product', {
-        cookie: 'integrations=commercetools_none_contentful_none_commercetools',
+        cookie: 'integrations=acme_none_pages_none_acme',
       })
     )
     expect(res.status).not.toBe(302)
@@ -653,8 +651,7 @@ describe('cookie-based variant (internal rewrite, clean URL)', () => {
   it('rewrites a default-locale unprefixed path to the alt-variant internal route', () => {
     const res = proxy(
       makeRequest('/setup', {
-        cookie:
-          'integrations=commercetools_algolia_contentful_none_commercetools',
+        cookie: 'integrations=acme_finder_pages_none_acme',
       })
     )
     expect(res.status).not.toBe(302)
@@ -772,10 +769,10 @@ describe('proxy matcher', () => {
   // the variant rewrite runs (the matcher skips paths with a dot, as static files)
   it('reaches every path with a demo selection as its variant segment', () => {
     const selection = encodeSelection({
-      commerce: 'commercetools',
-      cms: 'contentful',
+      commerce: 'acme',
+      cms: 'pages',
       psp: 'mock',
-      auth: 'commercetools',
+      auth: 'acme',
     })
     const matchers = proxyConfig.matcher.map((m) => new RegExp(`^${m}$`))
 

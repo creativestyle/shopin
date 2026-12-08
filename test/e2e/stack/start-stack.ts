@@ -62,6 +62,9 @@ function bffFallbackEnv(rootEnv: NodeJS.Dict<string>) {
     CONTENTFUL_ENVIRONMENT: () => 'e2e',
     CONTENTFUL_ACCESS_TOKEN: () => 'e2e',
     CONTENTFUL_PREVIEW_ACCESS_TOKEN: () => 'e2e',
+    ALGOLIA_APP_ID: () => 'e2e',
+    ALGOLIA_SEARCH_API_KEY: () => 'e2e',
+    ALGOLIA_INDEX_NAME: () => 'e2e',
     JWT_ENCRYPTION_KEY: randomKey,
     JWT_SIGNING_KEY: randomKey,
     CSRF_TOKEN_ENCRYPTION_KEY: randomKey,
@@ -144,6 +147,8 @@ async function main() {
     FRONTEND_URL: STOREFRONT_ORIGIN,
     // Journeys exceed the 5 req/min limit on auth, payment and order routes
     BFF_RATE_LIMIT_ENABLED: 'false',
+    // Mock auth's reset-token inbox, read by @mock-only journeys
+    MOCK_AUTH_TEST_INBOX: 'true',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
     ...bffFallbackEnv(readRootEnv()),
   }

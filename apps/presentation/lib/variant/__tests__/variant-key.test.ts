@@ -25,8 +25,8 @@ import {
 } from '../variant-key'
 
 // Real constants — no mocking needed for pure functions.
-const DEFAULT = 'commercetools_none_contentful_none_commercetools'
-const ALT = 'commercetools_algolia_contentful_none_commercetools'
+const DEFAULT = 'acme_none_pages_none_acme'
+const ALT = 'acme_finder_pages_none_acme'
 const COOKIE = 'integrations'
 const HEADER = 'X-Integrations'
 

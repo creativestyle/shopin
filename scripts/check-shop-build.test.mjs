@@ -13,6 +13,7 @@ import { findDemoCode } from "./check-shop-build.mjs";
 
 function build(files) {
   const dir = mkdtempSync(join(tmpdir(), "shop-build-"));
+  writeFileSync(join(dir, "BUILD_ID"), "build");
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(join(dir, path, ".."), { recursive: true });
     writeFileSync(join(dir, path), text);
@@ -45,5 +46,19 @@ test("finds demo code in a build, and passes a build without it", () => {
   } finally {
     rmSync(demo, { recursive: true, force: true });
     rmSync(shop, { recursive: true, force: true });
+  }
+});
+
+test("fails when there is no build to scan: a skipped build step is not a clean build", () => {
+  const empty = mkdtempSync(join(tmpdir(), "shop-build-"));
+  try {
+    for (const dir of [empty, join(empty, "missing")]) {
+      assert.throws(
+        () => findDemoCode(dir),
+        /No storefront build in .*\. Fix: build the storefront/,
+      );
+    }
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
   }
 });

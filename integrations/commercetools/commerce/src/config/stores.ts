@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 import { optionsToken, type IntegrationOptions } from '@core/integration-kit'
 import { I18N_CONFIG, type SupportedLocale } from '@config/constants'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
@@ -111,11 +112,12 @@ export class CommercetoolsStores {
 
   constructor(
     @Inject(optionsToken(PORT)) options: IntegrationOptions,
+    config: ConfigService,
     private readonly serverClientService: ServerClientService
   ) {
     this.keys = resolveStoreKeys(
       options.storeKeys,
-      process.env.COMMERCETOOLS_STORE_KEYS
+      config.get<string>('COMMERCETOOLS_STORE_KEYS')
     )
   }
 

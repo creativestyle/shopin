@@ -6,7 +6,7 @@
     "setup": {
       "dependsOn": ["^setup"],
       "outputs": ["$TURBO_ROOT$/generated/**", "dist/**"],
-      "env": ["COMMERCETOOLS_*", "CONTENTFUL_*", "NEXT_*"]
+      "env": ["NEXT_*"]
     },
     "build": {
       "dependsOn": ["setup", "^build"],
@@ -19,7 +19,7 @@
         "storybook-static/**",
         "docs/**"
       ],
-      "env": ["COMMERCETOOLS_*", "CONTENTFUL_*", "NEXT_*"]
+      "env": ["NEXT_*"]
     },
 
     "lint": {
@@ -42,14 +42,14 @@
       "cache": false,
       "persistent": true,
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "env": ["COMMERCETOOLS_*", "CONTENTFUL_*", "NEXT_*"]
+      "env": ["NEXT_*"]
     },
     "start:local": {
       "dependsOn": ["build"],
       "cache": false,
       "persistent": true,
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "env": ["COMMERCETOOLS_*", "CONTENTFUL_*", "NEXT_*"]
+      "env": ["NEXT_*"]
     },
     "e2e": {
       "cache": false,
@@ -59,10 +59,7 @@
         "E2E_*",
         "PLAYWRIGHT_*",
         "DEBUG",
-        "LOG_LEVEL",
-        "COMMERCETOOLS_*",
-        "CONTENTFUL_*",
-        "ALGOLIA_*"
+        "LOG_LEVEL"
       ]
     }
   },

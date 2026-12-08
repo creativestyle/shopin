@@ -1,10 +1,10 @@
 # @apps/bff
 
-NestJS Backend for Frontend (BFF) for the SHOPin storefront accelerator. Exposes a unified REST API for products, cart, checkout, auth, content, and navigation; routes requests to [integrations](../../integrations) (e.g. Commercetools, Contentful, mock) based on the selected data source.
+NestJS Backend for Frontend (BFF) for the SHOPin storefront accelerator. Exposes a unified REST API for products, cart, checkout, auth, content, and navigation; routes each category's requests to the [integration](../../integrations) the shop config names.
 
 ## Overview
 
-The BFF sits between the Next.js storefront and e-commerce/CMS back ends. It provides a single, consistent API regardless of whether the data comes from Commercetools or the mock integration.
+The BFF sits between the Next.js storefront and e-commerce/CMS back ends. It provides a single, consistent API whichever integration serves the data.
 
 ## Architecture
 
@@ -24,10 +24,14 @@ The BFF serves each category (commerce, search, cms, psp, auth) from the integra
   (package `@config/shop`): the config, and the `integration` export (descriptor, Nest module, port token) of each
   configured package. It is the only file that imports integration packages; the BFF reads it through `@config/shop`.
 - [`src/shop/shop.ts`](src/shop/shop.ts) checks that config against the installed descriptors once, at start
-  (`SHOP_INTEGRATIONS`); a config changed without running setup stops the BFF with the fix.
+  (`SHOP_INTEGRATIONS`); a config changed without running setup stops the BFF with the fix, and so does a required
+  variable (a descriptor's `env`) unset or empty, by name — a demo leaves that integration out instead.
+  [`src/shop/shop-env.ts`](src/shop/shop-env.ts) loads the root `.env` before that check; the environment wins.
 - [`DataSourceModule`](src/data-source/data-source.module.ts) imports the configured modules and builds
   [`DataSourceFactory`](src/data-source/data-source.factory.ts) from their ports. Feature services keep calling
-  `getServices()` / `getAuthServices()`; each category comes from its integration's port.
+  `getServices()` / `getAuthServices()`; each category comes from its integration's port. At start it runs each
+  integration's `credentialsCheck` (a singleton provider, run once while the BFF starts); a category whose platform rejected them answers 503 (`<category>-unavailable`) and is
+  listed under `unavailable` in `GET /bff/capabilities`.
 - No search integration: search is the commerce integration's own product search through
   [`CommerceSearchAdapter`](src/shop/commerce-search.adapter.ts).
 - A category the config leaves out mounts no routes ([`app.module.ts`](src/app.module.ts): auth, payment, content).
@@ -45,9 +49,9 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 - **`BFF_INTERNAL_SECRET`** – Shared secret for the presentation server's per-shopper calls (checkout guard, and the session check on every account, sign-in and sign-up page view); requests carrying it skip rate limiting. Set the same value for **both** the presentation and BFF apps; when unset, those calls are rate-limited by the Next.js server's IP and share one bucket, and once it runs out the account and auth pages fall back to the client-side guard
 - **`JWT_ENCRYPTION_KEY`**, **`JWT_SIGNING_KEY`** – Token encryption/signing
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling
-- **`NEXT_DRAFT_MODE_SECRET`** – Contentful draft/preview (only when the shop config uses Contentful)
+- **`NEXT_DRAFT_MODE_SECRET`** – CMS draft/preview (only when the configured CMS has a preview)
 
-Each integration declares the variables it reads in its `src/descriptor.ts`; `npm run setup` adds the missing names to
+Each integration declares the variables it reads in its `src/descriptor.ts`; `npm run setup` lists the names missing from
 `.env`. For the full list and descriptions, see [root `.env.example`](../../.env.example) and the [root README – Installation](../../README.md#installation).
 
 ## License

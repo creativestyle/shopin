@@ -29,6 +29,7 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
   layout = 'inline',
 }) => {
   const resolvedOptions = options ?? []
+  const labelIdPrefix = React.useId()
   const { selection, handleChange, isCandidateAvailable } =
     useConfigurableSelection(resolvedOptions, variants)
 
@@ -65,7 +66,7 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
 
   return (
     <div className={cn('flex flex-col gap-4', className)}>
-      {resolvedOptions.map((optionDefinition) => {
+      {resolvedOptions.map((optionDefinition, index) => {
         const selectedValue = getValue(optionDefinition.key)
         const selectedLabel = optionDefinition.options.find(
           (optionCandidate) => optionCandidate.label === selectedValue
@@ -78,13 +79,17 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
           return null
         }
 
+        const labelId = `${labelIdPrefix}-${index}`
+
         return (
           <div
             key={optionDefinition.key}
+            role='group'
+            aria-labelledby={labelId}
             className='flex flex-col gap-2'
           >
             <div className='text-sm'>
-              <span>{optionDefinition.label}</span>
+              <span id={labelId}>{optionDefinition.label}</span>
               {selectedLabel && (
                 <>
                   : <span className='text-gray-500'>{selectedLabel}</span>

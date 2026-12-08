@@ -32,7 +32,10 @@ import type {
   SetShippingMethodRequest,
 } from '@core/contracts/cart/shipping-method'
 import { UserClientService } from '../client/user-client.service'
-import { ServerClientService } from '@integrations/commercetools-core'
+import {
+  ServerClientService,
+  isConcurrentModificationError,
+} from '@integrations/commercetools-core'
 import { mapCartToResponse } from '../mappers/cart'
 import { CART_TYPE_KEY, cartFields } from '../cart-fields'
 import { mapShippingMethodsToResponse } from '../mappers/shipping-method'
@@ -46,10 +49,7 @@ import {
   CART_LINE_ITEM_MAX_QUANTITY,
 } from '@config/constants'
 import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
-import {
-  isConcurrentModificationError,
-  isNotFoundError,
-} from '../helpers/is-not-found-error'
+import { isNotFoundError } from '../helpers/is-not-found-error'
 import {
   CartUpdateActionSchema,
   type CartUpdateAction,
