@@ -110,6 +110,66 @@ test("the storefront's wiring files import integrations only through their own e
       "apps/presentation/lib/image-loader.ts",
       "import { images } from '@integrations/contentful-cms/images'\n",
     ),
-    ["shopin/no-integration-imports"],
+    // and outside the composition roots it names a vendor
+    ["shopin/no-integration-imports", "shopin/no-vendor-name"],
+  );
+});
+
+test("a vendor's tooling package passes: two folders deep, named after them, process in its scripts", async () => {
+  assert.deepEqual(
+    await errors(
+      "integrations/contentful/migration/scripts/lib/x.ts",
+      "export const space = process.env.SPACE\n",
+    ),
+    [],
+  );
+});
+
+test("an integration importing the kit's core, or reaching process, fails", async () => {
+  assert.deepEqual(
+    await errors(
+      "integrations/mock/commerce/src/x.ts",
+      "import { resolveShop } from '@core/integration-kit/core'\nexport const key = process.env.KEY\n",
+    ),
+    ["shopin/integration-boundaries", "shopin/integration-boundaries"],
+  );
+});
+
+test("apps, core and config/constants import no demo package; the demo wiring setup writes may", async () => {
+  const DEMO = "import { DemoDisclaimer } from '@demo/demo-disclaimer'\n";
+  for (const path of [
+    "apps/presentation/lib/x.ts",
+    "core/contracts/src/x.ts",
+    "config/constants/src/x.ts",
+  ]) {
+    assert.deepEqual(await errors(path, DEMO), [
+      "shopin/no-integration-imports",
+    ]);
+  }
+  assert.deepEqual(
+    await errors("apps/presentation/lib/demo.generated.ts", DEMO),
+    [],
+  );
+});
+
+test("a vendor SDK fails outside integrations/, also where no vendor name rule applies", async () => {
+  for (const [path, code] of [
+    ["config/shop/src/x.ts", "import { createClient } from 'contentful'\n"],
+    [
+      "test/e2e/helpers/x.ts",
+      "import { x } from '@commercetools/platform-sdk'\n",
+    ],
+    ["apps/bff/src/x.ts", "import { GraphQLClient } from 'graphql-request'\n"],
+  ]) {
+    assert.deepEqual(await errors(path, code), [
+      "shopin/no-integration-imports",
+    ]);
+  }
+});
+
+test("BFF code that branches on a provider id fails", async () => {
+  assert.deepEqual(
+    await errors("apps/bff/src/data-source/x.ts", "if (id === 'mock') {}\n"),
+    ["shopin/no-vendor-name"],
   );
 });

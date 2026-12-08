@@ -22,11 +22,11 @@ Object.assign(process.env, {
 })
 
 const PEOPLE = {
-  'ada@example.com': { subject: 'auth0|ada', emailVerified: true },
-  'eve@example.com': { subject: 'auth0|eve', emailVerified: false },
+  'ada@example.com': { subject: 'outside|ada', emailVerified: true },
+  'eve@example.com': { subject: 'outside|eve', emailVerified: false },
   // an access token that expires a second after sign-in, so the next request refreshes it
   'kay@example.com': {
-    subject: 'auth0|kay',
+    subject: 'outside|kay',
     emailVerified: true,
     expiresIn: 1,
   },

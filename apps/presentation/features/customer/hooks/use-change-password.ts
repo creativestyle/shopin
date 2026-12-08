@@ -9,6 +9,7 @@ import { useCustomerService } from './use-customer-service'
 import { InvalidCurrentPasswordError } from '../lib/invalid-current-password-error'
 import { useTranslations } from 'next-intl'
 import { useRouter } from '@/lib/navigation'
+import { authMutationKeys } from '@/features/auth/auth-keys'
 
 export function useChangePassword() {
   const { customerService } = useCustomerService()
@@ -17,6 +18,8 @@ export function useChangePassword() {
   const handleError = useMutationErrorHandler()
 
   const changePasswordMutation = useBffClientMutation({
+    // Global auth handlers forget the signed-in customer, as after logout
+    mutationKey: authMutationKeys.changePassword(),
     mutationFn: (data: { currentPassword: string; newPassword: string }) =>
       customerService.changePassword(data),
     // A wrong current password is shown on the field by the form, not as a toast.

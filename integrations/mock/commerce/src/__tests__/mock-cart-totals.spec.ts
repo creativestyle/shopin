@@ -1,18 +1,10 @@
 import assert from 'node:assert/strict'
-import { describe, it, mock } from 'node:test'
-import { CartService } from '..'
-
-function createService() {
-  return new CartService(
-    { getCurrentLanguage: () => 'en-US' } as never,
-    { setContext: mock.fn(), warn: mock.fn() } as never,
-    { getOwner: async () => undefined } as never
-  )
-}
+import { describe, it } from 'node:test'
+import { createCartService } from './create-cart-service'
 
 describe('mock CartService totals', () => {
   it('keeps shipping and the discount in the total across cart changes', async () => {
-    const service = createService()
+    const service = createCartService()
     const { id } = await service.createCart()
 
     const withItem = await service.addToCart(id, 'p-1', undefined, 2)
@@ -43,7 +35,7 @@ describe('mock CartService totals', () => {
 
 describe('mock CartService discount codes held together', () => {
   it('sums the discounts of the codes on the cart, and keeps the other when one is removed', async () => {
-    const service = createService()
+    const service = createCartService()
     const { id } = await service.createCart()
     await service.addToCart(id, 'p-1', undefined, 3)
 
@@ -55,5 +47,58 @@ describe('mock CartService discount codes held together', () => {
     const one = await service.removeDiscountCode(id, 'mock-discount-SAVE10')
     assert.equal(one.discountAmount?.regularPriceInCents, 500)
     assert.equal(one.grandTotal.regularPriceInCents, 2500)
+  })
+})
+
+describe('mock CartService discount across line edits', () => {
+  it('keeps the code and its discount through a quantity change and a line removal', async () => {
+    const service = createCartService()
+    const { id } = await service.createCart()
+    await service.addToCart(id, 'p-1', undefined, 2)
+    const withTwoLines = await service.addToCart(id, 'p-2', undefined, 1)
+    const [first, second] = withTwoLines.lineItems.map(({ id }) => id)
+    await service.addDiscountCode(id, 'SAVE10')
+
+    const updated = await service.updateCartItem(id, first ?? '', 3)
+    assert.deepEqual(updated.discountCodes, [
+      { id: 'mock-discount-SAVE10', code: 'SAVE10', applied: true },
+    ])
+    assert.equal(updated.discountAmount?.regularPriceInCents, 1000)
+    assert.equal(updated.grandTotal.regularPriceInCents, 3000)
+
+    const removed = await service.removeCartItem(id, second ?? '')
+    assert.equal(removed.discountCodes?.length, 1)
+    assert.equal(removed.discountAmount?.regularPriceInCents, 1000)
+    assert.equal(removed.subtotal.regularPriceInCents, 3000)
+    assert.equal(removed.grandTotal.regularPriceInCents, 2000)
+  })
+
+  it('never takes the grand total below zero', async () => {
+    const service = createCartService()
+    const { id } = await service.createCart()
+    const withItem = await service.addToCart(id, 'p-1', undefined, 1)
+    await service.addDiscountCode(id, 'SAVE10')
+
+    const both = await service.addDiscountCode(id, 'SAVE5')
+    assert.equal(both.grandTotal.regularPriceInCents, 0)
+
+    const empty = await service.removeCartItem(
+      id,
+      withItem.lineItems[0]?.id ?? ''
+    )
+    assert.equal(empty.grandTotal.regularPriceInCents, 0)
+  })
+
+  it('drops the discount amount with the last code', async () => {
+    const service = createCartService()
+    const { id } = await service.createCart()
+    await service.addToCart(id, 'p-1', undefined, 2)
+    await service.addDiscountCode(id, 'SAVE10')
+
+    const cart = await service.removeDiscountCode(id, 'mock-discount-SAVE10')
+
+    assert.equal(cart.discountCodes, undefined)
+    assert.equal(cart.discountAmount, undefined)
+    assert.equal(cart.grandTotal.regularPriceInCents, 2000)
   })
 })

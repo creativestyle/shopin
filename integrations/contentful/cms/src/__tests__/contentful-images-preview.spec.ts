@@ -40,6 +40,6 @@ describe('Contentful images', () => {
 
 describe('Contentful preview', () => {
   it('lets the Contentful web app frame the preview, read as ?secret=&slug=&locale=', () => {
-    assert.deepEqual(preview, { origins: ['https://app.contentful.com'] })
+    assert.deepEqual(preview({}), { origins: ['https://app.contentful.com'] })
   })
 })

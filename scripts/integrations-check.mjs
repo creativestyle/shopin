@@ -5,7 +5,8 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CATEGORIES, unmetRequirement } from "@core/integration-kit";
+import { CATEGORIES } from "@core/integration-kit";
+import { unmetRequirement } from "@core/integration-kit/core";
 import { CONFIG_FILE, findIntegrations, loadConfig } from "./setup.mjs";
 
 /** The command that makes `id` the default of `category`, with every partner the switch needs, or the by-hand step first. */

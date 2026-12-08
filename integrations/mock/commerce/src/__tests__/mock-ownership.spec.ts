@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it, mock } from 'node:test'
+import { NotFoundException } from '@nestjs/common'
 import { randomUUID } from 'crypto'
 import { CartService, CustomerService, OrderService } from '..'
 import { CartPaymentService } from '../services'
@@ -164,6 +165,21 @@ describe('mock customer, cart and order ownership', () => {
     assert.partialDeepStrictEqual(await services.order.getOrders(), {
       total: 0,
     })
+  })
+
+  it('answers not found for an order another owner placed', async () => {
+    const services = createServices()
+    services.useToken(guestSession().accessToken)
+    const cart = await services.cart.createCart()
+    await services.cart.addToCart(cart.id, 'p-1')
+    await payCart(services, cart.id)
+    const order = await services.order.createOrder({ cartId: cart.id })
+    assert.equal((await services.order.getOrder(order.id)).id, order.id)
+
+    services.useToken(guestSession().accessToken)
+    await assert.rejects(services.order.getOrder(order.id), NotFoundException)
+    services.useToken(undefined)
+    await assert.rejects(services.order.getOrder(order.id), NotFoundException)
   })
 
   it('checks the password and uniqueness when changing the email', async () => {

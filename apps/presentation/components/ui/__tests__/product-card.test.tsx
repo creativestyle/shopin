@@ -39,6 +39,60 @@ describe('ProductCard', () => {
     expect(img).not.toHaveAttribute('srcset')
   })
 
+  it('lazy-loads the image by default', () => {
+    render(
+      <ProductCard
+        data={{
+          slug: 'shirt',
+          name: 'Shirt',
+          image: { src: '/a.jpg', alt: 'Shirt' },
+          id: '1',
+        }}
+        locale='de'
+      />
+    )
+    expect(screen.getByRole('img', { name: 'Shirt' })).toHaveAttribute(
+      'loading',
+      'lazy'
+    )
+  })
+
+  it('loads the image eagerly without high priority when imageEager is set', () => {
+    render(
+      <ProductCard
+        data={{
+          slug: 'shirt',
+          name: 'Shirt',
+          image: { src: '/a.jpg', alt: 'Shirt' },
+          id: '1',
+        }}
+        locale='de'
+        imageEager
+      />
+    )
+    const img = screen.getByRole('img', { name: 'Shirt' })
+    expect(img).toHaveAttribute('loading', 'eager')
+    expect(img).not.toHaveAttribute('fetchpriority')
+  })
+
+  it('preloads the image with high priority when imagePreload is set', () => {
+    render(
+      <ProductCard
+        data={{
+          slug: 'shirt',
+          name: 'Shirt',
+          image: { src: '/a.jpg', alt: 'Shirt' },
+          id: '1',
+        }}
+        locale='de'
+        imagePreload
+      />
+    )
+    const img = screen.getByRole('img', { name: 'Shirt' })
+    expect(img).not.toHaveAttribute('loading')
+    expect(img).toHaveAttribute('fetchpriority', 'high')
+  })
+
   it('renders link to product slug and basic data', () => {
     const price: BasicPriceResponse = {
       regularPriceInCents: 1000,

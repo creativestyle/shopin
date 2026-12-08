@@ -29,7 +29,58 @@ function createService(cartResponse: Response) {
   return { service: new CartService(bffFetch), fetchMock }
 }
 
+const cart = {
+  id: 'cart-1',
+  lineItems: [],
+  subtotal: { regularPriceInCents: 0, currency: 'EUR', fractionDigits: 2 },
+  grandTotal: { regularPriceInCents: 0, currency: 'EUR', fractionDigits: 2 },
+  currency: 'EUR',
+  itemCount: 0,
+  fields: { giftMessage: 'Happy birthday' },
+}
+
+/** The last BFF call: path, method and parsed body. */
+function lastCall(fetchMock: ReturnType<typeof createService>['fetchMock']) {
+  const [path, init] = fetchMock.mock.calls.at(-1)!
+  return [path, init?.method, JSON.parse(String(init?.body))]
+}
+
 describe('CartService.applyDiscountCode', () => {
+  it('posts the code and returns the discounted cart', async () => {
+    const { service, fetchMock } = createService(jsonResponse(200, cart))
+
+    await expect(
+      service.applyDiscountCode({ code: ' SAVE10 ' })
+    ).resolves.toMatchObject({ id: 'cart-1' })
+    expect(lastCall(fetchMock)).toEqual([
+      '/cart/discount-code',
+      'POST',
+      { code: 'SAVE10' },
+    ])
+  })
+
+  it('throws PromoCodeError without a reason for a server error', async () => {
+    const { service } = createService(
+      jsonResponse(500, { statusCode: 500, message: 'Internal server error' })
+    )
+
+    const error = await service
+      .applyDiscountCode({ code: 'SAVE10' })
+      .catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(PromoCodeError)
+    expect((error as PromoCodeError).reason).toBeNull()
+  })
+
+  it('rejects a blank code before calling the BFF', async () => {
+    const { service, fetchMock } = createService(jsonResponse(200, cart))
+
+    await expect(
+      service.applyDiscountCode({ code: '   ' })
+    ).rejects.toBeInstanceOf(ZodError)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('throws PromoCodeError carrying the reason from a 400', async () => {
     const { service } = createService(
       jsonResponse(400, {
@@ -59,6 +110,19 @@ describe('CartService.applyDiscountCode', () => {
 })
 
 describe('CartService.removeDiscountCode', () => {
+  it('deletes the code by its id and returns the cart', async () => {
+    const { service, fetchMock } = createService(jsonResponse(200, cart))
+
+    await expect(
+      service.removeDiscountCode({ discountCodeId: 'dc-1' })
+    ).resolves.toMatchObject({ id: 'cart-1' })
+    expect(lastCall(fetchMock)).toEqual([
+      '/cart/discount-code',
+      'DELETE',
+      { discountCodeId: 'dc-1' },
+    ])
+  })
+
   it('rejects an empty id before calling the BFF', async () => {
     const { service, fetchMock } = createService(jsonResponse(200, {}))
 
@@ -69,17 +133,42 @@ describe('CartService.removeDiscountCode', () => {
   })
 })
 
-describe('CartService.setCartFields', () => {
-  const cart = {
-    id: 'cart-1',
-    lineItems: [],
-    subtotal: { regularPriceInCents: 0, currency: 'EUR', fractionDigits: 2 },
-    grandTotal: { regularPriceInCents: 0, currency: 'EUR', fractionDigits: 2 },
-    currency: 'EUR',
-    itemCount: 0,
-    fields: { giftMessage: 'Happy birthday' },
-  }
+describe('CartService line items', () => {
+  it('puts the new quantity of a line', async () => {
+    const { service, fetchMock } = createService(jsonResponse(200, cart))
 
+    await service.updateItem({ lineItemId: 'li-1', quantity: 3 })
+
+    expect(lastCall(fetchMock)).toEqual([
+      '/cart/items',
+      'PUT',
+      { lineItemId: 'li-1', quantity: 3 },
+    ])
+  })
+
+  it('rejects a quantity below 1 before calling the BFF', async () => {
+    const { service, fetchMock } = createService(jsonResponse(200, cart))
+
+    await expect(
+      service.updateItem({ lineItemId: 'li-1', quantity: 0 })
+    ).rejects.toBeInstanceOf(ZodError)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('deletes a line by its id', async () => {
+    const { service, fetchMock } = createService(jsonResponse(200, cart))
+
+    await service.removeItem({ lineItemId: 'li-1' })
+
+    expect(lastCall(fetchMock)).toEqual([
+      '/cart/items',
+      'DELETE',
+      { lineItemId: 'li-1' },
+    ])
+  })
+})
+
+describe('CartService.setCartFields', () => {
   it('puts the fields to the BFF and returns the cart with them', async () => {
     const { service, fetchMock } = createService(jsonResponse(200, cart))
 

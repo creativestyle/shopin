@@ -30,8 +30,10 @@ core/
   typescript-config/ # Shared tsconfig bases
   logger-config/    # Pino logger configuration
   draft-token/      # Draft mode utilities
+  integration-kit/  # Categories, descriptors, ports (author API); /core for setup and hosts; /testing: the commerce contract suite
 config/
   constants/        # Shared primitive constants and derived types
+  shop/             # The shop config (shopin.config.ts) and the wiring setup writes from it
 integrations/       # One package per vendor and category: integrations/<vendor>/<category> (@integrations/<vendor>-<category>)
   commercetools/core/       # What the commercetools parts share: server client, error helpers (no category)
   commercetools/commerce/   # Product catalog, cart, checkout, navigation
@@ -44,6 +46,7 @@ integrations/       # One package per vendor and category: integrations/<vendor>
   mock/cms/                 # Mock pages, header and footer
   mock/auth/                # Mock sign-in, kept in BFF memory
   mock/psp/                 # Mock payment port and the demo payment page it redirects to
+docs/               # Extending, extension points, replacing a platform, sign-in, upgrading, deploying the demo
 test/
   e2e/              # Playwright: platform specs, journey stack, smoke specs
 demo/               # Optional demo packages (removable for production)
@@ -65,6 +68,7 @@ demo/               # Optional demo packages (removable for production)
 | `npm run integrations:check` | Type-check, lint and test every installed integration and demo package            |
 | `npm run lint`               | ESLint across all packages                                                        |
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)            |
+| `npm run config:check`       | Fails when setup would change a file or an unconfigured integration is installed  |
 | `npm run format`             | Prettier across all packages                                                      |
 | `npm run format:check`       | Prettier check (non-mutating, CI gate)                                            |
 | `npm run check-types`        | TypeScript type checking                                                          |
@@ -89,7 +93,7 @@ Presentation (Next.js) → BFF (NestJS) → Integration adapters → External AP
 
 ## Conventions
 
-- **Integrations are self-contained** — a package under `integrations/<vendor>/<category>` imports no other integration (only its vendor's `integrations/<vendor>/core`), nothing from `apps/`, `demo/` or `test/`, and no relative path outside its folder. Code outside `integrations/` imports no integration package or vendor SDK (exceptions only in the `ALLOW` list of `eslint.boundaries.config.mjs`), and no relative import path goes through an `integrations/` folder. `npm run lint:boundaries` (part of `npm run lint`) enforces both. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into `integrations/<vendor>/core`.
+- **Integrations are self-contained** — a package sits at `integrations/<vendor>/<folder>`, named `@integrations/<vendor>-<folder>`, and imports only its own files, its vendor's `integrations/<vendor>/core`, the kit's author API (`@core/integration-kit`, `/testing`; never `/core`) and the packages it declares (never app, demo or test code); it never reaches `process`, except in its `scripts/` and in tooling packages such as `contentful/migration`. Code outside `integrations/` imports no integration package or vendor SDK (only the composition roots setup writes do), `apps/`, `core/` and `config/constants` import no demo package, `apps/` and `core/` name no vendor and branch on no provider id, and no relative import path goes through an `integrations/` folder. `npm run lint:boundaries` (part of `npm run lint`) enforces all of it, with no list of exceptions. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into `integrations/<vendor>/core`.
 - **Feature-based directories** in `apps/presentation/features/` — one dir per domain (account, auth, cart, checkout, etc.). Internal imports are ESLint-enforced.
 - **E2E tests** — before writing or changing any test or test helper in `test/e2e`, read `test/e2e/INDEX.md` (every test and helper, generated from the code) and `test/e2e/AGENTS.md`. Reuse what is there; afterwards run `npm run test-index -w @test/e2e` and commit the updated index with the change.
 - **Contracts first** — define Zod schemas in `core/contracts` before implementing. Naming: `*Schema` for Zod, `*Response`/`*Request` for types.

@@ -39,7 +39,7 @@ describe('initRouteContext', () => {
     const m = mocks()
     m.isVariantSegment.mockReturnValue(true)
     initRouteContext({
-      variant: '~commercetools_none_contentful_none_commercetools',
+      variant: '~acme_none_pages_none_acme',
       locale: 'en',
     })
     expect(m.setRequestLocale).toHaveBeenCalledWith('en')
@@ -49,11 +49,11 @@ describe('initRouteContext', () => {
     const m = mocks()
     m.isVariantSegment.mockReturnValue(true)
     initRouteContext({
-      variant: '~commercetools_none_contentful_none_commercetools',
+      variant: '~acme_none_pages_none_acme',
       locale: 'en',
     })
     expect(m.setRequestVariantFromSegment).toHaveBeenCalledWith(
-      '~commercetools_none_contentful_none_commercetools'
+      '~acme_none_pages_none_acme'
     )
   })
 
@@ -61,7 +61,7 @@ describe('initRouteContext', () => {
     const m = mocks()
     m.isVariantSegment.mockReturnValue(true)
     initRouteContext({
-      variant: '~commercetools_none_contentful_none_commercetools',
+      variant: '~acme_none_pages_none_acme',
       locale: 'de',
     })
     expect(m.setRequestLocale).toHaveBeenCalledTimes(1)

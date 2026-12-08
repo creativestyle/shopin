@@ -43,7 +43,7 @@ export class ContentController {
   }
 
   @Get('header')
-  @ApiOkResponse({ description: 'Header (top bar + main nav) from Contentful' })
+  @ApiOkResponse({ description: 'Header (top bar + main nav) from the CMS' })
   async getHeader(
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response
@@ -59,7 +59,7 @@ export class ContentController {
 
   @Get('footer')
   @ApiOkResponse({
-    description: 'Footer sections and legal links from Contentful',
+    description: 'Footer sections and legal links from the CMS',
   })
   async getFooter(
     @Req() req?: Request,

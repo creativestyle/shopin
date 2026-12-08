@@ -41,3 +41,17 @@ describe('CustomerService.changeCustomerEmail', () => {
     expect(generateEmailToken).not.toHaveBeenCalled()
   })
 })
+
+describe('CustomerService.revokeSession', () => {
+  it("revokes the tokens through the auth integration's logout", async () => {
+    const logout = jest.fn().mockResolvedValue(undefined)
+    const service = new CustomerService({
+      getAuthServices: () => ({ logoutService: { logout } }),
+    } as never)
+    const tokens = { accessToken: 'access-1', refreshToken: 'refresh-1' }
+
+    await service.revokeSession(tokens)
+
+    expect(logout).toHaveBeenCalledWith(tokens)
+  })
+})

@@ -7,6 +7,7 @@ import {
   findCustomerByEmail,
   issuePasswordToken,
 } from '@integrations/mock-core'
+import { mailPasswordReset } from '../../inbox/password-reset-inbox'
 
 @Injectable()
 export class MockForgotPasswordService {
@@ -17,9 +18,8 @@ export class MockForgotPasswordService {
     if (!customer) {
       return { success: false }
     }
-    return {
-      success: true,
-      passwordResetToken: issuePasswordToken(customer.id),
-    }
+    const passwordResetToken = issuePasswordToken(customer.id)
+    mailPasswordReset(customer.email, passwordResetToken)
+    return { success: true, passwordResetToken }
   }
 }

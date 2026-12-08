@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { NotFoundException } from '@nestjs/common'
 import {
   MockAnonymousSessionService,
   MockConfirmEmailService,
   MockForgotPasswordService,
   MockGenerateEmailTokenService,
+  MockInboxController,
+  MOCK_AUTH_TEST_INBOX,
   MockLoginService,
   MockLogoutService,
   MockRefreshTokenService,
   MockRegisterService,
   MockResetPasswordService,
+  isTestInboxOn,
 } from '..'
 import {
   MockSessionService,
@@ -189,6 +193,51 @@ describe('mock auth services', () => {
       { success: true }
     )
   })
+
+  it('puts the latest reset token into the inbox, for the address in any case', async () => {
+    const services = createServices()
+    const inbox = new MockInboxController()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+
+    await services.forgot.forgotPassword({ email })
+    const { passwordResetToken } = await services.forgot.forgotPassword({
+      email,
+    })
+
+    assert.deepEqual(inbox.passwordReset(email.toUpperCase()), {
+      token: passwordResetToken,
+    })
+  })
+
+  it('has no reset mail for an unknown address', async () => {
+    const services = createServices()
+    const inbox = new MockInboxController()
+    const email = uniqueEmail()
+
+    await services.forgot.forgotPassword({ email })
+
+    assert.throws(() => inbox.passwordReset(email), NotFoundException)
+    assert.throws(() => inbox.passwordReset(), NotFoundException)
+  })
+})
+
+describe('isTestInboxOn', () => {
+  it('serves the inbox only for the exact value true', () => {
+    assert.equal(isTestInboxOn({ [MOCK_AUTH_TEST_INBOX]: 'true' }), true)
+  })
+
+  for (const [name, value] of [
+    ['unset', undefined],
+    ['empty', ''],
+    ['1', '1'],
+    ['TRUE', 'TRUE'],
+    ['false', 'false'],
+  ]) {
+    it(`keeps the inbox off when the variable is ${name}`, () => {
+      assert.equal(isTestInboxOn({ [MOCK_AUTH_TEST_INBOX]: value }), false)
+    })
+  }
 })
 
 describe('mock sessions at sign-in and sign-out', () => {

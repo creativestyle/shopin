@@ -159,6 +159,32 @@ describe('DataSourceFactory', () => {
     })
   })
 
+  it('lets the psp authorize demo payments only when its descriptor says so', () => {
+    const demoPsp = stubPackage('mock', 'psp')
+    demoPsp.integration.descriptor = {
+      ...demoPsp.integration.descriptor,
+      demoAuthorization: true,
+    }
+    const withDemo = installed.map((p) =>
+      p.integration.descriptor.category === 'psp' ? demoPsp : p
+    )
+    expect(createFactory(allMock, withDemo).pspAuthorizesDemoPayment()).toBe(
+      true
+    )
+    expect(createFactory(allMock).pspAuthorizesDemoPayment()).toBe(false)
+    // a demo with both psps, the request on the other one
+    const other = createFactory(
+      { ...allMock, demo: true, psp: ['acme', 'mock'] },
+      [...withDemo, stubPackage('acme', 'psp')]
+    )
+    expect(other.pspAuthorizesDemoPayment()).toBe(false)
+    const noPsp: Record<string, unknown> = { ...allMock }
+    delete noPsp.psp
+    expect(createFactory(noPsp, withDemo).pspAuthorizesDemoPayment()).toBe(
+      false
+    )
+  })
+
   it("loads the integration of a shop's own category with the others (its Nest module is imported)", () => {
     const reviews = stubPackage('acme', 'reviews')
     const { all } = resolveIntegrations(
@@ -206,9 +232,9 @@ describe('DataSourceFactory', () => {
 
   it('stops at start when the config names an integration setup did not install', () => {
     expect(() =>
-      resolveIntegrations({ ...allMock, commerce: 'commercetools' }, installed)
+      resolveIntegrations({ ...allMock, commerce: 'acme' }, installed)
     ).toThrow(
-      /run npm run setup\.\n {2}- No commerce integration "commercetools"\. Available for commerce: mock\./
+      /run npm run setup\.\n {2}- No commerce integration "acme"\. Available for commerce: mock\./
     )
   })
 })

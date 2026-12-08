@@ -16,7 +16,7 @@ jest.mock('next-intl/server', () => ({
 }))
 
 const DEFAULT = 'mock_none_mock_mock_mock'
-const OTHER = 'commercetools_none_mock_mock_commercetools'
+const OTHER = 'acme_none_mock_mock_acme'
 const paramsFor = (variant: string) =>
   Promise.resolve({ variant: `~${variant}`, locale: 'en' })
 

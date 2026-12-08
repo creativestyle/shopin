@@ -86,7 +86,7 @@ export const customerOwner = (customerId: string) => `customer:${customerId}`
 export const guestOwner = (sessionId: string) => `session:${sessionId}`
 
 /** Sets an entry, evicting the oldest one when the store is full. */
-function setCapped<V>(store: Map<string, V>, key: string, value: V) {
+export function setCapped<V>(store: Map<string, V>, key: string, value: V) {
   if (!store.has(key) && store.size >= MAX_ENTRIES_PER_STORE) {
     const oldest = store.keys().next().value
     if (oldest !== undefined) {

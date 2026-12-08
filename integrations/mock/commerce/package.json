@@ -26,7 +26,8 @@
   "devDependencies": {
     "@core/eslint-config": "*",
     "@core/prettier-config": "*",
-    "@core/typescript-config": "*"
+    "@core/typescript-config": "*",
+    "@nestjs/testing": "^11.2.7"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.1.14",

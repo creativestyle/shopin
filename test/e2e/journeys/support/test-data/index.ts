@@ -10,9 +10,11 @@ import { LOCALE, localePath } from '../i18n'
 import { RUN_ID, workerLabel } from '../run'
 import { MOCK_DATA } from './mock'
 import { COMMERCETOOLS_DATA } from './commercetools'
-import type { IntegrationTestData } from './types'
+import type { IntegrationTestData, LocaleTestData } from './types'
 
 export type { IntegrationTestData } from './types'
+
+export type Address = LocaleTestData['address']
 
 const DATA_BY_COMMERCE: Record<string, IntegrationTestData> = {
   mock: MOCK_DATA,
@@ -23,12 +25,24 @@ const commerce = resolveIntegrations().serves.commerce
 
 export const TEST_DATA = DATA_BY_COMMERCE[commerce][LOCALE]
 
-/** The test-data address as the storefront prints it, line by line. */
-export const ADDRESS_LINES = [
-  `${TEST_DATA.address.firstName} ${TEST_DATA.address.lastName}`,
-  `${TEST_DATA.address.streetName} ${TEST_DATA.address.streetNumber}`,
-  `${TEST_DATA.address.postalCode} ${TEST_DATA.address.city}`,
+/** An address as the storefront prints it, line by line, without its country. */
+export const addressLines = (address: Address) => [
+  `${address.firstName} ${address.lastName}`,
+  `${address.streetName} ${address.streetNumber}`,
+  `${address.postalCode} ${address.city}`,
 ]
+
+/** The test-data address as the storefront prints it, line by line. */
+export const ADDRESS_LINES = addressLines(TEST_DATA.address)
+
+/** The test-data address with another street number, for editing a saved address. */
+export const EDITED_ADDRESS: Address = {
+  ...TEST_DATA.address,
+  streetNumber: `${TEST_DATA.address.streetNumber}A`,
+}
+
+/** A name to give a customer: neither part is one an account starts with. */
+export const NEW_CUSTOMER_NAME = { firstName: 'Renamed', lastName: 'Customer' }
 
 /** The shortest start of the search term the search popup answers. */
 export const SEARCH_PREFIX = TEST_DATA.searchTerm.slice(
@@ -81,6 +95,14 @@ export const ROUTES = {
   accountChangePassword: localePath('/account/my-data/change-password'),
   category: localePath(TEST_DATA.categoryPath),
   cmsPage: TEST_DATA.cmsPagePath && localePath(TEST_DATA.cmsPagePath),
+  browseCategory: localePath(TEST_DATA.browse.categoryPath),
+  discountedProduct: localePath(TEST_DATA.discountedProductPath),
+  regularProduct:
+    TEST_DATA.regularProductPath && localePath(TEST_DATA.regularProductPath),
+  categoriesOfSharedProduct:
+    TEST_DATA.productInTwoCategories?.categoryPaths.map((path) =>
+      localePath(path)
+    ),
   search: (term: string) =>
     `${localePath('/search')}?q=${encodeURIComponent(term)}`,
   mockedPaymentStep: (paymentId: string) =>
@@ -96,6 +118,9 @@ export const ROUTES = {
   accountOrder: (orderId: string) =>
     localePath(`/account/orders/${encodeURIComponent(orderId)}`),
   resetPassword: localePath('/reset-password'),
+  /** Where a password reset mail's link leads. */
+  resetPasswordLink: (token: string) =>
+    `${localePath('/reset-password')}?token=${encodeURIComponent(token)}`,
   forgotPasswordSuccess: localePath('/forgot-password/success'),
   signUpSuccess: (token: string) =>
     `${localePath('/sign-up/success')}?token=${encodeURIComponent(token)}`,
@@ -109,6 +134,11 @@ export function uniqueEmail(label = 'shopper') {
   // Both passes of npm run e2e share the run id but restart worker indexes
   const pass = process.env.E2E_FAULT_RUN === '1' ? 'faults-' : ''
   return `e2e+${RUN_ID}-${pass}${workerLabel()}-${label}-${++counter}@example.com`
+}
+
+/** A password the storefront accepts, new on every call. */
+export function newPassword() {
+  return `E2e-${Math.random().toString(36).slice(2, 10)}`
 }
 
 /**
