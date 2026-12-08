@@ -229,7 +229,6 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_
-- `exactly(text)` _(this file only)_
 - `h1(page, name)` _(this file only)_
 - `categoryPage`: `sortBy`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`
 - `facetOptionLabel(option)` _(this file only)_

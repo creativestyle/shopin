@@ -195,7 +195,6 @@ export async function expectPagination(page: Page, totalPages: number) {
 }
 
 const startsWith = (text: string) => new RegExp(`^${escapeRegExp(text)}`)
-const exactly = (text: string) => new RegExp(`^${escapeRegExp(text)}$`)
 const h1 = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { level: 1, name })
 
@@ -687,7 +686,7 @@ export const errorState = {
     layout
       .main(page)
       .getByRole('alert')
-      .filter({ hasText: exactly(t('common.errors.internalServerError')) }),
+      .filter({ hasText: tPattern('common.errors.internalServerError') }),
 }
 
 /** Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id. */
@@ -1368,7 +1367,7 @@ export const checkoutPages = {
     layout
       .main(page)
       .getByRole('alert')
-      .filter({ hasText: exactly(t('checkout.orderCreationError')) }),
+      .filter({ hasText: tPattern('checkout.orderCreationError') }),
   /** The payment callback's button that tries to create the order again. */
   retryOrder: (page: Page) =>
     layout

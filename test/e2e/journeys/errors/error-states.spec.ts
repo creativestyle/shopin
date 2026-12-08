@@ -39,7 +39,13 @@ test.describe('Error states', { tag: '@errors' }, () => {
 
   test(
     'a sold-out variant cannot be added to the cart',
-    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    {
+      tag: ['@desktop', '@priority-high', '@unverified'],
+      annotation: {
+        type: 'issue',
+        description: 'https://github.com/creativestyle/shopin/issues/465',
+      },
+    },
     async ({ page }) => {
       test.fixme(
         !ROUTES.soldOutVariant,
