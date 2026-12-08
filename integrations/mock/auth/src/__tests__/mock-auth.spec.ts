@@ -11,7 +11,6 @@ import {
   MockRefreshTokenService,
   MockRegisterService,
   MockResetPasswordService,
-  isTestInboxOn,
 } from '..'
 import {
   MockSessionService,
@@ -22,6 +21,12 @@ import {
 } from '@integrations/mock-core'
 
 const PASSWORD = 'Secret123!'
+
+/** The inbox with MOCK_AUTH_TEST_INBOX set to `value`. */
+const inboxWith = (value?: string) =>
+  new MockInboxController({
+    get: (key: string) => (key === MOCK_AUTH_TEST_INBOX ? value : undefined),
+  } as never)
 
 function createServices() {
   let accessToken: string | undefined
@@ -188,7 +193,7 @@ describe('mock auth services', () => {
 
   it('puts the latest reset token into the inbox, for the address in any case', async () => {
     const services = createServices()
-    const inbox = new MockInboxController()
+    const inbox = inboxWith('true')
     const email = uniqueEmail()
     await registerVerified(services, email)
 
@@ -204,7 +209,7 @@ describe('mock auth services', () => {
 
   it('has no reset mail for an unknown address', async () => {
     const services = createServices()
-    const inbox = new MockInboxController()
+    const inbox = inboxWith('true')
     const email = uniqueEmail()
 
     await services.forgot.forgotPassword({ email })
@@ -214,19 +219,37 @@ describe('mock auth services', () => {
   })
 })
 
-describe('isTestInboxOn', () => {
-  it('serves the inbox only for the exact value true', () => {
-    expect(isTestInboxOn({ [MOCK_AUTH_TEST_INBOX]: 'true' })).toBe(true)
-  })
-
+describe('the test inbox when MOCK_AUTH_TEST_INBOX is not true', () => {
   it.each([
     ['unset', undefined],
     ['empty', ''],
     ['1', '1'],
     ['TRUE', 'TRUE'],
     ['false', 'false'],
-  ])('keeps the inbox off when the variable is %s', (_, value) => {
-    expect(isTestInboxOn({ [MOCK_AUTH_TEST_INBOX]: value })).toBe(false)
+  ])(
+    'answers 404 with a reset mail waiting, when it is %s',
+    async (_, value) => {
+      const services = createServices()
+      const email = uniqueEmail()
+      await registerVerified(services, email)
+      await services.forgot.forgotPassword({ email })
+
+      expect(() => inboxWith(value).passwordReset(email)).toThrow(
+        new NotFoundException()
+      )
+    }
+  )
+})
+
+describe('loading the package', () => {
+  afterEach(() => jest.useRealTimers())
+
+  it('starts no timer', () => {
+    jest.useFakeTimers()
+
+    jest.isolateModules(() => jest.requireActual('..'))
+
+    expect(jest.getTimerCount()).toBe(0)
   })
 })
 
