@@ -39,13 +39,23 @@ import {
 
 export { DRAFT_COOKIE_MAX_AGE_SEC, DRAFT_MODE_HEADER }
 
-/** True when FRONTEND_URL is https; only the protocol is read, so any domain can serve preview. */
+let warnedUnset = false
+
+/** True when NEXT_DRAFT_MODE_HTTPS is "true"; server config only, never the request's host or protocol. */
 export function isSiteHttps(): boolean {
-  try {
-    return new URL(process.env.FRONTEND_URL ?? '').protocol === 'https:'
-  } catch {
-    return false
+  const value = process.env.NEXT_DRAFT_MODE_HTTPS?.trim().toLowerCase()
+  if (
+    value === undefined &&
+    !warnedUnset &&
+    process.env.NODE_ENV === 'production' &&
+    process.env.NEXT_DRAFT_MODE_SECRET
+  ) {
+    warnedUnset = true
+    console.warn(
+      'NEXT_DRAFT_MODE_HTTPS is not set: preview tokens travel in the ?__pt= URL param. Set it to true on HTTPS.'
+    )
   }
+  return value === 'true'
 }
 
 function getSecret(): string {
