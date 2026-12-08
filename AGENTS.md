@@ -75,7 +75,7 @@ demo/               # Optional demo packages (removable for production)
 | `npm run start:local`        | Run production builds locally (build first)                                       |
 | `npm run e2e`                | Playwright E2E suite (see test/e2e/README)                                        |
 
-Dev server ports: presentation :3000, BFF :4000 (Swagger at /bff/api), Storybook :6006, Typedoc :5000.
+Dev server ports: presentation :3000, BFF :4000 (Swagger at /api, not served when `NODE_ENV=production`), Storybook :6006, Typedoc :5000.
 
 ## Architecture
 
