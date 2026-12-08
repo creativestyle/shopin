@@ -68,8 +68,11 @@ function answer(method: string, url: URL, body: unknown): unknown {
         : CATEGORIES,
     }
   }
-  if (method === 'GET' && path.startsWith('/stores/')) {
-    return { key: path.slice('/stores/'.length), countries: [{ code: 'US' }] }
+  if (method === 'GET' && path.startsWith('/stores/key=')) {
+    return {
+      key: path.slice('/stores/key='.length),
+      countries: [{ code: 'US' }],
+    }
   }
   if (method === 'GET' && path === '') {
     return { key: 'fake-project', countries: ['US'] }

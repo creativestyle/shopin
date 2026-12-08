@@ -43,8 +43,9 @@ In the copy:
 
 The types guide each method: the service interfaces in `core/contracts` say what is called with what, and each
 answer must parse with its schema. Optional schema fields may stay empty; the storefront then leaves that part out.
-The store config lists at least one shipping country, each one also among the project countries: checkout offers
-only the shipping countries, the address book only the project countries.
+The store config lists at least one shipping country, each one also among the project countries: the checkout
+shipping address offers only the shipping countries; billing addresses and the address book offer the project
+countries.
 
 ## 3. Make it the shop's commerce
 

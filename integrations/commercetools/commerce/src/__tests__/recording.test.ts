@@ -223,7 +223,7 @@ describe('the recorder keeps only what the contract reads', () => {
     const record = recordingFetch(real, [])
 
     for (const method of ['POST', 'DELETE']) {
-      for (const path of ['/stores/us-store', '']) {
+      for (const path of ['/stores/key=us-store', '']) {
         await assert.rejects(
           record(`https://api.example.test/project${path}`, { method }),
           new RegExp(`not recorded: ${method} ${path} is not`)
@@ -236,12 +236,12 @@ describe('the recorder keeps only what the contract reads', () => {
     const recorded: Exchange[] = []
     const record = recordingFetch(real, recorded)
 
-    await record('https://api.example.test/project/stores/us-store')
+    await record('https://api.example.test/project/stores/key=us-store')
     await record('https://api.example.test/project')
 
     assert.deepEqual(
       recorded.map(({ url }) => url),
-      ['/stores/us-store', '']
+      ['/stores/key=us-store', '']
     )
   })
 

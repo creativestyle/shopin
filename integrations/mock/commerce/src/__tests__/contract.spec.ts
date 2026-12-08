@@ -95,7 +95,12 @@ for (const [name, answer] of [
 }
 
 // The suite itself: a write that answers a valid shape but does nothing is named
-const sabotages: [string, (services: Services) => void][] = [
+const storeConfig = (shippingCountries: string[]) => (s: Services) =>
+  (s.storeConfigService.getStoreConfig = async () => ({
+    shippingCountries,
+    projectCountries: ['US'],
+  }))
+const sabotages: [string, (services: Services) => void, string?][] = [
   [
     'getProductCollection',
     (s) => {
@@ -118,11 +123,23 @@ const sabotages: [string, (services: Services) => void][] = [
         return { ...found, productList: Array((limit ?? 0) + 1).fill(first) }
       }
     },
+    'one product more than the page asks for',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => ({
+        ...(await getProductCollection.apply(collections, args)),
+        total: 0,
+      })
+    },
+    'a total below the products it lists',
   ],
   [
     'getProduct',
     (s) => {
-      // a product without a name
       const products = s.productService
       const { getProduct } = products
       products.getProduct = async (slug) => {
@@ -130,11 +147,11 @@ const sabotages: [string, (services: Services) => void][] = [
         return { ...found, product: { ...found.product, name: '' } }
       }
     },
+    'a product without a name',
   ],
   [
     'getProduct',
     (s) => {
-      // a product without an id
       const products = s.productService
       const { getProduct } = products
       products.getProduct = async (slug) => {
@@ -142,16 +159,18 @@ const sabotages: [string, (services: Services) => void][] = [
         return { ...found, product: { ...found.product, id: '' } }
       }
     },
+    'a product without an id',
   ],
-  // the answer a failed store read leaves (no country), and a store country the project does not list
-  ...[[], ['XX']].map((shippingCountries): [string, (s: Services) => void] => [
+  [
     'getStoreConfig',
-    (s) =>
-      (s.storeConfigService.getStoreConfig = async () => ({
-        shippingCountries,
-        projectCountries: ['US'],
-      })),
-  ]),
+    storeConfig([]),
+    'no shipping country, as a failed store read leaves',
+  ],
+  [
+    'getStoreConfig',
+    storeConfig(['XX']),
+    'a shipping country the project does not list',
+  ],
   [
     'updateCartItem',
     (s) => (s.cartService.updateCartItem = (id) => s.cartService.getCart(id)),
@@ -184,28 +203,29 @@ const sabotages: [string, (services: Services) => void][] = [
       (s.customerService.changeCustomerEmail = async () => {
         throw new TypeError('a bug, not a refusal')
       }),
+    'throws a bug',
   ],
   [
     'changeCustomerEmail',
     (s) =>
       (s.customerService.changeCustomerEmail = () =>
         s.customerService.getCurrentCustomer()),
+    'changes nothing',
   ],
   [
     'getOrder',
     (s) => {
-      // hands any caller the order last created, whoever owns it
       const { createOrder } = s.orderService
       let last: Awaited<ReturnType<typeof createOrder>>
       s.orderService.createOrder = async (request) =>
         (last = await createOrder.call(s.orderService, request))
       s.orderService.getOrder = async () => last
     },
+    'hands any caller the order last created',
   ],
   [
     'getOrder',
     (s) => {
-      // refuses guests, hands any signed-in customer the order last created
       const { createOrder, getOrder } = s.orderService
       let last: Awaited<ReturnType<typeof createOrder>>
       s.orderService.createOrder = async (request) =>
@@ -215,10 +235,11 @@ const sabotages: [string, (services: Services) => void][] = [
           ? last
           : getOrder.call(s.orderService, id)
     },
+    'hands any signed-in customer the order last created',
   ],
 ]
-for (const [method, sabotage] of sabotages) {
-  it(`names a ${method} that does nothing or the wrong thing`, async () => {
+for (const [method, sabotage, label] of sabotages) {
+  it(`names a ${method} that does nothing or the wrong thing${label ? `: ${label}` : ''}`, async () => {
     const problems = await contract(sabotage)
     assert.ok(
       problems.some(
@@ -228,3 +249,15 @@ for (const [method, sabotage] of sabotages) {
     )
   })
 }
+
+it('names a store config without shipping countries by its schema', async () => {
+  const problems = await contract(
+    (s) =>
+      (s.storeConfigService.getStoreConfig = async () =>
+        ({ projectCountries: ['US'] }) as never)
+  )
+  assert.ok(
+    problems.some((p) => p.startsWith('getStoreConfig: shippingCountries')),
+    problems.join('\n')
+  )
+})
