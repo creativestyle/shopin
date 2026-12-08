@@ -1,5 +1,5 @@
 {
-  "exec": "NODE_ENV=development PORT=4000 nest start --watch",
+  "exec": "PORT=4000 nest start --watch",
   "ext": "js,ts",
   "watch": ["../../integrations/*/*/dist"]
 }

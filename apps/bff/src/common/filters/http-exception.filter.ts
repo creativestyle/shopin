@@ -65,7 +65,7 @@ const DEFAULT_ERROR_BODY: ErrorBody = {
   message: 'Internal server error',
 }
 
-/** Set on 5xx bodies only when NODE_ENV is development, never on a deploy that leaves it unset. */
+/** Set on 5xx bodies only when BFF_ERROR_DETAILS is true; off by default. */
 type DevErrorDetail = { layer?: string; detail?: string }
 
 type RequestWithNestException = Request & {
@@ -93,7 +93,7 @@ export class HttpErrorFilter implements ExceptionFilter {
     status: number
   ): DevErrorDetail {
     if (
-      process.env.NODE_ENV !== 'development' ||
+      process.env.BFF_ERROR_DETAILS !== 'true' ||
       status < HttpStatus.INTERNAL_SERVER_ERROR
     ) {
       return {}

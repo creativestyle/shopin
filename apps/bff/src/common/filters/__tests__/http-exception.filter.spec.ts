@@ -282,15 +282,19 @@ describe('HttpErrorFilter', () => {
     })
   })
 
-  describe('error details in development', () => {
-    const nodeEnv = process.env.NODE_ENV
+  describe('error details behind BFF_ERROR_DETAILS', () => {
+    const errorDetails = process.env.BFF_ERROR_DETAILS
 
     afterEach(() => {
-      process.env.NODE_ENV = nodeEnv
+      if (errorDetails === undefined) {
+        delete process.env.BFF_ERROR_DETAILS
+      } else {
+        process.env.BFF_ERROR_DETAILS = errorDetails
+      }
     })
 
-    it('adds the layer and the exception message to a 5xx body', () => {
-      process.env.NODE_ENV = 'development'
+    it('adds the layer and the exception message to a 5xx body when on', () => {
+      process.env.BFF_ERROR_DETAILS = 'true'
       const { host, getJson } = createHttpHostMock()
 
       new HttpErrorFilter().catch(new TypeError('price is not a number'), host)
@@ -303,8 +307,8 @@ describe('HttpErrorFilter', () => {
       })
     })
 
-    it('keeps a 4xx body free of details', () => {
-      process.env.NODE_ENV = 'development'
+    it('keeps a 4xx body free of details when on', () => {
+      process.env.BFF_ERROR_DETAILS = 'true'
       const { host, getJson } = createHttpHostMock()
 
       new HttpErrorFilter().catch(new NotFoundException(), host)
@@ -312,13 +316,13 @@ describe('HttpErrorFilter', () => {
       expect(getJson()).toEqual({ statusCode: 404, message: 'Not Found' })
     })
 
-    it.each([['production'], ['test'], [undefined]])(
-      'adds no details when NODE_ENV is %s',
-      (env) => {
-        if (env === undefined) {
-          delete process.env.NODE_ENV
+    it.each([['false'], ['1'], [''], [undefined]])(
+      'adds no details when BFF_ERROR_DETAILS is %p',
+      (value) => {
+        if (value === undefined) {
+          delete process.env.BFF_ERROR_DETAILS
         } else {
-          process.env.NODE_ENV = env
+          process.env.BFF_ERROR_DETAILS = value
         }
         const { host, getJson } = createHttpHostMock()
 
