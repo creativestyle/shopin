@@ -99,6 +99,8 @@ export async function ContentPage({ slug, isDraft = false }: ContentPageProps) {
               teaser={teaser}
               index={i}
               imagePreload={i === 0}
+              // Carousels in the second block usually still show on first paint
+              imageEager={i === 1}
             />
           </StandardContainer>
         )

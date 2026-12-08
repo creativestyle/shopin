@@ -6,10 +6,12 @@ export async function TeaserProductCarouselBlock({
   teaser,
   carouselId,
   imagePreload,
+  imageEager,
 }: {
   teaser: ProductCarouselTeaser
   carouselId?: string
   imagePreload?: boolean
+  imageEager?: boolean
 }) {
   const [locale, t] = await Promise.all([
     getLocale(),
@@ -39,6 +41,7 @@ export async function TeaserProductCarouselBlock({
         products={products}
         locale={locale}
         imagePreload={imagePreload}
+        imageEager={imageEager}
         carouselId={carouselId}
       />
     </div>

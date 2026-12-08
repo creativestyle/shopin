@@ -16,11 +16,11 @@ const installed = (id: string, category: Category): InstalledIntegration => ({
   },
 })
 
-// A demo with commercetools as the default commerce and mock as a visitor's other choice
-const DEMO = resolveIntegrations(
-  { demo: true, commerce: ['commercetools', 'mock'] },
-  [installed('commercetools', 'commerce'), installed('mock', 'commerce')]
-)
+// A demo with acme as the default commerce and mock as a visitor's other choice
+const DEMO = resolveIntegrations({ demo: true, commerce: ['acme', 'mock'] }, [
+  installed('acme', 'commerce'),
+  installed('mock', 'commerce'),
+])
 
 describe('wishlist keys across commerce integrations', () => {
   it("keeps main's keys for the config's default commerce", () => {
@@ -33,12 +33,10 @@ describe('wishlist keys across commerce integrations', () => {
     const mock = new WishlistKeyService(
       selectionFor(DEMO, 'mock_none_none_none_none')
     )
-    const commercetools = new WishlistKeyService(selectionFor(DEMO, undefined))
+    const acme = new WishlistKeyService(selectionFor(DEMO, undefined))
 
     expect(mock.getGuestWishlistKey()).toBe('wishlist-guest-mock')
     expect(mock.getLoggedInWishlistKey()).toBe('wishlist-logged-mock')
-    expect(commercetools.getGuestWishlistKey()).not.toBe(
-      mock.getGuestWishlistKey()
-    )
+    expect(acme.getGuestWishlistKey()).not.toBe(mock.getGuestWishlistKey())
   })
 })

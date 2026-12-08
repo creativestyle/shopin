@@ -6,7 +6,9 @@ const ASSET = 'https://images.ctfassets.net/space/asset/photo.jpg'
 const [api] = images
 
 function load(src: string, width: number, quality?: number): string {
-  if (!api?.loader) throw new Error('the Images API source has no loader')
+  if (!api?.loader) {
+    throw new Error('the Images API source has no loader')
+  }
   return api.loader({ src, width, quality })
 }
 
@@ -32,6 +34,6 @@ describe('Contentful images', () => {
 
 describe('Contentful preview', () => {
   it('lets the Contentful web app frame the preview, read as ?secret=&slug=&locale=', () => {
-    expect(preview).toEqual({ origins: ['https://app.contentful.com'] })
+    expect(preview({})).toEqual({ origins: ['https://app.contentful.com'] })
   })
 })

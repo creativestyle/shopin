@@ -12,11 +12,11 @@ jest.mock('@/lib/variant/registry', () => ({
       cookie: 'integrations',
       header: 'X-Integrations',
       allowed: [
-        'commercetools_none_contentful_none_commercetools',
+        'acme_none_pages_none_acme',
         'mock_none_mock_mock_mock',
-        'commercetools_algolia_contentful_none_commercetools',
+        'acme_finder_pages_none_acme',
       ],
-      defaultValue: 'commercetools_none_contentful_none_commercetools',
+      defaultValue: 'acme_none_pages_none_acme',
     },
   ],
 }))

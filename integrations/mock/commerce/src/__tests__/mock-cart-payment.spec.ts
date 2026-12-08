@@ -3,15 +3,11 @@ import {
   CartVersionConflictError,
 } from '@core/contracts/cart/cart'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
-import { CartService } from '..'
+import { createCartService } from './create-cart-service'
 import { CartPaymentService } from '../services/cart-payment.service'
 
 function createServices() {
-  const cartService = new CartService(
-    { getCurrentLanguage: () => 'en-US' } as never,
-    { setContext: jest.fn(), warn: jest.fn() } as never,
-    { getOwner: async () => undefined } as never
-  )
+  const cartService = createCartService()
   return { cartService, paymentService: new CartPaymentService(cartService) }
 }
 

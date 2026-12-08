@@ -10,7 +10,10 @@ import { ServerClientService } from '@integrations/commercetools-core'
 import { MyCustomerApiResponseSchema } from '../schemas/customer'
 import { mapUpdateCustomerRequestToActions } from '../helpers/customer-update-actions'
 import { mapCustomerToResponse } from '../mappers/customer'
-import { isDuplicateEmailError } from '@integrations/commercetools-core'
+import {
+  isConcurrentModificationError,
+  isDuplicateEmailError,
+} from '@integrations/commercetools-core'
 import { isInvalidCurrentPasswordError } from '../helpers/is-invalid-current-password-error'
 import { isInvalidCredentialsError } from '../helpers/is-invalid-credentials-error'
 import { hasStatusCode } from '../helpers/has-status-code'
@@ -125,7 +128,7 @@ export class CommercetoolsCustomerService {
     try {
       await this.postPasswordChange(changeCustomerPasswordRequest).catch(
         (error: unknown) => {
-          if (!hasStatusCode(error) || error.statusCode !== 409) {
+          if (!isConcurrentModificationError(error)) {
             throw error
           }
           // Customer changed since its version was read; retry once with a fresh one

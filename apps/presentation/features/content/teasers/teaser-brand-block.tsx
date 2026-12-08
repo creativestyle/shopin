@@ -14,9 +14,11 @@ import {
 function TeaserBrandItemContent({
   item,
   preload,
+  eager,
 }: {
   item: TeaserBrandItem
   preload?: boolean
+  eager?: boolean
 }) {
   return (
     <>
@@ -28,6 +30,7 @@ function TeaserBrandItemContent({
             className='object-cover'
             sizes='(min-width: 1536px) 192px, (min-width: 1280px) 160px, (min-width: 1024px) 170px, (min-width: 768px) 192px, (min-width: 640px) 320px, 50vw'
             preload={preload}
+            eager={eager}
           />
         </div>
       )}
@@ -38,10 +41,12 @@ function TeaserBrandItemContent({
 export function TeaserBrandBlock({
   teaser,
   imagePreload,
+  imageEager,
   carouselId,
 }: {
   teaser: BrandTeaser
   imagePreload?: boolean
+  imageEager?: boolean
   carouselId?: string
 }) {
   const { title, items } = teaser
@@ -51,6 +56,8 @@ export function TeaserBrandBlock({
 
   const shouldPreload = (index: number) =>
     imagePreload && index < BRAND_CAROUSEL_PRELOAD_ITEM_COUNT
+  const shouldLoadEagerly = (index: number) =>
+    imageEager && index < BRAND_CAROUSEL_PRELOAD_ITEM_COUNT
 
   return (
     <div className='space-y-2'>
@@ -76,12 +83,14 @@ export function TeaserBrandBlock({
                   <TeaserBrandItemContent
                     item={item}
                     preload={shouldPreload(index)}
+                    eager={shouldLoadEagerly(index)}
                   />
                 </CmsLink>
               ) : (
                 <TeaserBrandItemContent
                   item={item}
                   preload={shouldPreload(index)}
+                  eager={shouldLoadEagerly(index)}
                 />
               )}
             </Card>

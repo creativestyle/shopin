@@ -28,13 +28,14 @@ function parseStoreKeys(raw: string): Map<SupportedLocale, string> {
   return map
 }
 
-let storeKeyMap: Map<SupportedLocale, string> | null = null
+let storeKeyMap: { raw: string; map: Map<SupportedLocale, string> } | null =
+  null
 
-function getStoreKeyMap(): Map<SupportedLocale, string> {
-  if (storeKeyMap) {
-    return storeKeyMap
+function getStoreKeyMap(raw: string): Map<SupportedLocale, string> {
+  if (storeKeyMap?.raw === raw) {
+    return storeKeyMap.map
   }
-  const map = parseStoreKeys(process.env.COMMERCETOOLS_STORE_KEYS ?? '')
+  const map = parseStoreKeys(raw)
   if (map.size > 0) {
     for (const lang of I18N_CONFIG.supportedLocales) {
       if (!map.has(lang)) {
@@ -45,14 +46,16 @@ function getStoreKeyMap(): Map<SupportedLocale, string> {
       }
     }
   }
-  storeKeyMap = map
-  return storeKeyMap
+  storeKeyMap = { raw, map }
+  return map
 }
 
+/** `storeKeys`: COMMERCETOOLS_STORE_KEYS, e.g. `en-US:us-store,de-DE:eu-store` (empty: the locale's own store). */
 export function getCtStoreKeyForLanguage(
-  language: SupportedLocale | string
+  language: SupportedLocale | string,
+  storeKeys: string
 ): string {
-  const overrideKey = getStoreKeyMap().get(language as SupportedLocale)
+  const overrideKey = getStoreKeyMap(storeKeys).get(language as SupportedLocale)
   if (overrideKey) {
     return overrideKey
   }

@@ -1,3 +1,4 @@
+import { SORT_OPTIONS, type SortOption } from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { ProductCardWithAttributes } from '../generators'
 
@@ -84,4 +85,32 @@ export function filterProductCards(
     }
     return true
   })
+}
+
+/** Orders the cards by price or name; the other sort options keep the generated order. */
+export function sortProductCards(
+  products: ProductCardWithAttributes[],
+  sort: SortOption
+): ProductCardWithAttributes[] {
+  const byPrice =
+    (direction: 1 | -1) =>
+    (a: ProductCardWithAttributes, b: ProductCardWithAttributes) => {
+      const priceA = getEffectivePrice(a)
+      const priceB = getEffectivePrice(b)
+      // Cards without a price go last, whatever the direction
+      if (priceA === undefined || priceB === undefined) {
+        return Number(priceA === undefined) - Number(priceB === undefined)
+      }
+      return direction * (priceA - priceB)
+    }
+  switch (sort) {
+    case SORT_OPTIONS.PRICE_ASC:
+      return [...products].sort(byPrice(1))
+    case SORT_OPTIONS.PRICE_DESC:
+      return [...products].sort(byPrice(-1))
+    case SORT_OPTIONS.NAME_ASC:
+      return [...products].sort((a, b) => a.name.localeCompare(b.name))
+    default:
+      return products
+  }
 }

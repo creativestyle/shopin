@@ -1,10 +1,10 @@
 # @apps/bff
 
-NestJS Backend for Frontend (BFF) for the SHOPin storefront accelerator. Exposes a unified REST API for products, cart, checkout, auth, content, and navigation; routes requests to [integrations](../../integrations) (e.g. Commercetools, Contentful, mock) based on the selected data source.
+NestJS Backend for Frontend (BFF) for the SHOPin storefront accelerator. Exposes a unified REST API for products, cart, checkout, auth, content, and navigation; routes each category's requests to the [integration](../../integrations) the shop config names.
 
 ## Overview
 
-The BFF sits between the Next.js storefront and e-commerce/CMS back ends. It provides a single, consistent API regardless of whether the data comes from Commercetools or the mock integration.
+The BFF sits between the Next.js storefront and e-commerce/CMS back ends. It provides a single, consistent API whichever integration serves the data.
 
 ## Architecture
 
@@ -45,9 +45,9 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 - **`BFF_INTERNAL_SECRET`** – Shared secret for the presentation server's per-shopper calls (checkout guard, and the session check on every account, sign-in and sign-up page view); requests carrying it skip rate limiting. Set the same value for **both** the presentation and BFF apps; when unset, those calls are rate-limited by the Next.js server's IP and share one bucket, and once it runs out the account and auth pages fall back to the client-side guard
 - **`JWT_ENCRYPTION_KEY`**, **`JWT_SIGNING_KEY`** – Token encryption/signing
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling
-- **`NEXT_DRAFT_MODE_SECRET`** – Contentful draft/preview (only when the shop config uses Contentful)
+- **`NEXT_DRAFT_MODE_SECRET`** – CMS draft/preview (only when the configured CMS has a preview)
 
-Each integration declares the variables it reads in its `src/descriptor.ts`; `npm run setup` adds the missing names to
+Each integration declares the variables it reads in its `src/descriptor.ts`; `npm run setup` lists the names missing from
 `.env`. For the full list and descriptions, see [root `.env.example`](../../.env.example) and the [root README – Installation](../../README.md#installation).
 
 ## License

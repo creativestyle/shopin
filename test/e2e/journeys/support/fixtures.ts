@@ -8,10 +8,12 @@
  *   skipped with a reason in CI. Both are reported as not run.
  * - On the local mock stack, any browser request to an outside host fails the test.
  * - `faults` drives the fault proxy and resets it after the test.
+ * - `mockInbox` reads the mail mock auth keeps; skipped on a deployed stack.
  * - `newAccount` registers an account the test signs in to itself.
  * - `signedInTest` signs in (per test) as an account only its worker uses, with
  *   an empty cart. `freshAccountTest` signs in as an account of its own, for
- *   tests that change the password, e-mail, addresses or order history.
+ *   tests that change the account: its name, addresses, password, e-mail or
+ *   order history.
  * - `newAccountContext` is a second browser signed in as `newAccount`;
  *   `signUpAccount` holds the details of an account a test registers itself.
  * - On another integration, each test's cart and wishlist are emptied after it
@@ -27,11 +29,17 @@ import {
 } from '@playwright/test'
 import { BFF_URL, STOREFRONT_URL, USES_EXTERNAL_STACK } from '../../config'
 import { isMockRun, resolveIntegrations } from '../../stack/integration-choice'
-import { bffApi, emptyCart, emptyWishlist, signInThroughBff } from './bff-api'
+import {
+  bffApi,
+  emptyCart,
+  emptyWishlist,
+  readPasswordResetToken,
+  signInThroughBff,
+} from './bff-api'
 import { journeyStorageState } from './cookies'
 import { faultProxy, type FaultProxy } from './faults'
 import { logCreated } from './run'
-import { uniqueEmail } from './test-data'
+import { newPassword, uniqueEmail } from './test-data'
 
 const INTEGRATIONS = resolveIntegrations()
 
@@ -55,10 +63,16 @@ export interface Account {
   lastName: string
 }
 
+/** The mail mock auth keeps instead of sending it. */
+export interface MockInbox {
+  passwordResetToken(email: string): Promise<string>
+}
+
 type StorageState = Awaited<ReturnType<typeof signIn>>
 
 type TestFixtures = {
   faults: FaultProxy
+  mockInbox: MockInbox
   newAccount: Account
   newAccountContext: BrowserContext
   signUpAccount: Account
@@ -81,7 +95,7 @@ async function newApiContext(browser: Browser) {
 function accountDetails(label: string): Account {
   return {
     email: uniqueEmail(label),
-    password: `E2e-${Math.random().toString(36).slice(2, 10)}`,
+    password: newPassword(),
     firstName: 'E2E',
     lastName: label,
   }
@@ -217,6 +231,17 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await faultProxy.reset()
   },
 
+  /** The local stack's mock inbox; a deployed stack keeps it off, so the test is skipped there. */
+  mockInbox: async ({ request }, use, testInfo) => {
+    testInfo.skip(
+      USES_EXTERNAL_STACK,
+      'needs the mock inbox of the local stack'
+    )
+    await use({
+      passwordResetToken: (email) => readPasswordResetToken(request, email),
+    })
+  },
+
   /** An account of its own, not signed in: for a guest who signs in later. */
   newAccount: async ({ browser }, use) => {
     await use(await createAccount(browser, 'new'))
@@ -284,8 +309,9 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
 /**
  * Signs in (per test) as the worker's account, with an empty cart. A test that
- * signs out ends only its own session; one that changes the password, e-mail,
- * addresses or order history uses `freshAccountTest` instead.
+ * signs out ends only its own session; one that changes the account (its
+ * name, addresses, password, e-mail or order history) uses `freshAccountTest`
+ * instead.
  */
 export const signedInTest = test.extend<{
   signedInState: StorageState
@@ -300,7 +326,7 @@ export const signedInTest = test.extend<{
   emptyCustomerCart: [emptyCustomerCartFixture, { auto: true }],
 })
 
-/** Signs in as an account of its own: for tests that change the account (password, e-mail, addresses, orders) or end its access. */
+/** Signs in as an account of its own: for tests that change the account (name, password, e-mail, addresses, orders) or end its access. */
 export const freshAccountTest = test.extend<{
   freshAccount: Account
   signedInState: StorageState

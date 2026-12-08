@@ -36,11 +36,15 @@ export class DataSourceFactory {
     private readonly request: RequestSelection
   ) {}
 
-  /** The chosen integration's port, its failures read by the integration's own classifier when it has one. */
-  private port<C extends Category>(category: C): Port<C> | undefined {
-    const chosen = this.integrations.byCategory[category].find(
+  private chosen(category: Category): InstalledIntegration | undefined {
+    return this.integrations.byCategory[category].find(
       ({ id }) => id === this.request.selection[category]
     )
+  }
+
+  /** The chosen integration's port, its failures read by the integration's own classifier when it has one. */
+  private port<C extends Category>(category: C): Port<C> | undefined {
+    const chosen = this.chosen(category)
     if (!chosen) {
       return undefined
     }
