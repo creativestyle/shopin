@@ -15,6 +15,7 @@ import {
   ApiInternalServerErrorResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
+  ApiResponse,
 } from '@nestjs/swagger'
 import { SecureRateLimit } from '../../common/throttler/secure-rate-limit.decorator'
 import { PaymentService } from './payment.service'
@@ -91,6 +92,10 @@ export class PaymentController {
   })
   @ApiBadRequestResponse({
     description: 'Invalid request data',
+  })
+  @ApiResponse({
+    status: HttpStatus.LOCKED,
+    description: 'An earlier payment of the cart may still pay',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',

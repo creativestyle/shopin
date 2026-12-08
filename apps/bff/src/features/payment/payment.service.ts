@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -19,7 +20,10 @@ import type {
 } from '@core/contracts/cart/payment-method'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
-import type { PaidOrder } from '@core/contracts/core/data-source-interfaces'
+import type {
+  PaidOrder,
+  PaymentAttempt,
+} from '@core/contracts/core/data-source-interfaces'
 
 type Settled = {
   status: PaymentReturnResponse['status']
@@ -97,8 +101,33 @@ export class PaymentService {
   }
 
   /**
-   * A payment for the caller's own cart (from their cookie, never from the request) at its current total. A cart
-   * already ordered (by the provider's confirmation while the shopper was away) reads as none: 404.
+   * A payment the shopper started that may still pay: one that paid, one the provider has pending, paid or authorized,
+   * or an open one (left without paying) the provider will not close.
+   */
+  private async mayPay({ id, state }: PaymentAttempt): Promise<boolean> {
+    if (state !== 'started') {
+      return state === 'paid'
+    }
+    const { paymentService } = this.dataSourceFactory.getServices()
+    try {
+      const { status } = await paymentService.getPaymentResult(id)
+      if (status === 'open') {
+        return !(await paymentService.cancelPayment(id))
+      }
+      return ['pending', 'paid', 'authorized'].includes(status)
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        return false
+      }
+      throw error
+    }
+  }
+
+  /**
+   * A payment for the caller's own cart (from their cookie, never from the request) at its current total, started on
+   * the cart. Refused (423) while an earlier payment of the cart may still pay, or another start of it races this
+   * one, so a cart is paid once; an open one nobody paid is closed first. A cart already ordered (by the provider's
+   * confirmation while the shopper was away) reads as none: 404.
    */
   async initiatePayment(): Promise<{ paymentLink: string }> {
     const cart = await this.cartService.getCart({ withInventory: false })
@@ -107,11 +136,30 @@ export class PaymentService {
     }
     const { cartPaymentService, paymentService } =
       this.dataSourceFactory.getServices()
-    await cartPaymentService.verifyAndUpdatePaymentAmounts(cart.id)
+    const inProgress = new HttpException(
+      'A payment of this cart is in progress',
+      HttpStatus.LOCKED
+    )
+    for (const attempt of await cartPaymentService.getPaymentAttempts(
+      cart.id
+    )) {
+      if (await this.mayPay(attempt)) {
+        throw inProgress
+      }
+    }
     const payment = await paymentService.createPayment({
       cartId: cart.id,
       amount: cart.grandTotal,
     })
+    try {
+      await cartPaymentService.startPayment(cart.id, {
+        id: payment.paymentId,
+        amount: cart.grandTotal,
+      })
+    } catch (error) {
+      // Another start of the cart won meanwhile (two tabs): its payment is the one in progress
+      throw error instanceof ConflictException ? inProgress : error
+    }
     const options = this.cookieService.createCookieOptions(
       PAYMENT_COOKIE_MAX_AGE_MS,
       {
@@ -161,8 +209,8 @@ export class PaymentService {
    * Asks the payment integration for the payment and, when it is paid or authorized, has the commerce integration
    * create the cart's order if the cart's total is still the amount paid (checked and ordered in one step), once:
    * the provider's notification and the shopper's return may come in either order, and both end with the same order.
-   * A cart another payment ordered is not this payment's: unordered, for a refund. `params`: the query of the
-   * shopper's return, if it is one.
+   * A payment the cart's order does not name (another paid it, or the order was refused) is marked refund due, then
+   * logged: unordered. `params`: the query of the shopper's return, if it is one.
    */
   async settle(
     paymentId: string,
@@ -177,8 +225,14 @@ export class PaymentService {
     if (result.status !== 'paid' && result.status !== 'authorized') {
       return { status: 'failed' }
     }
-    const unordered = (reason: string): Settled => {
-      // Paid with no order: the payment needs a refund
+    const confirmed = {
+      id: paymentId,
+      amount: result.amount,
+      status: result.status,
+    }
+    const unordered = async (reason: string): Promise<Settled> => {
+      // Paid with no order: marked for a refund first, so a failed mark is left for the next return or notification
+      await paidOrderService.markRefundDue(result.cartId, confirmed)
       this.logger.error(
         { paymentId, cartId: result.cartId, amount: result.amount },
         reason
@@ -186,7 +240,10 @@ export class PaymentService {
       return { status: 'unordered' }
     }
     // The cart's order answers as paid only the payment that paid it; any other payment of it is refunded
-    const ordered = ({ order, paymentId: paidBy }: PaidOrder): Settled =>
+    const ordered = async ({
+      order,
+      paymentId: paidBy,
+    }: PaidOrder): Promise<Settled> =>
       paidBy === paymentId
         ? { status: 'paid', order }
         : unordered('Cart already ordered by another payment')
@@ -194,36 +251,33 @@ export class PaymentService {
     if (existing) {
       return ordered(existing)
     }
-    // A cart written to between check and order (409) is checked and ordered once more
+    // Any refusal asks for the order first: another caller may have ordered the cart. A cart written to between check
+    // and order (409) is checked and ordered once more
     for (let attempt = 1; ; attempt++) {
+      let refused = 'Paid amount differs from the cart total'
+      let retry = false
       try {
-        const order = await paidOrderService.createOrder(result.cartId, {
-          id: paymentId,
-          amount: result.amount,
-          status: result.status,
-        })
-        return order
-          ? { status: 'paid', order }
-          : unordered('Paid amount differs from the cart total')
-      } catch (error) {
-        // A 4xx refusal is final; anything else (5xx, network) is left for the next return or notification
-        if (
-          error instanceof HttpException &&
-          !(error instanceof ConflictException) &&
-          error.getStatus() < 500
-        ) {
-          return unordered(`Order refused: ${error.message}`)
+        const order = await paidOrderService.createOrder(
+          result.cartId,
+          confirmed
+        )
+        if (order) {
+          return { status: 'paid', order }
         }
-        if (!(error instanceof ConflictException)) {
+      } catch (error) {
+        // A 5xx or no answer is left for the next return or notification
+        if (!(error instanceof HttpException) || error.getStatus() >= 500) {
           throw error
         }
-        const found = await paidOrderService.findOrder(result.cartId)
-        if (found) {
-          return ordered(found)
-        }
-        if (attempt === 2) {
-          return unordered('Cart changed after payment')
-        }
+        retry = error instanceof ConflictException && attempt === 1
+        refused = `Order refused: ${error.message}`
+      }
+      const found = await paidOrderService.findOrder(result.cartId)
+      if (found) {
+        return ordered(found)
+      }
+      if (!retry) {
+        return unordered(refused)
       }
     }
   }

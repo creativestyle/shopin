@@ -1,8 +1,15 @@
-import { ConflictException, Injectable } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
+import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
+import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
 import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
-import { CartService, saveCart } from './cart.service'
+import { CartService, cartStore, saveCart } from './cart.service'
+import { paymentAttemptStore } from './order.service'
 
 @Injectable()
 export class CartPaymentService {
@@ -41,27 +48,29 @@ export class CartPaymentService {
     return this.cartService.getCart(cartId)
   }
 
-  /** The cart may have changed since the payment was set (a discount code, a quantity): bring its amount up to date. */
-  async verifyAndUpdatePaymentAmounts(cartId: string): Promise<void> {
+  /** A new attempt; the cart's payment shows the amount it started at. A start racing another is refused (409). */
+  async startPayment(
+    cartId: string,
+    payment: { id: string; amount: BasicPriceResponse }
+  ): Promise<void> {
     const cart = await this.cartService.getCart(cartId)
     if (!cart.paymentInfo) {
-      throw new Error('No payment method set for cart')
+      throw new BadRequestException('No payment method set for cart')
     }
-    const { amount } = cart.paymentInfo
-    if (
-      amount.regularPriceInCents === cart.grandTotal.regularPriceInCents &&
-      amount.currency === cart.grandTotal.currency
-    ) {
-      return
+    // As commercetools' version check: the cart was written to since it was read
+    if (cartStore.get(cartId)?.version !== cart.version) {
+      throw new ConflictException('The cart changed while starting a payment')
     }
-    if (cart.paymentInfo.status === 'paid') {
-      throw new ConflictException(
-        'Payment has already been successfully processed and cannot be updated.'
-      )
-    }
+    paymentAttemptStore.set(payment.id, { cartId, state: 'started' })
     saveCart({
       ...cart,
-      paymentInfo: { ...cart.paymentInfo, amount: cart.grandTotal },
+      paymentInfo: { ...cart.paymentInfo, amount: payment.amount },
     })
+  }
+
+  async getPaymentAttempts(cartId: string): Promise<PaymentAttempt[]> {
+    return [...paymentAttemptStore]
+      .filter(([, attempt]) => attempt.cartId === cartId)
+      .map(([id, { state }]) => ({ id, state }))
   }
 }

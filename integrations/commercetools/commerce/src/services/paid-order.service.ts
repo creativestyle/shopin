@@ -16,16 +16,28 @@ import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderResponseSchema } from '@core/contracts/order/order'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import { LANGUAGE_TOKEN } from '@core/i18n'
+import type {
+  TransactionState,
+  TransactionType,
+} from '@commercetools/platform-sdk'
 import { ServerClientService } from '@integrations/commercetools-core'
 import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
 import { OrderApiResponseSchema } from '../schemas/order'
-import { mapCartToResponse } from '../mappers/cart'
+import { attemptState, mapCartToResponse } from '../mappers/cart'
 import { mapOrderToResponse } from '../mappers/order'
 import { isNotFoundError } from '../helpers/is-not-found-error'
 import { hasStatusCode } from '../helpers/has-status-code'
 import { OrderService } from './order.service'
 
 const expand = OrderService.ORDER_EXPAND
+
+/** The cart's attempt for the provider's payment: its commercetools Payment, by `interfaceId`. */
+/** The transaction type of what the provider took. */
+const taken = (payment: ConfirmedPayment): TransactionType =>
+  payment.status === 'paid' ? 'Charge' : 'Authorization'
+
+const findAttempt = (cart: CartApiResponse, paymentId: string) =>
+  cart.paymentInfo?.payments?.find(({ obj }) => obj?.interfaceId === paymentId)
 
 /** A commercetools refusal as the port's: 409 the cart or payment changed, 400/422 refused for good, else as is. */
 function refusal(error: unknown) {
@@ -81,6 +93,40 @@ export class PaidOrderService implements PaidOrderPort {
     }
   }
 
+  /**
+   * Records what the provider took, if not yet, and a release of it the payment service has not accepted yet (a
+   * Refund, or a CancelAuthorization for an authorization): an operator, a refund job or a connector picks it up. A
+   * cart that is gone (commercetools deletes idle carts) has nothing to mark.
+   */
+  async markRefundDue(cartId: string, payment: ConfirmedPayment) {
+    const raw = await this.getRawCart(cartId).catch((error: unknown) => {
+      if (error instanceof NotFoundException) {
+        return undefined
+      }
+      throw error
+    })
+    const attempt =
+      raw && findAttempt(CartApiResponseSchema.parse(raw), payment.id)
+    const state = attemptState(attempt?.obj)
+    if (!attempt?.obj || state === 'refundDue') {
+      return
+    }
+    const authorized = payment.status === 'authorized'
+    try {
+      await this.addTransactions(attempt.id, attempt.obj.version, payment, [
+        ...(state === 'started'
+          ? [{ type: taken(payment), state: 'Success' as const }]
+          : []),
+        {
+          type: authorized ? 'CancelAuthorization' : 'Refund',
+          state: 'Initial',
+        },
+      ])
+    } catch (error) {
+      throw refusal(error)
+    }
+  }
+
   async findOrder(cartId: string): Promise<PaidOrder | null> {
     const response = await this.serverClientService
       .getClient()
@@ -99,9 +145,11 @@ export class PaidOrderService implements PaidOrderPort {
       return null
     }
     const { paymentInfo } = OrderApiResponseSchema.parse(order)
-    // The provider's id recorded on the cart's payment before the order (createOrder)
-    const paymentId = paymentInfo?.payments?.[0]?.obj?.interfaceId
-    return { order: this.toOrder(order), paymentId }
+    // The attempt createOrder recorded as paid before the order
+    const paidBy = paymentInfo?.payments?.find(
+      ({ obj }) => attemptState(obj) === 'paid'
+    )
+    return { order: this.toOrder(order), paymentId: paidBy?.obj?.interfaceId }
   }
 
   async createOrder(
@@ -138,56 +186,54 @@ export class PaidOrderService implements PaidOrderPort {
     }
   }
 
-  /**
-   * Records the confirmed payment on the cart's one commercetools Payment (made at method choice), so its order
-   * names the payment that paid it: the provider's id as `interfaceId`, which commercetools never changes once set,
-   * and a successful transaction. A cart with no Payment, or one another payment recorded, is refused for good.
-   */
+  /** Records the confirmed payment on its attempt, so the order names the payment that paid it. */
   private async recordPayment(
     cart: CartApiResponse,
     payment: ConfirmedPayment
   ) {
-    const payments = cart.paymentInfo?.payments ?? []
-    const [{ id, obj } = {}] = payments
-    if (payments.length !== 1 || !id || !obj) {
+    const attempt = findAttempt(cart, payment.id)
+    const state = attemptState(attempt?.obj)
+    if (!attempt?.obj || state === 'refundDue') {
       throw new UnprocessableEntityException(
-        'The cart has no payment to record'
+        'No payment of this id to order the cart for'
       )
     }
-    if (obj.interfaceId === payment.id) {
-      // Recorded by this payment's earlier settling, whose order failed
-      return
+    if (state === 'started') {
+      // Not recorded by this payment's earlier settling, whose order failed
+      await this.addTransactions(attempt.id, attempt.obj.version, payment, [
+        { type: taken(payment), state: 'Success' },
+      ])
     }
-    if (obj.interfaceId) {
-      throw new UnprocessableEntityException(
-        "The cart's payment was recorded for another payment"
-      )
-    }
+  }
+
+  private async addTransactions(
+    id: string,
+    version: number,
+    payment: ConfirmedPayment,
+    transactions: { type: TransactionType; state: TransactionState }[]
+  ) {
     await this.serverClientService
       .getClient()
       .payments()
       .withId({ ID: id })
       .post({
         body: {
-          version: obj.version,
-          actions: [
-            { action: 'setInterfaceId', interfaceId: payment.id },
-            {
-              action: 'addTransaction',
-              transaction: {
-                type: payment.status === 'paid' ? 'Charge' : 'Authorization',
-                amount: {
-                  // The amount isSameAmount checked
-                  centAmount:
-                    payment.amount.discountedPriceInCents ??
-                    payment.amount.regularPriceInCents,
-                  currencyCode: payment.amount.currency,
-                },
-                state: 'Success',
-                interactionId: payment.id,
+          version,
+          actions: transactions.map((transaction) => ({
+            action: 'addTransaction' as const,
+            transaction: {
+              ...transaction,
+              amount: {
+                // The amount the provider confirmed
+                centAmount:
+                  payment.amount.discountedPriceInCents ??
+                  payment.amount.regularPriceInCents,
+                currencyCode: payment.amount.currency,
               },
+              // The attempt's own provider id: what attemptState reads the shop's mark by
+              interactionId: payment.id,
             },
-          ],
+          })),
         },
       })
       .execute()

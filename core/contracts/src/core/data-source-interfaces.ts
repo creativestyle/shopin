@@ -194,12 +194,28 @@ export interface CartService {
   ): Promise<CartResponse>
 }
 
+/** One payment start: the provider's payment id and what the commerce side knows of it. */
+export type PaymentAttempt = {
+  id: string
+  /** started: nothing confirmed yet; paid: confirmed, not refund due; refundDue: paid but never to be ordered */
+  state: 'started' | 'paid' | 'refundDue'
+}
+
 export interface CartPaymentService {
   setPaymentMethod(
     cartId: string,
     request: SetPaymentMethodRequest
   ): Promise<CartResponse>
-  verifyAndUpdatePaymentAmounts(cartId: string): Promise<void>
+  /**
+   * Records a new attempt on the cart: the provider's payment id and the amount (the cart's live total). Earlier
+   * attempts stay on the cart. BadRequestException when no payment method is chosen.
+   */
+  startPayment(
+    cartId: string,
+    payment: { id: string; amount: BasicPriceResponse }
+  ): Promise<void>
+  /** The cart's attempts, oldest first. */
+  getPaymentAttempts(cartId: string): Promise<PaymentAttempt[]>
 }
 
 export interface CustomerService {
@@ -295,6 +311,11 @@ export interface PaymentService {
     paymentId: string,
     params?: Record<string, string>
   ): Promise<PaymentResult>
+  /**
+   * Closes a payment nobody paid (`open`), so its link can no longer pay: true once it is closed, false when the
+   * provider refuses (it was paid meanwhile). Not a void or a refund.
+   */
+  cancelPayment(paymentId: string): Promise<boolean>
 }
 
 /** A payment the payment integration confirmed: what the order records as the payment that paid it. */
@@ -315,16 +336,22 @@ export interface PaidOrderService {
   /** The order made from the cart, if there is one already, with the payment that paid it. */
   findOrder(cartId: string): Promise<PaidOrder | null>
   /**
-   * The cart's order, recording `payment` as the one that paid it, only if the cart's total is still
-   * `payment.amount` (`isSameAmount`); null when it is not. The check and the order are one step: a cart changed after
-   * the check is not ordered. ConflictException when the cart changed meanwhile or already has its order. A refusal
-   * that will not change (cart gone, an order rule refused, the cart's payment recorded for another payment) is a 4xx
-   * HttpException such as NotFoundException or UnprocessableEntityException; anything else is retried.
+   * The cart's order, recording `payment` (the cart's attempt of that id) as the one that paid it, only if the cart's
+   * total is still `payment.amount` (`isSameAmount`); null when it is not. The check and the order are one step: a
+   * cart changed after the check is not ordered. ConflictException when the cart changed meanwhile or already has its
+   * order. A refusal that will not change (cart gone, an order rule refused, no attempt of that id on the cart, an
+   * attempt marked refund due) is a 4xx HttpException such as NotFoundException or UnprocessableEntityException;
+   * anything else is retried.
    */
   createOrder(
     cartId: string,
     payment: ConfirmedPayment
   ): Promise<OrderResponse | null>
+  /**
+   * Marks the cart's attempt of `payment.id` refund due, durably: it is never ordered after this. Repeating it changes
+   * nothing; an id with no attempt on the cart is left alone.
+   */
+  markRefundDue(cartId: string, payment: ConfirmedPayment): Promise<void>
 }
 
 export interface OrderService {

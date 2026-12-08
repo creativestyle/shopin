@@ -168,7 +168,7 @@ const PaymentSchema = z.object({
   obj: z
     .object({
       version: z.number(),
-      // The provider's payment id, once a confirmed payment is recorded on it
+      // The provider's payment id, set when the payment starts (one Payment per attempt)
       interfaceId: z.string().optional(),
       transactions: z
         .array(
@@ -177,6 +177,7 @@ const PaymentSchema = z.object({
             type: z.string(),
             amount: TypedMoneyApiResponseSchema,
             state: z.string(),
+            interactionId: z.string().optional(),
           })
         )
         .optional(),

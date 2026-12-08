@@ -38,7 +38,7 @@ describe('mock CartPaymentService', () => {
     expect(cart.paymentInfo).toEqual(summary)
   })
 
-  it('brings the payment amount up to date with the cart total before the order', async () => {
+  it('starting a payment records it as an attempt, and the cart shows the amount it started at', async () => {
     const { cartService, paymentService } = createServices()
     const { id } = await cartService.createCart()
     await cartService.addToCart(id, 'p-1', undefined, 2)
@@ -49,12 +49,18 @@ describe('mock CartPaymentService', () => {
     })
     const discounted = await cartService.addDiscountCode(id, 'SAVE10')
 
-    await paymentService.verifyAndUpdatePaymentAmounts(id)
+    await paymentService.startPayment(id, {
+      id: 'pay-1',
+      amount: discounted.grandTotal,
+    })
 
     const { paymentInfo, version } = await cartService.getCart(id)
     expect(paymentInfo?.amount).toEqual(discounted.grandTotal)
     expect(version).toBe(discounted.version! + 1)
     expect(paymentInfo?.name).toBe('Invoice')
+    expect(await paymentService.getPaymentAttempts(id)).toEqual([
+      { id: 'pay-1', state: 'started' },
+    ])
   })
 
   it('setting the payment is a new cart version, as every other write', async () => {

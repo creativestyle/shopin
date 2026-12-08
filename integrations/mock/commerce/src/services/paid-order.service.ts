@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
 import { randomUUID } from 'crypto'
@@ -14,7 +15,12 @@ import { isSameAmount } from '@core/contracts/core/basic-price'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderResponseSchema } from '@core/contracts/order/order'
 import { cartOwnerStore, cartStore } from './cart.service'
-import { orderedCartStore, orderOwnerStore, orderStore } from './order.service'
+import {
+  orderedCartStore,
+  orderOwnerStore,
+  orderStore,
+  paymentAttemptStore,
+} from './order.service'
 
 /** A paid cart's order with no session: the mock's stores directly; the order keeps the cart's owner. */
 @Injectable()
@@ -44,6 +50,12 @@ export class PaidOrderService implements PaidOrderPort {
     if (!isSameAmount(cart.grandTotal, payment.amount)) {
       return null
     }
+    const attempt = paymentAttemptStore.get(payment.id)
+    if (attempt?.cartId !== cartId || attempt.state === 'refundDue') {
+      throw new UnprocessableEntityException(
+        'No payment of this id to order the cart for'
+      )
+    }
 
     const order = OrderResponseSchema.parse({
       ...cart,
@@ -63,6 +75,7 @@ export class PaidOrderService implements PaidOrderPort {
     cartOwnerStore.delete(cartId)
     cartStore.delete(cartId)
     orderStore.set(order.id, order)
+    attempt.state = 'paid'
     orderedCartStore.set(cartId, {
       orderId: order.id,
       paymentId: payment.id,
@@ -70,5 +83,15 @@ export class PaidOrderService implements PaidOrderPort {
     this.logger.info({ orderId: order.id }, 'Order created')
 
     return order
+  }
+
+  async markRefundDue(
+    cartId: string,
+    payment: ConfirmedPayment
+  ): Promise<void> {
+    const attempt = paymentAttemptStore.get(payment.id)
+    if (attempt?.cartId === cartId) {
+      attempt.state = 'refundDue'
+    }
   }
 }

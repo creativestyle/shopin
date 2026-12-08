@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
 import { DEFAULT_ORDER_PAGE_SIZE } from '@core/contracts/order/order'
+import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
 import type {
   GetOrdersRequest,
   OrderResponse,
@@ -22,6 +23,11 @@ export const orderOwnerStore = new Map<string, string>()
 export const orderedCartStore = new Map<
   string,
   { orderId: string; paymentId: string }
+>()
+// Provider payment id -> its attempt on a cart (startPayment), in the order they started
+export const paymentAttemptStore = new Map<
+  string,
+  { cartId: string; state: PaymentAttempt['state'] }
 >()
 
 /** At sign-in, the guest's orders join the customer's history, as in commercetools. */

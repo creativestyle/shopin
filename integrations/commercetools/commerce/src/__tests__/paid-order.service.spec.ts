@@ -11,18 +11,36 @@ const money = (centAmount: number, currencyCode = 'EUR') => ({
 })
 const amount = { regularPriceInCents: 2000, currency: 'EUR', fractionDigits: 2 }
 const paid = { id: 'psp-1', amount, status: 'paid' as const }
-/** The cart's commercetools Payment (expanded), created at method choice; `interfaceId` once a payment is recorded. */
-const paymentInfo = (interfaceId?: string) => ({
-  payments: [
-    { typeId: 'payment', id: 'ct-pay-1', obj: { version: 3, interfaceId } },
-  ],
+const charged = {
+  id: 'tx-1',
+  type: 'Charge',
+  state: 'Success',
+  amount: money(2000),
+}
+/** The shop's mark on an attempt: a Refund it has not accepted yet, for the attempt's own provider id. */
+const refundDue = (interactionId: string) => ({
+  id: 'tx-2',
+  type: 'Refund',
+  state: 'Initial',
+  amount: money(2000),
+  interactionId,
+})
+/** A cart's commercetools Payments (expanded), `ct-pay-1` first: one per attempt, by the provider's id (`interfaceId`). */
+const paymentInfo = (
+  ...attempts: { interfaceId?: string; transactions?: object[] }[]
+) => ({
+  payments: attempts.map((attempt, index) => ({
+    typeId: 'payment',
+    id: `ct-pay-${index + 1}`,
+    obj: { version: 3, ...attempt },
+  })),
 })
 const rawCart = {
   id: 'cart-1',
   version: 7,
   totalPrice: money(2000),
   lineItems: [],
-  paymentInfo: paymentInfo(),
+  paymentInfo: paymentInfo({ interfaceId: 'psp-1' }),
 }
 const rawOrder = {
   id: 'order-1',
@@ -32,7 +50,7 @@ const rawOrder = {
   totalPrice: money(2000),
   lineItems: [],
   orderState: 'Open',
-  paymentInfo: paymentInfo('psp-1'),
+  paymentInfo: paymentInfo({ interfaceId: 'psp-1', transactions: [charged] }),
 }
 
 const httpError = (statusCode: number) =>
@@ -56,21 +74,30 @@ function createService({
   const ordersGet = jest.fn(() => ({
     execute: async () => ({ body: { results: [await order()] } }),
   }))
+  const paymentWithId = jest.fn(() => ({ post: paymentPost }))
   const client = {
     carts: () => ({ withId: () => ({ get: cartGet }) }),
-    payments: () => ({ withId: () => ({ post: paymentPost }) }),
+    payments: () => ({ withId: paymentWithId }),
     orders: () => ({ post, get: ordersGet }),
   }
   const service = new PaidOrderService(
     { getClient: () => client } as never,
     { getCurrentLanguage: () => 'en-US' } as never
   )
-  return { service, post, paymentPost, cartGet, ordersGet }
+  return { service, post, paymentPost, paymentWithId, cartGet, ordersGet }
 }
 
 describe('commercetools PaidOrderService.findOrder', () => {
-  it('returns the order with the payment id it was created with, read through the expanded payment', async () => {
-    const { service, ordersGet } = createService()
+  it('returns the order with the payment that paid it, read through the expanded payments', async () => {
+    const { service, ordersGet } = createService({
+      order: async () => ({
+        ...rawOrder,
+        paymentInfo: paymentInfo(
+          { interfaceId: 'psp-0', transactions: [charged, refundDue('psp-0')] },
+          { interfaceId: 'psp-1', transactions: [charged] }
+        ),
+      }),
+    })
 
     const found = await service.findOrder('cart-1')
 
@@ -84,9 +111,29 @@ describe('commercetools PaidOrderService.findOrder', () => {
     })
   })
 
-  it('returns no payment id for an order whose payment recorded none', async () => {
+  it('still names the payer after a refund of its own (a return of goods)', async () => {
     const { service } = createService({
-      order: async () => ({ ...rawOrder, paymentInfo: paymentInfo() }),
+      order: async () => ({
+        ...rawOrder,
+        paymentInfo: paymentInfo({
+          interfaceId: 'psp-1',
+          transactions: [
+            charged,
+            { ...refundDue('refund-77'), state: 'Success' },
+          ],
+        }),
+      }),
+    })
+
+    expect((await service.findOrder('cart-1'))?.paymentId).toBe('psp-1')
+  })
+
+  it('returns no payment id for an order no payment paid', async () => {
+    const { service } = createService({
+      order: async () => ({
+        ...rawOrder,
+        paymentInfo: paymentInfo({ interfaceId: 'psp-1' }),
+      }),
     })
 
     expect(await service.findOrder('cart-1')).toEqual({
@@ -114,24 +161,33 @@ describe('commercetools PaidOrderService.createOrder', () => {
     ['paid', 'Charge'],
     ['authorized', 'Authorization'],
   ] as const)(
-    "records a %s payment on the cart's payment before ordering",
+    "records a %s payment on its own attempt's Payment before ordering",
     async (status, type) => {
-      const { service, paymentPost, post, cartGet } = createService()
+      const { service, paymentPost, paymentWithId, post, cartGet } =
+        createService({
+          cart: async () => ({
+            ...rawCart,
+            paymentInfo: paymentInfo(
+              { interfaceId: 'psp-0' },
+              { interfaceId: 'psp-1' }
+            ),
+          }),
+        })
 
       await service.createOrder('cart-1', { ...paid, status })
 
-      // The cart's payment is read expanded: its version and interfaceId
+      // The cart's payments are read expanded: their versions and interfaceIds
       expect(cartGet).toHaveBeenCalledWith({
         queryArgs: {
           expand: expect.arrayContaining(['paymentInfo.payments[*]']),
         },
       })
 
+      expect(paymentWithId).toHaveBeenCalledWith({ ID: 'ct-pay-2' })
       expect(paymentPost).toHaveBeenCalledWith({
         body: {
           version: 3,
           actions: [
-            { action: 'setInterfaceId', interfaceId: 'psp-1' },
             {
               action: 'addTransaction',
               transaction: {
@@ -150,9 +206,15 @@ describe('commercetools PaidOrderService.createOrder', () => {
     }
   )
 
-  it('orders a cart whose payment this payment recorded already, without recording it twice', async () => {
+  it('orders a cart this payment was recorded on already, without recording it twice', async () => {
     const { service, paymentPost, post } = createService({
-      cart: async () => ({ ...rawCart, paymentInfo: paymentInfo('psp-1') }),
+      cart: async () => ({
+        ...rawCart,
+        paymentInfo: paymentInfo({
+          interfaceId: 'psp-1',
+          transactions: [charged],
+        }),
+      }),
     })
 
     expect((await service.createOrder('cart-1', paid))?.id).toBe('order-1')
@@ -161,9 +223,16 @@ describe('commercetools PaidOrderService.createOrder', () => {
   })
 
   it.each([
-    ['recorded for another payment', paymentInfo('psp-0')],
-    ['without a payment', { payments: [] }],
-  ])('refuses for good, and orders nothing, a cart %s', async (_, info) => {
+    ['never started on the cart', paymentInfo({ interfaceId: 'psp-0' }, {})],
+    ['on a cart without payments', { payments: [] }],
+    [
+      'marked refund due',
+      paymentInfo({
+        interfaceId: 'psp-1',
+        transactions: [charged, refundDue('psp-1')],
+      }),
+    ],
+  ])('refuses for good, and orders nothing, a payment %s', async (_, info) => {
     const { service, paymentPost, post } = createService({
       cart: async () => ({ ...rawCart, paymentInfo: info }),
     })
@@ -267,5 +336,115 @@ describe('commercetools PaidOrderService.createOrder', () => {
       NotFoundException
     )
     expect(post).not.toHaveBeenCalled()
+  })
+})
+
+describe('commercetools PaidOrderService.markRefundDue', () => {
+  it('marks its attempt refund due: a Refund of the amount paid, not yet accepted by the payment service', async () => {
+    const { service, paymentPost, paymentWithId } = createService({
+      cart: async () => ({
+        ...rawCart,
+        cartState: 'Ordered',
+        paymentInfo: paymentInfo(
+          { interfaceId: 'psp-0', transactions: [charged] },
+          { interfaceId: 'psp-1', transactions: [charged] }
+        ),
+      }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    expect(paymentWithId).toHaveBeenCalledWith({ ID: 'ct-pay-2' })
+    expect(paymentPost).toHaveBeenCalledWith({
+      body: {
+        version: 3,
+        actions: [
+          {
+            action: 'addTransaction',
+            transaction: {
+              type: 'Refund',
+              amount: money(2000),
+              state: 'Initial',
+              interactionId: 'psp-1',
+            },
+          },
+        ],
+      },
+    })
+  })
+
+  it.each([
+    ['paid', 'Charge', 'Refund'],
+    ['authorized', 'Authorization', 'CancelAuthorization'],
+  ] as const)(
+    'records a %s attempt that never paid for an order (its amount was not the cart total), and marks it: %s, then %s',
+    async (status, taken, release) => {
+      const { service, paymentPost, paymentWithId } = createService()
+
+      await service.markRefundDue('cart-1', { ...paid, status })
+
+      expect(paymentWithId).toHaveBeenCalledWith({ ID: 'ct-pay-1' })
+      const transaction = { amount: money(2000), interactionId: 'psp-1' }
+      expect(paymentPost).toHaveBeenCalledWith({
+        body: {
+          version: 3,
+          actions: [
+            {
+              action: 'addTransaction',
+              transaction: { ...transaction, type: taken, state: 'Success' },
+            },
+            {
+              action: 'addTransaction',
+              transaction: { ...transaction, type: release, state: 'Initial' },
+            },
+          ],
+        },
+      })
+    }
+  )
+
+  it('marks nothing on a cart that is gone (commercetools deletes idle carts)', async () => {
+    const { service, paymentPost } = createService({
+      cart: async () => {
+        throw httpError(404)
+      },
+    })
+
+    await expect(service.markRefundDue('cart-1', paid)).resolves.toBeUndefined()
+    expect(paymentPost).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'an attempt already marked',
+      paymentInfo({
+        interfaceId: 'psp-1',
+        transactions: [charged, refundDue('psp-1')],
+      }),
+    ],
+    [
+      'a payment never started on the cart',
+      paymentInfo({ interfaceId: 'psp-0' }),
+    ],
+  ])('leaves %s alone', async (_, info) => {
+    const { service, paymentPost } = createService({
+      cart: async () => ({ ...rawCart, paymentInfo: info }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    expect(paymentPost).not.toHaveBeenCalled()
+  })
+
+  it('reports a payment changed since it was read as a conflict', async () => {
+    const { service } = createService({
+      payment: async () => {
+        throw httpError(409)
+      },
+    })
+
+    await expect(service.markRefundDue('cart-1', paid)).rejects.toBeInstanceOf(
+      ConflictException
+    )
   })
 })

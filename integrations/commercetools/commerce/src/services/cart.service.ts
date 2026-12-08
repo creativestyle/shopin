@@ -268,15 +268,18 @@ export class CartService {
     return response.body
   }
 
+  /** `expectedVersion`: the version the caller read, so a cart written to since then is refused (409). */
   async updateCartWithActions(
     cartId: string,
     actionsData: unknown[],
-    withInventory = false
+    withInventory = false,
+    expectedVersion?: number
   ): Promise<CartResponse> {
     const currentLanguage = await this.getCurrentLanguage()
     const responseBody = await this.updateCartWithActionsRaw(
       cartId,
-      actionsData
+      actionsData,
+      expectedVersion
     )
     return this.processCartResponse(
       responseBody,

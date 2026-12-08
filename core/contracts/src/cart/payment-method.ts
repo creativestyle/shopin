@@ -42,7 +42,15 @@ export type SetPaymentMethodRequest = z.infer<
 export const PaymentResultSchema = z.object({
   cartId: z.string(),
   amount: BasicPriceResponseSchema,
-  status: z.enum(['paid', 'authorized', 'pending', 'failed', 'cancelled']),
+  // open: nothing done with it yet (the shopper left the provider's page without paying)
+  status: z.enum([
+    'paid',
+    'authorized',
+    'pending',
+    'open',
+    'failed',
+    'cancelled',
+  ]),
 })
 
 export type PaymentResult = z.infer<typeof PaymentResultSchema>

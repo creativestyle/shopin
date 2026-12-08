@@ -13,7 +13,7 @@ import {
   PaymentMethodsResponseSchema,
 } from '@core/contracts/cart/payment-method'
 
-type Outcome = Exclude<PaymentResult['status'], 'authorized'>
+type Outcome = Exclude<PaymentResult['status'], 'authorized' | 'open'>
 
 const OUTCOMES: readonly Outcome[] = ['paid', 'pending', 'failed', 'cancelled']
 
@@ -86,9 +86,19 @@ export class PaymentService {
     return { paymentId, paymentLink: `${baseUrl}/demo/payment/${paymentId}` }
   }
 
+  /** Closes an undecided payment: its page can no longer pay it. A decided one stays as it is; only a failed one could not pay. */
+  async cancelPayment(paymentId: string): Promise<boolean> {
+    const payment = paymentStore.get(paymentId)
+    if (!payment) {
+      throw new NotFoundException(`Payment not found: ${paymentId}`)
+    }
+    payment.outcome ??= 'cancelled'
+    return payment.outcome === 'cancelled' || payment.outcome === 'failed'
+  }
+
   /**
    * The shopper's choice on the pretend page comes back as `result` in the return query and counts once: the first
-   * return fixes it, later ones (or a notification) cannot change it. Undecided reads as pending.
+   * return fixes it, later ones (or a notification) cannot change it. Undecided reads as open.
    */
   async getPaymentResult(
     paymentId: string,
@@ -111,7 +121,7 @@ export class PaymentService {
     return {
       cartId: payment.cartId,
       amount: payment.amount,
-      status: payment.outcome ?? 'pending',
+      status: payment.outcome ?? 'open',
     }
   }
 }

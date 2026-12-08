@@ -5,6 +5,7 @@ import {
   OrderService,
   PaidOrderService,
 } from '..'
+import { CartPaymentService } from '../services/cart-payment.service'
 import {
   MockSessionService,
   endSession,
@@ -38,10 +39,17 @@ function createServices() {
     paidOrder: {
       /** The cart ordered as paid in full */
       place: async (cartId: string) => {
-        const total = (await cart.getCart(cartId)).grandTotal
+        const payment = new CartPaymentService(cart)
+        await payment.setPaymentMethod(cartId, {
+          paymentMethodId: 'invoice',
+          provider: 'mock',
+          paymentMethodName: 'Invoice',
+        })
+        const amount = (await cart.getCart(cartId)).grandTotal
+        await payment.startPayment(cartId, { id: `pay-${cartId}`, amount })
         const order = await paidOrder.createOrder(cartId, {
           id: `pay-${cartId}`,
-          amount: total,
+          amount,
           status: 'paid',
         })
         expect(order).not.toBeNull()
