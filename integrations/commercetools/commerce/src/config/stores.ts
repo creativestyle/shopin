@@ -26,6 +26,7 @@ function checkLanguages(keys: Record<string, string>, source: string): void {
 /** `en-US:us-store,de-DE:eu-store` → `{ 'en-US': 'us-store', 'de-DE': 'eu-store' }` */
 function parseEnv(raw: string): Record<string, string> {
   const pairs = raw.split(',').map((pair) => pair.trim())
+  const languages = new Set<string>()
   return Object.fromEntries(
     pairs.filter(Boolean).map((pair) => {
       const parts = pair.split(':').map((part) => part.trim())
@@ -34,6 +35,12 @@ function parseEnv(raw: string): Record<string, string> {
           `COMMERCETOOLS_STORE_KEYS: "${pair}" is not language:storeKey, e.g. en-US:us-store.`
         )
       }
+      if (languages.has(parts[0])) {
+        throw new Error(
+          `COMMERCETOOLS_STORE_KEYS: "${parts[0]}" is given twice.`
+        )
+      }
+      languages.add(parts[0])
       return parts
     })
   )

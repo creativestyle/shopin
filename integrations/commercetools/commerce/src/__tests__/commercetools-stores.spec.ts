@@ -55,6 +55,12 @@ describe('store keys', () => {
     }
   )
 
+  it('refuse a language given twice in COMMERCETOOLS_STORE_KEYS, naming it', () => {
+    expect(() =>
+      resolveStoreKeys(undefined, 'en-US:us-store,de-DE:eu-store,en-US:other')
+    ).toThrow('COMMERCETOOLS_STORE_KEYS: "en-US" is given twice.')
+  })
+
   it('refuse a language the shop does not have in COMMERCETOOLS_STORE_KEYS, naming the variable', () => {
     expect(() =>
       resolveStoreKeys({ 'en-US': 'a', 'de-DE': 'b' }, 'en-GB:x')
