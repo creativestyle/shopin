@@ -25,11 +25,17 @@ function checkLanguages(keys: Record<string, string>, source: string): void {
 
 /** `en-US:us-store,de-DE:eu-store` → `{ 'en-US': 'us-store', 'de-DE': 'eu-store' }` */
 function parseEnv(raw: string): Record<string, string> {
+  const pairs = raw.split(',').map((pair) => pair.trim())
   return Object.fromEntries(
-    raw
-      .split(',')
-      .map((pair) => pair.split(':').map((part) => part.trim()))
-      .filter(([language, key]) => language && key)
+    pairs.filter(Boolean).map((pair) => {
+      const parts = pair.split(':').map((part) => part.trim())
+      if (parts.length !== 2 || !parts.every(Boolean)) {
+        throw new Error(
+          `COMMERCETOOLS_STORE_KEYS: "${pair}" is not language:storeKey, e.g. en-US:us-store.`
+        )
+      }
+      return parts
+    })
   )
 }
 
@@ -152,8 +158,11 @@ export class CommercetoolsStores {
         { err, ctStoreKey: key },
         `Failed to read commercetools Store "${key}".`
       )
-      // A store that no longer exists is not served from memory: the 404 handling below applies
-      const last = isMissingStore(err) ? undefined : this.lastRead.get(key)
+      // A store that no longer exists is forgotten, so no later failure serves it: the 404 handling below applies
+      if (isMissingStore(err)) {
+        this.lastRead.delete(key)
+      }
+      const last = this.lastRead.get(key)
       if (last) {
         return last
       }

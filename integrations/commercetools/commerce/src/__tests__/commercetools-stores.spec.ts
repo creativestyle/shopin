@@ -32,9 +32,9 @@ describe('store keys', () => {
     )
   })
 
-  it('come from COMMERCETOOLS_STORE_KEYS when the shop config gives no storeKeys', () => {
+  it('come from COMMERCETOOLS_STORE_KEYS when the shop config gives no storeKeys, an empty pair skipped', () => {
     expect(
-      resolveStoreKeys(undefined, ' en-US:env-us , de-DE:env-eu ')
+      resolveStoreKeys(undefined, ' en-US:env-us , de-DE:env-eu ,')
     ).toEqual({ 'en-US': 'env-us', 'de-DE': 'env-eu' })
   })
 
@@ -43,6 +43,17 @@ describe('store keys', () => {
       resolveStoreKeys({ 'en-US': 'shop-us' }, 'en-US:env-us,de-DE:env-eu')
     ).toEqual({ 'en-US': 'shop-us', 'de-DE': 'env-eu' })
   })
+
+  it.each(['en-US=us-store', 'en-US:a:b', ':us-store', 'en-US:'])(
+    'refuse a COMMERCETOOLS_STORE_KEYS pair that is not language:storeKey (%s), naming it',
+    (pair) => {
+      expect(() =>
+        resolveStoreKeys(undefined, `de-DE:eu-store,${pair}`)
+      ).toThrow(
+        `COMMERCETOOLS_STORE_KEYS: "${pair}" is not language:storeKey, e.g. en-US:us-store.`
+      )
+    }
+  )
 
   it('refuse a language the shop does not have in COMMERCETOOLS_STORE_KEYS, naming the variable', () => {
     expect(() =>
@@ -212,6 +223,29 @@ describe('the price channel', () => {
     ).rejects.toEqual(
       new Error('commercetools Store "eu-store" for "de-DE" could not be read')
     )
+  })
+
+  it('is forgotten once the store no longer exists, so a later failure does not bring it back', async () => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation()
+    jest.useFakeTimers()
+    try {
+      const down = new Error('down')
+      const { stores } = fakeStoreClient(
+        { distributionChannels: [channel('old')] },
+        notFound('ResourceNotFound'),
+        down,
+        down
+      )
+      await expect(priceChannel(stores)).resolves.toBe('old')
+      jest.advanceTimersByTime(5 * 60_000)
+      await expect(priceChannel(stores)).resolves.toBeUndefined()
+      await expect(priceChannel(stores)).resolves.toBeUndefined()
+      await expect(
+        stores.priceSelection('de-DE', { required: true })
+      ).rejects.toBe(down)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('is none when the store read fails, and the next request reads it again', async () => {
