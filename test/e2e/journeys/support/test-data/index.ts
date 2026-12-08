@@ -62,6 +62,9 @@ export const OTHER_PAYMENT_METHOD = {
   'de-DE': 'Rechnung (Zahlung innerhalb von 14 Tagen)',
 }[LOCALE]
 
+/** A promo code no integration knows: the shopper's typo. */
+export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
+
 /** Checkout steps by their core/i18n id (`checkout.steps.<id>.title`). */
 export const CHECKOUT_STEP_PATHS = {
   billing: '/checkout/billing',

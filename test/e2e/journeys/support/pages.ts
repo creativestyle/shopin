@@ -685,10 +685,14 @@ export async function readPageHeadings(page: Page): Promise<string[]> {
   return layout.pageHeadings(page).allTextContents()
 }
 
-/** Checks the shopper is on the home page showing these headings, not a not-found page. */
-export async function expectHomePage(page: Page, headings: string[]) {
+/** Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these. */
+export async function expectHomePage(page: Page, headings?: string[]) {
   await expect(page).toHaveURL(atPath(ROUTES.home))
-  await expect(layout.pageHeadings(page)).toHaveText(headings)
+  if (headings) {
+    await expect(layout.pageHeadings(page)).toHaveText(headings)
+  } else {
+    await expect(layout.pageHeadings(page)).not.toHaveCount(0)
+  }
   await expect(notFoundPage.heading(page)).toBeHidden()
 }
 
@@ -717,6 +721,12 @@ export const cartPage = {
     h1(page, t('cart.titleWithCount', { count })),
   emptyMessage: (page: Page) =>
     layout.main(page).getByText(t('cart.empty.message')),
+  /** The empty cart's way back to the home page. */
+  continueShopping: (page: Page) =>
+    layout.main(page).getByRole('link', {
+      name: t('cart.empty.continueShopping'),
+      exact: true,
+    }),
   checkout: (page: Page) =>
     layout
       .main(page)
@@ -730,6 +740,33 @@ export const cartPage = {
     }),
   lineQuantity: (page: Page, name: string) =>
     cartPage.line(page, name).getByRole('spinbutton'),
+  /** The switcher's plus button, named after the quantity it sets. */
+  increaseLineQuantity: (page: Page, name: string, to: number) =>
+    cartPage.line(page, name).getByRole('button', {
+      name: t('common.quantitySwitcher.increaseTo', {
+        label: t('cart.item.quantityFor', { name }),
+        value: to,
+      }),
+      exact: true,
+    }),
+  /** The switcher's minus button at quantity 1: it removes the line, once confirmed. */
+  removeLine: (page: Page, name: string) =>
+    cartPage.line(page, name).getByRole('button', {
+      name: t('cart.item.removeNamed', { name }),
+      exact: true,
+    }),
+  removeLineDialog: (page: Page, name: string) =>
+    page.getByRole('alertdialog', {
+      name: t('cart.item.removeConfirmation.message', { name }),
+    }),
+  confirmRemoveLine: (page: Page, name: string) =>
+    cartPage.removeLineDialog(page, name).getByRole('button', {
+      name: t('cart.item.removeConfirmation.confirm'),
+      exact: true,
+    }),
+  /** A row of the cart's price summary by its label key, e.g. `cart.summary.discount`. */
+  summaryRow: (page: Page, labelKey: string) =>
+    layout.main(page).getByText(summaryRowText(labelKey)),
 }
 
 /** Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them. */
@@ -750,6 +787,96 @@ export async function expectCartLines(page: Page, names: string[]) {
     await expect(cartPage.line(page, name)).toHaveCount(1)
     await expect(cartPage.lineQuantity(page, name)).toHaveValue('1')
   }
+}
+
+/** Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign). */
+const summaryRowText = (labelKey: string) =>
+  new RegExp(`^${escapeRegExp(t(labelKey))}\\s*([^\\p{L}]*\\d[^\\p{L}]*)$`, 'u')
+
+/** The promo code field in the cart summary: an accordion, open while a code is applied. */
+export const promoCodeSection = {
+  opener: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('cart.summary.promoCode'),
+      exact: true,
+    }),
+  section: (page: Page) =>
+    layout.main(page).getByRole('region', {
+      name: t('cart.summary.promoCode'),
+      exact: true,
+    }),
+  input: (page: Page) =>
+    promoCodeSection.section(page).getByRole('textbox', {
+      name: t('cart.promoCode.label'),
+      exact: true,
+    }),
+  apply: (page: Page) =>
+    promoCodeSection.section(page).getByRole('button', {
+      name: t('cart.promoCode.apply'),
+      exact: true,
+    }),
+  applied: (page: Page, code: string) =>
+    promoCodeSection
+      .section(page)
+      .getByText(t('cart.promoCode.applied', { code }), { exact: true }),
+  remove: (page: Page, code: string) =>
+    promoCodeSection.section(page).getByRole('button', {
+      name: t('cart.promoCode.removeAriaLabel', { code }),
+      exact: true,
+    }),
+  /** The announced success line; empty until a code is applied or removed. */
+  status: (page: Page) => promoCodeSection.section(page).getByRole('status'),
+  /** The announced error line; empty until a code is refused. */
+  error: (page: Page) => promoCodeSection.section(page).getByRole('alert'),
+}
+
+/** Removes the line through its confirmation. */
+export async function removeCartLine(page: Page, name: string) {
+  await cartPage.removeLine(page, name).click()
+  await cartPage.confirmRemoveLine(page, name).click()
+}
+
+/** On a cart without a code (the field starts closed): opens it and applies `code`; the outcome is left to the test. */
+export async function applyPromoCode(page: Page, code: string) {
+  await promoCodeSection.opener(page).click()
+  await promoCodeSection.input(page).fill(code)
+  await promoCodeSection.apply(page).click()
+}
+
+/** Amounts of the cart page's price summary, in cents. */
+export interface CartAmounts {
+  subtotal: number
+  discount: number
+  total: number
+}
+
+/** An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents. */
+const toCents = (amount: string) => Number(amount.replace(/\D/g, ''))
+
+/** Reads the cart page's subtotal, discount (0 without its row) and total. */
+export async function readCartAmounts(page: Page): Promise<CartAmounts> {
+  const rowAmount = async (labelKey: string) =>
+    toCents(
+      await readMatch(
+        cartPage.summaryRow(page, labelKey),
+        summaryRowText(labelKey),
+        labelKey
+      )
+    )
+  const hasDiscount =
+    (await cartPage.summaryRow(page, 'cart.summary.discount').count()) > 0
+  return {
+    subtotal: await rowAmount('cart.summary.subtotal'),
+    discount: hasDiscount ? await rowAmount('cart.summary.discount') : 0,
+    total: toCents(await readTotal(layout.main(page))),
+  }
+}
+
+/** Checks, retrying, that the cart page's summary shows these amounts. */
+export async function expectCartAmounts(page: Page, amounts: CartAmounts) {
+  await expect
+    .poll(() => readCartAmounts(page), { message: 'cart summary amounts' })
+    .toEqual(amounts)
 }
 
 /** The wishlist: a product card per item, titled with the item count. */
