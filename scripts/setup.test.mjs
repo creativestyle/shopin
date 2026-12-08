@@ -914,6 +914,35 @@ test(
 );
 
 test(
+  "use demo off refuses to drop a choice with the shop's own options, and changes nothing; after making it the default it works",
+  withShop(
+    "  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'a', 'de-DE': 'b' } } },",
+    {},
+    async (root) => {
+      const own = {
+        use: "commercetools",
+        options: { storeKeys: { "en-US": "a", "de-DE": "b" } },
+      };
+      assert.deepEqual(await use(root, ["demo"]), { ok: true });
+      assert.deepEqual(await use(root, ["commerce", "mock"]), { ok: true });
+      const before = snapshot(root);
+      assert.deepEqual(await use(root, ["demo", "off"]), {
+        ok: false,
+        errors: [
+          `commerce: demo off would drop "commercetools" and its options, and switching back could not give them back. Fix: make it the default first: npm run use commerce commercetools.`,
+        ],
+      });
+      assert.deepEqual(changed(before, snapshot(root)), []);
+      assert.deepEqual(await use(root, ["commerce", "commercetools"]), {
+        ok: true,
+      });
+      assert.deepEqual(await use(root, ["demo", "off"]), { ok: true });
+      assert.deepEqual((await loadConfig(root)).commerce, own);
+    },
+  ),
+);
+
+test(
   "use refuses an unknown category with the known ones",
   withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
     const result = await use(root, ["payments", "mock"]);

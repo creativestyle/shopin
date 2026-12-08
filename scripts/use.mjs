@@ -38,7 +38,8 @@ const literal = (value, quote = "'") =>
         : String(value);
 
 /** A choice's integration id: the choice itself, or its `use` when it has options. */
-const idOf = (choice) => (typeof choice === "string" ? choice : choice.use);
+export const idOf = (choice) =>
+  typeof choice === "string" ? choice : choice.use;
 
 /** The quote the config already uses (its commerce line), so a round trip gives the same file back. */
 const quoteOf = (text) => (/^\s*commerce:[^'"]*"/m.test(text) ? '"' : "'");
@@ -63,6 +64,22 @@ async function nextConfig(root, config, args) {
       }
       const choices = [current].flat();
       const all = available.filter((a) => a.descriptor.category === category);
+      // Off drops all but the default: options other than the ones use demo gave would be lost
+      const dropped = choices
+        .slice(1)
+        .find(
+          (c) =>
+            typeof c === "object" &&
+            !isDeepStrictEqual(
+              c.options,
+              all.find((a) => a.id === c.use)?.descriptor.demo,
+            ),
+        );
+      if (!on && dropped) {
+        return {
+          error: `${category}: demo off would drop "${dropped.use}" and its options, and switching back could not give them back. Fix: make it the default first: npm run use ${category} ${dropped.use}.`,
+        };
+      }
       // A bare id takes the options its integration declares for the demo (e.g. the demo project's stores)
       const withDemo = (choice) => {
         const demo = all.find((a) => a.id === choice)?.descriptor.demo;
