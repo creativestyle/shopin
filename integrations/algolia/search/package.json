@@ -14,7 +14,7 @@
     "lint": "eslint --fix ./src ./scripts --max-warnings=0",
     "format": "prettier --write ./src ./scripts",
     "format:check": "prettier --check --ignore-unknown ./src ./scripts",
-    "check-types": "tsc --noEmit",
+    "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "test": "jest"
   },
   "dependencies": {

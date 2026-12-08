@@ -28,11 +28,13 @@ const installed = (
   },
 })
 
-const CT_ENV = ['CT_CLIENT_ID', 'CT_CLIENT_SECRET']
+const PLATFORM_ENV = ['PLATFORM_CLIENT_ID', 'PLATFORM_CLIENT_SECRET']
 const mock = installed('mock', 'commerce')
-const ct = installed('commercetools', 'commerce', CT_ENV, ['CT_STORE_KEYS'])
-const ctAuth = installed('commercetools', 'auth', CT_ENV)
-ctAuth.integration.descriptor.requires = { commerce: 'commercetools' }
+const ct = installed('platform', 'commerce', PLATFORM_ENV, [
+  'PLATFORM_STORE_KEYS',
+])
+const ctAuth = installed('platform', 'auth', PLATFORM_ENV)
+ctAuth.integration.descriptor.requires = { commerce: 'platform' }
 const mockAuth = installed('mock', 'auth')
 
 const ids = (integrations: InstalledIntegration[]) =>
@@ -58,7 +60,7 @@ describe('the variables a configured integration needs, at start', () => {
       {
         demo: true,
         categories: ['reviews'],
-        commerce: ['commercetools', 'mock'],
+        commerce: ['platform', 'mock'],
         reviews: 'acme',
       },
       [ct, mock, installed('acme', 'reviews', ['ACME_KEY'])],
@@ -85,36 +87,36 @@ describe('the variables a configured integration needs, at start', () => {
 
   it('stops a shop, naming exactly the unset variables', () => {
     expect(() =>
-      resolveIntegrations({ demo: false, commerce: 'commercetools' }, [ct], {
-        CT_CLIENT_ID: 'id',
+      resolveIntegrations({ demo: false, commerce: 'platform' }, [ct], {
+        PLATFORM_CLIENT_ID: 'id',
       })
-    ).toThrow(/commerce "commercetools" needs CT_CLIENT_SECRET$/m)
+    ).toThrow(/commerce "platform" needs PLATFORM_CLIENT_SECRET$/m)
   })
 
   it('counts an empty variable as unset', () => {
     expect(() =>
-      resolveIntegrations({ demo: false, commerce: 'commercetools' }, [ct], {
-        CT_CLIENT_ID: 'id',
-        CT_CLIENT_SECRET: '',
+      resolveIntegrations({ demo: false, commerce: 'platform' }, [ct], {
+        PLATFORM_CLIENT_ID: 'id',
+        PLATFORM_CLIENT_SECRET: '',
       })
-    ).toThrow(/needs CT_CLIENT_SECRET$/m)
+    ).toThrow(/needs PLATFORM_CLIENT_SECRET$/m)
   })
 
   it('starts without an optional variable', () => {
     const shop = resolveIntegrations(
-      { demo: false, commerce: 'commercetools' },
+      { demo: false, commerce: 'platform' },
       [ct],
-      { CT_CLIENT_ID: 'id', CT_CLIENT_SECRET: 'secret' }
+      { PLATFORM_CLIENT_ID: 'id', PLATFORM_CLIENT_SECRET: 'secret' }
     )
-    expect(ids(shop.byCategory.commerce)).toEqual(['commercetools'])
+    expect(ids(shop.byCategory.commerce)).toEqual(['platform'])
   })
 
   it('leaves the vendor out of a demo and serves the category with the next one', () => {
     const shop = resolveIntegrations(
       {
         demo: true,
-        commerce: ['commercetools', 'mock'],
-        auth: ['commercetools', 'mock'],
+        commerce: ['platform', 'mock'],
+        auth: ['platform', 'mock'],
       },
       [ct, mock, ctAuth, mockAuth],
       {}
@@ -125,17 +127,17 @@ describe('the variables a configured integration needs, at start', () => {
   })
 
   it('leaves out of a demo what requires a vendor left out, and serves the category with the next one', () => {
-    const algolia = installed('algolia', 'search', ['ALGOLIA_KEY'])
-    algolia.integration.descriptor.requires = { commerce: 'commercetools' }
+    const finder = installed('finder', 'search', ['FINDER_KEY'])
+    finder.integration.descriptor.requires = { commerce: 'platform' }
     const mockSearch = installed('mock', 'search')
     const shop = resolveIntegrations(
       {
         demo: true,
-        commerce: ['commercetools', 'mock'],
-        search: ['algolia', 'mock'],
+        commerce: ['platform', 'mock'],
+        search: ['finder', 'mock'],
       },
-      [ct, mock, algolia, mockSearch],
-      { ALGOLIA_KEY: 'key' }
+      [ct, mock, finder, mockSearch],
+      { FINDER_KEY: 'key' }
     )
     expect(ids(shop.byCategory.commerce)).toEqual(['mock'])
     expect(ids(shop.byCategory.search)).toEqual(['mock'])
@@ -144,11 +146,13 @@ describe('the variables a configured integration needs, at start', () => {
   it('stops a demo whose category has nothing else to serve it', () => {
     expect(() =>
       resolveIntegrations(
-        { demo: true, commerce: ['commercetools'] },
+        { demo: true, commerce: ['platform'] },
         [ct, mock],
         {}
       )
-    ).toThrow(/commerce "commercetools" needs CT_CLIENT_ID, CT_CLIENT_SECRET$/m)
+    ).toThrow(
+      /commerce "platform" needs PLATFORM_CLIENT_ID, PLATFORM_CLIENT_SECRET$/m
+    )
   })
 })
 

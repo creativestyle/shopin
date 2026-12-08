@@ -16,11 +16,11 @@ import { randomBytes } from 'node:crypto'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
-import { STAND_INS, useStandIns } from './support/stand-ins.cjs'
+import { useStandIns } from './support/stand-ins.cjs'
 
 const key = () => randomBytes(32).toString('base64')
 const { installed } = await import('@config/shop')
-useStandIns(installed)
+const STAND_INS = useStandIns(installed)
 Object.assign(process.env, {
   JWT_ENCRYPTION_KEY: key(),
   JWT_SIGNING_KEY: key(),
@@ -34,7 +34,7 @@ Object.assign(process.env, {
 const { AppModule } = await import('../dist/app.module.js')
 const { SHOP_INTEGRATIONS } = await import('../dist/shop/shop.js')
 const { config } = await import('@config/shop')
-const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth']
+const { CATEGORIES } = await import('@core/integration-kit')
 const configured = (category) => [config[category] ?? []].flat()
 /** What serves each category without a choice: the config's first (default) integration, or none. */
 const DEFAULTS = Object.fromEntries(
@@ -64,10 +64,8 @@ after(() => app?.close())
 test('a configured vendor runs on the stand-ins, never on credentials from the root .env', async () => {
   const { ConfigService } = await import('@nestjs/config')
   const configService = app.get(ConfigService)
-  for (const { integration } of installed) {
-    for (const name of integration.descriptor.env) {
-      assert.equal(configService.get(name), STAND_INS[name], name)
-    }
+  for (const [name, value] of Object.entries(STAND_INS)) {
+    assert.equal(configService.get(name), value, name)
   }
 })
 
@@ -89,16 +87,10 @@ test('a client cannot choose integrations the shop does not offer: header and co
 
   const response = await request(app.getHttpServer())
     .get('/bff/capabilities')
-    .set(
-      'X-Integrations',
-      'commercetools_algolia_contentful_mock_commercetools'
-    )
-    .set(
-      'Cookie',
-      'integrations=commercetools.algolia.contentful.mock.commercetools'
-    )
+    .set('X-Integrations', 'acme_finder_pages_mock_acme')
+    .set('Cookie', 'integrations=acme.finder.pages.mock.acme')
     .expect(200)
-  // Algolia is installed in neither committed config: the defaults serve
+  // no integration of these names is installed: the defaults serve
   assert.equal(response.body.selection, 'shop')
   assert.equal(response.body.integrations.commerce, DEFAULTS.commerce)
   assert.equal(response.body.integrations.auth, DEFAULTS.auth)
@@ -114,11 +106,13 @@ test("capabilities report the config's default for every category", async () => 
     selection: 'shop',
     integrations: DEFAULTS,
   })
-  // Only Contentful and Algolia may be: their stand-ins reach the real hosts, which may reject them. commercetools'
-  // stand-in is a dead URL (no answer, never a rejection), and the mock checks nothing
-  const mayReject = CATEGORIES.filter((c) =>
-    ['contentful', 'algolia'].includes(DEFAULTS[c])
-  )
+  // Only a vendor without a URL variable may be: its stand-ins reach its real host, which may reject them. A URL
+  // variable's stand-in is a dead URL (no answer, never a rejection), and an integration without variables checks nothing
+  const mayReject = CATEGORIES.filter((c) => {
+    const env =
+      SHOP_INTEGRATIONS.byCategory[c][0]?.integration.descriptor.env ?? []
+    return env.length > 0 && !env.some((name) => name.endsWith('_URL'))
+  })
   for (const [category, reason] of Object.entries(unavailable)) {
     assert.ok(mayReject.includes(category), category)
     assert.equal(reason, 'credentials-rejected')

@@ -32,18 +32,22 @@ const ReactQueryDevtools =
 
 type AuthEventData = { success?: boolean }
 
+const forgetSignedInCustomer = (qc: QueryClient) => {
+  qc.setQueryData(customerKeys.me(), null)
+  qc.removeQueries({ queryKey: customerKeys.me() })
+  qc.setQueryData(cartKeys.all, null)
+  qc.removeQueries({ queryKey: cartKeys.all })
+  qc.invalidateQueries({ queryKey: wishlistKeys.all })
+  qc.removeQueries({ queryKey: orderHistoryKeys.all })
+}
+
 const authInvalidationHandlers: Record<
   AuthMutationKind,
   (queryClient: QueryClient, data?: AuthEventData) => void
 > = {
-  logout: (qc) => {
-    qc.setQueryData(customerKeys.me(), null)
-    qc.removeQueries({ queryKey: customerKeys.me() })
-    qc.setQueryData(cartKeys.all, null)
-    qc.removeQueries({ queryKey: cartKeys.all })
-    qc.invalidateQueries({ queryKey: wishlistKeys.all })
-    qc.removeQueries({ queryKey: orderHistoryKeys.all })
-  },
+  logout: forgetSignedInCustomer,
+  // The BFF ends the session with the old password
+  changePassword: forgetSignedInCustomer,
   confirmEmail: (qc, data) => {
     if (data?.success) {
       qc.invalidateQueries({ queryKey: customerKeys.me() })
@@ -68,7 +72,7 @@ const authInvalidationHandlers: Record<
   resendVerificationEmail: () => {},
 }
 
-function createQueryClient() {
+export function createQueryClient() {
   const queryClient = new QueryClient({
     mutationCache: new MutationCache({
       onSuccess: (data, _variables, _context, mutation) => {

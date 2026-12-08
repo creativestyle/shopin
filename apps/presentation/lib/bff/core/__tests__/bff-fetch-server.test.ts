@@ -23,10 +23,10 @@ import { BffUnreachableError } from '../../utils/bff-unreachable-error'
 
 const BASE_URL = 'http://bff-internal'
 const VARIANT_RESOLVED = {
-  integrations: 'commercetools_none_contentful_none_commercetools',
+  integrations: 'acme_none_pages_none_acme',
 }
 const VARIANT_HEADERS = {
-  'X-Integrations': 'commercetools_none_contentful_none_commercetools',
+  'X-Integrations': 'acme_none_pages_none_acme',
 }
 const MOCK_RESPONSE = { ok: true, status: 200 } as unknown as Response
 

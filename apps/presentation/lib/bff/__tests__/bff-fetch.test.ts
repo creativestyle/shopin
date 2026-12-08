@@ -154,17 +154,16 @@ describe('bffFetch', () => {
       // explicit headers, they are forwarded verbatim to the BFF.
       await bffFetch('http://bff', 'nav', {
         variantHeaders: {
-          'X-Integrations':
-            'commercetools_algolia_contentful_none_commercetools',
+          'X-Integrations': 'acme_finder_pages_none_acme',
         },
       })
       expect(lastCallHeaders()['x-integrations']).toBe(
-        'commercetools_algolia_contentful_none_commercetools'
+        'acme_finder_pages_none_acme'
       )
     })
 
     it('omits X-Integrations when variantHeaders is not provided', async () => {
-      // No explicit header → BFF defaults to its own default (commercetools_none_contentful_none_commercetools).
+      // No explicit header → BFF defaults to its own default (acme_none_pages_none_acme).
       // The integrations cookie is not read; variant is URL-based now.
       await bffFetch('http://bff', 'nav')
       expect(lastCallHeaders()['x-integrations']).toBeUndefined()

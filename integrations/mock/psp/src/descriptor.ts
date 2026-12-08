@@ -8,4 +8,5 @@ export const descriptor = defineIntegration({
   env: [],
   optionalEnv: ['FRONTEND_URL'],
   options: {},
+  demoAuthorization: true,
 })

@@ -27,7 +27,7 @@ import {
   onSignIn,
 } from '@integrations/mock-core'
 
-// Orders are looked up by their unguessable id
+// Orders by id; only their owner reads one (`getOrder`)
 export const orderStore = new Map<string, OrderResponse>()
 // Order id -> mock session that placed it, for the customer's order history
 export const orderOwnerStore = new Map<string, string>()
@@ -114,9 +114,11 @@ export class OrderService {
     return order
   }
 
+  /** Only its owner reads an order; to anyone else it does not exist (commercetools reads it through /me). */
   async getOrder(orderId: string): Promise<OrderResponse> {
     const order = orderStore.get(orderId)
-    if (!order) {
+    const owner = await this.sessionService.getOwner()
+    if (!order || !owner || orderOwnerStore.get(orderId) !== owner) {
       throw new NotFoundException(`Order not found: ${orderId}`)
     }
     return order

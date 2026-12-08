@@ -1,16 +1,18 @@
 /**
  * Integration boundaries for the whole monorepo, in one run: `npm run lint:boundaries` (also part of `npm run lint`).
  *
- * - shopin/integration-boundaries: a package in integrations/<vendor>/<category> imports no other integration
- *   (except its vendor's integrations/<vendor>/core), no apps/demo/test code and no relative path outside its folder.
- * - shopin/no-integration-imports: code outside integrations/ imports no integration package and no vendor SDK,
- *   except the files listed in ALLOW below.
- * - shopin/integration-import-exception: lists each allowed import as a warning on every run, so the exceptions
- *   stay visible. The number of ALLOW entries is fixed below (ALLOW_ENTRIES), so the list can only shrink.
+ * - shopin/integration-boundaries: a package in integrations/<vendor>/<folder> imports only its own files, its
+ *   vendor's integrations/<vendor>/core, the kit's author API (@core/integration-kit, /testing), the shared packages
+ *   and its declared dependencies, and never reaches `process`.
+ * - shopin/integration-package-layout: a package under integrations/ sits at integrations/<vendor>/<folder> and is
+ *   named @integrations/<vendor>-<folder>.
+ * - shopin/no-integration-imports: code outside integrations/ imports no integration package and no vendor SDK, except
+ *   the composition roots setup writes (WIRING); apps/, core/ and config/constants import no demo package (DEMO).
  * - shopin/no-relative-integration-path: no relative import path goes through an integrations/ folder (config files
  *   excepted).
+ * - shopin/no-vendor-name: apps/ and core/ name no vendor in code or comments and branch on no provider id.
  *
- * Inline `eslint-disable` comments have no effect here: the only way to allow an import is an ALLOW entry.
+ * There is no list of exceptions, and inline `eslint-disable` comments have no effect here (--no-inline-config).
  */
 import typescriptEslint from "typescript-eslint";
 import { shopinPlugin } from "@core/eslint-config/boundaries";
@@ -29,23 +31,12 @@ const WIRING = {
   },
 };
 
-/** Every other place outside integrations/ that may import an integration package: per package, per file, which ones. */
-const ALLOW = {};
+/** The demo's composition root: the file setup writes with the demo's components (null with the demo off). */
+const DEMO = { "@apps/presentation": ["lib/demo.generated.ts"] };
 
-/**
- * How many entries (package, file, integration) ALLOW holds today. Loading this config fails when the count
- * differs: lower it in the same change that removes an entry; never raise it to make room for a new one.
- */
-const ALLOW_ENTRIES = 0;
-const allowEntries = Object.values(ALLOW)
-  .flatMap((files) => Object.values(files))
-  .reduce((count, integrations) => count + integrations.length, 0);
-if (allowEntries !== ALLOW_ENTRIES) {
-  throw new Error(
-    `eslint.boundaries.config.mjs: ALLOW holds ${allowEntries} entries, ALLOW_ENTRIES says ${ALLOW_ENTRIES}. ` +
-      "Removing an entry: lower ALLOW_ENTRIES with it. Adding one is not allowed: import through a port instead.",
-  );
-}
+/** Vendor SDKs: they belong inside an integration package, never in framework code. */
+const VENDOR_SDK =
+  "^(@commercetools/|algoliasearch$|@algolia/|contentful($|-)|@contentful/|graphql-request$)";
 
 export default [
   {
@@ -77,13 +68,24 @@ export default [
     plugins: { shopin: shopinPlugin },
     rules: {
       "shopin/integration-boundaries": "error",
+      "shopin/integration-package-layout": "error",
       "shopin/no-integration-imports": [
         "error",
-        { allow: ALLOW, wiring: WIRING },
+        { wiring: WIRING, demo: DEMO, vendorSdk: VENDOR_SDK },
       ],
-      // lists every allowed import on each run; ALLOW_ENTRIES above keeps the list from growing
-      "shopin/integration-import-exception": ["warn", { allow: ALLOW }],
       "shopin/no-relative-integration-path": "error",
+      // the composition roots in apps/ and core/ import the configured integrations by name
+      "shopin/no-vendor-name": [
+        "error",
+        {
+          roots: Object.fromEntries(
+            Object.keys({ ...WIRING, ...DEMO }).map((pkg) => [
+              pkg,
+              [...Object.keys(WIRING[pkg] ?? {}), ...(DEMO[pkg] ?? [])],
+            ]),
+          ),
+        },
+      ],
     },
   },
   {

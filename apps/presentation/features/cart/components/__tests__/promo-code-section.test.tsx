@@ -4,6 +4,7 @@ import { PromoCodeSection } from '../promo-code-section'
 
 const mockApplyCode = jest.fn()
 const mockRemoveCode = jest.fn()
+const mockClearFeedback = jest.fn()
 let mockFeedback: { type: 'success' | 'error'; message: string } | null = null
 let mockIsApplying = false
 
@@ -22,7 +23,7 @@ jest.mock('../../hooks/use-promo-code', () => ({
     isApplying: mockIsApplying,
     isRemoving: false,
     feedback: mockFeedback,
-    clearFeedback: jest.fn(),
+    clearFeedback: mockClearFeedback,
   }),
 }))
 
@@ -66,6 +67,44 @@ describe('PromoCodeSection', () => {
     )
 
     expect(mockApplyCode).toHaveBeenCalledWith({ code: 'SAVE10' })
+  })
+
+  it('clears the input after the code is applied', async () => {
+    const user = userEvent.setup()
+    render(<PromoCodeSection label='Promo code' />)
+    await openSection(user)
+    const input = screen.getByRole('textbox', { name: 'cart.promoCode.label' })
+
+    await user.type(input, 'SAVE10{Enter}')
+
+    await waitFor(() => expect(input).toHaveValue(''))
+  })
+
+  it('keeps the typed code after a rejected apply so it can be corrected', async () => {
+    mockApplyCode.mockResolvedValue({ success: false, error: new Error() })
+    const user = userEvent.setup()
+    render(<PromoCodeSection label='Promo code' />)
+    await openSection(user)
+    const input = screen.getByRole('textbox', { name: 'cart.promoCode.label' })
+
+    await user.type(input, 'SAVE1{Enter}')
+
+    expect(mockApplyCode).toHaveBeenCalledWith({ code: 'SAVE1' })
+    expect(input).toHaveValue('SAVE1')
+  })
+
+  it('clears the error once the shopper edits the code', async () => {
+    mockFeedback = { type: 'error', message: 'This code is not valid.' }
+    const user = userEvent.setup()
+    render(<PromoCodeSection label='Promo code' />)
+    await openSection(user)
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'cart.promoCode.label' }),
+      'S'
+    )
+
+    expect(mockClearFeedback).toHaveBeenCalled()
   })
 
   it('submits on Enter so the form is keyboard-operable', async () => {

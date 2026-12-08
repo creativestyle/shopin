@@ -1,0 +1,27 @@
+# Deploying the demo
+
+The hosted demo store builds this repository with the demo on. Its deploy configuration lives in a separate
+deployment repository that pulls this one in, prunes it per app (`turbo prune`) and copies its own override files
+over the storefront before building. These notes are what each deploy needs from this repository's side.
+
+> **Checked:** not yet. These notes are written from this repository and the deployment setup's description; a real
+> deploy following them, with the check in step 4, still has to confirm them.
+
+1. **Demo on before pruning.** Run `npm run use demo` in the checkout the deploy builds, before `turbo prune`. The
+   committed shop config has the demo off, so a pruned tree without this step carries no demo package and none of
+   the other integrations the provider switch offers. `npm run use demo` writes the config, the workspaces and the
+   apps' dependencies; prune and `npm ci` then work from those.
+2. **Re-derive the overrides from this release.** The deployment replaces `apps/presentation/next.config.ts` (base
+   path, build worker, image hosts) and `apps/presentation/app/layout.tsx` with its own copies. Each deploy of a new
+   release starts those copies again from this release's files and applies the deployment's changes on top: a stale
+   copy silently drops what changed here, such as image hosts setup now writes to
+   `apps/presentation/lib/images.generated.ts`, or a provider added to the root layout.
+3. **Build** each app as in CI (`npm ci`, `npm run setup`, the build), with the environment the configured
+   integrations name in their descriptors (`env`); `npm run config:check` before the build catches a tree that is not
+   what the config asks for.
+4. **Check `/bff/capabilities` after each deploy** (`CapabilitiesResponse` in
+   `core/contracts/src/capabilities/capabilities.ts`). Without a visitor's choice it must answer `"demo": true`,
+   `"selection": "shop"` and, per category, the first integration the demo config names. `"demo": false` means the
+   build ran on the shop config (step 1 skipped); a wrong integration means the deployed config is not the one
+   meant. Then pick another integration in the storefront's `/setup` page: the provider switch must offer the
+   others.

@@ -19,7 +19,8 @@ import { TeaserVideoBlock } from './teaser-video-block'
 function renderTeaser(
   teaser: TeaserResponse,
   index?: number,
-  imagePreload?: boolean
+  imagePreload?: boolean,
+  imageEager?: boolean
 ): ReactNode {
   if (isTeaserOfType(teaser, 'accordion')) {
     return (
@@ -42,6 +43,7 @@ function renderTeaser(
       <TeaserCarouselBlock
         teaser={teaser}
         imagePreload={imagePreload}
+        imageEager={imageEager}
         carouselId={index !== undefined ? `carousel-${index}` : undefined}
       />
     )
@@ -73,6 +75,7 @@ function renderTeaser(
           index !== undefined ? `product-carousel-${index}` : undefined
         }
         imagePreload={imagePreload}
+        imageEager={imageEager}
       />
     )
   }
@@ -106,6 +109,7 @@ function renderTeaser(
         teaser={teaser}
         carouselId={index !== undefined ? `carousel-${index}` : undefined}
         imagePreload={imagePreload}
+        imageEager={imageEager}
       />
     )
   }
@@ -117,6 +121,7 @@ function renderTeaser(
       <TeaserBrandBlock
         teaser={teaser}
         imagePreload={imagePreload}
+        imageEager={imageEager}
         carouselId={index !== undefined ? `brand-carousel-${index}` : undefined}
       />
     )
@@ -136,10 +141,12 @@ export function TeaserBlock({
   teaser,
   index = 0,
   imagePreload = false,
+  imageEager = false,
 }: {
   teaser: TeaserResponse
   index?: number
   imagePreload?: boolean
+  imageEager?: boolean
 }) {
-  return renderTeaser(teaser, index, imagePreload)
+  return renderTeaser(teaser, index, imagePreload, imageEager)
 }

@@ -19,7 +19,7 @@ export type BffFetchOptions = RequestInit & {
   draftToken?: string
   /** Resolved variant headers (e.g. X-Data-Source). Set by server-side callers from the URL
    *  [variant] segment and by the client from the active pathname. When absent the BFF defaults
-   *  to the default data source (commercetools-set). */
+   *  to the default data source. */
   variantHeaders?: Record<string, string>
 }
 
@@ -90,7 +90,7 @@ export async function bffFetch(
   // Variant headers are always explicit: server renders get them from the [variant] URL
   // segment (via bff-fetch-server → getRequestVariant → variantHeaders); client renders
   // get them from usePathname() via bff-fetch-client. When absent, the BFF falls
-  // back to its own default (commercetools-set) — correct for clean public URLs.
+  // back to its own default — correct for clean public URLs.
   const headersFromVariant = options?.variantHeaders ?? {}
 
   const defaultOptions: BffFetchOptions = {

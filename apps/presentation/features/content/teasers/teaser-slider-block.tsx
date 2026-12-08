@@ -16,10 +16,12 @@ export function TeaserSliderBlock({
   teaser,
   carouselId,
   imagePreload,
+  imageEager,
 }: {
   teaser: SliderTeaser
   carouselId?: string
   imagePreload?: boolean
+  imageEager?: boolean
 }) {
   const { title, items } = teaser
   if (!items?.length) {
@@ -62,6 +64,7 @@ export function TeaserSliderBlock({
                 <SliderHeroSlideContent
                   item={item}
                   preload={imagePreload && index === 0}
+                  eager={imageEager && index === 0}
                 />
               ) : item.link?.url ? (
                 <CmsLink
@@ -71,12 +74,14 @@ export function TeaserSliderBlock({
                   <SliderCaptionSlideContent
                     item={item}
                     preload={imagePreload && index === 0}
+                    eager={imageEager && index === 0}
                   />
                 </CmsLink>
               ) : (
                 <SliderCaptionSlideContent
                   item={item}
                   preload={imagePreload && index === 0}
+                  eager={imageEager && index === 0}
                 />
               )}
             </div>
@@ -90,9 +95,11 @@ export function TeaserSliderBlock({
 function SliderHeroSlideContent({
   item,
   preload,
+  eager,
 }: {
   item: TeaserCarouselItem
   preload?: boolean
+  eager?: boolean
 }) {
   const imageUrl = item.image?.url
   return (
@@ -110,6 +117,7 @@ function SliderHeroSlideContent({
             className='block h-auto w-full sm:absolute sm:inset-0 sm:h-full sm:w-full sm:object-cover'
             sizes='(min-width: 1920px) 1920px, 100vw'
             preload={preload}
+            eager={eager}
           />
         </div>
       )}
@@ -159,9 +167,11 @@ function SliderHeroSlideContent({
 function SliderCaptionSlideContent({
   item,
   preload,
+  eager,
 }: {
   item: TeaserCarouselItem
   preload?: boolean
+  eager?: boolean
 }) {
   return (
     <>
@@ -173,6 +183,7 @@ function SliderCaptionSlideContent({
             className='object-cover'
             sizes='(min-width: 1920px) 1920px, 100vw'
             preload={preload}
+            eager={eager}
           />
         </div>
       )}

@@ -1,15 +1,17 @@
 import {
   CATEGORIES,
+  type Category,
+  type IntegrationPackage,
+} from '@core/integration-kit'
+import {
   decodeSelection,
   defaultSelection,
   encodeSelection,
   isValidSelection,
   resolveShop,
-  type Category,
-  type IntegrationPackage,
   type ResolvedShop,
   type Selection,
-} from '@core/integration-kit'
+} from '@core/integration-kit/core'
 import { Logger } from '@nestjs/common'
 import { config, installed } from '@config/shop'
 import './shop-env'

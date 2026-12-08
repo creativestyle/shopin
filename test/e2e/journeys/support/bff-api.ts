@@ -110,3 +110,14 @@ export async function cartProductIds(api: ReturnType<typeof bffApi>) {
   )
   return (cart?.lineItems ?? []).map(({ productId }) => productId)
 }
+
+/** The token of the latest password reset mail to `email`, from the inbox only mock auth serves. */
+export async function readPasswordResetToken(
+  request: APIRequestContext,
+  email: string
+) {
+  const { token } = await bffApi(request).get<{ token: string }>(
+    `mock-auth/inbox/password-reset?email=${encodeURIComponent(email)}`
+  )
+  return token
+}

@@ -147,6 +147,8 @@ async function main() {
     FRONTEND_URL: STOREFRONT_ORIGIN,
     // Journeys exceed the 5 req/min limit on auth, payment and order routes
     BFF_RATE_LIMIT_ENABLED: 'false',
+    // Mock auth's reset-token inbox, read by @mock-only journeys
+    MOCK_AUTH_TEST_INBOX: 'true',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
     ...bffFallbackEnv(readRootEnv()),
   }

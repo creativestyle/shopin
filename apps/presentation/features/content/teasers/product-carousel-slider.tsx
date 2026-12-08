@@ -12,11 +12,13 @@ export function ProductCarouselSlider({
   products,
   locale,
   imagePreload,
+  imageEager,
   carouselId,
 }: {
   products: ProductCardResponse[]
   locale: string
   imagePreload?: boolean
+  imageEager?: boolean
   carouselId?: string
 }) {
   if (!products?.length) {
@@ -36,6 +38,9 @@ export function ProductCarouselSlider({
             locale={locale}
             imagePreload={
               imagePreload && index < CONTENT_CAROUSEL_PRELOAD_ITEM_COUNT
+            }
+            imageEager={
+              imageEager && index < CONTENT_CAROUSEL_PRELOAD_ITEM_COUNT
             }
           />
         </CarouselSlide>

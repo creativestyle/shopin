@@ -5,12 +5,8 @@
  */
 // The config alone: loads none of the integrations
 import { config } from '@config/shop/config'
-import {
-  CATEGORIES,
-  encodeSelection,
-  type Selection,
-  type ShopConfig,
-} from '@core/integration-kit'
+import { CATEGORIES, type ShopConfig } from '@core/integration-kit'
+import { encodeSelection, type Selection } from '@core/integration-kit/core'
 
 const shop: ShopConfig = config
 

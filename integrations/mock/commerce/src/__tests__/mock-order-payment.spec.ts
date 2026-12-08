@@ -4,14 +4,11 @@ import {
   HttpStatus,
 } from '@nestjs/common'
 import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
-import { CartPaymentService, CartService, OrderService } from '../services'
+import { CartPaymentService, OrderService } from '../services'
+import { createCartService } from './create-cart-service'
 
 function createServices() {
-  const cartService = new CartService(
-    { getCurrentLanguage: () => 'en-US' } as never,
-    { setContext: jest.fn(), warn: jest.fn() } as never,
-    { getOwner: async () => undefined } as never
-  )
+  const cartService = createCartService()
   const cartPaymentService = new CartPaymentService(cartService)
   const orderService = new OrderService(
     { setContext: jest.fn(), info: jest.fn() } as never,

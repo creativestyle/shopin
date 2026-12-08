@@ -159,4 +159,101 @@ describe('CarouselNavigation', () => {
       expect(nextButton).not.toHaveClass('opacity-0')
     })
   })
+
+  describe('Focus at the carousel boundary', () => {
+    const renderWithScroller = (props: Partial<typeof defaultProps> = {}) => {
+      const ui = (p: Partial<typeof defaultProps>) => (
+        <>
+          <CarouselNavigation
+            {...defaultProps}
+            {...props}
+            {...p}
+          />
+          <div
+            id={defaultProps.carouselId}
+            tabIndex={0}
+            data-testid='scroller'
+          />
+        </>
+      )
+      const result = render(ui({}))
+      return {
+        ...result,
+        rerenderWith: (p: Partial<typeof defaultProps>) =>
+          result.rerender(ui(p)),
+      }
+    }
+
+    const getScroller = () => screen.getByTestId('scroller')
+
+    it('moves focus to the slides container when the focused previous arrow disappears', () => {
+      const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
+      getPrevButton()!.focus()
+
+      rerenderWith({ currentIndex: 1 })
+
+      expect(getPrevButton()).not.toBeInTheDocument()
+      expect(getScroller()).toHaveFocus()
+    })
+
+    it('moves focus to the slides container when the focused next arrow disappears', () => {
+      const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
+      getNextButton()!.focus()
+
+      rerenderWith({ currentIndex: 2, isNextSlidePossible: false })
+
+      expect(getNextButton()).not.toBeInTheDocument()
+      expect(getScroller()).toHaveFocus()
+    })
+
+    it('moves focus to the slides container when no arrow is left', () => {
+      const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
+      getPrevButton()!.focus()
+
+      rerenderWith({ currentIndex: 1, isNextSlidePossible: false })
+
+      expect(getScroller()).toHaveFocus()
+    })
+
+    it('moves focus without scrolling the page', () => {
+      const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
+      getPrevButton()!.focus()
+      const focus = jest.spyOn(getScroller(), 'focus')
+
+      rerenderWith({ currentIndex: 1 })
+
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    })
+
+    it('moves focus even when the arrow is not keyboard-focused', () => {
+      const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
+      const prevButton = getPrevButton()!
+      prevButton.focus()
+      jest
+        .spyOn(prevButton, 'matches')
+        .mockImplementation((selector) => selector !== ':focus-visible')
+
+      rerenderWith({ currentIndex: 1 })
+
+      expect(getScroller()).toHaveFocus()
+    })
+
+    it('leaves focus alone when an unfocused arrow disappears', () => {
+      const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
+      getNextButton()!.focus()
+
+      rerenderWith({ currentIndex: 1 })
+
+      expect(getNextButton()).toHaveFocus()
+    })
+
+    it('keeps focus on an arrow that stays across re-renders', () => {
+      const { rerenderWith } = renderWithScroller({ currentIndex: 2 })
+      getPrevButton()!.focus()
+
+      rerenderWith({ currentIndex: 2, onSlideToPrev: jest.fn() })
+
+      expect(getPrevButton()).toHaveFocus()
+    })
+  })
 })

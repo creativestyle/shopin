@@ -5,10 +5,12 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { isValidSelection, resolveShop } from "@core/integration-kit";
+import { CATEGORIES } from "@core/integration-kit";
+import { isValidSelection, resolveShop } from "@core/integration-kit/core";
 import {
   CONFIG_FILE,
   DEMO_GENERATED,
@@ -16,6 +18,7 @@ import {
   STOREFRONT_GENERATED,
   IMAGES_GENERATED,
   CONFIG_GENERATED,
+  configCheck,
   findIntegrations,
   loadConfig,
   report,
@@ -34,6 +37,8 @@ import {
   withShop,
   writeConfig,
 } from "./test-shop.mjs";
+
+const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 // --- the committed config ---
 
@@ -554,6 +559,47 @@ test(
 );
 
 test(
+  "after a switch, setup lists the .env names no configured integration reads any more, and leaves .env as it is",
+  withShop(
+    "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
+    {
+      env: "COMMERCETOOLS_PROJECT_KEY=shop\nCOMMERCETOOLS_STORE_KEYS=x\nFRONTEND_URL=http://localhost:3000\nLOG_LEVEL=info\n",
+    },
+    async (root) => {
+      assert.deepEqual((await setup(root, { install: false })).unusedEnv, []);
+      assert.equal(
+        (await use(root, ["commerce", "mock", "auth", "mock"])).ok,
+        true,
+      );
+      const result = await setup(root, { install: false });
+      assert.equal(result.ok, true);
+      // an optional name counts too; FRONTEND_URL is not a vendor's name (the apps read it too), LOG_LEVEL no integration's
+      assert.deepEqual(result.unusedEnv, [
+        "COMMERCETOOLS_PROJECT_KEY",
+        "COMMERCETOOLS_STORE_KEYS",
+      ]);
+      assert.equal(
+        readFileSync(join(root, ".env"), "utf8"),
+        "COMMERCETOOLS_PROJECT_KEY=shop\nCOMMERCETOOLS_STORE_KEYS=x\nFRONTEND_URL=http://localhost:3000\nLOG_LEVEL=info\n",
+      );
+      const log = mock.method(console, "log", () => {});
+      try {
+        report(result);
+      } finally {
+        log.mock.restore();
+      }
+      assert.ok(
+        log.mock.calls.some(({ arguments: [line] }) =>
+          /^No configured integration reads \(remove from \.env\): COMMERCETOOLS_PROJECT_KEY, COMMERCETOOLS_STORE_KEYS$/.test(
+            line,
+          ),
+        ),
+      );
+    },
+  ),
+);
+
+test(
   "setup refuses an unknown category, lists the known ones and changes nothing",
   withShop(
     "  demo: false,\n  commerce: 'mock',\n  payments: 'mock',",
@@ -680,7 +726,6 @@ test(
 
 // --- descriptors: one package per category, each exporting its port ---
 
-const CATEGORY_FOLDERS = ["commerce", "search", "cms", "psp", "auth"];
 const subfolders = (path) =>
   readdirSync(join(REPO, path), { withFileTypes: true })
     .filter((d) => d.isDirectory())
@@ -695,7 +740,7 @@ test("every integration package has a descriptor and exports its category's port
         continue;
       }
       const hasDescriptor = existsSync(join(REPO, path, "src/descriptor.ts"));
-      if (!CATEGORY_FOLDERS.includes(folder)) {
+      if (!CATEGORIES.includes(folder)) {
         if (hasDescriptor) {
           problems.push(`${path}: not a category, but has a descriptor`);
         }
@@ -1095,7 +1140,7 @@ test(
       assert.match(server(root), /^import "server-only";$/m);
       assert.match(
         server(root),
-        /export \{ preview as cmsPreview \} from "@integrations\/contentful-cms\/preview";/,
+        /import \{ preview \} from "@integrations\/contentful-cms\/preview";\s*\/\/ [^\n]*\s*export const cmsPreview: CmsPreview = preview\(\{\s*CONTENTFUL_SPACE: process\.env\.CONTENTFUL_SPACE,/,
       );
       assert.deepEqual(integrationDeps(root, "presentation"), [
         "@integrations/commercetools-commerce",
@@ -1131,7 +1176,7 @@ test(
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.match(
         server(root),
-        /export \{ preview as cmsPreview \} from "@integrations\/mock-cms\/preview";/,
+        /import \{ preview \} from "@integrations\/mock-cms\/preview";\s*\/\/ [^\n]*\s*export const cmsPreview: CmsPreview = preview\(\{\s*MOCK_CMS_PREVIEW_ORIGINS: process\.env\.MOCK_CMS_PREVIEW_ORIGINS,\s*\}\);/,
       );
       assert.deepEqual(integrationDeps(root, "presentation"), [
         "@integrations/mock-cms",
@@ -1149,7 +1194,7 @@ test(
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.match(
         server(root),
-        /export \{ preview as cmsPreview \} from "@integrations\/mock-cms\/preview";/,
+        /import \{ preview \} from "@integrations\/mock-cms\/preview";\s*\/\/ [^\n]*\s*export const cmsPreview: CmsPreview = preview\(\{\s*MOCK_CMS_PREVIEW_ORIGINS: process\.env\.MOCK_CMS_PREVIEW_ORIGINS,\s*\}\);/,
       );
       assert.match(
         images(root),
@@ -1157,4 +1202,222 @@ test(
       );
     },
   ),
+);
+
+// --- config:check and removal ---
+
+/** The files setup writes: where a removed integration must leave nothing. */
+const SETUP_FILES = [
+  "package.json",
+  "apps/bff/package.json",
+  "apps/presentation/package.json",
+  "config/shop/package.json",
+  GENERATED,
+  CONFIG_GENERATED,
+  STOREFRONT_GENERATED,
+  IMAGES_GENERATED,
+  DEMO_GENERATED,
+];
+const mentions = (root, text) =>
+  SETUP_FILES.filter(
+    (path) =>
+      existsSync(join(root, path)) &&
+      readFileSync(join(root, path), "utf8").includes(text),
+  );
+
+test(
+  "config:check passes on what setup wrote, and fails, naming the files, when setup would change one",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    assert.equal((await setup(root, { install: false })).ok, true);
+    assert.deepEqual(await configCheck(root), { ok: true, errors: [] });
+    assert.equal((await use(root, ["commerce", "commercetools"])).ok, true);
+    const result = await configCheck(root);
+    assert.equal(result.ok, false);
+    assert.match(
+      result.errors.join("\n"),
+      /setup would change .*package\.json/,
+    );
+  }),
+);
+
+test(
+  "config:check fails for an installed integration the config no longer uses",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    assert.equal((await setup(root, { install: false })).ok, true);
+    writeFileSync(
+      join(root, "package-lock.json"),
+      JSON.stringify({
+        packages: {
+          "integrations/mock/commerce": { name: "@integrations/mock-commerce" },
+          "integrations/mock/core": { name: "@integrations/mock-core" },
+          "integrations/mock/commerce/node_modules/nested": {},
+          "integrations/commercetools/auth": {
+            name: "@integrations/commercetools-auth",
+          },
+        },
+      }),
+    );
+    const result = await configCheck(root);
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.errors, [
+      "integrations/commercetools/auth is installed (package-lock.json) but not configured. Fix: npm run setup.",
+    ]);
+  }),
+);
+
+test(
+  "config:check passes when the lockfile keeps an integration npm marks extraneous",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    assert.equal((await setup(root, { install: false })).ok, true);
+    writeFileSync(
+      join(root, "package-lock.json"),
+      JSON.stringify({
+        packages: {
+          "integrations/mock/commerce": { name: "@integrations/mock-commerce" },
+          "integrations/mock/core": { name: "@integrations/mock-core" },
+          "integrations/mock/auth": { extraneous: true },
+        },
+      }),
+    );
+    assert.deepEqual(await configCheck(root), { ok: true, errors: [] });
+  }),
+);
+
+test(
+  "removing one part of a vendor, then the whole vendor: no import, config line or script is left",
+  withShop(
+    "  demo: false,\n  commerce: 'commercetools',\n  auth: 'commercetools',",
+    { env: "FRONTEND_URL=http://localhost:3000\n" },
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      const rootJson = readJson(root, "package.json");
+      rootJson.scripts = {
+        ...rootJson.scripts,
+        "auth:sync": "npm run sync -w @integrations/commercetools-auth",
+      };
+      writeFileSync(join(root, "package.json"), JSON.stringify(rootJson));
+
+      // commercetools auth goes; its commerce and core stay
+      writeConfig(root, "  demo: false,\n  commerce: 'commercetools',");
+      rmSync(join(root, "integrations/commercetools/auth"), {
+        recursive: true,
+      });
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.deepEqual(mentions(root, "commercetools-auth"), []);
+      assert.deepEqual(integrationWorkspaces(root), [
+        "integrations/commercetools/commerce",
+        "integrations/commercetools/core",
+      ]);
+      assert.deepEqual(await configCheck(root), { ok: true, errors: [] });
+
+      // then the whole vendor
+      writeConfig(root, "  demo: false,\n  commerce: 'mock',");
+      rmSync(join(root, "integrations/commercetools"), { recursive: true });
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.deepEqual(mentions(root, "commercetools"), []);
+      // .env is the developer's: setup never writes it
+      assert.equal(
+        readFileSync(join(root, ".env"), "utf8"),
+        "FRONTEND_URL=http://localhost:3000\n",
+      );
+      assert.deepEqual(await configCheck(root), { ok: true, errors: [] });
+    },
+  ),
+);
+
+test(
+  "setup names a configured package that depends on a removed one, and changes nothing",
+  withShop("  demo: false,\n  commerce: 'commercetools',", {}, async (root) => {
+    rmSync(join(root, "integrations/commercetools/core"), { recursive: true });
+    const before = snapshot(root);
+    const result = await setup(root, { install: false });
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.errors, [
+      "@integrations/commercetools-commerce depends on @integrations/commercetools-core, which is not in integrations/. Fix: restore it, or switch away from @integrations/commercetools-commerce.",
+    ]);
+    assert.deepEqual(changed(before, snapshot(root)), []);
+  }),
+);
+
+test(
+  "config:check names a root script that runs a deleted package",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    assert.equal((await setup(root, { install: false })).ok, true);
+    const rootJson = readJson(root, "package.json");
+    rootJson.scripts = {
+      ...rootJson.scripts,
+      "auth:sync": "npm run sync -w @integrations/commercetools-auth",
+    };
+    writeFileSync(join(root, "package.json"), json(rootJson));
+    assert.deepEqual(await configCheck(root), { ok: true, errors: [] });
+    rmSync(join(root, "integrations/commercetools/auth"), {
+      recursive: true,
+    });
+    assert.deepEqual(await configCheck(root), {
+      ok: false,
+      errors: [
+        "setup would change package.json. Fix: npm run setup, and commit what it writes.",
+      ],
+    });
+  }),
+);
+
+test(
+  "a root script for a package only switched away from, naming a path that is no package, or filtering by a glob, stays",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  cms: 'contentful',",
+    {},
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      const scripts = {
+        "cms:migrate": "npm run migrate -w @integrations/contentful-migration",
+        "lint:migration": "eslint integrations/contentful/migration",
+        "test:mock": "turbo run test --filter=@integrations/mock-*",
+      };
+      const rootJson = readJson(root, "package.json");
+      rootJson.scripts = { ...rootJson.scripts, ...scripts };
+      writeFileSync(join(root, "package.json"), json(rootJson));
+      assert.equal((await use(root, ["cms", "mock"])).ok, true);
+      assert.equal((await setup(root, { install: false })).ok, true);
+      assert.deepEqual(
+        Object.keys(readJson(root, "package.json").scripts).filter(
+          (s) => s in scripts,
+        ),
+        Object.keys(scripts),
+      );
+    },
+  ),
+);
+
+test(
+  "a root script filtering by a package and its dependencies stays while the package is configured, and goes with its folder",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    const script = "turbo run build --filter=@integrations/mock-commerce...";
+    const rootJson = readJson(root, "package.json");
+    rootJson.scripts = { ...rootJson.scripts, "build:mock": script };
+    writeFileSync(join(root, "package.json"), json(rootJson));
+    assert.equal((await setup(root, { install: false })).ok, true);
+    assert.equal(readJson(root, "package.json").scripts["build:mock"], script);
+    assert.equal((await use(root, ["commerce", "commercetools"])).ok, true);
+    rmSync(join(root, "integrations/mock/commerce"), { recursive: true });
+    assert.equal((await setup(root, { install: false })).ok, true);
+    assert.ok(!("build:mock" in readJson(root, "package.json").scripts));
+  }),
+);
+
+test(
+  "setup names a configured package that depends on an integration the config does not use",
+  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
+    const path = "integrations/mock/commerce/package.json";
+    const pkg = readJson(root, path);
+    pkg.peerDependencies = {
+      ...pkg.peerDependencies,
+      "@integrations/contentful-cms": "*",
+    };
+    writeFileSync(join(root, path), json(pkg));
+    const result = await setup(root, { install: false });
+    assert.deepEqual(result.errors, [
+      "@integrations/mock-commerce depends on @integrations/contentful-cms, which the config does not use. Fix: configure it, or switch away from @integrations/mock-commerce.",
+    ]);
+  }),
 );

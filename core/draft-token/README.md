@@ -1,6 +1,6 @@
 # @core/draft-token
 
-Utilities to sign and verify draft/preview tokens (e.g. for Contentful draft mode).
+Utilities to sign and verify draft/preview tokens (a CMS's draft mode).
 
 ## Usage
 

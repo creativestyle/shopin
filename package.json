@@ -31,6 +31,7 @@
     "e2e": "turbo run e2e --",
     "prepare": "husky install || true",
     "check:shop-build": "node scripts/check-shop-build.mjs",
+    "config:check": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/setup.mjs --check",
     "e2e:demo": "npm run e2e:demo -w @test/e2e --"
   },
   "devDependencies": {

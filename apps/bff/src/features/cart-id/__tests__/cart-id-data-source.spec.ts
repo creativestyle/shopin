@@ -17,24 +17,24 @@ const installed = (id: string, category: Category): InstalledIntegration => ({
   },
 })
 
-// A demo with commercetools as the default commerce, mock and Algolia as a visitor's other choices
+// A demo with acme as the default commerce, mock and Finder as a visitor's other choices
 const DEMO = resolveIntegrations(
   {
     demo: true,
-    commerce: ['commercetools', 'mock'],
-    search: ['commercetools-search', 'algolia'],
+    commerce: ['acme', 'mock'],
+    search: ['acme-search', 'finder'],
   },
   [
-    installed('commercetools', 'commerce'),
+    installed('acme', 'commerce'),
     installed('mock', 'commerce'),
-    installed('commercetools-search', 'search'),
-    installed('algolia', 'search'),
+    installed('acme-search', 'search'),
+    installed('finder', 'search'),
   ]
 )
 const VISITOR = {
-  'commercetools': undefined,
-  'commercetools-algolia': 'commercetools_algolia_none_none_none',
-  'mock': 'mock_commercetools-search_none_none_none',
+  'acme': undefined,
+  'acme-finder': 'acme_finder_none_none_none',
+  'mock': 'mock_acme-search_none_none_none',
 } as const
 
 function createCookieJar() {
@@ -74,7 +74,7 @@ describe('getCartKey', () => {
       getCartKey(
         'USD',
         false,
-        selectionFor(DEMO, VISITOR['commercetools-algolia']).cookieSuffix
+        selectionFor(DEMO, VISITOR['acme-finder']).cookieSuffix
       )
     ).toBe('cart-logged-USD')
   })
@@ -87,46 +87,37 @@ describe('getCartKey', () => {
 })
 
 describe('CartIdService across commerce integrations', () => {
-  it('does not hand a commercetools cart id to mock after a switch', async () => {
+  it('does not hand an acme cart id to mock after a switch', async () => {
     const cookies = createCookieJar()
-    await createCartIdService(cookies, 'commercetools').setGuestCartId(
-      'ct-cart-1'
-    )
+    await createCartIdService(cookies, 'acme').setGuestCartId('ct-cart-1')
 
     const mock = createCartIdService(cookies, 'mock')
     expect(await mock.getGuestCartId()).toBeUndefined()
 
     await mock.setGuestCartId('mock-cart-1')
-    expect(
-      await createCartIdService(cookies, 'commercetools').getGuestCartId()
-    ).toBe('ct-cart-1')
+    expect(await createCartIdService(cookies, 'acme').getGuestCartId()).toBe(
+      'ct-cart-1'
+    )
     expect(await mock.getGuestCartId()).toBe('mock-cart-1')
   })
 
   it('keeps the cart when only the search integration switches', async () => {
     const cookies = createCookieJar()
-    await createCartIdService(cookies, 'commercetools').setGuestCartId(
-      'ct-cart-1'
-    )
+    await createCartIdService(cookies, 'acme').setGuestCartId('ct-cart-1')
 
     expect(
-      await createCartIdService(
-        cookies,
-        'commercetools-algolia'
-      ).getGuestCartId()
+      await createCartIdService(cookies, 'acme-finder').getGuestCartId()
     ).toBe('ct-cart-1')
   })
 
   it.each([
     ['mock', 'cart-guest-USD'],
-    ['commercetools', 'cart-logged-USD-mock'],
+    ['acme', 'cart-logged-USD-mock'],
   ] as const)(
     'clears only the cart cookies of %s, keeping %s',
     async (dataSource, keptKey) => {
       const cookies = createCookieJar()
-      await createCartIdService(cookies, 'commercetools').setGuestCartId(
-        'ct-cart-1'
-      )
+      await createCartIdService(cookies, 'acme').setGuestCartId('ct-cart-1')
       await createCartIdService(cookies, 'mock').setLoggedInCartId(
         'mock-cart-1'
       )
@@ -139,9 +130,7 @@ describe('CartIdService across commerce integrations', () => {
 
   it('clears the cart cookies of every commerce on sign-out', async () => {
     const cookies = createCookieJar()
-    await createCartIdService(cookies, 'commercetools').setGuestCartId(
-      'ct-cart-1'
-    )
+    await createCartIdService(cookies, 'acme').setGuestCartId('ct-cart-1')
     await createCartIdService(cookies, 'mock').setLoggedInCartId('mock-cart-1')
 
     await createCartIdService(cookies, 'mock').deleteCartIdsOfAllDataSources()
