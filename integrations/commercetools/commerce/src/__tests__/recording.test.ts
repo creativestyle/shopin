@@ -209,6 +209,17 @@ describe('the recorder keeps only what the contract reads', () => {
     )
   })
 
+  it('refuses a write to a read path, so the store or the project is never changed', async () => {
+    const record = recordingFetch(real, [])
+
+    for (const path of ['/stores/us-store', '']) {
+      await assert.rejects(
+        record(`https://api.example.test/project${path}`, { method: 'POST' }),
+        new RegExp(`not recorded: POST ${path} is not`)
+      )
+    }
+  })
+
   it('records the store-config reads: the store and the project', async () => {
     const recorded: Exchange[] = []
     const record = recordingFetch(real, recorded)

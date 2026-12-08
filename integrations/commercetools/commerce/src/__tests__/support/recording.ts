@@ -40,9 +40,12 @@ async function read(...[input, init]: Parameters<typeof fetch>) {
   }
 }
 
-/** The catalog and store-config (the store, the project) reads the contract makes: no cart or customer is ever recorded */
-const RECORDED =
-  /^(\/(product-projections|categories|product-types|products\/search|stores\/[^/?]+))?(\?|$)/
+/** The catalog and store-config (the store, the project) reads the contract makes, by method: no write, cart or
+ * customer is ever recorded. The one POST is the product search */
+const RECORDED: Record<string, RegExp | undefined> = {
+  GET: /^(\/(product-projections|categories|product-types|stores\/[^/?]+))?(\?|$)/,
+  POST: /^\/products\/search(\?|$)/,
+}
 /** Who created or changed a resource (staff, API clients, customers): never needed, never kept */
 const AUDIT_KEYS = new Set(['createdBy', 'lastModifiedBy'])
 const withoutAudit = (value: unknown): unknown =>
@@ -62,7 +65,7 @@ export function recordingFetch(
 ): typeof fetch {
   return async (input, init) => {
     const { url, method, path, body } = await read(input, init)
-    if (!isTokenRequest(url) && !RECORDED.test(path)) {
+    if (!isTokenRequest(url) && !RECORDED[method]?.test(path)) {
       throw new Error(`not recorded: ${method} ${path} is not a catalog read`)
     }
     const response = await realFetch(input, init)

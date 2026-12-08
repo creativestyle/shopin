@@ -114,6 +114,9 @@ type CatalogServices = Pick<
   | 'productSearchService'
 >
 const PAGE = 12
+/** Smaller than a test catalog (an integration's fake API may hold only 3 products), so a service that drops the
+ * limit is seen */
+const COLLECTION_PAGE = 2
 
 /** The catalog reads: a collection from the navigation, its first product, a search for it. Answers that product */
 async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
@@ -140,14 +143,9 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
           const found = await s.productCollectionService.getProductCollection(
             slug ?? '',
             1,
-            PAGE
+            COLLECTION_PAGE
           )
           if (found.productList.length) {
-            expect(
-              found.productList.length <= PAGE &&
-                found.total >= found.productList.length,
-              `a page of more than ${PAGE} products, or more than its total`
-            )
             return found
           }
           last = found
@@ -161,11 +159,25 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
       return last as ProductCollectionResponse | undefined
     }
   )
+  if (collection?.productList.length) {
+    await check('getProductCollection', undefined, async () =>
+      expect(
+        collection.productList.length <= COLLECTION_PAGE &&
+          collection.total >= collection.productList.length,
+        `a page of more than ${COLLECTION_PAGE} products, or more than its total`
+      )
+    )
+  }
   const listed = collection?.productList[0]
   if (listed) {
-    await check('getProduct', ProductResponseSchema, () =>
-      s.productService.getProduct(listed.slug)
-    )
+    await check('getProduct', ProductResponseSchema, async () => {
+      const found = await s.productService.getProduct(listed.slug)
+      expect(
+        !!(found.product.id && found.product.name),
+        'a product without id or name'
+      )
+      return found
+    })
     await check('searchProducts', ProductSearchResponseSchema, () =>
       s.productSearchService.searchProducts({ query: listed.name, limit: PAGE })
     )

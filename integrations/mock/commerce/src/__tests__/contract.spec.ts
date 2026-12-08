@@ -99,9 +99,10 @@ const sabotages: [string, (services: Services) => void][] = [
   [
     'getProductCollection',
     (s) => {
-      // answers one product more than the page asks for
+      // the first entry that lists products answers one more than the page asks for, the later ones a valid page
       const collections = s.productCollectionService
       const { getProductCollection } = collections
+      let over = true
       collections.getProductCollection = async (slug, page, limit) => {
         const found = await getProductCollection.call(
           collections,
@@ -110,9 +111,23 @@ const sabotages: [string, (services: Services) => void][] = [
           limit
         )
         const first = found.productList[0]
-        return first
-          ? { ...found, productList: Array((limit ?? 0) + 1).fill(first) }
-          : found
+        if (!first || !over) {
+          return found
+        }
+        over = false
+        return { ...found, productList: Array((limit ?? 0) + 1).fill(first) }
+      }
+    },
+  ],
+  [
+    'getProduct',
+    (s) => {
+      // a product without a name
+      const products = s.productService
+      const { getProduct } = products
+      products.getProduct = async (slug) => {
+        const found = await getProduct.call(products, slug)
+        return { ...found, product: { ...found.product, name: '' } }
       }
     },
   ],
