@@ -1,7 +1,7 @@
 import type { Locale } from '../i18n'
 
 export interface LocaleTestData {
-  /** A category page that lists products, without the locale prefix. */
+  /** A category page that lists products, without the locale prefix; the same category in every locale, at its slug there. */
   categoryPath: string
   /** A term the search answers with at least one product. */
   searchTerm: string
@@ -22,6 +22,8 @@ export interface LocaleTestData {
   cartLineShowsProductName: boolean
   /** A product page with a discount and a lowest price of the last 30 days, without the locale prefix. */
   discountedProductPath: string
+  /** A product page, without the locale prefix, and the product's name; the same product in every locale, at its slug and name there. */
+  localizedProduct: { path: string; name: string }
   /** A product page without a discount; undefined when every product of the integration is discounted. */
   regularProductPath?: string
   /** A product assigned to two categories, neither inside the other; undefined while the integration's data has none. */
