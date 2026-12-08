@@ -21,8 +21,10 @@ export interface IntegrationDescriptor<C extends string = Category> {
   /** Shown to people, e.g. in the demo's provider switcher. */
   name: string
   description: string
-  /** Environment variables the integration reads. */
+  /** Environment variables the integration needs: unset or empty, the BFF does not start (a demo leaves it out). */
   env: readonly string[]
+  /** Environment variables it reads when set. */
+  optionalEnv?: readonly string[]
   options: Readonly<Record<string, IntegrationOption>>
   /** Integrations it only works with, per category (e.g. a platform's own sign-in needs that platform's commerce). */
   requires?: Readonly<Partial<Record<Category, string>>>
@@ -66,6 +68,15 @@ export type Port<C extends Category> = C extends 'auth'
   : { getServices(): PortServices[C] }
 
 /**
+ * An integration's start-up check, a singleton provider (it runs while the BFF starts, before any request): `false`
+ * only when the platform rejected the credentials; the category then answers 503 until the next start. No answer (a
+ * network error, a timeout) is `true`: a platform down for a moment is no reason.
+ */
+export interface CredentialsCheck {
+  check(): Promise<boolean>
+}
+
+/**
  * A platform failure, as the shop answers it. `bad-request` is an upstream error the shopper's request caused
  * (e.g. a page beyond the searchable range). A platform rejecting a call our own code got wrong has no kind: it
  * stays a 500, since a valid upstream answer is not a 502 (RFC 9110 §15.6.3).
@@ -91,6 +102,9 @@ export interface IntegrationPackage<C extends string = Category> {
   port: string
   /** Reads the platform's failures; the BFF answers each kind with its status. None: errors pass as thrown. */
   classifyError?: ClassifyError
+  /** The `CredentialsCheck` class the module provides and exports (its own token). None: always available. Run for
+   * SHOPin's categories only; an integration of a shop's own category is never checked. */
+  credentialsCheck?: abstract new (...args: never[]) => CredentialsCheck
 }
 
 /** next/image's loader: the URL of `src` at `width` (and `quality`), from the host's own image service. */

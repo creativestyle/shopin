@@ -15,6 +15,11 @@ import { CommercetoolsAuthServiceProviderImpl } from './commercetools-auth-servi
       useClass: CommercetoolsAuthServiceProviderImpl,
     },
   ],
-  exports: [...Object.values(services), 'COMMERCETOOLS_AUTH_SERVICE_PROVIDER'],
+  exports: [
+    ...Object.values(services),
+    'COMMERCETOOLS_AUTH_SERVICE_PROVIDER',
+    // with the core module: its CommercetoolsClientToken is sign-in's check
+    CommercetoolsAuthClientModule,
+  ],
 })
 export class CommercetoolsAuthModule {}

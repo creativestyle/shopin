@@ -11,7 +11,8 @@ import {
 import cookieParser from 'cookie-parser'
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule)
+  // Buffered until useLogger: the start-up checks' lines, logged while the app is created, come out as JSON too
+  const app = await NestFactory.create(AppModule, { bufferLogs: true })
 
   app.useLogger(app.get(Logger))
   app.useGlobalFilters(new HttpErrorFilter())

@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common'
-import { CommercetoolsScopeCheck, missingScopes } from '../scope-check'
+import { CommercetoolsCredentialsCheck, missingScopes } from '../scope-check'
 import { cartFields } from '../cart-fields'
 
 const config = {
@@ -38,7 +38,7 @@ const OUTSIDE_SIGN_IN = [
   'view_shipping_methods or view_orders',
 ]
 
-describe('commercetools start-up scope check', () => {
+describe('commercetools start-up credentials and scope check', () => {
   it("with commercetools' own sign-in only: names the token and server scopes, not the outside sign-in's", () => {
     expect(missingScopes('', 'shop', false)).toEqual(ALWAYS)
     expect(missingScopes(granted(...ALWAYS), 'shop', false)).toEqual([])
@@ -82,46 +82,36 @@ describe('commercetools start-up scope check', () => {
     )
   })
 
-  it("asks for the client's token at start and names what is missing", async () => {
-    const fetchToken = jest.fn(async () => ({
-      ok: true,
-      json: async () => ({ scope: granted(...ALWAYS, 'manage_orders') }),
-    }))
-
-    const missing = await new CommercetoolsScopeCheck(
+  const check = (answer: unknown) =>
+    new CommercetoolsCredentialsCheck(
       config as never,
+      { get: async () => answer } as never,
       true
-    ).onModuleInit(fetchToken as never)
+    ).check()
+  let warn: jest.SpyInstance
+  beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
+  })
+  afterEach(() => warn.mockRestore())
 
-    expect(missing).toEqual([
-      'manage_shopping_lists',
-      'view_shipping_methods or view_orders',
-    ])
-    expect(fetchToken).toHaveBeenCalledWith(
-      'https://auth.example/oauth/token',
-      expect.objectContaining({
-        body: 'grant_type=client_credentials',
-        // a hanging auth server does not hold up the start
-        signal: expect.any(AbortSignal),
-      })
+  it('accepted credentials pass the check, naming the scopes the client lacks', async () => {
+    expect(await check({ scope: granted(...ALWAYS, 'manage_orders') })).toBe(
+      true
+    )
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'lacks manage_shopping_lists, view_shipping_methods or view_orders (project shop)'
+      )
     )
   })
 
-  it('reports refused credentials as such, not as missing scopes', async () => {
-    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
-    const fetchToken = jest.fn(async () => ({
-      ok: false,
-      status: 401,
-      json: async () => ({ error: 'invalid_client' }),
-    }))
+  it('rejected credentials fail the check, and are not reported as missing scopes', async () => {
+    expect(await check('rejected')).toBe(false)
+    expect(warn).not.toHaveBeenCalled()
+  })
 
-    const missing = await new CommercetoolsScopeCheck(
-      config as never,
-      true
-    ).onModuleInit(fetchToken as never)
-
-    expect(missing).toEqual([])
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('401'))
-    warn.mockRestore()
+  it('no answer passes the check, and names no missing scope', async () => {
+    expect(await check(undefined)).toBe(true)
+    expect(warn).not.toHaveBeenCalled()
   })
 })

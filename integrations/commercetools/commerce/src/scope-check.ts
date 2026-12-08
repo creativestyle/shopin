@@ -1,7 +1,11 @@
-import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { OUTSIDE_SIGN_IN_TOKEN } from '@config/constants'
-import { CUSTOMER_TOKEN_SCOPES } from '@integrations/commercetools-core'
+import type { CredentialsCheck } from '@core/integration-kit'
+import {
+  CommercetoolsClientToken,
+  CUSTOMER_TOKEN_SCOPES,
+} from '@integrations/commercetools-core'
 import { cartFields } from './cart-fields'
 
 /** A scope the API client needs; a list is any one of them. Scopes count literally: commercetools advises against
@@ -53,55 +57,36 @@ export function missingScopes(
     .map((anyOf) => anyOf.join(' or '))
 }
 
-/** At start: names any scope the API client lacks, before a shopper meets the failure. */
+/**
+ * Commerce's check at start: `false` when commercetools rejected the API client; otherwise names any scope it lacks,
+ * before a shopper meets the failure.
+ */
 @Injectable()
-export class CommercetoolsScopeCheck implements OnModuleInit {
-  private readonly logger = new Logger(CommercetoolsScopeCheck.name)
+export class CommercetoolsCredentialsCheck implements CredentialsCheck {
+  private readonly logger = new Logger(CommercetoolsCredentialsCheck.name)
 
   constructor(
     private readonly config: ConfigService,
+    private readonly clientToken: CommercetoolsClientToken,
     @Inject(OUTSIDE_SIGN_IN_TOKEN) private readonly outsideSignIn: boolean
   ) {}
 
-  async onModuleInit(fetchToken: typeof fetch = fetch): Promise<string[]> {
+  async check(): Promise<boolean> {
+    const token = await this.clientToken.get()
+    if (token === 'rejected') {
+      return false
+    }
     const projectKey = this.config.getOrThrow<string>(
       'COMMERCETOOLS_PROJECT_KEY'
     )
-    try {
-      const credentials = Buffer.from(
-        `${this.config.getOrThrow<string>('COMMERCETOOLS_CLIENT_ID')}:${this.config.getOrThrow<string>('COMMERCETOOLS_CLIENT_SECRET')}`
-      ).toString('base64')
-      const response = await fetchToken(
-        `${this.config.getOrThrow<string>('COMMERCETOOLS_AUTH_URL')}/oauth/token`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Basic ${credentials}`,
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: 'grant_type=client_credentials',
-          signal: AbortSignal.timeout(5000),
-        }
-      )
-      if (!response.ok) {
-        this.logger.warn(
-          `Could not check the commercetools API client's scopes: the token request answered ${response.status} (are the credentials right?)`
-        )
-        return []
-      }
-      const { scope = '' } = (await response.json()) as { scope?: string }
-      const missing = missingScopes(scope, projectKey, this.outsideSignIn)
-      if (missing.length) {
-        this.logger.warn(
-          `The commercetools API client lacks ${missing.join(', ')} (project ${projectKey}): requests that need them will fail. Add the scopes to the API client (see the commercetools commerce README), or manage_project.`
-        )
-      }
-      return missing
-    } catch (error) {
+    const missing = token
+      ? missingScopes(token.scope, projectKey, this.outsideSignIn)
+      : []
+    if (missing.length) {
       this.logger.warn(
-        `Could not check the commercetools API client's scopes: ${error instanceof Error ? error.message : String(error)}`
+        `The commercetools API client lacks ${missing.join(', ')} (project ${projectKey}): requests that need them will fail. Add the scopes to the API client (see the commercetools commerce README), or manage_project.`
       )
-      return []
     }
+    return true
   }
 }
