@@ -48,6 +48,7 @@ describe('mock CartPaymentService', () => {
     await paymentService.startPayment(id, {
       id: 'pay-1',
       amount: discounted.grandTotal,
+      after: undefined,
     })
 
     const { paymentInfo, version } = await cartService.getCart(id)

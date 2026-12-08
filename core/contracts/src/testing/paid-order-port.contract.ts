@@ -5,6 +5,7 @@ import type {
   CartPaymentService,
   ConfirmedPayment,
   PaidOrderService,
+  PaymentAttempt,
 } from '../core/data-source-interfaces'
 
 export interface PaidOrderPortContractSetup {
@@ -20,6 +21,12 @@ export interface PaidOrderPortContractSetup {
   }>
   /** Adds an item to the cart; its new total. */
   addItem: (cartId: string) => Promise<BasicPriceResponse>
+  /** Deletes the cart, as the platform does with an idle one. */
+  removeCart: (cartId: string) => Promise<void>
+  /** The attempt's state read from the payment itself, not through its cart. */
+  attemptState: (
+    paymentId: string
+  ) => Promise<PaymentAttempt['state'] | undefined>
 }
 
 /**
@@ -34,14 +41,19 @@ export function describePaidOrderPortContract(
     const services = await setup.services()
     return { ...services, ...(await setup.newCart(services.cartPayment)) }
   }
-  /** A payment the provider confirmed, started on the cart. */
+  const latestAttempt = async (
+    cartPayment: CartPaymentService,
+    cartId: string
+  ) => (await cartPayment.getPaymentAttempts(cartId)).at(-1)?.id
+  /** A payment the provider confirmed, started on the cart after its latest attempt. */
   const startPaid = async (
     cartPayment: CartPaymentService,
     cartId: string,
     amount: BasicPriceResponse
   ): Promise<ConfirmedPayment> => {
     const id = `contract-${randomUUID()}`
-    await cartPayment.startPayment(cartId, { id, amount })
+    const after = await latestAttempt(cartPayment, cartId)
+    await cartPayment.startPayment(cartId, { id, amount, after })
     return { id, amount, status: 'paid' }
   }
 
@@ -114,9 +126,10 @@ export function describePaidOrderPortContract(
       const { cartPayment, cartId, total } = await start()
       const startTwice = async () => {
         const ids = [`contract-${randomUUID()}`, `contract-${randomUUID()}`]
+        const after = await latestAttempt(cartPayment, cartId)
         const results = await Promise.allSettled(
           ids.map((id) =>
-            cartPayment.startPayment(cartId, { id, amount: total })
+            cartPayment.startPayment(cartId, { id, amount: total, after })
           )
         )
         expect(results.filter((r) => r.status === 'rejected')).toEqual([
@@ -135,6 +148,36 @@ export function describePaidOrderPortContract(
         { id: first, state: 'started' },
         { id: later, state: 'started' },
       ])
+    })
+
+    it('refuses a start checked before another attempt began (409), the first and a later one alike', async () => {
+      const { cartPayment, cartId, total } = await start()
+      const startAfter = (after: string | undefined) => {
+        const id = `contract-${randomUUID()}`
+        return cartPayment
+          .startPayment(cartId, { id, amount: total, after })
+          .then(() => id)
+      }
+
+      const first = await startAfter(undefined)
+      await expect(startAfter(undefined)).rejects.toMatchObject({ status: 409 })
+      const later = await startAfter(first)
+      await expect(startAfter(first)).rejects.toMatchObject({ status: 409 })
+
+      expect(await cartPayment.getPaymentAttempts(cartId)).toEqual([
+        { id: first, state: 'started' },
+        { id: later, state: 'started' },
+      ])
+    })
+
+    it('marks a payment refund due even when its cart is gone', async () => {
+      const { cartPayment, paidOrder, cartId, total } = await start()
+      const payment = await startPaid(cartPayment, cartId, total)
+      await setup.removeCart(cartId)
+
+      await paidOrder.markRefundDue(cartId, payment)
+
+      expect(await setup.attemptState(payment.id)).toBe('refundDue')
     })
 
     it('reads a started attempt as started until it pays for the order', async () => {

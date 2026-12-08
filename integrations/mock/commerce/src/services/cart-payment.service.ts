@@ -4,8 +4,10 @@ import {
   Injectable,
 } from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
-import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
-import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
+import type {
+  PaymentAttempt,
+  PaymentStart,
+} from '@core/contracts/core/data-source-interfaces'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
 import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
 import { CartService, cartStore, saveCart } from './cart.service'
@@ -49,16 +51,18 @@ export class CartPaymentService {
   }
 
   /** A new attempt; the cart's payment shows the amount it started at. A start racing another is refused (409). */
-  async startPayment(
-    cartId: string,
-    payment: { id: string; amount: BasicPriceResponse }
-  ): Promise<void> {
+  async startPayment(cartId: string, payment: PaymentStart): Promise<void> {
     const cart = await this.cartService.getCart(cartId)
     if (!cart.paymentInfo) {
       throw new BadRequestException('No payment method set for cart')
     }
-    // As commercetools' version check: the cart was written to since it was read
-    if (cartStore.get(cartId)?.version !== cart.version) {
+    // As commercetools' version check: the cart was written to since it was read, or another attempt began since
+    // the caller checked
+    if (
+      cartStore.get(cartId)?.version !== cart.version ||
+      [...paymentAttemptStore].findLast(([, a]) => a.cartId === cartId)?.[0] !==
+        payment.after
+    ) {
       throw new ConflictException('The cart changed while starting a payment')
     }
     paymentAttemptStore.set(payment.id, { cartId, state: 'started' })

@@ -251,6 +251,8 @@ The storefront runs in English and German, so a selector never contains English 
 - **Areas:** `@smoke`, and per journey area (`@cart`, `@checkout`, …) on the describe.
 - **`@mock-only`:** a step only the mock can serve (a reset-token inbox, a declined payment). On
   another integration the test is skipped with the reason, so the report lists it as not run.
+- **`@mock-psp`:** a test that pays on the mock psp's page. On another psp (or none) it is skipped
+  with the reason, the same way.
 - **`@local-only`:** a step that needs an outside test system (Mollie test mode, a commercetools
   project with standalone variants). CI skips it with the reason, so the report lists it as not run.
 - **Fault cases** live in `*.fault.spec.ts` and use the `faults` fixture; they run in the `faults`

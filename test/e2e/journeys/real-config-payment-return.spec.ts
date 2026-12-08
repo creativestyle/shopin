@@ -15,7 +15,7 @@ import { ROUTES } from './support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
 
-test.describe('Payment return', { tag: '@checkout' }, () => {
+test.describe('Payment return', { tag: ['@checkout', '@mock-psp'] }, () => {
   test(
     'a paid payment shows the order confirmation',
     { tag: TAGS },

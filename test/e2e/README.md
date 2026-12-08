@@ -69,7 +69,7 @@ Each run prints which integration served each category, as the BFF reports it fr
 
 Credentials come from the root `.env`. Where it has none, the stack sets dummy values: commercetools then points at a dead local port and fails loudly, but Contentful's URL is fixed, so its calls still leave the machine and fail with 401. The mock calls neither.
 
-Tests tagged `@mock-only` cover steps only the mock can serve (a reset-token inbox, a declined payment). On another integration they are skipped with the reason. Tests tagged `@local-only` need an outside test system (Mollie test mode, a commercetools project with standalone variants); CI skips them with the reason. Both are reported as not run.
+Tests tagged `@mock-only` cover steps only the mock can serve (a reset-token inbox, a declined payment). On another integration they are skipped with the reason. Tests tagged `@mock-psp` pay on the mock psp's page; on another psp they are skipped with the reason. Tests tagged `@local-only` need an outside test system (Mollie test mode, a commercetools project with standalone variants); CI skips them with the reason. All three are reported as not run.
 
 ### Against a deployed stack
 

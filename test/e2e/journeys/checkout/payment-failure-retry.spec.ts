@@ -28,7 +28,7 @@ import {
   uniqueEmail,
 } from '../support/test-data'
 
-test.describe('Payment failure', { tag: '@checkout' }, () => {
+test.describe('Payment failure', { tag: ['@checkout', '@mock-psp'] }, () => {
   test(
     'guest retries a declined payment with another method and gets one order',
     {

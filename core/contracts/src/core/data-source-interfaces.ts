@@ -194,6 +194,13 @@ export interface CartService {
   ): Promise<CartResponse>
 }
 
+/** A payment to start on a cart: the provider's id, its amount, and the cart's latest attempt the caller saw. */
+export type PaymentStart = {
+  id: string
+  amount: BasicPriceResponse
+  after: string | undefined
+}
+
 /** One payment start: the provider's payment id and what the commerce side knows of it. */
 export type PaymentAttempt = {
   id: string
@@ -208,12 +215,11 @@ export interface CartPaymentService {
   ): Promise<CartResponse>
   /**
    * Records a new attempt on the cart: the provider's payment id and the amount (the cart's live total). Earlier
-   * attempts stay on the cart. BadRequestException when no payment method is chosen.
+   * attempts stay on the cart. `after`: the id of the cart's latest attempt when the caller checked them (none:
+   * undefined); ConflictException when that is no longer the latest, or another start races this one.
+   * BadRequestException when no payment method is chosen.
    */
-  startPayment(
-    cartId: string,
-    payment: { id: string; amount: BasicPriceResponse }
-  ): Promise<void>
+  startPayment(cartId: string, payment: PaymentStart): Promise<void>
   /** The cart's attempts, oldest first. */
   getPaymentAttempts(cartId: string): Promise<PaymentAttempt[]>
 }

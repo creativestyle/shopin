@@ -13,6 +13,7 @@ import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { CartService } from '../cart/cart.service'
 import { OrderService } from '../order/order.service'
 import { CookieService } from '../../common/storage/cookie.service'
+import { PaymentNotifier } from './payment-notifier'
 import type {
   PaymentMethodsResponse,
   PaymentReturnResponse,
@@ -43,7 +44,8 @@ export class PaymentService {
     private readonly cartService: CartService,
     private readonly orderService: OrderService,
     private readonly cookieService: CookieService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly notifier: PaymentNotifier
   ) {}
 
   /**
@@ -101,26 +103,40 @@ export class PaymentService {
   }
 
   /**
-   * A payment the shopper started that may still pay: one that paid, one the provider has pending, paid or authorized,
-   * or an open one (left without paying) the provider will not close.
+   * A payment the shopper started that may still pay: one the provider has pending, an open one (left without paying)
+   * the provider will not close, or one that paid and could not be settled now. A paid one is settled here, as no
+   * return or notification may come: its order makes the cart gone (404), and one the cart can't take frees the next.
    */
   private async mayPay({ id, state }: PaymentAttempt): Promise<boolean> {
-    if (state !== 'started') {
-      return state === 'paid'
+    if (state === 'refundDue') {
+      return false
     }
     const { paymentService } = this.dataSourceFactory.getServices()
-    try {
-      const { status } = await paymentService.getPaymentResult(id)
+    if (state === 'started') {
+      const status = await paymentService.getPaymentResult(id).then(
+        (result) => result.status,
+        (error: unknown) => {
+          if (error instanceof NotFoundException) {
+            return undefined
+          }
+          throw error
+        }
+      )
       if (status === 'open') {
         return !(await paymentService.cancelPayment(id))
       }
-      return ['pending', 'paid', 'authorized'].includes(status)
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        return false
+      if (status !== 'paid' && status !== 'authorized') {
+        return status === 'pending'
       }
-      throw error
     }
+    const settled = await this.settle(id).catch((error: unknown) => {
+      this.logger.error({ paymentId: id, error }, 'Earlier payment not settled')
+      return { status: 'pending' }
+    })
+    if (settled.status === 'paid') {
+      throw new NotFoundException('No cart to pay for')
+    }
+    return settled.status === 'pending'
   }
 
   /**
@@ -140,9 +156,8 @@ export class PaymentService {
       'A payment of this cart is in progress',
       HttpStatus.LOCKED
     )
-    for (const attempt of await cartPaymentService.getPaymentAttempts(
-      cart.id
-    )) {
+    const attempts = await cartPaymentService.getPaymentAttempts(cart.id)
+    for (const attempt of attempts) {
       if (await this.mayPay(attempt)) {
         throw inProgress
       }
@@ -155,11 +170,18 @@ export class PaymentService {
       await cartPaymentService.startPayment(cart.id, {
         id: payment.paymentId,
         amount: cart.grandTotal,
+        after: attempts.at(-1)?.id,
       })
     } catch (error) {
+      // No attempt records this payment, so nothing else would close it
+      await paymentService.cancelPayment(payment.paymentId).catch(() => false)
       // Another start of the cart won meanwhile (two tabs): its payment is the one in progress
       throw error instanceof ConflictException ? inProgress : error
     }
+    this.notifier.remember(
+      payment.paymentId,
+      this.dataSourceFactory.getCapabilities().selection
+    )
     const options = this.cookieService.createCookieOptions(
       PAYMENT_COOKIE_MAX_AGE_MS,
       {
@@ -231,8 +253,16 @@ export class PaymentService {
       status: result.status,
     }
     const unordered = async (reason: string): Promise<Settled> => {
-      // Paid with no order: marked for a refund first, so a failed mark is left for the next return or notification
-      await paidOrderService.markRefundDue(result.cartId, confirmed)
+      // Paid with no order: marked for a refund first, so a failed mark is left for the next return or notification.
+      // A return and a notification marking at once: the loser's 409 marks once more, which then finds the mark
+      await paidOrderService
+        .markRefundDue(result.cartId, confirmed)
+        .catch((error: unknown) => {
+          if (!(error instanceof ConflictException)) {
+            throw error
+          }
+          return paidOrderService.markRefundDue(result.cartId, confirmed)
+        })
       this.logger.error(
         { paymentId, cartId: result.cartId, amount: result.amount },
         reason

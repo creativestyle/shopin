@@ -155,7 +155,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/support/fixtures.ts
 
 - `MOCK_ONLY_TAG`
+- `MOCK_PSP_TAG`
 - `LOCAL_ONLY_TAG`
+- `mockPspSkip(tags, psp)` — Why a `@mock-psp` test is skipped on this psp; none on the mock psp.
 - `newApiContext(browser)` _(this file only)_
 - `accountDetails(label)` _(this file only)_
 - `logAccount(email)` _(this file only)_

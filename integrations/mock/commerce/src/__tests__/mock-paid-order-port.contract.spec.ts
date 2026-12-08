@@ -2,6 +2,8 @@ import { describePaidOrderPortContract } from '@core/contracts/testing/paid-orde
 import { MockSessionService } from '@integrations/mock-core'
 import { CartService, PaidOrderService } from '..'
 import { CartPaymentService } from '../services/cart-payment.service'
+import { cartStore } from '../services/cart.service'
+import { paymentAttemptStore } from '../services/order.service'
 
 const logger = { setContext: jest.fn(), warn: jest.fn(), info: jest.fn() }
 const carts = new CartService(
@@ -30,4 +32,6 @@ describePaidOrderPortContract('mock', {
   },
   addItem: async (cartId) =>
     (await carts.addToCart(cartId, 'p-2', 'v-1')).grandTotal,
+  removeCart: async (cartId) => void cartStore.delete(cartId),
+  attemptState: async (paymentId) => paymentAttemptStore.get(paymentId)?.state,
 })

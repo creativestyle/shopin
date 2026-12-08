@@ -15,7 +15,7 @@ import {
 } from '../support/pages'
 import { PAYMENT_METHOD, ROUTES, uniqueEmail } from '../support/test-data'
 
-test.describe('Guest checkout', { tag: '@checkout' }, () => {
+test.describe('Guest checkout', { tag: ['@checkout', '@mock-psp'] }, () => {
   test(
     'guest checks out a one-line cart and sees the order confirmation',
     {

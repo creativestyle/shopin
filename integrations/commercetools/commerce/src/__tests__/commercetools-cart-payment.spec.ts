@@ -182,7 +182,11 @@ describe('CommercetoolsCartPaymentService startPayment', () => {
     const { service, serverUpdatePayment, serverCreatePayment, cartService } =
       createService(cart([{ method: 'invoice' }]))
 
-    await service.startPayment('cart-1', { id: 'psp-1', amount })
+    await service.startPayment('cart-1', {
+      id: 'psp-1',
+      amount,
+      after: undefined,
+    })
 
     expect(serverUpdatePayment).toHaveBeenCalledWith('pay-1', {
       body: {
@@ -212,7 +216,11 @@ describe('CommercetoolsCartPaymentService startPayment', () => {
           cart([{ method: 'invoice', interfaceId: 'psp-1' }], owner)
         )
 
-      await service.startPayment('cart-1', { id: 'psp-2', amount })
+      await service.startPayment('cart-1', {
+        id: 'psp-2',
+        amount,
+        after: 'psp-1',
+      })
 
       expect(serverCreatePayment).toHaveBeenCalledWith({
         body: {
@@ -238,7 +246,11 @@ describe('CommercetoolsCartPaymentService startPayment', () => {
       cart([{ method: 'card', interfaceId: 'psp-a' }, { method: 'invoice' }])
     )
 
-    await service.startPayment('cart-1', { id: 'psp-2', amount })
+    await service.startPayment('cart-1', {
+      id: 'psp-2',
+      amount,
+      after: 'psp-a',
+    })
 
     expect(serverUpdatePayment).toHaveBeenCalledWith('pay-2', {
       body: {
@@ -253,11 +265,11 @@ describe('CommercetoolsCartPaymentService startPayment', () => {
   })
 
   it.each([
-    ['the first', [{ method: 'invoice' }]],
-    ['a later', [{ method: 'invoice', interfaceId: 'psp-1' }]],
+    ['the first', [{ method: 'invoice' }], undefined],
+    ['a later', [{ method: 'invoice', interfaceId: 'psp-1' }], 'psp-1'],
   ])(
     'refuses %s attempt another start won meanwhile with 409',
-    async (_, payments) => {
+    async (_, payments, after) => {
       const { service, serverUpdatePayment, cartService } = createService(
         cart(payments)
       )
@@ -266,8 +278,52 @@ describe('CommercetoolsCartPaymentService startPayment', () => {
       cartService.updateCartWithActions.mockRejectedValue(conflict)
 
       await expect(
-        service.startPayment('cart-1', { id: 'psp-2', amount })
+        service.startPayment('cart-1', { id: 'psp-2', amount, after })
       ).rejects.toBeInstanceOf(ConflictException)
+    }
+  )
+
+  it.each([
+    ['the first', [{ method: 'invoice' }], undefined],
+    ['a later', [{ method: 'invoice', interfaceId: 'psp-1' }], 'psp-1'],
+  ])(
+    'keeps any other refusal of %s attempt as it is, not a conflict',
+    async (_, payments, after) => {
+      const { service, serverUpdatePayment, cartService } = createService(
+        cart(payments)
+      )
+      const unavailable = Object.assign(new Error('down'), { statusCode: 503 })
+      serverUpdatePayment.mockRejectedValue(unavailable)
+      cartService.updateCartWithActions.mockRejectedValue(unavailable)
+
+      await expect(
+        service.startPayment('cart-1', { id: 'psp-2', amount, after })
+      ).rejects.toBe(unavailable)
+    }
+  )
+
+  it.each([
+    ['none', [{ method: 'invoice', interfaceId: 'psp-1' }], undefined],
+    [
+      'an earlier one',
+      [
+        { method: 'invoice', interfaceId: 'psp-1' },
+        { method: 'invoice', interfaceId: 'psp-2' },
+      ],
+      'psp-1',
+    ],
+  ])(
+    'refuses with 409 a start checked when the latest attempt was %s, and writes nothing',
+    async (_, payments, after) => {
+      const { service, serverUpdatePayment, serverCreatePayment, cartService } =
+        createService(cart(payments))
+
+      await expect(
+        service.startPayment('cart-1', { id: 'psp-3', amount, after })
+      ).rejects.toBeInstanceOf(ConflictException)
+      expect(serverUpdatePayment).not.toHaveBeenCalled()
+      expect(serverCreatePayment).not.toHaveBeenCalled()
+      expect(cartService.updateCartWithActions).not.toHaveBeenCalled()
     }
   )
 
@@ -275,7 +331,7 @@ describe('CommercetoolsCartPaymentService startPayment', () => {
     const { service, serverCreatePayment } = createService(cart([]))
 
     await expect(
-      service.startPayment('cart-1', { id: 'psp-1', amount })
+      service.startPayment('cart-1', { id: 'psp-1', amount, after: undefined })
     ).rejects.toMatchObject({ status: 400 })
     expect(serverCreatePayment).not.toHaveBeenCalled()
   })

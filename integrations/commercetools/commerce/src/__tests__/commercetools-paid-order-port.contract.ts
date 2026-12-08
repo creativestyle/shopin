@@ -11,6 +11,7 @@ import { ServerClientService } from '@integrations/commercetools-core'
 import { CartPaymentService, CartService } from '..'
 import { PaidOrderService } from '../services/paid-order.service'
 import { ownerScopedClient } from '../client/owner-scoped-client'
+import { attemptState } from '../mappers/cart'
 import { prepareContractProject } from './cart-port-contract-setup'
 
 const language = I18N_CONFIG.defaultLocale
@@ -58,4 +59,21 @@ describePaidOrderPortContract('commercetools', {
   },
   addItem: async (cartId) =>
     (await carts.addToCart(cartId, productId)).grandTotal,
+  removeCart: async (cartId) => {
+    const carts = server.getClient().carts().withId({ ID: cartId })
+    const { version } = (await carts.get().execute()).body
+    await carts.delete({ queryArgs: { version } }).execute()
+  },
+  attemptState: async (paymentId) => {
+    const { results } = (
+      await server
+        .getClient()
+        .payments()
+        .get({
+          queryArgs: { where: `interfaceId=${JSON.stringify(paymentId)}` },
+        })
+        .execute()
+    ).body
+    return results[0] && attemptState(results[0])
+  },
 })

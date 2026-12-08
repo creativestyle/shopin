@@ -14,7 +14,7 @@ import { checkoutKeys } from '../checkout-keys'
 
 /**
  * Starts payment for the shopper's cart; a cart the BFF can no longer take payment for (404, 409) is dropped from
- * every view.
+ * every view. 423: an earlier payment of the cart may still pay.
  */
 export function useInitiatePayment() {
   const { checkoutService } = useCheckoutService()
@@ -36,6 +36,10 @@ export function useInitiatePayment() {
         // Reset, not remove: every mounted cart view (the header's count too) asks the BFF again
         await queryClient.resetQueries({ queryKey: cartKeys.all })
         addToast({ type: 'info', children: t('orderAlreadyExists') })
+        return
+      }
+      if (HttpError.hasStatusCode(error, 423)) {
+        addToast({ type: 'info', children: t('paymentInProgress') })
         return
       }
       handleError(error, t('paymentInitiationError'))

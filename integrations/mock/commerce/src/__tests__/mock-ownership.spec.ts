@@ -47,7 +47,11 @@ function createServices() {
           paymentMethodName: 'Invoice',
         })
         const amount = (await cart.getCart(cartId)).grandTotal
-        await payment.startPayment(cartId, { id: `pay-${cartId}`, amount })
+        await payment.startPayment(cartId, {
+          id: `pay-${cartId}`,
+          amount,
+          after: undefined,
+        })
         const order = await paidOrder.createOrder(cartId, {
           id: `pay-${cartId}`,
           amount,

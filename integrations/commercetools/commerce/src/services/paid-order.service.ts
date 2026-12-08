@@ -31,11 +31,11 @@ import { OrderService } from './order.service'
 
 const expand = OrderService.ORDER_EXPAND
 
-/** The cart's attempt for the provider's payment: its commercetools Payment, by `interfaceId`. */
 /** The transaction type of what the provider took. */
 const taken = (payment: ConfirmedPayment): TransactionType =>
   payment.status === 'paid' ? 'Charge' : 'Authorization'
 
+/** The cart's attempt for the provider's payment: its commercetools Payment, by `interfaceId`. */
 const findAttempt = (cart: CartApiResponse, paymentId: string) =>
   cart.paymentInfo?.payments?.find(({ obj }) => obj?.interfaceId === paymentId)
 
@@ -96,7 +96,7 @@ export class PaidOrderService implements PaidOrderPort {
   /**
    * Records what the provider took, if not yet, and a release of it the payment service has not accepted yet (a
    * Refund, or a CancelAuthorization for an authorization): an operator, a refund job or a connector picks it up. A
-   * cart that is gone (commercetools deletes idle carts) has nothing to mark.
+   * cart that is gone (commercetools deletes idle carts) leaves its Payments behind.
    */
   async markRefundDue(cartId: string, payment: ConfirmedPayment) {
     const raw = await this.getRawCart(cartId).catch((error: unknown) => {
@@ -105,8 +105,10 @@ export class PaidOrderService implements PaidOrderPort {
       }
       throw error
     })
+    // A Payment outlives its cart, and leaves it when a method change raced its start: then found by itself
     const attempt =
-      raw && findAttempt(CartApiResponseSchema.parse(raw), payment.id)
+      (raw && findAttempt(CartApiResponseSchema.parse(raw), payment.id)) ||
+      (await this.findPayment(payment.id))
     const state = attemptState(attempt?.obj)
     if (!attempt?.obj || state === 'refundDue') {
       return
@@ -125,6 +127,22 @@ export class PaidOrderService implements PaidOrderPort {
     } catch (error) {
       throw refusal(error)
     }
+  }
+
+  private async findPayment(paymentId: string) {
+    const { results } = (
+      await this.serverClientService
+        .getClient()
+        .payments()
+        .get({
+          queryArgs: {
+            where: `interfaceId=${JSON.stringify(paymentId)}`,
+            limit: 1,
+          },
+        })
+        .execute()
+    ).body
+    return results[0] && { id: results[0].id, obj: results[0] }
   }
 
   async findOrder(cartId: string): Promise<PaidOrder | null> {

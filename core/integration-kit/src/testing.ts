@@ -395,8 +395,9 @@ export async function commerceContract({
     amount: total,
     status: 'paid' as const,
   }
+  // the cart's first attempt: none before it
   await check('startPayment', VOID, () =>
-    s.cartPaymentService.startPayment(id, payment)
+    s.cartPaymentService.startPayment(id, { ...payment, after: undefined })
   )
   await check('getPaymentAttempts', undefined, async () => {
     const attempts = await s.cartPaymentService.getPaymentAttempts(id)

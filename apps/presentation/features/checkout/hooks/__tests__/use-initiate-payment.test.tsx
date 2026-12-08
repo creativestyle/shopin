@@ -68,6 +68,27 @@ describe('useInitiatePayment', () => {
     }
   )
 
+  it('keeps the cart and says a payment is already being processed when the BFF answers 423', async () => {
+    mockInitiatePayment.mockRejectedValue(
+      new Error('423 Locked (BFF POST /payment/initiate)')
+    )
+    const { payment, cart } = renderInitiatePayment()
+    await waitFor(() => expect(cart.current).toEqual({ id: 'cart-1' }))
+
+    let link: unknown
+    await act(async () => {
+      link = await payment.current.handleInitiatePayment()
+    })
+
+    expect(link).toBeNull()
+    expect(cart.current).toEqual({ id: 'cart-1' })
+    expect(addToast).toHaveBeenCalledTimes(1)
+    expect(addToast).toHaveBeenCalledWith({
+      type: 'info',
+      children: 'checkout.paymentInProgress',
+    })
+  })
+
   it('keeps the cart and shows the initiation error for any other failure', async () => {
     mockInitiatePayment.mockRejectedValue(
       new Error('500 Internal Server Error (BFF POST /payment/initiate)')

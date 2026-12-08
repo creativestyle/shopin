@@ -10,8 +10,10 @@ import {
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { SetPaymentMethodRequest } from '@core/contracts/cart/payment-method'
 import { SetPaymentMethodRequestSchema } from '@core/contracts/cart/payment-method'
-import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
-import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
+import type {
+  PaymentAttempt,
+  PaymentStart,
+} from '@core/contracts/core/data-source-interfaces'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import { ServerClientService } from '@integrations/commercetools-core'
@@ -117,14 +119,18 @@ export class CartPaymentService {
    * a shopper's own Payment can't take an `interfaceId`. A later attempt's Payment belongs to the cart's owner, as the
    * cart requires of a payment it adds.
    */
-  async startPayment(
-    cartId: string,
-    payment: { id: string; amount: BasicPriceResponse }
-  ): Promise<void> {
+  async startPayment(cartId: string, payment: PaymentStart): Promise<void> {
     const { body, payments } = await this.getCartWithPayments(cartId)
     const latest = payments.at(-1)
     if (!latest?.obj) {
       throw new BadRequestException('No payment method set for cart')
+    }
+    // Another attempt began since the caller checked: the first attempt writes only its Payment, not the cart
+    if (
+      payments.findLast(({ obj }) => obj?.interfaceId)?.obj?.interfaceId !==
+      payment.after
+    ) {
+      throw new ConflictException('Another payment of the cart started')
     }
     const amountPlanned = {
       centAmount:

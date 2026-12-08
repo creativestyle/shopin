@@ -61,6 +61,7 @@ function createService({
   cart = async (): Promise<unknown> => rawCart,
   order = async (): Promise<unknown> => rawOrder,
   payment = async (): Promise<unknown> => ({}),
+  payments = async (): Promise<unknown[]> => [],
 } = {}) {
   const post = jest.fn(() => ({
     execute: async () => ({ body: await order() }),
@@ -75,16 +76,27 @@ function createService({
     execute: async () => ({ body: { results: [await order()] } }),
   }))
   const paymentWithId = jest.fn(() => ({ post: paymentPost }))
+  const paymentsGet = jest.fn(() => ({
+    execute: async () => ({ body: { results: await payments() } }),
+  }))
   const client = {
     carts: () => ({ withId: () => ({ get: cartGet }) }),
-    payments: () => ({ withId: paymentWithId }),
+    payments: () => ({ withId: paymentWithId, get: paymentsGet }),
     orders: () => ({ post, get: ordersGet }),
   }
   const service = new PaidOrderService(
     { getClient: () => client } as never,
     { getCurrentLanguage: () => 'en-US' } as never
   )
-  return { service, post, paymentPost, paymentWithId, cartGet, ordersGet }
+  return {
+    service,
+    post,
+    paymentPost,
+    paymentWithId,
+    paymentsGet,
+    cartGet,
+    ordersGet,
+  }
 }
 
 describe('commercetools PaidOrderService.findOrder', () => {
@@ -403,7 +415,91 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
     }
   )
 
-  it('marks nothing on a cart that is gone (commercetools deletes idle carts)', async () => {
+  it('marks the payment itself when its cart is gone (commercetools deletes idle carts, a Payment stays)', async () => {
+    const { service, paymentsGet, paymentWithId, paymentPost } = createService({
+      cart: async () => {
+        throw httpError(404)
+      },
+      payments: async () => [
+        { id: 'ct-pay-9', version: 4, interfaceId: 'psp-1' },
+      ],
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    expect(paymentsGet).toHaveBeenCalledWith({
+      queryArgs: expect.objectContaining({ where: 'interfaceId="psp-1"' }),
+    })
+    expect(paymentWithId).toHaveBeenCalledWith({ ID: 'ct-pay-9' })
+    expect(paymentPost).toHaveBeenCalledWith({
+      body: {
+        version: 4,
+        actions: [
+          expect.objectContaining({
+            transaction: expect.objectContaining({ type: 'Charge' }),
+          }),
+          expect.objectContaining({
+            transaction: expect.objectContaining({
+              type: 'Refund',
+              state: 'Initial',
+              interactionId: 'psp-1',
+            }),
+          }),
+        ],
+      },
+    })
+  })
+
+  it('marks the payment itself when its cart no longer lists it (a method change raced its start)', async () => {
+    const { service, paymentWithId, paymentPost } = createService({
+      cart: async () => ({ ...rawCart, paymentInfo: paymentInfo({}) }),
+      payments: async () => [
+        { id: 'ct-pay-9', version: 4, interfaceId: 'psp-1' },
+      ],
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    expect(paymentWithId).toHaveBeenCalledWith({ ID: 'ct-pay-9' })
+    expect(paymentPost).toHaveBeenCalledWith({
+      body: {
+        version: 4,
+        actions: [
+          expect.objectContaining({
+            transaction: expect.objectContaining({ type: 'Charge' }),
+          }),
+          expect.objectContaining({
+            transaction: expect.objectContaining({
+              type: 'Refund',
+              interactionId: 'psp-1',
+            }),
+          }),
+        ],
+      },
+    })
+  })
+
+  it('leaves a payment found by itself alone when it is already marked', async () => {
+    const { service, paymentPost } = createService({
+      cart: async () => {
+        throw httpError(404)
+      },
+      payments: async () => [
+        {
+          id: 'ct-pay-9',
+          version: 4,
+          interfaceId: 'psp-1',
+          transactions: [charged, refundDue('psp-1')],
+        },
+      ],
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    expect(paymentPost).not.toHaveBeenCalled()
+  })
+
+  it('marks nothing when neither the cart nor a payment of that id is there', async () => {
     const { service, paymentPost } = createService({
       cart: async () => {
         throw httpError(404)
