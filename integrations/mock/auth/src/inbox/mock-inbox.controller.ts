@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  Header,
-  NotFoundException,
-  Query,
-} from '@nestjs/common'
+import { Controller, Get, NotFoundException, Query, Res } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { readPasswordResetMail } from './password-reset-inbox'
 
@@ -17,9 +11,13 @@ export class MockInboxController {
   constructor(private readonly config: ConfigService) {}
 
   @Get('password-reset')
-  @Header('Cache-Control', 'no-store')
-  passwordReset(@Query('email') email?: string): { token: string } {
-    // Anyone could read a reset token here, so only the exact value true serves it
+  passwordReset(
+    @Res({ passthrough: true })
+    res: { setHeader(name: string, value: string): void },
+    @Query('email') email?: string
+  ): { token: string } {
+    // Anyone could read a reset token here, so only the exact value true serves it;
+    // off, it is a bare 404 with no header an unknown route lacks
     if (this.config.get<string>(MOCK_AUTH_TEST_INBOX) !== 'true') {
       throw new NotFoundException()
     }
@@ -27,6 +25,7 @@ export class MockInboxController {
     if (!token) {
       throw new NotFoundException('No password reset mail to this address')
     }
+    res.setHeader('Cache-Control', 'no-store')
     return { token }
   }
 }
