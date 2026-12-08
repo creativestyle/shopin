@@ -90,6 +90,9 @@
     "transformIgnorePatterns": [
       "/node_modules/",
       "/dist/"
+    ],
+    "setupFiles": [
+      "<rootDir>/../test/support/unit-stand-ins.cjs"
     ]
   }
 }

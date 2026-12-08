@@ -16,19 +16,11 @@ import { randomBytes } from 'node:crypto'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
+import { useStandIns } from './support/stand-ins.cjs'
 
 const key = () => randomBytes(32).toString('base64')
-// Stand-ins like the E2E stack's (test/e2e/stack/start-stack.ts, bffFallbackEnv): a vendor boots, a request fails fast
-const DEAD_URL = 'http://127.0.0.1:9'
 const { installed } = await import('@config/shop')
-// Every variable the vendors the config serves declare (the mock's are its own); set here, they win over the root .env
-const STAND_INS = Object.fromEntries(
-  installed
-    .filter(({ id }) => id !== 'mock')
-    .flatMap(({ integration }) => integration.descriptor.env)
-    .map((name) => [name, name.endsWith('_URL') ? DEAD_URL : 'e2e'])
-)
-Object.assign(process.env, STAND_INS)
+const STAND_INS = useStandIns(installed)
 Object.assign(process.env, {
   JWT_ENCRYPTION_KEY: key(),
   JWT_SIGNING_KEY: key(),
@@ -108,11 +100,23 @@ test("capabilities report the config's default for every category", async () => 
   const response = await request(app.getHttpServer())
     .get('/bff/capabilities')
     .expect(200)
-  assert.deepEqual(response.body, {
+  const { unavailable, ...served } = response.body
+  assert.deepEqual(served, {
     demo: config.demo,
     selection: 'shop',
     integrations: DEFAULTS,
   })
+  // Only a vendor without a URL variable may be: its stand-ins reach its real host, which may reject them. A URL
+  // variable's stand-in is a dead URL (no answer, never a rejection), and an integration without variables checks nothing
+  const mayReject = CATEGORIES.filter((c) => {
+    const env =
+      SHOP_INTEGRATIONS.byCategory[c][0]?.integration.descriptor.env ?? []
+    return env.length > 0 && !env.some((name) => name.endsWith('_URL'))
+  })
+  for (const [category, reason] of Object.entries(unavailable)) {
+    assert.ok(mayReject.includes(category), category)
+    assert.equal(reason, 'credentials-rejected')
+  }
 })
 
 /** A browser's cookie jar: the BFF's cookies are Secure, which supertest's agent does not send over http. */

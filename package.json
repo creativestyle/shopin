@@ -26,7 +26,7 @@
     "check-types": "turbo run check-types",
     "check-dependencies": "npm audit --audit-level=critical",
     "test": "turbo run test --filter='!./integrations/*/*' --filter='!./demo/*' && npm run test:scripts",
-    "test:scripts": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/*.test.mjs",
+    "test:scripts": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/*.test.mjs scripts/checks/*.test.mjs",
     "integrations:check": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/integrations-check.mjs",
     "record:contract": "npm run contract:record -w @integrations/commercetools-commerce",
     "replay:contract": "npm run contract:replay -w @integrations/commercetools-commerce",

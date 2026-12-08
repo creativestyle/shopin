@@ -70,6 +70,33 @@ export const productList = {
 const productLinkLabel = tCapture('productCard.linkAriaLabel', 'name')
 const PRODUCT_HREF = /\/p\/[^/?#]+/
 
+/** The product names of product links, in the order the page shows them: test data, not a check. */
+async function readProductNames(links: Locator): Promise<string[]> {
+  const labels = await links.evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute('aria-label') ?? '')
+  )
+  return labels.map((label) => productLinkLabel.exec(label)?.[1] ?? '')
+}
+
+const wishlistToggleName = new RegExp(
+  `^(${escapeRegExp(t('product.buyBox.wishlistSaveAria'))}|${escapeRegExp(t('product.buyBox.wishlistRemoveAria'))})$`
+)
+
+/** Product cards inside `scope` (a category, the wishlist), each an article named after its product. */
+export const productCards = {
+  card: (scope: Locator, name: string) =>
+    scope.getByRole('article', { name, exact: true }),
+  /** The card's heart, pressed while its product is on the wishlist. */
+  wishlistToggle: (scope: Locator, name: string) =>
+    productCards
+      .card(scope, name)
+      .getByRole('button', { name: wishlistToggleName }),
+  addToBasket: (scope: Locator, name: string) =>
+    productCards
+      .card(scope, name)
+      .getByRole('button', { name: t('product.buyBox.addToBasket') }),
+}
+
 /** A product name used once among the links and containing `containing` (any case), to open it by name. */
 export async function readUniqueProductName(
   links: Locator,
@@ -77,10 +104,7 @@ export async function readUniqueProductName(
 ): Promise<string> {
   await expect(links).not.toHaveCount(0)
   // Test data, not a check: any product the list shows will do
-  const labels = await links.evaluateAll((elements) =>
-    elements.map((element) => element.getAttribute('aria-label') ?? '')
-  )
-  const names = labels.map((label) => productLinkLabel.exec(label)?.[1] ?? '')
+  const names = await readProductNames(links)
   const name = names.find(
     (candidate) =>
       candidate.toLowerCase().includes(containing.toLowerCase()) &&
@@ -411,22 +435,37 @@ export async function pickOtherVariant(page: Page): Promise<string> {
   return picked ?? ''
 }
 
+/** Runs `act` and checks the BFF answered the first request it sends (`method` to a route ending in `route`); returns that request. */
+async function sendsToBff(
+  page: Page,
+  method: 'POST' | 'DELETE',
+  route: string,
+  act: () => Promise<void>
+) {
+  const sent = page.waitForRequest(
+    (request) =>
+      request.method() === method &&
+      new URL(request.url()).pathname.endsWith(route)
+  )
+  await act()
+  const request = await sent
+  expect((await request.response())?.ok(), `${method} ${route} response`).toBe(
+    true
+  )
+  return request
+}
+
 /** Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant. */
 export async function addToBasket(page: Page, variantId?: string) {
-  const added = page.waitForRequest(
-    (request) =>
-      request.method() === 'POST' &&
-      new URL(request.url()).pathname.endsWith('/cart/items')
+  const request = await sendsToBff(page, 'POST', '/cart/items', () =>
+    productPage.addToBasket(page).click()
   )
-  await productPage.addToBasket(page).click()
-  const request = await added
   if (variantId) {
     expect(request.postDataJSON(), 'add-to-cart request').toMatchObject({
       variantId,
       quantity: 1,
     })
   }
-  expect((await request.response())?.ok(), 'add-to-cart response').toBe(true)
 }
 
 const cartLineName = tCapture('cart.item.quantityFor', 'name')
@@ -646,10 +685,14 @@ export async function readPageHeadings(page: Page): Promise<string[]> {
   return layout.pageHeadings(page).allTextContents()
 }
 
-/** Checks the shopper is on the home page showing these headings, not a not-found page. */
-export async function expectHomePage(page: Page, headings: string[]) {
+/** Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these. */
+export async function expectHomePage(page: Page, headings?: string[]) {
   await expect(page).toHaveURL(atPath(ROUTES.home))
-  await expect(layout.pageHeadings(page)).toHaveText(headings)
+  if (headings) {
+    await expect(layout.pageHeadings(page)).toHaveText(headings)
+  } else {
+    await expect(layout.pageHeadings(page)).not.toHaveCount(0)
+  }
   await expect(notFoundPage.heading(page)).toBeHidden()
 }
 
@@ -678,6 +721,12 @@ export const cartPage = {
     h1(page, t('cart.titleWithCount', { count })),
   emptyMessage: (page: Page) =>
     layout.main(page).getByText(t('cart.empty.message')),
+  /** The empty cart's way back to the home page. */
+  continueShopping: (page: Page) =>
+    layout.main(page).getByRole('link', {
+      name: t('cart.empty.continueShopping'),
+      exact: true,
+    }),
   checkout: (page: Page) =>
     layout
       .main(page)
@@ -691,6 +740,33 @@ export const cartPage = {
     }),
   lineQuantity: (page: Page, name: string) =>
     cartPage.line(page, name).getByRole('spinbutton'),
+  /** The switcher's plus button, named after the quantity it sets. */
+  increaseLineQuantity: (page: Page, name: string, to: number) =>
+    cartPage.line(page, name).getByRole('button', {
+      name: t('common.quantitySwitcher.increaseTo', {
+        label: t('cart.item.quantityFor', { name }),
+        value: to,
+      }),
+      exact: true,
+    }),
+  /** The switcher's minus button at quantity 1: it removes the line, once confirmed. */
+  removeLine: (page: Page, name: string) =>
+    cartPage.line(page, name).getByRole('button', {
+      name: t('cart.item.removeNamed', { name }),
+      exact: true,
+    }),
+  removeLineDialog: (page: Page, name: string) =>
+    page.getByRole('alertdialog', {
+      name: t('cart.item.removeConfirmation.message', { name }),
+    }),
+  confirmRemoveLine: (page: Page, name: string) =>
+    cartPage.removeLineDialog(page, name).getByRole('button', {
+      name: t('cart.item.removeConfirmation.confirm'),
+      exact: true,
+    }),
+  /** A row of the cart's price summary by its label key, e.g. `cart.summary.discount`. */
+  summaryRow: (page: Page, labelKey: string) =>
+    layout.main(page).getByText(summaryRowText(labelKey)),
 }
 
 /** Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them. */
@@ -713,8 +789,174 @@ export async function expectCartLines(page: Page, names: string[]) {
   }
 }
 
+/** Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign). */
+const summaryRowText = (labelKey: string) =>
+  new RegExp(`^${escapeRegExp(t(labelKey))}\\s*([^\\p{L}]*\\d[^\\p{L}]*)$`, 'u')
+
+/** The promo code field in the cart summary: an accordion, open while a code is applied. */
+export const promoCodeSection = {
+  opener: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('cart.summary.promoCode'),
+      exact: true,
+    }),
+  section: (page: Page) =>
+    layout.main(page).getByRole('region', {
+      name: t('cart.summary.promoCode'),
+      exact: true,
+    }),
+  input: (page: Page) =>
+    promoCodeSection.section(page).getByRole('textbox', {
+      name: t('cart.promoCode.label'),
+      exact: true,
+    }),
+  apply: (page: Page) =>
+    promoCodeSection.section(page).getByRole('button', {
+      name: t('cart.promoCode.apply'),
+      exact: true,
+    }),
+  applied: (page: Page, code: string) =>
+    promoCodeSection
+      .section(page)
+      .getByText(t('cart.promoCode.applied', { code }), { exact: true }),
+  remove: (page: Page, code: string) =>
+    promoCodeSection.section(page).getByRole('button', {
+      name: t('cart.promoCode.removeAriaLabel', { code }),
+      exact: true,
+    }),
+  /** The announced success line; empty until a code is applied or removed. */
+  status: (page: Page) => promoCodeSection.section(page).getByRole('status'),
+  /** The announced error line; empty until a code is refused. */
+  error: (page: Page) => promoCodeSection.section(page).getByRole('alert'),
+}
+
+/** Removes the line through its confirmation. */
+export async function removeCartLine(page: Page, name: string) {
+  await cartPage.removeLine(page, name).click()
+  await cartPage.confirmRemoveLine(page, name).click()
+}
+
+/** On a cart without a code (the field starts closed): opens it and applies `code`; the outcome is left to the test. */
+export async function applyPromoCode(page: Page, code: string) {
+  await promoCodeSection.opener(page).click()
+  await promoCodeSection.input(page).fill(code)
+  await promoCodeSection.apply(page).click()
+}
+
+/** Amounts of the cart page's price summary, in cents. */
+export interface CartAmounts {
+  subtotal: number
+  discount: number
+  total: number
+}
+
+/** An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents. */
+const toCents = (amount: string) => Number(amount.replace(/\D/g, ''))
+
+/** Reads the cart page's subtotal, discount (0 without its row) and total. */
+export async function readCartAmounts(page: Page): Promise<CartAmounts> {
+  const rowAmount = async (labelKey: string) =>
+    toCents(
+      await readMatch(
+        cartPage.summaryRow(page, labelKey),
+        summaryRowText(labelKey),
+        labelKey
+      )
+    )
+  const hasDiscount =
+    (await cartPage.summaryRow(page, 'cart.summary.discount').count()) > 0
+  return {
+    subtotal: await rowAmount('cart.summary.subtotal'),
+    discount: hasDiscount ? await rowAmount('cart.summary.discount') : 0,
+    total: toCents(await readTotal(layout.main(page))),
+  }
+}
+
+/** Checks, retrying, that the cart page's summary shows these amounts. */
+export async function expectCartAmounts(page: Page, amounts: CartAmounts) {
+  await expect
+    .poll(() => readCartAmounts(page), { message: 'cart summary amounts' })
+    .toEqual(amounts)
+}
+
+/** The wishlist: a product card per item, titled with the item count. */
 export const wishlistPage = {
-  heading: (page: Page) => h1(page, startsWith(t('wishlist.title'))),
+  heading: (page: Page, count?: number) =>
+    h1(
+      page,
+      count === undefined
+        ? startsWith(t('wishlist.title'))
+        : `${t('wishlist.title')} (${count} ${t(count === 1 ? 'wishlist.item' : 'wishlist.items')})`
+    ),
+  items: (page: Page) => layout.main(page).getByRole('article'),
+  item: (page: Page, name: string) =>
+    productCards.card(layout.main(page), name),
+}
+
+/** Waits until React runs on the page: the wishlist hearts and badge ask the BFF for the wishlist once they mount. */
+async function waitForWishlistQuery(page: Page) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          performance
+            .getEntriesByType('resource')
+            .some(({ name }) => new URL(name).pathname.endsWith('/wishlist'))
+        ),
+      { message: "the page's wishlist query" }
+    )
+    .toBe(true)
+}
+
+/** Taps the heart of a product the page lists and waits until the wishlist holds it. */
+export async function saveToWishlist(page: Page, name: string) {
+  const heart = productCards.wishlistToggle(layout.main(page), name)
+  await expect(heart).toHaveAttribute('aria-pressed', 'false')
+  // The heart is server-rendered: a tap before React runs is lost, one after it is handled or replayed
+  await waitForWishlistQuery(page)
+  await sendsToBff(page, 'POST', '/wishlist/items', () => heart.click())
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
+}
+
+/** Opens the wishlist, checks it has `count` items and returns their product names, as the wishlist shows them. */
+export async function readWishlistNames(
+  page: Page,
+  count: number
+): Promise<string[]> {
+  await openRoute(page, ROUTES.wishlist)
+  await expect(wishlistPage.heading(page, count)).toBeVisible()
+  await expect(wishlistPage.items(page)).toHaveCount(count)
+  // Test data, not a check: item names depend on the integration
+  const names = await readProductNames(productLinks(layout.main(page)))
+  for (const name of names) {
+    expect(name, 'wishlist item product name').toBeTruthy()
+  }
+  return names
+}
+
+/** Opens the wishlist and checks it holds exactly these products. */
+export async function expectWishlist(page: Page, names: string[]) {
+  await openRoute(page, ROUTES.wishlist)
+  await expect(wishlistPage.heading(page, names.length)).toBeVisible()
+  await expect(wishlistPage.items(page)).toHaveCount(names.length)
+  for (const name of names) {
+    await expect(wishlistPage.item(page, name)).toHaveCount(1)
+  }
+}
+
+/** Takes a product off the open wishlist with its heart and waits for its card to go. */
+export async function removeFromWishlist(page: Page, name: string) {
+  const heart = productCards.wishlistToggle(layout.main(page), name)
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
+  await sendsToBff(page, 'DELETE', '/wishlist/items', () => heart.click())
+  await expect(wishlistPage.item(page, name)).toHaveCount(0)
+}
+
+/** Adds a product of the open wishlist to the cart from its card. */
+export async function addWishlistItemToCart(page: Page, name: string) {
+  await sendsToBff(page, 'POST', '/cart/items', () =>
+    productCards.addToBasket(layout.main(page), name).click()
+  )
 }
 
 export const authPages = {
@@ -1468,11 +1710,11 @@ export async function openRoute(
   }
 }
 
-/** Opens the test-data category and returns the product pages of `count` products it lists, no two sharing a name. */
-export async function findProductUrls(
+/** Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses. */
+export async function findProducts(
   page: Page,
   count: number
-): Promise<string[]> {
+): Promise<{ name: string; href: string }[]> {
   await openRoute(page, ROUTES.category)
   const tiles = productList.tiles(page)
   await expect
@@ -1486,28 +1728,38 @@ export async function findProductUrls(
       href: link.getAttribute('href') ?? '',
     }))
   )
-  // Cart lines are told apart by name, so no two picks may share one
+  // Cart lines and product cards are told apart by name, so a pick's name is no other tile's
+  const names = tileLinks.map(
+    ({ label }) => productLinkLabel.exec(label)?.[1] ?? ''
+  )
   const picked: { name: string; href: string }[] = []
-  for (const { label, href } of tileLinks) {
-    const name = productLinkLabel.exec(label)?.[1] ?? ''
+  for (const [index, { href }] of tileLinks.entries()) {
+    const name = names[index]
     const path = href.split('?')[0]
     if (
       picked.length < count &&
-      picked.every(
-        (other) => other.name !== name && other.href.split('?')[0] !== path
-      )
+      names.indexOf(name) === names.lastIndexOf(name) &&
+      picked.every((other) => other.href.split('?')[0] !== path)
     ) {
       picked.push({ name, href })
     }
   }
   expect(
     picked.length,
-    `${count} products with different names among ${tileLinks.map(({ label }) => label).join(', ')}`
+    `${count} products under names no other tile uses among ${tileLinks.map(({ label }) => label).join(', ')}`
   ).toBe(count)
   for (const { href } of picked) {
     expect(href, 'product tile link').toMatch(/\/p\/.+variantId=/)
   }
-  return picked.map(({ href }) => href)
+  return picked
+}
+
+/** Opens the test-data category and returns the product pages of `count` products it lists, each under a name no other tile uses. */
+export async function findProductUrls(
+  page: Page,
+  count: number
+): Promise<string[]> {
+  return (await findProducts(page, count)).map(({ href }) => href)
 }
 
 /** Opens the test-data category and returns the URL of a product it lists. */

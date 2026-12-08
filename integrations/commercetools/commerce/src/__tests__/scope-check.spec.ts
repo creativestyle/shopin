@@ -1,8 +1,8 @@
-import { describe, it, mock } from 'node:test'
+import { describe, it, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { calledWith } from '@core/contracts/testing/mock-calls'
 import { Logger } from '@nestjs/common'
-import { CommercetoolsScopeCheck, missingScopes } from '../scope-check'
+import { CommercetoolsCredentialsCheck, missingScopes } from '../scope-check'
 import { cartFields } from '../cart-fields'
 
 const config = {
@@ -41,7 +41,7 @@ const OUTSIDE_SIGN_IN = [
   'view_shipping_methods or view_orders',
 ]
 
-describe('commercetools start-up scope check', () => {
+describe('commercetools start-up credentials and scope check', () => {
   it("with commercetools' own sign-in only: names the token and server scopes, not the outside sign-in's", () => {
     assert.deepEqual(missingScopes('', 'shop', false), ALWAYS)
     assert.deepEqual(missingScopes(granted(...ALWAYS), 'shop', false), [])
@@ -87,59 +87,42 @@ describe('commercetools start-up scope check', () => {
     )
   })
 
-  it("asks for the client's token at start and names what is missing", async () => {
-    const fetchToken = mock.fn<
-      (
-        url: string,
-        init: { body: unknown; signal: unknown }
-      ) => Promise<{ ok: boolean; json: () => Promise<unknown> }>
-    >(async () => ({
-      ok: true,
-      json: async () => ({ scope: granted(...ALWAYS, 'manage_orders') }),
-    }))
-
-    const missing = await new CommercetoolsScopeCheck(
+  const check = (answer: unknown) =>
+    new CommercetoolsCredentialsCheck(
       config as never,
+      { get: async () => answer } as never,
       true
-    ).onModuleInit(fetchToken as never)
+    ).check()
+  afterEach(() => mock.restoreAll())
+  const silenceWarnings = () => mock.method(Logger.prototype, 'warn', () => {})
 
-    assert.deepEqual(missing, [
-      'manage_shopping_lists',
-      'view_shipping_methods or view_orders',
-    ])
-    assert.ok(
-      calledWith(
-        fetchToken,
-        'https://auth.example/oauth/token',
-        (init: { body?: unknown; signal?: unknown }) =>
-          init.body === 'grant_type=client_credentials' &&
-          // a hanging auth server does not hold up the start
-          init.signal instanceof AbortSignal
-      )
+  it('accepted credentials pass the check, naming the scopes the client lacks', async () => {
+    const warn = silenceWarnings()
+    assert.equal(
+      await check({ scope: granted(...ALWAYS, 'manage_orders') }),
+      true
     )
-  })
-
-  it('reports refused credentials as such, not as missing scopes', async () => {
-    const warn = mock.method(Logger.prototype, 'warn', () => {})
-    const fetchToken = mock.fn(async () => ({
-      ok: false,
-      status: 401,
-      json: async () => ({ error: 'invalid_client' }),
-    }))
-
-    const missing = await new CommercetoolsScopeCheck(
-      config as never,
-      true
-    ).onModuleInit(fetchToken as never)
-
-    assert.deepEqual(missing, [])
     assert.ok(
       calledWith(
         warn,
         (message: unknown) =>
-          typeof message === 'string' && message.includes('401')
+          typeof message === 'string' &&
+          message.includes(
+            'lacks manage_shopping_lists, view_shipping_methods or view_orders (project shop)'
+          )
       )
     )
-    warn.mock.restore()
+  })
+
+  it('rejected credentials fail the check, and are not reported as missing scopes', async () => {
+    const warn = silenceWarnings()
+    assert.equal(await check('rejected'), false)
+    assert.equal(warn.mock.callCount(), 0)
+  })
+
+  it('no answer passes the check, and names no missing scope', async () => {
+    const warn = silenceWarnings()
+    assert.equal(await check(undefined), true)
+    assert.equal(warn.mock.callCount(), 0)
   })
 })

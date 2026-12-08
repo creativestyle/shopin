@@ -20,6 +20,8 @@ export interface LocaleTestData {
   }
   /** Whether the cart names a line after its product; the mock names every line `Mock Product <id>`. */
   cartLineShowsProductName: boolean
+  /** Whether the wishlist names an item after its product; the mock makes up a product from the item's id. */
+  wishlistShowsProductName: boolean
   /** A product page with a discount and a lowest price of the last 30 days, without the locale prefix. */
   discountedProductPath: string
   /** A product page without a discount; undefined when every product of the integration is discounted. */
@@ -38,6 +40,8 @@ export interface LocaleTestData {
   }
   /** A delivery method for that address: `option` as the delivery step lists it, `name` as the order shows it. */
   deliveryMethod: { option: string; name: string }
+  /** A promo code that applies to any cart, and the discount it gives on a subtotal (amounts in cents). */
+  discountCode: { code: string; discount: (subtotal: number) => number }
 }
 
 export type IntegrationTestData = Record<Locale, LocaleTestData>

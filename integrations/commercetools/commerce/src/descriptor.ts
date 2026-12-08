@@ -11,7 +11,7 @@ export const descriptor = defineIntegration({
     'COMMERCETOOLS_CLIENT_SECRET',
     'COMMERCETOOLS_API_URL',
     'COMMERCETOOLS_AUTH_URL',
-    'COMMERCETOOLS_STORE_KEYS',
   ],
+  optionalEnv: ['COMMERCETOOLS_STORE_KEYS'],
   options: {},
 })

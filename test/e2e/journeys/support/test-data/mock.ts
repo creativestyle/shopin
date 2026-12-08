@@ -1,5 +1,8 @@
 import type { IntegrationTestData } from './types'
 
+// A fixture code of the mock cart: a fixed 10.00 off
+const MOCK_DISCOUNT_CODE = { code: 'SAVE10', discount: () => 1000 }
+
 // Generated from the slug or term; a term starting with zzz finds nothing.
 // Navigation, catalog and product pages are generated from fixed seeds and
 // slugs; the same in both locales. The two product slugs were picked because
@@ -21,6 +24,7 @@ export const MOCK_DATA: IntegrationTestData = {
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,
+    wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
     productInTwoCategories: {
@@ -40,6 +44,7 @@ export const MOCK_DATA: IntegrationTestData = {
       option: 'DHL Express Delivery',
       name: 'DHL Express Delivery',
     },
+    discountCode: MOCK_DISCOUNT_CODE,
   },
   'de-DE': {
     categoryPath: '/c/e2e-journeys',
@@ -48,6 +53,7 @@ export const MOCK_DATA: IntegrationTestData = {
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,
+    wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
     productInTwoCategories: {
@@ -67,5 +73,6 @@ export const MOCK_DATA: IntegrationTestData = {
       option: 'DHL Expresslieferung',
       name: 'DHL Expresslieferung',
     },
+    discountCode: MOCK_DISCOUNT_CODE,
   },
 }

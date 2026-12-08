@@ -10,6 +10,7 @@ import type {
   RemoveFromWishlistRequest,
   WishlistItemResponse,
 } from '@core/contracts/wishlist/wishlist'
+import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
 import { randomUUID } from 'crypto'
 import { generateSeed } from '../helpers/generateSeed'
 import {
@@ -20,6 +21,21 @@ import {
 // Simple in-memory store for mock wishlists
 // Wishlist IDs can be stored in localStorage on the client side
 export const wishlistStore = new Map<string, WishlistResponse>()
+
+/** A generated card as the wishlist keeps it: the requested product and one variant (the requested one, else the first), as on commercetools. */
+export function wishlistProduct(
+  card: ProductCardResponse,
+  { productId, variantId }: AddToWishlistRequest,
+  currency: string
+): ProductCardResponse {
+  return {
+    ...card,
+    id: productId!,
+    ...(variantId && { variantId }),
+    variantCount: undefined,
+    price: card.price && { ...card.price, currency },
+  }
+}
 
 @Injectable()
 export class WishlistService {
@@ -86,16 +102,11 @@ export class WishlistService {
       faker,
       createShopinProductCardList(faker, 1)
     )
-    const productWithCurrency = {
-      ...productCard,
-      id: productId, // Use the actual product ID from the request
-      price: productCard.price && { ...productCard.price, currency },
-    }
 
     const lineItemId = `wishlist-item-${randomUUID()}`
     const newItem: WishlistItemResponse = {
       id: lineItemId,
-      product: productWithCurrency,
+      product: wishlistProduct(productCard, request, currency),
     }
 
     const updatedWishlist: WishlistResponse = {

@@ -1,4 +1,3 @@
-import { join } from 'path'
 import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { ThrottlerModule } from '@nestjs/throttler'
@@ -32,10 +31,8 @@ import { serves } from './shop/shop'
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      envFilePath: join(__dirname, '../../../.env'),
-    }),
+    // The root .env is already in process.env: shop/shop-env.ts loads it before the shop is resolved
+    ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
     LoggerModule.forRoot(createLoggerConfig()),
     AuthLoggingModule,
     ThrottlerModule.forRootAsync({
