@@ -1,11 +1,11 @@
-import type { Category, Port } from '@core/integration-kit'
+import { CATEGORIES, type Category, type Port } from '@core/integration-kit'
 import type {
   AllServices,
   AllAuthServices,
 } from '@core/contracts/core/data-source-interfaces'
 import type { CapabilitiesResponse } from '@core/contracts/capabilities/capabilities'
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
-import { translatePort } from './port-errors'
+import { refusePort, translatePort } from './port-errors'
 import {
   isPlatformSignIn,
   type InstalledIntegration,
@@ -33,13 +33,21 @@ export class DataSourceFactory {
   constructor(
     private readonly integrations: ResolvedIntegrations,
     private readonly ports: ReadonlyMap<InstalledIntegration, unknown>,
-    private readonly request: RequestSelection
+    private readonly request: RequestSelection,
+    /** The integrations whose platform rejected the credentials at start */
+    private readonly unavailable: ReadonlySet<InstalledIntegration> = new Set()
   ) {}
 
   private chosen(category: Category): InstalledIntegration | undefined {
     return this.integrations.byCategory[category].find(
       ({ id }) => id === this.request.selection[category]
     )
+  }
+
+  /** Whether the request's integration for the category can serve it (a category left out counts as available). */
+  isAvailable(category: Category): boolean {
+    const chosen = this.chosen(category)
+    return !chosen || !this.unavailable.has(chosen)
   }
 
   /** The chosen integration's port, its failures read by the integration's own classifier when it has one. */
@@ -49,6 +57,9 @@ export class DataSourceFactory {
       return undefined
     }
     const port = this.ports.get(chosen) as Port<C>
+    if (this.unavailable.has(chosen)) {
+      return refusePort(port, category)
+    }
     const { classifyError } = chosen.integration
     return classifyError ? translatePort(port, classifyError) : port
   }
@@ -120,6 +131,11 @@ export class DataSourceFactory {
         psp: id('psp'),
         auth: id('auth'),
       },
+      unavailable: Object.fromEntries(
+        CATEGORIES.filter((category) => !this.isAvailable(category)).map(
+          (category) => [category, 'credentials-rejected' as const]
+        )
+      ),
     }
   }
 }

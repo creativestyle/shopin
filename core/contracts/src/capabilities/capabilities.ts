@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+const CategorySchema = z.enum(['commerce', 'search', 'cms', 'psp', 'auth'])
+
 /** Which integration serves each category for the request: the shop config's, or a demo visitor's choice. */
 export const CapabilitiesResponseSchema = z.object({
   demo: z.boolean(),
@@ -13,8 +15,19 @@ export const CapabilitiesResponseSchema = z.object({
     psp: z.string().nullable(),
     auth: z.string().nullable(),
   }),
+  /** Categories whose platform rejected the credentials at start; they answer 503. A fixed reason, nothing more. */
+  unavailable: z.partialRecord(
+    CategorySchema,
+    z.literal('credentials-rejected')
+  ),
 })
 
 export type CapabilitiesResponse = z.infer<typeof CapabilitiesResponseSchema>
 
-export type CapabilityCategory = keyof CapabilitiesResponse['integrations']
+export type CapabilityCategory = z.infer<typeof CategorySchema>
+
+/** The `code` of a 503 from a category marked unavailable: it names the category, nothing else. */
+export const unavailableCode = (category: CapabilityCategory) =>
+  `${category}-unavailable`
+
+export const UNAVAILABLE_CODES = CategorySchema.options.map(unavailableCode)
