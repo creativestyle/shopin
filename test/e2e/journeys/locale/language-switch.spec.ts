@@ -8,13 +8,14 @@
 
 import { addProductToCart } from '../support/checkout'
 import { expect, test } from '../support/fixtures'
-import { hasPathPrefix, LOCALE, OTHER_LOCALE } from '../support/i18n'
+import { LOCALE, OTHER_LOCALE } from '../support/i18n'
 import {
   atPath,
   cartPage,
   categoryPage,
   expectPricesIn,
   expectStorefrontLanguage,
+  layout,
   openRoute,
   productList,
   productPage,
@@ -35,17 +36,25 @@ test.describe('Language, store and currency switch', { tag: '@locale' }, () => {
       await expectStorefrontLanguage(page, LOCALE)
       await expectPricesIn(productList.prices(page), LOCALE)
 
-      await switchLanguage(page, { from: LOCALE, to: OTHER_LOCALE }, isMobile)
-      await expect(page).toHaveURL(atPath(ROUTES.otherLocale.category))
+      // Both integrations keep the slug in both languages, so this proves the prefix (#573)
+      await switchLanguage(
+        page,
+        { from: LOCALE, to: OTHER_LOCALE, path: ROUTES.otherLocale.category },
+        isMobile
+      )
       await expect(categoryPage.sortBy(page, OTHER_LOCALE)).toBeVisible()
       await expectPricesIn(productList.prices(page), OTHER_LOCALE)
 
-      await openRoute(page, ROUTES.otherLocale.cart)
+      await layout.cartLink(page, OTHER_LOCALE).click()
+      await expect(page).toHaveURL(atPath(ROUTES.otherLocale.cart))
       await expect(cartPage.heading(page, 0, OTHER_LOCALE)).toBeVisible()
       await expect(cartPage.emptyMessage(page, OTHER_LOCALE)).toBeVisible()
 
-      await switchLanguage(page, { from: OTHER_LOCALE, to: LOCALE }, isMobile)
-      await expect(page).toHaveURL(atPath(ROUTES.cart))
+      await switchLanguage(
+        page,
+        { from: OTHER_LOCALE, to: LOCALE, path: ROUTES.cart },
+        isMobile
+      )
       await expect(cartPage.heading(page, 1)).toBeVisible()
       await expect(cartPage.line(page, line)).toBeVisible()
       await expect(cartPage.lineQuantity(page, line)).toHaveValue('1')
@@ -57,13 +66,9 @@ test.describe('Language, store and currency switch', { tag: '@locale' }, () => {
     'a deep link to a product page in the other language opens it in that language',
     { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
     async ({ page }) => {
-      test.skip(
-        !hasPathPrefix(OTHER_LOCALE),
-        `${OTHER_LOCALE} links carry no prefix, so the storefront opens them in the browser's language (${LOCALE})`
-      )
       const { name } = OTHER_TEST_DATA.localizedProduct
 
-      await openRoute(page, ROUTES.otherLocale.localizedProduct)
+      await openRoute(page, ROUTES.otherLocale.localizedProductLink)
 
       await expect(page).toHaveURL(atPath(ROUTES.otherLocale.localizedProduct))
       await expectStorefrontLanguage(page, OTHER_LOCALE)

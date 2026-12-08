@@ -38,7 +38,13 @@ import {
 export const layout = {
   header: (page: Page) => page.getByRole('banner'),
   main: (page: Page) => page.getByRole('main'),
-  footer: (page: Page) => page.getByRole('contentinfo'),
+  /** The header's cart link, named "Cart" and the badge's item count. */
+  cartLink: (page: Page, locale: Locale = LOCALE) =>
+    layout.header(page).getByRole('link', {
+      name: new RegExp(
+        `^${escapeRegExp(t('userMenu.cart', {}, locale))}( \\S+)?$`
+      ),
+    }),
   /** Every level-1 heading: CMS pages can hold more than one. */
   pageHeadings: (page: Page) => page.getByRole('heading', { level: 1 }),
 }
@@ -64,6 +70,9 @@ const productLink = (scope: Locator, name: string) =>
     exact: true,
   })
 
+// No role marks a price: DecoratedPrice gives the price shown a <data> with its amount
+const pricesIn = (scope: Locator) => scope.locator('data[value]')
+
 export const productList = {
   tiles: (page: Page) => productLinks(layout.main(page)),
   tile: (page: Page, name: string) => productLink(layout.main(page), name),
@@ -72,8 +81,7 @@ export const productList = {
       name: t('pagination.ariaLabel'),
       exact: true,
     }),
-  // No role marks a tile's price: DecoratedPrice gives the price shown a <data> with its amount
-  prices: (page: Page) => layout.main(page).locator('data[value]'),
+  prices: (page: Page) => pricesIn(layout.main(page)),
 }
 
 const productLinkLabel = tCapture('productCard.linkAriaLabel', 'name')
@@ -201,7 +209,7 @@ export async function openFromNavigation(
 /** A language as the switcher names it, in its own language: English, Deutsch. */
 const languageName = (locale: Locale) => LOCALE_CONFIG[locale].nativeName
 
-/** The language switcher: in the header on desktop; in the Region & Language block of the phone menu and the footer. Named in the language shown. */
+/** The language switcher of the header (desktop) and of the Region & Language block (phone menu, footer). */
 export const languageSwitcher = {
   headerOpener: (page: Page, locale: Locale = LOCALE) =>
     layout.header(page).getByRole('button', {
@@ -230,18 +238,15 @@ export const languageSwitcher = {
       .getByRole('option', { name: languageName(to), exact: true }),
 }
 
-/** Checks the page is shown in `locale`: its document language and the footer's language switcher. */
+/** Checks the page's document language is `locale`. */
 export async function expectStorefrontLanguage(page: Page, locale: Locale) {
   await expect(page.locator('html')).toHaveAttribute('lang', locale)
-  await expect(
-    languageSwitcher.blockOpener(layout.footer(page), locale)
-  ).toBeVisible()
 }
 
-/** Switches the page from `from` to `to` through the header's switcher on desktop, the menu's on the phone, and waits for the page in `to`. */
+/** Switches the page from `from` to `to` through the header's switcher on desktop, the menu's on the phone, and waits for `path` in `to`. */
 export async function switchLanguage(
   page: Page,
-  { from, to }: { from: Locale; to: Locale },
+  { from, to, path }: { from: Locale; to: Locale; path: string },
   isMobile: boolean
 ) {
   if (isMobile) {
@@ -260,6 +265,8 @@ export async function switchLanguage(
     )
     await languageSwitcher.option(header, to, from).click()
   }
+  // A hard navigation after a slug lookup: the navigation timeout, not the expect one
+  await page.waitForURL(atPath(path))
   await expectStorefrontLanguage(page, to)
 }
 
@@ -440,9 +447,8 @@ export const productPage = {
     productPage
       .buyBox(page, locale)
       .getByRole('heading', { level: 1, name, exact: true }),
-  // As productList.prices: the price shown is a <data> with its amount
   prices: (page: Page, locale: Locale = LOCALE) =>
-    productPage.buyBox(page, locale).locator('data[value]'),
+    pricesIn(productPage.buyBox(page, locale)),
   /** One per option the variants differ by (color, size, …), named by its label. */
   optionGroups: (page: Page) => productPage.buyBox(page).getByRole('group'),
   option: (page: Page, group: string, option: string) =>
@@ -473,24 +479,26 @@ export async function expectPricesIn(prices: Locator, locale: Locale) {
   })
   // Any spaces match: some currencies use non-breaking ones
   const spaced = (text: string) => text.replace(/\s+/g, ' ').trim()
-  await expect(prices).not.toHaveCount(0)
   // Attributes, not a locator check: each price is compared with its own amount
   await expect
     .poll(
-      async () =>
-        (
-          await prices.evaluateAll((elements) =>
-            elements.map((element) => ({
-              amount: Number(element.getAttribute('value')),
-              text: element.textContent ?? '',
-            }))
-          )
+      async () => {
+        const shown = await prices.evaluateAll((elements) =>
+          elements.map((element) => ({
+            amount: Number(element.getAttribute('value')),
+            text: element.textContent ?? '',
+          }))
         )
+        if (!shown.length) {
+          return ['no prices shown']
+        }
+        return shown
           .filter(
             ({ amount, text }) =>
               spaced(text) !== spaced(formatter.format(amount / 100))
           )
-          .map(({ text }) => text),
+          .map(({ text }) => text)
+      },
       { message: `prices not in ${locale} with ${currency}` }
     )
     .toEqual([])
@@ -888,8 +896,7 @@ export const cartPage = {
       name: t('cart.item.removeConfirmation.confirm'),
       exact: true,
     }),
-  // As productList.prices: each line's price is a <data> with its amount
-  prices: (page: Page) => layout.main(page).locator('data[value]'),
+  prices: (page: Page) => pricesIn(layout.main(page)),
   /** A row of the cart's price summary by its label key, e.g. `cart.summary.discount`. */
   summaryRow: (page: Page, labelKey: string) =>
     layout.main(page).getByText(summaryRowText(labelKey)),

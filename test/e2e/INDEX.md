@@ -189,18 +189,19 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `message(key, locale)` _(this file only)_
 - `t(key, values, locale)` — Text for a core/i18n key, as the storefront renders it; in `locale` once a test switched the language.
 - `escapeRegExp(text)`
-- `pattern(key, values, capture, locale)` _(this file only)_
+- `pattern(key, values, capture)` _(this file only)_
 - `tPattern(key, values)` — Pattern for a translated text; placeholders without a value match any text.
 - `tCapture(key, capture, values)` — Like tPattern(), with the placeholder `capture` as its first group.
-- `hasPathPrefix(locale)` — Whether `locale`'s paths carry its prefix; the default language's do not, so the browser's language decides them.
 - `localePath(path, locale)` — Locale-prefixed path, e.g. /cart → /de/cart.
+- `linkPath(path, locale)` — Path with the locale's prefix, the default language's too (/en/cart): a link that names its language.
 
 #### journeys/support/pages.ts
 
-- `layout`: `header`, `main`, `footer`, `pageHeadings`
+- `layout`: `header`, `main`, `cartLink`, `pageHeadings`
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
 - `productLinks(scope)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
 - `productLink(scope, name)` _(this file only)_
+- `pricesIn(scope)` _(this file only)_
 - `productList`: `tiles`, `tile`, `pagination`, `prices`
 - `readProductNames(links)` _(this file only)_ — The product names of product links, in the order the page shows them: test data, not a check.
 - `productCards`: `card`, `wishlistToggle`, `addToBasket` — Product cards inside `scope` (a category, the wishlist), each an article named after its product.
@@ -211,9 +212,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
 - `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
 - `languageName(locale)` _(this file only)_ — A language as the switcher names it, in its own language: English, Deutsch.
-- `languageSwitcher`: `headerOpener`, `blockOpener`, `list`, `option` — The language switcher: in the header on desktop; in the Region & Language block of the phone menu and the footer. Named in the language shown.
-- `expectStorefrontLanguage(page, locale)` — Checks the page is shown in `locale`: its document language and the footer's language switcher.
-- `switchLanguage(page, { from, to }, isMobile)` — Switches the page from `from` to `to` through the header's switcher on desktop, the menu's on the phone, and waits for the page in `to`.
+- `languageSwitcher`: `headerOpener`, `blockOpener`, `list`, `option` — The language switcher of the header (desktop) and of the Region & Language block (phone menu, footer).
+- `expectStorefrontLanguage(page, locale)` — Checks the page's document language is `locale`.
+- `switchLanguage(page, { from, to, path }, isMobile)` — Switches the page from `from` to `to` through the header's switcher on desktop, the menu's on the phone, and waits for `path` in `to`.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_
 - `h1(page, name)` _(this file only)_

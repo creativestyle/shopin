@@ -6,7 +6,7 @@
 
 import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 import { resolveIntegrations } from '../../../stack/integration-choice'
-import { LOCALE, localePath, OTHER_LOCALE } from '../i18n'
+import { linkPath, LOCALE, localePath, OTHER_LOCALE } from '../i18n'
 import { RUN_ID, workerLabel } from '../run'
 import { MOCK_DATA } from './mock'
 import { COMMERCETOOLS_DATA } from './commercetools'
@@ -108,6 +108,11 @@ export const ROUTES = {
     category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),
     cart: localePath('/cart', OTHER_LOCALE),
     localizedProduct: localePath(
+      OTHER_TEST_DATA.localizedProduct.path,
+      OTHER_LOCALE
+    ),
+    /** A shared link to that product page; the storefront drops the default language's prefix. */
+    localizedProductLink: linkPath(
       OTHER_TEST_DATA.localizedProduct.path,
       OTHER_LOCALE
     ),

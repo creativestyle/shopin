@@ -2,8 +2,8 @@ import enUS from '../../../../core/i18n/en-US.json'
 import deDE from '../../../../core/i18n/de-DE.json'
 
 const LOCALES = {
-  'en-US': { messages: enUS, pathPrefix: '' },
-  'de-DE': { messages: deDE, pathPrefix: '/de' },
+  'en-US': { messages: enUS, pathPrefix: '', linkPrefix: '/en' },
+  'de-DE': { messages: deDE, pathPrefix: '/de', linkPrefix: '/de' },
 }
 
 export type Locale = keyof typeof LOCALES
@@ -57,13 +57,8 @@ export function t(
 export const escapeRegExp = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-function pattern(
-  key: string,
-  values: Values,
-  capture?: string,
-  locale: Locale = LOCALE
-): RegExp {
-  const source = message(key, locale)
+function pattern(key: string, values: Values, capture?: string): RegExp {
+  const source = message(key, LOCALE)
     .split(/(\{\w+\})/)
     .map((part) => {
       const name = /^\{(\w+)\}$/.exec(part)?.[1]
@@ -93,12 +88,13 @@ export function tCapture(
   return pattern(key, values, capture)
 }
 
-/** Whether `locale`'s paths carry its prefix; the default language's do not, so the browser's language decides them. */
-export const hasPathPrefix = (locale: Locale) =>
-  LOCALES[locale].pathPrefix !== ''
-
 /** Locale-prefixed path, e.g. /cart → /de/cart. */
 export function localePath(path: string, locale: Locale = LOCALE): string {
   const prefix = LOCALES[locale].pathPrefix
   return path === '/' ? prefix || '/' : `${prefix}${path}`
+}
+
+/** Path with the locale's prefix, the default language's too (/en/cart): a link that names its language. */
+export function linkPath(path: string, locale: Locale = LOCALE): string {
+  return `${LOCALES[locale].linkPrefix}${path}`
 }
