@@ -122,15 +122,16 @@ const PERSONAL_KEYS = new Set(
     'customerId',
   ].map((key) => key.toLowerCase())
 )
-/** Compared word by word (camelCase, `_`, `-`): `bearerToken` holds a token, `suggestTokenizer` none */
+/** Compared word by word (camelCase, capital runs, `_`, `-`), one trailing `s` removed: `bearerToken`, `APISecret` and `tokens` hold a credential word, `suggestTokenizer` none */
 const SECRET_WORDS = new Set(['token', 'secret', 'password', 'authorization'])
 const isSecretKey = (key: string) => {
   const words = key
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .split(/[\s_-]+/)
   return (
-    words.some((word) => SECRET_WORDS.has(word)) ||
+    words.some((word) => SECRET_WORDS.has(word.replace(/s$/, ''))) ||
     words.join('').includes('apikey')
   )
 }

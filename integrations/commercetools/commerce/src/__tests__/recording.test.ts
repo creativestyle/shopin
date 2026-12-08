@@ -72,6 +72,21 @@ describe('a recording that holds credentials or personal data is refused', () =>
       '$.exchanges[0].response.clientSecretKey',
     ],
     [
+      'a secret key after a capital run',
+      exchange({ APISecret: 's-1' }),
+      '$.exchanges[0].response.APISecret',
+    ],
+    [
+      'a plural token key',
+      exchange({ tokens: 't-1' }),
+      '$.exchanges[0].response.tokens',
+    ],
+    [
+      'a plural compound secret key',
+      exchange({ clientSecrets: 's-1' }),
+      '$.exchanges[0].response.clientSecrets',
+    ],
+    [
       'an api key',
       exchange({ 'x-api-key': 'k-1' }),
       '$.exchanges[0].response.x-api-key',
