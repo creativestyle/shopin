@@ -18,8 +18,8 @@ over the storefront before building. These notes are what each deploy needs from
    `apps/presentation/lib/images.generated.ts`, or a provider added to the root layout.
 3. **Build** each app as in CI (`npm ci`, `npm run setup`, the build), with the environment the configured
    integrations name in their descriptors (`env`); `npm run config:check` before the build catches a tree that is not
-   what the config asks for. Served over HTTPS, the storefront also needs `NEXT_DRAFT_MODE_HTTPS=true`, or CMS
-   preview puts its token in the URL and does not work inside the CMS's preview iframe.
+   what the config asks for. Served over plain HTTP, the storefront also needs `NEXT_DRAFT_MODE_HTTPS=false`, or
+   CMS preview sets a `Secure` cookie the browser drops; over HTTPS the production default needs nothing.
 4. **Check `/bff/capabilities` after each deploy** (`CapabilitiesResponse` in
    `core/contracts/src/capabilities/capabilities.ts`). Without a visitor's choice it must answer `"demo": true`,
    `"selection": "shop"` and, per category, the first integration the demo config names. `"demo": false` means the
