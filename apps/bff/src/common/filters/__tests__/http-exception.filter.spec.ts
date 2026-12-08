@@ -281,4 +281,54 @@ describe('HttpErrorFilter', () => {
       })
     })
   })
+
+  describe('error details in development', () => {
+    const nodeEnv = process.env.NODE_ENV
+
+    afterEach(() => {
+      process.env.NODE_ENV = nodeEnv
+    })
+
+    it('adds the layer and the exception message to a 5xx body', () => {
+      process.env.NODE_ENV = 'development'
+      const { host, getJson } = createHttpHostMock()
+
+      new HttpErrorFilter().catch(new TypeError('price is not a number'), host)
+
+      expect(getJson()).toEqual({
+        statusCode: 500,
+        message: 'Internal server error',
+        layer: 'bff',
+        detail: 'price is not a number',
+      })
+    })
+
+    it('keeps a 4xx body free of details', () => {
+      process.env.NODE_ENV = 'development'
+      const { host, getJson } = createHttpHostMock()
+
+      new HttpErrorFilter().catch(new NotFoundException(), host)
+
+      expect(getJson()).toEqual({ statusCode: 404, message: 'Not Found' })
+    })
+
+    it.each([['production'], ['test'], [undefined]])(
+      'adds no details when NODE_ENV is %s',
+      (env) => {
+        if (env === undefined) {
+          delete process.env.NODE_ENV
+        } else {
+          process.env.NODE_ENV = env
+        }
+        const { host, getJson } = createHttpHostMock()
+
+        new HttpErrorFilter().catch(new Error('boom'), host)
+
+        expect(getJson()).toEqual({
+          statusCode: 500,
+          message: 'Internal server error',
+        })
+      }
+    )
+  })
 })

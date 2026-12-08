@@ -9,6 +9,14 @@ import {
   DEFAULT_CORS_HEADERS,
 } from '@config/constants'
 import cookieParser from 'cookie-parser'
+import {
+  createProcessLogger,
+  logFatal,
+  registerProcessErrorHandlers,
+} from './common/logger/process-error-handlers'
+
+const processLogger = createProcessLogger()
+registerProcessErrorHandlers(processLogger)
 
 async function bootstrap() {
   // Buffered until useLogger: the start-up checks' lines, logged while the app is created, come out as JSON too
@@ -40,4 +48,6 @@ async function bootstrap() {
   SwaggerModule.setup('api', app, documentFactory)
   await app.listen(process.env.PORT ?? 4000)
 }
-bootstrap()
+bootstrap().catch((error: unknown) =>
+  logFatal(processLogger, 'BFF failed to start', error)
+)

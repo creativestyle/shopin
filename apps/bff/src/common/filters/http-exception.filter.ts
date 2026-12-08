@@ -8,7 +8,7 @@ import {
 import type { Request } from 'express'
 import type { ZodError } from 'zod'
 import { PUBLIC_ERROR_CODES } from '@core/contracts/core/error-codes'
-import type { NestExceptionForLog } from '../logger/logger.config'
+import { BFF_LAYER, type NestExceptionForLog } from '../logger/logger.config'
 import { FrontendInputValidationException } from '../validation/frontend-input-validation.exception'
 import { FrontendSafeException } from '../errors/frontend-safe.exception'
 
@@ -65,6 +65,9 @@ const DEFAULT_ERROR_BODY: ErrorBody = {
   message: 'Internal server error',
 }
 
+/** Set on 5xx bodies only when NODE_ENV is development, never on a deploy that leaves it unset. */
+type DevErrorDetail = { layer?: string; detail?: string }
+
 type RequestWithNestException = Request & {
   __nestException?: NestExceptionForLog
 }
@@ -80,7 +83,26 @@ export class HttpErrorFilter implements ExceptionFilter {
     const body = this.mapExceptionToErrorBody(exception, status)
     this.attachExceptionForLog(exception, request, body.statusCode)
 
-    response.status(body.statusCode).json(body)
+    response
+      .status(body.statusCode)
+      .json({ ...body, ...this.getDevErrorDetail(exception, body.statusCode) })
+  }
+
+  private getDevErrorDetail(
+    exception: unknown,
+    status: number
+  ): DevErrorDetail {
+    if (
+      process.env.NODE_ENV !== 'development' ||
+      status < HttpStatus.INTERNAL_SERVER_ERROR
+    ) {
+      return {}
+    }
+    return {
+      layer: BFF_LAYER,
+      detail:
+        exception instanceof Error ? exception.message : String(exception),
+    }
   }
 
   private getStatusFromException(exception: unknown): number {
