@@ -1,17 +1,17 @@
-import { NotFoundException } from '@nestjs/common'
+import type { INestApplication } from '@nestjs/common'
+import { Test } from '@nestjs/testing'
 import {
   MockAnonymousSessionService,
   MockConfirmEmailService,
   MockForgotPasswordService,
   MockGenerateEmailTokenService,
-  MockInboxController,
   MOCK_AUTH_TEST_INBOX,
+  MockAuthModule,
   MockLoginService,
   MockLogoutService,
   MockRefreshTokenService,
   MockRegisterService,
   MockResetPasswordService,
-  isTestInboxOn,
 } from '..'
 import {
   MockSessionService,
@@ -185,38 +185,64 @@ describe('mock auth services', () => {
       services.login.login({ email, password: 'NewSecret456!' })
     ).resolves.toMatchObject({ success: true })
   })
+})
 
-  it('puts the latest reset token into the inbox, for the address in any case', async () => {
+describe('the test inbox, as Nest wires MockAuthModule', () => {
+  let app: INestApplication | undefined
+  afterEach(async () => {
+    delete process.env[MOCK_AUTH_TEST_INBOX]
+    await app?.close()
+  })
+
+  /** Starts the inbox with MOCK_AUTH_TEST_INBOX set to `value` (unset when undefined); returns a GET of its route. */
+  async function inbox(value?: string) {
+    if (value === undefined) {
+      delete process.env[MOCK_AUTH_TEST_INBOX]
+    } else {
+      process.env[MOCK_AUTH_TEST_INBOX] = value
+    }
+    const module = Test.createTestingModule({ imports: [MockAuthModule] })
+    app = (await module.compile()).createNestApplication({ logger: false })
+    await app.listen(0)
+    const url = `${await app.getUrl()}/mock-auth/inbox/password-reset`
+    return async (email = '') => {
+      const res = await fetch(`${url}?email=${encodeURIComponent(email)}`)
+      return {
+        status: res.status,
+        cacheControl: res.headers.get('cache-control'),
+        body: await res.json(),
+      }
+    }
+  }
+
+  it('serves the latest reset token, for the address in any case', async () => {
     const services = createServices()
-    const inbox = new MockInboxController()
     const email = uniqueEmail()
     await registerVerified(services, email)
-
     await services.forgot.forgotPassword({ email })
     const { passwordResetToken } = await services.forgot.forgotPassword({
       email,
     })
 
-    expect(inbox.passwordReset(email.toUpperCase())).toEqual({
-      token: passwordResetToken,
+    expect(await (await inbox('true'))(email.toUpperCase())).toEqual({
+      status: 200,
+      cacheControl: 'no-store',
+      body: { token: passwordResetToken },
     })
   })
 
   it('has no reset mail for an unknown address', async () => {
     const services = createServices()
-    const inbox = new MockInboxController()
     const email = uniqueEmail()
-
     await services.forgot.forgotPassword({ email })
+    const get = await inbox('true')
+    const noMail = {
+      statusCode: 404,
+      message: 'No password reset mail to this address',
+    }
 
-    expect(() => inbox.passwordReset(email)).toThrow(NotFoundException)
-    expect(() => inbox.passwordReset()).toThrow(NotFoundException)
-  })
-})
-
-describe('isTestInboxOn', () => {
-  it('serves the inbox only for the exact value true', () => {
-    expect(isTestInboxOn({ [MOCK_AUTH_TEST_INBOX]: 'true' })).toBe(true)
+    expect(await get(email)).toMatchObject({ status: 404, body: noMail })
+    expect(await get()).toMatchObject({ status: 404, body: noMail })
   })
 
   it.each([
@@ -225,8 +251,32 @@ describe('isTestInboxOn', () => {
     ['1', '1'],
     ['TRUE', 'TRUE'],
     ['false', 'false'],
-  ])('keeps the inbox off when the variable is %s', (_, value) => {
-    expect(isTestInboxOn({ [MOCK_AUTH_TEST_INBOX]: value })).toBe(false)
+  ])(
+    'answers a bare 404 with a reset mail waiting, when it is %s',
+    async (_, value) => {
+      const services = createServices()
+      const email = uniqueEmail()
+      await registerVerified(services, email)
+      await services.forgot.forgotPassword({ email })
+
+      expect(await (await inbox(value))(email)).toEqual({
+        status: 404,
+        cacheControl: null,
+        body: { statusCode: 404, message: 'Not Found' },
+      })
+    }
+  )
+})
+
+describe('loading the package', () => {
+  afterEach(() => jest.useRealTimers())
+
+  it('starts no timer', () => {
+    jest.useFakeTimers()
+
+    jest.isolateModules(() => jest.requireActual('..'))
+
+    expect(jest.getTimerCount()).toBe(0)
   })
 })
 
