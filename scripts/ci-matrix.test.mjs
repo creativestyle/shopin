@@ -10,14 +10,14 @@ import { apply, legs } from "./ci-matrix.mjs";
 import { withShop } from "./test-shop.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
-/** The variables the workflow's leg job sets (its `env:`), as setup counts them */
+/** The variables the workflow's leg job writes into .env, as setup counts them */
 const LEG_ENV = new Set(
-  (
-    readFileSync(
+  [
+    ...readFileSync(
       join(REPO, ".github/workflows/integrations.yml"),
       "utf8",
-    ).match(/^ {6}[A-Z_]+(?=:)/gm) ?? []
-  ).map((key) => key.trim()),
+    ).matchAll(/echo "([A-Z_]+)=[^"]*" >>? \.env/g),
+  ].map((match) => match[1]),
 );
 const { available } = await findIntegrations(REPO);
 const all = await legs(REPO);
