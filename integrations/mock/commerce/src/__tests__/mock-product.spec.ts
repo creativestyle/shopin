@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { NotFoundException } from '@nestjs/common'
 import { ProductService } from '../services'
 
@@ -17,21 +19,17 @@ function createService() {
 }
 
 describe('mock ProductService', () => {
-  it.each(['zzz-no-such-product', 'ZZZ'])(
-    'finds no product for the reserved slug "%s"',
-    async (slug) => {
-      await expect(createService().getProduct(slug)).rejects.toBeInstanceOf(
-        NotFoundException
-      )
-    }
-  )
+  for (const slug of ['zzz-no-such-product', 'ZZZ']) {
+    it(`finds no product for the reserved slug "${slug}"`, async () => {
+      await assert.rejects(createService().getProduct(slug), NotFoundException)
+    })
+  }
 
-  it.each(['pizzza-oven', 'e2e-regular-product'])(
-    'generates a product for "%s", which does not start with the reserved prefix',
-    async (slug) => {
-      await expect(createService().getProduct(slug)).rejects.toThrow(
-        'generates a product'
-      )
-    }
-  )
+  for (const slug of ['pizzza-oven', 'e2e-regular-product']) {
+    it(`generates a product for "${slug}", which does not start with the reserved prefix`, async () => {
+      await assert.rejects(createService().getProduct(slug), {
+        message: 'generates a product',
+      })
+    })
+  }
 })

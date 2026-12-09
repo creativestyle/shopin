@@ -1,3 +1,7 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
+import { calledWith, outcomes } from '@core/contracts/testing/mock-calls'
 import {
   BadRequestException,
   ConflictException,
@@ -65,17 +69,20 @@ function rawCart({
 
 /** Each cart read answers the next body; the last one repeats. */
 function createService(...bodies: unknown[]) {
-  const readCart = jest.fn()
-  for (const body of bodies) {
-    readCart.mockResolvedValueOnce({ body })
-  }
-  readCart.mockResolvedValue({ body: bodies.at(-1) })
-  const createPayment = jest
-    .fn()
-    .mockResolvedValue({ body: { id: 'payment-2' } })
-  const changeAmountPlanned = jest.fn().mockResolvedValue({})
-  const updatePayment = jest.fn().mockResolvedValue({})
-  const authorizedPaymentId = jest.fn()
+  const unread = [...bodies]
+  const readCart = mock.fn(async () => ({
+    body: unread.length > 1 ? unread.shift() : unread[0],
+  }))
+  const createPayment = mock.fn<(request: unknown) => Promise<unknown>>(
+    async () => ({ body: { id: 'payment-2' } })
+  )
+  const changeAmountPlanned = mock.fn<(request: unknown) => Promise<unknown>>(
+    async () => ({})
+  )
+  const updatePayment = mock.fn<(request: unknown) => Promise<unknown>>(
+    async () => ({})
+  )
+  const authorizedPaymentId = mock.fn<(id: string) => void>()
   const client = {
     me: () => ({
       carts: () => ({
@@ -103,7 +110,11 @@ function createService(...bodies: unknown[]) {
       },
     }),
   }
-  const cartService = { updateCartWithActions: jest.fn().mockResolvedValue({}) }
+  const cartService = {
+    updateCartWithActions: mock.fn<
+      (id: string, actions: unknown) => Promise<unknown>
+    >(async () => ({})),
+  }
   const service = new CartPaymentService(
     { getClient: async () => client } as never,
     cartService as never,
@@ -120,26 +131,37 @@ function createService(...bodies: unknown[]) {
   }
 }
 
+/** `fields` laid over `value`: equal to `value` exactly when `value` holds them (Jest's `objectContaining`) */
+function withFields(value: unknown, fields: object) {
+  return { ...(value as object), ...fields }
+}
+
+/** Matches the update that adds a successful authorization of `amount`; other transaction fields are free */
 function authorizationOf(amount: number) {
-  return {
-    body: {
-      version: 3,
-      actions: [
-        {
-          action: 'addTransaction',
-          transaction: expect.objectContaining({
-            type: 'Authorization',
-            state: 'Success',
-            amount: EUR(amount),
-          }),
-        },
-      ],
-    },
+  return (request: unknown) => {
+    const transaction = (
+      request as { body?: { actions?: { transaction?: unknown }[] } }
+    ).body?.actions?.[0]?.transaction
+    return isDeepStrictEqual(request, {
+      body: {
+        version: 3,
+        actions: [
+          {
+            action: 'addTransaction',
+            transaction: withFields(transaction, {
+              type: 'Authorization',
+              state: 'Success',
+              amount: EUR(amount),
+            }),
+          },
+        ],
+      },
+    })
   }
 }
 
 describe('CommercetoolsCartPaymentService.getAuthorizedCartVersion', () => {
-  it.each([
+  for (const [name, body] of [
     ['no payment', rawCart({ withPayment: false })],
     ['a payment without transactions', rawCart()],
     [
@@ -172,31 +194,39 @@ describe('CommercetoolsCartPaymentService.getAuthorizedCartVersion', () => {
         transactions: [succeeded(1000), succeeded(1000, 'CancelAuthorization')],
       }),
     ],
-  ])('refuses a cart with %s with 402', async (_, body) => {
-    const { service } = createService(body)
+  ] as const) {
+    it(`refuses a cart with ${name} with 402`, async () => {
+      const { service } = createService(body)
 
-    await expect(
-      service.getAuthorizedCartVersion('cart-1')
-    ).rejects.toMatchObject({
-      status: HttpStatus.PAYMENT_REQUIRED,
+      await assert.rejects(service.getAuthorizedCartVersion('cart-1'), {
+        status: HttpStatus.PAYMENT_REQUIRED,
+      })
     })
-  })
+  }
 
-  it.each([
+  for (const [name, transaction] of [
     ['an authorization', succeeded(1000)],
     ['a charge', succeeded(1000, 'Charge')],
-  ])('accepts a cart with %s of the total', async (_, transaction) => {
-    const { service } = createService(rawCart({ transactions: [transaction] }))
+  ] as const) {
+    it(`accepts a cart with ${name} of the total`, async () => {
+      const { service } = createService(
+        rawCart({ transactions: [transaction] })
+      )
 
-    await expect(service.getAuthorizedCartVersion('cart-1')).resolves.toBe(7)
-  })
+      assert.equal(await service.getAuthorizedCartVersion('cart-1'), 7)
+    })
+  }
 })
 
 describe('CommercetoolsOrderService.createOrder payment guard', () => {
-  function createOrderService(getAuthorizedCartVersion: jest.Mock) {
-    const createOrder = jest.fn().mockReturnValue({
-      execute: jest.fn().mockRejectedValue(new Error('stop after create')),
-    })
+  function createOrderService(
+    getAuthorizedCartVersion: ReturnType<typeof outcomes>
+  ) {
+    const createOrder = mock.fn<
+      (request: unknown) => { execute: ReturnType<typeof outcomes> }
+    >(() => ({
+      execute: outcomes({ reject: new Error('stop after create') }),
+    }))
     const client = { me: () => ({ orders: () => ({ post: createOrder }) }) }
     const service = new OrderService(
       { getClient: async () => client } as never,
@@ -208,29 +238,32 @@ describe('CommercetoolsOrderService.createOrder payment guard', () => {
 
   it('places no order for a cart that is not paid', async () => {
     const { service, createOrder } = createOrderService(
-      jest
-        .fn()
-        .mockRejectedValue(
-          new HttpException('unpaid', HttpStatus.PAYMENT_REQUIRED)
-        )
+      outcomes({
+        reject: new HttpException('unpaid', HttpStatus.PAYMENT_REQUIRED),
+      })
     )
 
-    await expect(
-      service.createOrder({ cartId: 'cart-1' })
-    ).rejects.toMatchObject({ status: HttpStatus.PAYMENT_REQUIRED })
-    expect(createOrder).not.toHaveBeenCalled()
+    await assert.rejects(service.createOrder({ cartId: 'cart-1' }), {
+      status: HttpStatus.PAYMENT_REQUIRED,
+    })
+    assert.equal(createOrder.mock.callCount(), 0)
   })
 
   it('orders an authorized cart at the version it checked', async () => {
     const { service, createOrder } = createOrderService(
-      jest.fn().mockResolvedValue(7)
+      outcomes({ resolve: 7 })
     )
 
-    await expect(service.createOrder({ cartId: 'cart-1' })).rejects.toThrow(
-      'stop after create'
-    )
-    expect(createOrder).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { id: 'cart-1', version: 7 } })
+    await assert.rejects(service.createOrder({ cartId: 'cart-1' }), {
+      message: /stop after create/,
+    })
+    assert.ok(
+      calledWith(createOrder, (request: unknown) =>
+        isDeepStrictEqual(
+          request,
+          withFields(request, { body: { id: 'cart-1', version: 7 } })
+        )
+      )
     )
   })
 })
@@ -241,7 +274,7 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
 
     await service.recordPaymentAuthorization('cart-1', 'mocked')
 
-    expect(updatePayment).toHaveBeenCalledWith(authorizationOf(1000))
+    assert.ok(calledWith(updatePayment, authorizationOf(1000)))
   })
 
   it('syncs a stale planned amount before authorizing', async () => {
@@ -252,8 +285,8 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
 
     await service.recordPaymentAuthorization('cart-1', 'mocked')
 
-    expect(changeAmountPlanned).toHaveBeenCalledTimes(1)
-    expect(updatePayment).toHaveBeenCalledWith(authorizationOf(1200))
+    assert.equal(changeAmountPlanned.mock.callCount(), 1)
+    assert.ok(calledWith(updatePayment, authorizationOf(1200)))
   })
 
   it('replaces an authorization that no longer covers the cart', async () => {
@@ -270,21 +303,32 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
 
     await service.recordPaymentAuthorization('cart-1', 'mocked')
 
-    expect(createPayment).toHaveBeenCalledWith({
-      body: expect.objectContaining({ amountPlanned: EUR(1500) }),
-    })
-    expect(cartService.updateCartWithActions).toHaveBeenCalledWith('cart-1', [
-      {
-        action: 'removePayment',
-        payment: { typeId: 'payment', id: 'payment-1' },
-      },
-      { action: 'addPayment', payment: { typeId: 'payment', id: 'payment-2' } },
-    ])
-    expect(updatePayment).toHaveBeenCalledWith(authorizationOf(1500))
-    expect(authorizedPaymentId).toHaveBeenCalledWith('payment-2')
+    assert.ok(
+      calledWith(createPayment, (request: unknown) =>
+        isDeepStrictEqual(request, {
+          body: withFields((request as { body?: unknown }).body, {
+            amountPlanned: EUR(1500),
+          }),
+        })
+      )
+    )
+    assert.ok(
+      calledWith(cartService.updateCartWithActions, 'cart-1', [
+        {
+          action: 'removePayment',
+          payment: { typeId: 'payment', id: 'payment-1' },
+        },
+        {
+          action: 'addPayment',
+          payment: { typeId: 'payment', id: 'payment-2' },
+        },
+      ])
+    )
+    assert.ok(calledWith(updatePayment, authorizationOf(1500)))
+    assert.ok(calledWith(authorizedPaymentId, 'payment-2'))
   })
 
-  it.each([
+  for (const [name, body] of [
     [
       'a charged payment',
       rawCart({
@@ -302,14 +346,16 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
         transactions: [succeeded(1000)],
       }),
     ],
-  ])('keeps %s that no longer matches the cart', async (_, body) => {
-    const { service, createPayment } = createService(body)
+  ] as const) {
+    it(`keeps ${name} that no longer matches the cart`, async () => {
+      const { service, createPayment } = createService(body)
 
-    await expect(
-      service.verifyAndUpdatePaymentAmounts('cart-1')
-    ).rejects.toThrow('cannot be updated')
-    expect(createPayment).not.toHaveBeenCalled()
-  })
+      await assert.rejects(service.verifyAndUpdatePaymentAmounts('cart-1'), {
+        message: /cannot be updated/,
+      })
+      assert.equal(createPayment.mock.callCount(), 0)
+    })
+  }
 
   it('keeps the first authorization on a repeated confirmation', async () => {
     const { service, updatePayment } = createService(
@@ -318,7 +364,7 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
 
     await service.recordPaymentAuthorization('cart-1', 'mocked')
 
-    expect(updatePayment).not.toHaveBeenCalled()
+    assert.equal(updatePayment.mock.callCount(), 0)
   })
 
   it('accepts a parallel confirmation that got there first', async () => {
@@ -327,20 +373,24 @@ describe('CommercetoolsCartPaymentService.recordPaymentAuthorization', () => {
       rawCart(),
       rawCart({ transactions: [succeeded(1000)] })
     )
-    updatePayment.mockRejectedValue({ statusCode: 409 })
+    updatePayment.mock.mockImplementation(async () => {
+      throw { statusCode: 409 }
+    })
 
-    await expect(
-      service.recordPaymentAuthorization('cart-1', 'mocked')
-    ).resolves.toBeUndefined()
+    assert.equal(
+      await service.recordPaymentAuthorization('cart-1', 'mocked'),
+      undefined
+    )
   })
 
   it('refuses a payment made through another provider', async () => {
     const { service, updatePayment } = createService(rawCart())
 
-    await expect(
-      service.recordPaymentAuthorization('cart-1', 'mollie')
-    ).rejects.toBeInstanceOf(BadRequestException)
-    expect(updatePayment).not.toHaveBeenCalled()
+    await assert.rejects(
+      service.recordPaymentAuthorization('cart-1', 'mollie'),
+      BadRequestException
+    )
+    assert.equal(updatePayment.mock.callCount(), 0)
   })
 })
 
@@ -358,16 +408,21 @@ describe('CommercetoolsCartPaymentService.setPaymentMethod on a processed paymen
 
     await service.setPaymentMethod('cart-1', prepayment)
 
-    expect(cartService.updateCartWithActions).toHaveBeenCalledWith('cart-1', [
-      {
-        action: 'removePayment',
-        payment: { typeId: 'payment', id: 'payment-1' },
-      },
-      { action: 'addPayment', payment: { typeId: 'payment', id: 'payment-2' } },
-    ])
+    assert.ok(
+      calledWith(cartService.updateCartWithActions, 'cart-1', [
+        {
+          action: 'removePayment',
+          payment: { typeId: 'payment', id: 'payment-1' },
+        },
+        {
+          action: 'addPayment',
+          payment: { typeId: 'payment', id: 'payment-2' },
+        },
+      ])
+    )
   })
 
-  it.each([
+  for (const [name, body] of [
     [
       'a charged demo payment',
       rawCart({ transactions: [succeeded(1000, 'Charge')] }),
@@ -376,12 +431,15 @@ describe('CommercetoolsCartPaymentService.setPaymentMethod on a processed paymen
       "another provider's authorization",
       rawCart({ provider: 'mollie', transactions: [succeeded(1000)] }),
     ],
-  ])('refuses to replace %s with 409', async (_, body) => {
-    const { service, createPayment } = createService(body)
+  ] as const) {
+    it(`refuses to replace ${name} with 409`, async () => {
+      const { service, createPayment } = createService(body)
 
-    await expect(
-      service.setPaymentMethod('cart-1', prepayment)
-    ).rejects.toBeInstanceOf(ConflictException)
-    expect(createPayment).not.toHaveBeenCalled()
-  })
+      await assert.rejects(
+        service.setPaymentMethod('cart-1', prepayment),
+        ConflictException
+      )
+      assert.equal(createPayment.mock.callCount(), 0)
+    })
+  }
 })

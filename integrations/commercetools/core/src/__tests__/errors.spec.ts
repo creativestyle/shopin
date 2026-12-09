@@ -1,3 +1,5 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import { ClientBuilder } from '@commercetools/ts-client'
 import { createApiBuilderFromCtpClient } from '@commercetools/platform-sdk'
 import { classifyCommercetoolsError } from '../errors'
@@ -44,17 +46,20 @@ const answer =
     )
 
 describe('classifyCommercetoolsError', () => {
-  it.each([
+  for (const [status, kind] of [
     [409, 'conflict'],
     [500, 'bad-gateway'],
     [502, 'bad-gateway'],
     [503, 'unavailable'],
     [504, 'timeout'],
-  ])('reads a %i answer as %s', async (status, kind) => {
-    expect(classifyCommercetoolsError(await clientError(answer(status)))).toBe(
-      kind
-    )
-  })
+  ] as const) {
+    it(`reads a ${status} answer as ${kind}`, async () => {
+      assert.equal(
+        classifyCommercetoolsError(await clientError(answer(status))),
+        kind
+      )
+    })
+  }
 
   it('reads a missing resource as not found', async () => {
     const error = await clientError(
@@ -68,7 +73,7 @@ describe('classifyCommercetoolsError', () => {
       })
     )
 
-    expect(classifyCommercetoolsError(error)).toBe('not-found')
+    assert.equal(classifyCommercetoolsError(error), 'not-found')
   })
 
   it('leaves a 404 for a wrong project key alone, so it stays a 500', async () => {
@@ -76,7 +81,7 @@ describe('classifyCommercetoolsError', () => {
       answer(404, { errors: [{ code: 'General', message: 'Not found' }] })
     )
 
-    expect(classifyCommercetoolsError(error)).toBeUndefined()
+    assert.equal(classifyCommercetoolsError(error), undefined)
   })
 
   it('reads an unreachable platform as unavailable', async () => {
@@ -84,7 +89,7 @@ describe('classifyCommercetoolsError', () => {
       Promise.reject(new TypeError('fetch failed'))
     )
 
-    expect(classifyCommercetoolsError(error)).toBe('unavailable')
+    assert.equal(classifyCommercetoolsError(error), 'unavailable')
   })
 
   it('reads an aborted call as a timeout', async () => {
@@ -94,7 +99,7 @@ describe('classifyCommercetoolsError', () => {
       )
     )
 
-    expect(classifyCommercetoolsError(error)).toBe('timeout')
+    assert.equal(classifyCommercetoolsError(error), 'timeout')
   })
 
   // A proxy's HTML error page: the client fails to parse it before it reads the status (503 would otherwise
@@ -108,20 +113,22 @@ describe('classifyCommercetoolsError', () => {
     )
 
   it('reads an HTML error page from the API host as a bad gateway', async () => {
-    expect(classifyCommercetoolsError(await clientError(htmlPage))).toBe(
+    assert.equal(
+      classifyCommercetoolsError(await clientError(htmlPage)),
       'bad-gateway'
     )
   })
 
   it('reads an HTML error page from the token host as a bad gateway', async () => {
-    const api = jest.fn()
+    const api = mock.fn<() => Promise<Response>>()
 
-    expect(
+    assert.equal(
       classifyCommercetoolsError(
         await clientError(api, { tokenHost: htmlPage })
-      )
-    ).toBe('bad-gateway')
-    expect(api).not.toHaveBeenCalled()
+      ),
+      'bad-gateway'
+    )
+    assert.equal(api.mock.callCount(), 0)
   })
 
   it('reads paging past the searchable range as a bad request', async () => {
@@ -139,7 +146,7 @@ describe('classifyCommercetoolsError', () => {
       })
     )
 
-    expect(classifyCommercetoolsError(error)).toBe('bad-request')
+    assert.equal(classifyCommercetoolsError(error), 'bad-request')
   })
 
   it('leaves a rejection of our own bad call alone, so it stays a 500', async () => {
@@ -149,31 +156,35 @@ describe('classifyCommercetoolsError', () => {
       })
     )
 
-    expect(classifyCommercetoolsError(error)).toBeUndefined()
+    assert.equal(classifyCommercetoolsError(error), undefined)
   })
 
-  it.each([401, 403])(
-    'leaves a %i to the session handling that relies on it',
-    async (status) => {
-      expect(
-        classifyCommercetoolsError(await clientError(answer(status)))
-      ).toBeUndefined()
-    }
-  )
+  for (const status of [401, 403]) {
+    it(`leaves a ${status} to the session handling that relies on it`, async () => {
+      assert.equal(
+        classifyCommercetoolsError(await clientError(answer(status))),
+        undefined
+      )
+    })
+  }
 
   it('reads a rate limit as unavailable', async () => {
-    expect(classifyCommercetoolsError(await clientError(answer(429)))).toBe(
+    assert.equal(
+      classifyCommercetoolsError(await clientError(answer(429))),
       'unavailable'
     )
   })
 
   it('leaves an error with an empty `error` property alone', () => {
-    expect(
-      classifyCommercetoolsError(Object.assign(new Error('x'), { error: null }))
-    ).toBeUndefined()
+    assert.equal(
+      classifyCommercetoolsError(
+        Object.assign(new Error('x'), { error: null })
+      ),
+      undefined
+    )
   })
 
   it('leaves errors that are not the platform’s alone', () => {
-    expect(classifyCommercetoolsError(new Error('bug'))).toBeUndefined()
+    assert.equal(classifyCommercetoolsError(new Error('bug')), undefined)
   })
 })

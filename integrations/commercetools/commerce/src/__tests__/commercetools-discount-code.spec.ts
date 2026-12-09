@@ -1,3 +1,6 @@
+import { describe, it, afterEach, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import { fakeStores } from './fake-stores'
 import { Logger } from '@nestjs/common'
 import {
@@ -33,14 +36,14 @@ describe('findRejectedDiscountCode', () => {
   it('returns nothing when the code matches the cart', () => {
     const cart = apiCart([{ id: 'dc-1', code: 'SAVE10', state: 'MatchesCart' }])
 
-    expect(findRejectedDiscountCode(cart, 'SAVE10')).toBeUndefined()
+    assert.equal(findRejectedDiscountCode(cart, 'SAVE10'), undefined)
   })
 
   it('returns nothing when the code is not on the cart', () => {
-    expect(findRejectedDiscountCode(apiCart(), 'SAVE10')).toBeUndefined()
+    assert.equal(findRejectedDiscountCode(apiCart(), 'SAVE10'), undefined)
   })
 
-  it.each([
+  for (const [state, reason] of [
     ['NotValid', 'expired'],
     ['NotActive', 'invalid'],
     ['DoesNotMatchCart', 'notApplicable'],
@@ -48,14 +51,16 @@ describe('findRejectedDiscountCode', () => {
     ['ApplicationStoppedByPreviousDiscount', 'notApplicable'],
     ['ApplicationStoppedByGroupBestDeal', 'notApplicable'],
     ['SomeFutureState', 'notApplicable'],
-  ])('maps state %s to %s', (state, reason) => {
-    const cart = apiCart([{ id: 'dc-1', code: 'SAVE10', state }])
+  ]) {
+    it(`maps state ${state} to ${reason}`, () => {
+      const cart = apiCart([{ id: 'dc-1', code: 'SAVE10', state }])
 
-    expect(findRejectedDiscountCode(cart, 'SAVE10')).toEqual({
-      id: 'dc-1',
-      reason,
+      assert.deepEqual(findRejectedDiscountCode(cart, 'SAVE10'), {
+        id: 'dc-1',
+        reason,
+      })
     })
-  })
+  }
 })
 
 describe('toDiscountCodeError', () => {
@@ -64,37 +69,43 @@ describe('toDiscountCodeError', () => {
       ctError('DiscountCodeNonApplicable', 'TimeRangeNonApplicable')
     )
 
-    expect(error).toBeInstanceOf(DiscountCodeError)
-    expect((error as DiscountCodeError).reason).toBe('expired')
+    assert.ok(error instanceof DiscountCodeError)
+    assert.equal((error as DiscountCodeError).reason, 'expired')
   })
 
-  it.each([['DoesNotExist'], [undefined]])(
-    'maps DiscountCodeNonApplicable with reason %s to invalid',
-    (reason) => {
+  for (const reason of ['DoesNotExist', undefined]) {
+    it(`maps DiscountCodeNonApplicable with reason ${reason} to invalid`, () => {
       const error = toDiscountCodeError(
         ctError('DiscountCodeNonApplicable', reason)
       )
 
-      expect((error as DiscountCodeError).reason).toBe('invalid')
-    }
-  )
+      assert.equal((error as DiscountCodeError).reason, 'invalid')
+    })
+  }
 
-  it.each([
+  for (const [label, input] of [
     ['another CT error', ctError('ConcurrentModification')],
     ['a plain error', new Error('network down')],
     ['undefined', undefined],
-  ])('returns %s unchanged', (_label, input) => {
-    expect(toDiscountCodeError(input)).toBe(input)
-  })
+  ] as const) {
+    it(`returns ${label} unchanged`, () => {
+      assert.equal(toDiscountCodeError(input), input)
+    })
+  }
 })
 
 describe('CartService.addDiscountCode', () => {
   function createService(...postResults: (() => Promise<unknown>)[]) {
-    const post = jest.fn()
-    for (const result of postResults) {
-      post.mockReturnValueOnce({ execute: result })
-    }
-    const getVersion = jest.fn().mockResolvedValue({ body: apiCart() })
+    const post =
+      mock.fn<
+        (request: {
+          body: { version: number; actions: unknown[] }
+        }) => { execute: () => Promise<unknown> } | undefined
+      >()
+    postResults.forEach((result, call) =>
+      post.mock.mockImplementationOnce(() => ({ execute: result }), call)
+    )
+    const getVersion = mock.fn(async () => ({ body: apiCart() }))
     const client = {
       me: () => ({
         carts: () => ({
@@ -103,7 +114,7 @@ describe('CartService.addDiscountCode', () => {
       }),
     }
     const service = new CartService(
-      { getClient: jest.fn().mockResolvedValue(client) } as never,
+      { getClient: async () => client } as never,
       {} as never,
       { getCurrentLanguage: () => 'en-US' } as never,
       fakeStores()
@@ -111,10 +122,12 @@ describe('CartService.addDiscountCode', () => {
     return { service, post, getVersion }
   }
 
-  const sentActions = (post: jest.Mock, call: number) =>
-    post.mock.calls[call][0].body.actions
+  const sentActions = (
+    post: ReturnType<typeof createService>['post'],
+    call: number
+  ) => post.mock.calls[call]?.arguments[0].body.actions
 
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => mock.restoreAll())
 
   it('returns the cart with the code marked applied when it matches', async () => {
     const { service, post } = createService(() =>
@@ -125,10 +138,10 @@ describe('CartService.addDiscountCode', () => {
 
     const cart = await service.addDiscountCode('cart-1', 'SAVE10')
 
-    expect(cart.discountCodes).toEqual([
+    assert.deepEqual(cart.discountCodes, [
       { id: 'dc-1', code: 'SAVE10', applied: true },
     ])
-    expect(post).toHaveBeenCalledTimes(1)
+    assert.equal(post.mock.callCount(), 1)
   })
 
   it('removes replaced codes in the same update, before adding the new one', async () => {
@@ -142,8 +155,8 @@ describe('CartService.addDiscountCode', () => {
       replaceDiscountCodeIds: ['dc-1'],
     })
 
-    expect(post).toHaveBeenCalledTimes(1)
-    expect(sentActions(post, 0)).toEqual([
+    assert.equal(post.mock.callCount(), 1)
+    assert.deepEqual(sentActions(post, 0), [
       {
         action: 'removeDiscountCode',
         discountCode: { typeId: 'discount-code', id: 'dc-1' },
@@ -161,8 +174,8 @@ describe('CartService.addDiscountCode', () => {
 
     await service.addDiscountCode('cart-1', 'SAVE10', { expectedVersion: 2 })
 
-    expect(post.mock.calls[0][0].body.version).toBe(2)
-    expect(getVersion).not.toHaveBeenCalled()
+    assert.equal(post.mock.calls[0]?.arguments[0].body.version, 2)
+    assert.equal(getVersion.mock.callCount(), 0)
   })
 
   it('throws CartVersionConflictError when the cart moved past the checked version', async () => {
@@ -177,7 +190,7 @@ describe('CartService.addDiscountCode', () => {
       .addDiscountCode('cart-1', 'SAVE10', { expectedVersion: 2 })
       .catch((caught: unknown) => caught)
 
-    expect(error).toBeInstanceOf(CartVersionConflictError)
+    assert.ok(error instanceof CartVersionConflictError)
   })
 
   it('removes a code CT accepted but did not apply, then throws notApplicable', async () => {
@@ -195,9 +208,9 @@ describe('CartService.addDiscountCode', () => {
       .addDiscountCode('cart-1', 'SAVE10')
       .catch((caught: unknown) => caught)
 
-    expect(error).toBeInstanceOf(DiscountCodeError)
-    expect((error as DiscountCodeError).reason).toBe('notApplicable')
-    expect(sentActions(post, 1)).toEqual([
+    assert.ok(error instanceof DiscountCodeError)
+    assert.equal((error as DiscountCodeError).reason, 'notApplicable')
+    assert.deepEqual(sentActions(post, 1), [
       {
         action: 'removeDiscountCode',
         discountCode: { typeId: 'discount-code', id: 'dc-1' },
@@ -206,7 +219,7 @@ describe('CartService.addDiscountCode', () => {
   })
 
   it('logs a failed rollback and still throws the rejection reason', async () => {
-    const warn = jest.spyOn(Logger, 'warn').mockImplementation(() => {})
+    const warn = mock.method(Logger, 'warn', () => {})
     const { service } = createService(
       () =>
         Promise.resolve({
@@ -219,11 +232,15 @@ describe('CartService.addDiscountCode', () => {
       .addDiscountCode('cart-1', 'SAVE10')
       .catch((caught: unknown) => caught)
 
-    expect((error as DiscountCodeError).reason).toBe('expired')
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('cart-1'),
-      expect.any(Error),
-      'CartService'
+    assert.equal((error as DiscountCodeError).reason, 'expired')
+    assert.ok(
+      calledWith(
+        warn,
+        (message: unknown) =>
+          typeof message === 'string' && message.includes('cart-1'),
+        (error: unknown) => error instanceof Error,
+        'CartService'
+      )
     )
   })
 
@@ -236,6 +253,6 @@ describe('CartService.addDiscountCode', () => {
       .addDiscountCode('cart-1', 'NOPE')
       .catch((caught: unknown) => caught)
 
-    expect((error as DiscountCodeError).reason).toBe('invalid')
+    assert.equal((error as DiscountCodeError).reason, 'invalid')
   })
 })

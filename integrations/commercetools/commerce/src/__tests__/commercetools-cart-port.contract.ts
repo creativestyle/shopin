@@ -2,6 +2,7 @@
 // `npm run test:contract -w @integrations/commercetools-commerce`, the COMMERCETOOLS_* variables of .env exported. The
 // product and the cart Type are found in the project; the two discount codes are created and deleted (see the README).
 import { randomUUID } from 'node:crypto'
+import { after, before } from 'node:test'
 import { ConfigService } from '@nestjs/config'
 import { I18N_CONFIG } from '@config/constants'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
@@ -25,14 +26,14 @@ const codes: [string, string] = [
 const server = new ServerClientService(new ConfigService(process.env))
 let project: Awaited<ReturnType<typeof prepareContractProject>> | undefined
 
-beforeAll(async () => {
+before(async () => {
   project = await prepareContractProject(server.getClient(), {
     codes,
     currency: resolveCurrencyFromLanguage(language),
     country: resolveCountryFromLanguage(language),
   })
 })
-afterAll(async () => {
+after(async () => {
   await project?.cleanUp()
 })
 
