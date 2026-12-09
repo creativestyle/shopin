@@ -12,6 +12,9 @@ describe('CheckoutError', () => {
     const retry = jest.fn()
     render(<CheckoutError retry={retry} />)
 
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'checkout.title' })
+    ).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('checkout.loadError')
     fireEvent.click(screen.getByRole('button', { name: 'checkout.retry' }))
     expect(retry).toHaveBeenCalledTimes(1)

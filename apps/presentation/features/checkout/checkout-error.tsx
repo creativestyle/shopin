@@ -15,6 +15,7 @@ export function CheckoutError({ retry }: CheckoutErrorProps) {
 
   return (
     <div className='flex min-h-[50vh] flex-col items-center justify-center gap-6 px-4'>
+      <h1 className='text-2xl font-bold text-gray-900'>{t('title')}</h1>
       <ErrorDisplay centered>{t('loadError')}</ErrorDisplay>
       <Button onClick={retry}>{t('retry')}</Button>
       <CheckoutBackLink label={t('backToCart')} />
