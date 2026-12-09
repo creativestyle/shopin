@@ -18,7 +18,7 @@ const FAULTS_PROJECT = 'faults'
 const args = process.argv.slice(2)
 
 // `npm run e2e:demo`, on the demo config only: the whole platform project (its variant specs need switchable
-// variants, so they run only here), the provider switch, and the desktop journeys on the demo's mock data
+// variants, so they run only here), the provider switch, and every journey project on the demo's mock data
 const isDemoRun = args.includes('--demo')
 if (isDemoRun && !resolveIntegrations().demo) {
   console.error(
@@ -32,6 +32,8 @@ const rest = isDemoRun
       '--project=platform',
       '--project=demo',
       '--project=desktop',
+      '--project=phone',
+      '--project=faults',
     ]
   : args
 const env: NodeJS.ProcessEnv = { ...process.env }
