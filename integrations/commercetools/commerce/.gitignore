@@ -20,6 +20,3 @@ coverage
 .DS_Store
 *.tsbuildinfo
 .turbo
-
-# Answers recorded from a real project for local tests (never commit)
-__recordings__

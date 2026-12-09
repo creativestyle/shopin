@@ -1,51 +1,61 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
 import { buildSearchTextQuery } from '../helpers/search-text-query'
 
-describe('buildSearchTextQuery', () => {
-  const query = buildSearchTextQuery('Trou', 'en-US')
-  const expressions = 'or' in query ? query.or : []
+const expressionsOf = (query: ReturnType<typeof buildSearchTextQuery>) =>
+  'or' in query ? (query.or as unknown[]) : []
+const holds = (expressions: unknown[], expected: unknown) =>
+  expressions.some((expression) => isDeepStrictEqual(expression, expected))
 
-  it.each(['name', 'searchKeywords'])(
-    'matches the start of the %s or of a word in it, ignoring case',
-    (field) => {
-      expect(expressions).toContainEqual({
-        prefix: {
-          field,
-          language: 'en-US',
-          value: 'trou',
-          caseInsensitive: true,
-        },
-      })
-      expect(expressions).toContainEqual({
-        wildcard: {
-          field,
-          language: 'en-US',
-          value: '* trou*',
-          caseInsensitive: true,
-        },
-      })
-    }
-  )
+describe('buildSearchTextQuery', () => {
+  const expressions = expressionsOf(buildSearchTextQuery('Trou', 'en-US'))
+
+  for (const field of ['name', 'searchKeywords']) {
+    it(`matches the start of the ${field} or of a word in it, ignoring case`, () => {
+      assert.ok(
+        holds(expressions, {
+          prefix: {
+            field,
+            language: 'en-US',
+            value: 'trou',
+            caseInsensitive: true,
+          },
+        })
+      )
+      assert.ok(
+        holds(expressions, {
+          wildcard: {
+            field,
+            language: 'en-US',
+            value: '* trou*',
+            caseInsensitive: true,
+          },
+        })
+      )
+    })
+  }
 
   it('searches only the current language', () => {
-    expect(expressions).toHaveLength(4)
+    assert.equal(expressions.length, 4)
     for (const expression of expressions) {
-      const [{ language }] = Object.values(expression) as { language: string }[]
-      expect(language).toBe('en-US')
+      const [{ language }] = Object.values(expression as object) as {
+        language: string
+      }[]
+      assert.equal(language, 'en-US')
     }
   })
 
   it('searches the de-DE keywords in de-DE', () => {
-    expect(buildSearchTextQuery('hose', 'de-DE')).toMatchObject({
-      or: expect.arrayContaining([
-        {
-          prefix: {
-            field: 'searchKeywords',
-            language: 'de-DE',
-            value: 'hose',
-            caseInsensitive: true,
-          },
+    assert.ok(
+      holds(expressionsOf(buildSearchTextQuery('hose', 'de-DE')), {
+        prefix: {
+          field: 'searchKeywords',
+          language: 'de-DE',
+          value: 'hose',
+          caseInsensitive: true,
         },
-      ]),
-    })
+      })
+    )
   })
 })

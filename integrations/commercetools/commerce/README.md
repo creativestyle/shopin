@@ -102,13 +102,14 @@ Product search (the header search and the search results page) finds a product b
 
 ### Search against recorded answers
 
-`commercetools-product-search.recorded.spec.ts` checks the search query against answers recorded from your project: a product's keyword finds it in its language, not in another, and a word that is neither a keyword nor in a name finds nothing. The answers are recorded locally into `src/__tests__/__recordings__/` (gitignored, never committed); without them `npm run test` skips the test. Record them, with read-only requests; the script reads the `COMMERCETOOLS_*` variables from the root `.env`:
+`commercetools-search-keywords.recorded.ts` checks the search query against your project: a product's keyword finds it in its language, not in another, and a word that is neither a keyword nor in a name finds nothing. Record the project's answers once, with read-only catalog requests and the `COMMERCETOOLS_*` variables of the root `.env`; the recording goes to `.recordings/search-keywords.json` (gitignored, never committed) and keeps no token, header or credential, the same way as the contract recording. Then replay it offline:
 
 ```sh
-npm run test:record -w @integrations/commercetools-commerce
+npm run search-keywords:record -w @integrations/commercetools-commerce
+npm run search-keywords:replay -w @integrations/commercetools-commerce
 ```
 
-It needs a published product with a search keyword that neither its names nor its keywords in the other languages match. Record again after the query changes: a request without a recorded answer fails the test.
+It needs a published product with a search keyword that neither its names nor its keywords in the other languages match. Record again after the query changes: a request that is not in the recording, or a recorded one the test no longer makes, fails the replay.
 
 ## Service Provider
 

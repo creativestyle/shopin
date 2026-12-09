@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { fakeStores } from './fake-stores'
 import { UserClientService } from '../client/user-client.service'
 import { WishlistService } from '../services/wishlist.service'
@@ -69,6 +71,9 @@ describe('commercetools wishlist for a guest of a shop without sign-in', () => {
     await wishlists.addToWishlist(id, { productId: 'shirt', variantId: '1' })
 
     const wishlist = await wishlists.getWishlist(id)
-    expect(wishlist.items.map((item) => item.product.id)).toEqual(['shirt'])
+    assert.deepEqual(
+      wishlist.items.map((item) => item.product.id),
+      ['shirt']
+    )
   })
 })

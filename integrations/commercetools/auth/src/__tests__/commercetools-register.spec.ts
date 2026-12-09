@@ -1,3 +1,5 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import { ConflictException } from '@nestjs/common'
 import {
   CommercetoolsConfirmEmailService,
@@ -16,8 +18,11 @@ const REQUEST = {
   acceptTerms: true,
 }
 
-function createService(execute: jest.Mock) {
-  const post = jest.fn().mockReturnValue({ execute })
+/** An execute() that rejects with `error`, as the platform call would. */
+const rejecting = (error: unknown) => () => Promise.reject(error)
+
+function createService(execute: () => Promise<unknown>) {
+  const post = () => ({ execute })
   const client = { customers: () => ({ post }) }
   return new CommercetoolsRegisterService(client as never)
 }
@@ -25,22 +30,23 @@ function createService(execute: jest.Mock) {
 describe('CommercetoolsRegisterService.register', () => {
   it('maps DuplicateField on email to ConflictException', async () => {
     const service = createService(
-      jest.fn().mockRejectedValue({
+      rejecting({
         statusCode: 400,
         body: { errors: [{ code: 'DuplicateField', field: 'email' }] },
       })
     )
 
-    await expect(service.register(REQUEST)).rejects.toBeInstanceOf(
-      ConflictException
-    )
+    await assert.rejects(service.register(REQUEST), ConflictException)
   })
 
   it('rethrows a bare 409 unchanged', async () => {
     const error = { statusCode: 409 }
-    const service = createService(jest.fn().mockRejectedValue(error))
+    const service = createService(rejecting(error))
 
-    await expect(service.register(REQUEST)).rejects.toBe(error)
+    await assert.rejects(service.register(REQUEST), (thrown) => {
+      assert.equal(thrown, error)
+      return true
+    })
   })
 })
 
@@ -53,46 +59,49 @@ describe('CommercetoolsErrorMatcher.isInvalidTokenError', () => {
   const matcher = new CommercetoolsErrorMatcher()
 
   it('matches 404 ResourceNotFound', () => {
-    expect(matcher.isInvalidTokenError(TOKEN_NOT_FOUND)).toBe(true)
+    assert.equal(matcher.isInvalidTokenError(TOKEN_NOT_FOUND), true)
   })
 
   it('ignores 404 with another code or no body', () => {
-    expect(
+    assert.equal(
       matcher.isInvalidTokenError({
         statusCode: 404,
         body: { errors: [{ code: 'Other' }] },
-      })
-    ).toBe(false)
-    expect(matcher.isInvalidTokenError({ statusCode: 404 })).toBe(false)
+      }),
+      false
+    )
+    assert.equal(matcher.isInvalidTokenError({ statusCode: 404 }), false)
   })
 
   it('matches 400 InvalidToken', () => {
-    expect(
+    assert.equal(
       matcher.isInvalidTokenError({
         statusCode: 400,
         body: { errors: [{ code: 'InvalidToken' }] },
-      })
-    ).toBe(true)
+      }),
+      true
+    )
   })
 
   it('ignores 400 ExpiredCustomerPasswordToken', () => {
-    expect(
+    assert.equal(
       matcher.isInvalidTokenError({
         statusCode: 400,
         body: { errors: [{ code: 'ExpiredCustomerPasswordToken' }] },
-      })
-    ).toBe(false)
+      }),
+      false
+    )
   })
 })
 
 function createTokenServiceDeps(
   endpoint: 'emailConfirm' | 'passwordReset',
-  execute: jest.Mock
+  execute: () => Promise<unknown>
 ) {
-  const post = jest.fn().mockReturnValue({ execute })
+  const post = () => ({ execute })
   const client = { customers: () => ({ [endpoint]: () => ({ post }) }) }
   const serverClientService = { getClient: () => client }
-  const logger = { setContext: jest.fn(), error: jest.fn() }
+  const logger = { setContext: mock.fn(), error: mock.fn() }
   return {
     args: [
       serverClientService as never,
@@ -107,42 +116,42 @@ describe('CommercetoolsConfirmEmailService.confirmEmail', () => {
   it('maps a spent or unknown token to token_invalid without logging', async () => {
     const { args, logger } = createTokenServiceDeps(
       'emailConfirm',
-      jest.fn().mockRejectedValue(TOKEN_NOT_FOUND)
+      rejecting(TOKEN_NOT_FOUND)
     )
     const service = new CommercetoolsConfirmEmailService(...args)
 
-    await expect(service.confirmEmail({ tokenValue: 'abc' })).resolves.toEqual({
+    assert.deepEqual(await service.confirmEmail({ tokenValue: 'abc' }), {
       success: false,
       statusCode: 400,
       message: 'token_invalid',
     })
-    expect(logger.error).not.toHaveBeenCalled()
+    assert.equal(logger.error.mock.callCount(), 0)
   })
 
   it('logs and returns a plain failure for unrelated errors', async () => {
     const { args, logger } = createTokenServiceDeps(
       'emailConfirm',
-      jest.fn().mockRejectedValue(new Error('network'))
+      rejecting(new Error('network'))
     )
     const service = new CommercetoolsConfirmEmailService(...args)
 
-    await expect(service.confirmEmail({ tokenValue: 'abc' })).resolves.toEqual({
+    assert.deepEqual(await service.confirmEmail({ tokenValue: 'abc' }), {
       success: false,
     })
-    expect(logger.error).toHaveBeenCalled()
+    assert.ok(logger.error.mock.callCount() > 0)
   })
 
   it('maps an expired email token to token_expired', async () => {
     const { args } = createTokenServiceDeps(
       'emailConfirm',
-      jest.fn().mockRejectedValue({
+      rejecting({
         statusCode: 400,
         body: { errors: [{ code: 'ExpiredCustomerEmailToken' }] },
       })
     )
     const service = new CommercetoolsConfirmEmailService(...args)
 
-    await expect(service.confirmEmail({ tokenValue: 'abc' })).resolves.toEqual({
+    assert.deepEqual(await service.confirmEmail({ tokenValue: 'abc' }), {
       success: false,
       statusCode: 400,
       message: 'token_expired',
@@ -154,64 +163,84 @@ describe('CommercetoolsResetPasswordService.resetPassword', () => {
   it('maps a spent or unknown token to token_invalid without logging', async () => {
     const { args, logger } = createTokenServiceDeps(
       'passwordReset',
-      jest.fn().mockRejectedValue(TOKEN_NOT_FOUND)
+      rejecting(TOKEN_NOT_FOUND)
     )
     const service = new CommercetoolsResetPasswordService(...args)
 
-    await expect(
-      service.resetPassword({ tokenValue: 'abc', newPassword: 'secret123' })
-    ).resolves.toEqual({
-      success: false,
-      statusCode: 400,
-      message: 'token_invalid',
-    })
-    expect(logger.error).not.toHaveBeenCalled()
+    assert.deepEqual(
+      await service.resetPassword({
+        tokenValue: 'abc',
+        newPassword: 'secret123',
+      }),
+      {
+        success: false,
+        statusCode: 400,
+        message: 'token_invalid',
+      }
+    )
+    assert.equal(logger.error.mock.callCount(), 0)
   })
 
   it('maps an expired password token to token_expired', async () => {
     const { args } = createTokenServiceDeps(
       'passwordReset',
-      jest.fn().mockRejectedValue({
+      rejecting({
         statusCode: 400,
         body: { errors: [{ code: 'ExpiredCustomerPasswordToken' }] },
       })
     )
     const service = new CommercetoolsResetPasswordService(...args)
 
-    await expect(
-      service.resetPassword({ tokenValue: 'abc', newPassword: 'secret123' })
-    ).resolves.toEqual({
-      success: false,
-      statusCode: 400,
-      message: 'token_expired',
-    })
+    assert.deepEqual(
+      await service.resetPassword({
+        tokenValue: 'abc',
+        newPassword: 'secret123',
+      }),
+      {
+        success: false,
+        statusCode: 400,
+        message: 'token_expired',
+      }
+    )
   })
 
   it('logs and returns a plain failure for unrelated errors', async () => {
     const { args, logger } = createTokenServiceDeps(
       'passwordReset',
-      jest.fn().mockRejectedValue(new Error('network'))
+      rejecting(new Error('network'))
     )
     const service = new CommercetoolsResetPasswordService(...args)
 
-    await expect(
-      service.resetPassword({ tokenValue: 'abc', newPassword: 'secret123' })
-    ).resolves.toEqual({ success: false })
-    expect(logger.error).toHaveBeenCalled()
+    assert.deepEqual(
+      await service.resetPassword({
+        tokenValue: 'abc',
+        newPassword: 'secret123',
+      }),
+      { success: false }
+    )
+    assert.ok(logger.error.mock.callCount() > 0)
   })
 })
 
-describe.each([
+for (const [name, schema] of [
   ['ConfirmEmailResponseSchema', ConfirmEmailResponseSchema],
   ['ResetPasswordResponseSchema', ResetPasswordResponseSchema],
-])('%s message', (_, schema) => {
-  it.each(['token_expired', 'token_invalid'])('accepts %s', (message) => {
-    expect(schema.safeParse({ success: false, message }).success).toBe(true)
-  })
+] as const) {
+  describe(`${name} message`, () => {
+    for (const message of ['token_expired', 'token_invalid']) {
+      it(`accepts ${message}`, () => {
+        assert.equal(
+          schema.safeParse({ success: false, message }).success,
+          true
+        )
+      })
+    }
 
-  it('rejects any other value', () => {
-    expect(
-      schema.safeParse({ success: false, message: 'token_used' }).success
-    ).toBe(false)
+    it('rejects any other value', () => {
+      assert.equal(
+        schema.safeParse({ success: false, message: 'token_used' }).success,
+        false
+      )
+    })
   })
-})
+}
