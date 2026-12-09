@@ -24,6 +24,7 @@ import {
 } from './mappers/algolia-facets'
 import { mapAlgoliaPriceRange } from './mappers/algolia-price-range'
 import {
+  type AlgoliaFieldNames,
   buildAlgoliaFieldNames,
   buildFacetAttributeNames,
   buildAlgoliaFacetFilters,
@@ -33,9 +34,17 @@ import {
 
 const METADATA_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
+/** Algolia's answer to a keyword field the index does not search (synced before it had them). */
+const isKeywordsNotSearchable = (error: unknown) =>
+  (error as { status?: number } | null)?.status === 400 &&
+  /searchKeywords_\w+ is not in searchableAttributes/.test(
+    (error as Error).message
+  )
+
 export class AlgoliaSearchService implements SearchProvider {
   private attributeMetadataCache: AttributeMetadata[] | null = null
   private attributeMetadataCachedAt = 0
+  private keywordsRefusedAt = 0
 
   constructor(
     private readonly client: AlgoliaClient,
@@ -95,7 +104,31 @@ export class AlgoliaSearchService implements SearchProvider {
     return extractQuerySuggestions(names, query, limit)
   }
 
-  async searchProducts({
+  async searchProducts(
+    options: SearchProductsOptions
+  ): Promise<SearchProductsResult> {
+    try {
+      return await this.searchIndex(options)
+    } catch (error) {
+      if (!isKeywordsNotSearchable(error)) {
+        throw error
+      }
+      this.keywordsRefusedAt = Date.now()
+      return this.searchIndex(options)
+    }
+  }
+
+  /** The names and, unless the index refused them lately, the search keywords of the language. */
+  private searchableAttributes({
+    nameAttr,
+    keywordsAttr,
+  }: AlgoliaFieldNames): string[] {
+    return Date.now() - this.keywordsRefusedAt < METADATA_CACHE_TTL_MS
+      ? [nameAttr]
+      : [nameAttr, keywordsAttr]
+  }
+
+  private async searchIndex({
     query,
     language,
     limit = ITEMS_PER_PAGE,
@@ -106,8 +139,9 @@ export class AlgoliaSearchService implements SearchProvider {
     sort,
     saleOnly,
   }: SearchProductsOptions): Promise<SearchProductsResult> {
-    const { langKey, nameAttr, priceField, discountedPriceField } =
-      buildAlgoliaFieldNames(language)
+    const fieldNames = buildAlgoliaFieldNames(language)
+    const { langKey, priceField, discountedPriceField } = fieldNames
+    const searchAttrs = this.searchableAttributes(fieldNames)
 
     const sortIndexName = resolveAlgoliaSortIndex(
       this.indexName,
@@ -140,7 +174,7 @@ export class AlgoliaSearchService implements SearchProvider {
         query,
         hitsPerPage: limit,
         page: page - 1, // Algolia is 0-indexed
-        restrictSearchableAttributes: [nameAttr],
+        restrictSearchableAttributes: searchAttrs,
         typoTolerance: false,
         facets: facetAttrNames,
         ...(facetFilters.length > 0 && { facetFilters }),
@@ -154,7 +188,7 @@ export class AlgoliaSearchService implements SearchProvider {
           searchParams: {
             query,
             hitsPerPage: 0,
-            restrictSearchableAttributes: [nameAttr],
+            restrictSearchableAttributes: searchAttrs,
             typoTolerance: false,
             facets: facetAttrNames,
           },
@@ -166,7 +200,7 @@ export class AlgoliaSearchService implements SearchProvider {
       unfilteredQuery,
       this.getPriceRange(
         query,
-        nameAttr,
+        searchAttrs,
         priceField,
         facetFilters,
         numericFilters
@@ -193,7 +227,7 @@ export class AlgoliaSearchService implements SearchProvider {
 
   private async getPriceRange(
     query: string,
-    nameAttr: string,
+    searchAttrs: string[],
     priceField: string,
     facetFilters: string[][],
     numericFilters: string[]
@@ -208,7 +242,7 @@ export class AlgoliaSearchService implements SearchProvider {
         searchParams: {
           query,
           hitsPerPage: 0,
-          restrictSearchableAttributes: [nameAttr],
+          restrictSearchableAttributes: searchAttrs,
           typoTolerance: false,
           facets: [priceField],
           ...(facetFilters.length > 0 && { facetFilters }),

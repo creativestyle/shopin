@@ -22,6 +22,7 @@ import {
   buildAttributeFilters,
 } from '../helpers/product-collection-filters'
 import { executeFacetedSearch } from '../helpers/faceted-search'
+import { buildSearchTextQuery } from '../helpers/search-text-query'
 import { mapProjectionsToCards } from '../mappers/search-results'
 import { fetchProjectionsByIds } from '../helpers/fetch-projections'
 import { FilterableAttributesCacheService } from './filterable-attributes-cache.service'
@@ -39,28 +40,7 @@ export class ProductSearchService {
     language: string,
     saleOnly: boolean
   ): _SearchQuery[] {
-    const lowerQuery = query.toLowerCase()
-
-    const textQuery = {
-      or: [
-        {
-          wildcard: {
-            field: 'name',
-            language,
-            value: `${lowerQuery}*`,
-            caseInsensitive: true,
-          },
-        },
-        {
-          wildcard: {
-            field: 'name',
-            language,
-            value: `* ${lowerQuery}*`,
-            caseInsensitive: true,
-          },
-        },
-      ],
-    }
+    const textQuery = buildSearchTextQuery(query, language)
 
     return saleOnly
       ? [textQuery, { exists: { field: 'variants.prices.discounted' } }]

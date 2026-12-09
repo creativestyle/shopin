@@ -19,6 +19,12 @@ npm run sync -w @integrations/algolia-search            # from the repo root
 npm run sync -w @integrations/algolia-search -- --dry-run
 ```
 
+## Search keywords and synonyms
+
+The sync copies each product's search keywords from commercetools (maintained per product and language in the Merchant Center, see [Search keywords](../../commercetools/commerce/README.md#search-keywords)) into its record, one field per language (`searchKeywords_en_US`, `searchKeywords_de_DE`); a product without keywords gets none. The sync makes those fields searchable after the names (a name match ranks first), and a search looks in the shopper's language only. So the same keywords find the same products as without Algolia; run the sync again after keywords change.
+
+Synonym groups set in the Algolia dashboard (the index's **Synonyms**) work on top, for names and keywords alike; the sync keeps them. An index synced before the keyword fields existed is searched by names alone until the sync runs again.
+
 ## License
 
 OSL-3.0 — see [root LICENSE](../../../LICENSE).

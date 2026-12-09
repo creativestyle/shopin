@@ -1,0 +1,109 @@
+import { AlgoliaSearchService } from '../algolia-search.service'
+import { createAlgoliaClient } from '../create-algolia-client'
+
+type Answer = { status: number; content: string; isTimedOut: boolean }
+type Request = { url: string; data?: string | Uint8Array }
+
+/** Every host answers what `answer` gives for the request: the shop's client, on a requester the test controls. */
+let answer: (request: Request) => Answer
+const send = jest.fn(async (request: Request) => answer(request))
+jest.mock('algoliasearch', () => {
+  const actual =
+    jest.requireActual<typeof import('algoliasearch')>('algoliasearch')
+  return {
+    ...actual,
+    algoliasearch: (
+      ...[appId, apiKey, options]: Parameters<typeof actual.algoliasearch>
+    ) =>
+      actual.algoliasearch(appId, apiKey, { ...options, requester: { send } }),
+  }
+})
+
+const bodyOf = ({ data }: Request) =>
+  typeof data === 'string' ? data : new TextDecoder().decode(data)
+
+const ok = (body: unknown): Answer => ({
+  status: 200,
+  content: JSON.stringify(body),
+  isTimedOut: false,
+})
+const NO_HITS = ok({ hits: [], nbHits: 0, page: 0, facets: {} })
+const SETTINGS = ok({ userData: { filterableAttributes: [] } })
+const refused = (attribute: string): Answer => ({
+  status: 400,
+  content: JSON.stringify({
+    message: `invalid setting for restrictSearchableAttributes, attribute ${attribute} is not in searchableAttributes setting`,
+    status: 400,
+  }),
+  isTimedOut: false,
+})
+
+/** The searchable attributes each query sent restricted the search to. */
+const restrictions = () =>
+  send.mock.calls
+    .map(([request]) => request)
+    .filter((request) => request.url.includes('/query'))
+    .map(
+      (request) =>
+        (
+          JSON.parse(bodyOf(request) || '{}') as {
+            restrictSearchableAttributes?: string[]
+          }
+        ).restrictSearchableAttributes
+    )
+
+const newService = () => {
+  const { client, indexName } = createAlgoliaClient({
+    appId: 'APP',
+    searchApiKey: 'key',
+    indexName: 'products',
+  })
+  return new AlgoliaSearchService(client, indexName)
+}
+
+beforeEach(() => send.mockClear())
+
+describe('AlgoliaSearchService.searchProducts', () => {
+  it("searches the names and the search keywords of the shopper's language", async () => {
+    answer = (request) =>
+      request.url.includes('/settings') ? SETTINGS : NO_HITS
+
+    await newService().searchProducts({ query: 'trousers', language: 'de-DE' })
+
+    expect(restrictions().length).toBeGreaterThan(0)
+    for (const restriction of restrictions()) {
+      expect(restriction).toEqual(['name_de_DE', 'searchKeywords_de_DE'])
+    }
+  })
+
+  it('searches the names alone in an index synced before it had keywords', async () => {
+    answer = (request) => {
+      if (request.url.includes('/settings')) {
+        return SETTINGS
+      }
+      return bodyOf(request).includes('searchKeywords_en_US')
+        ? refused('searchKeywords_en_US')
+        : NO_HITS
+    }
+    const service = newService()
+
+    await expect(
+      service.searchProducts({ query: 'pants', language: 'en-US' })
+    ).resolves.toMatchObject({ total: 0 })
+    send.mockClear()
+    await service.searchProducts({ query: 'pants', language: 'en-US' })
+
+    for (const restriction of restrictions()) {
+      expect(restriction).toEqual(['name_en_US'])
+    }
+  })
+
+  it('passes on any other refusal', async () => {
+    answer = (request) =>
+      request.url.includes('/settings') ? SETTINGS : refused('price_en_US')
+
+    await expect(
+      newService().searchProducts({ query: 'pants', language: 'en-US' })
+    ).rejects.toMatchObject({ status: 400 })
+  })
+})

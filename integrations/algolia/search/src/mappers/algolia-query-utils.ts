@@ -6,6 +6,7 @@ import type { AttributeMetadata } from './algolia-facets'
 export interface AlgoliaFieldNames {
   langKey: string
   nameAttr: string
+  keywordsAttr: string
   priceField: string
   discountedPriceField: string
 }
@@ -15,6 +16,7 @@ export function buildAlgoliaFieldNames(language: string): AlgoliaFieldNames {
   return {
     langKey,
     nameAttr: `name_${langKey}`,
+    keywordsAttr: `searchKeywords_${langKey}`,
     priceField: `price_${langKey}_centAmount`,
     discountedPriceField: `price_${langKey}_discountedCentAmount`,
   }

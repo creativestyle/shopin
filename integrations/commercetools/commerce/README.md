@@ -95,6 +95,20 @@ A writable name must not also be a field of another Type a cart can carry: the c
 
 What the project lacks is named in one error before any test runs. Each test makes a guest cart of its own, which is left in the project. A run that is killed leaves its cart discounts behind, expiring an hour after the run: their keys start with `shopin-contract-` and they are safe to delete.
 
+## Search keywords
+
+Product search (the header search and the search results page) finds a product by a word of its name or of one of its **search keywords** in the shopper's language, as they type: "trou" finds a product with the keyword "trousers". commercetools has no synonym list, so the other words shoppers use for a product go into its search keywords: in the **Merchant Center**, open the product and add them per language under its search keywords. They are searched as soon as the product is saved (published, for the live catalog), without a deploy, and only in their language: an `en-US` keyword finds nothing on the `de-DE` storefront. With Algolia as the shop's search integration, the [index sync](../../algolia/search/README.md#search-keywords-and-synonyms) copies them into the index.
+
+### Search against recorded answers
+
+`commercetools-product-search.recorded.spec.ts` checks the search query against answers recorded from your project: a product's keyword finds it in its language, not in another, and a word that is neither a keyword nor in a name finds nothing. The answers are recorded locally into `src/__tests__/__recordings__/` (gitignored, never committed); without them `npm run test` skips the test. Record them, with read-only requests, with the `COMMERCETOOLS_*` variables of `.env` exported:
+
+```sh
+npm run test:record -w @integrations/commercetools-commerce
+```
+
+It needs a published product with a search keyword that neither its names nor its keywords in the other languages match. Record again after the query changes: a request without a recorded answer fails the test.
+
 ## Service Provider
 
 The module includes `CommercetoolsServiceProvider` that implements the `DataSourceServiceProvider` interface, providing access to all Commercetools services through a unified interface.

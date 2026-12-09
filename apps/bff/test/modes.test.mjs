@@ -7,7 +7,8 @@
 // - every config: the stand-ins, start-up resolution, choosing integrations, capabilities, a first visit's cookies
 // - commerce and auth on the mock (the committed config): sign-up and sign-in, the guest cart, the session cookie
 //   after sign-in, sign-out
-// - commerce on the mock and no search integration: search through the commerce's own product search
+// - commerce on the mock and no search integration: search through the commerce's own product search, by a
+//   product's name or its search keywords in the request's language
 // A case that needs the mock where the config serves a vendor is reported as skipped, with the categories it needs:
 // against the stand-ins it could only fail.
 import { after, before, test } from 'node:test'
@@ -281,18 +282,63 @@ test('sign-out ends the session', onTheMock('commerce', 'auth'), async () => {
   assert.equal(after.body.email, undefined)
 })
 
+const onTheCommerceSearch = DEFAULTS.search
+  ? {
+      skip: `a search integration serves search (configured: ${DEFAULTS.search})`,
+    }
+  : onTheMock('commerce')
+
+/** The products the shop's search answers `query` with in `language`. */
+async function search(query, language = 'en-US') {
+  const response = await request(app.getHttpServer())
+    .get('/bff/productSearch')
+    .set('Accept-Language', language)
+    .query({ query })
+    .expect(200)
+  return response.body
+}
+const slugsOf = ({ products }) => products.map(({ slug }) => slug)
+
 test(
   'search falls back to the mock commerce product search',
-  DEFAULTS.search
-    ? {
-        skip: `a search integration serves search (configured: ${DEFAULTS.search})`,
-      }
-    : onTheMock('commerce'),
+  onTheCommerceSearch,
   async () => {
-    const response = await request(app.getHttpServer())
-      .get('/bff/productSearch')
-      .query({ query: 'shirt' })
-      .expect(200)
-    assert.ok(response.body.total > 0)
+    assert.ok((await search('shirt')).total > 0)
   }
 )
+
+// The mock's search catalogue: products with search keywords per language (integrations/mock/commerce)
+const PANTS = ['e2e-slim-fit-pants', 'e2e-cargo-pants']
+const SEARCH_KEYWORDS = {
+  'en-US': { name: 'pants', keyword: 'trousers', otherLanguage: 'beinkleid' },
+  'de-DE': { name: 'hose', keyword: 'beinkleid', otherLanguage: 'trousers' },
+}
+
+for (const [language, words] of Object.entries(SEARCH_KEYWORDS)) {
+  test(
+    `in ${language} a search keyword finds the products its name finds, in the same order`,
+    onTheCommerceSearch,
+    async () => {
+      const byName = await search(words.name, language)
+      const byKeyword = await search(words.keyword, language)
+      assert.deepEqual(slugsOf(byName), PANTS)
+      assert.deepEqual(byKeyword.products, byName.products)
+      assert.equal(byKeyword.total, byName.total)
+    }
+  )
+
+  test(
+    `in ${language} a keyword of another language and a word in no name or keyword find none of them`,
+    onTheCommerceSearch,
+    async () => {
+      for (const query of [words.otherLanguage, 'jeans']) {
+        const found = slugsOf(await search(query, language))
+        assert.deepEqual(
+          found.filter((slug) => PANTS.includes(slug)),
+          [],
+          query
+        )
+      }
+    }
+  )
+}
