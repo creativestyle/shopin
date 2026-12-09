@@ -2,7 +2,7 @@ import { CommercetoolsStores } from '../config/stores'
 
 /** The real stores over a fake Store read: each language's store answers `body`. */
 export function fakeStoresOf(body: object) {
-  const execute = jest.fn().mockResolvedValue({ body })
+  const execute = async () => ({ body })
   const client = {
     stores: () => ({ withKey: () => ({ get: () => ({ execute }) }) }),
   }

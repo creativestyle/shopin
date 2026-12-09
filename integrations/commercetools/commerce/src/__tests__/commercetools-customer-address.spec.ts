@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict'
+import { describe, it, mock } from 'node:test'
+import { outcomes } from '@core/contracts/testing/mock-calls'
 import { CommercetoolsCustomerAddressService } from '../services/customer-address.service'
 
 const customer = (version: number, addresses: { id: string }[] = []) => ({
@@ -16,26 +19,25 @@ const conflict = {
 
 /** A service over a client whose reads answer `versions` in turn and whose updates answer `updates` in turn. */
 function createService(versions: number[], updates: (() => unknown)[]) {
-  const read = jest.fn()
-  for (const version of versions) {
-    read.mockResolvedValueOnce({ body: customer(version) })
-  }
-  const update = jest.fn()
-  for (const answer of updates) {
-    update.mockImplementationOnce(async () => ({ body: answer() }))
-  }
-  const post = jest.fn<{ execute: jest.Mock }, [UpdateRequest]>(() => ({
-    execute: update,
-  }))
+  const read = outcomes(
+    ...versions.map((version) => ({ resolve: { body: customer(version) } }))
+  )
+  const pending = [...updates]
+  const update = mock.fn(async () => ({ body: pending.shift()?.() }))
+  const post = mock.fn<(request: UpdateRequest) => { execute: typeof update }>(
+    () => ({ execute: update })
+  )
   const client = { me: () => ({ get: () => ({ execute: read }), post }) }
   const service = new CommercetoolsCustomerAddressService({
-    getClient: jest.fn().mockResolvedValue(client),
+    getClient: async () => client,
   } as never)
   return { service, post }
 }
 
-const sentVersions = (post: jest.Mock<unknown, [UpdateRequest]>) =>
-  post.mock.calls.map(([{ body }]) => body.version)
+const sentVersions = (post: ReturnType<typeof createService>['post']) =>
+  post.mock.calls.map(({ arguments: [{ body }] }) => body.version)
+
+const is = (expected: unknown) => (error: unknown) => error === expected
 
 describe('CommercetoolsCustomerAddressService updates', () => {
   it('resends a refused update with the customer version read again', async () => {
@@ -51,8 +53,8 @@ describe('CommercetoolsCustomerAddressService updates', () => {
 
     await service.setDefaultBillingAddress('address-1')
 
-    expect(sentVersions(post)).toEqual([3, 4])
-    expect(post.mock.calls[1]?.[0].body.actions).toEqual([
+    assert.deepEqual(sentVersions(post), [3, 4])
+    assert.deepEqual(post.mock.calls[1]?.arguments[0].body.actions, [
       { action: 'setDefaultBillingAddress', addressId: 'address-1' },
     ])
   })
@@ -63,10 +65,11 @@ describe('CommercetoolsCustomerAddressService updates', () => {
     }
     const { service, post } = createService([3, 4, 5], [refuse, refuse, refuse])
 
-    await expect(service.setDefaultShippingAddress('address-1')).rejects.toBe(
-      conflict
+    await assert.rejects(
+      service.setDefaultShippingAddress('address-1'),
+      is(conflict)
     )
-    expect(sentVersions(post)).toEqual([3, 4, 5])
+    assert.deepEqual(sentVersions(post), [3, 4, 5])
   })
 
   it('rethrows any other error without resending', async () => {
@@ -83,11 +86,11 @@ describe('CommercetoolsCustomerAddressService updates', () => {
       ]
     )
 
-    await expect(service.deleteAddress('address-1')).rejects.toBe(taken)
-    expect(post).toHaveBeenCalledTimes(1)
+    await assert.rejects(service.deleteAddress('address-1'), is(taken))
+    assert.equal(post.mock.callCount(), 1)
   })
 
-  it.each([
+  for (const [name, send] of [
     [
       'adding an address',
       (service: CommercetoolsCustomerAddressService) =>
@@ -98,9 +101,8 @@ describe('CommercetoolsCustomerAddressService updates', () => {
       (service: CommercetoolsCustomerAddressService) =>
         service.updateAddress({ id: 'address-1', country: 'DE' } as never),
     ],
-  ])(
-    'does not resend %s, which a second send would repeat',
-    async (_, send) => {
+  ] as const) {
+    it(`does not resend ${name}, which a second send would repeat`, async () => {
       const { service, post } = createService(
         [3, 4],
         [
@@ -110,10 +112,10 @@ describe('CommercetoolsCustomerAddressService updates', () => {
         ]
       )
 
-      await expect(send(service)).rejects.toBe(conflict)
-      expect(post).toHaveBeenCalledTimes(1)
-    }
-  )
+      await assert.rejects(send(service), is(conflict))
+      assert.equal(post.mock.callCount(), 1)
+    })
+  }
 
   it('links a new address with the version its adding returned', async () => {
     const { service, post } = createService(
@@ -121,10 +123,12 @@ describe('CommercetoolsCustomerAddressService updates', () => {
       [() => customer(4, [{ id: 'address-1' }]), () => customer(5)]
     )
 
-    await expect(
-      service.addAddress({ country: 'DE', isDefaultShipping: true } as never)
-    ).resolves.toMatchObject({ id: 'address-1' })
+    const address = await service.addAddress({
+      country: 'DE',
+      isDefaultShipping: true,
+    } as never)
+    assert.equal(address.id, 'address-1')
 
-    expect(sentVersions(post)).toEqual([3, 4])
+    assert.deepEqual(sentVersions(post), [3, 4])
   })
 })

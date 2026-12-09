@@ -1,16 +1,19 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { isDuplicateEmailError } from '..'
 
 describe('isDuplicateEmailError', () => {
   it('matches DuplicateField on email', () => {
-    expect(
+    assert.equal(
       isDuplicateEmailError({
         statusCode: 400,
         body: { errors: [{ code: 'DuplicateField', field: 'email' }] },
-      })
-    ).toBe(true)
+      }),
+      true
+    )
   })
 
-  it.each([
+  const cases: [string, unknown][] = [
     [
       'DuplicateField on another field',
       {
@@ -30,7 +33,10 @@ describe('isDuplicateEmailError', () => {
     ['null', null],
     ['undefined', undefined],
     ['a string', 'DuplicateField'],
-  ])('does not match %s', (_, error) => {
-    expect(isDuplicateEmailError(error)).toBe(false)
-  })
+  ]
+  for (const [name, error] of cases) {
+    it(`does not match ${name}`, () => {
+      assert.equal(isDuplicateEmailError(error), false)
+    })
+  }
 })
