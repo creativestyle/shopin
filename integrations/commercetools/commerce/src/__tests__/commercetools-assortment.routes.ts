@@ -1,5 +1,7 @@
 // The store assortment through the built BFF's routes, commerce served from commercetools by a local fake project.
 // Run with `npm run test:routes` after setup installed commercetools commerce and `nest build` built the BFF.
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
@@ -58,7 +60,6 @@ function skipReason(): string | undefined {
 }
 
 const SKIP = skipReason()
-const routes = SKIP ? describe.skip : describe
 
 const inclusion: FakeSelection = {
   id: 'sel-in',
@@ -225,37 +226,40 @@ const addedVariants = (requests: FakeRequest[]) =>
 /** Stops the shop, failing on any call the fake could not answer */
 async function endShop(shop: Shop | undefined) {
   try {
-    expect(shop?.fake.unmatched).toEqual([])
+    assert.deepEqual(shop?.fake.unmatched, [])
   } finally {
     await shop?.stop()
   }
 }
 
-routes(
-  `store assortment through the BFF routes${SKIP ? ` (skipped: ${SKIP})` : ''}`,
+describe(
+  'store assortment through the BFF routes',
+  { skip: SKIP ?? false },
   () => {
     describe('a store with an active inclusion selection, next to one without selections', () => {
       let shop: Shop
-      beforeAll(async () => {
+      before(async () => {
         shop = await startShop(
           stores([], [{ selection: inclusion, active: true }])
         )
       })
-      afterAll(() => endShop(shop))
+      after(() => endShop(shop))
 
       it('lists, finds and suggests only the selection’s products', async () => {
         const eu = shopper(shop, 'de-DE')
 
-        expect(await eu.listing()).toEqual(['shirt', 'pants'])
-        expect(await eu.search()).toEqual({
+        assert.deepEqual(await eu.listing(), ['shirt', 'pants'])
+        assert.deepEqual(await eu.search(), {
           products: ['shirt', 'pants'],
           suggestions: ['summer', 'summer shirt', 'summer pants'],
         })
         const searches = shop.fake.requests.filter((r) =>
           r.path.endsWith('/products/search')
         )
-        expect(JSON.stringify(searches)).toContain(
-          '{"exact":{"field":"stores","value":"eu-id"}}'
+        assert.ok(
+          JSON.stringify(searches).includes(
+            '{"exact":{"field":"stores","value":"eu-id"}}'
+          )
         )
       })
 
@@ -263,41 +267,46 @@ routes(
         const eu = shopper(shop, 'de-DE')
 
         const shirt = await eu.product('shirt')
-        expect(shirt.status).toBe(200)
+        assert.equal(shirt.status, 200)
         const { product } = (await shirt.json()) as {
           product: { variants: { id: string }[] }
         }
-        expect(product.variants.map((v) => v.id)).toEqual(['1', '2'])
-        expect((await eu.product('shoe')).status).toBe(404)
+        assert.deepEqual(
+          product.variants.map((v) => v.id),
+          ['1', '2']
+        )
+        assert.equal((await eu.product('shoe')).status, 404)
       })
 
       it('refuses with 400 to add a product or variant outside the selection, and adds one of it', async () => {
         const eu = shopper(shop, 'de-DE')
 
-        expect((await eu.addToCart('shoe')).status).toBe(400)
-        expect((await eu.addToCart('shirt', '3')).status).toBe(400)
-        expect(addedVariants(shop.fake.requests)).toEqual([])
-        expect((await eu.addToCart('shirt', '2')).status).toBe(201)
-        expect((await eu.addToCart('shirt')).status).toBe(201)
-        expect(addedVariants(shop.fake.requests)).toEqual([2, 1])
+        assert.equal((await eu.addToCart('shoe')).status, 400)
+        assert.equal((await eu.addToCart('shirt', '3')).status, 400)
+        assert.deepEqual(addedVariants(shop.fake.requests), [])
+        assert.equal((await eu.addToCart('shirt', '2')).status, 201)
+        assert.equal((await eu.addToCart('shirt')).status, 201)
+        assert.deepEqual(addedVariants(shop.fake.requests), [2, 1])
       })
 
       it('shows the whole catalog in the store without selections, with no store criterion', async () => {
         const us = shopper(shop, 'en-US')
         const before = shop.fake.requests.length
 
-        expect(await us.listing()).toEqual(['shirt', 'pants', 'shoe'])
-        expect((await us.search()).suggestions).toContain('summer shoe')
-        expect((await us.product('shoe')).status).toBe(200)
-        expect(JSON.stringify(shop.fake.requests.slice(before))).not.toContain(
-          '"stores"'
+        assert.deepEqual(await us.listing(), ['shirt', 'pants', 'shoe'])
+        assert.ok(
+          ((await us.search()).suggestions as string[]).includes('summer shoe')
+        )
+        assert.equal((await us.product('shoe')).status, 200)
+        assert.ok(
+          !JSON.stringify(shop.fake.requests.slice(before)).includes('"stores"')
         )
       })
     })
 
     describe('the other assortment rules, through the listing', () => {
       let shop: Shop
-      beforeAll(async () => {
+      before(async () => {
         shop = await startShop(
           stores(
             [{ selection: exclusionOfSmall, active: true }],
@@ -308,30 +317,30 @@ routes(
           )
         )
       })
-      afterAll(() => endShop(shop))
+      after(() => endShop(shop))
 
       it('an active exclusion selection hides its products and variants; an add without a variant gets the first offered one', async () => {
         const us = shopper(shop, 'en-US')
 
-        expect(await us.listing()).toEqual(['shirt', 'shoe'])
-        expect((await us.product('pants')).status).toBe(404)
-        expect((await us.addToCart('pants')).status).toBe(400)
-        expect((await us.addToCart('shirt')).status).toBe(201)
-        expect(addedVariants(shop.fake.requests)).toEqual([2])
+        assert.deepEqual(await us.listing(), ['shirt', 'shoe'])
+        assert.equal((await us.product('pants')).status, 404)
+        assert.equal((await us.addToCart('pants')).status, 400)
+        assert.equal((await us.addToCart('shirt')).status, 201)
+        assert.deepEqual(addedVariants(shop.fake.requests), [2])
       })
 
       it('a store whose inclusion selections are all inactive shows no products', async () => {
         const eu = shopper(shop, 'de-DE')
 
-        expect(await eu.listing()).toEqual([])
-        expect((await eu.product('shirt')).status).toBe(404)
-        expect((await eu.addToCart('shirt')).status).toBe(400)
+        assert.deepEqual(await eu.listing(), [])
+        assert.equal((await eu.product('shirt')).status, 404)
+        assert.equal((await eu.addToCart('shirt')).status, 400)
       })
     })
 
     describe('inactive exclusion selections', () => {
       let shop: Shop
-      beforeAll(async () => {
+      before(async () => {
         shop = await startShop(
           stores(
             [{ selection: exclusion, active: false }],
@@ -342,10 +351,10 @@ routes(
           )
         )
       })
-      afterAll(() => endShop(shop))
+      after(() => endShop(shop))
 
       it('leave the whole catalog', async () => {
-        expect(await shopper(shop, 'en-US').listing()).toEqual([
+        assert.deepEqual(await shopper(shop, 'en-US').listing(), [
           'shirt',
           'pants',
           'shoe',
@@ -353,7 +362,7 @@ routes(
       })
 
       it('exclusion wins over inclusion when both are active', async () => {
-        expect(await shopper(shop, 'de-DE').listing()).toEqual(['shirt'])
+        assert.deepEqual(await shopper(shop, 'de-DE').listing(), ['shirt'])
       })
     })
   }

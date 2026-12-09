@@ -1,6 +1,10 @@
+import assert from 'node:assert/strict'
+import { before, describe, it, mock } from 'node:test'
 import { BadRequestException, NotFoundException } from '@nestjs/common'
-import { STORE_ASSORTMENT } from '../generators/shopin-store-assortment'
-import type { ProductCardWithAttributes } from '../generators/shopin-product-cards'
+import type { Faker } from '@faker-js/faker' with {
+  'resolution-mode': 'import',
+}
+import { STORE_ASSORTMENT, createShopinProductCardForSlug } from '../generators'
 import {
   CartService,
   ProductCollectionService,
@@ -9,225 +13,196 @@ import {
 } from '../services'
 import { nameMatchesFixtureTerm } from '../services/product-search.service'
 
-// faker is ESM-only, so the generators are replaced by plain stand-ins
-const FIXTURE_NAMES: Record<string, string> = {
-  [STORE_ASSORTMENT.productOutsideAssortment]: 'Electronic Steel Bike',
-  [STORE_ASSORTMENT.productWithExcludedVariant]: 'Ergonomic Marble Pizza',
-}
-const VARIANT_IDS = ['1', '2', '3']
+const { categorySlug, productOutsideAssortment, productWithExcludedVariant } =
+  STORE_ASSORTMENT
+const LANGUAGES = ['en-US', 'de-DE'] as const
+type Language = (typeof LANGUAGES)[number]
 
-const card = (slug: string, name = slug): ProductCardWithAttributes => ({
-  id: `id-${slug}`,
-  slug,
-  name,
-  image: { src: '/images/product-image.png', alt: name },
-  attributes: { color: 'Red', size: 'M', material: 'Wool', brand: 'Nike' },
+// The mock's own faker per language, as MockApi picks it
+let fakers: Record<Language, Faker>
+before(async () => {
+  const { faker, fakerDE } = await import('@faker-js/faker')
+  fakers = { 'en-US': faker, 'de-DE': fakerDE }
 })
 
-jest.mock('../generators/shopin-product-cards', () => ({
-  ...jest.requireActual('../generators/shopin-product-cards'),
-  createShopinProductCardList: (_faker: unknown, count: number) =>
-    Array.from({ length: count }, (_, i) => card(`generated-${i}`)),
-  createShopinProductCardForSlug: (_faker: unknown, slug: string) =>
-    card(slug, FIXTURE_NAMES[slug]),
-  withShopinVariantSummary: (
-    _faker: unknown,
-    cards: ProductCardWithAttributes[],
-    keep?: (slug: string, variantId: string) => boolean
-  ) =>
-    cards.map((c) => ({
-      ...c,
-      variantCount: VARIANT_IDS.filter((id) => !keep || keep(c.slug, id))
-        .length,
-    })),
-}))
-jest.mock('../generators/shopin-product-details', () => ({
-  ...jest.requireActual('../generators/shopin-product-details'),
-  createShopinProductDetails: () => ({
-    id: 'product',
-    slug: 'product',
-    name: 'Product',
-    description: '',
-    gallery: { images: [] },
-    variants: VARIANT_IDS.map((id) => ({ id, attributes: [] })),
-  }),
-}))
-jest.mock('../generators/shopin-category-tree', () => ({
-  generateMockCategoryTree: () => ({
-    categoryTree: [],
-    currentCategoryId: 'c',
-  }),
-}))
-
-const faker = {
-  seed: () => undefined,
-  number: { int: ({ min }: { min: number }) => min },
-  commerce: {
-    department: () => 'Beauty',
-    productAdjective: () => 'Sleek',
-    product: () => 'Chair',
-  },
-  helpers: { slugify: (text: string) => text.replace(/\s+/g, '-') },
-}
-const mockApi = { getFaker: () => faker } as never
-const languageOf = (language: string) =>
+const mockApi = (language: Language) =>
+  ({ getFaker: () => fakers[language] }) as never
+const languageOf = (language: Language) =>
   ({ getCurrentLanguage: () => language }) as never
-
-const { productOutsideAssortment, productWithExcludedVariant } =
-  STORE_ASSORTMENT
 
 describe('mock store assortment', () => {
   describe('category listing', () => {
-    const listing = (language: string) =>
+    const listing = (language: Language, slug: string = categorySlug) =>
       new ProductCollectionService(
-        mockApi,
+        mockApi(language),
         languageOf(language)
-      ).getProductCollection(STORE_ASSORTMENT.categorySlug, 1, 200)
+      ).getProductCollection(slug, 1, 200)
 
-    it('lists both fixture products in the en-US store', async () => {
+    it('lists both fixture products first in the en-US store', async () => {
       const { productList, total } = await listing('en-US')
-      expect(productList.slice(0, 2).map((p) => p.slug)).toEqual([
-        productOutsideAssortment,
-        productWithExcludedVariant,
-      ])
-      expect(total).toBe(102)
+      assert.deepEqual(
+        productList.slice(0, 2).map((p) => p.slug),
+        [productOutsideAssortment, productWithExcludedVariant]
+      )
+      assert.equal(total, 102)
     })
 
     it('leaves out the product outside the de-DE store and counts its variants without the excluded one', async () => {
-      const { productList, total } = await listing('de-DE')
-      expect(productList.map((p) => p.slug)).not.toContain(
-        productOutsideAssortment
+      const [en, de] = await Promise.all([listing('en-US'), listing('de-DE')])
+      assert.ok(
+        !de.productList.some((p) => p.slug === productOutsideAssortment)
       )
-      expect(productList[0]).toMatchObject({
-        slug: productWithExcludedVariant,
-        variantCount: VARIANT_IDS.length - 1,
-      })
-      expect(total).toBe(101)
+      assert.equal(de.total, 101)
+      assert.equal(de.productList[0]?.slug, productWithExcludedVariant)
+      assert.equal(
+        de.productList[0]?.variantCount,
+        (en.productList[1]?.variantCount ?? 0) - 1
+      )
     })
 
-    it('lists another category the same in both stores', async () => {
-      const service = (language: string) =>
-        new ProductCollectionService(
-          mockApi,
-          languageOf(language)
-        ).getProductCollection('e2e-journeys')
-      const [en, de] = await Promise.all([service('en-US'), service('de-DE')])
-      expect(de.total).toBe(en.total)
-      expect(de.productList.map((p) => p.slug)).toEqual(
-        en.productList.map((p) => p.slug)
-      )
-    })
+    for (const slug of ['e2e-journeys', 'beauty-0', 'e2e-category-a']) {
+      it(`lists "${slug}" the same in both stores`, async () => {
+        const [en, de] = await Promise.all([
+          listing('en-US', slug),
+          listing('de-DE', slug),
+        ])
+        assert.equal(de.total, en.total)
+        assert.deepEqual(
+          de.productList.map((p) => p.slug),
+          en.productList.map((p) => p.slug)
+        )
+      })
+    }
   })
 
   describe('search', () => {
-    const search = (language: string, query: string) =>
-      new ProductSearchService(mockApi, languageOf(language)).searchProducts({
-        query,
-        limit: 100,
-      })
+    const search = (language: Language, query: string) =>
+      new ProductSearchService(
+        mockApi(language),
+        languageOf(language)
+      ).searchProducts({ query, limit: 100 })
 
     it('finds the product by name in the en-US store only', async () => {
       const en = await search('en-US', 'steel bike')
       const de = await search('de-DE', 'steel bike')
-      expect(en.products[0]?.slug).toBe(productOutsideAssortment)
-      expect(de.products.map((p) => p.slug)).not.toContain(
-        productOutsideAssortment
-      )
-      expect(de.total).toBe(en.total - 1)
+      assert.equal(en.products[0]?.slug, productOutsideAssortment)
+      assert.ok(!de.products.some((p) => p.slug === productOutsideAssortment))
+      assert.equal(de.total, en.total - 1)
     })
 
-    it.each(['shirt', 'hemd', 'shi', 'hem', 'st', 'e', 'teel'])(
-      'adds no fixture to the search for "%s"',
-      async (query) => {
-        const slugs = (await search('en-US', query)).products.map((p) => p.slug)
-        expect(slugs).not.toContain(productOutsideAssortment)
-        expect(slugs).not.toContain(productWithExcludedVariant)
-      }
-    )
+    for (const query of ['shirt', 'hemd', 'shi', 'hem', 'e', 'ma']) {
+      it(`adds no fixture to the search for "${query}"`, async () => {
+        for (const language of LANGUAGES) {
+          const slugs = (await search(language, query)).products.map(
+            (p) => p.slug
+          )
+          assert.ok(!slugs.includes(productOutsideAssortment))
+          assert.ok(!slugs.includes(productWithExcludedVariant))
+        }
+      })
+    }
   })
 
   describe('nameMatchesFixtureTerm', () => {
-    it.each(['electronic steel bike', 'Steel Bike', ' ste ', 'bike', 'ELE'])(
-      'matches "%s", which starts a word of the name',
-      (term) => {
-        expect(nameMatchesFixtureTerm('Electronic Steel Bike', term)).toBe(true)
-      }
-    )
+    for (const term of [
+      'electronic steel bike',
+      'Steel Bike',
+      ' ste ',
+      'bike',
+      'ELE',
+    ]) {
+      it(`matches "${term}", which starts a word of the name`, () => {
+        assert.equal(
+          nameMatchesFixtureTerm('Electronic Steel Bike', term),
+          true
+        )
+      })
+    }
 
-    it.each(['e', 'st', 'teel', 'ike', 'steel bikes', 'tronic'])(
-      'does not match "%s", which is short or inside a word',
-      (term) => {
-        expect(nameMatchesFixtureTerm('Electronic Steel Bike', term)).toBe(
+    for (const term of ['e', 'st', 'teel', 'ike', 'steel bikes', 'tronic']) {
+      it(`does not match "${term}", which is short or inside a word`, () => {
+        assert.equal(
+          nameMatchesFixtureTerm('Electronic Steel Bike', term),
           false
         )
-      }
-    )
+      })
+    }
   })
 
   describe('product page', () => {
-    const product = (language: string, slug: string, variantId?: string) =>
-      new ProductService(mockApi, languageOf(language)).getProduct(
+    const product = (language: Language, slug: string, variantId?: string) =>
+      new ProductService(mockApi(language), languageOf(language)).getProduct(
         slug,
         variantId
       )
 
     it('is not found for the product outside the de-DE store', async () => {
-      await expect(
-        product('de-DE', productOutsideAssortment)
-      ).rejects.toBeInstanceOf(NotFoundException)
-      await expect(
-        product('en-US', productOutsideAssortment)
-      ).resolves.toBeDefined()
+      await assert.rejects(
+        product('de-DE', productOutsideAssortment),
+        NotFoundException
+      )
+      const { product: found } = await product(
+        'en-US',
+        productOutsideAssortment
+      )
+      assert.equal(found.name, 'Electronic Steel Bike')
     })
 
     it('drops the variant the de-DE store excludes', async () => {
-      const ids = async (language: string) =>
+      const ids = async (language: Language) =>
         (
-          await product(language, productWithExcludedVariant)
-        ).product.variants?.map((v) => v.id)
-      expect(await ids('de-DE')).toEqual(['1', '3'])
-      expect(await ids('en-US')).toEqual(VARIANT_IDS)
+          await product(language, productWithExcludedVariant, '2')
+        ).product.variants?.map((v) => v.id) ?? []
+      const [en, de] = await Promise.all([ids('en-US'), ids('de-DE')])
+      assert.ok(en.includes(STORE_ASSORTMENT.excludedVariantId))
+      assert.deepEqual(
+        de,
+        en.filter((id) => id !== STORE_ASSORTMENT.excludedVariantId)
+      )
     })
   })
 
   describe('add to cart', () => {
     const addToCart = async (
-      language: string,
+      language: Language,
       slug: string,
-      variantId?: string
+      variantId: string
     ) => {
       const service = new CartService(
         languageOf(language),
-        { setContext: jest.fn(), warn: jest.fn() } as never,
+        { setContext: mock.fn(), warn: mock.fn() } as never,
         { getOwner: async () => undefined } as never,
-        mockApi
+        mockApi(language)
       )
+      const productId = createShopinProductCardForSlug(
+        fakers[language],
+        slug
+      ).id
       const cart = await service.createCart()
-      return service.addToCart(cart.id, `id-${slug}`, variantId)
+      return service.addToCart(cart.id, productId, variantId)
     }
 
     it('refuses the product outside the de-DE store with a 400', async () => {
-      await expect(
-        addToCart('de-DE', productOutsideAssortment, '1')
-      ).rejects.toBeInstanceOf(BadRequestException)
-      await expect(
-        addToCart('en-US', productOutsideAssortment, '1')
-      ).resolves.toMatchObject({ itemCount: 1 })
+      await assert.rejects(
+        addToCart('de-DE', productOutsideAssortment, '1'),
+        BadRequestException
+      )
+      const cart = await addToCart('en-US', productOutsideAssortment, '1')
+      assert.equal(cart.itemCount, 1)
     })
 
     it('refuses only the excluded variant in the de-DE store', async () => {
-      await expect(
-        addToCart('de-DE', productWithExcludedVariant, '2')
-      ).rejects.toBeInstanceOf(BadRequestException)
-      await expect(
-        addToCart('de-DE', productWithExcludedVariant, '1')
-      ).resolves.toMatchObject({ itemCount: 1 })
+      await assert.rejects(
+        addToCart('de-DE', productWithExcludedVariant, '2'),
+        BadRequestException
+      )
+      const cart = await addToCart('de-DE', productWithExcludedVariant, '1')
+      assert.equal(cart.itemCount, 1)
     })
 
-    it('adds any other product in the de-DE store', async () => {
-      await expect(
-        addToCart('de-DE', 'generated-0', '1')
-      ).resolves.toMatchObject({ itemCount: 1 })
+    it('adds a product no selection names in the de-DE store', async () => {
+      const cart = await addToCart('de-DE', 'e2e-regular-product', '1')
+      assert.equal(cart.itemCount, 1)
     })
   })
 })

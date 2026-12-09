@@ -1,3 +1,4 @@
+import { mock } from 'node:test'
 import { CommercetoolsStores } from '../config/stores'
 import { ProductService } from '../services/product.service'
 import { ProductSearchService } from '../services/product-search.service'
@@ -233,15 +234,22 @@ const answer = (body: unknown) => ({ execute: async () => ({ body }) })
 const fail = (error: Error) => ({ execute: () => Promise.reject(error) })
 const answerOr404 = (body: unknown) => (body ? answer(body) : fail(notFound()))
 
-/** The fake project as an SDK client with one store, for the catalog and cart services. */
+/** The cart update the services post: its actions */
+export interface CartUpdate {
+  body: { actions: { variantId?: number }[] }
+}
+
+/** The fake project as an SDK client with one store, for the catalog and cart services; restore with mock.restoreAll(). */
 export function fakePlatform(store: FakeStore) {
   const platform = assortmentPlatform([store])
   const searchBodies: SearchBody[] = []
-  const search = jest.fn(({ body }: { body: SearchBody }) => {
+  const search = ({ body }: { body: SearchBody }) => {
     searchBodies.push(body)
     return answer(platform.search(body))
-  })
-  const cartPost = jest.fn(() => fail(new Error('stop after the call')))
+  }
+  const cartPost = mock.fn<(request: CartUpdate) => ReturnType<typeof fail>>(
+    () => fail(new Error('stop after the call'))
+  )
   const client = {
     stores: () => ({
       withKey: ({ key }: { key: string }) => ({
@@ -283,9 +291,11 @@ export function fakePlatform(store: FakeStore) {
     { get: () => undefined } as never,
     { getClient: () => client } as never
   )
-  jest
-    .spyOn(CartService.prototype as never, 'getCartVersion')
-    .mockResolvedValue(1 as never)
+  mock.method(
+    CartService.prototype as unknown as { getCartVersion: () => unknown },
+    'getCartVersion',
+    async () => 1
+  )
 
   return {
     searchBodies,

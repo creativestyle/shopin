@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import {
   isInStoreAssortment,
   type StoreProductSelection,
@@ -15,39 +17,39 @@ const exclusion = (
 
 describe('isInStoreAssortment', () => {
   it('sells the whole catalog in a store without selections', () => {
-    expect(isInStoreAssortment([], 'any')).toBe(true)
-    expect(isInStoreAssortment([], 'any', '3')).toBe(true)
+    assert.equal(isInStoreAssortment([], 'any'), true)
+    assert.equal(isInStoreAssortment([], 'any', '3'), true)
   })
 
   it('sells only the products of active inclusion selections', () => {
     const selections = [inclusion(true, { a: {} }), inclusion(false, { b: {} })]
-    expect(isInStoreAssortment(selections, 'a')).toBe(true)
-    expect(isInStoreAssortment(selections, 'b')).toBe(false)
-    expect(isInStoreAssortment(selections, 'c')).toBe(false)
+    assert.equal(isInStoreAssortment(selections, 'a'), true)
+    assert.equal(isInStoreAssortment(selections, 'b'), false)
+    assert.equal(isInStoreAssortment(selections, 'c'), false)
   })
 
   it('sells the products of every active inclusion selection', () => {
     const selections = [inclusion(true, { a: {} }), inclusion(true, { b: {} })]
-    expect(isInStoreAssortment(selections, 'a')).toBe(true)
-    expect(isInStoreAssortment(selections, 'b')).toBe(true)
+    assert.equal(isInStoreAssortment(selections, 'a'), true)
+    assert.equal(isInStoreAssortment(selections, 'b'), true)
   })
 
   it('sells nothing when all inclusion selections are inactive', () => {
     const selections = [inclusion(false, { a: {} }), inclusion(false, {})]
-    expect(isInStoreAssortment(selections, 'a')).toBe(false)
-    expect(isInStoreAssortment(selections, 'b')).toBe(false)
+    assert.equal(isInStoreAssortment(selections, 'a'), false)
+    assert.equal(isInStoreAssortment(selections, 'b'), false)
   })
 
   it('hides the products of active exclusion selections', () => {
     const selections = [exclusion(true, { a: {} })]
-    expect(isInStoreAssortment(selections, 'a')).toBe(false)
-    expect(isInStoreAssortment(selections, 'b')).toBe(true)
+    assert.equal(isInStoreAssortment(selections, 'a'), false)
+    assert.equal(isInStoreAssortment(selections, 'b'), true)
   })
 
   it('sells the whole catalog when all exclusion selections are inactive', () => {
     const selections = [exclusion(false, { a: {} }), exclusion(false, {})]
-    expect(isInStoreAssortment(selections, 'a')).toBe(true)
-    expect(isInStoreAssortment(selections, 'b')).toBe(true)
+    assert.equal(isInStoreAssortment(selections, 'a'), true)
+    assert.equal(isInStoreAssortment(selections, 'b'), true)
   })
 
   it('hides an included product an active exclusion selection lists', () => {
@@ -55,15 +57,15 @@ describe('isInStoreAssortment', () => {
       inclusion(true, { a: {}, b: {} }),
       exclusion(true, { b: {} }),
     ]
-    expect(isInStoreAssortment(selections, 'a')).toBe(true)
-    expect(isInStoreAssortment(selections, 'b')).toBe(false)
+    assert.equal(isInStoreAssortment(selections, 'a'), true)
+    assert.equal(isInStoreAssortment(selections, 'b'), false)
   })
 
   it('ignores an inactive inclusion selection once an exclusion selection is active', () => {
     const selections = [inclusion(false, { a: {} }), exclusion(true, { b: {} })]
-    expect(isInStoreAssortment(selections, 'a')).toBe(true)
-    expect(isInStoreAssortment(selections, 'b')).toBe(false)
-    expect(isInStoreAssortment(selections, 'c')).toBe(true)
+    assert.equal(isInStoreAssortment(selections, 'a'), true)
+    assert.equal(isInStoreAssortment(selections, 'b'), false)
+    assert.equal(isInStoreAssortment(selections, 'c'), true)
   })
 
   it('ignores an inactive exclusion selection beside an active inclusion selection', () => {
@@ -71,8 +73,8 @@ describe('isInStoreAssortment', () => {
       inclusion(true, { a: {}, b: {} }),
       exclusion(false, { b: {} }),
     ]
-    expect(isInStoreAssortment(selections, 'b')).toBe(true)
-    expect(isInStoreAssortment(selections, 'c')).toBe(false)
+    assert.equal(isInStoreAssortment(selections, 'b'), true)
+    assert.equal(isInStoreAssortment(selections, 'c'), false)
   })
 
   it('sells nothing when every selection is inactive and one is an inclusion', () => {
@@ -80,25 +82,25 @@ describe('isInStoreAssortment', () => {
       inclusion(false, { a: {} }),
       exclusion(false, { b: {} }),
     ]
-    expect(isInStoreAssortment(selections, 'a')).toBe(false)
-    expect(isInStoreAssortment(selections, 'c')).toBe(false)
+    assert.equal(isInStoreAssortment(selections, 'a'), false)
+    assert.equal(isInStoreAssortment(selections, 'c'), false)
   })
 
   it('does not take a key inherited from Object for a product', () => {
-    expect(isInStoreAssortment([inclusion(true, {})], 'toString')).toBe(false)
+    assert.equal(isInStoreAssortment([inclusion(true, {})], 'toString'), false)
   })
 
   describe('variants', () => {
     it('an exclusion with variants hides only those variants, not the product', () => {
       const selections = [exclusion(true, { a: { variantExclusion: ['2'] } })]
-      expect(isInStoreAssortment(selections, 'a')).toBe(true)
-      expect(isInStoreAssortment(selections, 'a', '1')).toBe(true)
-      expect(isInStoreAssortment(selections, 'a', '2')).toBe(false)
+      assert.equal(isInStoreAssortment(selections, 'a'), true)
+      assert.equal(isInStoreAssortment(selections, 'a', '1'), true)
+      assert.equal(isInStoreAssortment(selections, 'a', '2'), false)
     })
 
     it('an inactive variant exclusion hides nothing', () => {
       const selections = [exclusion(false, { a: { variantExclusion: ['2'] } })]
-      expect(isInStoreAssortment(selections, 'a', '2')).toBe(true)
+      assert.equal(isInStoreAssortment(selections, 'a', '2'), true)
     })
 
     it('includeOnly sells only the listed variants', () => {
@@ -107,9 +109,9 @@ describe('isInStoreAssortment', () => {
           a: { variantSelection: { type: 'includeOnly', variants: ['1'] } },
         }),
       ]
-      expect(isInStoreAssortment(selections, 'a')).toBe(true)
-      expect(isInStoreAssortment(selections, 'a', '1')).toBe(true)
-      expect(isInStoreAssortment(selections, 'a', '2')).toBe(false)
+      assert.equal(isInStoreAssortment(selections, 'a'), true)
+      assert.equal(isInStoreAssortment(selections, 'a', '1'), true)
+      assert.equal(isInStoreAssortment(selections, 'a', '2'), false)
     })
 
     it('includeOnly without variants sells nothing of the product', () => {
@@ -118,7 +120,7 @@ describe('isInStoreAssortment', () => {
           a: { variantSelection: { type: 'includeOnly', variants: [] } },
         }),
       ]
-      expect(isInStoreAssortment(selections, 'a')).toBe(false)
+      assert.equal(isInStoreAssortment(selections, 'a'), false)
     })
 
     it('includeAllExcept sells all but the listed variants', () => {
@@ -129,9 +131,9 @@ describe('isInStoreAssortment', () => {
           },
         }),
       ]
-      expect(isInStoreAssortment(selections, 'a')).toBe(true)
-      expect(isInStoreAssortment(selections, 'a', '1')).toBe(true)
-      expect(isInStoreAssortment(selections, 'a', '2')).toBe(false)
+      assert.equal(isInStoreAssortment(selections, 'a'), true)
+      assert.equal(isInStoreAssortment(selections, 'a', '1'), true)
+      assert.equal(isInStoreAssortment(selections, 'a', '2'), false)
     })
 
     it('a variant one active inclusion selection leaves out another can include', () => {
@@ -141,7 +143,7 @@ describe('isInStoreAssortment', () => {
         }),
         inclusion(true, { a: {} }),
       ]
-      expect(isInStoreAssortment(selections, 'a', '2')).toBe(true)
+      assert.equal(isInStoreAssortment(selections, 'a', '2'), true)
     })
   })
 })

@@ -1,3 +1,6 @@
+import { afterEach, describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
 import { BadRequestException, NotFoundException } from '@nestjs/common'
 import {
   fakePlatform,
@@ -94,16 +97,17 @@ async function addToCart(
     )
   return error instanceof BadRequestException
     ? { refused: error.getStatus() }
-    : { posted: platform.cartPost.mock.calls.length === 1 }
+    : { posted: platform.cartPost.mock.callCount() === 1 }
 }
 
 describe('a store with an active inclusion selection', () => {
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => mock.restoreAll())
 
   it('lists, finds, suggests and opens only the products of the selection', async () => {
-    expect(
-      await shown(fakePlatform(store({ selection: inclusion, active: true })))
-    ).toEqual(everywhere(['shirt', 'pants']))
+    assert.deepEqual(
+      await shown(fakePlatform(store({ selection: inclusion, active: true }))),
+      everywhere(['shirt', 'pants'])
+    )
   })
 
   it("asks Product Search for the store's products by its id", async () => {
@@ -111,28 +115,28 @@ describe('a store with an active inclusion selection', () => {
 
     await shown(platform)
 
-    expect(platform.searchBodies.length).toBeGreaterThan(0)
+    assert.ok(platform.searchBodies.length > 0)
     for (const { query } of platform.searchBodies) {
-      expect(query).toEqual({
-        and: expect.arrayContaining([
-          { exact: { field: 'stores', value: 'store-id' } },
-        ]),
-      })
+      assert.ok(
+        (query.and as unknown[]).some((part) =>
+          isDeepStrictEqual(part, {
+            exact: { field: 'stores', value: 'store-id' },
+          })
+        )
+      )
     }
   })
 
   it('answers 404 for the page of a product outside the selection', async () => {
     const platform = fakePlatform(store({ selection: inclusion, active: true }))
 
-    await expect(platform.product.getProduct('shoe')).rejects.toBeInstanceOf(
-      NotFoundException
-    )
+    await assert.rejects(platform.product.getProduct('shoe'), NotFoundException)
   })
 
   it('shows only the variants the selection includes, and opens on the first of them for another', async () => {
     const platform = fakePlatform(store({ selection: inclusion, active: true }))
 
-    expect(await variantIds(platform, 'shirt', '3')).toEqual({
+    assert.deepEqual(await variantIds(platform, 'shirt', '3'), {
       shown: ['1', '2'],
       selected: '1',
     })
@@ -141,24 +145,25 @@ describe('a store with an active inclusion selection', () => {
   it('refuses with 400 to add a product outside the selection to the cart, before commercetools is asked', async () => {
     const platform = fakePlatform(store({ selection: inclusion, active: true }))
 
-    expect(await addToCart(platform, 'shoe')).toEqual({ refused: 400 })
-    expect(platform.cartPost).not.toHaveBeenCalled()
+    assert.deepEqual(await addToCart(platform, 'shoe'), { refused: 400 })
+    assert.equal(platform.cartPost.mock.callCount(), 0)
   })
 
   it('refuses with 400 to add a variant the selection does not include', async () => {
     const platform = fakePlatform(store({ selection: inclusion, active: true }))
 
-    expect(await addToCart(platform, 'shirt', '3')).toEqual({ refused: 400 })
+    assert.deepEqual(await addToCart(platform, 'shirt', '3'), { refused: 400 })
   })
 
   it('adds a product and variant of the selection', async () => {
-    expect(
+    assert.deepEqual(
       await addToCart(
         fakePlatform(store({ selection: inclusion, active: true })),
         'shirt',
         '2'
-      )
-    ).toEqual({ posted: true })
+      ),
+      { posted: true }
+    )
   })
 
   it('shows all but the excluded variants of an includeAllExcept selection', async () => {
@@ -175,11 +180,11 @@ describe('a store with an active inclusion selection', () => {
       store({ selection: allExceptSmall, active: true })
     )
 
-    expect(await variantIds(platform, 'shirt')).toEqual({
+    assert.deepEqual(await variantIds(platform, 'shirt'), {
       shown: ['2', '3'],
       selected: '2',
     })
-    expect(await addToCart(platform, 'shirt', '1')).toEqual({ refused: 400 })
+    assert.deepEqual(await addToCart(platform, 'shirt', '1'), { refused: 400 })
   })
 
   it('adds the first offered variant when none is given and the master is not offered, as from a listing card', async () => {
@@ -201,34 +206,33 @@ describe('a store with an active inclusion selection', () => {
       })
     )
 
-    expect(await addToCart(platform, 'shirt')).toEqual({ posted: true })
-    const [[{ body }]] = platform.cartPost.mock.calls as unknown as [
-      [{ body: { actions: { variantId?: number }[] } }],
-    ]
-    expect(body.actions[0]?.variantId).toBe(2)
+    assert.deepEqual(await addToCart(platform, 'shirt'), { posted: true })
+    const [{ body }] = platform.cartPost.mock.calls[0]!.arguments
+    assert.equal(body.actions[0]?.variantId, 2)
   })
 })
 
 describe('the assortment rules', () => {
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => mock.restoreAll())
 
   it('a store without selections shows the whole catalog, with no store criterion in the search', async () => {
     const platform = fakePlatform(store())
 
-    expect(await shown(platform)).toEqual(
+    assert.deepEqual(
+      await shown(platform),
       everywhere(['shirt', 'pants', 'shoe'])
     )
-    expect(JSON.stringify(platform.searchBodies)).not.toContain('stores')
-    expect(await addToCart(platform, 'shoe')).toEqual({ posted: true })
+    assert.ok(!JSON.stringify(platform.searchBodies).includes('stores'))
+    assert.deepEqual(await addToCart(platform, 'shoe'), { posted: true })
   })
 
   it('an active exclusion selection hides its products and excluded variants', async () => {
     const platform = fakePlatform(store({ selection: exclusion, active: true }))
 
-    expect(await shown(platform)).toEqual(everywhere(['shirt', 'shoe']))
-    expect((await variantIds(platform, 'shirt')).shown).toEqual(['1', '2'])
-    expect(await addToCart(platform, 'pants')).toEqual({ refused: 400 })
-    expect(await addToCart(platform, 'shirt', '3')).toEqual({ refused: 400 })
+    assert.deepEqual(await shown(platform), everywhere(['shirt', 'shoe']))
+    assert.deepEqual((await variantIds(platform, 'shirt')).shown, ['1', '2'])
+    assert.deepEqual(await addToCart(platform, 'pants'), { refused: 400 })
+    assert.deepEqual(await addToCart(platform, 'shirt', '3'), { refused: 400 })
   })
 
   it('a store whose inclusion selections are all inactive shows no products', async () => {
@@ -239,8 +243,8 @@ describe('the assortment rules', () => {
       )
     )
 
-    expect(await shown(platform)).toEqual(everywhere([]))
-    expect(await addToCart(platform, 'shirt')).toEqual({ refused: 400 })
+    assert.deepEqual(await shown(platform), everywhere([]))
+    assert.deepEqual(await addToCart(platform, 'shirt'), { refused: 400 })
   })
 
   it('a store whose exclusion selections are all inactive shows the whole catalog', async () => {
@@ -248,15 +252,16 @@ describe('the assortment rules', () => {
       store({ selection: exclusion, active: false })
     )
 
-    expect(await shown(platform)).toEqual(
+    assert.deepEqual(
+      await shown(platform),
       everywhere(['shirt', 'pants', 'shoe'])
     )
-    expect(JSON.stringify(platform.searchBodies)).not.toContain('stores')
-    expect(await addToCart(platform, 'pants')).toEqual({ posted: true })
+    assert.ok(!JSON.stringify(platform.searchBodies).includes('stores'))
+    assert.deepEqual(await addToCart(platform, 'pants'), { posted: true })
   })
 
   it('only active selections count when one is active', async () => {
-    expect(
+    assert.deepEqual(
       await shown(
         fakePlatform(
           store(
@@ -264,12 +269,13 @@ describe('the assortment rules', () => {
             { selection: exclusion, active: true }
           )
         )
-      )
-    ).toEqual(everywhere(['shirt', 'shoe']))
+      ),
+      everywhere(['shirt', 'shoe'])
+    )
   })
 
   it('exclusion wins over inclusion when both are active', async () => {
-    expect(
+    assert.deepEqual(
       await shown(
         fakePlatform(
           store(
@@ -277,7 +283,8 @@ describe('the assortment rules', () => {
             { selection: exclusion, active: true }
           )
         )
-      )
-    ).toEqual(everywhere(['shirt']))
+      ),
+      everywhere(['shirt'])
+    )
   })
 })
