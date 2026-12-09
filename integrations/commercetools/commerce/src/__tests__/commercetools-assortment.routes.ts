@@ -7,12 +7,14 @@ import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { FakeSelection, FakeStore } from './fake-assortment-platform'
 import {
-  FAKE_PROJECT,
-  startFakeCommercetools,
+  assortmentWorld,
+  FAKE_ENV,
+  serveFakeCommercetools,
   type FakeRequest,
-} from './fake-assortment-server'
+  type FakeSelection,
+  type FakeStore,
+} from './support/fake-commercetools'
 
 const REPO = resolve(__dirname, '../../../../..')
 const BFF = resolve(REPO, 'apps/bff')
@@ -66,22 +68,22 @@ const inclusion: FakeSelection = {
   mode: 'Individual',
   assignments: [
     {
-      productId: 'shirt',
-      variantSelection: { type: 'includeOnly', skus: ['SHIRT-S', 'SHIRT-M'] },
+      productId: 'prod-1',
+      variantSelection: { type: 'includeOnly', skus: ['SKU-1-S', 'SKU-1-M'] },
     },
-    { productId: 'pants' },
+    { productId: 'prod-2' },
   ],
 }
 const exclusion: FakeSelection = {
   id: 'sel-ex',
   mode: 'IndividualExclusion',
-  assignments: [{ productId: 'pants' }],
+  assignments: [{ productId: 'prod-2' }],
 }
 const exclusionOfSmall: FakeSelection = {
   ...exclusion,
   assignments: [
     ...exclusion.assignments,
-    { productId: 'shirt', variantExclusion: { skus: ['SHIRT-S'] } },
+    { productId: 'prod-1', variantExclusion: { skus: ['SKU-1-S'] } },
   ],
 }
 /** en-US is served by us-store, de-DE by eu-store (the demo's keys, so a config with them agrees) */
@@ -105,7 +107,7 @@ Server.prototype.listen = function (...args) {
 
 /** The built BFF over a fake project with these stores; its environment names no other vendor. */
 async function startShop(fakeStores: FakeStore[]) {
-  const fake = await startFakeCommercetools(fakeStores)
+  const fake = await serveFakeCommercetools(assortmentWorld(...fakeStores))
   const key = () => randomBytes(32).toString('base64')
   const output: string[] = []
   const bff = spawn(process.execPath, ['--import', PORT_PRELOAD, BFF_MAIN], {
@@ -116,7 +118,7 @@ async function startShop(fakeStores: FakeStore[]) {
           process.env[name] ? [[name, process.env[name]]] : []
         )
       ),
-      COMMERCETOOLS_PROJECT_KEY: FAKE_PROJECT,
+      COMMERCETOOLS_PROJECT_KEY: FAKE_ENV.COMMERCETOOLS_PROJECT_KEY,
       COMMERCETOOLS_CLIENT_ID: 'fake-client',
       COMMERCETOOLS_CLIENT_SECRET: 'fake-secret',
       COMMERCETOOLS_API_URL: fake.url,
@@ -199,7 +201,7 @@ function shopper(shop: Shop, language: string) {
     listing: async () =>
       ids((await json('/productCollection/slug/shirts/page')).productList),
     search: async () => {
-      const found = await json('/productSearch?query=sum')
+      const found = await json('/productSearch?query=shirt')
       return { products: ids(found.products), suggestions: found.suggestions }
     },
     product: (slug: string) => send(`/product/slug/${slug}/page`),
@@ -217,7 +219,7 @@ function shopper(shop: Shop, language: string) {
 /** The variant of each line the BFF asked the fake to add */
 const addedVariants = (requests: FakeRequest[]) =>
   requests
-    .filter((r) => r.method === 'POST' && /\/me\/carts\/./.test(r.path))
+    .filter((r) => r.method === 'POST' && /^\/me\/carts\/./.test(r.path))
     .map(
       (r) =>
         (r.body as { actions: { variantId?: number }[] }).actions[0]?.variantId
@@ -248,13 +250,13 @@ describe(
       it('lists, finds and suggests only the selection’s products', async () => {
         const eu = shopper(shop, 'de-DE')
 
-        assert.deepEqual(await eu.listing(), ['shirt', 'pants'])
+        assert.deepEqual(await eu.listing(), ['prod-1', 'prod-2'])
         assert.deepEqual(await eu.search(), {
-          products: ['shirt', 'pants'],
-          suggestions: ['summer', 'summer shirt', 'summer pants'],
+          products: ['prod-1', 'prod-2'],
+          suggestions: ['shirt', 'shirt 1', 'shirt 2'],
         })
-        const searches = shop.fake.requests.filter((r) =>
-          r.path.endsWith('/products/search')
+        const searches = shop.fake.requests.filter(
+          (r) => r.path === '/products/search'
         )
         assert.ok(
           JSON.stringify(searches).includes(
@@ -266,7 +268,7 @@ describe(
       it('opens a product of the selection with only its variants, and answers 404 outside it', async () => {
         const eu = shopper(shop, 'de-DE')
 
-        const shirt = await eu.product('shirt')
+        const shirt = await eu.product('shirt-1')
         assert.equal(shirt.status, 200)
         const { product } = (await shirt.json()) as {
           product: { variants: { id: string }[] }
@@ -275,17 +277,17 @@ describe(
           product.variants.map((v) => v.id),
           ['1', '2']
         )
-        assert.equal((await eu.product('shoe')).status, 404)
+        assert.equal((await eu.product('shirt-3')).status, 404)
       })
 
       it('refuses with 400 to add a product or variant outside the selection, and adds one of it', async () => {
         const eu = shopper(shop, 'de-DE')
 
-        assert.equal((await eu.addToCart('shoe')).status, 400)
-        assert.equal((await eu.addToCart('shirt', '3')).status, 400)
+        assert.equal((await eu.addToCart('prod-3')).status, 400)
+        assert.equal((await eu.addToCart('prod-1', '3')).status, 400)
         assert.deepEqual(addedVariants(shop.fake.requests), [])
-        assert.equal((await eu.addToCart('shirt', '2')).status, 201)
-        assert.equal((await eu.addToCart('shirt')).status, 201)
+        assert.equal((await eu.addToCart('prod-1', '2')).status, 201)
+        assert.equal((await eu.addToCart('prod-1')).status, 201)
         assert.deepEqual(addedVariants(shop.fake.requests), [2, 1])
       })
 
@@ -293,11 +295,11 @@ describe(
         const us = shopper(shop, 'en-US')
         const before = shop.fake.requests.length
 
-        assert.deepEqual(await us.listing(), ['shirt', 'pants', 'shoe'])
+        assert.deepEqual(await us.listing(), ['prod-1', 'prod-2', 'prod-3'])
         assert.ok(
-          ((await us.search()).suggestions as string[]).includes('summer shoe')
+          ((await us.search()).suggestions as string[]).includes('shirt 3')
         )
-        assert.equal((await us.product('shoe')).status, 200)
+        assert.equal((await us.product('shirt-3')).status, 200)
         assert.ok(
           !JSON.stringify(shop.fake.requests.slice(before)).includes('"stores"')
         )
@@ -322,10 +324,10 @@ describe(
       it('an active exclusion selection hides its products and variants; an add without a variant gets the first offered one', async () => {
         const us = shopper(shop, 'en-US')
 
-        assert.deepEqual(await us.listing(), ['shirt', 'shoe'])
-        assert.equal((await us.product('pants')).status, 404)
-        assert.equal((await us.addToCart('pants')).status, 400)
-        assert.equal((await us.addToCart('shirt')).status, 201)
+        assert.deepEqual(await us.listing(), ['prod-1', 'prod-3'])
+        assert.equal((await us.product('shirt-2')).status, 404)
+        assert.equal((await us.addToCart('prod-2')).status, 400)
+        assert.equal((await us.addToCart('prod-1')).status, 201)
         assert.deepEqual(addedVariants(shop.fake.requests), [2])
       })
 
@@ -333,8 +335,8 @@ describe(
         const eu = shopper(shop, 'de-DE')
 
         assert.deepEqual(await eu.listing(), [])
-        assert.equal((await eu.product('shirt')).status, 404)
-        assert.equal((await eu.addToCart('shirt')).status, 400)
+        assert.equal((await eu.product('shirt-1')).status, 404)
+        assert.equal((await eu.addToCart('prod-1')).status, 400)
       })
     })
 
@@ -355,14 +357,14 @@ describe(
 
       it('leave the whole catalog', async () => {
         assert.deepEqual(await shopper(shop, 'en-US').listing(), [
-          'shirt',
-          'pants',
-          'shoe',
+          'prod-1',
+          'prod-2',
+          'prod-3',
         ])
       })
 
       it('exclusion wins over inclusion when both are active', async () => {
-        assert.deepEqual(await shopper(shop, 'de-DE').listing(), ['shirt'])
+        assert.deepEqual(await shopper(shop, 'de-DE').listing(), ['prod-1'])
       })
     })
   }

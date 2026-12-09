@@ -1,22 +1,31 @@
-import { afterEach, describe, it, mock } from 'node:test'
+import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import { BadRequestException, NotFoundException } from '@nestjs/common'
+import type { ConfigService } from '@nestjs/config'
+import { ServerClientService } from '@integrations/commercetools-core'
+import { CommercetoolsStores } from '../config/stores'
+import { CartService } from '../services/cart.service'
+import { ProductCollectionService } from '../services/product-collection.service'
+import { ProductSearchService } from '../services/product-search.service'
+import { ProductService } from '../services/product.service'
 import {
-  fakePlatform,
+  assortmentWorld,
+  FAKE_ENV,
+  fakeCommercetools,
   type FakeSelection,
   type FakeStore,
-} from './fake-assortment-platform'
+} from './support/fake-commercetools'
 
 const inclusion: FakeSelection = {
   id: 'sel-in',
   mode: 'Individual',
   assignments: [
     {
-      productId: 'shirt',
-      variantSelection: { type: 'includeOnly', skus: ['SHIRT-S', 'SHIRT-M'] },
+      productId: 'prod-1',
+      variantSelection: { type: 'includeOnly', skus: ['SKU-1-S', 'SKU-1-M'] },
     },
-    { productId: 'pants' },
+    { productId: 'prod-2' },
   ],
 }
 
@@ -24,8 +33,8 @@ const exclusion: FakeSelection = {
   id: 'sel-ex',
   mode: 'IndividualExclusion',
   assignments: [
-    { productId: 'pants' },
-    { productId: 'shirt', variantExclusion: { skus: ['SHIRT-L'] } },
+    { productId: 'prod-2' },
+    { productId: 'prod-1', variantExclusion: { skus: ['SKU-1-L'] } },
   ],
 }
 
@@ -35,11 +44,62 @@ const store = (...selections: FakeStore['selections']): FakeStore => ({
   selections,
 })
 
+const SLUGS = { 'prod-1': 'shirt-1', 'prod-2': 'shirt-2', 'prod-3': 'shirt-3' }
+const PRODUCTS = Object.keys(SLUGS) as (keyof typeof SLUGS)[]
+
+const realFetch = globalThis.fetch
+afterEach(() => {
+  globalThis.fetch = realFetch
+})
+
+/** The catalog and cart services over the real client, which answers from a fake project with this store */
+function shop(fakeStore: FakeStore) {
+  const fake = fakeCommercetools(assortmentWorld(fakeStore))
+  // the client takes the global fetch when it is built
+  globalThis.fetch = fake.fetch
+  const config = {
+    get: (key: string) => FAKE_ENV[key],
+    getOrThrow: (key: string) => FAKE_ENV[key],
+  } as ConfigService
+  const server = new ServerClientService(config)
+  const client = server.getClient()
+  const language = { getCurrentLanguage: () => 'en-US' as const }
+  const noAttributes = { getFilterableAttributes: async () => [] }
+  const stores = new CommercetoolsStores(
+    { storeKeys: { 'en-US': fakeStore.key, 'de-DE': fakeStore.key } },
+    config,
+    server
+  )
+  return {
+    fake,
+    product: new ProductService(client, language, stores),
+    search: new ProductSearchService(
+      client,
+      language,
+      noAttributes as never,
+      stores
+    ),
+    collection: new ProductCollectionService(
+      client,
+      language,
+      noAttributes as never,
+      stores
+    ),
+    cart: new CartService(
+      { getClient: async () => client } as never,
+      server,
+      language,
+      stores
+    ),
+  }
+}
+type Shop = ReturnType<typeof shop>
+
 /** What the shopper sees of the store's assortment: listing, search, suggestions, and which product pages open */
-async function shown(platform: ReturnType<typeof fakePlatform>) {
+async function shown({ product, collection, search }: Shop) {
   const ids = (products: { id: string }[]) => products.map((p) => p.id)
-  const opens = async (slug: string) =>
-    platform.product.getProduct(slug).then(
+  const opens = async (id: keyof typeof SLUGS) =>
+    product.getProduct(SLUGS[id]).then(
       () => true,
       (err: unknown) => {
         if (err instanceof NotFoundException) {
@@ -48,19 +108,14 @@ async function shown(platform: ReturnType<typeof fakePlatform>) {
         throw err
       }
     )
-  const pages = await Promise.all(['shirt', 'pants', 'shoe'].map(opens))
+  const pages = await Promise.all(PRODUCTS.map(opens))
   return {
-    listing: ids(
-      (await platform.collection.getProductCollection('shirts')).productList
-    ),
+    listing: ids((await collection.getProductCollection('shirts')).productList),
     search: ids(
-      (await platform.search.searchProducts({ query: '', faceted: true }))
-        .products
+      (await search.searchProducts({ query: '', faceted: true })).products
     ),
-    suggest: ids(
-      (await platform.search.searchProducts({ query: '' })).products
-    ),
-    pages: ['shirt', 'pants', 'shoe'].filter((_, i) => pages[i]),
+    suggest: ids((await search.searchProducts({ query: '' })).products),
+    pages: PRODUCTS.filter((_, i) => pages[i]),
   }
 }
 
@@ -72,53 +127,66 @@ const everywhere = (ids: string[]) => ({
 })
 
 const variantIds = async (
-  platform: ReturnType<typeof fakePlatform>,
-  slug: string,
+  { product }: Shop,
+  id: keyof typeof SLUGS,
   variantId?: string
 ) => {
-  const { product } = await platform.product.getProduct(slug, variantId)
+  const found = await product.getProduct(SLUGS[id], variantId)
   return {
-    shown: product.variants?.map((v) => v.id),
-    selected: product.variantId,
+    shown: found.product.variants?.map((v) => v.id),
+    selected: found.product.variantId,
   }
 }
 
-/** addToCart: the refusal, or that the line went to commercetools */
-async function addToCart(
-  platform: ReturnType<typeof fakePlatform>,
-  productId: string,
-  variantId?: string
-) {
-  const error = await platform.cart
-    .addToCart('cart-1', productId, variantId, 1)
-    .then(
-      () => undefined,
-      (err: unknown) => err
+/** The variant of each line the services asked the fake to add */
+const addedVariants = ({ fake }: Shop) =>
+  fake.requests
+    .filter((r) => r.method === 'POST' && /^\/me\/carts\/./.test(r.path))
+    .map(
+      (r) =>
+        (r.body as { actions: { variantId?: number }[] }).actions[0]?.variantId
     )
-  return error instanceof BadRequestException
-    ? { refused: error.getStatus() }
-    : { posted: platform.cartPost.mock.callCount() === 1 }
+
+/** addToCart on a new cart: the refusal's status, or the variant the line was added with */
+async function addToCart(shop: Shop, productId: string, variantId?: string) {
+  const { id } = await shop.cart.createCart()
+  const before = addedVariants(shop).length
+  const error = await shop.cart.addToCart(id, productId, variantId, 1).then(
+    () => undefined,
+    (err: unknown) => err
+  )
+  if (error instanceof BadRequestException) {
+    assert.equal(addedVariants(shop).length, before, 'nothing was added')
+    return { refused: error.getStatus() }
+  }
+  if (error) {
+    throw error
+  }
+  return { added: addedVariants(shop).at(-1) }
 }
 
-describe('a store with an active inclusion selection', () => {
-  afterEach(() => mock.restoreAll())
+const searchQueries = ({ fake }: Shop) =>
+  fake.requests
+    .filter((r) => r.path === '/products/search')
+    .map((r) => (r.body as { query: { and?: unknown[] } }).query)
 
+describe('a store with an active inclusion selection', () => {
   it('lists, finds, suggests and opens only the products of the selection', async () => {
     assert.deepEqual(
-      await shown(fakePlatform(store({ selection: inclusion, active: true }))),
-      everywhere(['shirt', 'pants'])
+      await shown(shop(store({ selection: inclusion, active: true }))),
+      everywhere(['prod-1', 'prod-2'])
     )
   })
 
   it("asks Product Search for the store's products by its id", async () => {
-    const platform = fakePlatform(store({ selection: inclusion, active: true }))
+    const fake = shop(store({ selection: inclusion, active: true }))
 
-    await shown(platform)
+    await shown(fake)
 
-    assert.ok(platform.searchBodies.length > 0)
-    for (const { query } of platform.searchBodies) {
+    assert.ok(searchQueries(fake).length > 0)
+    for (const query of searchQueries(fake)) {
       assert.ok(
-        (query.and as unknown[]).some((part) =>
+        (query.and ?? []).some((part) =>
           isDeepStrictEqual(part, {
             exact: { field: 'stores', value: 'store-id' },
           })
@@ -128,42 +196,36 @@ describe('a store with an active inclusion selection', () => {
   })
 
   it('answers 404 for the page of a product outside the selection', async () => {
-    const platform = fakePlatform(store({ selection: inclusion, active: true }))
+    const { product } = shop(store({ selection: inclusion, active: true }))
 
-    await assert.rejects(platform.product.getProduct('shoe'), NotFoundException)
+    await assert.rejects(product.getProduct('shirt-3'), NotFoundException)
   })
 
   it('shows only the variants the selection includes, and opens on the first of them for another', async () => {
-    const platform = fakePlatform(store({ selection: inclusion, active: true }))
+    const fake = shop(store({ selection: inclusion, active: true }))
 
-    assert.deepEqual(await variantIds(platform, 'shirt', '3'), {
+    assert.deepEqual(await variantIds(fake, 'prod-1', '3'), {
       shown: ['1', '2'],
       selected: '1',
     })
   })
 
   it('refuses with 400 to add a product outside the selection to the cart, before commercetools is asked', async () => {
-    const platform = fakePlatform(store({ selection: inclusion, active: true }))
+    const fake = shop(store({ selection: inclusion, active: true }))
 
-    assert.deepEqual(await addToCart(platform, 'shoe'), { refused: 400 })
-    assert.equal(platform.cartPost.mock.callCount(), 0)
+    assert.deepEqual(await addToCart(fake, 'prod-3'), { refused: 400 })
   })
 
   it('refuses with 400 to add a variant the selection does not include', async () => {
-    const platform = fakePlatform(store({ selection: inclusion, active: true }))
+    const fake = shop(store({ selection: inclusion, active: true }))
 
-    assert.deepEqual(await addToCart(platform, 'shirt', '3'), { refused: 400 })
+    assert.deepEqual(await addToCart(fake, 'prod-1', '3'), { refused: 400 })
   })
 
   it('adds a product and variant of the selection', async () => {
-    assert.deepEqual(
-      await addToCart(
-        fakePlatform(store({ selection: inclusion, active: true })),
-        'shirt',
-        '2'
-      ),
-      { posted: true }
-    )
+    const fake = shop(store({ selection: inclusion, active: true }))
+
+    assert.deepEqual(await addToCart(fake, 'prod-1', '2'), { added: 2 })
   })
 
   it('shows all but the excluded variants of an includeAllExcept selection', async () => {
@@ -171,33 +233,31 @@ describe('a store with an active inclusion selection', () => {
       ...inclusion,
       assignments: [
         {
-          productId: 'shirt',
-          variantSelection: { type: 'includeAllExcept', skus: ['SHIRT-S'] },
+          productId: 'prod-1',
+          variantSelection: { type: 'includeAllExcept', skus: ['SKU-1-S'] },
         },
       ],
     }
-    const platform = fakePlatform(
-      store({ selection: allExceptSmall, active: true })
-    )
+    const fake = shop(store({ selection: allExceptSmall, active: true }))
 
-    assert.deepEqual(await variantIds(platform, 'shirt'), {
+    assert.deepEqual(await variantIds(fake, 'prod-1'), {
       shown: ['2', '3'],
       selected: '2',
     })
-    assert.deepEqual(await addToCart(platform, 'shirt', '1'), { refused: 400 })
+    assert.deepEqual(await addToCart(fake, 'prod-1', '1'), { refused: 400 })
   })
 
   it('adds the first offered variant when none is given and the master is not offered, as from a listing card', async () => {
-    const platform = fakePlatform(
+    const fake = shop(
       store({
         selection: {
           ...inclusion,
           assignments: [
             {
-              productId: 'shirt',
+              productId: 'prod-1',
               variantSelection: {
                 type: 'includeOnly',
-                skus: ['SHIRT-M', 'SHIRT-L'],
+                skus: ['SKU-1-M', 'SKU-1-L'],
               },
             },
           ],
@@ -206,85 +266,79 @@ describe('a store with an active inclusion selection', () => {
       })
     )
 
-    assert.deepEqual(await addToCart(platform, 'shirt'), { posted: true })
-    const [{ body }] = platform.cartPost.mock.calls[0]!.arguments
-    assert.equal(body.actions[0]?.variantId, 2)
+    assert.deepEqual(await addToCart(fake, 'prod-1'), { added: 2 })
   })
 })
 
 describe('the assortment rules', () => {
-  afterEach(() => mock.restoreAll())
-
   it('a store without selections shows the whole catalog, with no store criterion in the search', async () => {
-    const platform = fakePlatform(store())
+    const fake = shop(store())
 
     assert.deepEqual(
-      await shown(platform),
-      everywhere(['shirt', 'pants', 'shoe'])
+      await shown(fake),
+      everywhere(['prod-1', 'prod-2', 'prod-3'])
     )
-    assert.ok(!JSON.stringify(platform.searchBodies).includes('stores'))
-    assert.deepEqual(await addToCart(platform, 'shoe'), { posted: true })
+    assert.ok(!JSON.stringify(searchQueries(fake)).includes('stores'))
+    assert.deepEqual(await addToCart(fake, 'prod-3'), { added: undefined })
   })
 
   it('an active exclusion selection hides its products and excluded variants', async () => {
-    const platform = fakePlatform(store({ selection: exclusion, active: true }))
+    const fake = shop(store({ selection: exclusion, active: true }))
 
-    assert.deepEqual(await shown(platform), everywhere(['shirt', 'shoe']))
-    assert.deepEqual((await variantIds(platform, 'shirt')).shown, ['1', '2'])
-    assert.deepEqual(await addToCart(platform, 'pants'), { refused: 400 })
-    assert.deepEqual(await addToCart(platform, 'shirt', '3'), { refused: 400 })
+    assert.deepEqual(await shown(fake), everywhere(['prod-1', 'prod-3']))
+    assert.deepEqual((await variantIds(fake, 'prod-1')).shown, ['1', '2'])
+    assert.deepEqual(await addToCart(fake, 'prod-2'), { refused: 400 })
+    assert.deepEqual(await addToCart(fake, 'prod-1', '3'), { refused: 400 })
   })
 
   it('a store whose inclusion selections are all inactive shows no products', async () => {
-    const platform = fakePlatform(
+    const fake = shop(
       store(
         { selection: inclusion, active: false },
         { selection: exclusion, active: false }
       )
     )
 
-    assert.deepEqual(await shown(platform), everywhere([]))
-    assert.deepEqual(await addToCart(platform, 'shirt'), { refused: 400 })
+    assert.deepEqual(await shown(fake), everywhere([]))
+    assert.deepEqual(await addToCart(fake, 'prod-1'), { refused: 400 })
   })
 
   it('a store whose exclusion selections are all inactive shows the whole catalog', async () => {
-    const platform = fakePlatform(
-      store({ selection: exclusion, active: false })
-    )
+    const fake = shop(store({ selection: exclusion, active: false }))
 
     assert.deepEqual(
-      await shown(platform),
-      everywhere(['shirt', 'pants', 'shoe'])
+      await shown(fake),
+      everywhere(['prod-1', 'prod-2', 'prod-3'])
     )
-    assert.ok(!JSON.stringify(platform.searchBodies).includes('stores'))
-    assert.deepEqual(await addToCart(platform, 'pants'), { posted: true })
+    assert.ok(!JSON.stringify(searchQueries(fake)).includes('stores'))
+    assert.deepEqual(await addToCart(fake, 'prod-2'), { added: undefined })
   })
 
   it('only active selections count when one is active', async () => {
     assert.deepEqual(
       await shown(
-        fakePlatform(
+        shop(
           store(
             { selection: inclusion, active: false },
             { selection: exclusion, active: true }
           )
         )
       ),
-      everywhere(['shirt', 'shoe'])
+      everywhere(['prod-1', 'prod-3'])
     )
   })
 
   it('exclusion wins over inclusion when both are active', async () => {
     assert.deepEqual(
       await shown(
-        fakePlatform(
+        shop(
           store(
             { selection: inclusion, active: true },
             { selection: exclusion, active: true }
           )
         )
       ),
-      everywhere(['shirt'])
+      everywhere(['prod-1'])
     )
   })
 })
