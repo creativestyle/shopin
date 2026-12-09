@@ -12,6 +12,7 @@ import {
 import { ProductSearchService } from '../services/product-search.service'
 import { FilterableAttributesCacheService } from '../services/filterable-attributes-cache.service'
 import { recordFetch, replayFetch, type Recording } from './recorded-fetch'
+import { fakeStores } from './fake-stores'
 
 interface Subject {
   productId: string
@@ -101,7 +102,8 @@ const searchService = (client: Client, language: string) =>
   new ProductSearchService(
     client,
     { getCurrentLanguage: () => language } as never,
-    new FilterableAttributesCacheService(client)
+    new FilterableAttributesCacheService(client),
+    fakeStores()
   )
 
 const describeRecorded = RECORDING || recorded ? describe : describe.skip

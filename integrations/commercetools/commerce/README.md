@@ -102,7 +102,7 @@ Product search (the header search and the search results page) finds a product b
 
 ### Search against recorded answers
 
-`commercetools-product-search.recorded.spec.ts` checks the search query against answers recorded from your project: a product's keyword finds it in its language, not in another, and a word that is neither a keyword nor in a name finds nothing. The answers are recorded locally into `src/__tests__/__recordings__/` (gitignored, never committed); without them `npm run test` skips the test. Record them, with read-only requests, with the `COMMERCETOOLS_*` variables of `.env` exported:
+`commercetools-product-search.recorded.spec.ts` checks the search query against answers recorded from your project: a product's keyword finds it in its language, not in another, and a word that is neither a keyword nor in a name finds nothing. The answers are recorded locally into `src/__tests__/__recordings__/` (gitignored, never committed); without them `npm run test` skips the test. Record them, with read-only requests; the script reads the `COMMERCETOOLS_*` variables from the root `.env`:
 
 ```sh
 npm run test:record -w @integrations/commercetools-commerce
