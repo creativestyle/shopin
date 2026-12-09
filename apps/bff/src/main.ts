@@ -1,7 +1,7 @@
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 import { Logger } from 'nestjs-pino'
-import { setupApiDocs } from './api-docs'
+import { setupApiDocs } from './common/api-docs/api-docs'
 import { HttpErrorFilter } from './common/filters/http-exception.filter'
 import {
   CORRELATION_ID_HEADER,

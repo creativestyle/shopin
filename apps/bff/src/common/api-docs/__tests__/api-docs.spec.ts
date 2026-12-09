@@ -1,7 +1,7 @@
 import { INestApplication, Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import request from 'supertest'
-import { setupApiDocs } from './api-docs'
+import { setupApiDocs } from '../api-docs'
 
 @Module({})
 class EmptyModule {}

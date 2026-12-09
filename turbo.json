@@ -48,7 +48,8 @@
       "cache": false,
       "persistent": true,
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "env": ["NEXT_*"]
+      "env": ["NEXT_*"],
+      "passThroughEnv": ["NODE_ENV"]
     },
     "e2e": {
       "cache": false,
