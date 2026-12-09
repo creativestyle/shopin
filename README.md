@@ -116,6 +116,8 @@ the whole suite against the mock, its catalog part (`commerceCatalogContract`) a
   commit it. The token
   exchange and all headers are left out, and a recording that holds a credential or personal data (names, e-mail
   addresses, addresses, phone numbers, customer and anonymous ids) is refused: nothing is written.
+  Recording and replay read the stores from `COMMERCETOOLS_STORE_KEYS` in `.env` (e.g. `en-US:us-store`), not from
+  the shop config's `storeKeys`: set it before `npm run record:contract`.
 
 ## Adding a new locale
 
