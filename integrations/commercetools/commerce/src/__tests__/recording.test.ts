@@ -246,6 +246,43 @@ describe('the recorder keeps only what the contract reads', () => {
     )
   })
 
+  it("records the store assortment reads: the in-store product check and the store's selection assignments", async () => {
+    const recorded: Exchange[] = []
+    const record = recordingFetch(async () => new Response(null), recorded)
+
+    await record(
+      'https://api.example.test/project/in-store/key=us-store/product-projections/product-1',
+      { method: 'HEAD' }
+    )
+    await record(
+      'https://api.example.test/project/in-store/key=us-store/product-selection-assignments?where=x'
+    )
+
+    assert.deepEqual(
+      recorded.map(({ method, url }) => `${method} ${url}`),
+      [
+        'HEAD /in-store/key=us-store/product-projections/product-1',
+        'GET /in-store/key=us-store/product-selection-assignments?where=x',
+      ]
+    )
+  })
+
+  it('refuses the other in-store calls, so a store cart or customer is never recorded', async () => {
+    const record = recordingFetch(async () => new Response(null), [])
+
+    for (const [method, path] of [
+      ['GET', '/in-store/key=us-store/carts/cart-1'],
+      ['POST', '/in-store/key=us-store/carts'],
+      ['GET', '/in-store/key=us-store/product-projections/product-1'],
+      ['HEAD', '/in-store/key=us-store/carts/cart-1'],
+    ] as const) {
+      await assert.rejects(
+        record(`https://api.example.test/project${path}`, { method }),
+        new RegExp(`not recorded: ${method} ${path} is not`)
+      )
+    }
+  })
+
   it('leaves out who created or changed a resource', async () => {
     const recorded: Exchange[] = []
 
