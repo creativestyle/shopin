@@ -1851,3 +1851,18 @@ export async function visitorSelection(context: BrowserContext) {
   const cookies = await context.cookies()
   return cookies.find(({ name }) => name === 'integrations')?.value
 }
+
+/** The events pushed to the page's analytics data layer so far. */
+export async function dataLayerEvents(page: Page): Promise<unknown[]> {
+  return page.evaluate(() =>
+    (
+      (window as unknown as { dataLayer?: { event?: unknown }[] }).dataLayer ??
+      []
+    ).map(({ event }) => event)
+  )
+}
+
+/** The value of a cookie of `context`, or undefined when it is not (or no longer) set. */
+export async function cookieValue(context: BrowserContext, name: string) {
+  return (await context.cookies()).find((cookie) => cookie.name === name)?.value
+}

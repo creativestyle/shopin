@@ -8,6 +8,7 @@
  *  4. Falls through to next-intl for locale-detection redirects
  */
 import { NextRequest, NextResponse } from 'next/server'
+import { trace, type Span } from '@opentelemetry/api'
 import { createDraftToken, signDraftPayload } from '@core/draft-token'
 
 // ─── Mock: next-intl/middleware ───────────────────────────────────────────────
@@ -807,5 +808,66 @@ describe('preview framing', () => {
   it('sets no framing header on a normal page', () => {
     const res = proxy(makeRequest('/en/about-us'))
     expect(res.headers.get('content-security-policy')).toBeNull()
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Synthetic traffic: the marker tags the request's span and keeps the browser out of the data layer
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('synthetic-traffic marker', () => {
+  function syntheticRequest(path: string, value = '1') {
+    return new NextRequest(`${BASE}${path}`, {
+      headers: { 'x-synthetic-traffic': value },
+    })
+  }
+
+  function activeSpan() {
+    const span = { setAttribute: jest.fn() }
+    jest.spyOn(trace, 'getActiveSpan').mockReturnValue(span as unknown as Span)
+    return span
+  }
+
+  afterEach(() => jest.restoreAllMocks())
+
+  it('marks the active span and sets the session cookie on a marked page request', () => {
+    const span = activeSpan()
+
+    const res = proxy(syntheticRequest('/en/cart'))
+
+    expect(span.setAttribute).toHaveBeenCalledWith('synthetic', true)
+    const cookie = res.cookies.get('synthetic_traffic')
+    expect(cookie?.value).toBe('1')
+    expect(cookie?.maxAge).toBeUndefined()
+  })
+
+  it('marks a request the proxy redirects too', () => {
+    const span = activeSpan()
+
+    const res = proxy(syntheticRequest(`/${DEFAULT_VARIANT}/en`))
+
+    expect(res.status).toBe(308)
+    expect(span.setAttribute).toHaveBeenCalledWith('synthetic', true)
+    expect(res.cookies.get('synthetic_traffic')?.value).toBe('1')
+  })
+
+  it.each([
+    ['without the header', makeRequest('/en/cart')],
+    ['with another value', syntheticRequest('/en/cart', 'true')],
+  ])('leaves a request %s unmarked', (_name, request) => {
+    const span = activeSpan()
+
+    const res = proxy(request)
+
+    expect(span.setAttribute).not.toHaveBeenCalled()
+    expect(res.cookies.get('synthetic_traffic')).toBeUndefined()
+  })
+
+  it('clears the cookie on a later unmarked request', () => {
+    const res = proxy(
+      makeRequest('/en/cart', { cookie: 'synthetic_traffic=1' })
+    )
+
+    expect(res.cookies.get('synthetic_traffic')?.value).toBe('')
   })
 })

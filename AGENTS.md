@@ -28,7 +28,7 @@ core/
   eslint-config/    # Shared ESLint rules
   prettier-config/  # Shared Prettier config
   typescript-config/ # Shared tsconfig bases
-  logger-config/    # Pino logger configuration
+  logger-config/    # Pino logger configuration; OpenTelemetry tracing start (`/tracing`)
   draft-token/      # Draft mode utilities
   integration-kit/  # Categories, descriptors, ports (author API); /core for setup and hosts; /testing: the commerce contract suite
 config/

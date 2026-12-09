@@ -30,7 +30,13 @@ test.describe('Registered checkout', { tag: '@checkout' }, () => {
   test(
     'signed-in customer checks out with the saved address and finds the order first in the order history',
     {
-      tag: ['@desktop', '@mobile', '@priority-critical', '@unverified'],
+      tag: [
+        '@desktop',
+        '@mobile',
+        '@priority-critical',
+        '@places-order',
+        '@unverified',
+      ],
     },
     async ({ page, freshAccount }) => {
       await saveAddress(page, freshAccount.email, { asDefault: true })

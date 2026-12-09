@@ -95,6 +95,16 @@ A writable name must not also be a field of another Type a cart can carry: the c
 
 What the project lacks is named in one error before any test runs. Each test makes a guest cart of its own, which is left in the project. A run that is killed leaves its cart discounts behind, expiring an hour after the run: their keys start with `shopin-contract-` and they are safe to delete.
 
+## Synthetic orders
+
+An order a synthetic check places is flagged by its customer, never by the `x-synthetic-traffic` header (any client can send a header; that one only tags logs and spans). Synthetic checks that order on a real project sign in as a test account in the customer group `synthetic-checks`:
+
+1. Merchant Center → Customers → Customer groups: add one with the key `synthetic-checks`.
+2. Assign each test account to it before the account shops: commercetools takes the group onto a cart when the customer is set, so a cart the account already has keeps no group (delete it).
+3. In every consumer of new orders (fulfilment, the order e-mail, an OMS subscription): skip orders whose `customerGroup` is `synthetic-checks`.
+
+commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account missing from the group, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
+
 ## Service Provider
 
 The module includes `CommercetoolsServiceProvider` that implements the `DataSourceServiceProvider` interface, providing access to all Commercetools services through a unified interface.

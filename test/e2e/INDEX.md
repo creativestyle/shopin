@@ -176,7 +176,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/cookies.ts
 
-- `consentCookieValue()` _(this file only)_
+- `consentCookieValue(analytics)` _(this file only)_
+- `ANALYTICS_ID_COOKIE` — The demo's analytics tag keeps its id in this cookie and clears it once the page decided the tag may not run.
+- `ANALYTICS_EVENT` — The event the demo's analytics tag pushes to the data layer when it runs.
+- `consentToAnalytics(context, storefrontUrl)` — Stores analytics consent and an earlier analytics id in `context`: the page then either runs the analytics tag or clears the id (the sign that it decided not to).
 - `journeyStorageState(storefrontUrl, selection)`
 
 #### journeys/support/faults.ts
@@ -189,6 +192,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `MOCK_ONLY_TAG`
 - `LOCAL_ONLY_TAG`
+- `PLACES_ORDER_TAG`
 - `newApiContext(browser)` _(this file only)_
 - `accountDetails(label)` _(this file only)_
 - `logAccount(email)` _(this file only)_
@@ -339,6 +343,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `openSetup(page)` — Opens the demo's provider switcher.
 - `chooseIntegration(page, category, name)` — Chooses an integration at /setup and waits until the page, reloaded with the new selection, shows it chosen.
 - `visitorSelection(context)` — The visitor's selection (the integrations cookie /setup sets); undefined on the config's defaults.
+- `dataLayerEvents(page)` — The events pushed to the page's analytics data layer so far.
+- `cookieValue(context, name)` — The value of a cookie of `context`, or undefined when it is not (or no longer) set.
 
 #### journeys/support/run.ts
 

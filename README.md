@@ -127,6 +127,16 @@ What the storefront itself needs from an integration comes from two package entr
 - **Wrong credentials:** at start each integration asks its platform once (commercetools, Contentful, Algolia). A rejected one makes its category **unavailable**: `GET /bff/capabilities` lists it under `unavailable` with the reason `credentials-rejected`, its requests answer 503 with the code `<category>-unavailable`, and sign-out still works. Fix the credentials and restart the BFF. A platform that does not answer at start is no rejection: the BFF logs a warning and serves it. A wrong Algolia application id is such a case (it names hosts that do not answer), so it shows only as that warning at start.
 - **Check a running BFF:** `node scripts/checks/bff-capabilities.mjs [<bff-url>]` (default `http://localhost:4000/bff`) prints what serves each category and fails on an unavailable one. Run it after each deployment. It checks the shop config's defaults (the deployed shop); in a demo, the integrations a visitor may choose instead are not checked.
 
+## Synthetic traffic
+
+Uptime probes, E2E runs and load tests send the header `x-synthetic-traffic: 1` (only the value `1` counts). The marker grants nothing: marked requests are rate-limited and logged like any other. It only tags them:
+
+- **Logs:** the BFF's request line carries `"synthetic": true` (also for the storefront's server calls, which pass the header on). Leave marked traffic out of SLO numbers and dashboards with a filter such as `jsonPayload.synthetic != true`. Any client can send the header, so use that filter only for availability and business numbers; security monitoring and alerts (failed sign-ins, rate-limit refusals, error spikes) keep marked traffic in.
+- **Spans:** with `OTEL_EXPORTER_OTLP_ENDPOINT` set, the BFF's server span and the storefront's proxy span (Next's `middleware` span, a sibling of the render span, not the request's root span) carry the attribute `synthetic = true` (select traces with, e.g., `{ span.synthetic = true }`). Without it, tracing is off and nothing is exported. Exported spans carry no query strings and no client address or user agent, like the request log.
+- **Analytics:** the storefront sets the session cookie `synthetic_traffic=1` on a marked page request; while it is set, no consent-gated tag runs, so nothing reaches the data layer.
+
+The Playwright journey and smoke projects send the header on every request. `.github/workflows/synthetic-check.yml` runs home, product page and cart against the deployment every 15 minutes (repository variables `SYNTHETIC_STOREFRONT_URL` and `SYNTHETIC_BFF_URL`); a failed run alerts on its own and places no order. An outside probe or load generator sends the header itself. Orders are never flagged by the header; see the commercetools README, "Synthetic orders".
+
 ## AI coding assistants
 
 This repo ships with guidance for AI coding agents (Claude Code, Codex, Cursor, etc.):

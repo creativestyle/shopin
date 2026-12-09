@@ -52,7 +52,7 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
 
   test(
     'an order that cannot be created after payment shows only the translated message, and a retry places it',
-    { tag: ['@desktop', '@priority-critical', '@unverified'] },
+    { tag: ['@desktop', '@priority-critical', '@places-order', '@unverified'] },
     async ({ page, faults }) => {
       await prepareCheckout(page)
       await payThroughBff(page)

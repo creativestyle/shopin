@@ -1,5 +1,10 @@
 import { cookies, headers } from 'next/headers'
-import { CORRELATION_ID_COOKIE, CORRELATION_ID_HEADER } from '@config/constants'
+import {
+  CORRELATION_ID_COOKIE,
+  CORRELATION_ID_HEADER,
+  SYNTHETIC_TRAFFIC_HEADER,
+  SYNTHETIC_TRAFFIC_VALUE,
+} from '@config/constants'
 import {
   generateCorrelationId,
   isValidCorrelationId,
@@ -22,4 +27,16 @@ export async function getCorrelationId(): Promise<string> {
     // Unavailable at build time
   }
   return generateCorrelationId()
+}
+
+/** Whether the incoming request carries the synthetic-traffic marker (false at build time). */
+export async function isSyntheticRequest(): Promise<boolean> {
+  try {
+    return (
+      (await headers()).get(SYNTHETIC_TRAFFIC_HEADER) ===
+      SYNTHETIC_TRAFFIC_VALUE
+    )
+  } catch {
+    return false
+  }
 }

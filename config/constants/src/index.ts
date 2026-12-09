@@ -22,6 +22,9 @@ export * from './wishlist'
 // Re-export correlation-id constants
 export * from './correlation-id'
 
+// Re-export synthetic-traffic constants
+export * from './synthetic-traffic'
+
 // Re-export customer constants
 export * from './customer'
 

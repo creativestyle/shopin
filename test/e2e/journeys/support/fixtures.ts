@@ -5,7 +5,8 @@
  * - Every test runs in a fresh browser context (own cookies, own guest cart).
  * - `@mock-only` tests are skipped with a reason when the run uses another
  *   integration; `@local-only` tests (they need an outside test system) are
- *   skipped with a reason in CI. Both are reported as not run.
+ *   skipped with a reason in CI; `@places-order` tests are skipped with a reason
+ *   on a deployed stack unless E2E_ALLOW_ORDERS=1. All are reported as not run.
  * - On the local mock stack, any browser request to an outside host fails the test.
  * - `faults` drives the fault proxy and resets it after the test.
  * - `mockInbox` reads the mail mock auth keeps; skipped on a deployed stack.
@@ -27,7 +28,12 @@ import {
   type BrowserContext,
   type TestInfo,
 } from '@playwright/test'
-import { BFF_URL, STOREFRONT_URL, USES_EXTERNAL_STACK } from '../../config'
+import {
+  BFF_URL,
+  STOREFRONT_URL,
+  SYNTHETIC_TRAFFIC_HEADERS,
+  USES_EXTERNAL_STACK,
+} from '../../config'
 import { isMockRun, resolveIntegrations } from '../../stack/integration-choice'
 import {
   bffApi,
@@ -45,8 +51,11 @@ const INTEGRATIONS = resolveIntegrations()
 
 export const MOCK_ONLY_TAG = '@mock-only'
 export const LOCAL_ONLY_TAG = '@local-only'
+export const PLACES_ORDER_TAG = '@places-order'
 
 const IS_CI = !!process.env.CI
+const ALLOWS_ORDERS =
+  !USES_EXTERNAL_STACK || process.env.E2E_ALLOW_ORDERS === '1'
 const CLEANS_UP = !isMockRun(INTEGRATIONS)
 
 const LOCAL_HOSTS = new Set([
@@ -89,6 +98,7 @@ async function newApiContext(browser: Browser) {
   return browser.newContext({
     baseURL: STOREFRONT_URL,
     storageState: journeyStorageState(STOREFRONT_URL),
+    extraHTTPHeaders: SYNTHETIC_TRAFFIC_HEADERS,
   })
 }
 
@@ -202,6 +212,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           'local-only: needs an outside test system, not run in CI'
         )
       }
+      if (testInfo.tags.includes(PLACES_ORDER_TAG) && !ALLOWS_ORDERS) {
+        testInfo.skip(
+          true,
+          'places-order: a deployed stack takes no test orders unless E2E_ALLOW_ORDERS=1'
+        )
+      }
       await use()
     },
     { auto: true },
@@ -276,6 +292,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       isMobile,
       hasTouch,
       deviceScaleFactor,
+      extraHTTPHeaders,
     },
     use,
     testInfo
@@ -289,6 +306,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       isMobile,
       hasTouch,
       deviceScaleFactor,
+      extraHTTPHeaders,
       baseURL: STOREFRONT_URL,
       storageState: await signIn(browser, newAccount),
     })

@@ -1,0 +1,76 @@
+name: Synthetic check
+
+# Home, product page and cart against the deployment, as marked synthetic traffic (the journey projects send the
+# synthetic-traffic header). A failure fails only this workflow, so it alerts on its own. It places no order.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/synthetic-check.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A slow run is queued, not cancelled: a cancelled run would raise no alert
+  cancel-in-progress: false
+
+jobs:
+  synthetic-check:
+    name: Home, product page, cart
+    # The schedule waits for the deployment's URLs; a manual or pull-request run without them fails below
+    if: github.event_name != 'schedule' || (vars.SYNTHETIC_STOREFRONT_URL != '' && vars.SYNTHETIC_BFF_URL != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      E2E_STOREFRONT_URL: ${{ vars.SYNTHETIC_STOREFRONT_URL }}
+      E2E_BFF_URL: ${{ vars.SYNTHETIC_BFF_URL }}
+
+    steps:
+      - name: Deployment URLs are set
+        run: |
+          if [ -z "$E2E_STOREFRONT_URL" ] || [ -z "$E2E_BFF_URL" ]; then
+            echo "::error::Set the repository variables SYNTHETIC_STOREFRONT_URL and SYNTHETIC_BFF_URL (Settings → Secrets and variables → Actions → Variables)"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: "package.json"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The test data follows the shop config, which the deployment runs too
+      - name: Setup
+        run: npm run setup
+
+      # Playwright's config also starts the local platform servers, which need this build
+      - name: Build for E2E
+        run: npm run build -w @test/e2e
+
+      - name: Install Chromium
+        working-directory: test/e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the check
+        run: npm run e2e -- --project desktop --grep "Storefront routes @smoke (home|product page|cart) @"
+
+      - name: Upload report and traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: synthetic-check-report
+          path: |
+            test/e2e/playwright-report
+            test/e2e/test-results
+          retention-days: 7

@@ -19,7 +19,13 @@ test.describe('Guest checkout', { tag: '@checkout' }, () => {
   test(
     'guest checks out a one-line cart and sees the order confirmation',
     {
-      tag: ['@desktop', '@mobile', '@priority-critical', '@unverified'],
+      tag: [
+        '@desktop',
+        '@mobile',
+        '@priority-critical',
+        '@places-order',
+        '@unverified',
+      ],
     },
     async ({ page }) => {
       const email = uniqueEmail('guest-checkout')

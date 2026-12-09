@@ -21,6 +21,7 @@ jest.mock('@/lib/demo.generated', () => ({
 }))
 jest.mock('@/lib/logger/logger-context', () => ({
   getCorrelationId: jest.fn(async () => 'corr-1'),
+  isSyntheticRequest: jest.fn(async () => false),
 }))
 
 import { cookies } from 'next/headers'
@@ -215,6 +216,27 @@ describe('ensureCheckoutStep', () => {
 
         const headers = new Headers(baseFetch.mock.calls[0][1].headers)
         expect(headers.has('x-bff-internal-secret')).toBe(false)
+      }
+    )
+  })
+
+  describe('synthetic-traffic marker', () => {
+    const isSyntheticRequest = jest.requireMock('@/lib/logger/logger-context')
+      .isSyntheticRequest as jest.Mock
+
+    it.each([
+      [true, '1'],
+      [false, null],
+    ])(
+      'a request marked %p sends the marker %p on to the BFF',
+      async (marked, expected) => {
+        isSyntheticRequest.mockResolvedValueOnce(marked)
+        respondWithCart({ ...BASE_CART, billingAddress: ADDRESS })
+
+        await ensureCheckoutStep('shipping')
+
+        const headers = new Headers(baseFetch.mock.calls[0][1].headers)
+        expect(headers.get('x-synthetic-traffic')).toBe(expected)
       }
     )
   })
