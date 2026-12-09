@@ -7,14 +7,17 @@
 
 // The config alone: loads none of the integrations
 import { config } from '@config/shop/config'
-import type { ShopConfig } from '@core/integration-kit'
+import type { Choice, ShopConfig } from '@core/integration-kit'
 import {
   CapabilitiesResponseSchema,
   type CapabilitiesResponse,
 } from '@core/contracts/capabilities/capabilities'
 
 const shop: ShopConfig = config
-const first = (ids?: string | string[]) => (Array.isArray(ids) ? ids[0] : ids)
+const first = (choices?: Choice | Choice[]) => {
+  const choice = [choices ?? []].flat()[0]
+  return typeof choice === 'object' ? choice.use : choice
+}
 
 export interface IntegrationSet {
   demo: boolean

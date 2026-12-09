@@ -6,7 +6,7 @@
 
 import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 import { resolveIntegrations } from '../../../stack/integration-choice'
-import { LOCALE, localePath } from '../i18n'
+import { linkPath, LOCALE, localePath, OTHER_LOCALE } from '../i18n'
 import { RUN_ID, workerLabel } from '../run'
 import { MOCK_DATA } from './mock'
 import { COMMERCETOOLS_DATA } from './commercetools'
@@ -24,6 +24,9 @@ const DATA_BY_COMMERCE: Record<string, IntegrationTestData> = {
 const commerce = resolveIntegrations().serves.commerce
 
 export const TEST_DATA = DATA_BY_COMMERCE[commerce][LOCALE]
+
+/** Test data of `OTHER_LOCALE`, for a test that switches the language. */
+export const OTHER_TEST_DATA = DATA_BY_COMMERCE[commerce][OTHER_LOCALE]
 
 /** An address as the storefront prints it, line by line, without its country. */
 export const addressLines = (address: Address) => [
@@ -62,6 +65,9 @@ export const OTHER_PAYMENT_METHOD = {
   'de-DE': 'Rechnung (Zahlung innerhalb von 14 Tagen)',
 }[LOCALE]
 
+/** A promo code no integration knows: the shopper's typo. */
+export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
+
 /** Checkout steps by their core/i18n id (`checkout.steps.<id>.title`). */
 export const CHECKOUT_STEP_PATHS = {
   billing: '/checkout/billing',
@@ -78,6 +84,19 @@ export const PLACEHOLDER_IDS = {
   payment: 'e2e-smoke',
   order: 'e2e-unknown-order',
   token: 'e2e-token',
+}
+
+/** A product slug no integration knows; the mock reserves slugs starting with `zzz` for this. */
+const UNKNOWN_PRODUCT_SLUG = 'zzz-e2e-no-such-product'
+
+/** BFF routes a test fails through the fault proxy or reads itself; '' is every route. */
+export const BFF_ROUTES = {
+  all: '',
+  productCollection: 'productCollection',
+  paymentReturn: 'payment/return',
+  csrfToken: 'csrf/token',
+  /** A route the BFF does not have: it answers 404. */
+  noSuchRoute: 'e2e-no-such-route',
 }
 
 export const ROUTES = {
@@ -97,6 +116,23 @@ export const ROUTES = {
   cmsPage: TEST_DATA.cmsPagePath && localePath(TEST_DATA.cmsPagePath),
   browseCategory: localePath(TEST_DATA.browse.categoryPath),
   discountedProduct: localePath(TEST_DATA.discountedProductPath),
+  unknownProduct: localePath(`/p/${UNKNOWN_PRODUCT_SLUG}`),
+  soldOutVariant:
+    TEST_DATA.soldOutVariantPath && localePath(TEST_DATA.soldOutVariantPath),
+  /** Pages of `OTHER_LOCALE`, where a language switch leads. */
+  otherLocale: {
+    category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),
+    cart: localePath('/cart', OTHER_LOCALE),
+    localizedProduct: localePath(
+      OTHER_TEST_DATA.localizedProduct.path,
+      OTHER_LOCALE
+    ),
+    /** A shared link to that product page; the storefront drops the default language's prefix. */
+    localizedProductLink: linkPath(
+      OTHER_TEST_DATA.localizedProduct.path,
+      OTHER_LOCALE
+    ),
+  },
   regularProduct:
     TEST_DATA.regularProductPath && localePath(TEST_DATA.regularProductPath),
   categoriesOfSharedProduct:

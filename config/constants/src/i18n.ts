@@ -1,10 +1,12 @@
+import locales from '../../locales.json'
+
 /**
- * Central locale configuration. Add a new language here to enable it across the entire stack.
- * Each entry maps an RFC 5646 language tag to its presentation (URL, display name)
- * and commerce (commercetools store, currency) settings.
+ * The shop's languages, from config/locales.json: add a language there to enable it across the entire stack.
+ * Each RFC 5646 tag maps to its URL prefix, display name and currency; the first entry is the default.
+ * Which store serves a language is the commerce integration's setting.
  */
 
-export type SupportedLocale = 'en-US' | 'de-DE'
+export type SupportedLocale = keyof typeof locales
 
 export interface Locale {
   /** RFC 5646 language tag — same as the config key, kept for ergonomic iteration */
@@ -13,32 +15,24 @@ export interface Locale {
   urlPrefix: string
   /** Native display name shown in the language switcher */
   nativeName: string
-  /** commercetools Store key — overridable per-environment via COMMERCETOOLS_STORE_KEYS */
-  ctStoreKey: string
   /** ISO 4217 currency code */
   currency: string
 }
 
-export const LOCALE_CONFIG: Record<SupportedLocale, Locale> = {
-  'en-US': {
-    language: 'en-US',
-    urlPrefix: 'en',
-    nativeName: 'English',
-    ctStoreKey: 'us-store',
-    currency: 'USD',
-  },
-  'de-DE': {
-    language: 'de-DE',
-    urlPrefix: 'de',
-    nativeName: 'Deutsch',
-    ctStoreKey: 'eu-store',
-    currency: 'EUR',
-  },
-} as const
+const entries: Record<SupportedLocale, Omit<Locale, 'language'>> = locales
+
+export const LOCALE_CONFIG = Object.fromEntries(
+  Object.entries(entries).map(([language, entry]) => [
+    language,
+    { ...entry, language },
+  ])
+) as Record<SupportedLocale, Locale>
+
+const supportedLocales = Object.keys(LOCALE_CONFIG) as SupportedLocale[]
 
 export const I18N_CONFIG = {
-  supportedLocales: Object.keys(LOCALE_CONFIG) as readonly SupportedLocale[],
-  defaultLocale: 'en-US' as const,
+  supportedLocales: supportedLocales as readonly SupportedLocale[],
+  defaultLocale: supportedLocales[0]!,
 } as const
 
 /** Returns the Locale entry for the given RFC 5646 tag, falling back to default. */

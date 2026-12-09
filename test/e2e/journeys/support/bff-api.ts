@@ -4,10 +4,25 @@
  * reading an outcome the storefront does not show.
  */
 
-import { expect, type APIRequestContext } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import {
+  expect,
+  type APIRequestContext,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test'
 import type { OrdersResponse } from '@core/contracts/order/order'
+import {
+  CART_ID_COOKIE_PREFIX_GUEST,
+  CORRELATION_ID_HEADER,
+  LOCALE_CONFIG,
+} from '@config/constants'
 import { BFF_URL } from '../../config'
 import { LOCALE } from './i18n'
+
+/** A UUID v4, the form of a BFF correlation id. */
+export const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export function bffApi(request: APIRequestContext, selection?: string) {
   const headers = {
@@ -90,17 +105,35 @@ export async function emptyWishlist(api: ReturnType<typeof bffApi>) {
   return wishlist?.id
 }
 
+/** A plain GET to a BFF route, without a session's CSRF token; `headers` are sent too. */
+function plainGet(
+  request: APIRequestContext,
+  route: string,
+  options: { timeout?: number; headers?: Record<string, string> } = {}
+) {
+  return request.get(`${BFF_URL}/${route}`, {
+    headers: { 'accept-language': LOCALE, ...options.headers },
+    timeout: options.timeout,
+  })
+}
+
 /** Status of a plain GET to a BFF route, e.g. bffStatus(request, 'csrf/token'). */
 export async function bffStatus(
   request: APIRequestContext,
   route: string,
   options: { timeout?: number } = {}
 ) {
-  const res = await request.get(`${BFF_URL}/${route}`, {
-    headers: { 'accept-language': LOCALE },
-    timeout: options.timeout,
-  })
-  return res.status()
+  return (await plainGet(request, route, options)).status()
+}
+
+/** Status and headers (lower-case names) of a plain GET to a BFF route sent with `headers`, such as an Origin. */
+export async function bffResponse(
+  request: APIRequestContext,
+  route: string,
+  headers: Record<string, string> = {}
+) {
+  const res = await plainGet(request, route, { headers })
+  return { status: res.status(), headers: res.headers() }
 }
 
 /** The product ids in the session's cart, in order (none without a cart). */
@@ -109,6 +142,14 @@ export async function cartProductIds(api: ReturnType<typeof bffApi>) {
     'cart'
   )
   return (cart?.lineItems ?? []).map(({ productId }) => productId)
+}
+
+/** Applies a promo code to the session's cart, as the cart page's field does. */
+export async function applyDiscountCode(
+  api: ReturnType<typeof bffApi>,
+  code: string
+) {
+  await api.post('cart/discount-code', { code })
 }
 
 /** The token of the latest password reset mail to `email`, from the inbox only mock auth serves. */
@@ -120,4 +161,32 @@ export async function readPasswordResetToken(
     `mock-auth/inbox/password-reset?email=${encodeURIComponent(email)}`
   )
   return token
+}
+
+/** The guest cart cookie the BFF sets for the run's language (its currency): the cart's plain id. */
+const GUEST_CART_COOKIE = `${CART_ID_COOKIE_PREFIX_GUEST}-${LOCALE_CONFIG[LOCALE].currency}`
+
+/** The guest cart cookie's value, as the BFF last set it; undefined without one. */
+export async function readGuestCartCookie(context: BrowserContext) {
+  const cookies = await context.cookies(BFF_URL)
+  return cookies.find(({ name }) => name === GUEST_CART_COOKIE)?.value
+}
+
+/** Points the session's guest cart cookie at a cart the backend does not know, as one gone from the store; returns that id. */
+export async function outdateGuestCartCookie(context: BrowserContext) {
+  const cookies = await context.cookies(BFF_URL)
+  const cookie = cookies.find(({ name }) => name === GUEST_CART_COOKIE)
+  expect(cookie, `the session's ${GUEST_CART_COOKIE} cookie`).toBeTruthy()
+  const unknownCartId = randomUUID()
+  await context.addCookies([{ ...cookie!, value: unknownCartId }])
+  return unknownCartId
+}
+
+/** Reads the correlation id of a BFF answer from browser code on the page's origin, as the storefront's own code would. */
+export async function readCorrelationIdInBrowser(page: Page, route: string) {
+  return page.evaluate(
+    async ({ url, header }) =>
+      (await fetch(url, { credentials: 'include' })).headers.get(header),
+    { url: `${BFF_URL}/${route}`, header: CORRELATION_ID_HEADER }
+  )
 }

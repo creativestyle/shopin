@@ -3,12 +3,11 @@ import type { Client } from '@integrations/commercetools-core'
 import { COMMERCETOOLS_CLIENT } from '../client/client.module'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
-import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
-import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
 import type { ProductResponse } from '@core/contracts/product/product'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { getLocalizedString as mapLocalized } from '../helpers/get-localized-string'
 import { mapVariantPriceToShopin } from '../mappers/price'
+import { CommercetoolsStores } from '../config/stores'
 import { mapBadges } from '../mappers/badges'
 import { mapConfigurableOptions } from '../mappers/configurable-options'
 import { mapVariantToGallery } from '../mappers/gallery'
@@ -22,7 +21,8 @@ import { buildCategoryPath, buildProductPath } from '@config/constants'
 export class ProductService {
   constructor(
     @Inject(COMMERCETOOLS_CLIENT) private readonly client: Client,
-    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider
+    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
+    private readonly stores: CommercetoolsStores
   ) {}
 
   async getProduct(
@@ -30,8 +30,7 @@ export class ProductService {
     variantId?: string
   ): Promise<ProductResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
-    const currency = resolveCurrencyFromLanguage(currentLanguage)
-    const country = resolveCountryFromLanguage(currentLanguage)
+    const prices = await this.stores.priceSelection(currentLanguage)
 
     const response = await this.client
       .productProjections()
@@ -45,8 +44,7 @@ export class ProductService {
             'categories[*].ancestors[*]',
           ],
           limit: 1,
-          priceCurrency: currency,
-          priceCountry: country,
+          ...prices,
         },
       })
       .execute()

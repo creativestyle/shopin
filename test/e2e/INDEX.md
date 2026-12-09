@@ -36,6 +36,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a product without a discount shows no discount
   - a product two categories list opens the same product page from both
 
+#### journeys/cart/cart-edit-promo-code.spec.ts
+
+- **Cart edit and promo code**
+  - changing a line quantity updates the totals
+  - removing the last line shows the empty cart with a way back
+  - a valid promo code adds a discount line and lowers the total
+  - an invalid promo code shows an error and keeps the total
+  - removing a promo code takes its discount off the total
+
 #### journeys/checkout/guest-checkout.spec.ts
 
 - **Guest checkout**
@@ -50,6 +59,30 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Registered checkout**
   - signed-in customer checks out with the saved address and finds the order first in the order history
+
+#### journeys/errors/error-states.fault.spec.ts
+
+- **Error states: a failing backend**
+  - a category whose data request fails shows a message without technical detail, and lists its products once it answers
+  - a paid payment whose order the BFF cannot place yet shows only the translated message, and is placed once it answers
+  - with every BFF connection dropped a product page shows a message instead of failing, and the storefront serves it once the BFF is back
+
+#### journeys/errors/error-states.spec.ts
+
+- **Error states**
+  - an unknown product URL shows the not-found page with status 404
+  - a sold-out variant cannot be added to the cart
+  - a cart cookie of a cart that is gone gives a fresh cart without an error
+  - a valid correlation id sent to the BFF comes back unchanged
+  - a missing or invalid correlation id is replaced by a new one
+  - a BFF error answer carries a correlation id too
+  - browser code on the storefront reads the correlation id of a BFF answer
+
+#### journeys/locale/language-switch.spec.ts
+
+- **Language, store and currency switch**
+  - switching the language on a category page shows the other store and its cart, and switching back the first cart
+  - a deep link to a product page in the other language opens it in that language
 
 #### journeys/real-config-payment-return.spec.ts
 
@@ -67,6 +100,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a search without matches offers a way back
   - picking a search word puts it in the box and suggests its products
   - Escape closes the search and keeps the shopper on the page
+
+#### journeys/wishlist/wishlist.spec.ts
+
+- **Wishlist**
+  - guest saves a product, keeps it after signing in, saves a second, removes the first and adds the second to the cart
 
 #### smoke/account-routes.spec.ts
 
@@ -91,6 +129,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - fails only the chosen route until reset
   - limits a fault to the given number of requests
   - holds a hanging route without answering
+  - closes a dropped route without answering
   - the storefront server goes through the proxy too
 
 #### smoke/storefront-routes.spec.ts
@@ -117,14 +156,21 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/bff-api.ts
 
+- `UUID_V4` — A UUID v4, the form of a BFF correlation id.
 - `bffApi(request, selection)`
 - `signInThroughBff(api, { email, password })` — Signs the session in; a guest's cart and orders join the account.
 - `listOrders(api)` — The signed-in customer's orders, newest first.
 - `emptyCart(api)` — Removes every line of the session's cart; returns its id, if it has one.
 - `emptyWishlist(api)` — Removes every item of the session's wishlist; returns its id, if it has one.
+- `plainGet(request, route, options)` _(this file only)_ — A plain GET to a BFF route, without a session's CSRF token; `headers` are sent too.
 - `bffStatus(request, route, options)` — Status of a plain GET to a BFF route, e.g. bffStatus(request, 'csrf/token').
+- `bffResponse(request, route, headers)` — Status and headers (lower-case names) of a plain GET to a BFF route sent with `headers`, such as an Origin.
 - `cartProductIds(api)` — The product ids in the session's cart, in order (none without a cart).
+- `applyDiscountCode(api, code)` — Applies a promo code to the session's cart, as the cart page's field does.
 - `readPasswordResetToken(request, email)` — The token of the latest password reset mail to `email`, from the inbox only mock auth serves.
+- `readGuestCartCookie(context)` — The guest cart cookie's value, as the BFF last set it; undefined without one.
+- `outdateGuestCartCookie(context)` — Points the session's guest cart cookie at a cart the backend does not know, as one gone from the store; returns that id.
+- `readCorrelationIdInBrowser(page, route)` — Reads the correlation id of a BFF answer from browser code on the page's origin, as the storefront's own code would.
 
 #### journeys/support/checkout.ts
 
@@ -139,6 +185,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `saveAddress(page, email, { asDefault = false })` — Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address.
 - `prepareCheckout(page)` — A cart with a product and every checkout step completed, ready for review.
 - `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
+- `startPaymentThroughBff(page)` — Starts the payment of the session's prepared cart on the mock payment provider, through the BFF; returns its id.
 - `placeOrderThroughBff(page)` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number.
 
 #### journeys/support/cookies.ts
@@ -150,7 +197,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `bffRoute(route)` _(this file only)_ — Path pattern for a BFF route, e.g. bffRoute('cart/items') → ^/bff/cart/items
 - `control(method, rule)` _(this file only)_
-- `faultProxy`: `fail`, `hang`, `delay`, `list`, `totalHits`, `reset`
+- `faultProxy`: `fail`, `drop`, `hang`, `delay`, `list`, `totalHits`, `reset`
 
 #### journeys/support/fixtures.ts
 
@@ -174,26 +221,36 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `resolveLocale(value)` _(this file only)_
 - `LOCALE` — Storefront language of the run; `E2E_LOCALE=de-DE` runs the same specs in German.
-- `message(key)` _(this file only)_
-- `t(key, values)` — Text for a core/i18n key, as the storefront renders it.
+- `OTHER_LOCALE` — The storefront's other language: where a language switch from `LOCALE` goes.
+- `message(key, locale)` _(this file only)_
+- `t(key, values, locale)` — Text for a core/i18n key, as the storefront renders it; in `locale` once a test switched the language.
 - `escapeRegExp(text)`
 - `pattern(key, values, capture)` _(this file only)_
 - `tPattern(key, values)` — Pattern for a translated text; placeholders without a value match any text.
 - `tCapture(key, capture, values)` — Like tPattern(), with the placeholder `capture` as its first group.
-- `localePath(path)` — Locale-prefixed path, e.g. /cart → /de/cart.
+- `localePath(path, locale)` — Locale-prefixed path, e.g. /cart → /de/cart.
+- `linkPath(path, locale)` — Path with the locale's prefix, the default language's too (/en/cart): a link that names its language.
 
 #### journeys/support/pages.ts
 
-- `layout`: `header`, `main`, `pageHeadings`
+- `layout`: `header`, `main`, `cartLink`, `pageHeadings`
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
 - `productLinks(scope)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
 - `productLink(scope, name)` _(this file only)_
+- `pricesIn(scope)` _(this file only)_
 - `productList`: `tiles`, `tile`, `pagination`, `prices`
+- `readProductNames(links)` _(this file only)_ — The product names of product links, in the order the page shows them: test data, not a check.
+- `productCards`: `card`, `wishlistToggle`, `addToBasket` — Product cards inside `scope` (a category, the wishlist), each an article named after its product.
 - `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
 - `readProductHref(link)` — The product page a product link leads to.
 - `outsideInert(page)` _(this file only)_
 - `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll` _(this file only)_ — The main navigation: links in the header on desktop, a menu sheet on the phone.
+- `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
 - `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
+- `languageName(locale)` _(this file only)_ — A language as the switcher names it, in its own language: English, Deutsch.
+- `languageSwitcher`: `headerOpener`, `blockOpener`, `list`, `option` — The language switcher of the header (desktop) and of the Region & Language block (phone menu, footer).
+- `expectStorefrontLanguage(page, locale)` — Checks the page's document language is `locale`.
+- `switchLanguage(page, { from, to, path }, isMobile)` — Switches the page from `from` to `to` through the header's switcher on desktop, the menu's on the phone, and waits for `path` in `to`.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_
 - `h1(page, name)` _(this file only)_
@@ -204,10 +261,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
-- `productPage`: `buyBox`, `addToBasket`, `heading`, `optionGroups`, `option`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
+- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `optionGroups`, `option`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
 - `amountOf(price)` _(this file only)_ — The amount of a price text in minor units, to compare two prices of one currency.
+- `expectPricesIn(prices, locale)` — Checks every price inside `prices` reads in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
 - `pickOtherVariant(page)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id.
+- `sendsToBff(page, method, route, act)` _(this file only)_ — Runs `act` and checks the BFF answered the first request it sends (`method` to a route ending in `route`); returns that request.
 - `addToBasket(page, variantId)` — Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant.
 - `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
 - `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
@@ -224,14 +283,29 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `searchHeading(term)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count.
 - `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`
 - `notFoundPage`: `heading`
+- `errorState`: `message` — What a page shows in place of content it could not load.
+- `expectNoTechnicalDetail(page, status)` — Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id.
 - `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
-- `expectHomePage(page, headings)` — Checks the shopper is on the home page showing these headings, not a not-found page.
+- `expectHomePage(page, headings)` — Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these.
 - `expectProductPage(page, href)` — Checks the shopper is on the product page a product link led to.
 - `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
-- `cartPage`: `heading`, `emptyMessage`, `checkout`, `lines`, `line`, `lineQuantity`
+- `cartPage`: `heading`, `emptyMessage`, `loadError`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `prices`, `summaryRow`
 - `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
 - `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
-- `wishlistPage`: `heading`
+- `summaryRowText(labelKey)` _(this file only)_ — Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign).
+- `promoCodeSection`: `opener`, `section`, `input`, `apply`, `applied`, `remove`, `status`, `error` — The promo code field in the cart summary: an accordion, open while a code is applied.
+- `removeCartLine(page, name)` — Removes the line through its confirmation.
+- `applyPromoCode(page, code)` — On a cart without a code (the field starts closed): opens it and applies `code`; the outcome is left to the test.
+- `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
+- `readCartAmounts(page)` — Reads the cart page's subtotal, discount (0 without its row) and total.
+- `expectCartAmounts(page, amounts)` — Checks, retrying, that the cart page's summary shows these amounts.
+- `wishlistPage`: `heading`, `items`, `item` — The wishlist: a product card per item, titled with the item count.
+- `waitForWishlistQuery(page)` _(this file only)_ — Waits until React runs on the page: the wishlist hearts and badge ask the BFF for the wishlist once they mount.
+- `saveToWishlist(page, name)` — Taps the heart of a product the page lists and waits until the wishlist holds it.
+- `readWishlistNames(page, count)` — Opens the wishlist, checks it has `count` items and returns their product names, as the wishlist shows them.
+- `expectWishlist(page, names)` — Opens the wishlist and checks it holds exactly these products.
+- `removeFromWishlist(page, name)` — Takes a product off the open wishlist with its heart and waits for its card to go.
+- `addWishlistItemToCart(page, name)` — Adds a product of the open wishlist to the cart from its card.
 - `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`, `passwordReset`, `resetPasswordButton`
 - `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.
 - `signInAs(page, account)` — Fills and sends the sign-in form and waits for the account overview it leads to.
@@ -253,7 +327,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
 - `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
 - `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in.
-- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
+- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
 - `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
 - `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.
 - `placeOrder(page)` — Accepts the terms on the review step and buys, which opens the payment page.
@@ -280,9 +354,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.
 - `payOnDemoPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.
 - `declineOnDemoPaymentPage(page)` — Declines the payment on the demo payment page and waits for the payment step.
-- `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed).
+- `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart.
 - `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
-- `findProductUrls(page, count)` — Opens the test-data category and returns the product pages of `count` products it lists, no two sharing a name.
+- `findProducts(page, count)` — Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses.
+- `findProductUrls(page, count)` — Opens the test-data category and returns the product pages of `count` products it lists, each under a name no other tile uses.
 - `findProductUrl(page)` — Opens the test-data category and returns the URL of a product it lists.
 - `expireStorefrontCache(request)` — Expires the journey storefront's Data Cache, so its next render fetches from the BFF.
 - `storefrontStatus(request, path)` — Status of a storefront page fetched without a browser (only its server talks to the BFF).
@@ -304,6 +379,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/support/test-data/index.ts
 
 - `TEST_DATA`
+- `OTHER_TEST_DATA` — Test data of `OTHER_LOCALE`, for a test that switches the language.
 - `addressLines(address)` — An address as the storefront prints it, line by line, without its country.
 - `ADDRESS_LINES` — The test-data address as the storefront prints it, line by line.
 - `EDITED_ADDRESS`: `streetNumber` — The test-data address with another street number, for editing a saved address.
@@ -311,9 +387,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `SEARCH_PREFIX` — The shortest start of the search term the search popup answers.
 - `PAYMENT_METHOD` — Non-default payment method, as the mock psp (the only payment integration) labels it.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
+- `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `soldOutVariant`, `otherLocale`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.

@@ -1,3 +1,4 @@
+import { fakeStores } from './fake-stores'
 import { ProductService } from '..'
 
 type Price = {
@@ -68,7 +69,11 @@ function createService(
   })
   const client = { productProjections: () => ({ get }) }
   const languageProvider = { getCurrentLanguage: () => language }
-  const service = new ProductService(client as never, languageProvider as never)
+  const service = new ProductService(
+    client as never,
+    languageProvider as never,
+    fakeStores()
+  )
   return { service, get }
 }
 

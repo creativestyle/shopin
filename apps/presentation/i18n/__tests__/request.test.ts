@@ -94,3 +94,14 @@ describe('i18n/request getRequestConfig', () => {
     expect(cfg.messages).toStrictEqual({})
   })
 })
+
+describe('config/locales.json', () => {
+  it('keeps en-US, its first entry, as the default locale', () => {
+    expect(I18N_CONFIG.defaultLocale).toBe('en-US')
+    expect(getDefaultLocale()).toMatchObject({
+      language: 'en-US',
+      urlPrefix: 'en',
+      currency: 'USD',
+    })
+  })
+})

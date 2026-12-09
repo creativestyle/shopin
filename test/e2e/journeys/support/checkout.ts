@@ -166,16 +166,21 @@ export async function placeOrderToPaymentPage(page: Page) {
   await expect(demoPaymentPage.heading(page)).toBeVisible()
 }
 
+/** Starts the payment of the session's prepared cart on the mock payment provider, through the BFF; returns its id. */
+export async function startPaymentThroughBff(page: Page): Promise<string> {
+  const { paymentLink } = await bffApi(page.context().request).post<{
+    paymentLink: string
+  }>('payment/initiate', {})
+  // The mock provider's page is /demo/payment/<payment id>
+  return new URL(paymentLink).pathname.split('/').pop() ?? ''
+}
+
 /** Places an order of one product through the BFF, paid on the mock payment provider; returns its number. */
 export async function placeOrderThroughBff(page: Page): Promise<string> {
   await prepareCheckout(page)
+  const paymentId = await startPaymentThroughBff(page)
   const api = bffApi(page.context().request)
-  const { paymentLink } = await api.post<{ paymentLink: string }>(
-    'payment/initiate',
-    {}
-  )
-  // The mock provider's page is /demo/payment/<payment id>; its pay link returns with result=paid
-  const paymentId = new URL(paymentLink).pathname.split('/').pop()
+  // The mock provider's pay link returns with result=paid
   const { status, orderId } = await api.post<PaymentReturnResponse>(
     'payment/return',
     { paymentId, params: { result: 'paid' } }

@@ -12,7 +12,7 @@ Env are set in the **repo root `.env`**. See [root `.env.example`](../../../.env
 
 ## API client scopes
 
-Create the API client in **Merchant Center → Settings → Developer settings → API clients** (its key becomes `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET`). At start the BFF asks commercetools which scopes the client has and logs any it lacks; `manage_project` covers all of them.
+Create the API client in **Merchant Center → Settings → Developer settings → API clients** (its key becomes `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET`). At start the BFF asks commercetools for the client's token: a rejected client makes commerce (and commercetools sign-in) unavailable, an accepted one has its scopes checked, and any it lacks are logged; `manage_project` covers all of them.
 
 Every commercetools shop:
 
@@ -47,23 +47,24 @@ Scopes count literally: commercetools advises not to rely on one scope implying 
 
 ## Configuring stores and shipping destinations
 
-Each storefront locale maps to a commercetools **Store**. The supported locales are declared in [`config/constants/src/i18n.ts`](../../../config/constants/src/i18n.ts) — **that file is the first thing to update when adding a new locale**. It carries the default `ctStoreKey` per locale. See [`config/constants/README.md`](../../../config/constants/README.md) for the full checklist.
+Each storefront language ([`config/locales.json`](../../../config/locales.json)) is served by one commercetools **Store**. Give the store key per language in the shop config's `storeKeys` option; `npm run use demo` writes the demo project's stores:
 
-Override the store key per-environment via `COMMERCETOOLS_STORE_KEYS`:
-
+```ts
+// config/shop/shopin.config.ts
+commerce: { use: "commercetools", options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } } },
 ```
-COMMERCETOOLS_STORE_KEYS=en-US:my-us-store,de-DE:my-de-store
-```
 
-When this var is unset, every language falls back to the `ctStoreKey` defined in `LOCALE_CONFIG`.
+A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,de-DE:eu-store`, in `.env` or the environment); `storeKeys` wins for the languages it names. Setup and `npm run use` refuse commercetools commerce with neither, and a language with neither stops the BFF at start, naming both; a key that names no Store fails each add to cart with a 500, and the BFF log names the key and the language. `npm run use` rewrites a choice with options when it is on one line; a choice written over several lines is edited by hand.
 
-**When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `COMMERCETOOLS_STORE_KEYS`.
+**Channels** are read from the store, not configured here. When the store has a distribution channel, product prices (product page, search, category listings, wishlist) and the lines added to the cart are priced by it; with several, the first is used and the BFF logs which. Stock stays summed over all supply channels. The BFF reads each store again after 5 minutes, so a Store channel change needs no restart; pages the storefront caches show it once they revalidate. A store that cannot be read is logged and read again on the next request; meanwhile the store read before is used. When there is none, or the store no longer exists (404), prices are selected without a channel and adding to the cart fails rather than add a line without its channel.
+
+**When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `storeKeys` or `COMMERCETOOLS_STORE_KEYS`.
 
 **Shipping-country dropdown** — the address form in checkout reads the store's `countries` list directly from the commercetools Store resource. To control which countries appear in the dropdown:
 
 1. Open **Merchant Center → Settings → Stores → <your store>**.
 2. Under **Countries**, add every ISO 3166-1 alpha-2 code you want to ship to (e.g. `DE`, `AT`, `CH`).
-3. Save. No code deployment needed — the storefront reads this list on each request.
+3. Save. No restart is needed: the BFF reads each Store again after 5 minutes, and the storefront keeps the store config for up to `STORE_CONFIG_REVALIDATE_SECONDS` (an hour), so the dropdown shows the change within about an hour.
 
 If a Store has **no countries configured** or the Store fetch fails, the storefront logs a warning and `shippingCountries` is `[]` — the shipping country dropdown in checkout will be empty. Likewise, if the commercetools project fetch fails or returns no countries, `projectCountries` is `[]` and billing address forms and customer account address management will render with an empty country dropdown. A sensible fallback varies per project; callers that need a guaranteed non-empty list should pass an explicit `countries` prop to `AddressForm`.
 

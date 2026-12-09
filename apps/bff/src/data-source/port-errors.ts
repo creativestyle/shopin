@@ -8,6 +8,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common'
 import type { ClassifyError, PortErrorKind } from '@core/integration-kit'
+import {
+  unavailableCode,
+  type CapabilityCategory,
+} from '@core/contracts/capabilities/capabilities'
 
 const EXCEPTIONS: Record<
   PortErrorKind,
@@ -91,17 +95,54 @@ export function translateErrors<T extends object>(
   ) as T
 }
 
-/** The port as the BFF uses it: whatever services it hands out, with their errors translated. */
-export function translatePort<P extends object>(
+/** The port with whatever services it hands out passed through `wrap`. */
+function wrapPort<P extends object>(
   port: P,
-  classify: ClassifyError
+  wrap: (services: object) => object
 ): P {
   return new Proxy(port, {
     get(target, property) {
       const value: unknown = Reflect.get(target, property)
       return typeof value === 'function'
-        ? () => translateErrors(value.call(target) as object, classify)
+        ? () => wrap(value.call(target) as object)
         : value
     },
   })
+}
+
+/** The port as the BFF uses it: whatever services it hands out, with their errors translated. */
+export function translatePort<P extends object>(
+  port: P,
+  classify: ClassifyError
+): P {
+  return wrapPort(port, (services) => translateErrors(services, classify))
+}
+
+/**
+ * The port of a category whose platform rejected the credentials at start: every service method answers 503,
+ * naming only the category, and nothing reaches the platform.
+ */
+export function refusePort<P extends object>(
+  port: P,
+  category: CapabilityCategory
+): P {
+  const refuse = () => {
+    throw new ServiceUnavailableException({
+      message: `${category} is unavailable`,
+      code: unavailableCode(category),
+    })
+  }
+  return wrapPort(port, (services) =>
+    Object.fromEntries(
+      Object.entries(services).map(([name, service]) => [
+        name,
+        new Proxy(service as object, {
+          get: (target, property) =>
+            typeof Reflect.get(target, property) === 'function'
+              ? refuse
+              : Reflect.get(target, property),
+        }),
+      ])
+    )
+  )
 }

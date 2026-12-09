@@ -84,34 +84,18 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 
 ## Adding a new locale
 
-`LOCALE_CONFIG` in [`config/constants/src/i18n.ts`](config/constants/src/i18n.ts) is the single source of truth. Adding an entry there enables it across routing, language switcher, BFF header parsing, currency formatting, and hreflang alternates.
+[`config/locales.json`](config/locales.json) is the single source of truth: each language, by its RFC 5646 tag, with its URL prefix, display name and currency. The first entry is the default. Adding an entry enables it across routing, language switcher, BFF header parsing, currency formatting, and hreflang alternates.
 
-```ts
-// config/constants/src/i18n.ts
-export type SupportedLocale = "en-US" | "de-DE"; // 1. add RFC 5646 tag to the union
-
-export const LOCALE_CONFIG: Record<SupportedLocale, Locale> = {
-  "en-US": {
-    language: "en-US",
-    urlPrefix: "en",
-    nativeName: "English",
-    ctStoreKey: "us-store",
-    currency: "USD",
-  },
-  "de-DE": {
-    language: "de-DE",
-    urlPrefix: "de",
-    nativeName: "Deutsch",
-    ctStoreKey: "eu-store",
-    currency: "EUR",
-  },
-  // 2. add an entry — urlPrefix must be unique across all locales
-};
+```json
+{
+  "en-US": { "urlPrefix": "en", "nativeName": "English", "currency": "USD" },
+  "de-DE": { "urlPrefix": "de", "nativeName": "Deutsch", "currency": "EUR" }
+}
 ```
 
-After updating `LOCALE_CONFIG`, also:
+`urlPrefix` must be unique across all locales. After editing it, rebuild `@config/constants` (`npm run build -w @config/constants`), then also:
 
-1. **commercetools** — create or designate a Store in the Merchant Center with the correct languages and countries. Add the store key to `COMMERCETOOLS_STORE_KEYS` in `.env` (e.g. `fr-FR:fr-store`). See [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md).
+1. **commercetools** — create or designate a Store in the Merchant Center with the language, its currency and countries, and give its key for the new language in the shop config's `storeKeys` (e.g. `'fr-FR': 'fr-store'`) or in `COMMERCETOOLS_STORE_KEYS`. See [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md).
 2. **Translations** — add `apps/presentation/messages/{locale}.json`.
 3. **Contentful** _(if used)_ — ensure CMS content is translated for the new locale.
 
@@ -120,6 +104,12 @@ After updating `LOCALE_CONFIG`, also:
 The architecture aims to keep **core, BFF, and presentation as platform-agnostic as possible**. Only the **integrations** (in `integrations/`) hold platform-specific logic and data; they talk to a given e-commerce API, CMS, or mock, and **map** that data into the shared, agnostic types from [core/contracts](core/contracts/README.md). Each integration implements the same contract interfaces: it fetches or writes in the backend’s format, then returns or accepts the shared types (Zod schemas and TypeScript types). The BFF chooses which integration to use per request (data source) and exposes a **single API** to the frontend. The **presentation** app only talks to the BFF and stays agnostic of the backend. To add a new backend: write an integration package that fulfils the contract ([docs/adding-a-commerce-platform.md](docs/adding-a-commerce-platform.md)), name it in the shop config and run `npm run setup`, which wires it into the BFF; extend contracts only if the domain requires it.
 
 What the storefront itself needs from an integration comes from two package entries, wired by `npm run setup`: `./images`, the image hosts it serves with their loader (client components read them; an image on a host no integration declares loads as given, unoptimised), and a CMS's `./preview` (server only: which origins may frame preview pages, and how `/api/draft` reads its preview link if not `?secret=&slug=&locale=`; without one, `/api/draft` answers 404). With several CMSes (demo), the preview is the default CMS's. The mock CMS takes its preview origins from `MOCK_CMS_PREVIEW_ORIGINS`. Rich text arrives in SHOPin's neutral format: each CMS integration maps its own into it.
+
+### Missing variables and wrong credentials
+
+- **A required variable unset or empty:** the BFF does not start, and names the variable; `npm run setup` names it first. In a demo (`demo: true`), an integration without its variables is left out instead, and its category's other integration (e.g. the mock) serves.
+- **Wrong credentials:** at start each integration asks its platform once (commercetools, Contentful, Algolia). A rejected one makes its category **unavailable**: `GET /bff/capabilities` lists it under `unavailable` with the reason `credentials-rejected`, its requests answer 503 with the code `<category>-unavailable`, and sign-out still works. Fix the credentials and restart the BFF. A platform that does not answer at start is no rejection: the BFF logs a warning and serves it. A wrong Algolia application id is such a case (it names hosts that do not answer), so it shows only as that warning at start.
+- **Check a running BFF:** `node scripts/checks/bff-capabilities.mjs [<bff-url>]` (default `http://localhost:4000/bff`) prints what serves each category and fails on an unavailable one. Run it after each deployment. It checks the shop config's defaults (the deployed shop); in a demo, the integrations a visitor may choose instead are not checked.
 
 ## AI coding assistants
 

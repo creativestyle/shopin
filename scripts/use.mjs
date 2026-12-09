@@ -20,15 +20,26 @@ const NONE = "none";
 
 const USAGE =
   "Usage: npm run use <category> <integration|none> [<category> <integration|none> ...]\n" +
-  "       (e.g. npm run use commerce commercetools auth commercetools)\n" +
+  "       (e.g. npm run use commerce mock auth mock)\n" +
   "       npm run use demo [off]";
 
 const literal = (value, quote = "'") =>
   Array.isArray(value)
-    ? `[${value.map((v) => `${quote}${v}${quote}`).join(", ")}]`
+    ? `[${value.map((v) => literal(v, quote)).join(", ")}]`
     : typeof value === "string"
       ? `${quote}${value}${quote}`
-      : String(value);
+      : value && typeof value === "object"
+        ? `{ ${Object.entries(value)
+            .map(
+              ([k, v]) =>
+                `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : literal(k, quote)}: ${literal(v, quote)}`,
+            )
+            .join(", ")} }`
+        : String(value);
+
+/** A choice's integration id: the choice itself, or its `use` when it has options. */
+export const idOf = (choice) =>
+  typeof choice === "string" ? choice : choice.use;
 
 /** The quote the config already uses (its commerce line), so a round trip gives the same file back. */
 const quoteOf = (text) => (/^\s*commerce:[^'"]*"/m.test(text) ? '"' : "'");
@@ -51,18 +62,40 @@ async function nextConfig(root, config, args) {
       if (current === undefined) {
         continue;
       }
-      const ids = [current].flat();
+      const choices = [current].flat();
+      const all = available.filter((a) => a.descriptor.category === category);
+      // Off drops all but the default: options other than the ones use demo gave would be lost
+      const dropped = choices
+        .slice(1)
+        .find(
+          (c) =>
+            typeof c === "object" &&
+            !isDeepStrictEqual(
+              c.options,
+              all.find((a) => a.id === c.use)?.descriptor.demo,
+            ),
+        );
+      if (!on && dropped) {
+        return {
+          error: `${category}: demo off would drop "${dropped.use}" and its options, and switching back could not give them back. Fix: make it the default first: npm run use ${category} ${dropped.use}.`,
+        };
+      }
+      // A bare id takes the options its integration declares for the demo (e.g. the demo project's stores)
+      const withDemo = (choice) => {
+        const demo = all.find((a) => a.id === choice)?.descriptor.demo;
+        return typeof choice === "string" && demo
+          ? { use: choice, options: demo }
+          : choice;
+      };
       // Demo: every integration of a configured category, the current default first; off: the default alone
       next[category] = on
         ? [
-            ...new Set([
-              ...ids,
-              ...available
-                .filter((a) => a.descriptor.category === category)
-                .map((a) => a.id),
-            ]),
-          ]
-        : ids[0];
+            ...choices,
+            ...all
+              .map((a) => a.id)
+              .filter((id) => !choices.some((c) => idOf(c) === id)),
+          ].map(withDemo)
+        : choices[0];
     }
     return { next };
   }
@@ -78,25 +111,42 @@ async function nextConfig(root, config, args) {
         error: `Unknown category "${category}". Known categories: ${knownCategories(config).join(", ")}. Fix: use one of them, or declare it in the shop config: categories: ['${category}'].`,
       };
     }
+    const current = [config[category] ?? []].flat();
+    const demo = config.demo && CATEGORIES.includes(category);
+    // Outside the demo (or with none) the others leave the config: their options would be lost to a switch back
+    const dropped = current.find(
+      (c) =>
+        c && typeof c === "object" && idOf(c) !== id && (!demo || id === NONE),
+    );
+    if (dropped) {
+      // The demo keeps the others for a switch, not for none, and never holds a shop's own category
+      const hint =
+        id !== NONE && CATEGORIES.includes(category)
+          ? ", or use npm run use demo, which keeps every integration with its options"
+          : "";
+      return {
+        error: `${category}: switching away from "${dropped.use}" would drop its options, and switching back could not give them back. Fix: move them aside by hand first${hint}.`,
+      };
+    }
     if (id === NONE) {
       delete next[category];
       continue;
     }
-    const current = [config[category] ?? []].flat();
+    // The integration with the options the config already gives it
+    const choice = current.find((c) => idOf(c) === id) ?? id;
     // Demo keeps the others installed and makes this one the default; a shop's own category is not in the demo
-    next[category] =
-      config.demo && CATEGORIES.includes(category)
-        ? [...new Set([id, ...current])]
-        : id;
+    next[category] = demo
+      ? [choice, ...current.filter((c) => idOf(c) !== id)]
+      : choice;
   }
   return { next };
 }
 
-// A whole value on its key's line (a string, a one-line array, a boolean or null), between the key and an optional
+// A whole value on its key's line (a string, a one-line array or object, a boolean or null), between the key and an optional
 // comma and comment (`// …` or `/* … */`), and its line ending (LF or CRLF). Only the value is replaced, so switching
 // back gives the line back; `none` removes the whole line, a comment at its end included (a blank or comment line
 // right above it is refused: leftBehind).
-const VALUE = String.raw`'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|true|false|null`;
+const VALUE = String.raw`'[^'\n]*'|"[^"\n]*"|\[[^\]\n]*\]|\{[^\n]*?\}|true|false|null`;
 const keyLine = (key) =>
   new RegExp(
     String.raw`^([ \t]*)(${key}:[ \t]*)(${VALUE})([ \t]*,?[ \t]*(?:\/\/.*|\/\*.*\*\/)?)$(\r?\n|)`,
