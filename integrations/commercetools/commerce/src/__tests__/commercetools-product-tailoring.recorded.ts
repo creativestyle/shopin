@@ -223,6 +223,7 @@ describe('commercetools product tailoring', () => {
       const storeKey = stores.storeKey(language)
       const { id } = tailoring.product
       const found = await fetchPublishedTailorings(client, storeKey, [id])
+      assert.ok(found, `tailoring read for ${tailoring.key}`)
       assert.equal(found.has(id), false, `tailoring ${tailoring.key}`)
 
       for (const data of [tailoring.current, tailoring.staged]) {

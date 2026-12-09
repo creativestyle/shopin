@@ -48,6 +48,6 @@ export async function fetchProjectionsByIds(
     response.body
   )
   return parsed.results.map((product) =>
-    applyTailoring(product, tailorings.get(product.id))
+    applyTailoring(product, tailorings?.get(product.id))
   )
 }

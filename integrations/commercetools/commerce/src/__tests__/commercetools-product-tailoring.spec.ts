@@ -180,7 +180,7 @@ describe('published tailoring of products', () => {
     )
 
     assert.deepEqual(
-      [...tailorings.entries()],
+      [...tailorings!.entries()],
       [['product-1', { name: { 'de-DE': 'Hemd Berlin' } }]]
     )
   })
@@ -189,13 +189,13 @@ describe('published tailoring of products', () => {
     const api = tailoringApi()
 
     assert.equal(
-      (await fetchPublishedTailorings(api.api as never, 'eu-store', [])).size,
+      (await fetchPublishedTailorings(api.api as never, 'eu-store', []))?.size,
       0
     )
     assert.equal(api.get.mock.callCount(), 0)
   })
 
-  it('is none when the read fails, which is logged', async () => {
+  it('is undefined when the read fails, which is logged', async () => {
     const warn = mock.method(Logger.prototype, 'warn', () => {})
     const api = tailoringApi(new Error('down'))
 
@@ -205,7 +205,7 @@ describe('published tailoring of products', () => {
       ['product-1']
     )
 
-    assert.equal(tailorings.size, 0)
+    assert.equal(tailorings, undefined)
     assert.ok(
       calledWith(
         warn,
@@ -364,6 +364,22 @@ describe('the product page', () => {
     await assert.rejects(service.getProduct('hemd-berlin'), {
       message: 'Product not found for slug: hemd-berlin',
     })
+  })
+
+  it("opens a tailored slug from the index with the original data when the product's tailoring cannot be read", async () => {
+    const warn = mock.method(Logger.prototype, 'warn', () => {})
+    const { service } = createService(
+      { 'id="product-1"': shirt() },
+      tailoringApi([tailoredShirt], new Error('down'))
+    )
+
+    const { product } = await service.getProduct('hemd-berlin')
+
+    assert.equal(product.id, 'product-1')
+    assert.equal(product.name, 'Hemd')
+    assert.equal(product.slug, 'hemd')
+    assert.equal(warn.mock.callCount(), 1)
+    warn.mock.restore()
   })
 
   /** Another product whose original German slug is `hemd-berlin`, the tailored slug of product-1 */

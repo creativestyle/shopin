@@ -8,12 +8,12 @@ import { buildInClause } from './build-in-clause'
 
 const logger = new Logger('ProductTailoring')
 
-/** The store's published tailoring (`current`) per product id; a failed read is logged and means none. */
+/** The store's published tailoring (`current`) per product id; `undefined` when the read failed (logged). */
 export async function fetchPublishedTailorings(
   client: Client,
   storeKey: string,
   productIds: string[]
-): Promise<Map<string, ProductTailoringDataApiResponse>> {
+): Promise<Map<string, ProductTailoringDataApiResponse> | undefined> {
   if (productIds.length === 0) {
     return new Map()
   }
@@ -41,6 +41,6 @@ export async function fetchPublishedTailorings(
       { err, ctStoreKey: storeKey },
       `Failed to read product tailoring in commercetools Store "${storeKey}".`
     )
-    return new Map()
+    return undefined
   }
 }

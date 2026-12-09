@@ -73,7 +73,7 @@ export class ProductService {
           await fetchPublishedTailorings(this.client, storeKey, [
             byOriginalSlug.id,
           ])
-        ).get(byOriginalSlug.id),
+        )?.get(byOriginalSlug.id),
       })
     if (!found) {
       throw new NotFoundException(`Product not found for slug: ${productSlug}`)
@@ -201,7 +201,7 @@ export class ProductService {
       .results[0]
   }
 
-  /** The product and its tailoring, while the tailoring still has this slug (the index may be older) */
+  /** The product and its tailoring, while the tailoring still has this slug; on a failed tailoring read the index is trusted */
   private async findByTailoredSlug(
     productId: string,
     storeKey: string,
@@ -211,7 +211,7 @@ export class ProductService {
   ): Promise<
     | {
         original: ProductProjectionApiResponse
-        tailoring: ProductTailoringDataApiResponse
+        tailoring?: ProductTailoringDataApiResponse
       }
     | undefined
   > {
@@ -219,8 +219,14 @@ export class ProductService {
       this.findProduct(`id="${productId}"`, prices),
       fetchPublishedTailorings(this.client, storeKey, [productId]),
     ])
+    if (!original) {
+      return undefined
+    }
+    if (!tailorings) {
+      return { original }
+    }
     const tailoring = tailorings.get(productId)
-    return original && tailoring?.slug?.[language] === slug
+    return tailoring?.slug?.[language] === slug
       ? { original, tailoring }
       : undefined
   }
