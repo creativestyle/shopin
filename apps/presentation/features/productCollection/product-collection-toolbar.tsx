@@ -139,7 +139,7 @@ export function ProductCollectionToolbar({
         >
           <SelectTrigger
             className='h-10 shrink-0 cursor-pointer rounded-3xl border-0 bg-gray-100 px-3 text-sm font-bold'
-            aria-label={t('topbar.sortBy')}
+            aria-label={t('topbar.sortByValue', { value: currentSortLabel })}
           >
             <span>{currentSortLabel}</span>
           </SelectTrigger>

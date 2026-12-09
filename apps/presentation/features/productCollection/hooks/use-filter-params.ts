@@ -10,8 +10,8 @@ import {
   SEARCH_PARAM_SALE_ONLY,
   SEARCH_PARAM_PRICE_MIN,
   SEARCH_PARAM_PRICE_MAX,
-  type SortOption,
 } from '@config/constants'
+import { SortSchema } from '@core/contracts/product-collection/product-collection-page'
 
 export function parseFilters(
   raw: string | null | undefined
@@ -40,8 +40,10 @@ function parseOptionalNumber(
 export function useFilterState() {
   const searchParams = useSearchParams()
 
-  const currentSort = (searchParams?.get(SEARCH_PARAM_SORT) ??
-    DEFAULT_SORT_OPTION) as SortOption
+  // An old or unknown value shows the default the BFF lists by
+  const currentSort = SortSchema.parse(
+    searchParams?.get(SEARCH_PARAM_SORT) ?? undefined
+  )
   const saleOnly = searchParams?.get(SEARCH_PARAM_SALE_ONLY) === 'true'
   const priceMin = parseOptionalNumber(
     searchParams?.get(SEARCH_PARAM_PRICE_MIN)

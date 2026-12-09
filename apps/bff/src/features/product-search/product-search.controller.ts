@@ -17,6 +17,7 @@ import {
 } from '@core/contracts/product-collection/product-collection-page'
 import { ZodQuery } from '../../common/validation'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
+import type { SortOption } from '@config/constants'
 
 @Controller('productSearch')
 @ApiTags('productSearch')
@@ -40,7 +41,7 @@ export class ProductSearchController {
     @ZodQuery(FiltersSchema, 'filters') filters: Filters,
     @ZodQuery(PriceMinSchema, 'priceMin') priceMin: number | undefined,
     @ZodQuery(PriceMaxSchema, 'priceMax') priceMax: number | undefined,
-    @ZodQuery(SortSchema, 'sort') sort: string,
+    @ZodQuery(SortSchema, 'sort') sort: SortOption,
     @ZodQuery(SaleOnlySchema, 'saleOnly') saleOnly: boolean
   ): Promise<ProductSearchResponse> {
     return ProductSearchResponseSchema.strip().parse(

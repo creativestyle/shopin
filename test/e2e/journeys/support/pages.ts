@@ -129,7 +129,7 @@ export async function readProductHref(link: Locator): Promise<string> {
 const outsideInert = (page: Page) => page.locator(':not([inert], [inert] *)')
 
 /** The main navigation: links in the header on desktop, a menu sheet on the phone. */
-const mainNavigation = {
+export const mainNavigation = {
   link: (page: Page, name: string) =>
     layout.header(page).getByRole('link', { name, exact: true }),
   logo: (page: Page) =>
@@ -153,6 +153,20 @@ const mainNavigation = {
       .menu(page)
       .getByRole('link', { name: t('common.viewAll'), exact: true })
       .and(outsideInert(page)),
+  /** Links of the phone menu whose name matches `name`. */
+  links: (page: Page, name: RegExp) =>
+    mainNavigation.menu(page).getByRole('link', { name }),
+}
+
+/** Opens the phone menu. */
+export async function openPhoneMenu(page: Page) {
+  // The menu button is server-rendered: a tap before hydration does nothing, so tap again while it stays closed
+  await expect(async () => {
+    if (!(await mainNavigation.menu(page).isVisible())) {
+      await mainNavigation.menuButton(page).click()
+    }
+    await expect(mainNavigation.menu(page)).toBeVisible({ timeout: 1_000 })
+  }).toPass()
 }
 
 /** Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu. */
@@ -167,13 +181,7 @@ export async function openFromNavigation(
     await mainNavigation.logo(page).hover()
     return
   }
-  // The menu button is server-rendered: a tap before hydration does nothing, so tap again while it stays closed
-  await expect(async () => {
-    if (!(await mainNavigation.menu(page).isVisible())) {
-      await mainNavigation.menuButton(page).click()
-    }
-    await expect(mainNavigation.menu(page)).toBeVisible({ timeout: 1_000 })
-  }).toPass()
+  await openPhoneMenu(page)
   await mainNavigation.menuEntry(page, name).click()
   await mainNavigation.viewAll(page).click()
   await expect(mainNavigation.menu(page)).toBeHidden()
@@ -204,11 +212,12 @@ const h1 = (page: Page, name: string | RegExp) =>
 export const categoryPage = {
   sortBy: (page: Page) =>
     page.getByRole('combobox', { name: t('productCollection.topbar.sortBy') }),
+  /** The open sort menu: the page's only listbox while it is open. */
+  sortMenu: (page: Page) => page.getByRole('listbox'),
+  /** The options of the open sort menu, in the order it lists them. */
+  sortOptions: (page: Page) => categoryPage.sortMenu(page).getByRole('option'),
   sortOption: (page: Page, option: SortOption) =>
-    page.getByRole('option', {
-      name: t(`productCollection.sorting.${option}`),
-      exact: true,
-    }),
+    page.getByRole('option', { name: sortLabel(option), exact: true }),
   allFilters: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('productCollection.topbar.allFilters'),
@@ -297,13 +306,26 @@ export async function expectFilteredList(
     .toBeLessThanOrEqual(Math.min(optionCount, ITEMS_PER_PAGE))
 }
 
+/** A sort order's label, as the sort menu shows it. */
+export const sortLabel = (option: SortOption) =>
+  t(`productCollection.sorting.${option}`)
+
+/** Opens the sort menu of a category or the search page. */
+export async function openSortMenu(page: Page) {
+  // The sort control is a client component: a click before hydration does nothing, so click again while it stays closed
+  await expect(async () => {
+    if (!(await categoryPage.sortMenu(page).isVisible())) {
+      await categoryPage.sortBy(page).click()
+    }
+    await expect(categoryPage.sortMenu(page)).toBeVisible({ timeout: 1_000 })
+  }).toPass()
+}
+
 /** Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows. */
 export async function chooseSort(page: Page, option: SortOption) {
-  await categoryPage.sortBy(page).click()
+  await openSortMenu(page)
   await categoryPage.sortOption(page, option).click()
-  await expect(categoryPage.sortBy(page)).toHaveText(
-    t(`productCollection.sorting.${option}`)
-  )
+  await expect(categoryPage.sortBy(page)).toHaveText(sortLabel(option))
 }
 
 /** Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`). */

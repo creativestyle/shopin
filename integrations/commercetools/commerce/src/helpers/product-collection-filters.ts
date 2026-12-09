@@ -169,10 +169,10 @@ export function buildSortExpressions(
       return [{ field: 'name', language, order: desc }]
     case SORT_OPTIONS.NEWEST:
       return [{ field: 'createdAt', order: desc }]
-    // top-sellers and review-score not available in CT product search
-    case SORT_OPTIONS.TOP_SELLERS:
-    case SORT_OPTIONS.REVIEW_SCORE:
-    default:
-      return [{ field: 'createdAt', order: desc }]
+    default: {
+      // A new sort option fails to compile here until commercetools sorts by it
+      const unsupported: never = sort
+      throw new Error(`Unsupported sort option: ${String(unsupported)}`)
+    }
   }
 }

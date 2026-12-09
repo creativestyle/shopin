@@ -43,6 +43,8 @@ In the copy:
 
 The types guide each method: the service interfaces in `core/contracts` say what is called with what, and each
 answer must parse with its schema. Optional schema fields may stay empty; the storefront then leaves that part out.
+The storefront offers every sort in `VALID_SORT_OPTIONS` (`config/constants/src/sorting.ts`): implement each one, in
+an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort.
 
 ## 3. Make it the shop's commerce
 

@@ -10,7 +10,7 @@ A search term starting with `zzz` finds nothing, so tests can reach the empty se
 
 One product, `e2e-product-in-two-categories`, is listed first on two category pages, `e2e-category-a` and `e2e-category-b` (`PRODUCT_IN_TWO_CATEGORIES`), so tests can reach a product with two categories.
 
-Category pages sort by price (the price shown, discounted where there is one) and by name; the other sort options keep the generated order.
+Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
 
 ## Service Provider
 

@@ -1,4 +1,4 @@
-import { SORT_OPTIONS } from '@config/constants'
+import { SORT_OPTIONS, VALID_SORT_OPTIONS } from '@config/constants'
 import type { ProductCardWithAttributes } from '../generators'
 import { sortProductCards } from '../helpers/product-card-filters'
 
@@ -52,7 +52,23 @@ describe('mock sortProductCards', () => {
     ])
   })
 
-  it('keeps the generated order for options it has no data for', () => {
-    expect(sortProductCards(CARDS, SORT_OPTIONS.TOP_SELLERS)).toBe(CARDS)
+  it('orders by name, Z to A', () => {
+    expect(names(sortProductCards(CARDS, SORT_OPTIONS.NAME_DESC))).toEqual([
+      'Delta',
+      'Charlie',
+      'Bravo',
+      'Alpha',
+    ])
+  })
+
+  it('lists newest first by keeping the generated order, which is newest first', () => {
+    expect(sortProductCards(CARDS, SORT_OPTIONS.NEWEST)).toBe(CARDS)
+  })
+
+  it('gives every offered sort option its own order', () => {
+    const orders = VALID_SORT_OPTIONS.map((sort) =>
+      names(sortProductCards(CARDS, sort)).join()
+    )
+    expect(new Set(orders).size).toBe(VALID_SORT_OPTIONS.length)
   })
 })

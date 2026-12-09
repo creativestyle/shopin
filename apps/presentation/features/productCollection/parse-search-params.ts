@@ -29,10 +29,7 @@ export function parsePlpSearchParams(
   const page =
     !isNaN(parsedPage) && parsedPage >= MIN_PAGE ? parsedPage : MIN_PAGE
 
-  const sortResult = SortSchema.safeParse(search.sort)
-  const sort: SortOption = sortResult.success
-    ? sortResult.data
-    : DEFAULT_SORT_OPTION
+  const sort = SortSchema.parse(search.sort)
 
   const filtersResult = FiltersSchema.safeParse(search.filters)
   const filters = filtersResult.success ? filtersResult.data : undefined

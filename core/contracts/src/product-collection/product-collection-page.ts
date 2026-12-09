@@ -10,7 +10,6 @@ import {
   MAX_ITEMS_PER_PAGE,
   VALID_SORT_OPTIONS,
   DEFAULT_SORT_OPTION,
-  type SortOption,
 } from '@config/constants'
 
 export const ProductCollectionPageResponseSchema = PageResponseSchema.extend({
@@ -48,17 +47,8 @@ export const LimitSchema = z.coerce
   .optional()
   .default(ITEMS_PER_PAGE)
 
-// Schema for sort parameter
-export const SortSchema = z
-  .string()
-  .refine(
-    (val): val is SortOption => VALID_SORT_OPTIONS.includes(val as SortOption),
-    {
-      message: `Sort must be one of: ${VALID_SORT_OPTIONS.join(', ')}`,
-    }
-  )
-  .optional()
-  .default(DEFAULT_SORT_OPTION)
+// Schema for sort parameter: a missing, unknown or repeated value falls back to the default
+export const SortSchema = z.enum(VALID_SORT_OPTIONS).catch(DEFAULT_SORT_OPTION)
 
 // Base filters schema - Record of attribute name to array of selected values
 const FiltersRecordSchema = z.record(z.string(), z.array(z.string()))
