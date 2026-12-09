@@ -5,6 +5,7 @@ import type { Request } from 'express'
 import { DataSourceFactory } from './data-source.factory'
 import {
   isPlatformSignIn,
+  optionProviders,
   PLATFORM_SIGN_IN,
   SELECTION,
   selectionFor,
@@ -16,6 +17,8 @@ import {
 import { readSelection } from '@config/shop'
 
 const { all } = SHOP_INTEGRATIONS
+// Each integration's options from the shop config, under its port's options token
+const options = optionProviders(SHOP_INTEGRATIONS)
 
 /** The integrations whose platform rejected the credentials at start: each one's check, once, in parallel. SHOPin's
  * categories only: a shop's own category gets its raw port (`own()`), so nothing would answer 503 for it. */
@@ -54,6 +57,7 @@ async function checkCredentials(
   // Only the integrations setup installed for the shop config
   imports: all.map(({ integration }) => integration.module as never),
   providers: [
+    ...options,
     {
       provide: SELECTION,
       scope: Scope.REQUEST,
@@ -93,6 +97,11 @@ async function checkCredentials(
         ),
     },
   ],
-  exports: [SELECTION, DataSourceFactory, PLATFORM_SIGN_IN],
+  exports: [
+    SELECTION,
+    DataSourceFactory,
+    PLATFORM_SIGN_IN,
+    ...options.map(({ provide }) => provide),
+  ],
 })
 export class DataSourceModule {}

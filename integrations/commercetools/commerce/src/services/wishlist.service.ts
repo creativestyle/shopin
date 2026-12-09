@@ -8,7 +8,12 @@ import type {
 } from '@core/contracts/wishlist/wishlist'
 import { UserClientService } from '../client/user-client.service'
 import { mapShoppingListToWishlist } from '../mappers/wishlist'
+import { CommercetoolsStores } from '../config/stores'
 import { isNotFoundError } from '../helpers/is-not-found-error'
+import type {
+  ByProjectKeyRequestBuilder,
+  ShoppingList,
+} from '@commercetools/platform-sdk'
 
 @Injectable({ scope: Scope.REQUEST })
 export class WishlistService {
@@ -16,8 +21,19 @@ export class WishlistService {
 
   constructor(
     private readonly userClientService: UserClientService,
-    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider
+    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
+    private readonly stores: CommercetoolsStores
   ) {}
+
+  /** Priced like the product page: by the store's price selection */
+  private async toWishlist(
+    list: ShoppingList,
+    language: string,
+    client: ByProjectKeyRequestBuilder
+  ) {
+    const prices = await this.stores.priceSelection(language)
+    return mapShoppingListToWishlist(list, language, client, prices)
+  }
 
   private async getCurrentLanguage(): Promise<string> {
     return this.languageProvider.getCurrentLanguage()
@@ -54,7 +70,7 @@ export class WishlistService {
       throw error
     }
 
-    const fullWishlist = await mapShoppingListToWishlist(
+    const fullWishlist = await this.toWishlist(
       response.body,
       currentLanguage,
       client
@@ -90,7 +106,7 @@ export class WishlistService {
       .execute()
 
     if (existingResponse.body.results.length > 0) {
-      return await mapShoppingListToWishlist(
+      return await this.toWishlist(
         existingResponse.body.results[0],
         currentLanguage,
         client
@@ -110,11 +126,7 @@ export class WishlistService {
       })
       .execute()
 
-    return await mapShoppingListToWishlist(
-      createResponse.body,
-      currentLanguage,
-      client
-    )
+    return await this.toWishlist(createResponse.body, currentLanguage, client)
   }
 
   async addToWishlist(
@@ -151,11 +163,7 @@ export class WishlistService {
       })
       .execute()
 
-    return await mapShoppingListToWishlist(
-      response.body,
-      currentLanguage,
-      client
-    )
+    return await this.toWishlist(response.body, currentLanguage, client)
   }
 
   async removeFromWishlist(
@@ -188,10 +196,6 @@ export class WishlistService {
       })
       .execute()
 
-    return await mapShoppingListToWishlist(
-      response.body,
-      currentLanguage,
-      client
-    )
+    return await this.toWishlist(response.body, currentLanguage, client)
   }
 }

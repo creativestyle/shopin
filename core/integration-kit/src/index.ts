@@ -12,6 +12,10 @@ export type Category = (typeof CATEGORIES)[number]
 export interface IntegrationOption {
   description: string
   default?: string | number | boolean
+  /** The integration cannot start without it: setup refuses a choice that leaves it out. */
+  required?: boolean
+  /** The variable that gives the option when the shop config does not: setup takes a non-empty value as given. */
+  env?: string
 }
 
 /** What an integration package declares about itself: one per package, in `src/descriptor.ts`. A shop's own
@@ -26,6 +30,8 @@ export interface IntegrationDescriptor<C extends string = Category> {
   /** Environment variables it reads when set. */
   optionalEnv?: readonly string[]
   options: Readonly<Record<string, IntegrationOption>>
+  /** The options `npm run use demo` gives it in the shop config, e.g. the demo project's own store keys. */
+  demo?: IntegrationOptions
   /** Integrations it only works with, per category (e.g. a platform's own sign-in needs that platform's commerce). */
   requires?: Readonly<Partial<Record<Category, string>>>
   /** A psp whose payment page authorizes through the BFF's demo route, with no provider behind it: the BFF then
@@ -156,5 +162,14 @@ export type CmsPreviewEntry = (
 export type ShopConfig<Own extends string = never> = {
   demo: boolean
   categories?: readonly Own[]
-  commerce: string | string[]
-} & Partial<Record<Exclude<Category, 'commerce'> | Own, string | string[]>>
+  commerce: Choice | Choice[]
+} & Partial<Record<Exclude<Category, 'commerce'> | Own, Choice | Choice[]>>
+
+/** An integration by its folder name, or with options it declares: `{ use: 'platform', options: { storeKeys } }`. */
+export type Choice = string | { use: string; options: IntegrationOptions }
+
+/** The option values a shop config gives one integration, by the names its descriptor declares. The config is committed: no secrets here, those are env variables. */
+export type IntegrationOptions = Readonly<Record<string, unknown>>
+
+/** The token under which the BFF provides an integration its options: its port token, suffixed. */
+export const optionsToken = (port: string) => `${port}:options`
