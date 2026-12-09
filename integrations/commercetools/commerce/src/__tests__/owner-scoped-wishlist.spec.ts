@@ -1,3 +1,4 @@
+import { fakeStores } from './fake-stores'
 import { UserClientService } from '../client/user-client.service'
 import { WishlistService } from '../services/wishlist.service'
 
@@ -58,9 +59,11 @@ describe('commercetools wishlist for a guest of a shop without sign-in', () => {
       { getClient: () => project } as never,
       { getOwner: async () => GUEST }
     )
-    const wishlists = new WishlistService(userClient, {
-      getCurrentLanguage: () => 'en-US',
-    })
+    const wishlists = new WishlistService(
+      userClient,
+      { getCurrentLanguage: () => 'en-US' },
+      fakeStores()
+    )
 
     const { id } = await wishlists.getOrCreateWishlist()
     await wishlists.addToWishlist(id, { productId: 'shirt', variantId: '1' })

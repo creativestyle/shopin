@@ -3,15 +3,24 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { parseEnv } from 'util'
 import { config, installed as shopInstalled } from '@config/shop'
-import type { Category } from '@core/integration-kit'
-import { resolveIntegrations, type InstalledIntegration } from './shop'
+import {
+  optionsToken,
+  type Category,
+  type IntegrationOption,
+} from '@core/integration-kit'
+import {
+  optionProviders,
+  resolveIntegrations,
+  type InstalledIntegration,
+} from './shop'
 import { loadEnvFile } from './shop-env'
 
 const installed = (
   id: string,
   category: Category | 'reviews',
   env: string[] = [],
-  optionalEnv: string[] = []
+  optionalEnv: string[] = [],
+  options: Record<string, IntegrationOption> = {}
 ): InstalledIntegration => ({
   id,
   integration: {
@@ -21,7 +30,7 @@ const installed = (
       description: id,
       env,
       optionalEnv,
-      options: {},
+      options,
     },
     module: class {},
     port: `${id}-${category}`,
@@ -126,6 +135,25 @@ describe('the variables a configured integration needs, at start', () => {
     expect(shop.shop.categories.commerce).toEqual(['mock'])
   })
 
+  it('keeps the options of what a demo serves after leaving a vendor out', () => {
+    const storeKeys = { 'en-US': 'us-store' }
+    const shop = resolveIntegrations(
+      {
+        demo: true,
+        commerce: ['platform', { use: 'other', options: { storeKeys } }],
+      },
+      [
+        ct,
+        installed('other', 'commerce', [], [], {
+          storeKeys: { description: '' },
+        }),
+      ],
+      {}
+    )
+    expect(ids(shop.byCategory.commerce)).toEqual(['other'])
+    expect(shop.shop.options.commerce).toEqual({ other: { storeKeys } })
+  })
+
   it('leaves out of a demo what requires a vendor left out, and serves the category with the next one', () => {
     const finder = installed('finder', 'search', ['FINDER_KEY'])
     finder.integration.descriptor.requires = { commerce: 'platform' }
@@ -178,5 +206,40 @@ describe('the root .env', () => {
 
   it('is optional', () => {
     expect(() => loadEnvFile(join(dir, '.env'))).not.toThrow()
+  })
+})
+
+describe('optionProviders', () => {
+  it("provides each integration the options the shop config gives it, under its port's options token", () => {
+    const storeKeys = { 'en-US': 'us-store', 'de-DE': 'eu-store' }
+    const shop = resolveIntegrations(
+      {
+        demo: true,
+        commerce: [{ use: 'platform', options: { storeKeys } }, 'mock'],
+      },
+      [
+        installed('platform', 'commerce', [], [], {
+          storeKeys: { description: '' },
+        }),
+        mock,
+      ]
+    )
+
+    expect(optionProviders(shop)).toEqual([
+      {
+        provide: optionsToken('platform-commerce'),
+        useValue: { storeKeys },
+      },
+      { provide: optionsToken('mock-commerce'), useValue: {} },
+    ])
+  })
+
+  it('starts without a required option that a variable can give: the integration checks the variable itself', () => {
+    const platform = installed('platform', 'commerce', [], [], {
+      storeKeys: { description: '', required: true, env: 'STORE_KEYS' },
+    })
+    expect(() =>
+      resolveIntegrations({ demo: false, commerce: 'platform' }, [platform])
+    ).not.toThrow()
   })
 })

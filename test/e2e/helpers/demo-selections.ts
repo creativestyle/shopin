@@ -13,7 +13,9 @@ const shop: ShopConfig = config
 function pick(position: number): Selection {
   return Object.fromEntries(
     CATEGORIES.flatMap((category) => {
-      const ids = [shop[category] ?? []].flat()
+      const ids = [shop[category] ?? []]
+        .flat()
+        .map((choice) => (typeof choice === 'object' ? choice.use : choice))
       const id = ids[position] ?? ids[0]
       return id ? [[category, id]] : []
     })
