@@ -13,10 +13,11 @@ const CT_DISCOUNT_CODE = {
 
 // Catalog of the commercetools project in the root .env; update if it changes.
 // Every product there is discounted, and only the V-Plugin Starter Bundle has a
-// 30-day lowest price. No product is assigned to two categories, so the
-// two-category test reports as not run until one is. The brand attribute is
-// labelled only in `en` and `de`, not per region, so the storefront shows its
-// first label, Brand, in both
+// 30-day lowest price. Every de-DE slug equals the en-US one, so the language
+// switch keeps the slug (#573). No product is assigned to two categories, so
+// the two-category test reports as not run until one is. The brand attribute
+// is labelled only in `en` and `de`, not per region, so the storefront shows
+// its first label, Brand, in both
 export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/microphones',
@@ -31,6 +32,10 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
+    localizedProduct: {
+      path: '/p/shopin-xlr-microphone-cable',
+      name: 'SHOPin XLR Microphone Cable',
+    },
     address: {
       firstName: 'E2E',
       lastName: 'Shopper',
@@ -60,6 +65,10 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
+    localizedProduct: {
+      path: '/p/shopin-xlr-microphone-cable',
+      name: 'SHOPin XLR Mikrofonkabel',
+    },
     address: {
       firstName: 'E2E',
       lastName: 'Shopper',
