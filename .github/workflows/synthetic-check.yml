@@ -81,7 +81,8 @@ jobs:
   alert:
     name: Open or update the alert issue
     needs: synthetic-check
-    if: ${{ failure() && github.event_name == 'schedule' }}
+    # A check that hits timeout-minutes ends cancelled, not failed
+    if: ${{ always() && github.event_name == 'schedule' && contains(fromJSON('["failure","cancelled"]'), needs.synthetic-check.result) }}
     runs-on: ubuntu-latest
     permissions:
       issues: write
