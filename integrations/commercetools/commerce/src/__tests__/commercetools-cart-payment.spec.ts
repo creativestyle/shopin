@@ -1,3 +1,6 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import { CartPaymentService } from '../services/cart-payment.service'
 
 const money = (centAmount: number) => ({ centAmount, currencyCode: 'EUR' })
@@ -38,8 +41,15 @@ function cart(payment?: {
   }
 }
 
-function createService(body: unknown, updatePayment = jest.fn()) {
-  const createPayment = jest.fn().mockResolvedValue({ body: { id: 'pay-2' } })
+function createService(
+  body: unknown,
+  updatePayment = mock.fn<(id: string, request: unknown) => Promise<unknown>>(
+    async () => undefined
+  )
+) {
+  const createPayment = mock.fn<(request: unknown) => Promise<unknown>>(
+    async () => ({ body: { id: 'pay-2' } })
+  )
   const client = {
     me: () => ({
       carts: () => ({
@@ -55,7 +65,11 @@ function createService(body: unknown, updatePayment = jest.fn()) {
       }),
     }),
   }
-  const cartService = { updateCartWithActions: jest.fn().mockResolvedValue({}) }
+  const cartService = {
+    updateCartWithActions: mock.fn<
+      (id: string, actions: unknown) => Promise<unknown>
+    >(async () => ({})),
+  }
   const service = new CartPaymentService(
     { getClient: async () => client } as never,
     cartService as never,
@@ -82,12 +96,12 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 
     const result = await service.setPaymentMethod('cart-1', request)
 
-    expect(result.paymentInfo).toMatchObject({
+    assert.partialDeepStrictEqual(result.paymentInfo, {
       method: 'invoice',
       status: 'paid',
     })
-    expect(createPayment).not.toHaveBeenCalled()
-    expect(cartService.updateCartWithActions).not.toHaveBeenCalled()
+    assert.equal(createPayment.mock.callCount(), 0)
+    assert.equal(cartService.updateCartWithActions.mock.callCount(), 0)
   })
 
   it('refuses to replace a payment that already went through', async () => {
@@ -98,15 +112,19 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
       })
     )
 
-    await expect(
-      service.setPaymentMethod('cart-1', request)
-    ).rejects.toMatchObject({
-      status: 409,
-      message: expect.stringContaining(
-        'payment has already been successfully processed'
-      ),
-    })
-    expect(cartService.updateCartWithActions).not.toHaveBeenCalled()
+    await assert.rejects(
+      service.setPaymentMethod('cart-1', request),
+      (error: { status: unknown; message: string }) => {
+        assert.equal(error.status, 409)
+        assert.ok(
+          error.message.includes(
+            'payment has already been successfully processed'
+          )
+        )
+        return true
+      }
+    )
+    assert.equal(cartService.updateCartWithActions.mock.callCount(), 0)
   })
 
   it('reuses an open payment with the same method', async () => {
@@ -116,7 +134,7 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 
     await service.setPaymentMethod('cart-1', request)
 
-    expect(createPayment).not.toHaveBeenCalled()
+    assert.equal(createPayment.mock.callCount(), 0)
   })
 
   it('replaces an open payment of another method', async () => {
@@ -124,10 +142,15 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 
     await service.setPaymentMethod('cart-1', request)
 
-    expect(cartService.updateCartWithActions).toHaveBeenCalledWith('cart-1', [
-      { action: 'removePayment', payment: { typeId: 'payment', id: 'pay-1' } },
-      { action: 'addPayment', payment: { typeId: 'payment', id: 'pay-2' } },
-    ])
+    assert.ok(
+      calledWith(cartService.updateCartWithActions, 'cart-1', [
+        {
+          action: 'removePayment',
+          payment: { typeId: 'payment', id: 'pay-1' },
+        },
+        { action: 'addPayment', payment: { typeId: 'payment', id: 'pay-2' } },
+      ])
+    )
   })
 })
 
@@ -139,23 +162,31 @@ describe('CommercetoolsCartPaymentService verifyAndUpdatePaymentAmounts', () => 
 
     await service.verifyAndUpdatePaymentAmounts('cart-1')
 
-    expect(updatePayment).toHaveBeenCalledWith('pay-1', {
-      body: {
-        version: 3,
-        actions: [{ action: 'changeAmountPlanned', amount: money(2000) }],
-      },
-    })
+    assert.ok(
+      calledWith(updatePayment, 'pay-1', {
+        body: {
+          version: 3,
+          actions: [{ action: 'changeAmountPlanned', amount: money(2000) }],
+        },
+      })
+    )
   })
 
   it('passes a platform failure on as the platform threw it', async () => {
     const platformError = Object.assign(new Error('down'), { statusCode: 503 })
     const { service } = createService(
       cart({ method: 'invoice', amountPlanned: 1500 }),
-      jest.fn().mockRejectedValue(platformError)
+      mock.fn(async (): Promise<unknown> => {
+        throw platformError
+      })
     )
 
-    await expect(service.verifyAndUpdatePaymentAmounts('cart-1')).rejects.toBe(
-      platformError
+    await assert.rejects(
+      service.verifyAndUpdatePaymentAmounts('cart-1'),
+      (error) => {
+        assert.equal(error, platformError)
+        return true
+      }
     )
   })
 
@@ -168,10 +199,10 @@ describe('CommercetoolsCartPaymentService verifyAndUpdatePaymentAmounts', () => 
       })
     )
 
-    await expect(
-      service.verifyAndUpdatePaymentAmounts('cart-1')
-    ).rejects.toMatchObject({ status: 409 })
-    expect(updatePayment).not.toHaveBeenCalled()
+    await assert.rejects(service.verifyAndUpdatePaymentAmounts('cart-1'), {
+      status: 409,
+    })
+    assert.equal(updatePayment.mock.callCount(), 0)
   })
 
   it('leaves a payment that matches the cart total alone', async () => {
@@ -181,6 +212,6 @@ describe('CommercetoolsCartPaymentService verifyAndUpdatePaymentAmounts', () => 
 
     await service.verifyAndUpdatePaymentAmounts('cart-1')
 
-    expect(updatePayment).not.toHaveBeenCalled()
+    assert.equal(updatePayment.mock.callCount(), 0)
   })
 })

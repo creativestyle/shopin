@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict'
+import { afterEach, describe, it, mock } from 'node:test'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import { classifyContentfulError } from '../errors'
 import {
   CONTENTFUL_TIMEOUT_MS,
@@ -10,11 +13,11 @@ describe('the Contentful GraphQL client', () => {
   const original = globalThis.fetch
   afterEach(() => {
     globalThis.fetch = original
-    jest.restoreAllMocks()
+    mock.restoreAll()
   })
 
   it('calls the platform fetch, so an unreachable host reads as unavailable', async () => {
-    globalThis.fetch = jest.fn(() =>
+    globalThis.fetch = mock.fn<typeof globalThis.fetch>(() =>
       Promise.reject(new TypeError('fetch failed'))
     )
 
@@ -22,24 +25,22 @@ describe('the Contentful GraphQL client', () => {
       .request('{ pageCollection { total } }')
       .catch((e: unknown) => e)
 
-    expect(classifyContentfulError(error)).toBe('unavailable')
+    assert.equal(classifyContentfulError(error), 'unavailable')
   })
 
   it('gives every call a timeout', async () => {
-    const platformFetch = jest.fn<
-      Promise<Response>,
-      Parameters<typeof globalThis.fetch>
-    >(() =>
+    const platformFetch = mock.fn<typeof globalThis.fetch>(() =>
       Promise.resolve(Response.json({ data: { pageCollection: { total: 0 } } }))
     )
     globalThis.fetch = platformFetch
-    const timeout = jest.spyOn(AbortSignal, 'timeout')
+    const timeout = mock.method(AbortSignal, 'timeout')
 
     await createGraphQLClient(tokens).request('{ pageCollection { total } }')
 
-    expect(timeout).toHaveBeenCalledWith(CONTENTFUL_TIMEOUT_MS)
-    expect(platformFetch.mock.calls[0][1]?.signal).toBe(
-      timeout.mock.results[0].value
+    assert.ok(calledWith(timeout, CONTENTFUL_TIMEOUT_MS))
+    assert.equal(
+      platformFetch.mock.calls[0]?.arguments[1]?.signal,
+      timeout.mock.calls[0]?.result
     )
   })
 })
