@@ -114,11 +114,6 @@ export class DataSourceFactory {
     return isPlatformSignIn(this.integrations, this.request)
   }
 
-  /** Whether the chosen psp declares a demo payment page (`demoAuthorization` in its descriptor). */
-  pspAuthorizesDemoPayment(): boolean {
-    return this.chosen('psp')?.integration.descriptor.demoAuthorization === true
-  }
-
   getCapabilities(): CapabilitiesResponse {
     const id = (category: Category) => this.id(category) ?? null
     return {

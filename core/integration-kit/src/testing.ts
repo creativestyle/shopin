@@ -312,9 +312,6 @@ export async function commerceContract({
       paymentMethodName: 'Contract',
     })
   )
-  await check('verifyAndUpdatePaymentAmounts', undefined, () =>
-    s.cartPaymentService.verifyAndUpdatePaymentAmounts(id)
-  )
   await check('getActiveCart', CartResponseSchema.nullable(), () =>
     carts.getActiveCart()
   )
@@ -450,13 +447,38 @@ export async function commerceContract({
     return list
   })
 
-  // The adopted cart, its payment authorized, becomes an order
-  await check('recordPaymentAuthorization', undefined, () =>
-    s.cartPaymentService.recordPaymentAuthorization(id, 'contract')
+  // The adopted cart, a payment started at its total and confirmed paid, becomes an order naming that payment
+  const total = (await carts.getActiveCart())?.grandTotal
+  if (!total) {
+    problems.push('getActiveCart: the adopted cart has no total to pay')
+    return problems
+  }
+  const payment = {
+    id: `contract-${run}`,
+    amount: total,
+    status: 'paid' as const,
+  }
+  // the cart's first attempt: none before it
+  await check('startPayment', VOID, () =>
+    s.cartPaymentService.startPayment(id, { ...payment, after: undefined })
   )
+  await check('getPaymentAttempts', undefined, async () => {
+    const attempts = await s.cartPaymentService.getPaymentAttempts(id)
+    expect(
+      attempts.some((attempt) => attempt.id === payment.id),
+      'the started payment is not listed'
+    )
+  })
   const order = await check('createOrder', OrderResponseSchema, () =>
-    s.orderService.createOrder({ cartId: id })
+    s.paidOrderService.createOrder(id, payment)
   )
+  await check('findOrder', undefined, async () => {
+    const found = await s.paidOrderService.findOrder(id)
+    expect(
+      found?.order.id === order?.id && found?.paymentId === payment.id,
+      'not the order and the payment that paid it'
+    )
+  })
   await check('getOrder', OrderResponseSchema, async () => {
     const read = await s.orderService.getOrder(order?.id ?? '')
     expect(read.id === order?.id, 'not the order asked for')
