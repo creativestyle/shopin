@@ -1,5 +1,4 @@
 import createMiddleware from 'next-intl/middleware'
-import { trace } from '@opentelemetry/api'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   I18N_CONFIG,
@@ -365,11 +364,10 @@ function route(request: NextRequest): NextResponse {
 
 export default function proxy(request: NextRequest) {
   const response = route(request)
-  // Synthetic traffic: tags this request's span and keeps the browser out of the data layer; grants nothing
+  // Synthetic traffic keeps the browser out of the data layer (spans are marked by tracing); grants nothing
   if (
     request.headers.get(SYNTHETIC_TRAFFIC_HEADER) === SYNTHETIC_TRAFFIC_VALUE
   ) {
-    trace.getActiveSpan()?.setAttribute('synthetic', true)
     response.cookies.set({
       name: SYNTHETIC_TRAFFIC_COOKIE,
       value: SYNTHETIC_TRAFFIC_VALUE,

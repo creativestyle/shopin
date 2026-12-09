@@ -12,6 +12,7 @@ import {
   CapabilitiesResponseSchema,
   type CapabilitiesResponse,
 } from '@core/contracts/capabilities/capabilities'
+import { SYNTHETIC_TRAFFIC_HEADERS } from '../config'
 
 const shop: ShopConfig = config
 const first = (choices?: Choice | Choice[]) => {
@@ -42,7 +43,9 @@ export const isMockRun = (set: IntegrationSet) => set.serves.commerce === 'mock'
 export async function fetchCapabilities(
   bffUrl: string
 ): Promise<CapabilitiesResponse> {
-  const res = await fetch(`${bffUrl}/capabilities`)
+  const res = await fetch(`${bffUrl}/capabilities`, {
+    headers: SYNTHETIC_TRAFFIC_HEADERS,
+  })
   if (!res.ok) {
     throw new Error(`[e2e] GET ${bffUrl}/capabilities: ${res.status}`)
   }

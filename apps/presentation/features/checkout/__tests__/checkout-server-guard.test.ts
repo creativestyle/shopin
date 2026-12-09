@@ -11,7 +11,8 @@ jest.mock('@/lib/navigation', () => ({
 jest.mock('@/lib/bff/core/bff-fetch-server', () => ({
   createBffFetchServer: jest.fn(),
 }))
-jest.mock('@/lib/logger', () => ({ logger: { warn: jest.fn() } }))
+const mockLogger = { warn: jest.fn() }
+jest.mock('@/lib/logger', () => ({ getRequestLogger: async () => mockLogger }))
 // A shop by default; one test runs with the demo on
 let mockDemo: unknown = null
 jest.mock('@/lib/demo.generated', () => ({
@@ -27,7 +28,6 @@ jest.mock('@/lib/logger/logger-context', () => ({
 import { cookies } from 'next/headers'
 import { redirect } from '@/lib/navigation'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
-import { logger } from '@/lib/logger'
 import { runWithRequestVariant } from '@/lib/request-context/variant'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import {
@@ -124,7 +124,7 @@ describe('ensureCheckoutStep', () => {
     await expect(ensureCheckoutStep('shipping')).rejects.toThrow(
       'NEXT_REDIRECT:/cart'
     )
-    expect(logger.warn).toHaveBeenCalled()
+    expect(mockLogger.warn).toHaveBeenCalled()
   })
 
   it('redirects payment to shipping when billing is set but shipping is not', async () => {

@@ -102,7 +102,7 @@ An order a synthetic check places is flagged by its customer, never by the `x-sy
 
 1. Merchant Center → Customers → Customer groups: add one with the key `synthetic-checks`.
 2. Assign each test account to it before the account shops: commercetools takes the group onto a cart when the customer is set, so a cart the account already has keeps no group (delete it).
-3. In every consumer of new orders (fulfilment, the order e-mail, an OMS subscription): skip orders whose `customerGroup` is `synthetic-checks`.
+3. In every consumer of new orders (fulfilment, the order e-mail, an OMS subscription): skip orders in that group. An order's `customerGroup` is a reference (`{ "typeId": "customer-group", "id": "…" }`), not the key: look up the group's id once (`GET /{projectKey}/customer-groups/key=synthetic-checks`) and compare `customerGroup.id` with it, or expand `customerGroup` and compare `customerGroup.obj.key`.
 
 commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account missing from the group, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
 

@@ -1,13 +1,18 @@
 import {
   context,
+  createContextKey,
   diag,
   DiagConsoleLogger,
   DiagLogLevel,
   propagation,
   trace,
+  type TextMapPropagator,
 } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { W3CTraceContextPropagator } from "@opentelemetry/core";
+import {
+  CompositePropagator,
+  W3CTraceContextPropagator,
+} from "@opentelemetry/core";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import {
@@ -16,9 +21,18 @@ import {
   TracerProvider,
   type SpanProcessor,
 } from "@opentelemetry/sdk-trace";
+import {
+  SYNTHETIC_TRAFFIC_HEADER,
+  SYNTHETIC_TRAFFIC_VALUE,
+} from "@config/constants";
 
 // Like the request log (path only): no query string, which can carry tokens and secrets, and no client data
-const URL_ATTRIBUTES = ["http.target", "http.url", "url.full"];
+const URL_ATTRIBUTES = [
+  "http.target",
+  "http.url",
+  "url.full",
+  "next.span_name",
+];
 const DROPPED_ATTRIBUTES = [
   "url.query",
   "client.address",
@@ -33,6 +47,8 @@ const DROPPED_ATTRIBUTES = [
 export const redactSpans: SpanProcessor = {
   onStart: () => {},
   onEnding: (span) => {
+    // Next names a fetch span `fetch GET <full URL>` and copies the name into next.span_name
+    span.updateName(span.name.split("?")[0] ?? span.name);
     const attributes = span.attributes as Record<string, unknown>;
     for (const key of URL_ATTRIBUTES) {
       const value = attributes[key];
@@ -42,6 +58,30 @@ export const redactSpans: SpanProcessor = {
     }
     for (const key of DROPPED_ATTRIBUTES) {
       delete attributes[key];
+    }
+  },
+  onEnd: () => {},
+  forceFlush: async () => {},
+  shutdown: async () => {},
+};
+
+const SYNTHETIC = createContextKey("synthetic traffic");
+
+/** Reads the synthetic-traffic marker from an incoming request's headers into the request's context. */
+export const syntheticTrafficPropagator: TextMapPropagator = {
+  inject: () => {},
+  extract: (ctx, carrier, getter) =>
+    getter.get(carrier, SYNTHETIC_TRAFFIC_HEADER) === SYNTHETIC_TRAFFIC_VALUE
+      ? ctx.setValue(SYNTHETIC, true)
+      : ctx,
+  fields: () => [],
+};
+
+/** Marks every span started in a marked request's context (server, render, fetch spans), not just one. */
+export const markSyntheticSpans: SpanProcessor = {
+  onStart: (span, parentContext) => {
+    if (parentContext.getValue(SYNTHETIC)) {
+      span.setAttribute("synthetic", true);
     }
   },
   onEnd: () => {},
@@ -71,7 +111,15 @@ export function startTracing(serviceName: string): boolean {
   context.setGlobalContextManager(
     new AsyncLocalStorageContextManager().enable(),
   );
-  propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+  // Next.js and the HTTP instrumentation extract each incoming request's headers with this propagator
+  propagation.setGlobalPropagator(
+    new CompositePropagator({
+      propagators: [
+        new W3CTraceContextPropagator(),
+        syntheticTrafficPropagator,
+      ],
+    }),
+  );
   trace.setGlobalTracerProvider(
     new TracerProvider({
       // An incoming traceparent links the trace but never switches recording off
@@ -80,6 +128,7 @@ export function startTracing(serviceName: string): boolean {
         "service.name": process.env.OTEL_SERVICE_NAME?.trim() || serviceName,
       }),
       spanProcessors: [
+        markSyntheticSpans,
         redactSpans,
         new BatchSpanProcessor({ exporter: new OTLPTraceExporter() }),
       ],

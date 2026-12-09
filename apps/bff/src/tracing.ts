@@ -3,21 +3,8 @@
 import './shop/shop-env'
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http'
 import { startTracing } from '@core/logger-config/tracing'
-import {
-  SYNTHETIC_TRAFFIC_HEADER,
-  SYNTHETIC_TRAFFIC_VALUE,
-} from '@config/constants'
 
-// One server span per request, only when an OTLP endpoint is configured; a marked request's span carries `synthetic`
+// One server span per request, only when an OTLP endpoint is configured; startTracing marks a marked request's spans
 if (startTracing('shopin-bff')) {
-  new HttpInstrumentation({
-    requestHook: (span, request) => {
-      if (
-        'headers' in request &&
-        request.headers[SYNTHETIC_TRAFFIC_HEADER] === SYNTHETIC_TRAFFIC_VALUE
-      ) {
-        span.setAttribute('synthetic', true)
-      }
-    },
-  })
+  new HttpInstrumentation()
 }

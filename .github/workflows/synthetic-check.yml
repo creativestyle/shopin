@@ -1,7 +1,9 @@
 name: Synthetic check
 
 # Home, product page and cart against the deployment, as marked synthetic traffic (the journey projects send the
-# synthetic-traffic header). A failure fails only this workflow, so it alerts on its own. It places no order.
+# synthetic-traffic header). A failed scheduled run opens (or comments on) the issue "Synthetic check failing", so it
+# alerts whoever watches the repository, not only the last editor of the cron line. It places no order. GitHub turns
+# off schedules in a public repository after 60 days without activity: re-enable it in the Actions tab.
 on:
   schedule:
     - cron: "*/15 * * * *"
@@ -26,6 +28,9 @@ jobs:
     if: github.event_name != 'schedule' || (vars.SYNTHETIC_STOREFRONT_URL != '' && vars.SYNTHETIC_BFF_URL != '')
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
     env:
       E2E_STOREFRONT_URL: ${{ vars.SYNTHETIC_STOREFRONT_URL }}
       E2E_BFF_URL: ${{ vars.SYNTHETIC_BFF_URL }}
@@ -74,3 +79,17 @@ jobs:
             test/e2e/playwright-report
             test/e2e/test-results
           retention-days: 7
+
+      - name: Open or update the alert issue
+        if: ${{ failure() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Synthetic check failing"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "Home, product page or cart failed against the deployment: $RUN_URL. Close this issue once the check passes again."
+          fi

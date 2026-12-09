@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { cookies, headers } from 'next/headers'
 import {
   CORRELATION_ID_COOKIE,
@@ -9,6 +10,7 @@ import {
   generateCorrelationId,
   isValidCorrelationId,
 } from '@core/logger-config'
+import { logger } from './logger'
 
 /** Correlation ID from x-correlation-id header, then correlationId cookie, then generated. User-provided values are validated to avoid log pollution. */
 export async function getCorrelationId(): Promise<string> {
@@ -40,3 +42,8 @@ export async function isSyntheticRequest(): Promise<boolean> {
     return false
   }
 }
+
+/** Logger for one request's per-user server code: binds `synthetic: true` on marked requests. Cached and ISR code keeps `logger`. */
+export const getRequestLogger = cache(async () =>
+  (await isSyntheticRequest()) ? logger.child({ synthetic: true }) : logger
+)
