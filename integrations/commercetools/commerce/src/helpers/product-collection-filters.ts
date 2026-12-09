@@ -159,6 +159,12 @@ export function buildSortExpressions(
   const desc: SearchSortOrder = 'desc'
 
   switch (sort) {
+    case SORT_OPTIONS.BEST_MATCH:
+      // Equal scores are common (the query is name wildcards): newest breaks ties so pages don't repeat or skip
+      return [
+        { field: 'score', order: desc },
+        { field: 'createdAt', order: desc },
+      ]
     case SORT_OPTIONS.PRICE_ASC:
       return [{ field: 'variants.prices.centAmount', order: asc }]
     case SORT_OPTIONS.PRICE_DESC:

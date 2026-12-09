@@ -1,4 +1,4 @@
-import { SORT_OPTIONS, VALID_SORT_OPTIONS } from '@config/constants'
+import { SORT_OPTIONS, SORT_OPTIONS_BY_LISTING } from '@config/constants'
 import type { ProductCardWithAttributes } from '../generators'
 import { sortProductCards } from '../helpers/product-card-filters'
 
@@ -65,10 +65,15 @@ describe('mock sortProductCards', () => {
     expect(sortProductCards(CARDS, SORT_OPTIONS.NEWEST)).toBe(CARDS)
   })
 
-  it('gives every offered sort option its own order', () => {
-    const orders = VALID_SORT_OPTIONS.map((sort) =>
+  it('lists best match in the order the search returned', () => {
+    expect(sortProductCards(CARDS, SORT_OPTIONS.BEST_MATCH)).toBe(CARDS)
+  })
+
+  it('gives every sort a category offers its own order', () => {
+    const sorts = SORT_OPTIONS_BY_LISTING.category
+    const orders = sorts.map((sort) =>
       names(sortProductCards(CARDS, sort)).join()
     )
-    expect(new Set(orders).size).toBe(VALID_SORT_OPTIONS.length)
+    expect(new Set(orders).size).toBe(sorts.length)
   })
 })

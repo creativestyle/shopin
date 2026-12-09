@@ -1,8 +1,15 @@
-import { SORT_OPTIONS, VALID_SORT_OPTIONS } from '@config/constants'
+import { SORT_OPTIONS, SORT_OPTIONS_BY_LISTING } from '@config/constants'
 import { buildSortExpressions } from '../helpers/product-collection-filters'
 
 describe('commercetools buildSortExpressions', () => {
   it.each([
+    [
+      SORT_OPTIONS.BEST_MATCH,
+      [
+        { field: 'score', order: 'desc' },
+        { field: 'createdAt', order: 'desc' },
+      ],
+    ],
     [SORT_OPTIONS.NEWEST, [{ field: 'createdAt', order: 'desc' }]],
     [
       SORT_OPTIONS.PRICE_ASC,
@@ -25,9 +32,10 @@ describe('commercetools buildSortExpressions', () => {
   })
 
   it('gives every offered sort option its own expression', () => {
-    const expressions = VALID_SORT_OPTIONS.map((sort) =>
+    const sorts = SORT_OPTIONS_BY_LISTING.search
+    const expressions = sorts.map((sort) =>
       JSON.stringify(buildSortExpressions(sort, 'en-US'))
     )
-    expect(new Set(expressions).size).toBe(VALID_SORT_OPTIONS.length)
+    expect(new Set(expressions).size).toBe(sorts.length)
   })
 })

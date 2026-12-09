@@ -8,8 +8,9 @@ import {
   MIN_PAGE,
   MIN_ITEMS_PER_PAGE,
   MAX_ITEMS_PER_PAGE,
-  VALID_SORT_OPTIONS,
-  DEFAULT_SORT_OPTION,
+  SORT_OPTIONS_BY_LISTING,
+  defaultSort,
+  type Listing,
 } from '@config/constants'
 
 export const ProductCollectionPageResponseSchema = PageResponseSchema.extend({
@@ -47,8 +48,9 @@ export const LimitSchema = z.coerce
   .optional()
   .default(ITEMS_PER_PAGE)
 
-// Schema for sort parameter: a missing, unknown or repeated value falls back to the default
-export const SortSchema = z.enum(VALID_SORT_OPTIONS).catch(DEFAULT_SORT_OPTION)
+// Schema for a listing's sort parameter: a missing, unknown, repeated or not offered value falls back to its default
+export const sortSchema = (listing: Listing) =>
+  z.enum(SORT_OPTIONS_BY_LISTING[listing]).catch(defaultSort(listing))
 
 // Base filters schema - Record of attribute name to array of selected values
 const FiltersRecordSchema = z.record(z.string(), z.array(z.string()))
@@ -94,7 +96,7 @@ export const ProductCollectionPageRequestSchema = z.object({
   productCollectionSlug: ProductCollectionSlugSchema,
   page: PageSchema,
   limit: LimitSchema,
-  sort: SortSchema,
+  sort: sortSchema('category'),
   filters: FiltersSchema,
   saleOnly: SaleOnlySchema,
   priceMin: PriceMinSchema,

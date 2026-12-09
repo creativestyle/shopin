@@ -7,7 +7,7 @@ import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
 import type { ProductSearchParams } from '@core/contracts/core/data-source-interfaces'
 import {
-  DEFAULT_SORT_OPTION,
+  defaultSort,
   MIN_PAGE,
   SEARCH_POPUP_PRODUCT_LIMIT,
 } from '@config/constants'
@@ -73,7 +73,7 @@ export class ProductSearchService {
     filters,
     priceMin,
     priceMax,
-    sort = DEFAULT_SORT_OPTION,
+    sort = defaultSort('search'),
     saleOnly = false,
   }: ProductSearchParams): Promise<ProductSearchResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()

@@ -1,4 +1,4 @@
-import { VALID_SORT_OPTIONS } from '@config/constants'
+import { SORT_OPTIONS, SORT_OPTIONS_BY_LISTING } from '@config/constants'
 import {
   buildAlgoliaSortReplicas,
   resolveAlgoliaSortIndex,
@@ -11,24 +11,28 @@ describe('Algolia sort indices', () => {
 
   it.each(
     LANGUAGES.flatMap((language) =>
-      VALID_SORT_OPTIONS.map((sort) => [sort, language] as const)
+      SORT_OPTIONS_BY_LISTING.category.map((sort) => [sort, language] as const)
     )
-  )(
-    'sorts %s in %s on a replica the sync script creates',
-    (sort, language) => {
-      const indexName = resolveAlgoliaSortIndex('products', sort, language)
-      expect(replicas.map((replica) => replica.indexName)).toContain(
-        indexName
-      )
-    }
-  )
+  )('sorts %s in %s on a replica the sync script creates', (sort, language) => {
+    const indexName = resolveAlgoliaSortIndex('products', sort, language)
+    expect(replicas.map((replica) => replica.indexName)).toContain(indexName)
+  })
+
+  it('searches best match on the primary index, which is no replica', () => {
+    expect(
+      resolveAlgoliaSortIndex('products', SORT_OPTIONS.BEST_MATCH, 'en-US')
+    ).toBe('products')
+    expect(replicas.map((replica) => replica.indexName)).not.toContain(
+      'products'
+    )
+  })
 
   it('gives every offered sort option its own index', () => {
-    const indices = VALID_SORT_OPTIONS.map((sort) =>
+    const sorts = SORT_OPTIONS_BY_LISTING.search
+    const indices = sorts.map((sort) =>
       resolveAlgoliaSortIndex('products', sort, 'en-US')
     )
-    expect(new Set(indices).size).toBe(VALID_SORT_OPTIONS.length)
-    expect(indices).not.toContain('products')
+    expect(new Set(indices).size).toBe(sorts.length)
   })
 
   it('ranks each replica by the field its sort names', () => {

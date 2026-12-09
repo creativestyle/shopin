@@ -1,11 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common'
 import { MOCK_API, MockApi } from '../client/client.module'
 import { LANGUAGE_TOKEN, resolveCurrencyFromLanguage } from '@core/i18n'
-import {
-  DEFAULT_SORT_OPTION,
-  ITEMS_PER_PAGE,
-  MIN_PAGE,
-} from '@config/constants'
+import { defaultSort, ITEMS_PER_PAGE, MIN_PAGE } from '@config/constants'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductSearchParams } from '@core/contracts/core/data-source-interfaces'
 import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
@@ -73,7 +69,7 @@ export class ProductSearchService {
       priceMin,
       priceMax,
       saleOnly,
-      sort = DEFAULT_SORT_OPTION,
+      sort = defaultSort('search'),
     } = options
 
     const allProducts = this.generateMatches(query)

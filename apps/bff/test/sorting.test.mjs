@@ -1,6 +1,6 @@
-// Sorting through the BFF on the mock's commerce: each offered sort comes back in the order its label says, and an
-// unknown or repeated `sort` falls back to the default instead of failing the request.
-import { after, before, test } from 'node:test'
+// Sorting through the BFF on the mock's commerce: each offered sort comes back in the order its label says, and a
+// missing, unknown, repeated or not offered `sort` falls back to the listing's default instead of failing the request.
+import { after, before, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -21,7 +21,7 @@ Object.assign(process.env, {
 
 const require = createRequire(import.meta.url)
 const wiring = require('@config/shop')
-const { SORT_OPTIONS, DEFAULT_SORT_OPTION } = require('@config/constants')
+const { SORT_OPTIONS, defaultSort } = require('@config/constants')
 const CASES = onlyTheMock(wiring, ['commerce'])
 const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
 
@@ -38,13 +38,37 @@ after(() => app?.close())
 
 const LISTINGS = {
   collection: {
+    kind: 'category',
     path: '/bff/productCollection/slug/women/page?limit=100',
     products: (body) => body.productList,
+    service: 'product-collection',
+    method: 'getProductCollectionPage',
+    sortOf: (args) => args[3],
   },
   search: {
+    kind: 'search',
     path: '/bff/productSearch?query=shirt&limit=100',
     products: (body) => body.products,
+    service: 'product-search',
+    method: 'searchProducts',
+    sortOf: (args) => args[0].sort,
   },
+}
+
+/** The sort the BFF hands its (request-scoped) service for `query`: the mock lists best match and newest alike. */
+async function sortHandedOver(listing, query) {
+  const { service, method, sortOf } = LISTINGS[listing]
+  const name = service.replace(/(^|-)./g, (c) => c.at(-1).toUpperCase())
+  const module = await import(
+    `../dist/features/${service}/${service}.service.js`
+  )
+  const spy = mock.method(module[`${name}Service`].prototype, method)
+  try {
+    await list(listing, query)
+    return sortOf(spy.mock.calls[0].arguments)
+  } finally {
+    spy.mock.restore()
+  }
 }
 
 async function list(listing, sort) {
@@ -93,13 +117,33 @@ for (const listing of Object.keys(LISTINGS)) {
     })
   }
 
-  for (const query of ['sort=top-sellers', 'sort=bogus', 'sort=a&sort=b']) {
-    test(`${listing}: ${query} lists like the default`, CASES, async () => {
-      const ids = (cards) => cards.map(({ id }) => id)
-      assert.deepEqual(
-        ids(await list(listing, query)),
-        ids(await list(listing, `sort=${DEFAULT_SORT_OPTION}`))
-      )
-    })
+  const fallbacks = ['sort=top-sellers', 'sort=bogus', 'sort=a&sort=b']
+  if (listing === 'collection') {
+    fallbacks.push(`sort=${SORT_OPTIONS.BEST_MATCH}`)
+  }
+  for (const query of fallbacks) {
+    test(
+      `${listing}: ${query} sorts by the listing's default`,
+      CASES,
+      async () => {
+        assert.equal(
+          await sortHandedOver(listing, query),
+          defaultSort(LISTINGS[listing].kind)
+        )
+      }
+    )
   }
 }
+
+test(
+  'search: no sort sorts by best match, a category by newest, a chosen newest stays newest',
+  CASES,
+  async () => {
+    assert.equal(await sortHandedOver('search'), SORT_OPTIONS.BEST_MATCH)
+    assert.equal(await sortHandedOver('collection'), SORT_OPTIONS.NEWEST)
+    assert.equal(
+      await sortHandedOver('search', `sort=${SORT_OPTIONS.NEWEST}`),
+      SORT_OPTIONS.NEWEST
+    )
+  }
+)

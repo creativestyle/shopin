@@ -8,7 +8,11 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select'
-import { VALID_SORT_OPTIONS, type SortOption } from '@config/constants'
+import {
+  SORT_OPTIONS_BY_LISTING,
+  type Listing,
+  type SortOption,
+} from '@config/constants'
 import type { Facet } from '@core/contracts/product-collection/facet'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
@@ -23,6 +27,7 @@ import { FilterDrawer } from './filter-drawer'
 const VISIBLE_FACETS_COUNT = 3
 
 interface ProductCollectionToolbarProps {
+  listing: Listing
   currentSort: SortOption
   facets?: Facet[]
   currentFilters?: Filters
@@ -37,6 +42,7 @@ interface ProductCollectionToolbarProps {
 }
 
 export function ProductCollectionToolbar({
+  listing,
   currentSort,
   facets = [],
   currentFilters = {},
@@ -55,11 +61,11 @@ export function ProductCollectionToolbar({
     handleFilterToggle,
     handleSaleOnlyToggle,
     applyPriceRange,
-  } = useFilterParams()
+  } = useFilterParams(listing)
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
   const filterButtonRef = useRef<HTMLButtonElement>(null)
 
-  const sortOptions = VALID_SORT_OPTIONS.map((option) => ({
+  const sortOptions = SORT_OPTIONS_BY_LISTING[listing].map((option) => ({
     value: option,
     label: t(`sorting.${option}` as Parameters<typeof t>[0]),
   }))
@@ -161,6 +167,8 @@ export function ProductCollectionToolbar({
         open={isFilterDrawerOpen}
         onOpenChange={setIsFilterDrawerOpen}
         currentSort={currentSort}
+        sortOptions={sortOptions}
+        currentSortLabel={currentSortLabel}
         facets={facets}
         currentFilters={currentFilters}
         saleOnly={saleOnly}

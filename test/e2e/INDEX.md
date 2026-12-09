@@ -45,8 +45,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/browse/sorting.spec.ts
 
 - **Sorting**
-  - the sort menu offers exactly the supported orders
-  - the sort control is named with its purpose and the current order
+  - the ${listing} sort menu offers exactly the orders a ${listing} supports
+  - the ${listing} sort control is named with its purpose and the ${listing}'s default order
 
 #### journeys/cart/cart-edit-promo-code.spec.ts
 

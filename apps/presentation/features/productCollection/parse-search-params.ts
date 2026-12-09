@@ -3,13 +3,9 @@ import {
   SaleOnlySchema,
   PriceMinSchema,
   PriceMaxSchema,
-  SortSchema,
+  sortSchema,
 } from '@core/contracts/product-collection/product-collection-page'
-import {
-  MIN_PAGE,
-  DEFAULT_SORT_OPTION,
-  type SortOption,
-} from '@config/constants'
+import { MIN_PAGE, defaultSort, type SortOption } from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 
 export type PlpSearchParams = {
@@ -29,7 +25,7 @@ export function parsePlpSearchParams(
   const page =
     !isNaN(parsedPage) && parsedPage >= MIN_PAGE ? parsedPage : MIN_PAGE
 
-  const sort = SortSchema.parse(search.sort)
+  const sort = sortSchema('category').parse(search.sort)
 
   const filtersResult = FiltersSchema.safeParse(search.filters)
   const filters = filtersResult.success ? filtersResult.data : undefined
@@ -59,7 +55,7 @@ export function hasActiveRefinements({
   priceMax,
 }: PlpSearchParams): boolean {
   return (
-    sort !== DEFAULT_SORT_OPTION ||
+    sort !== defaultSort('category') ||
     saleOnly ||
     priceMin !== undefined ||
     priceMax !== undefined ||

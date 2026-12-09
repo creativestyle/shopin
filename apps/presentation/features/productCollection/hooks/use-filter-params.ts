@@ -3,15 +3,16 @@
 import { useMemo } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import {
-  DEFAULT_SORT_OPTION,
   SEARCH_PARAM_PAGE,
   SEARCH_PARAM_SORT,
   SEARCH_PARAM_FILTERS,
   SEARCH_PARAM_SALE_ONLY,
   SEARCH_PARAM_PRICE_MIN,
   SEARCH_PARAM_PRICE_MAX,
+  defaultSort,
+  type Listing,
 } from '@config/constants'
-import { SortSchema } from '@core/contracts/product-collection/product-collection-page'
+import { sortSchema } from '@core/contracts/product-collection/product-collection-page'
 
 export function parseFilters(
   raw: string | null | undefined
@@ -37,11 +38,11 @@ function parseOptionalNumber(
 }
 
 /** Read the current filter state from URL search params. */
-export function useFilterState() {
+export function useFilterState(listing: Listing) {
   const searchParams = useSearchParams()
 
   // An old or unknown value shows the default the BFF lists by
-  const currentSort = SortSchema.parse(
+  const currentSort = sortSchema(listing).parse(
     searchParams?.get(SEARCH_PARAM_SORT) ?? undefined
   )
   const saleOnly = searchParams?.get(SEARCH_PARAM_SALE_ONLY) === 'true'
@@ -60,7 +61,7 @@ export function useFilterState() {
 }
 
 /** Write (mutate) filter state into URL search params. */
-export function useFilterParams() {
+export function useFilterParams(listing: Listing) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -74,7 +75,7 @@ export function useFilterParams() {
     const params = new URLSearchParams(searchParams?.toString() ?? '')
     params.delete(SEARCH_PARAM_PAGE)
 
-    if (newSort === DEFAULT_SORT_OPTION) {
+    if (newSort === defaultSort(listing)) {
       params.delete(SEARCH_PARAM_SORT)
     } else {
       params.set(SEARCH_PARAM_SORT, newSort)

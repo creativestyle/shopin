@@ -1,9 +1,8 @@
 import { LanguageTagUtils } from '@core/i18n'
 import {
-  DEFAULT_SORT_OPTION,
+  defaultSort,
   LOCALIZED_ATTR_TYPES,
   SORT_OPTIONS,
-  VALID_SORT_OPTIONS,
 } from '@config/constants'
 import type { FacetableFieldType, SortOption } from '@config/constants'
 import type { AttributeMetadata } from './algolia-facets'
@@ -96,12 +95,14 @@ export function buildAlgoliaNumericFilters(
  */
 export function resolveAlgoliaSortIndex(
   primaryIndex: string,
-  sort: SortOption = DEFAULT_SORT_OPTION,
+  sort: SortOption = defaultSort('search'),
   language: string
 ): string {
   const langKey = LanguageTagUtils.toUnderscoreKey(language)
 
   switch (sort) {
+    case SORT_OPTIONS.BEST_MATCH:
+      return primaryIndex
     case SORT_OPTIONS.PRICE_ASC:
       return `${primaryIndex}_price_${langKey}_asc`
     case SORT_OPTIONS.PRICE_DESC:
@@ -120,7 +121,11 @@ export function resolveAlgoliaSortIndex(
   }
 }
 
-const SORT_RANKING: Record<SortOption, (fields: AlgoliaFieldNames) => string> = {
+/** The ranking of each sort's replica; best match ranks on the primary index and needs none. */
+const SORT_RANKING: Record<
+  Exclude<SortOption, typeof SORT_OPTIONS.BEST_MATCH>,
+  (fields: AlgoliaFieldNames) => string
+> = {
   [SORT_OPTIONS.PRICE_ASC]: ({ priceField }) => `asc(${priceField})`,
   [SORT_OPTIONS.PRICE_DESC]: ({ priceField }) => `desc(${priceField})`,
   [SORT_OPTIONS.NAME_ASC]: ({ nameAttr }) => `asc(${nameAttr})`,
@@ -128,14 +133,16 @@ const SORT_RANKING: Record<SortOption, (fields: AlgoliaFieldNames) => string> = 
   [SORT_OPTIONS.NEWEST]: () => 'desc(createdAt)',
 }
 
-/** The virtual replicas the sync script creates: one per index name resolveAlgoliaSortIndex can return. */
+/** The virtual replicas the sync script creates: one per index name resolveAlgoliaSortIndex can return, but the primary. */
 export function buildAlgoliaSortReplicas(
   primaryIndex: string,
   languages: readonly string[]
 ): Array<{ indexName: string; ranking: string[] }> {
   const replicas = new Map<string, string>()
   for (const language of languages) {
-    for (const sort of VALID_SORT_OPTIONS) {
+    for (const sort of Object.keys(SORT_RANKING) as Array<
+      keyof typeof SORT_RANKING
+    >) {
       replicas.set(
         resolveAlgoliaSortIndex(primaryIndex, sort, language),
         SORT_RANKING[sort](buildAlgoliaFieldNames(language))

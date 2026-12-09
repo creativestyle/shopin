@@ -115,6 +115,7 @@ export function sortProductCards(
       return [...products].sort((a, b) => a.name.localeCompare(b.name))
     case SORT_OPTIONS.NAME_DESC:
       return [...products].sort((a, b) => b.name.localeCompare(a.name))
+    case SORT_OPTIONS.BEST_MATCH:
     case SORT_OPTIONS.NEWEST:
       return products
     default: {

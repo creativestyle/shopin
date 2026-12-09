@@ -158,6 +158,7 @@
   },
   "productCollection": {
     "sorting": {
+      "best-match": "Relevanz",
       "price-asc": "Preis: aufsteigend",
       "price-desc": "Preis: absteigend",
       "newest": "Neueste",
