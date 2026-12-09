@@ -4,11 +4,10 @@ import type {
 } from '@commercetools/platform-sdk'
 import type { WishlistResponse } from '@core/contracts/wishlist/wishlist'
 import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
-import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
-import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
 import { getLocalizedString as mapLocalized } from '../helpers/get-localized-string'
 import { fetchProjectionsByIds } from '../helpers/fetch-projections'
 import type { ProductProjectionApiResponse } from '../schemas/product-projection'
+import type { PriceSelection } from '../config/stores'
 import type { ByProjectKeyRequestBuilder } from '@commercetools/platform-sdk'
 
 type ValidLineItem = Omit<ShoppingListLineItem, 'productId' | 'variant'> & {
@@ -23,7 +22,8 @@ type ValidLineItem = Omit<ShoppingListLineItem, 'productId' | 'variant'> & {
 export async function mapShoppingListToWishlist(
   shoppingList: ShoppingList,
   currentLanguage: string,
-  client: ByProjectKeyRequestBuilder
+  client: ByProjectKeyRequestBuilder,
+  prices: PriceSelection
 ): Promise<WishlistResponse & { version: number }> {
   // Drop items whose product was deleted/unpublished (no variant). Items without a price in
   // the store currency stay on the list and show no price.
@@ -39,8 +39,7 @@ export async function mapShoppingListToWishlist(
     client,
     productIds,
     currentLanguage,
-    resolveCurrencyFromLanguage(currentLanguage),
-    resolveCountryFromLanguage(currentLanguage)
+    prices
   )
   const projectionById = new Map<string, ProductProjectionApiResponse>(
     projections.map((product) => [product.id, product])
