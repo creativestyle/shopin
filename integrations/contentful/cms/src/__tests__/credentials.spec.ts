@@ -1,3 +1,5 @@
+import { describe, it, afterEach, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import { Logger } from '@nestjs/common'
 import { createGraphQLClient } from '../client/graphql-client.module'
 import { ContentfulGraphQLClientService } from '../client/contentful-graphql-client.service'
@@ -10,35 +12,31 @@ const provider = () =>
   )
 
 describe("Contentful's check at start", () => {
-  const original = globalThis.fetch
-  afterEach(() => {
-    globalThis.fetch = original
-    jest.restoreAllMocks()
-  })
+  afterEach(() => mock.restoreAll())
 
   it('fails when Contentful rejects the token', async () => {
-    globalThis.fetch = jest.fn(async () =>
+    mock.method(globalThis, 'fetch', async () =>
       Response.json(
         { errors: [{ message: 'access token invalid' }] },
         { status: 401 }
       )
     )
-    expect(await provider().check()).toBe(false)
+    assert.equal(await provider().check(), false)
   })
 
   it('passes when Contentful answers', async () => {
-    globalThis.fetch = jest.fn(async () =>
+    mock.method(globalThis, 'fetch', async () =>
       Response.json({ data: { __typename: 'Query' } })
     )
-    expect(await provider().check()).toBe(true)
+    assert.equal(await provider().check(), true)
   })
 
   it('passes with a warning when no answer comes', async () => {
-    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
-    globalThis.fetch = jest.fn(() =>
+    const warn = mock.method(Logger.prototype, 'warn', () => {})
+    mock.method(globalThis, 'fetch', () =>
       Promise.reject(new TypeError('fetch failed'))
     )
-    expect(await provider().check()).toBe(true)
-    expect(warn).toHaveBeenCalledTimes(1)
+    assert.equal(await provider().check(), true)
+    assert.equal(warn.mock.callCount(), 1)
   })
 })

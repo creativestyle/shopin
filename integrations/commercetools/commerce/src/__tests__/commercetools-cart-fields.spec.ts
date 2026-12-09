@@ -1,5 +1,8 @@
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { Logger } from '@nestjs/common'
 import { CartFieldsError } from '@core/contracts/cart/cart'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import {
   CartService,
   cartFields,
@@ -24,17 +27,17 @@ const typed = (fields: Record<string, unknown>, id = 'shopin-cart-id') => ({
 
 describe('commercetools cart fields', () => {
   const declared = { ...cartFields }
-  let warn: jest.SpiedFunction<typeof Logger.prototype.warn>
-  let staticWarn: jest.SpiedFunction<typeof Logger.warn>
+  let warn: ReturnType<typeof mock.method>
+  let staticWarn: ReturnType<typeof mock.method>
 
   beforeEach(() => {
     Object.assign(cartFields, { writable: ['giftMessage'] })
-    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
-    staticWarn = jest.spyOn(Logger, 'warn').mockImplementation(() => {})
+    warn = mock.method(Logger.prototype, 'warn', () => {})
+    staticWarn = mock.method(Logger, 'warn', () => {})
   })
   afterEach(() => {
     Object.assign(cartFields, declared)
-    jest.restoreAllMocks()
+    mock.restoreAll()
   })
 
   describe('mapper', () => {
@@ -44,7 +47,7 @@ describe('commercetools cart fields', () => {
         'en-US'
       )
 
-      expect(cart.fields).toEqual({ giftMessage: 'Hello' })
+      assert.deepEqual(cart.fields, { giftMessage: 'Hello' })
     })
 
     it('leaves out a field whose value is not a string, number or boolean', () => {
@@ -53,7 +56,7 @@ describe('commercetools cart fields', () => {
         'en-US'
       )
 
-      expect(cart.fields).toBeUndefined()
+      assert.equal(cart.fields, undefined)
     })
 
     it('leaves out a field the read hook adds outside the contract, keeping the others', () => {
@@ -61,7 +64,7 @@ describe('commercetools cart fields', () => {
         read: () => ({ giftMessage: 'Hello', gift_note: 'x' }),
       })
 
-      expect(mapCartToResponse(apiCart(), 'en-US').fields).toEqual({
+      assert.deepEqual(mapCartToResponse(apiCart(), 'en-US').fields, {
         giftMessage: 'Hello',
       })
     })
@@ -75,27 +78,31 @@ describe('commercetools cart fields', () => {
 
       const cart = mapCartToResponse(apiCart(), 'en-US')
 
-      expect(cart.id).toBe('cart-1')
-      expect(cart.fields).toBeUndefined()
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('cartFields.read')
+      assert.equal(cart.id, 'cart-1')
+      assert.equal(cart.fields, undefined)
+      assert.ok(
+        calledWith(
+          warn,
+          (message: unknown) =>
+            typeof message === 'string' && message.includes('cartFields.read')
+        )
       )
     })
   })
 
   describe('setCartFields', () => {
     function createService(current: CartApiResponse, postError?: unknown) {
-      const post = jest.fn().mockReturnValue({
+      const post = mock.fn(() => ({
         execute: async () => {
           if (postError) {
             throw postError
           }
           return { body: current }
         },
-      })
-      const get = jest
-        .fn()
-        .mockReturnValue({ execute: async () => ({ body: current }) })
+      }))
+      const get = mock.fn(() => ({
+        execute: async () => ({ body: current }),
+      }))
       const client = {
         me: () => ({
           carts: () => ({
@@ -106,26 +113,28 @@ describe('commercetools cart fields', () => {
           }),
         }),
       }
-      const withKey = jest.fn().mockReturnValue({
+      const withKey = mock.fn(() => ({
         get: () => ({
           execute: async () => ({ body: { id: 'shopin-cart-id' } }),
         }),
-      })
+      }))
       const server = { getClient: () => ({ types: () => ({ withKey }) }) }
       const service = new CartService(
-        { getClient: jest.fn().mockResolvedValue(client) } as never,
+        { getClient: async () => client } as never,
         server as never,
         { getCurrentLanguage: () => 'en-US' } as never,
         fakeStores()
       )
-      const sent = () => post.mock.calls[0][0].body
+      const sent = () =>
+        (post.mock.calls[0]!.arguments as unknown[] as [{ body: unknown }])[0]
+          .body as { actions: unknown[] }
       return { service, sent, post, get, withKey }
     }
 
     it('declares the writable fields to the BFF', () => {
       const { service } = createService(apiCart())
 
-      expect(service.writableCartFields).toEqual(['giftMessage'])
+      assert.deepEqual(service.writableCartFields, ['giftMessage'])
     })
 
     it('sets the cart Type with the fields on a cart that has none', async () => {
@@ -133,7 +142,7 @@ describe('commercetools cart fields', () => {
 
       await service.setCartFields('cart-1', { giftMessage: 'Hello' })
 
-      expect(sent()).toEqual({
+      assert.deepEqual(sent(), {
         version: 3,
         actions: [
           {
@@ -153,7 +162,7 @@ describe('commercetools cart fields', () => {
         other: null,
       })
 
-      expect(sent().actions).toEqual([
+      assert.deepEqual(sent().actions, [
         { action: 'setCustomField', name: 'giftMessage', value: 'Hello' },
         { action: 'setCustomField', name: 'other' },
       ])
@@ -164,15 +173,21 @@ describe('commercetools cart fields', () => {
         apiCart(typed({}, 'extension-id'))
       )
 
-      await expect(
-        service.setCartFields('cart-1', { giftMessage: 'Hello' })
-      ).rejects.toEqual(new CartFieldsError('otherType'))
-      expect(withKey).toHaveBeenCalledWith({ key: 'shopin-cart' })
-      expect(post).not.toHaveBeenCalled()
+      await assert.rejects(
+        service.setCartFields('cart-1', { giftMessage: 'Hello' }),
+        new CartFieldsError('otherType')
+      )
+      assert.ok(calledWith(withKey, { key: 'shopin-cart' }))
+      assert.equal(post.mock.callCount(), 0)
       // The operator learns which Type blocks the save
-      expect(staticWarn).toHaveBeenCalledWith(
-        expect.stringMatching(/extension-id.*"shopin-cart"/),
-        'CartService'
+      assert.ok(
+        calledWith(
+          staticWarn,
+          (message: unknown) =>
+            typeof message === 'string' &&
+            /extension-id.*"shopin-cart"/.test(message),
+          'CartService'
+        )
       )
     })
 
@@ -184,7 +199,7 @@ describe('commercetools cart fields', () => {
         other: null,
       })
 
-      expect(sent().actions).toEqual([
+      assert.deepEqual(sent().actions, [
         {
           action: 'setCustomType',
           type: { typeId: 'type', key: 'shopin-cart' },
@@ -198,17 +213,20 @@ describe('commercetools cart fields', () => {
 
       const cart = await service.setCartFields('cart-1', { giftMessage: null })
 
-      expect(post).not.toHaveBeenCalled()
-      expect(cart.id).toBe('cart-1')
+      assert.equal(post.mock.callCount(), 0)
+      assert.equal(cart.id, 'cart-1')
       // The cart answered is read whole, discount codes and payments included, as after a save
-      expect(get).toHaveBeenLastCalledWith({
-        queryArgs: {
-          expand: expect.arrayContaining([
-            'discountCodes[*].discountCode',
-            'paymentInfo.payments[*]',
-          ]),
-        },
-      })
+      const [request, ...rest] = (get.mock.calls.at(-1)?.arguments ??
+        []) as unknown[] as [{ queryArgs: { expand: string[] } }?]
+      assert.deepEqual(rest, [])
+      assert.deepEqual(Object.keys(request ?? {}), ['queryArgs'])
+      assert.deepEqual(Object.keys(request!.queryArgs), ['expand'])
+      for (const expand of [
+        'discountCodes[*].discountCode',
+        'paymentInfo.payments[*]',
+      ]) {
+        assert.ok(request!.queryArgs.expand.includes(expand), expand)
+      }
     })
 
     it('refuses a value of the wrong type for the field as invalidValue', async () => {
@@ -217,9 +235,10 @@ describe('commercetools cart fields', () => {
         body: { errors: [{ code: 'InvalidField' }] },
       })
 
-      await expect(
-        service.setCartFields('cart-1', { giftMessage: 42 })
-      ).rejects.toEqual(new CartFieldsError('invalidValue'))
+      await assert.rejects(
+        service.setCartFields('cart-1', { giftMessage: 42 }),
+        new CartFieldsError('invalidValue')
+      )
     })
 
     it('rethrows a 400 with another code unchanged', async () => {
@@ -229,9 +248,10 @@ describe('commercetools cart fields', () => {
       }
       const { service } = createService(apiCart(typed({})), rejection)
 
-      await expect(
-        service.setCartFields('cart-1', { giftMessage: 'Hello' })
-      ).rejects.toBe(rejection)
+      await assert.rejects(
+        service.setCartFields('cart-1', { giftMessage: 'Hello' }),
+        (error) => error === rejection
+      )
     })
   })
 })
