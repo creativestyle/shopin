@@ -1,7 +1,7 @@
 // The legs of .github/workflows/integrations.yml: every `npm run use` key the committed config does not use, and
 // every integration package removed in turn (each part on its own, each whole vendor with its core), with and
 // without the demo. `node scripts/ci-matrix.mjs` prints them for the workflow's matrix; `node scripts/ci-matrix.mjs
-// apply <name>` makes this checkout that leg: its shop config, after the removal (then the workflow runs setup).
+// apply <name>` makes this checkout that leg: `npm run use`'s edit, or the removal (then the workflow runs setup).
 // A leg reaches no project, and its shop config holds on its own: an integration that declares demo options (the
 // demo project's stores) gets them as stand-ins, as its credentials get stand-ins.
 import { rmSync, writeFileSync } from "node:fs";
@@ -12,7 +12,7 @@ import {
   knownCategories,
 } from "@core/integration-kit/core";
 import { CONFIG_FILE, findIntegrations, loadConfig } from "./setup.mjs";
-import { idOf, use } from "./use.mjs";
+import { idOf, use, withDemo } from "./use.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -40,18 +40,6 @@ function paired(config, available, categories) {
 export async function legs(root = REPO) {
   const shop = await loadConfig(root);
   const { available, support } = await findIntegrations(root, shop);
-  /** `config` with each bare id whose integration declares demo options given them */
-  const standIn = (config) =>
-    Object.fromEntries(
-      Object.entries(config).map(([category, choice]) => {
-        const demo =
-          typeof choice === "string" &&
-          available.find(
-            (a) => a.descriptor.category === category && a.id === choice,
-          )?.descriptor.demo;
-        return [category, demo ? { use: choice, options: demo } : choice];
-      }),
-    );
   // the shop's own categories (`categories`) go into every leg's config as they are
   const { demo, categories: own, ...base } = shop;
   // a choice with options counts as its integration
@@ -73,19 +61,7 @@ export async function legs(root = REPO) {
       const use = Object.entries(target)
         .filter(([category, id]) => ids[category] !== id)
         .flat();
-      // the categories it does not switch keep the shop's own choice, options and all
-      const config = Object.fromEntries(
-        Object.entries(target).map(([category, id]) => [
-          category,
-          ids[category] === id ? base[category] : id,
-        ]),
-      );
-      return {
-        name: `use ${use.join(" ")}`,
-        use,
-        config: standIn(config),
-        own,
-      };
+      return { name: `use ${use.join(" ")}`, use };
     });
   const units = [
     ...available.map((a) => ({ name: a.path, remove: [a.path], gone: [a] })),
@@ -119,7 +95,16 @@ export async function legs(root = REPO) {
     return [false, true].map((demo) => ({
       name: `remove ${name}${demo ? " (demo)" : ""}`,
       remove,
-      config: standIn(paired(config, left, categories)),
+      // each bare id with its demo options (the demo project's stores)
+      config: Object.fromEntries(
+        Object.entries(paired(config, left, categories)).map(([c, choice]) => [
+          c,
+          withDemo(
+            left.filter((a) => a.descriptor.category === c),
+            choice,
+          ),
+        ]),
+      ),
       own,
       demo,
       absent,
@@ -149,12 +134,20 @@ function writeConfig(root, config, own) {
 export async function apply(root, name) {
   const leg = (await legs(root)).find((l) => l.name === name);
   if (!leg) throw new Error(`No leg "${name}"`);
-  for (const path of leg.remove ?? []) {
-    rmSync(join(root, path), { recursive: true, force: true });
+  // a use leg runs npm run use itself, through the demo so the switch takes its integration's demo options
+  // (npm run use refuses an integration with a required option it is not given); off keeps them
+  const steps = leg.use ? [["demo"], leg.use, ["demo", "off"]] : [];
+  if (!leg.use) {
+    for (const path of leg.remove) {
+      rmSync(join(root, path), { recursive: true, force: true });
+    }
+    writeConfig(root, leg.config, leg.own);
+    if (leg.demo) steps.push(["demo"]);
   }
-  writeConfig(root, leg.config, leg.own);
-  const result = leg.demo ? await use(root, ["demo"]) : { ok: true };
-  if (!result.ok) throw new Error(result.errors.join("\n"));
+  for (const args of steps) {
+    const result = await use(root, args);
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

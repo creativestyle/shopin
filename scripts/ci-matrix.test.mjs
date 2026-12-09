@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { resolveShop } from "@core/integration-kit/core";
 import { findIntegrations, loadConfig } from "./setup.mjs";
 import { apply, legs } from "./ci-matrix.mjs";
-import { withShop } from "./test-shop.mjs";
+import { COMMITTED, withShop } from "./test-shop.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** No variable set: a leg's shop config holds on its own, a required option given in it (the workflow sets none) */
@@ -121,6 +121,19 @@ test(
   ),
 );
 
+test("every use leg applies on the committed config and resolves with no variable set", async () => {
+  const uses = all.filter((leg) => leg.use);
+  assert.ok(uses.length > 0);
+  for (const leg of uses) {
+    await withShop(COMMITTED, {}, async (root) => {
+      await apply(root, leg.name);
+      const config = await loadConfig(root);
+      const { available } = await findIntegrations(root, config);
+      assert.equal(resolveShop(config, available, NO_ENV).ok, true, leg.name);
+    })();
+  }
+});
+
 test(
   "a choice with options counts as its integration: no use leg to it, and a removal that keeps the category keeps the choice",
   withShop(
@@ -138,6 +151,14 @@ test(
         (l) => l.name === "remove integrations/mock" && !l.demo,
       );
       assert.deepEqual(leg.config.commerce, {
+        use: "commercetools",
+        options: { storeKeys: { "en-US": "a", "de-DE": "b" } },
+      });
+      // a use leg that leaves commerce alone keeps the shop's own stores, not the demo's
+      const other = shopLegs.find((l) => l.use && !l.use.includes("commerce"));
+      assert.ok(other, shopLegs.map((l) => l.name).join("\n"));
+      await apply(root, other.name);
+      assert.deepEqual((await loadConfig(root)).commerce, {
         use: "commercetools",
         options: { storeKeys: { "en-US": "a", "de-DE": "b" } },
       });
