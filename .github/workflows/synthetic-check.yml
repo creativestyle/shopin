@@ -28,9 +28,6 @@ jobs:
     if: github.event_name != 'schedule' || (vars.SYNTHETIC_STOREFRONT_URL != '' && vars.SYNTHETIC_BFF_URL != '')
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
-      contents: read
-      issues: write
     env:
       E2E_STOREFRONT_URL: ${{ vars.SYNTHETIC_STOREFRONT_URL }}
       E2E_BFF_URL: ${{ vars.SYNTHETIC_BFF_URL }}
@@ -80,16 +77,25 @@ jobs:
             test/e2e/test-results
           retention-days: 7
 
-      - name: Open or update the alert issue
-        if: ${{ failure() && github.event_name == 'schedule' }}
+  # Its own job, so only the gh lines hold the issues token, never npm ci, the build or the Playwright run
+  alert:
+    name: Open or update the alert issue
+    needs: synthetic-check
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Synthetic check failing"
-          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          # Only the workflow's own issue: anyone can open one with that title in a public repository
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --author "app/github-actions" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$number" ]; then
             gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Failed again: $RUN_URL"
           else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "Home, product page or cart failed against the deployment: $RUN_URL. Close this issue once the check passes again."
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "The synthetic check failed: $RUN_URL. Close this issue once the check passes again."
           fi

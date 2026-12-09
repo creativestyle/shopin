@@ -1,7 +1,13 @@
 // Tracing starts only with an OTLP endpoint (else nothing is registered or exported), and spans leave redacted.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultTextMapGetter, ROOT_CONTEXT, trace } from "@opentelemetry/api";
+import {
+  context,
+  defaultTextMapGetter,
+  propagation,
+  ROOT_CONTEXT,
+  trace,
+} from "@opentelemetry/api";
 import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
@@ -45,6 +51,29 @@ test("startTracing registers nothing without an endpoint", () => {
   const span = trace.getTracer("test").startSpan("probe");
   assert.equal(span.isRecording(), false);
   span.end();
+});
+
+test("startTracing marks the spans of a request with the synthetic-traffic header", async (t) => {
+  process.env.OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:9";
+  t.after(async () => {
+    delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+    await trace.getTracerProvider().getDelegate().shutdown();
+    trace.disable();
+    propagation.disable();
+    context.disable();
+  });
+
+  assert.equal(startTracing("test"), true);
+  // Spans are left open, so nothing is queued for export
+  for (const [headers, synthetic] of [
+    [{ "x-synthetic-traffic": "1" }, true],
+    [{}, undefined],
+  ]) {
+    const span = trace
+      .getTracer("test")
+      .startSpan("GET", {}, propagation.extract(ROOT_CONTEXT, headers));
+    assert.equal(span.attributes.synthetic, synthetic);
+  }
 });
 
 test("spans leave without query strings or client data", async () => {
