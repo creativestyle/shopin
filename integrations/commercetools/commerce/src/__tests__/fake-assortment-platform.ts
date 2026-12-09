@@ -37,18 +37,18 @@ interface FakeProduct {
 export const CATALOG: FakeProduct[] = [
   {
     id: 'shirt',
-    name: 'Shirt',
+    name: 'Summer Shirt',
     slug: 'shirt',
     skus: ['SHIRT-S', 'SHIRT-M', 'SHIRT-L'],
   },
-  { id: 'pants', name: 'Pants', slug: 'pants', skus: ['PANTS'] },
-  { id: 'shoe', name: 'Shoe', slug: 'shoe', skus: ['SHOE'] },
+  { id: 'pants', name: 'Summer Pants', slug: 'pants', skus: ['PANTS'] },
+  { id: 'shoe', name: 'Summer Shoe', slug: 'shoe', skus: ['SHOE'] },
 ]
 
 const CATEGORY = {
   id: 'c-1',
-  slug: { 'en-US': 'shirts' },
-  name: { 'en-US': 'Shirts' },
+  slug: { 'en-US': 'shirts', 'de-DE': 'shirts' },
+  name: { 'en-US': 'Shirts', 'de-DE': 'Shirts' },
   ancestors: [],
 }
 
@@ -94,24 +94,34 @@ const notFound = () =>
     body: { errors: [{ code: 'ResourceNotFound' }] },
   })
 
+const LANGUAGES = ['en-US', 'de-DE']
+const localized = (text: string) =>
+  Object.fromEntries(LANGUAGES.map((language) => [language, text]))
+
 const projection = (p: FakeProduct) => ({
   id: p.id,
   createdAt: '2020-01-01T00:00:00.000Z',
-  name: { 'en-US': p.name },
-  slug: { 'en-US': p.slug },
+  name: localized(p.name),
+  slug: localized(p.slug),
   masterVariant: { id: 1, sku: p.skus[0] },
   variants: p.skus.slice(1).map((sku, i) => ({ id: i + 2, sku })),
   categories: [{ typeId: 'category', id: CATEGORY.id }],
 })
 
-const answer = (body: unknown) => ({ execute: async () => ({ body }) })
-const fail = (error: Error) => ({ execute: () => Promise.reject(error) })
+type Query = Record<string, unknown>
+export interface SearchBody {
+  query: Query
+  limit?: number
+  offset?: number
+}
 
-/** A commercetools project over CATALOG with one store, answering the calls the catalog and cart services make. */
-export function fakePlatform(store: FakeStore) {
-  const offered = (p: FakeProduct) => offeredSkus(store, p).length > 0
+/** What a commercetools project over CATALOG with these stores answers; `undefined` for a 404. */
+export function assortmentPlatform(stores: FakeStore[]) {
+  const offered = (store: FakeStore | undefined, p: FakeProduct) =>
+    !!store && offeredSkus(store, p).length > 0
+  const product = (id: string) => CATALOG.find((p) => p.id === id)
+  const storeByKey = (key: string) => stores.find((s) => s.key === key)
 
-  type Query = Record<string, unknown>
   const matches = (query: Query, p: FakeProduct): boolean => {
     if (Array.isArray(query.and)) {
       return (query.and as Query[]).every((q) => matches(q, p))
@@ -123,7 +133,12 @@ export function fakePlatform(store: FakeStore) {
       const { field, value, values } = query.exact as Query
       const wanted = (values as unknown[] | undefined) ?? [value]
       if (field === 'stores') {
-        return wanted.includes(store.id) && offered(p)
+        return wanted.some((id) =>
+          offered(
+            stores.find((s) => s.id === id),
+            p
+          )
+        )
       }
       if (field === 'id') {
         return wanted.includes(p.id)
@@ -142,107 +157,120 @@ export function fakePlatform(store: FakeStore) {
     )
   }
 
-  const searchBodies: { query: Query }[] = []
-  const search = jest.fn(
-    ({ body }: { body: { query: Query; limit?: number; offset?: number } }) => {
-      searchBodies.push(body)
-      const hits = CATALOG.filter((p) => matches(body.query, p))
-      const offset = body.offset ?? 0
-      return answer({
-        results: hits
-          .slice(offset, offset + (body.limit ?? 20))
-          .map(({ id }) => ({ id })),
+  return {
+    store: (key: string) => {
+      const store = storeByKey(key)
+      return (
+        store && {
+          id: store.id,
+          key: store.key,
+          distributionChannels: [],
+          productSelections: store.selections.map(({ selection, active }) => ({
+            productSelection: {
+              typeId: 'product-selection',
+              id: selection.id,
+              obj: { id: selection.id, mode: selection.mode },
+            },
+            active,
+          })),
+        }
+      )
+    },
+    search: ({ query, limit = 20, offset = 0 }: SearchBody) => {
+      const hits = CATALOG.filter((p) => matches(query, p))
+      return {
+        results: hits.slice(offset, offset + limit).map(({ id }) => ({ id })),
         total: hits.length,
         facets: [],
-      })
-    }
-  )
-
-  const byWhere = (where: string) => {
-    const slug = /^slug\(en-US="(.+)"\)$/.exec(where)?.[1]
-    if (slug) {
-      return CATALOG.filter((p) => p.slug === slug)
-    }
-    const ids = /^id in \((.+)\)$/.exec(where)?.[1]
-    if (ids) {
-      const wanted = JSON.parse(`[${ids}]`) as string[]
-      return CATALOG.filter((p) => wanted.includes(p.id))
-    }
-    throw new Error(`The fake projections query cannot answer ${where}`)
+      }
+    },
+    projections: (where: string) => {
+      const slug = /^slug\([a-z]{2}-[A-Z]{2}="(.+)"\)$/.exec(where)?.[1]
+      const ids = /^id in \((.+)\)$/.exec(where)?.[1]
+      const wanted = ids ? (JSON.parse(`[${ids}]`) as string[]) : []
+      if (!slug && !ids) {
+        throw new Error(`The fake projections query cannot answer ${where}`)
+      }
+      return {
+        results: CATALOG.filter((p) =>
+          slug ? p.slug === slug : wanted.includes(p.id)
+        ).map(projection),
+      }
+    },
+    projection: (id: string) => {
+      const p = product(id)
+      return p && projection(p)
+    },
+    categories: () => ({ results: [CATEGORY] }),
+    /** The in-store projection: whether the store offers the product */
+    offeredIn: (storeKey: string, id: string) => {
+      const p = product(id)
+      return !!p && offered(storeByKey(storeKey), p)
+    },
+    assignments: (storeKey: string, where: string) => {
+      const id = /^product\(id in \("(.+)"\)\)$/.exec(where)?.[1]
+      return {
+        results: (storeByKey(storeKey)?.selections ?? [])
+          .filter((s) => s.active)
+          .flatMap(({ selection }) =>
+            selection.assignments
+              .filter((a) => a.productId === id)
+              .map(({ productId, ...variants }) => ({
+                product: { typeId: 'product', id: productId },
+                productSelection: {
+                  typeId: 'product-selection',
+                  id: selection.id,
+                },
+                ...variants,
+              }))
+          ),
+      }
+    },
   }
-  const product = (id: string) => CATALOG.find((p) => p.id === id)
-  const productIdOf = (where: string) =>
-    /^product\(id in \("(.+)"\)\)$/.exec(where)?.[1]
+}
 
+const answer = (body: unknown) => ({ execute: async () => ({ body }) })
+const fail = (error: Error) => ({ execute: () => Promise.reject(error) })
+const answerOr404 = (body: unknown) => (body ? answer(body) : fail(notFound()))
+
+/** The fake project as an SDK client with one store, for the catalog and cart services. */
+export function fakePlatform(store: FakeStore) {
+  const platform = assortmentPlatform([store])
+  const searchBodies: SearchBody[] = []
+  const search = jest.fn(({ body }: { body: SearchBody }) => {
+    searchBodies.push(body)
+    return answer(platform.search(body))
+  })
   const cartPost = jest.fn(() => fail(new Error('stop after the call')))
   const client = {
     stores: () => ({
       withKey: ({ key }: { key: string }) => ({
-        get: () =>
-          key === store.key
-            ? answer({
-                id: store.id,
-                key: store.key,
-                distributionChannels: [],
-                productSelections: store.selections.map(
-                  ({ selection, active }) => ({
-                    productSelection: {
-                      typeId: 'product-selection',
-                      id: selection.id,
-                      obj: { id: selection.id, mode: selection.mode },
-                    },
-                    active,
-                  })
-                ),
-              })
-            : fail(notFound()),
+        get: () => answerOr404(platform.store(key)),
       }),
     }),
     products: () => ({ search: () => ({ post: search }) }),
     productProjections: () => ({
       get: ({ queryArgs }: { queryArgs: { where: string } }) =>
-        answer({ results: byWhere(queryArgs.where).map(projection) }),
+        answer(platform.projections(queryArgs.where)),
       withId: ({ ID }: { ID: string }) => ({
-        get: () => {
-          const p = product(ID)
-          return p ? answer(projection(p)) : fail(notFound())
-        },
+        get: () => answerOr404(platform.projection(ID)),
       }),
     }),
-    categories: () => ({
-      get: () => answer({ results: [CATEGORY] }),
-    }),
+    categories: () => ({ get: () => answer(platform.categories()) }),
     inStoreKeyWithStoreKeyValue: ({ storeKey }: { storeKey: string }) => ({
       productProjections: () => ({
         withId: ({ ID }: { ID: string }) => ({
-          head: () => {
-            const p = product(ID)
-            return storeKey === store.key && p && offered(p)
+          head: () =>
+            platform.offeredIn(storeKey, ID)
               ? answer(undefined)
-              : fail(Object.assign(new Error('Not Found'), { statusCode: 404 }))
-          },
+              : fail(
+                  Object.assign(new Error('Not Found'), { statusCode: 404 })
+                ),
         }),
       }),
       productSelectionAssignments: () => ({
-        get: ({ queryArgs }: { queryArgs: { where: string } }) => {
-          const id = productIdOf(queryArgs.where)
-          return answer({
-            results: store.selections
-              .filter((s) => s.active)
-              .flatMap(({ selection }) =>
-                selection.assignments
-                  .filter((a) => a.productId === id)
-                  .map(({ productId, ...variants }) => ({
-                    product: { typeId: 'product', id: productId },
-                    productSelection: {
-                      typeId: 'product-selection',
-                      id: selection.id,
-                    },
-                    ...variants,
-                  }))
-              ),
-          })
-        },
+        get: ({ queryArgs }: { queryArgs: { where: string } }) =>
+          answer(platform.assignments(storeKey, queryArgs.where)),
       }),
     }),
     me: () => ({ carts: () => ({ withId: () => ({ post: cartPost }) }) }),

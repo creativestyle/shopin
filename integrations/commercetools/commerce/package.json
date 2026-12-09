@@ -18,7 +18,8 @@
     "format:check": "prettier --check --ignore-unknown ./src",
     "check-types": "tsc --noEmit",
     "test": "jest",
-    "test:contract": "jest --testRegex '\\.contract\\.ts$' --runInBand --testTimeout=30000"
+    "test:contract": "jest --testRegex '\\.contract\\.ts$' --runInBand --testTimeout=30000",
+    "test:routes": "jest --testRegex '\\.routes\\.ts$' --runInBand --testTimeout=60000"
   },
   "dependencies": {
     "@commercetools/platform-sdk": "^8.13.0",
