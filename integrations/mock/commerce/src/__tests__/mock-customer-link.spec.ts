@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { CustomerLinkService } from '..'
 import { findCustomerByEmail, verifyPassword } from '@integrations/mock-core'
 
@@ -19,12 +21,12 @@ describe('mock customer link', () => {
 
     const { id } = await link.create(who, externalId)
 
-    await expect(link.findByExternalId(externalId)).resolves.toEqual({ id })
-    await expect(link.findByEmail(who.email)).resolves.toEqual({
+    assert.deepEqual(await link.findByExternalId(externalId), { id })
+    assert.deepEqual(await link.findByEmail(who.email), {
       id,
       emailVerified: true,
     })
-    expect(findCustomerByEmail(who.email)).toMatchObject({
+    assert.partialDeepStrictEqual(findCustomerByEmail(who.email), {
       firstName: 'Ada',
       isEmailVerified: true,
     })
@@ -35,7 +37,7 @@ describe('mock customer link', () => {
     await link.create(who, `standin|${who.subject}`)
 
     const customer = findCustomerByEmail(who.email)!
-    await expect(verifyPassword(customer.passwordHash, '')).resolves.toBe(false)
+    assert.equal(await verifyPassword(customer.passwordHash, ''), false)
   })
 
   it("keeps one external id per customer, as commercetools does: a second provider's link replaces the first", async () => {
@@ -44,11 +46,12 @@ describe('mock customer link', () => {
 
     await link.attachExternalId(id, `standin|${who.subject}`)
 
-    await expect(
-      link.findByExternalId(`standin|${who.subject}`)
-    ).resolves.toEqual({ id })
-    await expect(link.findByExternalId('other|1')).resolves.toBeNull()
-    expect(findCustomerByEmail(who.email)?.externalId).toBe(
+    assert.deepEqual(await link.findByExternalId(`standin|${who.subject}`), {
+      id,
+    })
+    assert.equal(await link.findByExternalId('other|1'), null)
+    assert.equal(
+      findCustomerByEmail(who.email)?.externalId,
       `standin|${who.subject}`
     )
   })
@@ -57,14 +60,14 @@ describe('mock customer link', () => {
     const who = { ...identity(), emailVerified: false }
     const { id } = await link.create(who, `standin|${who.subject}`)
 
-    await expect(link.findByEmail(who.email)).resolves.toEqual({
+    assert.deepEqual(await link.findByEmail(who.email), {
       id,
       emailVerified: false,
     })
   })
 
   it('finds nobody for an unknown external id or email', async () => {
-    await expect(link.findByExternalId('standin|nobody')).resolves.toBeNull()
-    await expect(link.findByEmail('nobody@example.com')).resolves.toBeNull()
+    assert.equal(await link.findByExternalId('standin|nobody'), null)
+    assert.equal(await link.findByEmail('nobody@example.com'), null)
   })
 })
