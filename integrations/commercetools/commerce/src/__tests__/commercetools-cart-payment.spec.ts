@@ -1,3 +1,6 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import { ConflictException } from '@nestjs/common'
 import { CartPaymentService } from '../services/cart-payment.service'
 
@@ -46,7 +49,9 @@ function cart(
 
 /** The shopper's client reads the cart and makes the method-choice payment; the project API makes attempts. */
 function createService(body: unknown) {
-  const createPayment = jest.fn().mockResolvedValue({ body: { id: 'pay-9' } })
+  const createPayment = mock.fn<(request: unknown) => Promise<unknown>>(
+    async () => ({ body: { id: 'pay-9' } })
+  )
   const client = {
     me: () => ({
       carts: () => ({
@@ -57,10 +62,12 @@ function createService(body: unknown) {
       }),
     }),
   }
-  const serverCreatePayment = jest
-    .fn()
-    .mockResolvedValue({ body: { id: 'pay-9' } })
-  const serverUpdatePayment = jest.fn().mockResolvedValue({ body: {} })
+  const serverCreatePayment = mock.fn<(request: unknown) => Promise<unknown>>(
+    async () => ({ body: { id: 'pay-9' } })
+  )
+  const serverUpdatePayment = mock.fn<
+    (id: string, request: unknown) => Promise<unknown>
+  >(async () => ({ body: {} }))
   const server = {
     payments: () => ({
       post: (request: unknown) => ({
@@ -73,7 +80,11 @@ function createService(body: unknown) {
       }),
     }),
   }
-  const cartService = { updateCartWithActions: jest.fn().mockResolvedValue({}) }
+  const cartService = {
+    updateCartWithActions: mock.fn<(...args: unknown[]) => Promise<unknown>>(
+      async () => ({})
+    ),
+  }
   const service = new CartPaymentService(
     { getClient: async () => client } as never,
     cartService as never,
@@ -101,7 +112,7 @@ const request = {
 }
 
 describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
-  it.each([
+  for (const [label, payment] of [
     ['an open payment', {}],
     ['a started attempt', { interfaceId: 'psp-a' }],
     [
@@ -111,16 +122,18 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
         transactions: [{ type: 'Charge', state: 'Success' }],
       },
     ],
-  ])('keeps %s when the same method is chosen again', async (_, payment) => {
-    const { service, cartService, createPayment } = createService(
-      cart([{ method: 'invoice', ...payment }])
-    )
+  ] as const) {
+    it(`keeps ${label} when the same method is chosen again`, async () => {
+      const { service, cartService, createPayment } = createService(
+        cart([{ method: 'invoice', ...payment } as Payment])
+      )
 
-    await service.setPaymentMethod('cart-1', request)
+      await service.setPaymentMethod('cart-1', request)
 
-    expect(createPayment).not.toHaveBeenCalled()
-    expect(cartService.updateCartWithActions).not.toHaveBeenCalled()
-  })
+      assert.equal(createPayment.mock.callCount(), 0)
+      assert.equal(cartService.updateCartWithActions.mock.callCount(), 0)
+    })
+  }
 
   it('goes by the latest payment, after a started attempt of another method', async () => {
     const { service, cartService, createPayment } = createService(
@@ -129,8 +142,8 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 
     await service.setPaymentMethod('cart-1', request)
 
-    expect(createPayment).not.toHaveBeenCalled()
-    expect(cartService.updateCartWithActions).not.toHaveBeenCalled()
+    assert.equal(createPayment.mock.callCount(), 0)
+    assert.equal(cartService.updateCartWithActions.mock.callCount(), 0)
   })
 
   it('replaces an open payment of another method', async () => {
@@ -138,10 +151,15 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 
     await service.setPaymentMethod('cart-1', request)
 
-    expect(cartService.updateCartWithActions).toHaveBeenCalledWith('cart-1', [
-      { action: 'removePayment', payment: { typeId: 'payment', id: 'pay-1' } },
-      addNew,
-    ])
+    assert.ok(
+      calledWith(cartService.updateCartWithActions, 'cart-1', [
+        {
+          action: 'removePayment',
+          payment: { typeId: 'payment', id: 'pay-1' },
+        },
+        addNew,
+      ])
+    )
   })
 
   it('keeps a started attempt when another method is chosen: the new payment comes after it', async () => {
@@ -151,9 +169,7 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 
     await service.setPaymentMethod('cart-1', request)
 
-    expect(cartService.updateCartWithActions).toHaveBeenCalledWith('cart-1', [
-      addNew,
-    ])
+    assert.ok(calledWith(cartService.updateCartWithActions, 'cart-1', [addNew]))
   })
 
   it('adds a payment at the cart total to a cart without one', async () => {
@@ -161,12 +177,10 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 
     await service.setPaymentMethod('cart-1', request)
 
-    expect(createPayment).toHaveBeenCalledWith({
-      body: expect.objectContaining({ amountPlanned: money(2000) }),
-    })
-    expect(cartService.updateCartWithActions).toHaveBeenCalledWith('cart-1', [
-      addNew,
+    assert.partialDeepStrictEqual(createPayment.mock.calls[0]?.arguments, [
+      { body: { amountPlanned: money(2000) } },
     ])
+    assert.ok(calledWith(cartService.updateCartWithActions, 'cart-1', [addNew]))
   })
 })
 
@@ -188,29 +202,30 @@ describe('CommercetoolsCartPaymentService startPayment', () => {
       after: undefined,
     })
 
-    expect(serverUpdatePayment).toHaveBeenCalledWith('pay-1', {
-      body: {
-        version: 3,
-        actions: [
-          { action: 'setInterfaceId', interfaceId: 'psp-1' },
-          { action: 'changeAmountPlanned', amount: money(2500) },
-        ],
-      },
-    })
-    expect(serverCreatePayment).not.toHaveBeenCalled()
-    expect(cartService.updateCartWithActions).not.toHaveBeenCalled()
+    assert.ok(
+      calledWith(serverUpdatePayment, 'pay-1', {
+        body: {
+          version: 3,
+          actions: [
+            { action: 'setInterfaceId', interfaceId: 'psp-1' },
+            { action: 'changeAmountPlanned', amount: money(2500) },
+          ],
+        },
+      })
+    )
+    assert.equal(serverCreatePayment.mock.callCount(), 0)
+    assert.equal(cartService.updateCartWithActions.mock.callCount(), 0)
   })
 
-  it.each([
+  for (const [label, owner, paymentOwner] of [
     [
       'customer',
       { customerId: 'cust-1' },
       { customer: { typeId: 'customer', id: 'cust-1' } },
     ],
     ['guest', { anonymousId: 'anon-1' }, { anonymousId: 'anon-1' }],
-  ])(
-    'starts a later attempt on a payment of its own for the %s, keeping the earlier one',
-    async (_, owner, paymentOwner) => {
+  ] as const) {
+    it(`starts a later attempt on a payment of its own for the ${label}, keeping the earlier one`, async () => {
       const { service, serverUpdatePayment, serverCreatePayment, cartService } =
         createService(
           cart([{ method: 'invoice', interfaceId: 'psp-1' }], owner)
@@ -222,24 +237,29 @@ describe('CommercetoolsCartPaymentService startPayment', () => {
         after: 'psp-1',
       })
 
-      expect(serverCreatePayment).toHaveBeenCalledWith({
-        body: {
-          amountPlanned: money(2500),
-          interfaceId: 'psp-2',
-          paymentMethodInfo: { method: 'invoice', paymentInterface: 'psp' },
-          ...paymentOwner,
-        },
-      })
-      // At the cart version read: a start racing this one is refused
-      expect(cartService.updateCartWithActions).toHaveBeenCalledWith(
-        'cart-1',
-        [addNew],
-        false,
-        7
+      assert.ok(
+        calledWith(serverCreatePayment, {
+          body: {
+            amountPlanned: money(2500),
+            interfaceId: 'psp-2',
+            paymentMethodInfo: { method: 'invoice', paymentInterface: 'psp' },
+            ...paymentOwner,
+          },
+        })
       )
-      expect(serverUpdatePayment).not.toHaveBeenCalled()
-    }
-  )
+      // At the cart version read: a start racing this one is refused
+      assert.ok(
+        calledWith(
+          cartService.updateCartWithActions,
+          'cart-1',
+          [addNew],
+          false,
+          7
+        )
+      )
+      assert.equal(serverUpdatePayment.mock.callCount(), 0)
+    })
+  }
 
   it('starts on the latest payment: the one chosen after a started attempt', async () => {
     const { service, serverUpdatePayment, serverCreatePayment } = createService(
@@ -252,57 +272,58 @@ describe('CommercetoolsCartPaymentService startPayment', () => {
       after: 'psp-a',
     })
 
-    expect(serverUpdatePayment).toHaveBeenCalledWith('pay-2', {
-      body: {
-        version: 3,
-        actions: [
-          { action: 'setInterfaceId', interfaceId: 'psp-2' },
-          { action: 'changeAmountPlanned', amount: money(2500) },
-        ],
-      },
-    })
-    expect(serverCreatePayment).not.toHaveBeenCalled()
+    assert.ok(
+      calledWith(serverUpdatePayment, 'pay-2', {
+        body: {
+          version: 3,
+          actions: [
+            { action: 'setInterfaceId', interfaceId: 'psp-2' },
+            { action: 'changeAmountPlanned', amount: money(2500) },
+          ],
+        },
+      })
+    )
+    assert.equal(serverCreatePayment.mock.callCount(), 0)
   })
 
-  it.each([
+  const firstOrLater: [string, Payment[], string | undefined][] = [
     ['the first', [{ method: 'invoice' }], undefined],
     ['a later', [{ method: 'invoice', interfaceId: 'psp-1' }], 'psp-1'],
-  ])(
-    'refuses %s attempt another start won meanwhile with 409',
-    async (_, payments, after) => {
-      const { service, serverUpdatePayment, cartService } = createService(
-        cart(payments)
-      )
+  ]
+  /** The service whose writes all fail with `error`. */
+  const failing = (payments: Payment[], error: Error) => {
+    const created = createService(cart(payments))
+    const fail = async (): Promise<unknown> => {
+      throw error
+    }
+    created.serverUpdatePayment.mock.mockImplementation(fail)
+    created.cartService.updateCartWithActions.mock.mockImplementation(fail)
+    return created.service
+  }
+
+  for (const [label, payments, after] of firstOrLater) {
+    it(`refuses ${label} attempt another start won meanwhile with 409`, async () => {
       const conflict = Object.assign(new Error('version'), { statusCode: 409 })
-      serverUpdatePayment.mockRejectedValue(conflict)
-      cartService.updateCartWithActions.mockRejectedValue(conflict)
+      const service = failing(payments, conflict)
 
-      await expect(
-        service.startPayment('cart-1', { id: 'psp-2', amount, after })
-      ).rejects.toBeInstanceOf(ConflictException)
-    }
-  )
-
-  it.each([
-    ['the first', [{ method: 'invoice' }], undefined],
-    ['a later', [{ method: 'invoice', interfaceId: 'psp-1' }], 'psp-1'],
-  ])(
-    'keeps any other refusal of %s attempt as it is, not a conflict',
-    async (_, payments, after) => {
-      const { service, serverUpdatePayment, cartService } = createService(
-        cart(payments)
+      await assert.rejects(
+        service.startPayment('cart-1', { id: 'psp-2', amount, after }),
+        ConflictException
       )
+    })
+
+    it(`keeps any other refusal of ${label} attempt as it is, not a conflict`, async () => {
       const unavailable = Object.assign(new Error('down'), { statusCode: 503 })
-      serverUpdatePayment.mockRejectedValue(unavailable)
-      cartService.updateCartWithActions.mockRejectedValue(unavailable)
+      const service = failing(payments, unavailable)
 
-      await expect(
-        service.startPayment('cart-1', { id: 'psp-2', amount, after })
-      ).rejects.toBe(unavailable)
-    }
-  )
+      await assert.rejects(
+        service.startPayment('cart-1', { id: 'psp-2', amount, after }),
+        (error) => error === unavailable
+      )
+    })
+  }
 
-  it.each([
+  for (const [label, payments, after] of [
     ['none', [{ method: 'invoice', interfaceId: 'psp-1' }], undefined],
     [
       'an earlier one',
@@ -312,28 +333,29 @@ describe('CommercetoolsCartPaymentService startPayment', () => {
       ],
       'psp-1',
     ],
-  ])(
-    'refuses with 409 a start checked when the latest attempt was %s, and writes nothing',
-    async (_, payments, after) => {
+  ] as [string, Payment[], string | undefined][]) {
+    it(`refuses with 409 a start checked when the latest attempt was ${label}, and writes nothing`, async () => {
       const { service, serverUpdatePayment, serverCreatePayment, cartService } =
         createService(cart(payments))
 
-      await expect(
-        service.startPayment('cart-1', { id: 'psp-3', amount, after })
-      ).rejects.toBeInstanceOf(ConflictException)
-      expect(serverUpdatePayment).not.toHaveBeenCalled()
-      expect(serverCreatePayment).not.toHaveBeenCalled()
-      expect(cartService.updateCartWithActions).not.toHaveBeenCalled()
-    }
-  )
+      await assert.rejects(
+        service.startPayment('cart-1', { id: 'psp-3', amount, after }),
+        ConflictException
+      )
+      assert.equal(serverUpdatePayment.mock.callCount(), 0)
+      assert.equal(serverCreatePayment.mock.callCount(), 0)
+      assert.equal(cartService.updateCartWithActions.mock.callCount(), 0)
+    })
+  }
 
   it('refuses a cart with no payment method chosen', async () => {
     const { service, serverCreatePayment } = createService(cart([]))
 
-    await expect(
-      service.startPayment('cart-1', { id: 'psp-1', amount, after: undefined })
-    ).rejects.toMatchObject({ status: 400 })
-    expect(serverCreatePayment).not.toHaveBeenCalled()
+    await assert.rejects(
+      service.startPayment('cart-1', { id: 'psp-1', amount, after: undefined }),
+      { status: 400 }
+    )
+    assert.equal(serverCreatePayment.mock.callCount(), 0)
   })
 })
 
@@ -384,7 +406,7 @@ describe('CommercetoolsCartPaymentService getPaymentAttempts', () => {
       ])
     )
 
-    expect(await service.getPaymentAttempts('cart-1')).toEqual([
+    assert.deepEqual(await service.getPaymentAttempts('cart-1'), [
       { id: 'psp-a', state: 'started' },
       { id: 'psp-b', state: 'started' },
       { id: 'psp-c', state: 'paid' },

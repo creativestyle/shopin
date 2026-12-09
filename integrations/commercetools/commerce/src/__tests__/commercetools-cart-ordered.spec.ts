@@ -1,5 +1,8 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { NotFoundException } from '@nestjs/common'
 import { CartService } from '..'
+import { fakeStores } from './fake-stores'
 
 function createService(cartState: string) {
   const cart = {
@@ -20,16 +23,18 @@ function createService(cartState: string) {
   }
   return new CartService(
     { getClient: async () => client } as never,
-    { getClient: jest.fn() } as never,
-    { getCurrentLanguage: () => 'en-US' } as never
+    { getClient: () => undefined } as never,
+    { getCurrentLanguage: () => 'en-US' } as never,
+    fakeStores()
   )
 }
 
 describe('CommercetoolsCartService.getCart for an ordered cart', () => {
   it('reports a cart already ordered as not found, so the shop starts a new one', async () => {
-    await expect(
-      createService('Ordered').getCart('cart-1', { withInventory: false })
-    ).rejects.toBeInstanceOf(NotFoundException)
+    await assert.rejects(
+      createService('Ordered').getCart('cart-1', { withInventory: false }),
+      NotFoundException
+    )
   })
 
   it('still reads an active cart', async () => {
@@ -37,6 +42,6 @@ describe('CommercetoolsCartService.getCart for an ordered cart', () => {
       withInventory: false,
     })
 
-    expect(cart.id).toBe('cart-1')
+    assert.equal(cart.id, 'cart-1')
   })
 })

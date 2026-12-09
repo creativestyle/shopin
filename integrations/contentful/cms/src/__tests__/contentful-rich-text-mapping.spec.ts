@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { RichTextDocumentResponseSchema } from '@core/contracts/content/rich-text-document'
 import { mapTeaserRichText } from '../mappers/teaser/map-teaser-rich-text'
 
@@ -41,7 +43,7 @@ function map(...content: Node[]) {
 
 describe('Contentful rich text maps into the neutral format', () => {
   it('keeps headings, paragraphs, lists and the known marks', () => {
-    expect(
+    assert.deepEqual(
       map(
         node('heading-2', text('Title')),
         node('paragraph', text('Bold', 'bold'), text(' and code', 'code')),
@@ -49,8 +51,7 @@ describe('Contentful rich text maps into the neutral format', () => {
           'unordered-list',
           node('list-item', node('paragraph', text('One')))
         )
-      )
-    ).toEqual(
+      ),
       node(
         'document',
         node('heading-2', text('Title')),
@@ -64,7 +65,7 @@ describe('Contentful rich text maps into the neutral format', () => {
   })
 
   it('drops an embedded entry block, and unwraps an unknown inline node to its children', () => {
-    expect(
+    assert.deepEqual(
       map(
         { nodeType: 'embedded-entry-block', data: entryRef('e1'), content: [] },
         node('paragraph', text('Before '), {
@@ -72,24 +73,25 @@ describe('Contentful rich text maps into the neutral format', () => {
           data: entryRef('e2'),
           content: [text('inner')],
         })
-      )
-    ).toEqual(
+      ),
       node('document', node('paragraph', text('Before '), text('inner')))
     )
   })
 
   it('unwraps an unknown block that has children to those children', () => {
-    expect(
+    assert.deepEqual(
       map({
         nodeType: 'embedded-entry-block',
         data: entryRef('e1'),
         content: [node('paragraph', text('kept'))],
-      })
-    ).toEqual(node('document', node('paragraph', text('kept'))))
+      }),
+      node('document', node('paragraph', text('kept')))
+    )
   })
 
   it('drops a mark the neutral format does not know', () => {
-    expect(map(node('paragraph', text('x', 'superscript', 'italic')))).toEqual(
+    assert.deepEqual(
+      map(node('paragraph', text('x', 'superscript', 'italic'))),
       node('document', node('paragraph', text('x', 'italic')))
     )
   })
@@ -102,7 +104,7 @@ describe('Contentful rich text maps into the neutral format', () => {
       },
       content: [],
     })!.content!
-    expect(asset).toEqual({
+    assert.deepEqual(asset, {
       nodeType: 'embedded-asset-block',
       data: { url: 'https://images.ctfassets.net/s/a/photo.jpg', alt: 'Photo' },
       content: [],
@@ -119,7 +121,7 @@ describe('what is not a resolvable rich text document', () => {
       },
       content: [],
     })!.content!
-    expect(asset).toEqual({
+    assert.deepEqual(asset, {
       nodeType: 'embedded-asset-block',
       data: { url: '', alt: '' },
       content: [],
@@ -127,26 +129,29 @@ describe('what is not a resolvable rich text document', () => {
   })
 
   it('maps a root that is not a document to nothing', () => {
-    expect(
+    assert.equal(
       mapTeaserRichText({
         __typename: 'TeaserRichText',
         richText: { json: node('paragraph', text('loose')) },
-      } as never).richText
-    ).toBeUndefined()
+      } as never).richText,
+      undefined
+    )
   })
 })
 
 describe('the neutral rich text contract', () => {
   it('rejects a node type or a mark it does not define', () => {
-    expect(
+    assert.equal(
       RichTextDocumentResponseSchema.safeParse(
         node('document', { nodeType: 'embedded-entry-block', content: [] })
-      ).success
-    ).toBe(false)
-    expect(
+      ).success,
+      false
+    )
+    assert.equal(
       RichTextDocumentResponseSchema.safeParse(
         node('document', node('paragraph', text('x', 'superscript')))
-      ).success
-    ).toBe(false)
+      ).success,
+      false
+    )
   })
 })

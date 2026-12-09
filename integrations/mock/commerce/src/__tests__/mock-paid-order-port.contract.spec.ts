@@ -1,3 +1,4 @@
+import { mock } from 'node:test'
 import { describePaidOrderPortContract } from '@core/contracts/testing/paid-order-port.contract'
 import { MockSessionService } from '@integrations/mock-core'
 import { CartService, PaidOrderService } from '..'
@@ -5,7 +6,7 @@ import { CartPaymentService } from '../services/cart-payment.service'
 import { cartStore } from '../services/cart.service'
 import { paymentAttemptStore } from '../services/order.service'
 
-const logger = { setContext: jest.fn(), warn: jest.fn(), info: jest.fn() }
+const logger = { setContext: mock.fn(), warn: mock.fn(), info: mock.fn() }
 const carts = new CartService(
   { getCurrentLanguage: () => 'en-US' } as never,
   logger as never,

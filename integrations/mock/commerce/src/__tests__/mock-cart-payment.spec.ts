@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import {
   CartResponseSchema,
   CartVersionConflictError,
@@ -30,8 +32,8 @@ describe('mock CartPaymentService', () => {
       status: 'pending',
       amount: cart.grandTotal,
     }
-    expect(CartResponseSchema.parse(cart).paymentInfo).toEqual(summary)
-    expect(cart.paymentInfo).toEqual(summary)
+    assert.deepEqual(CartResponseSchema.parse(cart).paymentInfo, summary)
+    assert.deepEqual(cart.paymentInfo, summary)
   })
 
   it('starting a payment records it as an attempt, and the cart shows the amount it started at', async () => {
@@ -52,10 +54,10 @@ describe('mock CartPaymentService', () => {
     })
 
     const { paymentInfo, version } = await cartService.getCart(id)
-    expect(paymentInfo?.amount).toEqual(discounted.grandTotal)
-    expect(version).toBe(discounted.version! + 1)
-    expect(paymentInfo?.name).toBe('Invoice')
-    expect(await paymentService.getPaymentAttempts(id)).toEqual([
+    assert.deepEqual(paymentInfo?.amount, discounted.grandTotal)
+    assert.equal(version, discounted.version! + 1)
+    assert.equal(paymentInfo?.name, 'Invoice')
+    assert.deepEqual(await paymentService.getPaymentAttempts(id), [
       { id: 'pay-1', state: 'started' },
     ])
   })
@@ -71,10 +73,11 @@ describe('mock CartPaymentService', () => {
       paymentMethodName: 'Invoice',
     })
 
-    expect(paid.version).toBe(version! + 1)
-    await expect(
-      cartService.addDiscountCode(id, 'SAVE10', { expectedVersion: version })
-    ).rejects.toBeInstanceOf(CartVersionConflictError)
+    assert.equal(paid.version, version! + 1)
+    await assert.rejects(
+      cartService.addDiscountCode(id, 'SAVE10', { expectedVersion: version }),
+      CartVersionConflictError
+    )
   })
 })
 
@@ -84,8 +87,8 @@ describe('mock CartService shipping methods', () => {
 
     const response = await cartService.getShippingMethods('cart-1')
 
-    expect(ShippingMethodsResponseSchema.parse(response)).toEqual(response)
-    expect(response.shippingMethods[1]?.price).toEqual({
+    assert.deepEqual(ShippingMethodsResponseSchema.parse(response), response)
+    assert.deepEqual(response.shippingMethods[1]?.price, {
       regularPriceInCents: 300,
       currency: 'USD',
       fractionDigits: 2,

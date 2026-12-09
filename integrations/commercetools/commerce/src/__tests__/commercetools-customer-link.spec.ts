@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { CommercetoolsCustomerLinkService } from '../services/customer-link.service'
 
 /** A guest's resources by kind, for adoptGuest: carts, payments, shopping lists. */
@@ -73,7 +75,7 @@ describe('commercetools customer link (project API)', () => {
     await service.adoptGuest('guest" or customerId="x', 'ct-1')
 
     const guest = 'anonymousId="guest\\" or customerId=\\"x"'
-    expect(calls.get).toEqual([
+    assert.deepEqual(calls.get, [
       {
         resource: 'carts',
         queryArgs: { where: [guest, 'cartState="Active"'] },
@@ -88,7 +90,7 @@ describe('commercetools customer link (project API)', () => {
       },
     ])
     const customer = { typeId: 'customer', id: 'ct-1' }
-    expect(calls.updates).toEqual([
+    assert.deepEqual(calls.updates, [
       {
         resource: 'carts',
         ID: 'cart-1',
@@ -119,10 +121,11 @@ describe('commercetools customer link (project API)', () => {
   it('finds a customer by external id, with the value quoted in the predicate', async () => {
     const { service, calls } = fakeClient([{ id: 'ct-1' }])
 
-    await expect(
-      service.findByExternalId('standin|sub" or email="x')
-    ).resolves.toEqual({ id: 'ct-1' })
-    expect(calls.get).toEqual([
+    assert.deepEqual(
+      await service.findByExternalId('standin|sub" or email="x'),
+      { id: 'ct-1' }
+    )
+    assert.deepEqual(calls.get, [
       {
         queryArgs: {
           where: 'externalId="standin|sub\\" or email=\\"x"',
@@ -137,7 +140,7 @@ describe('commercetools customer link (project API)', () => {
       { id: 'ct-1', isEmailVerified: false } as never,
     ])
 
-    await expect(service.findByEmail('ada@example.com')).resolves.toEqual({
+    assert.deepEqual(await service.findByEmail('ada@example.com'), {
       id: 'ct-1',
       emailVerified: false,
     })
@@ -146,8 +149,8 @@ describe('commercetools customer link (project API)', () => {
   it('finds by email whatever its letter case (as the mock does), and nobody when there is no match', async () => {
     const { service, calls } = fakeClient([])
 
-    await expect(service.findByEmail(' Ada@Example.com ')).resolves.toBeNull()
-    expect(calls.get).toEqual([
+    assert.equal(await service.findByEmail(' Ada@Example.com '), null)
+    assert.deepEqual(calls.get, [
       { queryArgs: { where: 'lowercaseEmail="ada@example.com"', limit: 1 } },
     ])
   })
@@ -155,8 +158,8 @@ describe('commercetools customer link (project API)', () => {
   it('creates a customer without a password, carrying the external id', async () => {
     const { service, calls } = fakeClient()
 
-    await expect(
-      service.create(
+    assert.deepEqual(
+      await service.create(
         {
           provider: 'standin',
           subject: 'sub-1',
@@ -166,9 +169,10 @@ describe('commercetools customer link (project API)', () => {
           lastName: 'Lovelace',
         },
         'standin|sub-1'
-      )
-    ).resolves.toEqual({ id: 'ct-new' })
-    expect(calls.post).toEqual([
+      ),
+      { id: 'ct-new' }
+    )
+    assert.deepEqual(calls.post, [
       {
         email: 'ada@example.com',
         firstName: 'Ada',
@@ -185,7 +189,7 @@ describe('commercetools customer link (project API)', () => {
 
     await service.attachExternalId('ct-1', 'standin|sub-1')
 
-    expect(calls.updates).toEqual([
+    assert.deepEqual(calls.updates, [
       {
         ID: 'ct-1',
         version: 7,

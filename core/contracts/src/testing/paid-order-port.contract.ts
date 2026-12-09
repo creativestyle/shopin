@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { describe, expect, it } from '@jest/globals'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import type { BasicPriceResponse } from '../core/basic-price'
 import type {
   CartPaymentService,
@@ -64,8 +65,8 @@ export function describePaidOrderPortContract(
 
       const order = await paidOrder.createOrder(cartId, payment)
 
-      expect(await paidOrder.findOrder(cartId)).toEqual({
-        order: expect.objectContaining({ id: order?.id }),
+      assert.partialDeepStrictEqual(await paidOrder.findOrder(cartId), {
+        order: { id: order?.id },
         paymentId: payment.id,
       })
     })
@@ -75,11 +76,11 @@ export function describePaidOrderPortContract(
       const payment = await startPaid(cartPayment, cartId, total)
       const order = await paidOrder.createOrder(cartId, payment)
 
-      await expect(
-        paidOrder.createOrder(cartId, payment)
-      ).rejects.toMatchObject({ status: 409 })
-      expect(await paidOrder.findOrder(cartId)).toEqual({
-        order: expect.objectContaining({ id: order?.id }),
+      await assert.rejects(paidOrder.createOrder(cartId, payment), {
+        status: 409,
+      })
+      assert.partialDeepStrictEqual(await paidOrder.findOrder(cartId), {
+        order: { id: order?.id },
         paymentId: payment.id,
       })
     })
@@ -90,34 +91,33 @@ export function describePaidOrderPortContract(
       const second = await startPaid(cartPayment, cartId, total)
       await paidOrder.createOrder(cartId, first)
 
-      await expect(paidOrder.createOrder(cartId, second)).rejects.toMatchObject(
-        {
-          status: 409,
-        }
-      )
+      await assert.rejects(paidOrder.createOrder(cartId, second), {
+        status: 409,
+      })
       await paidOrder.markRefundDue(cartId, second)
 
-      expect(await cartPayment.getPaymentAttempts(cartId)).toEqual([
+      assert.deepEqual(await cartPayment.getPaymentAttempts(cartId), [
         { id: first.id, state: 'paid' },
         { id: second.id, state: 'refundDue' },
       ])
-      expect((await paidOrder.findOrder(cartId))?.paymentId).toBe(first.id)
+      assert.equal((await paidOrder.findOrder(cartId))?.paymentId, first.id)
     })
 
     it('never orders an attempt marked refund due, even once the amounts match', async () => {
       const { cartPayment, paidOrder, cartId, total } = await start()
       const payment = await startPaid(cartPayment, cartId, total)
       const grown = await setup.addItem(cartId)
-      expect(await paidOrder.createOrder(cartId, payment)).toBeNull()
+      assert.equal(await paidOrder.createOrder(cartId, payment), null)
 
       await paidOrder.markRefundDue(cartId, payment)
       await paidOrder.markRefundDue(cartId, payment)
 
-      await expect(
-        paidOrder.createOrder(cartId, { ...payment, amount: grown })
-      ).rejects.toMatchObject({ status: 422 })
-      expect(await paidOrder.findOrder(cartId)).toBeNull()
-      expect(await cartPayment.getPaymentAttempts(cartId)).toEqual([
+      await assert.rejects(
+        paidOrder.createOrder(cartId, { ...payment, amount: grown }),
+        { status: 422 }
+      )
+      assert.equal(await paidOrder.findOrder(cartId), null)
+      assert.deepEqual(await cartPayment.getPaymentAttempts(cartId), [
         { id: payment.id, state: 'refundDue' },
       ])
     })
@@ -132,19 +132,16 @@ export function describePaidOrderPortContract(
             cartPayment.startPayment(cartId, { id, amount: total, after })
           )
         )
-        expect(results.filter((r) => r.status === 'rejected')).toEqual([
-          {
-            status: 'rejected',
-            reason: expect.objectContaining({ status: 409 }),
-          },
-        ])
+        const refused = results.filter((r) => r.status === 'rejected')
+        assert.equal(refused.length, 1)
+        assert.equal(refused[0]?.reason?.status, 409)
         return ids[results.findIndex((r) => r.status === 'fulfilled')]
       }
 
       const first = await startTwice()
       const later = await startTwice()
 
-      expect(await cartPayment.getPaymentAttempts(cartId)).toEqual([
+      assert.deepEqual(await cartPayment.getPaymentAttempts(cartId), [
         { id: first, state: 'started' },
         { id: later, state: 'started' },
       ])
@@ -160,11 +157,11 @@ export function describePaidOrderPortContract(
       }
 
       const first = await startAfter(undefined)
-      await expect(startAfter(undefined)).rejects.toMatchObject({ status: 409 })
+      await assert.rejects(startAfter(undefined), { status: 409 })
       const later = await startAfter(first)
-      await expect(startAfter(first)).rejects.toMatchObject({ status: 409 })
+      await assert.rejects(startAfter(first), { status: 409 })
 
-      expect(await cartPayment.getPaymentAttempts(cartId)).toEqual([
+      assert.deepEqual(await cartPayment.getPaymentAttempts(cartId), [
         { id: first, state: 'started' },
         { id: later, state: 'started' },
       ])
@@ -177,18 +174,18 @@ export function describePaidOrderPortContract(
 
       await paidOrder.markRefundDue(cartId, payment)
 
-      expect(await setup.attemptState(payment.id)).toBe('refundDue')
+      assert.equal(await setup.attemptState(payment.id), 'refundDue')
     })
 
     it('reads a started attempt as started until it pays for the order', async () => {
       const { cartPayment, paidOrder, cartId, total } = await start()
       const payment = await startPaid(cartPayment, cartId, total)
 
-      expect(await cartPayment.getPaymentAttempts(cartId)).toEqual([
+      assert.deepEqual(await cartPayment.getPaymentAttempts(cartId), [
         { id: payment.id, state: 'started' },
       ])
       await paidOrder.createOrder(cartId, payment)
-      expect(await cartPayment.getPaymentAttempts(cartId)).toEqual([
+      assert.deepEqual(await cartPayment.getPaymentAttempts(cartId), [
         { id: payment.id, state: 'paid' },
       ])
     })
@@ -202,20 +199,21 @@ export function describePaidOrderPortContract(
         status: 'paid',
       })
 
-      expect(await cartPayment.getPaymentAttempts(cartId)).toEqual([])
+      assert.deepEqual(await cartPayment.getPaymentAttempts(cartId), [])
     })
 
     it('refuses to order a payment that was never started on the cart', async () => {
       const { paidOrder, cartId, total } = await start()
 
-      await expect(
+      await assert.rejects(
         paidOrder.createOrder(cartId, {
           id: `contract-${randomUUID()}`,
           amount: total,
           status: 'paid',
-        })
-      ).rejects.toMatchObject({ status: 422 })
-      expect(await paidOrder.findOrder(cartId)).toBeNull()
+        }),
+        { status: 422 }
+      )
+      assert.equal(await paidOrder.findOrder(cartId), null)
     })
   })
 }

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it, mock } from 'node:test'
 import { NotFoundException } from '@nestjs/common'
 import { randomUUID } from 'crypto'
 import {
@@ -24,7 +26,7 @@ function createServices() {
   const sessions = new MockSessionService({
     getAccessToken: async () => accessToken,
   } as never)
-  const logger = { setContext: jest.fn(), warn: jest.fn(), info: jest.fn() }
+  const logger = { setContext: mock.fn(), warn: mock.fn(), info: mock.fn() }
   const language = { getCurrentLanguage: () => 'en-US' }
 
   const cart = new CartService(language as never, logger as never, sessions)
@@ -57,7 +59,7 @@ function createServices() {
           amount,
           status: 'paid',
         })
-        expect(order).not.toBeNull()
+        assert.ok(order)
         return order!
       },
     },
@@ -104,11 +106,11 @@ describe('mock customer, cart and order ownership', () => {
     const guest = guestSession()
     services.useToken(guest.accessToken)
     const guestCart = await services.cart.createCart()
-    await expect(services.cart.getActiveCart()).resolves.toBeNull()
+    assert.equal(await services.cart.getActiveCart(), null)
 
     services.useToken(signIn(customerId, guest.accessToken).accessToken)
 
-    await expect(services.cart.getActiveCart()).resolves.toMatchObject({
+    assert.partialDeepStrictEqual(await services.cart.getActiveCart(), {
       id: guestCart.id,
     })
   })
@@ -133,17 +135,18 @@ describe('mock customer, cart and order ownership', () => {
     services.useToken(signIn(customerId, guest.accessToken).accessToken)
 
     const active = await services.cart.getActiveCart()
-    expect(active?.id).toBe(customerCart.id)
-    expect(
-      active?.lineItems.map(({ productId, quantity }) => [productId, quantity])
-    ).toEqual([
-      ['p-1', 2],
-      ['p-2', 1],
-    ])
-    expect(active?.itemCount).toBe(3)
+    assert.equal(active?.id, customerCart.id)
+    assert.deepEqual(
+      active?.lineItems.map(({ productId, quantity }) => [productId, quantity]),
+      [
+        ['p-1', 2],
+        ['p-2', 1],
+      ]
+    )
+    assert.equal(active?.itemCount, 3)
     // The merge is a write: a check made before it no longer holds
-    expect(active?.version).toBe(version! + 1)
-    await expect(services.cart.getCart(guestCart.id)).rejects.toMatchObject({
+    assert.equal(active?.version, version! + 1)
+    await assert.rejects(services.cart.getCart(guestCart.id), {
       status: 404,
     })
   })
@@ -167,12 +170,15 @@ describe('mock customer, cart and order ownership', () => {
     })
     const order = await services.paidOrder.place(cart.id)
 
-    expect(order.email).toBe(email)
+    assert.equal(order.email, email)
     const history = await services.order.getOrders()
-    expect(history.orders.map(({ id }) => id)).toEqual([order.id])
+    assert.deepEqual(
+      history.orders.map(({ id }) => id),
+      [order.id]
+    )
 
     services.useToken(undefined)
-    await expect(services.order.getOrders()).resolves.toMatchObject({
+    assert.partialDeepStrictEqual(await services.order.getOrders(), {
       total: 0,
     })
   })
@@ -183,18 +189,12 @@ describe('mock customer, cart and order ownership', () => {
     const cart = await services.cart.createCart()
     await services.cart.addToCart(cart.id, 'p-1')
     const order = await services.paidOrder.place(cart.id)
-    await expect(services.order.getOrder(order.id)).resolves.toMatchObject({
-      id: order.id,
-    })
+    assert.equal((await services.order.getOrder(order.id)).id, order.id)
 
     services.useToken(guestSession().accessToken)
-    await expect(services.order.getOrder(order.id)).rejects.toBeInstanceOf(
-      NotFoundException
-    )
+    await assert.rejects(services.order.getOrder(order.id), NotFoundException)
     services.useToken(undefined)
-    await expect(services.order.getOrder(order.id)).rejects.toBeInstanceOf(
-      NotFoundException
-    )
+    await assert.rejects(services.order.getOrder(order.id), NotFoundException)
   })
 
   it('checks the password and uniqueness when changing the email', async () => {
@@ -205,39 +205,43 @@ describe('mock customer, cart and order ownership', () => {
     await registerVerified(otherEmail)
     services.useToken(signIn(customerId).accessToken)
 
-    await expect(
+    await assert.rejects(
       services.customer.changeCustomerEmail({
         email: uniqueEmail(),
         currentPassword: 'wrong',
-      })
-    ).rejects.toMatchObject({ status: 400 })
-    await expect(
+      }),
+      { status: 400 }
+    )
+    await assert.rejects(
       services.customer.changeCustomerEmail({
         email,
         currentPassword: PASSWORD,
-      })
-    ).rejects.toMatchObject({ status: 400 })
-    await expect(
+      }),
+      { status: 400 }
+    )
+    await assert.rejects(
       services.customer.changeCustomerEmail({
         email: otherEmail,
         currentPassword: PASSWORD,
-      })
-    ).rejects.toMatchObject({ status: 409 })
+      }),
+      { status: 409 }
+    )
 
     const newEmail = uniqueEmail()
-    await expect(
-      services.customer.changeCustomerEmail({
+    assert.partialDeepStrictEqual(
+      await services.customer.changeCustomerEmail({
         email: newEmail,
         currentPassword: PASSWORD,
-      })
-    ).resolves.toMatchObject({ email: newEmail, isEmailVerified: false })
+      }),
+      { email: newEmail, isEmailVerified: false }
+    )
   })
 
   it('rejects customer calls from a guest session', async () => {
     const services = createServices()
     services.useToken(guestSession().accessToken)
 
-    await expect(services.customer.getCurrentCustomer()).rejects.toMatchObject({
+    await assert.rejects(services.customer.getCurrentCustomer(), {
       status: 401,
     })
   })
@@ -254,6 +258,9 @@ describe('mock customer, cart and order ownership', () => {
     services.useToken(signIn(customerId).accessToken)
 
     const history = await services.order.getOrders()
-    expect(history.orders.map(({ id }) => id)).toEqual([order.id])
+    assert.deepEqual(
+      history.orders.map(({ id }) => id),
+      [order.id]
+    )
   })
 })

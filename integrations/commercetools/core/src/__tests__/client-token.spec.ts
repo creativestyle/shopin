@@ -1,3 +1,5 @@
+import { describe, it, afterEach, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import { Logger } from '@nestjs/common'
 import { CommercetoolsClientToken, requestClientToken } from '../client-token'
 
@@ -10,77 +12,80 @@ const config = {
     })[name] as T,
 }
 const answering = (status: number, body: unknown = {}) =>
-  jest.fn(async () => ({
+  mock.fn<
+    (
+      url: string,
+      init: { body?: unknown; signal?: unknown }
+    ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>
+  >(async () => ({
     ok: status < 300,
     status,
     json: async () => body,
-  })) as unknown as typeof fetch
+  }))
 
 describe("the API client's token at start", () => {
-  let warn: jest.SpyInstance
-  beforeEach(() => {
-    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
-  })
-  afterEach(() => warn.mockRestore())
+  afterEach(() => mock.restoreAll())
+  const silenceWarnings = () => mock.method(Logger.prototype, 'warn', () => {})
 
-  it.each([401, 400])(
-    'a %i is a rejection of the credentials',
-    async (status) => {
-      expect(
+  for (const status of [401, 400]) {
+    it(`a ${status} is a rejection of the credentials`, async () => {
+      silenceWarnings()
+      assert.equal(
         await requestClientToken(
           config,
-          answering(status, { error: 'invalid_client' })
-        )
-      ).toBe('rejected')
-    }
-  )
+          answering(status, { error: 'invalid_client' }) as never
+        ),
+        'rejected'
+      )
+    })
+  }
 
   it('an accepted client answers its scope', async () => {
     const fetchToken = answering(200, { scope: 'view_products:shop' })
-    expect(await requestClientToken(config, fetchToken)).toEqual({
+    assert.deepEqual(await requestClientToken(config, fetchToken as never), {
       scope: 'view_products:shop',
     })
-    expect(fetchToken).toHaveBeenCalledWith(
-      'https://auth.example/oauth/token',
-      expect.objectContaining({
-        body: 'grant_type=client_credentials',
-        signal: expect.any(AbortSignal),
-      })
-    )
+    const [url, init] = fetchToken.mock.calls[0].arguments
+    assert.equal(url, 'https://auth.example/oauth/token')
+    assert.equal(init.body, 'grant_type=client_credentials')
+    assert.ok(init.signal instanceof AbortSignal)
   })
 
   it('no answer is no rejection: a network error or a server error is a warning', async () => {
-    const failing = jest.fn(async () => {
+    const warn = silenceWarnings()
+    const failing = mock.fn(async () => {
       throw new TypeError('fetch failed')
-    }) as unknown as typeof fetch
-    expect(await requestClientToken(config, failing)).toBeUndefined()
-    expect(await requestClientToken(config, answering(503))).toBeUndefined()
-    expect(warn).toHaveBeenCalledTimes(2)
+    })
+    assert.equal(await requestClientToken(config, failing as never), undefined)
+    assert.equal(
+      await requestClientToken(config, answering(503) as never),
+      undefined
+    )
+    assert.equal(warn.mock.callCount(), 2)
   })
 })
 
 describe('the start-up check commerce and sign-in share', () => {
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => mock.restoreAll())
 
   it('asks commercetools once, for every part that checks', async () => {
-    const fetchToken = jest
-      .spyOn(global, 'fetch')
-      .mockResolvedValue(Response.json({ scope: 'view_products:shop' }))
+    const fetchToken = mock.method(globalThis, 'fetch', async () =>
+      Response.json({ scope: 'view_products:shop' })
+    )
     const token = new CommercetoolsClientToken(config as never)
-    expect(await Promise.all([token.check(), token.check()])).toEqual([
+    assert.deepEqual(await Promise.all([token.check(), token.check()]), [
       true,
       true,
     ])
-    expect(fetchToken).toHaveBeenCalledTimes(1)
+    assert.equal(fetchToken.mock.callCount(), 1)
   })
 
   it('fails when commercetools rejects the API client', async () => {
-    jest
-      .spyOn(global, 'fetch')
-      .mockResolvedValue(
-        Response.json({ error: 'invalid_client' }, { status: 401 })
-      )
-    expect(await new CommercetoolsClientToken(config as never).check()).toBe(
+    mock.method(globalThis, 'fetch', async () =>
+      Response.json({ error: 'invalid_client' }, { status: 401 })
+    )
+    assert.equal(
+      await new CommercetoolsClientToken(config as never).check(),
       false
     )
   })

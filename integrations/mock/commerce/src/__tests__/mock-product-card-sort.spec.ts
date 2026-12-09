@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { SORT_OPTIONS } from '@config/constants'
 import type { ProductCardWithAttributes } from '../generators'
 import { sortProductCards } from '../helpers/product-card-filters'
@@ -26,7 +28,7 @@ const names = (cards: ProductCardWithAttributes[]) =>
 
 describe('mock sortProductCards', () => {
   it('orders by the price shown, discounted where there is one, cheapest first', () => {
-    expect(names(sortProductCards(CARDS, SORT_OPTIONS.PRICE_ASC))).toEqual([
+    assert.deepEqual(names(sortProductCards(CARDS, SORT_OPTIONS.PRICE_ASC)), [
       'Alpha',
       'Charlie',
       'Bravo',
@@ -35,7 +37,7 @@ describe('mock sortProductCards', () => {
   })
 
   it('orders by price, dearest first, with cards without a price still last', () => {
-    expect(names(sortProductCards(CARDS, SORT_OPTIONS.PRICE_DESC))).toEqual([
+    assert.deepEqual(names(sortProductCards(CARDS, SORT_OPTIONS.PRICE_DESC)), [
       'Bravo',
       'Charlie',
       'Alpha',
@@ -44,7 +46,7 @@ describe('mock sortProductCards', () => {
   })
 
   it('orders by name', () => {
-    expect(names(sortProductCards(CARDS, SORT_OPTIONS.NAME_ASC))).toEqual([
+    assert.deepEqual(names(sortProductCards(CARDS, SORT_OPTIONS.NAME_ASC)), [
       'Alpha',
       'Bravo',
       'Charlie',
@@ -53,6 +55,6 @@ describe('mock sortProductCards', () => {
   })
 
   it('keeps the generated order for options it has no data for', () => {
-    expect(sortProductCards(CARDS, SORT_OPTIONS.TOP_SELLERS)).toBe(CARDS)
+    assert.equal(sortProductCards(CARDS, SORT_OPTIONS.TOP_SELLERS), CARDS)
   })
 })

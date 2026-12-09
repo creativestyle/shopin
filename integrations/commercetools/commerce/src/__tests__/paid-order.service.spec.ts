@@ -1,3 +1,6 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import {
   ConflictException,
   NotFoundException,
@@ -63,20 +66,26 @@ function createService({
   payment = async (): Promise<unknown> => ({}),
   payments = async (): Promise<unknown[]> => [],
 } = {}) {
-  const post = jest.fn(() => ({
-    execute: async () => ({ body: await order() }),
-  }))
-  const paymentPost = jest.fn(() => ({
-    execute: async () => ({ body: await payment() }),
-  }))
-  const cartGet = jest.fn(() => ({
+  /** The writes in the order they were made */
+  const writes: string[] = []
+  const post = mock.fn<(request: unknown) => unknown>(() => {
+    writes.push('order')
+    return { execute: async () => ({ body: await order() }) }
+  })
+  const paymentPost = mock.fn<(request: unknown) => unknown>(() => {
+    writes.push('payment')
+    return { execute: async () => ({ body: await payment() }) }
+  })
+  const cartGet = mock.fn<(request: unknown) => unknown>(() => ({
     execute: async () => ({ body: await cart() }),
   }))
-  const ordersGet = jest.fn(() => ({
+  const ordersGet = mock.fn<(request: unknown) => unknown>(() => ({
     execute: async () => ({ body: { results: [await order()] } }),
   }))
-  const paymentWithId = jest.fn(() => ({ post: paymentPost }))
-  const paymentsGet = jest.fn(() => ({
+  const paymentWithId = mock.fn<(key: unknown) => unknown>(() => ({
+    post: paymentPost,
+  }))
+  const paymentsGet = mock.fn<(request: unknown) => unknown>(() => ({
     execute: async () => ({ body: { results: await payments() } }),
   }))
   const client = {
@@ -96,7 +105,14 @@ function createService({
     paymentsGet,
     cartGet,
     ordersGet,
+    writes,
   }
+}
+
+/** The one argument of the mock's only call */
+const onlyArgument = (fn: { mock: { calls: { arguments: unknown[] }[] } }) => {
+  assert.equal(fn.mock.calls.length, 1)
+  return fn.mock.calls[0]!.arguments[0]
 }
 
 describe('commercetools PaidOrderService.findOrder', () => {
@@ -113,14 +129,13 @@ describe('commercetools PaidOrderService.findOrder', () => {
 
     const found = await service.findOrder('cart-1')
 
-    expect(found?.order.id).toBe('order-1')
-    expect(found?.paymentId).toBe('psp-1')
-    expect(ordersGet).toHaveBeenCalledWith({
-      queryArgs: expect.objectContaining({
-        where: 'cart(id="cart-1")',
-        expand: expect.arrayContaining(['paymentInfo.payments[*]']),
-      }),
-    })
+    assert.equal(found?.order.id, 'order-1')
+    assert.equal(found?.paymentId, 'psp-1')
+    const { queryArgs } = onlyArgument(ordersGet) as {
+      queryArgs: { where: string; expand: string[] }
+    }
+    assert.equal(queryArgs.where, 'cart(id="cart-1")')
+    assert.ok(queryArgs.expand.includes('paymentInfo.payments[*]'))
   })
 
   it('still names the payer after a refund of its own (a return of goods)', async () => {
@@ -137,7 +152,7 @@ describe('commercetools PaidOrderService.findOrder', () => {
       }),
     })
 
-    expect((await service.findOrder('cart-1'))?.paymentId).toBe('psp-1')
+    assert.equal((await service.findOrder('cart-1'))?.paymentId, 'psp-1')
   })
 
   it('returns no payment id for an order no payment paid', async () => {
@@ -148,10 +163,10 @@ describe('commercetools PaidOrderService.findOrder', () => {
       }),
     })
 
-    expect(await service.findOrder('cart-1')).toEqual({
-      order: expect.objectContaining({ id: 'order-1' }),
-      paymentId: undefined,
-    })
+    const found = await service.findOrder('cart-1')
+    assert.equal(found?.order.id, 'order-1')
+    assert.ok(found && 'paymentId' in found)
+    assert.equal(found.paymentId, undefined)
   })
 })
 
@@ -161,21 +176,18 @@ describe('commercetools PaidOrderService.createOrder', () => {
 
     const order = await service.createOrder('cart-1', paid)
 
-    expect(order?.id).toBe('order-1')
-    expect(post).toHaveBeenCalledWith(
-      expect.objectContaining({
-        body: { cart: { typeId: 'cart', id: 'cart-1' }, version: 7 },
-      })
-    )
+    assert.equal(order?.id, 'order-1')
+    assert.partialDeepStrictEqual(onlyArgument(post), {
+      body: { cart: { typeId: 'cart', id: 'cart-1' }, version: 7 },
+    })
   })
 
-  it.each([
+  for (const [status, type] of [
     ['paid', 'Charge'],
     ['authorized', 'Authorization'],
-  ] as const)(
-    "records a %s payment on its own attempt's Payment before ordering",
-    async (status, type) => {
-      const { service, paymentPost, paymentWithId, post, cartGet } =
+  ] as const) {
+    it(`records a ${status} payment on its own attempt's Payment before ordering`, async () => {
+      const { service, paymentPost, paymentWithId, writes, cartGet } =
         createService({
           cart: async () => ({
             ...rawCart,
@@ -189,14 +201,13 @@ describe('commercetools PaidOrderService.createOrder', () => {
       await service.createOrder('cart-1', { ...paid, status })
 
       // The cart's payments are read expanded: their versions and interfaceIds
-      expect(cartGet).toHaveBeenCalledWith({
-        queryArgs: {
-          expand: expect.arrayContaining(['paymentInfo.payments[*]']),
-        },
-      })
+      const { queryArgs } = onlyArgument(cartGet) as {
+        queryArgs: { expand: string[] }
+      }
+      assert.ok(queryArgs.expand.includes('paymentInfo.payments[*]'))
 
-      expect(paymentWithId).toHaveBeenCalledWith({ ID: 'ct-pay-2' })
-      expect(paymentPost).toHaveBeenCalledWith({
+      assert.ok(calledWith(paymentWithId, { ID: 'ct-pay-2' }))
+      assert.deepEqual(onlyArgument(paymentPost), {
         body: {
           version: 3,
           actions: [
@@ -212,11 +223,9 @@ describe('commercetools PaidOrderService.createOrder', () => {
           ],
         },
       })
-      expect(paymentPost.mock.invocationCallOrder[0]).toBeLessThan(
-        post.mock.invocationCallOrder[0]
-      )
-    }
-  )
+      assert.deepEqual(writes, ['payment', 'order'])
+    })
+  }
 
   it('orders a cart this payment was recorded on already, without recording it twice', async () => {
     const { service, paymentPost, post } = createService({
@@ -229,12 +238,12 @@ describe('commercetools PaidOrderService.createOrder', () => {
       }),
     })
 
-    expect((await service.createOrder('cart-1', paid))?.id).toBe('order-1')
-    expect(paymentPost).not.toHaveBeenCalled()
-    expect(post).toHaveBeenCalled()
+    assert.equal((await service.createOrder('cart-1', paid))?.id, 'order-1')
+    assert.equal(paymentPost.mock.callCount(), 0)
+    assert.equal(post.mock.callCount(), 1)
   })
 
-  it.each([
+  for (const [label, info] of [
     ['never started on the cart', paymentInfo({ interfaceId: 'psp-0' }, {})],
     ['on a cart without payments', { payments: [] }],
     [
@@ -244,17 +253,20 @@ describe('commercetools PaidOrderService.createOrder', () => {
         transactions: [charged, refundDue('psp-1')],
       }),
     ],
-  ])('refuses for good, and orders nothing, a payment %s', async (_, info) => {
-    const { service, paymentPost, post } = createService({
-      cart: async () => ({ ...rawCart, paymentInfo: info }),
-    })
+  ] as const) {
+    it(`refuses for good, and orders nothing, a payment ${label}`, async () => {
+      const { service, paymentPost, post } = createService({
+        cart: async () => ({ ...rawCart, paymentInfo: info }),
+      })
 
-    await expect(service.createOrder('cart-1', paid)).rejects.toBeInstanceOf(
-      UnprocessableEntityException
-    )
-    expect(paymentPost).not.toHaveBeenCalled()
-    expect(post).not.toHaveBeenCalled()
-  })
+      await assert.rejects(
+        service.createOrder('cart-1', paid),
+        UnprocessableEntityException
+      )
+      assert.equal(paymentPost.mock.callCount(), 0)
+      assert.equal(post.mock.callCount(), 0)
+    })
+  }
 
   it('reports a payment changed since it was read as a conflict, and orders nothing', async () => {
     const { service, post } = createService({
@@ -263,24 +275,21 @@ describe('commercetools PaidOrderService.createOrder', () => {
       },
     })
 
-    await expect(service.createOrder('cart-1', paid)).rejects.toBeInstanceOf(
-      ConflictException
-    )
-    expect(post).not.toHaveBeenCalled()
+    await assert.rejects(service.createOrder('cart-1', paid), ConflictException)
+    assert.equal(post.mock.callCount(), 0)
   })
 
-  it.each([
+  for (const [label, cart] of [
     ['total', { ...rawCart, totalPrice: money(2500) }],
     ['currency', { ...rawCart, totalPrice: money(2000, 'USD') }],
-  ])(
-    'orders nothing when the cart %s is not what was paid',
-    async (_, cart) => {
+  ] as const) {
+    it(`orders nothing when the cart ${label} is not what was paid`, async () => {
       const { service, post } = createService({ cart: async () => cart })
 
-      expect(await service.createOrder('cart-1', paid)).toBeNull()
-      expect(post).not.toHaveBeenCalled()
-    }
-  )
+      assert.equal(await service.createOrder('cart-1', paid), null)
+      assert.equal(post.mock.callCount(), 0)
+    })
+  }
 
   it('reports a cart changed or already ordered since the check as a conflict', async () => {
     const { service } = createService({
@@ -289,9 +298,7 @@ describe('commercetools PaidOrderService.createOrder', () => {
       },
     })
 
-    await expect(service.createOrder('cart-1', paid)).rejects.toBeInstanceOf(
-      ConflictException
-    )
+    await assert.rejects(service.createOrder('cart-1', paid), ConflictException)
   })
 
   it('reports a cart already ordered as a conflict, and posts nothing', async () => {
@@ -299,43 +306,46 @@ describe('commercetools PaidOrderService.createOrder', () => {
       cart: async () => ({ ...rawCart, cartState: 'Ordered' }),
     })
 
-    await expect(service.createOrder('cart-1', paid)).rejects.toBeInstanceOf(
-      ConflictException
-    )
-    expect(post).not.toHaveBeenCalled()
+    await assert.rejects(service.createOrder('cart-1', paid), ConflictException)
+    assert.equal(post.mock.callCount(), 0)
   })
 
-  it.each([400, 422])(
-    'reports a %i refusal as the neutral refusal',
-    async (status) => {
+  for (const status of [400, 422]) {
+    it(`reports a ${status} refusal as the neutral refusal`, async () => {
       const { service } = createService({
         order: async () => {
           throw httpError(status)
         },
       })
 
-      await expect(service.createOrder('cart-1', paid)).rejects.toBeInstanceOf(
+      await assert.rejects(
+        service.createOrder('cart-1', paid),
         UnprocessableEntityException
       )
-    }
-  )
+    })
+  }
 
-  it.each([
+  for (const [status, label] of [
     [503, 'a server error'],
     [0, 'no answer'],
     [429, 'rate limited'],
     [401, 'an expired token'],
     [403, 'a missing scope'],
-  ])('lets %i (%s) through as it is, so it can be retried', async (status) => {
-    const outage = httpError(status)
-    const { service } = createService({
-      order: async () => {
-        throw outage
-      },
-    })
+  ] as const) {
+    it(`lets ${status} (${label}) through as it is, so it can be retried`, async () => {
+      const outage = httpError(status)
+      const { service } = createService({
+        order: async () => {
+          throw outage
+        },
+      })
 
-    await expect(service.createOrder('cart-1', paid)).rejects.toBe(outage)
-  })
+      await assert.rejects(
+        service.createOrder('cart-1', paid),
+        (error) => error === outage
+      )
+    })
+  }
 
   it('reports a cart that does not exist as not found', async () => {
     const { service, post } = createService({
@@ -344,10 +354,8 @@ describe('commercetools PaidOrderService.createOrder', () => {
       },
     })
 
-    await expect(service.createOrder('cart-1', paid)).rejects.toBeInstanceOf(
-      NotFoundException
-    )
-    expect(post).not.toHaveBeenCalled()
+    await assert.rejects(service.createOrder('cart-1', paid), NotFoundException)
+    assert.equal(post.mock.callCount(), 0)
   })
 })
 
@@ -366,8 +374,8 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
 
     await service.markRefundDue('cart-1', paid)
 
-    expect(paymentWithId).toHaveBeenCalledWith({ ID: 'ct-pay-2' })
-    expect(paymentPost).toHaveBeenCalledWith({
+    assert.ok(calledWith(paymentWithId, { ID: 'ct-pay-2' }))
+    assert.deepEqual(onlyArgument(paymentPost), {
       body: {
         version: 3,
         actions: [
@@ -385,19 +393,18 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
     })
   })
 
-  it.each([
+  for (const [status, taken, release] of [
     ['paid', 'Charge', 'Refund'],
     ['authorized', 'Authorization', 'CancelAuthorization'],
-  ] as const)(
-    'records a %s attempt that never paid for an order (its amount was not the cart total), and marks it: %s, then %s',
-    async (status, taken, release) => {
+  ] as const) {
+    it(`records a ${status} attempt that never paid for an order (its amount was not the cart total), and marks it: ${taken}, then ${release}`, async () => {
       const { service, paymentPost, paymentWithId } = createService()
 
       await service.markRefundDue('cart-1', { ...paid, status })
 
-      expect(paymentWithId).toHaveBeenCalledWith({ ID: 'ct-pay-1' })
+      assert.ok(calledWith(paymentWithId, { ID: 'ct-pay-1' }))
       const transaction = { amount: money(2000), interactionId: 'psp-1' }
-      expect(paymentPost).toHaveBeenCalledWith({
+      assert.deepEqual(onlyArgument(paymentPost), {
         body: {
           version: 3,
           actions: [
@@ -412,8 +419,8 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
           ],
         },
       })
-    }
-  )
+    })
+  }
 
   it('marks the payment itself when its cart is gone (commercetools deletes idle carts, a Payment stays)', async () => {
     const { service, paymentsGet, paymentWithId, paymentPost } = createService({
@@ -427,26 +434,26 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
 
     await service.markRefundDue('cart-1', paid)
 
-    expect(paymentsGet).toHaveBeenCalledWith({
-      queryArgs: expect.objectContaining({ where: 'interfaceId="psp-1"' }),
+    assert.partialDeepStrictEqual(onlyArgument(paymentsGet), {
+      queryArgs: { where: 'interfaceId="psp-1"' },
     })
-    expect(paymentWithId).toHaveBeenCalledWith({ ID: 'ct-pay-9' })
-    expect(paymentPost).toHaveBeenCalledWith({
-      body: {
-        version: 4,
-        actions: [
-          expect.objectContaining({
-            transaction: expect.objectContaining({ type: 'Charge' }),
-          }),
-          expect.objectContaining({
-            transaction: expect.objectContaining({
-              type: 'Refund',
-              state: 'Initial',
-              interactionId: 'psp-1',
-            }),
-          }),
-        ],
-      },
+    assert.ok(calledWith(paymentWithId, { ID: 'ct-pay-9' }))
+    const { body } = onlyArgument(paymentPost) as {
+      body: { actions: unknown[] }
+    }
+    assert.equal(body.actions.length, 2)
+    assert.partialDeepStrictEqual(body, {
+      version: 4,
+      actions: [
+        { transaction: { type: 'Charge' } },
+        {
+          transaction: {
+            type: 'Refund',
+            state: 'Initial',
+            interactionId: 'psp-1',
+          },
+        },
+      ],
     })
   })
 
@@ -460,22 +467,17 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
 
     await service.markRefundDue('cart-1', paid)
 
-    expect(paymentWithId).toHaveBeenCalledWith({ ID: 'ct-pay-9' })
-    expect(paymentPost).toHaveBeenCalledWith({
-      body: {
-        version: 4,
-        actions: [
-          expect.objectContaining({
-            transaction: expect.objectContaining({ type: 'Charge' }),
-          }),
-          expect.objectContaining({
-            transaction: expect.objectContaining({
-              type: 'Refund',
-              interactionId: 'psp-1',
-            }),
-          }),
-        ],
-      },
+    assert.ok(calledWith(paymentWithId, { ID: 'ct-pay-9' }))
+    const { body } = onlyArgument(paymentPost) as {
+      body: { actions: unknown[] }
+    }
+    assert.equal(body.actions.length, 2)
+    assert.partialDeepStrictEqual(body, {
+      version: 4,
+      actions: [
+        { transaction: { type: 'Charge' } },
+        { transaction: { type: 'Refund', interactionId: 'psp-1' } },
+      ],
     })
   })
 
@@ -496,7 +498,7 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
 
     await service.markRefundDue('cart-1', paid)
 
-    expect(paymentPost).not.toHaveBeenCalled()
+    assert.equal(paymentPost.mock.callCount(), 0)
   })
 
   it('marks nothing when neither the cart nor a payment of that id is there', async () => {
@@ -506,11 +508,11 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
       },
     })
 
-    await expect(service.markRefundDue('cart-1', paid)).resolves.toBeUndefined()
-    expect(paymentPost).not.toHaveBeenCalled()
+    assert.equal(await service.markRefundDue('cart-1', paid), undefined)
+    assert.equal(paymentPost.mock.callCount(), 0)
   })
 
-  it.each([
+  for (const [label, info] of [
     [
       'an attempt already marked',
       paymentInfo({
@@ -522,15 +524,17 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
       'a payment never started on the cart',
       paymentInfo({ interfaceId: 'psp-0' }),
     ],
-  ])('leaves %s alone', async (_, info) => {
-    const { service, paymentPost } = createService({
-      cart: async () => ({ ...rawCart, paymentInfo: info }),
+  ] as const) {
+    it(`leaves ${label} alone`, async () => {
+      const { service, paymentPost } = createService({
+        cart: async () => ({ ...rawCart, paymentInfo: info }),
+      })
+
+      await service.markRefundDue('cart-1', paid)
+
+      assert.equal(paymentPost.mock.callCount(), 0)
     })
-
-    await service.markRefundDue('cart-1', paid)
-
-    expect(paymentPost).not.toHaveBeenCalled()
-  })
+  }
 
   it('reports a payment changed since it was read as a conflict', async () => {
     const { service } = createService({
@@ -539,7 +543,8 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
       },
     })
 
-    await expect(service.markRefundDue('cart-1', paid)).rejects.toBeInstanceOf(
+    await assert.rejects(
+      service.markRefundDue('cart-1', paid),
       ConflictException
     )
   })
