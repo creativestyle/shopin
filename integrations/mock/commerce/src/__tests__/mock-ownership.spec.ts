@@ -2,9 +2,13 @@ import assert from 'node:assert/strict'
 import { describe, it, mock } from 'node:test'
 import { NotFoundException } from '@nestjs/common'
 import { randomUUID } from 'crypto'
-import { CartService, CustomerService, OrderService } from '..'
-import { CartPaymentService } from '../services'
-import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
+import {
+  CartService,
+  CustomerService,
+  OrderService,
+  PaidOrderService,
+} from '..'
+import { CartPaymentService } from '../services/cart-payment.service'
 import {
   MockSessionService,
   endSession,
@@ -25,18 +29,45 @@ function createServices() {
   const logger = { setContext: mock.fn(), warn: mock.fn(), info: mock.fn() }
   const language = { getCurrentLanguage: () => 'en-US' }
 
+  const cart = new CartService(
+    language as never,
+    logger as never,
+    sessions,
+    {} as never
+  )
+  const paidOrder = new PaidOrderService(logger as never)
+
   return {
     useToken: (token?: string) => {
       accessToken = token
     },
     customer: new CustomerService(sessions),
-    cart: new CartService(
-      language as never,
-      logger as never,
-      sessions,
-      {} as never
-    ),
+    cart,
     order: new OrderService(logger as never, sessions),
+    paidOrder: {
+      /** The cart ordered as paid in full */
+      place: async (cartId: string) => {
+        const payment = new CartPaymentService(cart)
+        await payment.setPaymentMethod(cartId, {
+          paymentMethodId: 'invoice',
+          provider: 'mock',
+          paymentMethodName: 'Invoice',
+        })
+        const amount = (await cart.getCart(cartId)).grandTotal
+        await payment.startPayment(cartId, {
+          id: `pay-${cartId}`,
+          amount,
+          after: undefined,
+        })
+        const order = await paidOrder.createOrder(cartId, {
+          id: `pay-${cartId}`,
+          amount,
+          status: 'paid',
+        })
+        assert.ok(order)
+        return order!
+      },
+    },
   }
 }
 
@@ -60,20 +91,6 @@ async function registerVerified(email: string) {
 }
 
 const guestSession = () => openSession().tokens
-
-/** Orders need an authorized payment. */
-async function payCart(
-  services: ReturnType<typeof createServices>,
-  cartId: string
-) {
-  const payment = new CartPaymentService(services.cart)
-  await payment.setPaymentMethod(cartId, {
-    paymentMethodId: 'invoice',
-    provider: DEMO_PAYMENT_PROVIDER,
-    paymentMethodName: 'Invoice',
-  })
-  await payment.recordPaymentAuthorization(cartId, DEMO_PAYMENT_PROVIDER)
-}
 
 /** Sign-in as mock auth does it: a fresh customer session, and the guest's session handed over and ended. */
 function signIn(customerId: string, guestAccessToken?: string) {
@@ -156,8 +173,7 @@ describe('mock customer, cart and order ownership', () => {
       country: 'US',
       email,
     })
-    await payCart(services, cart.id)
-    const order = await services.order.createOrder({ cartId: cart.id })
+    const order = await services.paidOrder.place(cart.id)
 
     assert.equal(order.email, email)
     const history = await services.order.getOrders()
@@ -177,8 +193,7 @@ describe('mock customer, cart and order ownership', () => {
     services.useToken(guestSession().accessToken)
     const cart = await services.cart.createCart()
     await services.cart.addToCart(cart.id, 'p-1')
-    await payCart(services, cart.id)
-    const order = await services.order.createOrder({ cartId: cart.id })
+    const order = await services.paidOrder.place(cart.id)
     assert.equal((await services.order.getOrder(order.id)).id, order.id)
 
     services.useToken(guestSession().accessToken)
@@ -242,8 +257,7 @@ describe('mock customer, cart and order ownership', () => {
     const first = signIn(customerId)
     services.useToken(first.accessToken)
     const cart = await services.cart.createCart()
-    await payCart(services, cart.id)
-    const order = await services.order.createOrder({ cartId: cart.id })
+    const order = await services.paidOrder.place(cart.id)
     endSession(first.sessionId)
 
     services.useToken(signIn(customerId).accessToken)

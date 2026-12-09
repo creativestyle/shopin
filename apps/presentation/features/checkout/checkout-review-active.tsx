@@ -1,8 +1,7 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError } from '@/components/ui/field'
@@ -12,37 +11,10 @@ import { addToast } from '@/components/ui/toast'
 
 export function ReviewActive() {
   const t = useTranslations('checkout.steps.review')
-  const router = useRouter()
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
   const { cart } = useCart()
   const { handleInitiatePayment, isPending } = useInitiatePayment()
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [hasError, setHasError] = useState(false)
-  const hasShownToastRef = useRef(false)
-
-  useEffect(() => {
-    if (hasShownToastRef.current) {
-      return
-    }
-
-    const paymentFailedParam = searchParams?.get('paymentFailed')
-    if (paymentFailedParam === 'true') {
-      hasShownToastRef.current = true
-
-      addToast({
-        type: 'error',
-        children: t('paymentFailure', {
-          default: 'Payment failed. Please try again.',
-        }),
-      })
-
-      const params = new URLSearchParams(searchParams?.toString())
-      params.delete('paymentFailed')
-      const queryString = params.toString()
-      router.replace(queryString ? `${pathname}?${queryString}` : pathname)
-    }
-  }, [searchParams, router, pathname, t])
 
   const handlePlaceOrder = async () => {
     if (!termsAccepted) {
@@ -62,7 +34,7 @@ export function ReviewActive() {
 
     setHasError(false)
 
-    const result = await handleInitiatePayment(cart.id)
+    const result = await handleInitiatePayment()
     if (result?.paymentLink) {
       window.location.href = result.paymentLink
     }
