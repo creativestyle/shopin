@@ -1,6 +1,7 @@
 import {
   CATEGORIES,
   type Category,
+  optionsToken,
   type IntegrationPackage,
 } from '@core/integration-kit'
 import {
@@ -97,7 +98,11 @@ export function resolveIntegrations(
   }
   for (const { id, integration } of resolved.all.filter((i) => !left.has(i))) {
     const category = integration.descriptor.category
-    config[category] = [...((config[category] as string[]) ?? []), id]
+    const options = resolved.shop.options[category]?.[id]
+    config[category] = [
+      ...((config[category] as unknown[]) ?? []),
+      options ? { use: id, options } : id,
+    ]
   }
   return resolveInstalled(
     config,
@@ -145,6 +150,14 @@ function resolveInstalled(
       ),
     ],
   }
+}
+
+/** Each installed integration's options from the shop config, under its options token (none given: `{}`). */
+export function optionProviders({ shop, all }: ResolvedIntegrations) {
+  return all.map(({ id, integration }) => ({
+    provide: optionsToken(integration.port),
+    useValue: shop.options[integration.descriptor.category]?.[id] ?? {},
+  }))
 }
 
 export const SHOP_INTEGRATIONS = resolveIntegrations(

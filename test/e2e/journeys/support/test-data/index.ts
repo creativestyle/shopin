@@ -6,7 +6,7 @@
 
 import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 import { resolveIntegrations } from '../../../stack/integration-choice'
-import { LOCALE, localePath } from '../i18n'
+import { linkPath, LOCALE, localePath, OTHER_LOCALE } from '../i18n'
 import { RUN_ID, workerLabel } from '../run'
 import { MOCK_DATA } from './mock'
 import { COMMERCETOOLS_DATA } from './commercetools'
@@ -24,6 +24,9 @@ const DATA_BY_COMMERCE: Record<string, IntegrationTestData> = {
 const commerce = resolveIntegrations().serves.commerce
 
 export const TEST_DATA = DATA_BY_COMMERCE[commerce][LOCALE]
+
+/** Test data of `OTHER_LOCALE`, for a test that switches the language. */
+export const OTHER_TEST_DATA = DATA_BY_COMMERCE[commerce][OTHER_LOCALE]
 
 /** An address as the storefront prints it, line by line, without its country. */
 export const addressLines = (address: Address) => [
@@ -116,6 +119,20 @@ export const ROUTES = {
   unknownProduct: localePath(`/p/${UNKNOWN_PRODUCT_SLUG}`),
   soldOutVariant:
     TEST_DATA.soldOutVariantPath && localePath(TEST_DATA.soldOutVariantPath),
+  /** Pages of `OTHER_LOCALE`, where a language switch leads. */
+  otherLocale: {
+    category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),
+    cart: localePath('/cart', OTHER_LOCALE),
+    localizedProduct: localePath(
+      OTHER_TEST_DATA.localizedProduct.path,
+      OTHER_LOCALE
+    ),
+    /** A shared link to that product page; the storefront drops the default language's prefix. */
+    localizedProductLink: linkPath(
+      OTHER_TEST_DATA.localizedProduct.path,
+      OTHER_LOCALE
+    ),
+  },
   regularProduct:
     TEST_DATA.regularProductPath && localePath(TEST_DATA.regularProductPath),
   categoriesOfSharedProduct:

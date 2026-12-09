@@ -119,10 +119,10 @@ function shopPackages({ shop, available, support }) {
 }
 
 /** Config + integrations → the resolved shop, or the errors that stop setup before it writes anything. */
-export async function checkShop(root, config) {
+export async function checkShop(root, config, env = process.env) {
   const { resolveShop } = await kitCore();
   const found = await findIntegrations(root, config);
-  const result = resolveShop(config, found.available);
+  const result = resolveShop(config, found.available, setEnv(root, env));
   const errors = [...found.errors, ...(result.ok ? [] : result.errors)];
   if (!errors.length) {
     // A shop package that depends on an integration package the shop will not install (npm would look for it on
@@ -195,6 +195,16 @@ const inUse = (shop, category) =>
   Object.hasOwn(shop.categories, category)
     ? shop.categories[category]
     : shop.own[category];
+
+/** The variables with a non-empty value as the BFF reads them: .env, where the environment does not set them already. */
+function setEnv(root, env) {
+  const envFile = join(root, ".env");
+  const file = existsSync(envFile)
+    ? parseEnv(readFileSync(envFile, "utf8"))
+    : {};
+  const merged = { ...file, ...env };
+  return new Set(Object.keys(merged).filter((name) => merged[name]));
+}
 
 /** The files setup writes for a resolved shop: { relative path: new content }, only those that change. */
 export async function planFiles(root, { shop, available, support }) {
@@ -357,10 +367,14 @@ async function formatted(root, path, text) {
 }
 
 const camel = (text) => text.replace(/[-_/]+(\w)/g, (_, c) => c.toUpperCase());
-const quoted = (ids) =>
-  ids.length === 1
-    ? `"${ids[0]}"`
-    : `[${ids.map((id) => `"${id}"`).join(", ")}]`;
+/** A category's ids as the config wrote them: an id, or `{ use, options }` when the config gives it options. */
+const choices = (shop, category, ids) => {
+  const literals = ids.map((id) => {
+    const options = shop.options[category]?.[id];
+    return JSON.stringify(options ? { use: id, options } : id);
+  });
+  return literals.length === 1 ? literals[0] : `[${literals.join(", ")}]`;
+};
 
 /** config/shop/src/config.generated.ts: the resolved config, importing nothing. */
 function generatedConfig(shop) {
@@ -373,7 +387,9 @@ function generatedConfig(shop) {
       : []),
     ...Object.entries({ ...shop.categories, ...shop.own })
       .filter(([, ids]) => ids.length)
-      .map(([category, ids]) => `  ${category}: ${quoted(ids)},`),
+      .map(
+        ([category, ids]) => `  ${category}: ${choices(shop, category, ids)},`,
+      ),
     "};",
     "",
   ].join("\n");
@@ -553,7 +569,7 @@ export async function setup(
   { install = true, exec = run, env = process.env } = {},
 ) {
   const config = await loadConfig(root);
-  const checked = await checkShop(root, config);
+  const checked = await checkShop(root, config, env);
   if (!checked.ok) {
     return checked;
   }
