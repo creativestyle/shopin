@@ -1,11 +1,9 @@
 import { Injectable, Inject, Logger, Scope } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import { ServerClientService } from '@integrations/commercetools-core'
 import type { StoreConfigResponse } from '@core/contracts/store-config/store-config'
-import { CommercetoolsStoreApiResponseSchema } from '../schemas/store-config'
-import { getCtStoreKeyForLanguage } from '../config/stores'
+import { CommercetoolsStores } from '../config/stores'
 
 @Injectable({ scope: Scope.REQUEST })
 export class StoreConfigService {
@@ -13,54 +11,38 @@ export class StoreConfigService {
 
   constructor(
     private readonly serverClientService: ServerClientService,
-    private readonly config: ConfigService,
+    private readonly stores: CommercetoolsStores,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider
   ) {}
 
   async getStoreConfig(): Promise<StoreConfigResponse> {
     const language = this.languageProvider.getCurrentLanguage()
-    const ctStoreKey = getCtStoreKeyForLanguage(
-      language,
-      this.config.get<string>('COMMERCETOOLS_STORE_KEYS') ?? ''
-    )
+    const ctStoreKey = this.stores.storeKey(language)
 
-    const client = this.serverClientService.getClient()
-
-    const [storeResponse, projectResponse] = await Promise.allSettled([
-      client.stores().withKey({ key: ctStoreKey }).get().execute(),
-      client.get().execute(),
+    // Neither throws: a store or project that cannot be read is logged and reads as no countries
+    const [store, project] = await Promise.all([
+      this.stores.getStore(language),
+      this.serverClientService
+        .getClient()
+        .get()
+        .execute()
+        .catch((err: unknown) => {
+          this.logger.warn(
+            { err },
+            'Failed to fetch commercetools project countries; returning empty list.'
+          )
+          return undefined
+        }),
     ])
 
-    const shippingCountries =
-      storeResponse.status === 'fulfilled'
-        ? (CommercetoolsStoreApiResponseSchema.parse(
-            storeResponse.value.body
-          ).countries?.map((c) => c.code) ?? [])
-        : []
-
-    if (storeResponse.status === 'rejected') {
-      this.logger.warn(
-        { err: storeResponse.reason, ctStoreKey },
-        `Failed to fetch commercetools Store "${ctStoreKey}"; returning empty countries.`
-      )
-    } else if (shippingCountries.length === 0) {
+    const shippingCountries = store?.countries?.map((c) => c.code) ?? []
+    if (store && shippingCountries.length === 0) {
       this.logger.warn(
         `commercetools Store "${ctStoreKey}" has no countries configured. ` +
           `Configure shipping destinations in Merchant Center → Stores → ${ctStoreKey} → Countries.`
       )
     }
-
-    const projectCountries =
-      projectResponse.status === 'fulfilled'
-        ? (projectResponse.value.body.countries ?? [])
-        : []
-
-    if (projectResponse.status === 'rejected') {
-      this.logger.warn(
-        { err: projectResponse.reason },
-        'Failed to fetch commercetools project countries; returning empty list.'
-      )
-    }
+    const projectCountries = project?.body.countries ?? []
 
     this.logger.debug(
       { ctStoreKey, language, shippingCountries, projectCountries },

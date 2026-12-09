@@ -1,3 +1,4 @@
+import { fakeStores } from './fake-stores'
 import { CartService } from '..'
 
 const colorDef = {
@@ -83,7 +84,8 @@ function createService(language: string, lineItems: unknown[]) {
   const service = new CartService(
     { getClient: async () => client } as never,
     { getClient: serverGetClient } as never,
-    { getCurrentLanguage: () => language } as never
+    { getCurrentLanguage: () => language } as never,
+    fakeStores()
   )
   return { service, serverGetClient }
 }
