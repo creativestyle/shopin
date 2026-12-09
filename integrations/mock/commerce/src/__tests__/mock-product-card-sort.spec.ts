@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { SORT_OPTIONS, SORT_OPTIONS_BY_LISTING } from '@config/constants'
 import type { ProductCardWithAttributes } from '../generators'
 import { sortProductCards } from '../helpers/product-card-filters'
@@ -26,7 +28,7 @@ const names = (cards: ProductCardWithAttributes[]) =>
 
 describe('mock sortProductCards', () => {
   it('orders by the price shown, discounted where there is one, cheapest first', () => {
-    expect(names(sortProductCards(CARDS, SORT_OPTIONS.PRICE_ASC))).toEqual([
+    assert.deepEqual(names(sortProductCards(CARDS, SORT_OPTIONS.PRICE_ASC)), [
       'Alpha',
       'Charlie',
       'Bravo',
@@ -35,7 +37,7 @@ describe('mock sortProductCards', () => {
   })
 
   it('orders by price, dearest first, with cards without a price still last', () => {
-    expect(names(sortProductCards(CARDS, SORT_OPTIONS.PRICE_DESC))).toEqual([
+    assert.deepEqual(names(sortProductCards(CARDS, SORT_OPTIONS.PRICE_DESC)), [
       'Bravo',
       'Charlie',
       'Alpha',
@@ -44,7 +46,7 @@ describe('mock sortProductCards', () => {
   })
 
   it('orders by name', () => {
-    expect(names(sortProductCards(CARDS, SORT_OPTIONS.NAME_ASC))).toEqual([
+    assert.deepEqual(names(sortProductCards(CARDS, SORT_OPTIONS.NAME_ASC)), [
       'Alpha',
       'Bravo',
       'Charlie',
@@ -53,7 +55,7 @@ describe('mock sortProductCards', () => {
   })
 
   it('orders by name, Z to A', () => {
-    expect(names(sortProductCards(CARDS, SORT_OPTIONS.NAME_DESC))).toEqual([
+    assert.deepEqual(names(sortProductCards(CARDS, SORT_OPTIONS.NAME_DESC)), [
       'Delta',
       'Charlie',
       'Bravo',
@@ -62,11 +64,11 @@ describe('mock sortProductCards', () => {
   })
 
   it('lists newest first by keeping the generated order, which is newest first', () => {
-    expect(sortProductCards(CARDS, SORT_OPTIONS.NEWEST)).toBe(CARDS)
+    assert.equal(sortProductCards(CARDS, SORT_OPTIONS.NEWEST), CARDS)
   })
 
   it('lists best match in the order the search returned', () => {
-    expect(sortProductCards(CARDS, SORT_OPTIONS.BEST_MATCH)).toBe(CARDS)
+    assert.equal(sortProductCards(CARDS, SORT_OPTIONS.BEST_MATCH), CARDS)
   })
 
   it('gives every sort a category offers its own order', () => {
@@ -74,6 +76,6 @@ describe('mock sortProductCards', () => {
     const orders = sorts.map((sort) =>
       names(sortProductCards(CARDS, sort)).join()
     )
-    expect(new Set(orders).size).toBe(sorts.length)
+    assert.equal(new Set(orders).size, sorts.length)
   })
 })

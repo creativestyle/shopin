@@ -789,6 +789,8 @@
     "emptyMessage": "Unfortunately, no results were found for your search term. Please try a different term or browse our assortment for inspiration.",
     "emptyCta": "Continue shopping",
     "loading": "Loading...",
+    "loadError": "Your search results could not be loaded.",
+    "retry": "Try again",
     "errors": {
       "queryMinLength": "Search query must be at least 3 characters",
       "queryMaxLength": "Search query is too long"

@@ -47,6 +47,10 @@ The storefront offers every sort in `SORT_OPTIONS` (`config/constants/src/sortin
 search query, offered only by search, see `SORT_OPTIONS_BY_LISTING`): implement each one, in
 an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort.
 
+The store config lists at least one shipping country, each one also among the project countries: the checkout
+shipping address offers only the shipping countries; billing addresses and the address book offer the project
+countries.
+
 ## 3. Make it the shop's commerce
 
 Setup installs only what the shop config names, so the new package becomes a workspace, with its SDK installed, once

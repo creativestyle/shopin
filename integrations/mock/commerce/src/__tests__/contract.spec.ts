@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { it } from 'node:test'
 import { Global, Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { PinoLogger } from 'nestjs-pino'
@@ -55,15 +57,14 @@ async function contract(sabotage?: (services: Services) => void) {
 }
 
 it('holds the commerce contract', async () => {
-  expect(await contract()).toEqual([])
+  assert.deepEqual(await contract(), [])
 })
 
-it.each([
+for (const [name, answer] of [
   ['is no collection', () => Promise.reject(new Error('not found'))],
   ['lists nothing', undefined],
-])(
-  'finds a product past a first navigation entry that %s',
-  async (_, answer) => {
+] as const) {
+  it(`finds a product past a first navigation entry that ${name}`, async () => {
     const problems = await contract((s) => {
       const { getNavigation } = s.navigationService
       s.navigationService.getNavigation = async () => {
@@ -89,12 +90,87 @@ it.each([
           : ((await answer?.()) ?? { ...found, productList: [] })
       }
     })
-    expect(problems).toEqual([])
-  }
-)
+    assert.deepEqual(problems, [])
+  })
+}
 
 // The suite itself: a write that answers a valid shape but does nothing is named
-it.each<[string, (services: Services) => void]>([
+const storeConfig = (shippingCountries: string[]) => (s: Services) =>
+  (s.storeConfigService.getStoreConfig = async () => ({
+    shippingCountries,
+    projectCountries: ['US'],
+  }))
+const sabotages: [string, (services: Services) => void, string?][] = [
+  [
+    'getProductCollection',
+    (s) => {
+      // the first entry that lists products answers one more than the page asks for, the later ones a valid page
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      let over = true
+      collections.getProductCollection = async (slug, page, limit) => {
+        const found = await getProductCollection.call(
+          collections,
+          slug,
+          page,
+          limit
+        )
+        const first = found.productList[0]
+        if (!first || !over) {
+          return found
+        }
+        over = false
+        return { ...found, productList: Array((limit ?? 0) + 1).fill(first) }
+      }
+    },
+    'one product more than the page asks for',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => ({
+        ...(await getProductCollection.apply(collections, args)),
+        total: 0,
+      })
+    },
+    'a total below the products it lists',
+  ],
+  [
+    'getProduct',
+    (s) => {
+      const products = s.productService
+      const { getProduct } = products
+      products.getProduct = async (slug) => {
+        const found = await getProduct.call(products, slug)
+        return { ...found, product: { ...found.product, name: '' } }
+      }
+    },
+    'a product without a name',
+  ],
+  [
+    'getProduct',
+    (s) => {
+      const products = s.productService
+      const { getProduct } = products
+      products.getProduct = async (slug) => {
+        const found = await getProduct.call(products, slug)
+        return { ...found, product: { ...found.product, id: '' } }
+      }
+    },
+    'a product without an id',
+  ],
+  [
+    'getStoreConfig',
+    storeConfig([]),
+    'no shipping country, as a failed store read leaves',
+  ],
+  [
+    'getStoreConfig',
+    storeConfig(['XX']),
+    'a shipping country the project does not list',
+  ],
   [
     'updateCartItem',
     (s) => (s.cartService.updateCartItem = (id) => s.cartService.getCart(id)),
@@ -127,28 +203,29 @@ it.each<[string, (services: Services) => void]>([
       (s.customerService.changeCustomerEmail = async () => {
         throw new TypeError('a bug, not a refusal')
       }),
+    'throws a bug',
   ],
   [
     'changeCustomerEmail',
     (s) =>
       (s.customerService.changeCustomerEmail = () =>
         s.customerService.getCurrentCustomer()),
+    'changes nothing',
   ],
   [
     'getOrder',
     (s) => {
-      // hands any caller the order last created, whoever owns it
       const { createOrder } = s.orderService
       let last: Awaited<ReturnType<typeof createOrder>>
       s.orderService.createOrder = async (request) =>
         (last = await createOrder.call(s.orderService, request))
       s.orderService.getOrder = async () => last
     },
+    'hands any caller the order last created',
   ],
   [
     'getOrder',
     (s) => {
-      // refuses guests, hands any signed-in customer the order last created
       const { createOrder, getOrder } = s.orderService
       let last: Awaited<ReturnType<typeof createOrder>>
       s.orderService.createOrder = async (request) =>
@@ -158,15 +235,29 @@ it.each<[string, (services: Services) => void]>([
           ? last
           : getOrder.call(s.orderService, id)
     },
+    'hands any signed-in customer the order last created',
   ],
-])(
-  'names a %s that does nothing or the wrong thing',
-  async (method, sabotage) => {
+]
+for (const [method, sabotage, label] of sabotages) {
+  it(`names a ${method} that does nothing or the wrong thing${label ? `: ${label}` : ''}`, async () => {
     const problems = await contract(sabotage)
-    expect(
+    assert.ok(
       problems.some(
         (p) => p.startsWith(`${method}:`) || p.startsWith(`${method} threw`)
-      )
-    ).toBe(true)
-  }
-)
+      ),
+      problems.join('\n')
+    )
+  })
+}
+
+it('names a store config without shipping countries by its schema', async () => {
+  const problems = await contract(
+    (s) =>
+      (s.storeConfigService.getStoreConfig = async () =>
+        ({ projectCountries: ['US'] }) as never)
+  )
+  assert.ok(
+    problems.some((p) => p.startsWith('getStoreConfig: shippingCountries')),
+    problems.join('\n')
+  )
+})
