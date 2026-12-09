@@ -59,6 +59,7 @@ it('tags the results with their query and keeps them while the next query loads'
   await settle()
 
   expect(result.current).toMatchObject({
+    results: resultsFor('shirt'),
     resultsQuery: 'shirt',
     isLoading: true,
   })

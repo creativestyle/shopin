@@ -17,6 +17,7 @@ import {
   MIN_SEARCH_QUERY_LENGTH,
 } from '@config/constants'
 import { Button } from '@/components/ui/button'
+import { ErrorDisplay } from '@/components/ui/error-display'
 import { Link } from '@/lib/navigation'
 
 interface SearchResultsContentProps {
@@ -95,18 +96,18 @@ export function SearchResultsContent({
         currentPriceMax={priceMax}
       />
 
-      {isWaiting && (
-        <div className='flex justify-center py-12'>
-          <span className='text-sm text-gray-500'>{t('loading')}</span>
-        </div>
-      )}
+      {/* Always rendered, so screen readers announce the message when it appears */}
+      <div role='status'>
+        {isWaiting && (
+          <p className='py-12 text-center text-sm text-gray-500'>
+            {t('loading')}
+          </p>
+        )}
+      </div>
 
       {isError && (
-        <div
-          role='alert'
-          className='flex flex-col items-center gap-6 py-12 text-center'
-        >
-          <p className='text-base text-gray-950'>{t('loadError')}</p>
+        <div className='flex flex-col items-center gap-6 py-12'>
+          <ErrorDisplay centered>{t('loadError')}</ErrorDisplay>
           <Button
             variant='secondary'
             scheme='black'

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { SearchResultsContent } from '../search-results-content'
 
@@ -150,7 +150,9 @@ describe('SearchResultsContent', () => {
       />
     )
 
-    expect(screen.getByText('searchResults.loading')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'searchResults.loading'
+    )
     expect(
       screen.queryByText(/searchResults\.articles/)
     ).not.toBeInTheDocument()
@@ -167,7 +169,7 @@ describe('SearchResultsContent', () => {
     )
 
     expect(mockAddToCart).toHaveBeenCalledTimes(2)
-    expect(screen.queryByText('searchResults.loading')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('says the results could not be loaded and searches again on retry', () => {
@@ -179,9 +181,9 @@ describe('SearchResultsContent', () => {
       />
     )
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'searchResults.loadError'
-    )
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('searchResults.loadError')
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument()
     expect(screen.queryByText('searchResults.loading')).not.toBeInTheDocument()
     expect(mockAddToCart).not.toHaveBeenCalled()
 
