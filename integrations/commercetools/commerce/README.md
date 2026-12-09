@@ -21,7 +21,7 @@ Every commercetools shop:
 | `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)  |
 | `create_anonymous_token`                                                                                             | Guest tokens                                                              |
 | `view_categories`                                                                                                    | Categories                                                                |
-| `view_products`                                                                                                      | Product types, inventory                                                  |
+| `view_products`                                                                                                      | Product types, inventory, product tailoring                               |
 | `view_stores`                                                                                                        | Stores by key                                                             |
 | `view_project_settings`                                                                                              | The project (countries, currencies, languages)                            |
 | `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in |
@@ -66,6 +66,25 @@ A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,d
 
 If a Store has **no countries configured** or the Store fetch fails, the storefront logs a warning and `shippingCountries` is `[]` — the shipping country dropdown in checkout will be empty. Likewise, if the commercetools project fetch fails or returns no countries, `projectCountries` is `[]` and billing address forms and customer account address management will render with an empty country dropdown. A sensible fallback varies per project; callers that need a guaranteed non-empty list should pass an explicit `countries` prop to `AddressForm`.
 
+## Product Tailoring
+
+A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, attributes and categories, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is.
+
+Limits:
+
+- Search, sorting and filters use the product's own values: a shopper finds a product by its original name, not by its tailored one, and lists sort by the original name.
+- A tailored slug is the product URL in its store's language only; the language switcher opens the other languages by their own slugs.
+- Tailored slugs are looked up in a list of each store's published tailoring that the BFF keeps for 5 minutes and reads again when a slug is not in a list older than 60 seconds: a newly published tailored slug opens within a minute, and an old one stops opening the product as soon as its tailoring changes. The original slug opens the product, unless another product's tailoring in that store uses it as its slug. Pages the storefront caches show a tailoring change once they revalidate.
+
+### Tailoring against recorded answers
+
+`commercetools-product-tailoring.recorded.ts` checks tailoring against your project: an unpublished tailoring is never returned, a product without published tailoring in a store shows its own data there, and a published tailoring, when the project has one, is shown on the product page and the cards (skipped, saying so, when there is none). Record and replay it like the [search keywords](#search-against-recorded-answers), with read-only requests; the recording goes to `.recordings/product-tailoring.json` (gitignored, never committed):
+
+```sh
+npm run tailoring:record -w @integrations/commercetools-commerce
+npm run tailoring:replay -w @integrations/commercetools-commerce
+```
+
 ## Shipping method delivery time
 
 The delivery estimate shown next to each option in the checkout delivery step, on the order confirmation page and in the account's last-order summary comes from a custom field on the shipping method. Commercetools has no built-in field for it, so the project needs this custom Type:
@@ -109,7 +128,7 @@ npm run search-keywords:record -w @integrations/commercetools-commerce
 npm run search-keywords:replay -w @integrations/commercetools-commerce
 ```
 
-It needs a published product with a search keyword that neither its names nor its keywords in the other languages match. Record again after the query changes: a request that is not in the recording, or a recorded one the test no longer makes, fails the replay.
+It needs a published product with a search keyword that neither its names nor its keywords in the other languages match. Record again after the requests change: a request that is not in the recording (also one whose failure the services only log, such as a tailoring read), or a recorded one the test no longer makes, fails the replay.
 
 ## Service Provider
 

@@ -7,13 +7,20 @@ import type { ProductResponse } from '@core/contracts/product/product'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { getLocalizedString as mapLocalized } from '../helpers/get-localized-string'
 import { mapVariantPriceToShopin } from '../mappers/price'
-import { CommercetoolsStores } from '../config/stores'
+import { CommercetoolsStores, type PriceSelection } from '../config/stores'
+import { TailoredSlugs } from '../config/tailored-slugs'
+import { fetchPublishedTailorings } from '../helpers/fetch-tailorings'
+import { applyTailoring } from '../mappers/product-tailoring'
+import type { ProductTailoringDataApiResponse } from '../schemas/product-tailoring'
 import { mapBadges } from '../mappers/badges'
 import { mapConfigurableOptions } from '../mappers/configurable-options'
 import { mapVariantToGallery } from '../mappers/gallery'
 import { mapMetaSeo } from '../mappers/seo'
 import { mapVariantsToShopin, mapVariantsToResponse } from '../mappers/variants'
-import { ProductProjectionPagedQueryApiResponseSchema } from '../schemas/product-projection'
+import {
+  ProductProjectionPagedQueryApiResponseSchema,
+  type ProductProjectionApiResponse,
+} from '../schemas/product-projection'
 import type { Category, LocalizedString } from '@commercetools/platform-sdk'
 import { buildCategoryPath, buildProductPath } from '@config/constants'
 
@@ -22,7 +29,8 @@ export class ProductService {
   constructor(
     @Inject(COMMERCETOOLS_CLIENT) private readonly client: Client,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
-    private readonly stores: CommercetoolsStores
+    private readonly stores: CommercetoolsStores,
+    private readonly tailoredSlugs: TailoredSlugs
   ) {}
 
   async getProduct(
@@ -31,31 +39,47 @@ export class ProductService {
   ): Promise<ProductResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
     const prices = await this.stores.priceSelection(currentLanguage)
+    const storeKey = this.stores.storeKey(currentLanguage)
 
-    const response = await this.client
-      .productProjections()
-      .get({
-        queryArgs: {
-          where: `slug(${currentLanguage}="${productSlug}")`,
-          staged: false,
-          expand: [
-            'productType',
-            'categories[*]',
-            'categories[*].ancestors[*]',
-          ],
-          limit: 1,
-          ...prices,
-        },
-      })
-      .execute()
-
-    const pagedResponse = ProductProjectionPagedQueryApiResponseSchema.parse(
-      response.body
+    const byOriginalSlug = await this.findProduct(
+      `slug(${currentLanguage}="${productSlug}")`,
+      prices
     )
-    const product = pagedResponse.results[0]
-    if (!product) {
+    // A tailored slug wins over another product's original one; that check builds no index
+    const tailoredId = byOriginalSlug
+      ? this.tailoredSlugs.builtProductId(
+          storeKey,
+          currentLanguage,
+          productSlug
+        )
+      : await this.tailoredSlugs.productId(
+          storeKey,
+          currentLanguage,
+          productSlug
+        )
+    const found =
+      (tailoredId && tailoredId !== byOriginalSlug?.id
+        ? await this.findByTailoredSlug(
+            tailoredId,
+            storeKey,
+            currentLanguage,
+            productSlug,
+            prices
+          )
+        : undefined) ??
+      (byOriginalSlug && {
+        original: byOriginalSlug,
+        tailoring: (
+          await fetchPublishedTailorings(this.client, storeKey, [
+            byOriginalSlug.id,
+          ])
+        ).get(byOriginalSlug.id),
+      })
+    if (!found) {
       throw new NotFoundException(`Product not found for slug: ${productSlug}`)
     }
+    const { original } = found
+    const product = applyTailoring(original, found.tailoring)
 
     const masterVariant = product.masterVariant
     const allVariants = [masterVariant, ...(product.variants || [])]
@@ -68,12 +92,13 @@ export class ProductService {
         product.name as LocalizedStringApiResponse | undefined,
         currentLanguage
       ) || 'Unnamed Product'
-    const slugMap = (product.slug ?? {}) as LocalizedStringApiResponse
-    const slug = mapLocalized(slugMap, currentLanguage) || product.id
+    const slug = mapLocalized(product.slug, currentLanguage) || product.id
+    // Other languages open in their own stores, by the original slug
     const slugByLocale = Object.fromEntries(
-      Object.entries(slugMap).filter(
-        ([, value]) => typeof value === 'string' && value.length > 0
-      )
+      Object.entries({
+        ...original.slug,
+        [currentLanguage]: product.slug[currentLanguage],
+      }).filter(([, value]) => typeof value === 'string' && value.length > 0)
     ) as Record<string, string>
     // One price for the price box and the badges, so they can never disagree.
     const price = mapVariantPriceToShopin(selectedVariant)
@@ -149,6 +174,55 @@ export class ProductService {
       ],
       seo: mapMetaSeo(product, currentLanguage),
     }
+  }
+
+  private async findProduct(
+    where: string,
+    prices: PriceSelection
+  ): Promise<ProductProjectionApiResponse | undefined> {
+    const response = await this.client
+      .productProjections()
+      .get({
+        queryArgs: {
+          where,
+          staged: false,
+          expand: [
+            'productType',
+            'categories[*]',
+            'categories[*].ancestors[*]',
+          ],
+          limit: 1,
+          ...prices,
+        },
+      })
+      .execute()
+
+    return ProductProjectionPagedQueryApiResponseSchema.parse(response.body)
+      .results[0]
+  }
+
+  /** The product and its tailoring, while the tailoring still has this slug (the index may be older) */
+  private async findByTailoredSlug(
+    productId: string,
+    storeKey: string,
+    language: string,
+    slug: string,
+    prices: PriceSelection
+  ): Promise<
+    | {
+        original: ProductProjectionApiResponse
+        tailoring: ProductTailoringDataApiResponse
+      }
+    | undefined
+  > {
+    const [original, tailorings] = await Promise.all([
+      this.findProduct(`id="${productId}"`, prices),
+      fetchPublishedTailorings(this.client, storeKey, [productId]),
+    ])
+    const tailoring = tailorings.get(productId)
+    return original && tailoring?.slug?.[language] === slug
+      ? { original, tailoring }
+      : undefined
   }
 
   private resolveCategoryBreadcrumb(

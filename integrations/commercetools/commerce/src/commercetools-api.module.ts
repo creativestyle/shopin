@@ -5,6 +5,7 @@ import * as services from './services'
 import { CommercetoolsServiceProviderImpl } from './commercetools-service-provider'
 import { CommercetoolsCredentialsCheck } from './scope-check'
 import { CommercetoolsStores } from './config/stores'
+import { TailoredSlugs } from './config/tailored-slugs'
 import { PORT } from './descriptor'
 
 @Global()
@@ -14,6 +15,7 @@ import { PORT } from './descriptor'
     ...Object.values(services),
     CommercetoolsCredentialsCheck,
     CommercetoolsStores,
+    TailoredSlugs,
     {
       provide: PORT,
       useClass: CommercetoolsServiceProviderImpl,

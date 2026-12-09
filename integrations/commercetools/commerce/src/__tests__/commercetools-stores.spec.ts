@@ -10,6 +10,7 @@ import { ProductCollectionService } from '../services/product-collection.service
 import { CartService } from '../services/cart.service'
 import { descriptor } from '../descriptor'
 import { fakeStores } from './fake-stores'
+import { fakeTailoredSlugs, tailoringApi } from './fake-tailoring'
 
 describe('store keys', () => {
   it('are read by the provider from COMMERCETOOLS_STORE_KEYS when the shop config gives none', () => {
@@ -297,7 +298,10 @@ function productClient() {
   const get = mock.fn<(request: ProjectionsRequest) => unknown>(() => ({
     execute: async () => ({ body: { results: [] } }),
   }))
-  return { client: { productProjections: () => ({ get }) }, get }
+  return {
+    client: { productProjections: () => ({ get }), ...tailoringApi().api },
+    get,
+  }
 }
 
 /** Whether a projections query asks for EUR prices in DE from the store's channel `eu-channel` */
@@ -314,7 +318,8 @@ describe('product prices', () => {
     const service = new ProductService(
       client as never,
       languageProvider as never,
-      fakeStores('eu-channel')
+      fakeStores('eu-channel'),
+      fakeTailoredSlugs(client)
     )
 
     await service.getProduct('shirt').catch(() => undefined)
@@ -327,7 +332,8 @@ describe('product prices', () => {
     const service = new ProductService(
       client as never,
       languageProvider as never,
-      fakeStores()
+      fakeStores(),
+      fakeTailoredSlugs(client)
     )
 
     await service.getProduct('shirt').catch(() => undefined)

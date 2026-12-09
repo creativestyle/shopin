@@ -11,9 +11,9 @@ import {
 } from '@integrations/commercetools-core'
 import { ProductSearchService } from '../services/product-search.service'
 import { FilterableAttributesCacheService } from '../services/filterable-attributes-cache.service'
+import { CommercetoolsStores } from '../config/stores'
 import { FAKE_ENV } from './support/fake-commercetools'
 import { recordBackend, replayBackend } from './support/recording'
-import { fakeStores } from './fake-stores'
 
 /**
  * Product Search by search keyword against your commercetools project. SEARCH_KEYWORDS_MODE=record reads the
@@ -35,16 +35,17 @@ function backend(): Record<string, string | undefined> {
     process.once('exit', save)
     return process.env
   }
-  const { fetch, env, unused } = replayBackend(RECORDING, FAKE_ENV)
+  const { fetch, env, unused, missed } = replayBackend(RECORDING, FAKE_ENV)
   globalThis.fetch = fetch
   // a call the search no longer makes is a change the recording should show
-  after(() =>
+  after(() => {
+    assert.deepEqual(missed, [], 'calls not in the recording: record again')
     assert.deepEqual(
       unused.map((e) => `${e.method} ${e.url}`),
       [],
       'recorded calls the test no longer makes'
     )
-  )
+  })
   return env
 }
 
@@ -126,7 +127,9 @@ async function publishedProducts(client: Client): Promise<ProductProjection[]> {
 }
 
 describe('commercetools product search by search keyword', () => {
-  const client = new ServerClientService(config).getClient()
+  const server = new ServerClientService(config)
+  const client = server.getClient()
+  const stores = new CommercetoolsStores({}, config, server)
   let subject: Subject
 
   const searchService = (language: string) =>
@@ -134,7 +137,7 @@ describe('commercetools product search by search keyword', () => {
       client,
       { getCurrentLanguage: () => language } as never,
       new FilterableAttributesCacheService(client),
-      fakeStores()
+      stores
     )
 
   /** Every product the search found; throws when they do not all fit on one page. */

@@ -114,6 +114,7 @@ export class ProductSearchService {
       sortExpressions,
       language: currentLanguage,
       prices,
+      storeKey: this.stores.storeKey(currentLanguage),
       limit,
       offset,
       filterableAttributes,
@@ -151,7 +152,13 @@ export class ProductSearchService {
     const ids = results.map((r) => r.id)
 
     const projections = ids.length
-      ? await fetchProjectionsByIds(this.client, ids, language, prices)
+      ? await fetchProjectionsByIds(
+          this.client,
+          ids,
+          language,
+          prices,
+          this.stores.storeKey(language)
+        )
       : []
 
     const products = mapProjectionsToCards(ids, projections, language)
