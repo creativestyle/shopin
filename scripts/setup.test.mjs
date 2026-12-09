@@ -69,15 +69,25 @@ test("the capabilities contract names the kit's categories, no more and no fewer
   );
 });
 
-test(".env.example holds each vendor's variables, and only those, in the block whose title names its folder", () => {
+test(".env.example lists every variable a descriptor declares, each vendor's in the block whose title names its folder, and only those", async () => {
+  const example = readFileSync(join(REPO, ".env.example"), "utf8");
+  const listed = new Set([...example.matchAll(/^(\w+)=/gm)].map(([, n]) => n));
+  const { available } = await findIntegrations(REPO, await loadConfig(REPO));
+  for (const { path, descriptor: d } of available) {
+    for (const name of [
+      ...d.env,
+      ...(d.optionalEnv ?? []),
+      ...Object.values(d.options ?? {}).map((o) => o.env),
+    ].filter(Boolean)) {
+      assert.ok(listed.has(name), `${path}: list ${name} in .env.example`);
+    }
+  }
   const vendors = readdirSync(join(REPO, "integrations"), {
     withFileTypes: true,
   })
     .filter((entry) => entry.isDirectory())
     .map(({ name }) => name);
-  for (const { text, vendor } of envBlocks(
-    readFileSync(join(REPO, ".env.example"), "utf8"),
-  )) {
+  for (const { text, vendor } of envBlocks(example)) {
     for (const [, name] of text.matchAll(/^(\w+)=/gm)) {
       const id = vendors.find((v) =>
         name.startsWith(`${v.toUpperCase().replaceAll("-", "_")}_`),

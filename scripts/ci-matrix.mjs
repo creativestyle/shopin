@@ -49,7 +49,7 @@ export async function legs(root = REPO) {
   const categories = knownCategories(shop);
   const uses = available
     .filter((a) => ids[a.descriptor.category] !== a.id)
-    .map((a) => {
+    .flatMap((a) => {
       const target = paired(
         { ...ids, [a.descriptor.category]: a.id, ...a.descriptor.requires },
         available,
@@ -58,10 +58,15 @@ export async function legs(root = REPO) {
       if (Object.keys(ids).some((category) => !(category in target))) {
         throw new Error(`${a.path}: npm run use cannot leave a category out`);
       }
-      const use = Object.entries(target)
-        .filter(([category, id]) => ids[category] !== id)
-        .flat();
-      return { name: `use ${use.join(" ")}`, use };
+      const switched = Object.entries(target).filter(
+        ([category, id]) => ids[category] !== id,
+      );
+      // npm run use refuses to switch away from a choice with options (they would be lost), even the demo's own
+      if (switched.some(([category]) => typeof base[category] === "object")) {
+        return [];
+      }
+      const use = switched.flat();
+      return [{ name: `use ${use.join(" ")}`, use }];
     });
   const units = [
     ...available.map((a) => ({ name: a.path, remove: [a.path], gone: [a] })),
