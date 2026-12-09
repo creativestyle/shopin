@@ -17,6 +17,12 @@ const MOCK_BROWSE = {
   productName: 'Oriental Cotton Computer',
 }
 
+// The mock names products and slugs alike in every locale
+const MOCK_LOCALIZED_PRODUCT = {
+  path: '/p/e2e-regular-product',
+  name: 'Sleek Wooden Bike',
+}
+
 export const MOCK_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/e2e-journeys',
@@ -28,6 +34,7 @@ export const MOCK_DATA: IntegrationTestData = {
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
       categoryPaths: ['/c/e2e-category-a', '/c/e2e-category-b'],
@@ -57,6 +64,7 @@ export const MOCK_DATA: IntegrationTestData = {
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
       categoryPaths: ['/c/e2e-category-a', '/c/e2e-category-b'],
