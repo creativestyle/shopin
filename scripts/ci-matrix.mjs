@@ -2,6 +2,8 @@
 // every integration package removed in turn (each part on its own, each whole vendor with its core), with and
 // without the demo. `node scripts/ci-matrix.mjs` prints them for the workflow's matrix; `node scripts/ci-matrix.mjs
 // apply <name>` makes this checkout that leg: `npm run use`'s edit, or the removal (then the workflow runs setup).
+// A leg reaches no project, and its shop config holds on its own: an integration that declares demo options (the
+// demo project's stores) gets them as stand-ins, as its credentials get stand-ins.
 import { rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +12,7 @@ import {
   knownCategories,
 } from "@core/integration-kit/core";
 import { CONFIG_FILE, findIntegrations, loadConfig } from "./setup.mjs";
-import { idOf, use } from "./use.mjs";
+import { idOf, use, withDemo } from "./use.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -93,7 +95,16 @@ export async function legs(root = REPO) {
     return [false, true].map((demo) => ({
       name: `remove ${name}${demo ? " (demo)" : ""}`,
       remove,
-      config: paired(config, left, categories),
+      // each bare id with its demo options (the demo project's stores)
+      config: Object.fromEntries(
+        Object.entries(paired(config, left, categories)).map(([c, choice]) => [
+          c,
+          withDemo(
+            left.filter((a) => a.descriptor.category === c),
+            choice,
+          ),
+        ]),
+      ),
       own,
       demo,
       absent,
@@ -123,16 +134,20 @@ function writeConfig(root, config, own) {
 export async function apply(root, name) {
   const leg = (await legs(root)).find((l) => l.name === name);
   if (!leg) throw new Error(`No leg "${name}"`);
-  // a leg reaches no project: the workflow's stand-in variables give what a switched integration requires
+  // a use leg runs npm run use itself, through the demo so the switch takes its integration's demo options
+  // (npm run use refuses an integration with a required option it is not given); off keeps them
+  const steps = leg.use ? [["demo"], leg.use, ["demo", "off"]] : [];
   if (!leg.use) {
     for (const path of leg.remove) {
       rmSync(join(root, path), { recursive: true, force: true });
     }
     writeConfig(root, leg.config, leg.own);
+    if (leg.demo) steps.push(["demo"]);
   }
-  const args = leg.use ?? (leg.demo ? ["demo"] : undefined);
-  const result = args ? await use(root, args) : { ok: true };
-  if (!result.ok) throw new Error(result.errors.join("\n"));
+  for (const args of steps) {
+    const result = await use(root, args);
+    if (!result.ok) throw new Error(result.errors.join("\n"));
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

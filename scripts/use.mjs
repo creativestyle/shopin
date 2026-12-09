@@ -37,6 +37,14 @@ const literal = (value, quote = "'") =>
             .join(", ")} }`
         : String(value);
 
+/** A bare id with the options its integration (one of `all`) declares for the demo (e.g. the demo project's stores). */
+export const withDemo = (all, choice) => {
+  const demo = all.find((a) => a.id === choice)?.descriptor.demo;
+  return typeof choice === "string" && demo
+    ? { use: choice, options: demo }
+    : choice;
+};
+
 /** A choice's integration id: the choice itself, or its `use` when it has options. */
 export const idOf = (choice) =>
   typeof choice === "string" ? choice : choice.use;
@@ -80,13 +88,6 @@ async function nextConfig(root, config, args) {
           error: `${category}: demo off would drop "${dropped.use}" and its options, and switching back could not give them back. Fix: make it the default first: npm run use ${category} ${dropped.use}.`,
         };
       }
-      // A bare id takes the options its integration declares for the demo (e.g. the demo project's stores)
-      const withDemo = (choice) => {
-        const demo = all.find((a) => a.id === choice)?.descriptor.demo;
-        return typeof choice === "string" && demo
-          ? { use: choice, options: demo }
-          : choice;
-      };
       // Demo: every integration of a configured category, the current default first; off: the default alone
       next[category] = on
         ? [
@@ -94,7 +95,7 @@ async function nextConfig(root, config, args) {
             ...all
               .map((a) => a.id)
               .filter((id) => !choices.some((c) => idOf(c) === id)),
-          ].map(withDemo)
+          ].map((choice) => withDemo(all, choice))
         : choices[0];
     }
     return { next };
