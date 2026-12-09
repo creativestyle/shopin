@@ -665,6 +665,7 @@
     "title": "Checkout",
     "accountSelectionTitle": "Account Selection",
     "backToCart": "Back to basket",
+    "loadError": "We couldn't load your checkout right now. Please try again.",
     "login": {
       "title": "Sign In",
       "description": "Use your account and collect points for this purchase"

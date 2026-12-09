@@ -665,6 +665,7 @@
     "title": "Kasse",
     "accountSelectionTitle": "Kontoauswahl",
     "backToCart": "Zurück zum Warenkorb",
+    "loadError": "Der Checkout konnte gerade nicht geladen werden. Bitte versuchen Sie es erneut.",
     "login": {
       "title": "Einloggen",
       "description": "Nutzen Sie Ihr Konto und sammeln Sie Punkte für diesen Einkauf"

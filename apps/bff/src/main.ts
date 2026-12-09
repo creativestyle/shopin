@@ -1,3 +1,6 @@
+// First: a throw while the modules below load gets the fatal log line too
+import { processLogger } from './common/logger/register-process-error-handlers'
+import { logFatal } from './common/logger/process-error-handlers'
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 import { Logger } from 'nestjs-pino'
@@ -12,7 +15,11 @@ import cookieParser from 'cookie-parser'
 
 async function bootstrap() {
   // Buffered until useLogger: the start-up checks' lines, logged while the app is created, come out as JSON too
-  const app = await NestFactory.create(AppModule, { bufferLogs: true })
+  // abortOnError: false rejects into the catch below instead of exiting before the fatal line
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    abortOnError: false,
+  })
 
   app.useLogger(app.get(Logger))
   app.useGlobalFilters(new HttpErrorFilter())
@@ -33,4 +40,6 @@ async function bootstrap() {
   setupApiDocs(app)
   await app.listen(process.env.PORT ?? 4000)
 }
-bootstrap()
+bootstrap().catch((error: unknown) =>
+  logFatal(processLogger, 'BFF failed to start', error)
+)
