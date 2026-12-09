@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { NotFoundException } from '@nestjs/common'
+import { ProductService } from '../services'
+
+// faker is ESM-only, so the stub stops the service where it would start generating a product
+function createService() {
+  const mockApi = {
+    getFaker: () => {
+      throw new Error('generates a product')
+    },
+  }
+  return new ProductService(
+    mockApi as never,
+    {
+      getCurrentLanguage: () => 'en-US',
+    } as never
+  )
+}
+
+describe('mock ProductService', () => {
+  for (const slug of ['zzz-no-such-product', 'ZZZ']) {
+    it(`finds no product for the reserved slug "${slug}"`, async () => {
+      await assert.rejects(createService().getProduct(slug), NotFoundException)
+    })
+  }
+
+  for (const slug of ['pizzza-oven', 'e2e-regular-product']) {
+    it(`generates a product for "${slug}", which does not start with the reserved prefix`, async () => {
+      await assert.rejects(createService().getProduct(slug), {
+        message: 'generates a product',
+      })
+    })
+  }
+})

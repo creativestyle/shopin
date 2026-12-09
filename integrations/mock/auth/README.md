@@ -9,4 +9,5 @@ It is the mock's own sign-in, so it requires the mock commerce (`requires: { com
 
 It sends no e-mail. With `MOCK_AUTH_TEST_INBOX=true` it serves the reset token it would have mailed at
 `GET /bff/mock-auth/inbox/password-reset?email=<address>`, for E2E tests (the journey stack sets it). Anyone could read
-reset tokens there, so leave it off on any other BFF, a public demo above all.
+reset tokens there, so leave it off on any other BFF, a public demo above all. The route is always mounted (and listed in
+Swagger) and answers 404 unless the variable is `true`.

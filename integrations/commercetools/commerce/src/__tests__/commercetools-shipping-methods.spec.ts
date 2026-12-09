@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { fakeStores } from './fake-stores'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
 import { CartService } from '..'
 
@@ -40,7 +41,8 @@ function createService(language: string, results: unknown[]) {
   return new CartService(
     userClientService as never,
     {} as never,
-    languageProvider as never
+    languageProvider as never,
+    fakeStores()
   )
 }
 

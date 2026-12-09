@@ -1,6 +1,7 @@
 import { describe, it, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { calledWith } from '@core/contracts/testing/mock-calls'
+import { fakeStores } from './fake-stores'
 import { Logger } from '@nestjs/common'
 import {
   CartVersionConflictError,
@@ -115,7 +116,8 @@ describe('CartService.addDiscountCode', () => {
     const service = new CartService(
       { getClient: async () => client } as never,
       {} as never,
-      { getCurrentLanguage: () => 'en-US' } as never
+      { getCurrentLanguage: () => 'en-US' } as never,
+      fakeStores()
     )
     return { service, post, getVersion }
   }

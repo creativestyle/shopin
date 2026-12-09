@@ -9,6 +9,7 @@ export const FAKE_ENV: Record<string, string> = {
   COMMERCETOOLS_CLIENT_SECRET: 'fake-secret',
   COMMERCETOOLS_API_URL: 'https://api.fake.commercetools.test',
   COMMERCETOOLS_AUTH_URL: 'https://auth.fake.commercetools.test',
+  COMMERCETOOLS_STORE_KEYS: 'en-US:fake-store,de-DE:fake-store',
 }
 
 const money = (centAmount: number) => ({

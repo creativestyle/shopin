@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path'
 import type { ConfigService } from '@nestjs/config'
 import { I18N_CONFIG } from '@config/constants'
 import { ServerClientService } from '@integrations/commercetools-core'
+import { CommercetoolsStores } from '../config/stores'
 import { StoreConfigService } from '../services/store-config.service'
 import { FAKE_ENV, fakeCommercetoolsFetch } from './support/fake-commercetools'
 import {
@@ -319,7 +320,8 @@ it('replays a recorded run under its store keys, so the store config reads the r
     } as ConfigService
     const language = { getCurrentLanguage: () => 'en-US' as const }
     const server = new ServerClientService(config)
-    return new StoreConfigService(server, config, language).getStoreConfig()
+    const stores = new CommercetoolsStores({}, config, server)
+    return new StoreConfigService(server, stores, language).getStoreConfig()
   }
   const realFetch = globalThis.fetch
   try {

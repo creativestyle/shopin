@@ -4,6 +4,8 @@ import { CommercetoolsClientModule } from './client/client.module'
 import * as services from './services'
 import { CommercetoolsServiceProviderImpl } from './commercetools-service-provider'
 import { CommercetoolsCredentialsCheck } from './scope-check'
+import { CommercetoolsStores } from './config/stores'
+import { PORT } from './descriptor'
 
 @Global()
 @Module({
@@ -11,15 +13,16 @@ import { CommercetoolsCredentialsCheck } from './scope-check'
   providers: [
     ...Object.values(services),
     CommercetoolsCredentialsCheck,
+    CommercetoolsStores,
     {
-      provide: 'COMMERCETOOLS_SERVICE_PROVIDER',
+      provide: PORT,
       useClass: CommercetoolsServiceProviderImpl,
     },
   ],
   exports: [
     CommercetoolsClientModule,
     ...Object.values(services),
-    'COMMERCETOOLS_SERVICE_PROVIDER',
+    PORT,
     CommercetoolsCredentialsCheck,
   ],
 })

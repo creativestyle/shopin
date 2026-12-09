@@ -5,6 +5,7 @@ import type { ConfigService } from '@nestjs/config'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import { commerceCatalogContract } from '@core/integration-kit/testing'
 import { ServerClientService } from '@integrations/commercetools-core'
+import { CommercetoolsStores } from '../config/stores'
 import { FilterableAttributesCacheService } from '../services/filterable-attributes-cache.service'
 import { NavigationService } from '../services/navigation.service'
 import { ProductCollectionService } from '../services/product-collection.service'
@@ -67,19 +68,22 @@ it(`holds the commerce catalog contract (${mode ?? 'fake client'})`, async () =>
   const server = new ServerClientService(config)
   const client = server.getClient()
   const attributes = new FilterableAttributesCacheService(client)
+  const stores = new CommercetoolsStores({}, config, server)
   const problems = await commerceCatalogContract({
-    storeConfigService: new StoreConfigService(server, config, language),
+    storeConfigService: new StoreConfigService(server, stores, language),
     navigationService: new NavigationService(client, language),
     productCollectionService: new ProductCollectionService(
       client,
       language,
-      attributes
+      attributes,
+      stores
     ),
-    productService: new ProductService(client, language),
+    productService: new ProductService(client, language, stores),
     productSearchService: new ProductSearchService(
       client,
       language,
-      attributes
+      attributes,
+      stores
     ),
   })
   assert.deepEqual(problems, [])

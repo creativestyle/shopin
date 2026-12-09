@@ -9,6 +9,7 @@ import {
   mapCartToResponse,
   type CartApiResponse,
 } from '..'
+import { fakeStores } from './fake-stores'
 
 function apiCart(custom?: CartApiResponse['custom']): CartApiResponse {
   return {
@@ -121,7 +122,8 @@ describe('commercetools cart fields', () => {
       const service = new CartService(
         { getClient: async () => client } as never,
         server as never,
-        { getCurrentLanguage: () => 'en-US' } as never
+        { getCurrentLanguage: () => 'en-US' } as never,
+        fakeStores()
       )
       const sent = () =>
         (post.mock.calls[0]!.arguments as unknown[] as [{ body: unknown }])[0]

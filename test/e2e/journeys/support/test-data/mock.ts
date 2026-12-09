@@ -3,7 +3,8 @@ import type { IntegrationTestData } from './types'
 // A fixture code of the mock cart: a fixed 10.00 off
 const MOCK_DISCOUNT_CODE = { code: 'SAVE10', discount: () => 1000 }
 
-// Generated from the slug or term; a term starting with zzz finds nothing.
+// Generated from the slug or term; a term starting with zzz finds nothing, a
+// product slug starting with zzz names no product.
 // Navigation, catalog and product pages are generated from fixed seeds and
 // slugs; the same in both locales. The two product slugs were picked because
 // their seeds give a discount and none: recheck them when the mock's price
@@ -14,6 +15,12 @@ const MOCK_BROWSE = {
   categoryPath: '/c/beauty-0',
   filter: { facet: 'Brand', option: 'Nike' },
   productName: 'Oriental Cotton Computer',
+}
+
+// The mock names products and slugs alike in every locale
+const MOCK_LOCALIZED_PRODUCT = {
+  path: '/p/e2e-regular-product',
+  name: 'Sleek Wooden Bike',
 }
 
 export const MOCK_DATA: IntegrationTestData = {
@@ -27,6 +34,7 @@ export const MOCK_DATA: IntegrationTestData = {
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
       categoryPaths: ['/c/e2e-category-a', '/c/e2e-category-b'],
@@ -56,6 +64,7 @@ export const MOCK_DATA: IntegrationTestData = {
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
       categoryPaths: ['/c/e2e-category-a', '/c/e2e-category-b'],

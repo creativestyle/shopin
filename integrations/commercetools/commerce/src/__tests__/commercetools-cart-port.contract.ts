@@ -12,6 +12,7 @@ import { ServerClientService } from '@integrations/commercetools-core'
 import { CartService, cartFields } from '..'
 import { ownerScopedClient } from '../client/owner-scoped-client'
 import { prepareContractProject } from './cart-port-contract-setup'
+import { fakeStores } from './fake-stores'
 
 // What a developer adds to cart-fields.ts for the field the project's Type holds
 Object.assign(cartFields, { writable: ['giftMessage'] })
@@ -42,9 +43,13 @@ describeCartPortContract('commercetools', {
     const client = ownerScopedClient(server.getClient(), {
       anonymousId: randomUUID(),
     })
-    return new CartService({ getClient: async () => client } as never, server, {
-      getCurrentLanguage: () => language,
-    } as never)
+    // A store without a distribution channel: the lines are priced as the product found has them, needing no Store
+    return new CartService(
+      { getClient: async () => client } as never,
+      server,
+      { getCurrentLanguage: () => language } as never,
+      fakeStores()
+    )
   },
   newCart: async (service) => {
     const { id } = await service.createCart()

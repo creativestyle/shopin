@@ -1,6 +1,7 @@
 import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { calledWith } from '@core/contracts/testing/mock-calls'
+import { fakeStores } from './fake-stores'
 import { WishlistService } from '..'
 
 function price(
@@ -47,7 +48,8 @@ function projection(id: string, selected?: Price) {
 function createService(
   language: string,
   lineItems: unknown[],
-  projections: unknown[]
+  projections: unknown[],
+  ...distributionChannels: string[]
 ) {
   const shoppingList = { id: 'wishlist-1', version: 1, lineItems }
   const execute = (body: unknown) => ({
@@ -68,7 +70,8 @@ function createService(
   const languageProvider = { getCurrentLanguage: () => language }
   const service = new WishlistService(
     userClientService as never,
-    languageProvider as never
+    languageProvider as never,
+    fakeStores(...distributionChannels)
   )
   return { service, projectionsGet }
 }
@@ -118,5 +121,24 @@ describe('CommercetoolsWishlistService price selection', () => {
 
     assert.equal(wishlist.itemCount, 1)
     assert.equal(wishlist.items[0]?.product.price, undefined)
+  })
+
+  it("is selected by the store's distribution channel, like the product page", async () => {
+    const { service, projectionsGet } = createService(
+      'de-DE',
+      [lineItem('a', [price('eur-de', 3000, 'EUR', 'DE')])],
+      [projection('a')],
+      'eu-channel'
+    )
+
+    await service.getWishlist('wishlist-1')
+
+    assert.ok(
+      calledWith(
+        projectionsGet,
+        (request: { queryArgs: Record<string, unknown> }) =>
+          request.queryArgs.priceChannel === 'eu-channel'
+      )
+    )
   })
 })

@@ -8,7 +8,13 @@
  */
 
 import { getFakeCmsServer } from './fake-cms/server'
-import { FAKE_CMS_PORT, APP_PORT, BFF_URL, USES_EXTERNAL_STACK } from './config'
+import {
+  FAKE_CMS_PORT,
+  APP_PORT,
+  BFF_URL,
+  STOREFRONT_URL,
+  USES_EXTERNAL_STACK,
+} from './config'
 import { RESET_MOCK_PATH } from './fault-proxy/server'
 import { RUN_ID } from './journeys/support/run'
 import {
@@ -50,6 +56,16 @@ export default async function globalSetup() {
     )
   }
   console.log('[e2e] In-memory BFF Data Cache revalidated')
+
+  // The journey storefront keeps its own in-memory cache: a reused stack would serve the reset mock's earlier answers
+  if (!USES_EXTERNAL_STACK) {
+    const journey = await fetch(`${STOREFRONT_URL}/api/e2e/revalidate`)
+    if (!journey.ok) {
+      throw new Error(
+        `[e2e] Journey storefront cache revalidation failed: ${journey.status}`
+      )
+    }
+  }
 
   // Start fake CMS for cross-origin iframe preview test
   const fakeCms = getFakeCmsServer()

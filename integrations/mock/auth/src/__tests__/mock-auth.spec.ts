@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
-import { NotFoundException } from '@nestjs/common'
+import { createRequire } from 'node:module'
+import { dirname } from 'node:path'
+import { afterEach, describe, it } from 'node:test'
+import type { INestApplication } from '@nestjs/common'
+import { Test } from '@nestjs/testing'
 import {
   MockAnonymousSessionService,
   MockConfirmEmailService,
   MockForgotPasswordService,
   MockGenerateEmailTokenService,
-  MockInboxController,
   MOCK_AUTH_TEST_INBOX,
+  MockAuthModule,
   MockLoginService,
   MockLogoutService,
   MockRefreshTokenService,
   MockRegisterService,
   MockResetPasswordService,
-  isTestInboxOn,
 } from '..'
 import {
   MockSessionService,
@@ -193,38 +195,67 @@ describe('mock auth services', () => {
       { success: true }
     )
   })
+})
 
-  it('puts the latest reset token into the inbox, for the address in any case', async () => {
+describe('the test inbox, as Nest wires MockAuthModule', () => {
+  let app: INestApplication | undefined
+  afterEach(async () => {
+    delete process.env[MOCK_AUTH_TEST_INBOX]
+    await app?.close()
+  })
+
+  /** Starts the inbox with MOCK_AUTH_TEST_INBOX set to `value` (unset when undefined); returns a GET of its route. */
+  async function inbox(value?: string) {
+    if (value === undefined) {
+      delete process.env[MOCK_AUTH_TEST_INBOX]
+    } else {
+      process.env[MOCK_AUTH_TEST_INBOX] = value
+    }
+    const module = Test.createTestingModule({ imports: [MockAuthModule] })
+    app = (await module.compile()).createNestApplication({ logger: false })
+    await app.listen(0)
+    const url = `${await app.getUrl()}/mock-auth/inbox/password-reset`
+    return async (email = '') => {
+      const res = await fetch(`${url}?email=${encodeURIComponent(email)}`)
+      return {
+        status: res.status,
+        cacheControl: res.headers.get('cache-control'),
+        body: await res.json(),
+      }
+    }
+  }
+
+  it('serves the latest reset token, for the address in any case', async () => {
     const services = createServices()
-    const inbox = new MockInboxController()
     const email = uniqueEmail()
     await registerVerified(services, email)
-
     await services.forgot.forgotPassword({ email })
     const { passwordResetToken } = await services.forgot.forgotPassword({
       email,
     })
 
-    assert.deepEqual(inbox.passwordReset(email.toUpperCase()), {
-      token: passwordResetToken,
+    assert.deepEqual(await (await inbox('true'))(email.toUpperCase()), {
+      status: 200,
+      cacheControl: 'no-store',
+      body: { token: passwordResetToken },
     })
   })
 
   it('has no reset mail for an unknown address', async () => {
     const services = createServices()
-    const inbox = new MockInboxController()
     const email = uniqueEmail()
-
     await services.forgot.forgotPassword({ email })
+    const get = await inbox('true')
+    const noMail = {
+      statusCode: 404,
+      message: 'No password reset mail to this address',
+    }
 
-    assert.throws(() => inbox.passwordReset(email), NotFoundException)
-    assert.throws(() => inbox.passwordReset(), NotFoundException)
-  })
-})
-
-describe('isTestInboxOn', () => {
-  it('serves the inbox only for the exact value true', () => {
-    assert.equal(isTestInboxOn({ [MOCK_AUTH_TEST_INBOX]: 'true' }), true)
+    assert.partialDeepStrictEqual(await get(email), {
+      status: 404,
+      body: noMail,
+    })
+    assert.partialDeepStrictEqual(await get(), { status: 404, body: noMail })
   })
 
   for (const [name, value] of [
@@ -234,10 +265,42 @@ describe('isTestInboxOn', () => {
     ['TRUE', 'TRUE'],
     ['false', 'false'],
   ]) {
-    it(`keeps the inbox off when the variable is ${name}`, () => {
-      assert.equal(isTestInboxOn({ [MOCK_AUTH_TEST_INBOX]: value }), false)
+    it(`answers a bare 404 with a reset mail waiting, when it is ${name}`, async () => {
+      const services = createServices()
+      const email = uniqueEmail()
+      await registerVerified(services, email)
+      await services.forgot.forgotPassword({ email })
+
+      assert.deepEqual(await (await inbox(value))(email), {
+        status: 404,
+        cacheControl: null,
+        body: { statusCode: 404, message: 'Not Found' },
+      })
     })
   }
+})
+
+describe('loading the package', () => {
+  it('starts no timer', (t) => {
+    const timers = ['setTimeout', 'setInterval', 'setImmediate'].map((name) =>
+      t.mock.method(globalThis, name as 'setTimeout')
+    )
+    // Evaluate the package afresh, as the BFF does at startup
+    const load = createRequire(__filename)
+    const root = dirname(load.resolve('..'))
+    for (const key of Object.keys(load.cache)) {
+      if (key.startsWith(root) && !key.includes('__tests__')) {
+        delete load.cache[key]
+      }
+    }
+
+    load('..')
+
+    assert.equal(
+      timers.reduce((sum, timer) => sum + timer.mock.callCount(), 0),
+      0
+    )
+  })
 })
 
 describe('mock sessions at sign-in and sign-out', () => {

@@ -2,11 +2,7 @@ import { Injectable, Inject, Scope } from '@nestjs/common'
 import type { _SearchQuery } from '@commercetools/platform-sdk'
 import type { Client } from '@integrations/commercetools-core'
 import { COMMERCETOOLS_CLIENT } from '../client/client.module'
-import {
-  LANGUAGE_TOKEN,
-  LanguageTagUtils,
-  resolveCurrencyFromLanguage,
-} from '@core/i18n'
+import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
 import type { ProductSearchParams } from '@core/contracts/core/data-source-interfaces'
@@ -21,6 +17,7 @@ import {
   buildSortExpressions,
   buildAttributeFilters,
 } from '../helpers/product-collection-filters'
+import { CommercetoolsStores, type PriceSelection } from '../config/stores'
 import { executeFacetedSearch } from '../helpers/faceted-search'
 import { mapProjectionsToCards } from '../mappers/search-results'
 import { fetchProjectionsByIds } from '../helpers/fetch-projections'
@@ -31,7 +28,8 @@ export class ProductSearchService {
   constructor(
     @Inject(COMMERCETOOLS_CLIENT) private readonly client: Client,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
-    private readonly filterableAttributesCache: FilterableAttributesCacheService
+    private readonly filterableAttributesCache: FilterableAttributesCacheService,
+    private readonly stores: CommercetoolsStores
   ) {}
 
   private buildQueryParts(
@@ -79,12 +77,11 @@ export class ProductSearchService {
     saleOnly = false,
   }: ProductSearchParams): Promise<ProductSearchResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
-    const currency = resolveCurrencyFromLanguage(currentLanguage)
-    const country = LanguageTagUtils.getCountry(currentLanguage) ?? ''
+    const prices = await this.stores.priceSelection(currentLanguage)
     const offset = (page - 1) * limit
 
     if (!faceted && !saleOnly) {
-      return this.simpleSearch(query, limit, currentLanguage, currency, country)
+      return this.simpleSearch(query, limit, currentLanguage, prices)
     }
 
     // Full faceted search (results page)
@@ -103,7 +100,7 @@ export class ProductSearchService {
       filters,
       currentLanguage,
       filterableAttributes,
-      currency,
+      prices.priceCurrency,
       priceMin,
       priceMax
     )
@@ -136,8 +133,7 @@ export class ProductSearchService {
       facets,
       sortExpressions,
       language: currentLanguage,
-      currency,
-      country,
+      prices,
       limit,
       offset,
       filterableAttributes,
@@ -155,8 +151,7 @@ export class ProductSearchService {
     query: string,
     limit: number,
     language: string,
-    currency: string,
-    country: string
+    prices: PriceSelection
   ): Promise<ProductSearchResponse> {
     const [baseQuery] = this.buildQueryParts(query, language, false)
 
@@ -176,13 +171,7 @@ export class ProductSearchService {
     const ids = results.map((r) => r.id)
 
     const projections = ids.length
-      ? await fetchProjectionsByIds(
-          this.client,
-          ids,
-          language,
-          currency,
-          country
-        )
+      ? await fetchProjectionsByIds(this.client, ids, language, prices)
       : []
 
     const products = mapProjectionsToCards(ids, projections, language)
