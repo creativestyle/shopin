@@ -34,12 +34,10 @@ import {
 
 const METADATA_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
-/** Algolia's answer to a keyword field the index does not search (synced before it had them). */
+/** Algolia's 400 naming a keyword field the index does not search (synced before it had them). */
 const isKeywordsNotSearchable = (error: unknown) =>
   (error as { status?: number } | null)?.status === 400 &&
-  /searchKeywords_\w+ is not in searchableAttributes/.test(
-    (error as Error).message
-  )
+  /\bsearchKeywords_\w+/.test((error as Error).message)
 
 export class AlgoliaSearchService implements SearchProvider {
   private attributeMetadataCache: AttributeMetadata[] | null = null

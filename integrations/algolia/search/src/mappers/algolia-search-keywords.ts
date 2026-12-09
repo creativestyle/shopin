@@ -1,7 +1,7 @@
 import { buildAlgoliaFieldNames } from './algolia-query-utils'
 
 /** A product's search keywords per language, as the commerce platform holds them. */
-export type SearchKeywordsByLanguage = Readonly<
+type SearchKeywordsByLanguage = Readonly<
   Record<string, readonly { readonly text: string }[] | undefined>
 >
 

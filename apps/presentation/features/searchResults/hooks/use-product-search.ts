@@ -12,16 +12,8 @@ import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 const SEARCH_DEBOUNCE_MS = 300
 
 interface UseProductSearchResult {
-  /** The latest results; while a new query loads, those of the one before. */
   results: ProductSearchResponse | null
-  /** The query `results` answer. */
-  resultsQuery: string | null
   isLoading: boolean
-}
-
-interface SearchAnswer {
-  query: string
-  results: ProductSearchResponse
 }
 
 export function useProductSearch(
@@ -29,7 +21,7 @@ export function useProductSearch(
   params?: Omit<ProductSearchParams, 'query'>
 ): UseProductSearchResult {
   const bffFetch = useBffFetchClient()
-  const [answer, setAnswer] = useState<SearchAnswer | null>(null)
+  const [results, setResults] = useState<ProductSearchResponse | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const abortControllerRef = useRef<AbortController | null>(null)
   const serviceRef = useRef(new ProductSearchBffService(bffFetch))
@@ -53,7 +45,7 @@ export function useProductSearch(
         })
         .then((data) => {
           if (!controller.signal.aborted) {
-            setAnswer({ query, results: data })
+            setResults(data)
           }
         })
         .catch(() => {
@@ -78,8 +70,7 @@ export function useProductSearch(
   const shouldSearch = query.length >= MIN_SEARCH_QUERY_LENGTH
 
   return {
-    results: shouldSearch ? (answer?.results ?? null) : null,
-    resultsQuery: shouldSearch ? (answer?.query ?? null) : null,
+    results: shouldSearch ? results : null,
     isLoading: shouldSearch ? isLoading : false,
   }
 }

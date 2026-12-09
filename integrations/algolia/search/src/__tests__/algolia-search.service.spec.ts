@@ -29,12 +29,13 @@ const ok = (body: unknown): Answer => ({
 })
 const NO_HITS = ok({ hits: [], nbHits: 0, page: 0, facets: {} })
 const SETTINGS = ok({ userData: { filterableAttributes: [] } })
-const refused = (attribute: string): Answer => ({
+/** Algolia's real answer to a restriction on an attribute the index does not search. */
+const refused = (
+  attribute: string,
+  message = `invalid setting for restrictSearchableAttributes, attribute ${attribute} is not in searchableAttributes setting`
+): Answer => ({
   status: 400,
-  content: JSON.stringify({
-    message: `invalid setting for restrictSearchableAttributes, attribute ${attribute} is not in searchableAttributes setting`,
-    status: 400,
-  }),
+  content: JSON.stringify({ message, status: 400 }),
   isTimedOut: false,
 })
 
@@ -96,6 +97,25 @@ describe('AlgoliaSearchService.searchProducts', () => {
     for (const restriction of restrictions()) {
       expect(restriction).toEqual(['name_en_US'])
     }
+  })
+
+  it('searches the names alone when Algolia words the refusal differently', async () => {
+    answer = (request) => {
+      if (request.url.includes('/settings')) {
+        return SETTINGS
+      }
+      return bodyOf(request).includes('searchKeywords_en_US')
+        ? refused(
+            'searchKeywords_en_US',
+            'Unknown attribute: searchKeywords_en_US'
+          )
+        : NO_HITS
+    }
+
+    await expect(
+      newService().searchProducts({ query: 'pants', language: 'en-US' })
+    ).resolves.toMatchObject({ total: 0 })
+    expect(restrictions().at(-1)).toEqual(['name_en_US'])
   })
 
   it('passes on any other refusal', async () => {
