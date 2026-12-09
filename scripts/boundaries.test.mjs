@@ -26,6 +26,16 @@ test("an integration import in the BFF fails", async () => {
   ]);
 });
 
+test("an inline eslint-disable comment does not turn a boundary rule off", async () => {
+  assert.deepEqual(
+    await errors(
+      "apps/bff/src/data-source/x.ts",
+      `// eslint-disable-next-line shopin/no-integration-imports\n${IMPORT}`,
+    ),
+    ["shopin/no-integration-imports"],
+  );
+});
+
 test("the wiring file in @config/shop may import integration packages by name", async () => {
   assert.deepEqual(
     await errors("config/shop/src/integrations.generated.ts", IMPORT),

@@ -12,7 +12,7 @@
  *   excepted).
  * - shopin/no-vendor-name: apps/ and core/ name no vendor in code or comments and branch on no provider id.
  *
- * There is no list of exceptions, and inline `eslint-disable` comments have no effect here (--no-inline-config).
+ * There is no list of exceptions, and inline `eslint-disable` comments have no effect here (noInlineConfig).
  */
 import typescriptEslint from "typescript-eslint";
 import { shopinPlugin } from "@core/eslint-config/boundaries";
@@ -63,6 +63,7 @@ export default [
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
     linterOptions: {
+      noInlineConfig: true,
       reportUnusedDisableDirectives: "off",
     },
     plugins: { shopin: shopinPlugin },
