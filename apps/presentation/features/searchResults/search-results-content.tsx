@@ -43,7 +43,10 @@ export function SearchResultsContent({
     [currentFilters, priceMin, priceMax, currentSort, saleOnly, currentPage]
   )
 
-  const { results, isLoading } = useProductSearch(query, searchOptions)
+  const search = useProductSearch(query, searchOptions)
+  // Never another term's results; this term's stay while filters, sort or page load
+  const results = search.resultsQuery === query ? search.results : null
+  const { isLoading } = search
 
   const productCount = results?.total ?? 0
   const totalPages = Math.ceil(productCount / ITEMS_PER_PAGE)

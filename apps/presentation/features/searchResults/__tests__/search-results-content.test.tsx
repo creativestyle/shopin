@@ -71,10 +71,13 @@ const products = [
 ]
 
 let mockProducts: typeof products = products
+// The query the mocked results answer; undefined: the one searched
+let mockResultsQuery: string | undefined
 
 jest.mock('../hooks/use-product-search', () => ({
-  useProductSearch: () => ({
+  useProductSearch: (query: string) => ({
     results: { products: mockProducts, facets: [], total: mockProducts.length },
+    resultsQuery: mockResultsQuery ?? query,
     isLoading: false,
   }),
 }))
@@ -83,6 +86,7 @@ describe('SearchResultsContent', () => {
   beforeEach(() => {
     mockAddToCart.mockClear()
     mockProducts = products
+    mockResultsQuery = undefined
   })
 
   it('passes variantId and variantCount of each product to AddToCart', () => {
@@ -127,5 +131,23 @@ describe('SearchResultsContent', () => {
     expect(
       screen.getByRole('link', { name: 'searchResults.emptyCta' })
     ).toHaveAttribute('href', '/')
+  })
+
+  it('shows no count or products of another term while the new one loads', () => {
+    mockResultsQuery = 'shirt'
+    render(
+      <SearchResultsContent
+        locale='en'
+        query='trousers'
+      />
+    )
+
+    expect(
+      screen.queryByText(/searchResults\.articles/)
+    ).not.toBeInTheDocument()
+    expect(mockAddToCart).not.toHaveBeenCalled()
+    expect(
+      screen.queryByText('searchResults.emptyTitle')
+    ).not.toBeInTheDocument()
   })
 })
