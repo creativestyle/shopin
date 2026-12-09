@@ -7,6 +7,7 @@
  * Reads CT and Algolia credentials from the root .env file.
  * Fetches all published products from CT and pushes them to the Algolia index.
  * Also syncs filterable variant attributes and configures faceting.
+ * Each record lists the languages whose store's Product Selections leave it out.
  */
 import { Command } from 'commander'
 import { algoliasearch } from 'algoliasearch'
@@ -22,7 +23,14 @@ import type {
   ProductTypePagedQueryResponse,
   AttributeDefinition,
   LocalizedString,
+  Store,
+  ProductSelection,
+  ProductSelectionProductPagedQueryResponse,
 } from '@commercetools/platform-sdk'
+import type {
+  ProductSelectionMode,
+  StoreProductSelection,
+} from '@core/contracts/product/store-assortment'
 
 import {
   PRODUCT_TYPES_FETCH_LIMIT,
@@ -31,8 +39,14 @@ import {
   LOCALIZED_ATTR_TYPES,
 } from '@config/constants'
 import type { FacetableFieldType } from '@config/constants'
+import {
+  OUT_OF_ASSORTMENT_ATTR,
+  outOfAssortmentLanguages,
+  parseStoreKeys,
+} from '../src/mappers/algolia-assortment'
 
 const BATCH_SIZE = 100
+const SELECTION_PRODUCTS_PAGE_SIZE = 500
 
 const LANGUAGES = ['en-US', 'de-DE'] as const
 
@@ -210,10 +224,101 @@ function extractVariantAttributes(
   return result
 }
 
+// ---- store assortment ----
+const isKnownMode = (mode: unknown): mode is ProductSelectionMode =>
+  mode === 'Individual' || mode === 'IndividualExclusion'
+
+async function fetchSelectionProducts(
+  apiUrl: string,
+  projectKey: string,
+  token: string,
+  selectionId: string
+): Promise<StoreProductSelection['products']> {
+  const products: Record<string, StoreProductSelection['products'][string]> = {}
+  // Paged by product id: commercetools refuses an offset above 10,000
+  let lastId: string | undefined
+  for (;;) {
+    const params = new URLSearchParams({
+      limit: String(SELECTION_PRODUCTS_PAGE_SIZE),
+      sort: 'product.id asc',
+      withTotal: 'false',
+      ...(lastId && { where: `product(id > "${lastId}")` }),
+    })
+    const data = await fetchJson<ProductSelectionProductPagedQueryResponse>(
+      `${apiUrl}/${projectKey}/product-selections/${selectionId}/products?${params}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+      `fetch products of product selection ${selectionId}`
+    )
+    for (const assigned of data.results) {
+      products[assigned.product.id] = {
+        ...(assigned.variantSelection && {
+          variantSelection: {
+            type: assigned.variantSelection.type,
+            variants: assigned.variantSelection.skus,
+          },
+        }),
+        ...(assigned.variantExclusion && {
+          variantExclusion: assigned.variantExclusion.skus,
+        }),
+      }
+    }
+    if (data.results.length < SELECTION_PRODUCTS_PAGE_SIZE) {
+      break
+    }
+    lastId = data.results[data.results.length - 1]!.product.id
+  }
+  return products
+}
+
+/** Each language's store selections. */
+async function fetchStoreSelections(
+  apiUrl: string,
+  projectKey: string,
+  token: string,
+  storeKeys: Record<string, string>
+): Promise<Record<string, StoreProductSelection[]>> {
+  const result: Record<string, StoreProductSelection[]> = {}
+  for (const lang of LANGUAGES) {
+    const storeKey = storeKeys[lang]
+    const store = await fetchJson<Store>(
+      `${apiUrl}/${projectKey}/stores/key=${encodeURIComponent(storeKey)}?expand=productSelections[*].productSelection`,
+      { headers: { Authorization: `Bearer ${token}` } },
+      `fetch store ${storeKey}`
+    )
+    result[lang] = []
+    for (const setting of store.productSelections ?? []) {
+      const selection = setting.productSelection.obj as
+        | ProductSelection
+        | undefined
+      const mode = selection?.mode
+      if (!isKnownMode(mode)) {
+        throw new Error(
+          `Product selection ${setting.productSelection.id} of store ${storeKey} has no known mode.`
+        )
+      }
+      result[lang].push({
+        mode,
+        active: setting.active,
+        products: await fetchSelectionProducts(
+          apiUrl,
+          projectKey,
+          token,
+          setting.productSelection.id
+        ),
+      })
+    }
+    console.log(
+      `  ${lang} (store ${storeKey}): ${result[lang].length} product selections`
+    )
+  }
+  return result
+}
+
 // ---- mapping ----
 function mapToAlgoliaRecord(
   product: ProductProjection,
-  filterableAttributes: FilterableAttribute[]
+  filterableAttributes: FilterableAttribute[],
+  selectionsByLanguage: Record<string, StoreProductSelection[]>
 ): Record<string, unknown> {
   const masterVariant: ProductVariant = product.masterVariant
   const allVariants: ProductVariant[] = [
@@ -295,6 +400,14 @@ function mapToAlgoliaRecord(
   const attrFields = extractVariantAttributes(allVariants, filterableAttributes)
   Object.assign(record, attrFields)
 
+  const outOfAssortment = outOfAssortmentLanguages(
+    selectionsByLanguage,
+    product.id
+  )
+  if (outOfAssortment.length > 0) {
+    record[OUT_OF_ASSORTMENT_ATTR] = outOfAssortment
+  }
+
   return record
 }
 
@@ -317,6 +430,7 @@ function buildFacetAttributes(
     facetAttributes.push(`filterOnly(${prefix}_centAmount)`)
     facetAttributes.push(`filterOnly(${prefix}_discountedCentAmount)`)
   }
+  facetAttributes.push(`filterOnly(${OUT_OF_ASSORTMENT_ATTR})`)
   return facetAttributes
 }
 
@@ -327,7 +441,11 @@ program
   .name('algolia-sync')
   .description('Sync products from commercetools to Algolia')
   .option('--dry-run', 'Fetch and map products without pushing to Algolia')
-  .action(async (opts: { dryRun?: boolean }) => {
+  .option(
+    '--store-keys <pairs>',
+    'Store per language, e.g. en-US:us-store,de-DE:eu-store (default: COMMERCETOOLS_STORE_KEYS)'
+  )
+  .action(async (opts: { dryRun?: boolean; storeKeys?: string }) => {
     const ctProjectKey = requireEnv('COMMERCETOOLS_PROJECT_KEY')
     const ctClientId = requireEnv('COMMERCETOOLS_CLIENT_ID')
     const ctClientSecret = requireEnv('COMMERCETOOLS_CLIENT_SECRET')
@@ -336,6 +454,11 @@ program
     const algoliaAppId = requireEnv('ALGOLIA_APP_ID')
     const algoliaWriteApiKey = requireEnv('ALGOLIA_WRITE_API_KEY')
     const algoliaIndexName = requireEnv('ALGOLIA_INDEX_NAME')
+
+    const storeKeys = parseStoreKeys(
+      opts.storeKeys ?? process.env.COMMERCETOOLS_STORE_KEYS,
+      LANGUAGES
+    )
 
     console.log('Authenticating with commercetools...')
     let auth = await authenticate(ctAuthUrl, ctClientId, ctClientSecret)
@@ -349,6 +472,14 @@ program
     console.log(
       `  Found ${filterableAttributes.length} filterable attributes:`,
       filterableAttributes.map((a) => a.name).join(', ')
+    )
+
+    console.log('Fetching store product selections...')
+    const selectionsByLanguage = await fetchStoreSelections(
+      ctApiUrl,
+      ctProjectKey,
+      auth.token,
+      storeKeys
     )
 
     console.log('Fetching products from commercetools...')
@@ -368,7 +499,13 @@ program
 
       total = data.total ?? data.results.length
       for (const product of data.results) {
-        allRecords.push(mapToAlgoliaRecord(product, filterableAttributes))
+        allRecords.push(
+          mapToAlgoliaRecord(
+            product,
+            filterableAttributes,
+            selectionsByLanguage
+          )
+        )
       }
 
       offset += data.results.length
@@ -383,20 +520,6 @@ program
     }
 
     const algoliaClient = algoliasearch(algoliaAppId, algoliaWriteApiKey)
-
-    console.log(
-      `\nPushing ${allRecords.length} records to Algolia index "${algoliaIndexName}"...`
-    )
-
-    const result = await algoliaClient.replaceAllObjects({
-      indexName: algoliaIndexName,
-      objects: allRecords,
-    })
-
-    console.log(
-      `Done! Index replaced with ${allRecords.length} records.`,
-      result
-    )
 
     const facetAttributes = buildFacetAttributes(filterableAttributes)
 
@@ -419,6 +542,7 @@ program
     }
     replicas.push(`virtual(${algoliaIndexName}_newest)`)
 
+    // Settings first, so the store filter's facet exists when the new records land
     console.log('\nConfiguring index settings...')
     await algoliaClient.setSettings({
       indexName: algoliaIndexName,
@@ -433,6 +557,20 @@ program
     console.log('Index settings updated.')
     console.log('  attributesForFaceting:', facetAttributes.join(', '))
     console.log('  replicas:', replicas.join(', '))
+
+    console.log(
+      `\nPushing ${allRecords.length} records to Algolia index "${algoliaIndexName}"...`
+    )
+
+    const result = await algoliaClient.replaceAllObjects({
+      indexName: algoliaIndexName,
+      objects: allRecords,
+    })
+
+    console.log(
+      `Done! Index replaced with ${allRecords.length} records.`,
+      result
+    )
 
     // Configure each virtual replica with its custom ranking
     for (const lang of LANGUAGES) {

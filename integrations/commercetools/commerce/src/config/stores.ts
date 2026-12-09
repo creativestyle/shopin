@@ -95,7 +95,60 @@ export interface PriceSelection {
   priceChannel?: string
 }
 
-/** How long a store read is kept: a Merchant Center change (channels, countries) shows within this time. */
+/** A product selection of a store, as its assortment needs it */
+export interface StoreProductSelection {
+  id: string
+  active: boolean
+  /** `Individual` includes its products, `IndividualExclusion` excludes them; unknown when not expanded */
+  mode?: string
+}
+
+/** Which products a store offers: `all` the catalog, `none` nothing, `selected` what commercetools' selection rules leave. */
+export type StoreAssortment =
+  | { kind: 'all' }
+  | {
+      kind: 'none' | 'selected'
+      storeId: string
+      storeKey: string
+      selections: StoreProductSelection[]
+    }
+
+const SELECTION_EXPAND = 'productSelections[*].productSelection'
+
+/** The assortment of the store with key `storeKey`; a store that could not be read counts as the whole catalog. */
+export function storeAssortment(
+  storeKey: string,
+  store: CommercetoolsStoreApiResponse | undefined
+): StoreAssortment {
+  const selections = (store?.productSelections ?? []).map(
+    ({ productSelection, active }) => ({
+      id: productSelection.id,
+      active,
+      ...(productSelection.obj?.mode && { mode: productSelection.obj.mode }),
+    })
+  )
+  if (selections.length === 0) {
+    return { kind: 'all' }
+  }
+  if (!store?.id) {
+    throw new Error(`commercetools Store "${storeKey}" was read without its id`)
+  }
+  const assortment = { storeId: store.id, storeKey, selections }
+  if (selections.some((s) => s.active)) {
+    return { kind: 'selected', ...assortment }
+  }
+  // Only inactive selections: an inclusion one empties the store, exclusion ones alone leave it whole
+  if (selections.some((s) => s.mode === 'Individual')) {
+    return { kind: 'none', ...assortment }
+  }
+  if (selections.every((s) => s.mode === 'IndividualExclusion')) {
+    return { kind: 'all' }
+  }
+  // A mode not read: commercetools decides
+  return { kind: 'selected', ...assortment }
+}
+
+/** How long a store read is kept: a Merchant Center change (channels, countries, product selections) shows within this time. */
 const STORE_TTL_MS = 5 * 60_000
 
 /** Each language's commercetools Store, kept for STORE_TTL_MS; the store's channels are configured there only. */
@@ -147,7 +200,7 @@ export class CommercetoolsStores {
               .getClient()
               .stores()
               .withKey({ key })
-              .get()
+              .get({ queryArgs: { expand: [SELECTION_EXPAND] } })
               .execute()
               .then(({ body }) => {
                 const store = this.parse(key, body)
@@ -201,6 +254,17 @@ export class CommercetoolsStores {
       priceCountry: resolveCountryFromLanguage(language),
       ...(priceChannel && { priceChannel }),
     }
+  }
+
+  /** The language's store assortment; `required` as for getStore. */
+  async assortment(
+    language: string,
+    { required = false } = {}
+  ): Promise<StoreAssortment> {
+    return storeAssortment(
+      this.storeKey(language),
+      await this.getStore(language, required)
+    )
   }
 
   private parse(key: string, body: unknown): CommercetoolsStoreApiResponse {

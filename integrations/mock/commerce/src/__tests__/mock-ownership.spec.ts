@@ -28,7 +28,12 @@ function createServices() {
       accessToken = token
     },
     customer: new CustomerService(sessions),
-    cart: new CartService(language as never, logger as never, sessions),
+    cart: new CartService(
+      language as never,
+      logger as never,
+      sessions,
+      {} as never
+    ),
     order: new OrderService(logger as never, sessions),
   }
 }

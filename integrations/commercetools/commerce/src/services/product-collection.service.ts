@@ -21,6 +21,7 @@ import {
   buildAttributeFilters,
 } from '../helpers/product-collection-filters'
 import { CommercetoolsStores } from '../config/stores'
+import { assortmentFilter } from '../helpers/assortment'
 import { executeFacetedSearch } from '../helpers/faceted-search'
 import { mapCategoryTree } from '../mappers/product-collection'
 import { buildCategoryBreadcrumb } from '../mappers/category-breadcrumb'
@@ -108,12 +109,14 @@ export class ProductCollectionService {
   ): Promise<ProductCollectionResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
     const offset = (page - 1) * limit
-    const prices = await this.stores.priceSelection(currentLanguage)
-
     const [
+      prices,
+      assortment,
       filterableAttributes,
       { category, categoryId, categoryTree, allCategories, slugByLocale },
     ] = await Promise.all([
+      this.stores.priceSelection(currentLanguage),
+      this.stores.assortment(currentLanguage).then(assortmentFilter),
       this.filterableAttributesCache.getFilterableAttributes(),
       this.resolveCategory(productCollectionSlug, currentLanguage),
     ])
@@ -167,6 +170,7 @@ export class ProductCollectionService {
       limit,
       offset,
       filterableAttributes,
+      assortment,
     })
 
     const breadcrumb = buildCategoryBreadcrumb(

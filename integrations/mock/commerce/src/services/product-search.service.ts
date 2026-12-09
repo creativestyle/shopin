@@ -8,8 +8,11 @@ import type { ProductSearchResponse } from '@core/contracts/product-search/produ
 import { generateSeed } from '../helpers/generateSeed'
 import {
   createShopinProductCardList,
+  createShopinProductCardForSlug,
   buildFacetsFromProducts,
   withShopinVariantSummary,
+  isInMockAssortment,
+  STORE_ASSORTMENT,
   type ProductCardWithAttributes,
 } from '../generators'
 import {
@@ -21,6 +24,16 @@ const MIN_MATCH_COUNT = 8
 const MAX_MATCH_COUNT = 60
 // Terms starting with this match nothing, so the empty search state can be shown
 const NO_MATCH_PREFIX = 'zzz'
+const MIN_FIXTURE_TERM_LENGTH = 3
+
+/** An assortment fixture joins a search whose term (3+ characters) starts a word of its name. */
+export function nameMatchesFixtureTerm(name: string, term: string): boolean {
+  const normalized = term.trim().toLocaleLowerCase()
+  return (
+    normalized.length >= MIN_FIXTURE_TERM_LENGTH &&
+    ` ${name.toLocaleLowerCase()}`.includes(` ${normalized}`)
+  )
+}
 
 /** The mock's own product search; the BFF's neutral search adapter serves results and suggestions from it. */
 @Injectable()
@@ -46,15 +59,24 @@ export class ProductSearchService {
     })
     const label = term.charAt(0).toLocaleUpperCase() + term.slice(1)
 
-    return createShopinProductCardList(faker, count).map((product) => {
-      const name = `${faker.commerce.productAdjective()} ${label} ${faker.commerce.product()}`
-      return {
-        ...product,
-        name,
-        slug: faker.helpers.slugify(name).toLocaleLowerCase(),
-        image: { ...product.image, alt: name },
+    const generated = createShopinProductCardList(faker, count).map(
+      (product) => {
+        const name = `${faker.commerce.productAdjective()} ${label} ${faker.commerce.product()}`
+        return {
+          ...product,
+          name,
+          slug: faker.helpers.slugify(name).toLocaleLowerCase(),
+          image: { ...product.image, alt: name },
+        }
       }
-    })
+    )
+    const fixtures = [
+      STORE_ASSORTMENT.productOutsideAssortment,
+      STORE_ASSORTMENT.productWithExcludedVariant,
+    ]
+      .map((slug) => createShopinProductCardForSlug(faker, slug))
+      .filter((card) => nameMatchesFixtureTerm(card.name, term))
+    return [...fixtures, ...generated]
   }
 
   // Sort is ignored, matching ProductCollectionService.
@@ -71,14 +93,15 @@ export class ProductSearchService {
       saleOnly,
     } = options
 
-    const allProducts = this.generateMatches(query)
+    const language = this.languageProvider.getCurrentLanguage()
+    const allProducts = this.generateMatches(query).filter((p) =>
+      isInMockAssortment(language, p.slug)
+    )
     if (allProducts.length === 0) {
       return { products: [], facets: [], total: 0 }
     }
 
-    const currency = resolveCurrencyFromLanguage(
-      this.languageProvider.getCurrentLanguage()
-    )
+    const currency = resolveCurrencyFromLanguage(language)
     const priceRange = calculatePriceRange(allProducts)
     const filteredProducts = filterProductCards(allProducts, {
       filters,
@@ -91,7 +114,8 @@ export class ProductSearchService {
     const offset = (page - 1) * limit
     const pageProducts = withShopinVariantSummary(
       this.mockApi.getFaker(),
-      filteredProducts.slice(offset, offset + limit)
+      filteredProducts.slice(offset, offset + limit),
+      (slug, variantId) => isInMockAssortment(language, slug, variantId)
     )
 
     return {

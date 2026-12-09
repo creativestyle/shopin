@@ -21,14 +21,17 @@ function createShopinVariantSet(faker: Faker) {
   return { name, colors, sizes, styles, variants }
 }
 
-/** Seeds faker by slug like the mock ProductService, so cards match the PDP. */
+/** Seeds faker by slug like the mock ProductService, so cards match the PDP; counts only the variants `keep` keeps. */
 export function getShopinProductVariantSummary(
   faker: Faker,
-  slug: string
+  slug: string,
+  keep: (variantId: string) => boolean = () => true
 ): { variantId: string; variantCount: number } {
   faker.seed(generateSeed(slug))
-  const { variants } = createShopinVariantSet(faker)
-  return { variantId: variants[0].id, variantCount: variants.length }
+  const variants = createShopinVariantSet(faker).variants.filter((v) =>
+    keep(v.id)
+  )
+  return { variantId: variants[0]?.id ?? '1', variantCount: variants.length }
 }
 
 export function createShopinProductDetails(

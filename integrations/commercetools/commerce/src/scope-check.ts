@@ -19,6 +19,8 @@ const ALWAYS: readonly Need[] = [
   'view_categories',
   'view_products',
   'view_stores',
+  // the store's product selections, and a product's assignments to them
+  'view_product_selections',
   'view_project_settings',
   'manage_customers',
   'view_customers',

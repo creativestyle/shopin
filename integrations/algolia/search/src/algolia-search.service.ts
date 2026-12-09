@@ -30,6 +30,7 @@ import {
   buildAlgoliaNumericFilters,
   resolveAlgoliaSortIndex,
 } from './mappers/algolia-query-utils'
+import { buildAlgoliaAssortmentFilter } from './mappers/algolia-assortment'
 
 const METADATA_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
@@ -85,6 +86,7 @@ export class AlgoliaSearchService implements SearchProvider {
           attributesToHighlight: [],
           restrictSearchableAttributes: [nameAttr],
           typoTolerance: false,
+          facetFilters: [buildAlgoliaAssortmentFilter(language)],
         },
       })
 
@@ -133,6 +135,8 @@ export class AlgoliaSearchService implements SearchProvider {
 
     const hasActiveFilters =
       facetFilters.length > 0 || numericFilters.length > 0
+    // Every query keeps to the language's store assortment
+    const storeFilters = [buildAlgoliaAssortmentFilter(language)]
 
     const mainQuery = this.client.searchSingleIndex<AlgoliaProductHit>({
       indexName: sortIndexName,
@@ -143,7 +147,7 @@ export class AlgoliaSearchService implements SearchProvider {
         restrictSearchableAttributes: [nameAttr],
         typoTolerance: false,
         facets: facetAttrNames,
-        ...(facetFilters.length > 0 && { facetFilters }),
+        facetFilters: [...storeFilters, ...facetFilters],
         ...(numericFilters.length > 0 && { numericFilters }),
       },
     })
@@ -157,6 +161,7 @@ export class AlgoliaSearchService implements SearchProvider {
             restrictSearchableAttributes: [nameAttr],
             typoTolerance: false,
             facets: facetAttrNames,
+            facetFilters: storeFilters,
           },
         })
       : Promise.resolve(null)
@@ -168,7 +173,7 @@ export class AlgoliaSearchService implements SearchProvider {
         query,
         nameAttr,
         priceField,
-        facetFilters,
+        [...storeFilters, ...facetFilters],
         numericFilters
       ),
     ])

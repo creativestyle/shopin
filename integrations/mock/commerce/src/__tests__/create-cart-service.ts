@@ -5,6 +5,7 @@ export function createCartService() {
   return new CartService(
     { getCurrentLanguage: () => 'en-US' } as never,
     { setContext: jest.fn(), warn: jest.fn() } as never,
-    { getOwner: async () => undefined } as never
+    { getOwner: async () => undefined } as never,
+    {} as never
   )
 }

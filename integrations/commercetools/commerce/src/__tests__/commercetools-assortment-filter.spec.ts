@@ -1,0 +1,258 @@
+import { Logger } from '@nestjs/common'
+import { CommercetoolsStores, storeAssortment } from '../config/stores'
+import {
+  assortmentFilter,
+  offeredVariants,
+  withAssortment,
+} from '../helpers/assortment'
+import { ProductSearchService } from '../services/product-search.service'
+import { ProductCollectionService } from '../services/product-collection.service'
+import { fakeStores, fakeStoresOf } from './fake-stores'
+
+const selection = (id: string, mode: string, active: boolean) => ({
+  productSelection: { typeId: 'product-selection', id, obj: { id, mode } },
+  active,
+})
+const IN = 'Individual'
+const OUT = 'IndividualExclusion'
+const STORE_FILTER = { exact: { field: 'stores', value: 'store-id' } }
+
+describe('a store assortment', () => {
+  type Setting = ReturnType<typeof selection>
+  const kind = (...productSelections: Setting[]) =>
+    storeAssortment('us-store', { id: 'store-id', productSelections }).kind
+
+  it.each([
+    ['no selections', [], 'all'],
+    ['an active inclusion selection', [selection('a', IN, true)], 'selected'],
+    ['an active exclusion selection', [selection('a', OUT, true)], 'selected'],
+    [
+      'an active one among inactive ones',
+      [selection('a', IN, false), selection('b', OUT, true)],
+      'selected',
+    ],
+    [
+      'only inactive selections, an inclusion one among them',
+      [selection('a', IN, false), selection('b', OUT, false)],
+      'none',
+    ],
+    ['only inactive exclusion selections', [selection('a', OUT, false)], 'all'],
+  ])('with %s is %s', (_, selections, expected) => {
+    expect(kind(...selections)).toBe(expected)
+  })
+
+  it('leaves it to commercetools when an inactive selection was read without its mode', () => {
+    expect(
+      kind({
+        productSelection: { typeId: 'product-selection', id: 'a' },
+        active: false,
+      } as Setting)
+    ).toBe('selected')
+  })
+
+  it('is the whole catalog when the store could not be read', () => {
+    expect(storeAssortment('us-store', undefined)).toEqual({ kind: 'all' })
+  })
+
+  it('names the store, its id and its selections', () => {
+    expect(
+      storeAssortment('us-store', {
+        id: 'store-id',
+        productSelections: [selection('a', IN, true)],
+      })
+    ).toEqual({
+      kind: 'selected',
+      storeId: 'store-id',
+      storeKey: 'us-store',
+      selections: [{ id: 'a', active: true, mode: IN }],
+    })
+  })
+
+  it('is read with the store, its selections expanded for their mode', async () => {
+    const get = jest.fn().mockReturnValue({
+      execute: async () => ({
+        body: { id: 'store-id', productSelections: [selection('a', IN, true)] },
+      }),
+    })
+    const client = { stores: () => ({ withKey: () => ({ get }) }) }
+    const stores = new CommercetoolsStores(
+      { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } },
+      { get: () => undefined } as never,
+      { getClient: () => client } as never
+    )
+
+    await expect(stores.assortment('en-US')).resolves.toMatchObject({
+      kind: 'selected',
+    })
+    await stores.priceSelection('en-US')
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(get).toHaveBeenCalledWith({
+      queryArgs: { expand: ['productSelections[*].productSelection'] },
+    })
+  })
+})
+
+describe('the assortment filter', () => {
+  const selected = storeAssortment('us-store', {
+    id: 'store-id',
+    productSelections: [selection('a', IN, true)],
+  })
+
+  it("is Product Search's stores criterion with the store's id", () => {
+    expect(assortmentFilter(selected)).toEqual(STORE_FILTER)
+  })
+
+  it('is none for a store with the whole catalog', () => {
+    expect(assortmentFilter({ kind: 'all' })).toBeUndefined()
+  })
+
+  it('leads the query, joined into its own and', () => {
+    const text = { wildcard: { field: 'name', value: 'a*' } }
+    const sale = { exists: { field: 'variants.prices.discounted' } }
+
+    expect(withAssortment(text, STORE_FILTER)).toEqual({
+      and: [STORE_FILTER, text],
+    })
+    expect(withAssortment({ and: [text, sale] }, STORE_FILTER)).toEqual({
+      and: [STORE_FILTER, text, sale],
+    })
+    expect(withAssortment(text, undefined)).toBe(text)
+  })
+})
+
+/** A store with an active selection, or without any */
+const withSelection = () =>
+  fakeStoresOf({
+    id: 'store-id',
+    productSelections: [selection('a', IN, true)],
+  })
+
+/** A client whose Product Search and projections answer one product, recording the search bodies */
+function searchClient() {
+  const post = jest.fn().mockReturnValue({
+    execute: async () => ({
+      body: { results: [{ id: 'p-1' }], total: 1, facets: [] },
+    }),
+  })
+  const execute = async () => ({ body: { results: [] } })
+  return {
+    client: {
+      products: () => ({ search: () => ({ post }) }),
+      productProjections: () => ({ get: () => ({ execute }) }),
+      categories: () => ({
+        get: () => ({
+          execute: async () => ({
+            body: { results: [{ id: 'c-1', slug: { 'en-US': 'shirts' } }] },
+          }),
+        }),
+      }),
+    },
+    queries: () => post.mock.calls.map(([{ body }]) => body.query as unknown),
+  }
+}
+
+const language = { getCurrentLanguage: () => 'en-US' }
+const noAttributes = { getFilterableAttributes: async () => [] }
+
+describe.each([
+  [
+    'listing',
+    (client: object, stores: CommercetoolsStores) =>
+      new ProductCollectionService(
+        client as never,
+        language as never,
+        noAttributes as never,
+        stores
+      ).getProductCollection('shirts', 1, 24, undefined, undefined, true),
+  ],
+  [
+    'search',
+    (client: object, stores: CommercetoolsStores) =>
+      new ProductSearchService(
+        client as never,
+        language as never,
+        noAttributes as never,
+        stores
+      ).searchProducts({ query: 'shirt', faceted: true, saleOnly: true }),
+  ],
+  [
+    'suggest',
+    (client: object, stores: CommercetoolsStores) =>
+      new ProductSearchService(
+        client as never,
+        language as never,
+        noAttributes as never,
+        stores
+      ).searchProducts({ query: 'shirt' }),
+  ],
+])('the %s request', (_, request) => {
+  it("adds the store's assortment filter, first, to each Product Search query for a store with selections", async () => {
+    const { client, queries } = searchClient()
+
+    await request(client, withSelection())
+
+    expect(queries().length).toBeGreaterThan(0)
+    for (const query of queries()) {
+      expect((query as { and: unknown[] }).and[0]).toEqual(STORE_FILTER)
+    }
+  })
+
+  it('adds none for a store without selections', async () => {
+    const { client, queries } = searchClient()
+
+    await request(client, fakeStores())
+
+    expect(queries().length).toBeGreaterThan(0)
+    expect(JSON.stringify(queries())).not.toContain('"stores"')
+  })
+})
+
+describe('the variants of a product the store offers', () => {
+  afterEach(() => jest.restoreAllMocks())
+
+  /** Which of SKUs A and B the store offers under one inclusion assignment of this variant selection type */
+  async function offered(type: string) {
+    const answer = (body: unknown) => ({ execute: async () => ({ body }) })
+    const client = {
+      inStoreKeyWithStoreKeyValue: () => ({
+        productProjections: () => ({
+          withId: () => ({ head: () => answer(undefined) }),
+        }),
+        productSelectionAssignments: () => ({
+          get: () =>
+            answer({
+              results: [
+                {
+                  product: { typeId: 'product', id: 'p-1' },
+                  productSelection: { typeId: 'product-selection', id: 'a' },
+                  variantSelection: { type, skus: ['A'] },
+                },
+              ],
+            }),
+        }),
+      }),
+    }
+    const assortment = await withSelection().assortment('en-US')
+    const isOffered = await offeredVariants(client as never, assortment, 'p-1')
+    return ['A', 'B'].filter((sku) => isOffered?.(sku))
+  }
+
+  it.each([
+    ['includeOnly', ['A']],
+    ['inclusion', ['A']],
+    ['includeAllExcept', ['B']],
+    ['exclusion', ['B']],
+  ])('follow a %s selection', async (type, skus) => {
+    expect(await offered(type)).toEqual(skus)
+  })
+
+  it('are all of them for a selection type it does not know, which is logged once', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
+
+    expect(await offered('someday')).toEqual(['A', 'B'])
+    expect(warn).toHaveBeenCalledWith(
+      'Variant selection type "someday" is unknown: its variants are not filtered'
+    )
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+})

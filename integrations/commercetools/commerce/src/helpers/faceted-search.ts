@@ -16,6 +16,7 @@ import {
 import { mapProjectionsToCards } from '../mappers/search-results'
 import { fetchProjectionsByIds } from './fetch-projections'
 import type { PriceSelection } from '../config/stores'
+import { withAssortment } from './assortment'
 
 export interface FacetedSearchParams {
   client: Client
@@ -30,6 +31,8 @@ export interface FacetedSearchParams {
   limit: number
   offset: number
   filterableAttributes: FilterableAttribute[]
+  /** The store's assortment criterion, when it has one */
+  assortment?: _SearchQuery
 }
 
 export interface FacetedSearchResult {
@@ -55,6 +58,7 @@ export async function executeFacetedSearch(
     limit,
     offset,
     filterableAttributes,
+    assortment,
   } = params
 
   const mainSearchPromise = client
@@ -62,7 +66,7 @@ export async function executeFacetedSearch(
     .search()
     .post({
       body: {
-        query: baseQuery,
+        query: withAssortment(baseQuery, assortment),
         ...(postFilters.length > 0 && {
           postFilter:
             postFilters.length === 1 ? postFilters[0] : { and: postFilters },
@@ -81,7 +85,7 @@ export async function executeFacetedSearch(
         .search()
         .post({
           body: {
-            query: countQuery,
+            query: withAssortment(countQuery, assortment),
             facets,
             limit: 0,
           },

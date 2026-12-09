@@ -17,7 +17,12 @@ The index is filled from commercetools by the sync script: it pushes every publi
 ```sh
 npm run sync -w @integrations/algolia-search            # from the repo root
 npm run sync -w @integrations/algolia-search -- --dry-run
+npm run sync -w @integrations/algolia-search -- --store-keys en-US:us-store,de-DE:eu-store
 ```
+
+### Store assortment
+
+The sync reads each language's commercetools Store from `COMMERCETOOLS_STORE_KEYS` or `--store-keys` (it cannot read the shop config's `storeKeys`, so pass them) and stops when a language has none. It reads the store's Product Selections and writes `outOfAssortmentLanguages` on each record: the languages (`de_DE`) whose store does not sell the product. Search and suggestions filter it out with a negative filter (`outOfAssortmentLanguages:-de_DE`), so an index synced before the attribute existed still returns every product. The API client needs `view_stores` and `view_product_selections`. Selection changes reach search at the next sync; variant-level selections do not hide a product here.
 
 ## License
 
