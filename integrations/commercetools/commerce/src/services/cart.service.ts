@@ -384,9 +384,7 @@ export class CartService {
     productId: string,
     variantId: number | undefined
   ): Promise<number | undefined> {
-    const assortment = await this.stores.assortment(language, {
-      required: true,
-    })
+    const assortment = await this.stores.assortment(language)
     if (assortment.kind === 'all') {
       return variantId
     }

@@ -205,6 +205,7 @@ function shopper(shop: Shop, language: string) {
       return { products: ids(found.products), suggestions: found.suggestions }
     },
     product: (slug: string) => send(`/product/slug/${slug}/page`),
+    get: (path: string) => send(path),
     addToCart: async (productId: string, variantId?: string) => {
       const { token } = (await json('/csrf/token')) as { token: string }
       return send('/cart/items', {
@@ -365,6 +366,36 @@ describe(
 
       it('exclusion wins over inclusion when both are active', async () => {
         assert.deepEqual(await shopper(shop, 'de-DE').listing(), ['prod-1'])
+      })
+    })
+
+    describe('a store whose read fails before it was ever read', () => {
+      let shop: Shop
+      before(async () => {
+        const [us, eu] = stores([], [{ selection: inclusion, active: true }])
+        shop = await startShop([us!, { ...eu!, failsWith: 500 }])
+      })
+      after(() => endShop(shop))
+
+      it('answers 502 for its listing, search and product page, never the whole catalog or a 404', async () => {
+        const eu = shopper(shop, 'de-DE')
+
+        for (const path of [
+          '/productCollection/slug/shirts/page',
+          '/productSearch?query=shirt',
+          '/product/slug/shirt-3/page',
+        ]) {
+          assert.equal((await eu.get(path)).status, 502, path)
+        }
+        assert.equal((await eu.addToCart('prod-3')).status, 502)
+      })
+
+      it('leaves the other store serving', async () => {
+        assert.deepEqual(await shopper(shop, 'en-US').listing(), [
+          'prod-1',
+          'prod-2',
+          'prod-3',
+        ])
       })
     })
   }

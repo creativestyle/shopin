@@ -81,6 +81,8 @@ export interface FakeStore {
   id: string
   key: string
   selections: { selection: FakeSelection; active: boolean }[]
+  /** Its read fails with this status: 500 a platform failure, 404 a store that no longer exists */
+  failsWith?: 404 | 500
 }
 
 /** What the fake project holds; a store it does not hold is read as one without selections */
@@ -265,6 +267,12 @@ function api(world: FakeWorld) {
     if (method === 'GET' && path.startsWith('/stores/key=')) {
       const key = decodeURIComponent(path.slice('/stores/key='.length))
       const found = store(key)
+      if (found?.failsWith) {
+        throw new ApiError(
+          found.failsWith,
+          found.failsWith === 404 ? 'ResourceNotFound' : 'General'
+        )
+      }
       return {
         ...(found && { id: found.id }),
         key,

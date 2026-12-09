@@ -4,10 +4,13 @@ import { AlgoliaSearchService } from '../algolia-search.service'
 import {
   buildAlgoliaAssortmentFilter,
   outOfAssortmentLanguages,
-  parseStoreKeys,
+  parseStoreKeyPairs,
+  resolveStoreKeys,
+  shopConfigStoreKeys,
 } from '../mappers/algolia-assortment'
 
-const STORE_KEYS_HINT = /COMMERCETOOLS_STORE_KEYS or pass --store-keys/
+const STORE_KEYS_HINT =
+  /storeKeys in the shop config's commercetools commerce options, COMMERCETOOLS_STORE_KEYS or --store-keys/
 
 describe('buildAlgoliaAssortmentFilter', () => {
   it('hides the products the language store does not sell, with a negative filter', () => {
@@ -51,14 +54,13 @@ describe('outOfAssortmentLanguages', () => {
   })
 })
 
-describe('parseStoreKeys', () => {
-  const LANGUAGES = ['en-US', 'de-DE']
-
+describe('parseStoreKeyPairs', () => {
   it("reads each language's store key", () => {
     assert.deepEqual(
-      parseStoreKeys(' en-US:us-store , de-DE:eu-store ', LANGUAGES),
+      parseStoreKeyPairs(' en-US:us-store , de-DE:eu-store ', '--store-keys'),
       { 'en-US': 'us-store', 'de-DE': 'eu-store' }
     )
+    assert.deepEqual(parseStoreKeyPairs(undefined, '--store-keys'), {})
   })
 
   for (const raw of [
@@ -66,28 +68,122 @@ describe('parseStoreKeys', () => {
     'en-US:us-store,de-DE:eu:x',
     ':us-store',
   ]) {
-    it(`refuses the malformed pairs in "${raw}"`, () => {
-      assert.throws(() => parseStoreKeys(raw, LANGUAGES), {
-        message: /is not language:storeKey/,
+    it(`refuses the malformed pairs in "${raw}", naming where they come from`, () => {
+      assert.throws(() => parseStoreKeyPairs(raw, 'COMMERCETOOLS_STORE_KEYS'), {
+        message: /^COMMERCETOOLS_STORE_KEYS: .* is not language:storeKey/,
       })
-      assert.throws(() => parseStoreKeys(raw, LANGUAGES), {
+      assert.throws(() => parseStoreKeyPairs(raw, 'COMMERCETOOLS_STORE_KEYS'), {
         message: STORE_KEYS_HINT,
       })
     })
   }
 
   it('refuses a language given twice', () => {
-    assert.throws(() => parseStoreKeys('en-US:a,en-US:b,de-DE:c', LANGUAGES), {
+    assert.throws(() => parseStoreKeyPairs('en-US:a,en-US:b', '--store-keys'), {
       message: /"en-US" is given twice/,
     })
   })
+})
 
-  for (const raw of [undefined, '', 'en-US:us-store']) {
-    it(`refuses "${raw}", which leaves a language without a store`, () => {
-      assert.throws(() => parseStoreKeys(raw, LANGUAGES), {
+describe('shopConfigStoreKeys', () => {
+  const storeKeys = { 'en-US': 'us-store', 'de-DE': 'eu-store' }
+
+  it('reads the storeKeys of a commercetools commerce choice', () => {
+    assert.deepEqual(
+      shopConfigStoreKeys({
+        commerce: { use: 'commercetools', options: { storeKeys } },
+      }),
+      storeKeys
+    )
+  })
+
+  it('takes the commercetools choice of a list', () => {
+    assert.deepEqual(
+      shopConfigStoreKeys({
+        commerce: [
+          'mock',
+          { use: 'other', options: { storeKeys: { 'en-US': 'x' } } },
+          { use: 'commercetools', options: { storeKeys } },
+        ],
+      }),
+      storeKeys
+    )
+  })
+
+  for (const config of [
+    { commerce: 'mock' },
+    { commerce: 'commercetools' },
+    { commerce: { use: 'commercetools' } },
+    {},
+    undefined,
+  ]) {
+    it(`reads no store keys from ${JSON.stringify(config)}`, () => {
+      assert.deepEqual(shopConfigStoreKeys(config), {})
+    })
+  }
+
+  for (const bad of ['en-US:us-store', ['us-store'], { 'en-US': '' }]) {
+    it(`refuses storeKeys ${JSON.stringify(bad)}`, () => {
+      assert.throws(
+        () =>
+          shopConfigStoreKeys({
+            commerce: { use: 'commercetools', options: { storeKeys: bad } },
+          }),
+        { message: /must be \{ language: storeKey \}/ }
+      )
+    })
+  }
+})
+
+describe('resolveStoreKeys', () => {
+  const LANGUAGES = ['en-US', 'de-DE']
+
+  it('prefers the flag, then the shop config, then the env, per language', () => {
+    assert.deepEqual(
+      resolveStoreKeys(
+        {
+          flag: 'en-US:flag-store',
+          shopConfig: { 'en-US': 'config-us', 'de-DE': 'config-eu' },
+          env: 'en-US:env-us,de-DE:env-eu',
+        },
+        LANGUAGES
+      ),
+      { 'en-US': 'flag-store', 'de-DE': 'config-eu' }
+    )
+    assert.deepEqual(
+      resolveStoreKeys(
+        {
+          shopConfig: { 'en-US': 'config-us' },
+          env: 'en-US:env-us,de-DE:env-eu',
+        },
+        LANGUAGES
+      ),
+      { 'en-US': 'config-us', 'de-DE': 'env-eu' }
+    )
+  })
+
+  it('takes the shop config alone, as npm run use demo writes it', () => {
+    assert.deepEqual(
+      resolveStoreKeys(
+        { shopConfig: { 'en-US': 'us-store', 'de-DE': 'eu-store' }, env: '' },
+        LANGUAGES
+      ),
+      { 'en-US': 'us-store', 'de-DE': 'eu-store' }
+    )
+  })
+
+  const withoutStore: Parameters<typeof resolveStoreKeys>[0][] = [
+    { shopConfig: {} },
+    { shopConfig: {}, env: '', flag: '' },
+    { shopConfig: { 'en-US': 'us-store' } },
+    { shopConfig: {}, env: 'en-US:us-store' },
+  ]
+  for (const sources of withoutStore) {
+    it(`stops when a language has no store: ${JSON.stringify(sources)}`, () => {
+      assert.throws(() => resolveStoreKeys(sources, LANGUAGES), {
         message: /No commercetools Store for .*de-DE/,
       })
-      assert.throws(() => parseStoreKeys(raw, LANGUAGES), {
+      assert.throws(() => resolveStoreKeys(sources, LANGUAGES), {
         message: STORE_KEYS_HINT,
       })
     })

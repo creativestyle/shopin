@@ -115,12 +115,12 @@ export type StoreAssortment =
 
 const SELECTION_EXPAND = 'productSelections[*].productSelection'
 
-/** The assortment of the store with key `storeKey`; a store that could not be read counts as the whole catalog. */
+/** The assortment of the store with key `storeKey`, as read */
 export function storeAssortment(
   storeKey: string,
-  store: CommercetoolsStoreApiResponse | undefined
+  store: CommercetoolsStoreApiResponse
 ): StoreAssortment {
-  const selections = (store?.productSelections ?? []).map(
+  const selections = (store.productSelections ?? []).map(
     ({ productSelection, active }) => ({
       id: productSelection.id,
       active,
@@ -130,7 +130,7 @@ export function storeAssortment(
   if (selections.length === 0) {
     return { kind: 'all' }
   }
-  if (!store?.id) {
+  if (!store.id) {
     throw new Error(`commercetools Store "${storeKey}" was read without its id`)
   }
   const assortment = { storeId: store.id, storeKey, selections }
@@ -186,6 +186,14 @@ export class CommercetoolsStores {
    * store read before (unless it no longer exists), else `undefined`, or throws when `required` (a write that would
    * keep the missing channel).
    */
+  getStore(
+    language: string,
+    required: true
+  ): Promise<CommercetoolsStoreApiResponse>
+  getStore(
+    language: string,
+    required?: boolean
+  ): Promise<CommercetoolsStoreApiResponse | undefined>
   async getStore(
     language: string,
     required = false
@@ -256,14 +264,11 @@ export class CommercetoolsStores {
     }
   }
 
-  /** The language's store assortment; `required` as for getStore. */
-  async assortment(
-    language: string,
-    { required = false } = {}
-  ): Promise<StoreAssortment> {
+  /** The language's store assortment: the last read when a read fails, else it fails (never the whole catalog). */
+  async assortment(language: string): Promise<StoreAssortment> {
     return storeAssortment(
       this.storeKey(language),
-      await this.getStore(language, required)
+      await this.getStore(language, true)
     )
   }
 

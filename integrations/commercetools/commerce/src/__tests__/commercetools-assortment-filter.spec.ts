@@ -1,7 +1,7 @@
 import { afterEach, describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { Logger } from '@nestjs/common'
-import { calledWith } from '@core/contracts/testing/mock-calls'
+import { calledWith, outcomes } from '@core/contracts/testing/mock-calls'
 import { CommercetoolsStores, storeAssortment } from '../config/stores'
 import {
   assortmentFilter,
@@ -57,8 +57,48 @@ describe('a store assortment', () => {
     )
   })
 
-  it('is the whole catalog when the store could not be read', () => {
-    assert.deepEqual(storeAssortment('us-store', undefined), { kind: 'all' })
+  /** The stores over a store read that answers, in turn, each of `reads` */
+  const storesReading = (...reads: (object | Error)[]) => {
+    const execute = outcomes(
+      ...reads.map((read) =>
+        read instanceof Error ? { reject: read } : { resolve: { body: read } }
+      )
+    )
+    const client = {
+      stores: () => ({ withKey: () => ({ get: () => ({ execute }) }) }),
+    }
+    return new CommercetoolsStores(
+      { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } },
+      { get: () => undefined } as never,
+      { getClient: () => client } as never
+    )
+  }
+
+  describe('when the store read fails', () => {
+    afterEach(() => mock.restoreAll())
+
+    it('fails, rather than offer the whole catalog, while the store was never read', async () => {
+      mock.method(Logger.prototype, 'warn', () => {})
+      const down = new Error('down')
+
+      await assert.rejects(
+        storesReading(down).assortment('en-US'),
+        (error) => error === down
+      )
+    })
+
+    it('keeps the assortment read before', async () => {
+      mock.method(Logger.prototype, 'warn', () => {})
+      mock.timers.enable({ apis: ['Date'] })
+      const stores = storesReading(
+        { id: 'store-id', productSelections: [selection('a', IN, true)] },
+        new Error('down')
+      )
+
+      await stores.assortment('en-US')
+      mock.timers.tick(5 * 60_000)
+      assert.equal((await stores.assortment('en-US')).kind, 'selected')
+    })
   })
 
   it('names the store, its id and its selections', () => {

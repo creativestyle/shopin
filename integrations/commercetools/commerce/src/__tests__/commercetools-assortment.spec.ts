@@ -1,9 +1,12 @@
-import { afterEach, describe, it } from 'node:test'
+import { afterEach, describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
-import { BadRequestException, NotFoundException } from '@nestjs/common'
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common'
 import type { ConfigService } from '@nestjs/config'
-import { ServerClientService } from '@integrations/commercetools-core'
+import {
+  classifyCommercetoolsError,
+  ServerClientService,
+} from '@integrations/commercetools-core'
 import { CommercetoolsStores } from '../config/stores'
 import { CartService } from '../services/cart.service'
 import { ProductCollectionService } from '../services/product-collection.service'
@@ -340,5 +343,47 @@ describe('the assortment rules', () => {
       ),
       everywhere(['prod-1'])
     )
+  })
+})
+
+describe('a store whose read fails before it was ever read', () => {
+  afterEach(() => mock.restoreAll())
+
+  /** Each read page's rejection, over a store whose read answers `status` */
+  async function readPages(status: 404 | 500) {
+    mock.method(Logger.prototype, 'warn', () => {})
+    const { product, collection, search } = shop({
+      ...store({ selection: inclusion, active: true }),
+      failsWith: status,
+    })
+    const rejection = (page: Promise<unknown>) =>
+      page.then(
+        () => assert.fail('the page was served'),
+        (error: unknown) => error
+      )
+    return Promise.all([
+      rejection(collection.getProductCollection('shirts')),
+      rejection(search.searchProducts({ query: '', faceted: true })),
+      rejection(search.searchProducts({ query: '' })),
+      rejection(product.getProduct('shirt-3')),
+    ])
+  }
+
+  it('fails listing, search, suggestions and the product page with a 502 when commercetools fails', async () => {
+    for (const error of await readPages(500)) {
+      assert.ok(!(error instanceof NotFoundException))
+      assert.equal(classifyCommercetoolsError(error), 'bad-gateway')
+    }
+  })
+
+  it('fails them with a 500 naming the store when the store does not exist, never a 404', async () => {
+    for (const error of await readPages(404)) {
+      assert.ok(!(error instanceof NotFoundException))
+      assert.equal(classifyCommercetoolsError(error), undefined)
+      assert.equal(
+        (error as Error).message,
+        'commercetools Store "us-store" for "en-US" could not be read'
+      )
+    }
   })
 })
