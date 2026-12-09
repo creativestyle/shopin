@@ -180,7 +180,12 @@ const quoted = (text: string) =>
   [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1])
 
 type Query = Record<string, unknown>
-type Cart = { version: number; currency: string }
+type Cart = {
+  version: number
+  currency: string
+  anonymousId?: string
+  customerId?: string
+}
 
 /** The world's API: answers by method and path (after the project key), keeping the carts it creates */
 function api(world: FakeWorld) {
@@ -247,6 +252,8 @@ function api(world: FakeWorld) {
     return {
       id,
       version: found.version,
+      anonymousId: found.anonymousId,
+      customerId: found.customerId,
       lineItems: [],
       totalPrice: { centAmount: 0, currencyCode: found.currency },
     }
@@ -361,12 +368,14 @@ function api(world: FakeWorld) {
           ),
       }
     }
-    if (method === 'POST' && path === '/me/carts') {
+    // `/me/carts` with a sign-in integration, `/carts` with the owner in the draft without one
+    if (method === 'POST' && /^\/(me\/)?carts$/.test(path)) {
+      const { currency, anonymousId, customerId } = body as Cart
       const id = `cart-${carts.size + 1}`
-      carts.set(id, { version: 1, currency: (body as Cart).currency })
+      carts.set(id, { version: 1, currency, anonymousId, customerId })
       return cart(id)
     }
-    match = /^\/me\/carts\/([^/]+)$/.exec(path)
+    match = /^\/(?:me\/)?carts\/([^/]+)$/.exec(path)
     if (match && (method === 'GET' || method === 'POST')) {
       const answer = cart(match[1]!)
       if (method === 'POST') {
@@ -382,7 +391,7 @@ function api(world: FakeWorld) {
 }
 
 const statusOf = (method: string, path: string) =>
-  method === 'POST' && path === '/me/carts' ? 201 : 200
+  method === 'POST' && /^\/(me\/)?carts$/.test(path) ? 201 : 200
 
 const token = (access: string) =>
   Response.json({

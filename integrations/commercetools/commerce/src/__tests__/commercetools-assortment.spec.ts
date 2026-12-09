@@ -144,7 +144,7 @@ const variantIds = async (
 /** The variant of each line the services asked the fake to add */
 const addedVariants = ({ fake }: Shop) =>
   fake.requests
-    .filter((r) => r.method === 'POST' && /^\/me\/carts\/./.test(r.path))
+    .filter((r) => r.method === 'POST' && /^\/(me\/)?carts\/./.test(r.path))
     .map(
       (r) =>
         (r.body as { actions: { variantId?: number }[] }).actions[0]?.variantId
