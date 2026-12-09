@@ -1,24 +1,17 @@
 // The legs of the integrations workflow: every `npm run use` key, and every integration package removed in turn.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveShop } from "@core/integration-kit/core";
-import { CONFIG_FILE, findIntegrations, loadConfig } from "./setup.mjs";
+import { findIntegrations, loadConfig } from "./setup.mjs";
 import { apply, legs } from "./ci-matrix.mjs";
-import { withShop } from "./test-shop.mjs";
+import { COMMITTED, withShop } from "./test-shop.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
-/** The variables the workflow's leg job sets (its `env:`), as setup counts them */
-const LEG_ENV = new Set(
-  (
-    readFileSync(
-      join(REPO, ".github/workflows/integrations.yml"),
-      "utf8",
-    ).match(/^ {6}[A-Z_]+(?=:)/gm) ?? []
-  ).map((key) => key.trim()),
-);
+/** No variable set: a leg's shop config holds on its own, a required option given in it (the workflow sets none) */
+const NO_ENV = new Set();
 const { available } = await findIntegrations(REPO);
 const all = await legs(REPO);
 const names = all.map((leg) => leg.name);
@@ -56,7 +49,7 @@ test("every part and every whole vendor is removed, with and without the demo, o
         (a) => !paths.some((path) => `${a.path}/`.startsWith(`${path}/`)),
       );
       assert.equal(
-        resolveShop({ demo: false, ...leg.config }, left, LEG_ENV).ok,
+        resolveShop({ demo: false, ...leg.config }, left, NO_ENV).ok,
         true,
         leg.name,
       );
@@ -100,33 +93,46 @@ test(
       const config = await loadConfig(root);
       assert.deepEqual(config, { demo: false, ...leg.config });
       const { available } = await findIntegrations(root, config);
-      assert.equal(resolveShop(config, available, LEG_ENV).ok, true);
+      assert.equal(resolveShop(config, available, NO_ENV).ok, true);
     },
   ),
 );
 
 test(
-  "applying a use leg runs npm run use: only the lines it switches change, and the config resolves with the workflow's variables",
+  "applying a use leg writes its switch, the demo options as stand-ins, and a config that resolves with no variable set",
   withShop(
-    "  demo: false,\n  // the shop's catalog\n  commerce: 'mock',",
-    { env: "COMMERCETOOLS_STORE_KEYS=en-US:us-store,de-DE:eu-store\n" },
+    "  demo: false,\n  commerce: 'mock',\n  cms: 'mock',",
+    {},
     async (root) => {
-      const file = join(root, CONFIG_FILE);
-      const before = readFileSync(file, "utf8");
       await apply(root, "use commerce commercetools auth commercetools");
-      assert.equal(
-        readFileSync(file, "utf8"),
-        before.replace(
-          "commerce: 'mock',",
-          "commerce: 'commercetools',\n  auth: 'commercetools',",
-        ),
-      );
       const config = await loadConfig(root);
+      assert.deepEqual(config, {
+        demo: false,
+        commerce: {
+          use: "commercetools",
+          options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } },
+        },
+        auth: "commercetools",
+        cms: "mock",
+      });
       const { available } = await findIntegrations(root, config);
-      assert.equal(resolveShop(config, available, LEG_ENV).ok, true);
+      assert.equal(resolveShop(config, available, NO_ENV).ok, true);
     },
   ),
 );
+
+test("every use leg applies on the committed config and resolves with no variable set", async () => {
+  const uses = all.filter((leg) => leg.use);
+  assert.ok(uses.length > 0);
+  for (const leg of uses) {
+    await withShop(COMMITTED, {}, async (root) => {
+      await apply(root, leg.name);
+      const config = await loadConfig(root);
+      const { available } = await findIntegrations(root, config);
+      assert.equal(resolveShop(config, available, NO_ENV).ok, true, leg.name);
+    })();
+  }
+});
 
 test(
   "a choice with options counts as its integration: no use leg to it, and a removal that keeps the category keeps the choice",
@@ -145,6 +151,14 @@ test(
         (l) => l.name === "remove integrations/mock" && !l.demo,
       );
       assert.deepEqual(leg.config.commerce, {
+        use: "commercetools",
+        options: { storeKeys: { "en-US": "a", "de-DE": "b" } },
+      });
+      // a use leg that leaves commerce alone keeps the shop's own stores, not the demo's
+      const other = shopLegs.find((l) => l.use && !l.use.includes("commerce"));
+      assert.ok(other, shopLegs.map((l) => l.name).join("\n"));
+      await apply(root, other.name);
+      assert.deepEqual((await loadConfig(root)).commerce, {
         use: "commercetools",
         options: { storeKeys: { "en-US": "a", "de-DE": "b" } },
       });
