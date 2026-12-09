@@ -1,6 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
+  "globalDependencies": ["config/locales.json"],
   "tasks": {
     "setup": {
       "dependsOn": ["^setup"],

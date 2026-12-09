@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
+import { CommercetoolsStores } from '../config/stores'
 import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type {
@@ -82,7 +83,8 @@ export class CartService {
   constructor(
     private readonly userClientService: UserClientService,
     private readonly serverClientService: ServerClientService,
-    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider
+    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
+    private readonly stores: CommercetoolsStores
   ) {}
 
   get writableCartFields() {
@@ -354,11 +356,20 @@ export class CartService {
       }
     }
 
+    // Priced like the product page: by the store's distribution channel. A line keeps its channel for the
+    // cart's life, so an unreadable store fails the add rather than adding a line without one
+    const { priceChannel } = await this.stores.priceSelection(
+      await this.getCurrentLanguage(),
+      { required: true }
+    )
     const actionData: CartUpdateAction = {
       action: 'addLineItem',
       productId,
       variantId: parsedVariantId,
       quantity: quantity ?? 1,
+      ...(priceChannel && {
+        distributionChannel: { typeId: 'channel', id: priceChannel },
+      }),
     }
 
     return this.updateCartWithAction(cartId, actionData, true)

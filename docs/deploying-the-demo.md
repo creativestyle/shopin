@@ -20,6 +20,8 @@ over the storefront before building. These notes are what each deploy needs from
    integrations name in their descriptors (`env`); `npm run config:check` before the build catches a tree that is not
    what the config asks for. Run the BFF with `NODE_ENV=production` in the BFF process itself (`npm run start:local`
    passes it through turbo): in any other environment it serves its API docs at `/api`, `/api-json` and `/api-yaml`.
+   Served over plain HTTP, the storefront also needs `NEXT_DRAFT_MODE_HTTPS=false`, or CMS preview sets a `Secure`
+   cookie the browser drops; over HTTPS the production default needs nothing.
 4. **Check `/bff/capabilities` after each deploy** (`CapabilitiesResponse` in
    `core/contracts/src/capabilities/capabilities.ts`). Without a visitor's choice it must answer `"demo": true`,
    `"selection": "shop"` and, per category, the first integration the demo config names. `"demo": false` means the

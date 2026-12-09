@@ -12,13 +12,21 @@ import {
 } from '@playwright/test'
 import {
   ITEMS_PER_PAGE,
+  LOCALE_CONFIG,
   SORT_OPTIONS,
   type SortOption,
 } from '@config/constants'
 import { STOREFRONT_URL } from '../../config'
 import { INJECTED_FAULT_MESSAGE } from '../../fault-proxy/server'
 import type { Account } from './fixtures'
-import { escapeRegExp, LOCALE, t, tCapture, tPattern } from './i18n'
+import {
+  escapeRegExp,
+  LOCALE,
+  t,
+  tCapture,
+  tPattern,
+  type Locale,
+} from './i18n'
 import {
   ADDRESS_LINES,
   addressLines,
@@ -31,6 +39,13 @@ import {
 export const layout = {
   header: (page: Page) => page.getByRole('banner'),
   main: (page: Page) => page.getByRole('main'),
+  /** The header's cart link, named "Cart" and the badge's item count. */
+  cartLink: (page: Page, locale: Locale = LOCALE) =>
+    layout.header(page).getByRole('link', {
+      name: new RegExp(
+        `^${escapeRegExp(t('userMenu.cart', {}, locale))}( \\S+)?$`
+      ),
+    }),
   /** Every level-1 heading: CMS pages can hold more than one. */
   pageHeadings: (page: Page) => page.getByRole('heading', { level: 1 }),
 }
@@ -56,6 +71,9 @@ const productLink = (scope: Locator, name: string) =>
     exact: true,
   })
 
+// No role marks a price: DecoratedPrice gives the price shown a <data> with its amount
+const pricesIn = (scope: Locator) => scope.locator('data[value]')
+
 export const productList = {
   tiles: (page: Page) => productLinks(layout.main(page)),
   tile: (page: Page, name: string) => productLink(layout.main(page), name),
@@ -64,8 +82,7 @@ export const productList = {
       name: t('pagination.ariaLabel'),
       exact: true,
     }),
-  // No role marks a tile's price: DecoratedPrice gives the price shown a <data> with its amount
-  prices: (page: Page) => layout.main(page).locator('data[value]'),
+  prices: (page: Page) => pricesIn(layout.main(page)),
 }
 
 const productLinkLabel = tCapture('productCard.linkAriaLabel', 'name')
@@ -136,12 +153,16 @@ const mainNavigation = {
     layout
       .header(page)
       .getByRole('link', { name: t('common.logoHomeLink'), exact: true }),
-  menuButton: (page: Page) =>
-    layout
-      .header(page)
-      .getByRole('button', { name: t('common.toggleMobileMenu'), exact: true }),
-  menu: (page: Page) =>
-    page.getByRole('dialog', { name: t('common.navigation'), exact: true }),
+  menuButton: (page: Page, locale: Locale = LOCALE) =>
+    layout.header(page).getByRole('button', {
+      name: t('common.toggleMobileMenu', {}, locale),
+      exact: true,
+    }),
+  menu: (page: Page, locale: Locale = LOCALE) =>
+    page.getByRole('dialog', {
+      name: t('common.navigation', {}, locale),
+      exact: true,
+    }),
   /** An entry with subcategories: a button that opens its level of the menu. */
   menuEntry: (page: Page, name: string) =>
     mainNavigation
@@ -153,6 +174,16 @@ const mainNavigation = {
       .menu(page)
       .getByRole('link', { name: t('common.viewAll'), exact: true })
       .and(outsideInert(page)),
+}
+
+/** Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing. */
+async function clickUntilVisible(opener: Locator, opened: Locator) {
+  await expect(async () => {
+    if (!(await opened.isVisible())) {
+      await opener.click()
+    }
+    await expect(opened).toBeVisible({ timeout: 1_000 })
+  }).toPass()
 }
 
 /** Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu. */
@@ -167,16 +198,77 @@ export async function openFromNavigation(
     await mainNavigation.logo(page).hover()
     return
   }
-  // The menu button is server-rendered: a tap before hydration does nothing, so tap again while it stays closed
-  await expect(async () => {
-    if (!(await mainNavigation.menu(page).isVisible())) {
-      await mainNavigation.menuButton(page).click()
-    }
-    await expect(mainNavigation.menu(page)).toBeVisible({ timeout: 1_000 })
-  }).toPass()
+  await clickUntilVisible(
+    mainNavigation.menuButton(page),
+    mainNavigation.menu(page)
+  )
   await mainNavigation.menuEntry(page, name).click()
   await mainNavigation.viewAll(page).click()
   await expect(mainNavigation.menu(page)).toBeHidden()
+}
+
+/** A language as the switcher names it, in its own language: English, Deutsch. */
+const languageName = (locale: Locale) => LOCALE_CONFIG[locale].nativeName
+
+/** The language switcher of the header (desktop) and of the Region & Language block (phone menu, footer). */
+export const languageSwitcher = {
+  headerOpener: (page: Page, locale: Locale = LOCALE) =>
+    layout.header(page).getByRole('button', {
+      name: t('languageSwitcher.ariaLabel', {}, locale),
+      exact: true,
+    }),
+  /** The Region & Language block's opener inside `scope`, named after the language shown. */
+  blockOpener: (scope: Locator, locale: Locale = LOCALE) =>
+    scope.getByRole('button', {
+      name: t(
+        'languageSwitcher.current',
+        { language: languageName(locale) },
+        locale
+      ),
+      exact: true,
+    }),
+  list: (scope: Locator, locale: Locale = LOCALE) =>
+    scope.getByRole('listbox', {
+      name: t('languageSwitcher.ariaLabel', {}, locale),
+      exact: true,
+    }),
+  /** The option of the language `to`, in the open list of a page shown in `from`. */
+  option: (scope: Locator, to: Locale, from: Locale = LOCALE) =>
+    languageSwitcher
+      .list(scope, from)
+      .getByRole('option', { name: languageName(to), exact: true }),
+}
+
+/** Checks the page's document language is `locale`. */
+export async function expectStorefrontLanguage(page: Page, locale: Locale) {
+  await expect(page.locator('html')).toHaveAttribute('lang', locale)
+}
+
+/** Switches the page from `from` to `to` through the header's switcher on desktop, the menu's on the phone, and waits for `path` in `to`. */
+export async function switchLanguage(
+  page: Page,
+  { from, to, path }: { from: Locale; to: Locale; path: string },
+  isMobile: boolean
+) {
+  if (isMobile) {
+    const menu = mainNavigation.menu(page, from)
+    await clickUntilVisible(mainNavigation.menuButton(page, from), menu)
+    await clickUntilVisible(
+      languageSwitcher.blockOpener(menu, from),
+      languageSwitcher.list(menu, from)
+    )
+    await languageSwitcher.option(menu, to, from).click()
+  } else {
+    const header = layout.header(page)
+    await clickUntilVisible(
+      languageSwitcher.headerOpener(page, from),
+      languageSwitcher.list(header, from)
+    )
+    await languageSwitcher.option(header, to, from).click()
+  }
+  // A hard navigation after a slug lookup: the navigation timeout, not the expect one
+  await page.waitForURL(atPath(path))
+  await expectStorefrontLanguage(page, to)
 }
 
 /** Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page. */
@@ -202,8 +294,10 @@ const h1 = (page: Page, name: string | RegExp) =>
 // with a generic page, so a route check looks for these, not just any page
 
 export const categoryPage = {
-  sortBy: (page: Page) =>
-    page.getByRole('combobox', { name: t('productCollection.topbar.sortBy') }),
+  sortBy: (page: Page, locale: Locale = LOCALE) =>
+    page.getByRole('combobox', {
+      name: t('productCollection.topbar.sortBy', {}, locale),
+    }),
   sortOption: (page: Page, option: SortOption) =>
     page.getByRole('option', {
       name: t(`productCollection.sorting.${option}`),
@@ -340,18 +434,22 @@ export const withSearchParam = (name: string, value: string) => (url: URL) =>
   url.searchParams.get(name) === value
 
 export const productPage = {
-  buyBox: (page: Page) =>
+  buyBox: (page: Page, locale: Locale = LOCALE) =>
     page.getByRole('complementary').filter({
-      has: page.getByRole('button', { name: t('product.buyBox.addToBasket') }),
+      has: page.getByRole('button', {
+        name: t('product.buyBox.addToBasket', {}, locale),
+      }),
     }),
-  addToBasket: (page: Page) =>
+  addToBasket: (page: Page, locale: Locale = LOCALE) =>
+    productPage.buyBox(page, locale).getByRole('button', {
+      name: t('product.buyBox.addToBasket', {}, locale),
+    }),
+  heading: (page: Page, name: string, locale: Locale = LOCALE) =>
     productPage
-      .buyBox(page)
-      .getByRole('button', { name: t('product.buyBox.addToBasket') }),
-  heading: (page: Page, name: string) =>
-    productPage
-      .buyBox(page)
+      .buyBox(page, locale)
       .getByRole('heading', { level: 1, name, exact: true }),
+  prices: (page: Page, locale: Locale = LOCALE) =>
+    pricesIn(productPage.buyBox(page, locale)),
   /** One per option the variants differ by (color, size, …), named by its label. */
   optionGroups: (page: Page) => productPage.buyBox(page).getByRole('group'),
   option: (page: Page, group: string, option: string) =>
@@ -372,6 +470,40 @@ export const productPage = {
 /** The amount of a price text in minor units, to compare two prices of one currency. */
 const amountOf = async (price: Locator) =>
   Number(((await price.textContent()) ?? '').replace(/\D/g, ''))
+
+/** Checks every price inside `prices` reads in `locale` and its store's currency, e.g. 12,34 € in de-DE. */
+export async function expectPricesIn(prices: Locator, locale: Locale) {
+  const { currency } = LOCALE_CONFIG[locale]
+  const formatter = new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+  })
+  // Any spaces match: some currencies use non-breaking ones
+  const spaced = (text: string) => text.replace(/\s+/g, ' ').trim()
+  // Attributes, not a locator check: each price is compared with its own amount
+  await expect
+    .poll(
+      async () => {
+        const shown = await prices.evaluateAll((elements) =>
+          elements.map((element) => ({
+            amount: Number(element.getAttribute('value')),
+            text: element.textContent ?? '',
+          }))
+        )
+        if (!shown.length) {
+          return ['no prices shown']
+        }
+        return shown
+          .filter(
+            ({ amount, text }) =>
+              spaced(text) !== spaced(formatter.format(amount / 100))
+          )
+          .map(({ text }) => text)
+      },
+      { message: `prices not in ${locale} with ${currency}` }
+    )
+    .toEqual([])
+}
 
 /** Checks the product page's reduced price is below its earlier, struck-through price. */
 export async function expectReducedBelowEarlier(page: Page) {
@@ -749,10 +881,10 @@ export async function readSearchResultCount(
 }
 
 export const cartPage = {
-  heading: (page: Page, count: number) =>
-    h1(page, t('cart.titleWithCount', { count })),
-  emptyMessage: (page: Page) =>
-    layout.main(page).getByText(t('cart.empty.message')),
+  heading: (page: Page, count: number, locale: Locale = LOCALE) =>
+    h1(page, t('cart.titleWithCount', { count }, locale)),
+  emptyMessage: (page: Page, locale: Locale = LOCALE) =>
+    layout.main(page).getByText(t('cart.empty.message', {}, locale)),
   /** The message the cart shows when it could not be loaded. */
   loadError: (page: Page) => page.getByText(t('cart.errors.fetchCart')),
   /** The empty cart's way back to the home page. */
@@ -798,6 +930,7 @@ export const cartPage = {
       name: t('cart.item.removeConfirmation.confirm'),
       exact: true,
     }),
+  prices: (page: Page) => pricesIn(layout.main(page)),
   /** A row of the cart's price summary by its label key, e.g. `cart.summary.discount`. */
   summaryRow: (page: Page, labelKey: string) =>
     layout.main(page).getByText(summaryRowText(labelKey)),
@@ -1735,9 +1868,9 @@ export async function declineOnMockedPaymentPage(page: Page) {
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('review')))
 }
 
-/** Matches the page URL once it is at this storefront path (query string allowed). */
+/** Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart. */
 export const atPath = (path: string) =>
-  new RegExp(`${escapeRegExp(path)}(\\?.*)?$`)
+  new RegExp(`^[a-z]+://[^/]+${escapeRegExp(path)}(\\?.*)?$`)
 
 /**
  * Opens a route and checks the storefront answered it, rather than a 404 or an
