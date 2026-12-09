@@ -2,7 +2,7 @@ import { CommercetoolsStores } from '../config/stores'
 
 /** The real stores over a fake Store read: each language's store has these distribution channels. */
 export function fakeStores(...distributionChannels: string[]) {
-  const execute = jest.fn().mockResolvedValue({
+  const execute = async () => ({
     body: {
       distributionChannels: distributionChannels.map((id) => ({
         typeId: 'channel',
