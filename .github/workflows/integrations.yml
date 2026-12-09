@@ -49,11 +49,6 @@ jobs:
           cache: 'npm'
       - run: npm ci
 
-      # Stand-ins: a leg reaches no project, but use, setup and the BFF ask commercetools commerce for its stores. In
-      # .env, as a shop gives them: turbo passes no vendor variable to the tests
-      - name: Stand-in stores
-        run: echo "COMMERCETOOLS_STORE_KEYS=en-US:us-store,de-DE:eu-store" > .env
-
       - name: Switch or remove
         env:
           LEG: ${{ matrix.leg.name }}
