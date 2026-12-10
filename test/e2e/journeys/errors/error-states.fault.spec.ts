@@ -26,13 +26,7 @@ import { BFF_ROUTES, ROUTES } from '../support/test-data'
 test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
   test(
     'a category whose data request fails shows a message without technical detail, and lists its products once it answers and the shopper retries',
-    {
-      tag: ['@desktop', '@priority-high', '@unverified'],
-      annotation: {
-        type: 'issue',
-        description: 'https://github.com/creativestyle/shopin/issues/574',
-      },
-    },
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page, request, faults }) => {
       // The storefront would serve the category's earlier answer from its cache
       await expireStorefrontCache(request)
@@ -45,7 +39,10 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await expectNoTechnicalDetail(page, 500)
 
       await faults.reset()
-      await retryWithoutReload(page, productList.tiles(page))
+      await faults.delay(BFF_ROUTES.productCollection, 1000)
+      await retryWithoutReload(page, productList.tiles(page), {
+        slowAnswer: true,
+      })
       await expect(errorState.message(page)).toHaveCount(0)
     }
   )

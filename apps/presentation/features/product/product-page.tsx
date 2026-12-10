@@ -14,7 +14,10 @@ import { SEOTextSection } from '@/components/ui/seo-text-section'
 import { StandardContainer } from '@/components/ui/standard-container'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
-import { getCommonErrorMessage } from '@/lib/error-translation-keys'
+import {
+  getCommonErrorMessage,
+  isRetryableError,
+} from '@/lib/error-translation-keys'
 import { PageErrorState } from '@/components/page-error-state'
 import { HttpError } from '@/lib/error-utils'
 import { JsonLd } from '@/features/seo/json-ld'
@@ -45,6 +48,7 @@ export async function ProductPage({
   const t = await getTranslations('product')
   let productData = null
   let error: string | null = null
+  let retryable = false
 
   try {
     productData = await getProductPage(slug, variantId, isDraft)
@@ -53,12 +57,13 @@ export async function ProductPage({
       notFound()
     }
     error = await getCommonErrorMessage(err, () => getTranslations('common'))
+    retryable = isRetryableError(err)
   }
 
   if (error) {
     return (
       <StandardContainer className='p-4'>
-        <PageErrorState>{error}</PageErrorState>
+        <PageErrorState retryable={retryable}>{error}</PageErrorState>
       </StandardContainer>
     )
   }

@@ -7,6 +7,7 @@
  * a getter. Auth is an example: see features/auth/lib/error-translations.ts.
  */
 
+import { ZodError } from 'zod'
 import { HttpError } from './error-utils'
 
 export function createErrorTranslationKeyGetter<T extends string>(
@@ -54,4 +55,13 @@ export async function getCommonErrorMessage(
     statusCode !== null ? getCommonErrorTranslationKey(statusCode) : undefined
   const tCommon = await getTCommon()
   return commonKey ? tCommon(commonKey) : tCommon('errors.internalServerError')
+}
+
+/** True when a retry can succeed: no status (BFF unreachable), 429 or 5xx; not 4xx or a ZodError. */
+export function isRetryableError(error: unknown): boolean {
+  if (error instanceof ZodError) {
+    return false
+  }
+  const statusCode = HttpError.getStatusCode(error)
+  return statusCode === null || statusCode === 429 || statusCode >= 500
 }

@@ -857,15 +857,30 @@ export const errorState = {
   /** The retry the error state offers below its message. */
   retry: (page: Page) =>
     layout.main(page).getByRole('button', { name: tPattern('common.retry') }),
+  /** The same retry while its re-render is in progress. */
+  retrying: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('button', { name: tPattern('common.retrying') }),
 }
 
-/** Presses the error state's retry, waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. */
-export async function retryWithoutReload(page: Page, rendered: Locator) {
+/** Presses the error state's retry, waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. With `slowAnswer` (the data request delayed), it first checks the retry shows it is in progress: labelled as retrying and aria-disabled. */
+export async function retryWithoutReload(
+  page: Page,
+  rendered: Locator,
+  { slowAnswer = false } = {}
+) {
   await page.evaluate(() => {
     document.documentElement.dataset.beforeRetry = 'kept'
   })
   await errorState.retry(page).click()
-  await expect(rendered.first()).toBeVisible()
+  if (slowAnswer) {
+    await expect(errorState.retrying(page)).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    )
+  }
+  await expect(rendered).not.toHaveCount(0)
   await expect(page.locator('html')).toHaveAttribute(
     'data-before-retry',
     'kept'

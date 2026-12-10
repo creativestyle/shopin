@@ -301,8 +301,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `searchHeading(term, count)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count (any, or `count`).
 - `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`
 - `notFoundPage`: `heading`
-- `errorState`: `message`, `retry` — What a page shows in place of content it could not load.
-- `retryWithoutReload(page, rendered)` — Presses the error state's retry, waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear.
+- `errorState`: `message`, `retry`, `retrying` — What a page shows in place of content it could not load.
+- `retryWithoutReload(page, rendered, { slowAnswer = false })` — Presses the error state's retry, waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. With `slowAnswer` (the data request delayed), it first checks the retry shows it is in progress: labelled as retrying and aria-disabled.
 - `expectNoTechnicalDetail(page, status)` — Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id.
 - `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these.

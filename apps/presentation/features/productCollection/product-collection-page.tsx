@@ -7,7 +7,10 @@ import { ProductCollectionContent } from './product-collection-content'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import { ITEMS_PER_PAGE, type SortOption } from '@config/constants'
 import { getTranslations } from 'next-intl/server'
-import { getCommonErrorMessage } from '@/lib/error-translation-keys'
+import {
+  getCommonErrorMessage,
+  isRetryableError,
+} from '@/lib/error-translation-keys'
 import { HttpError } from '@/lib/error-utils'
 import { JsonLd } from '@/features/seo/json-ld'
 import { buildBreadcrumbJsonLd } from '@/features/seo/build-breadcrumb-json-ld'
@@ -38,6 +41,7 @@ export async function ProductCollectionPage({
 }: ProductCollectionPageProps) {
   let productCollectionData = null
   let error: string | null = null
+  let retryable = false
 
   try {
     productCollectionData = await getProductCollectionPage(
@@ -56,12 +60,13 @@ export async function ProductCollectionPage({
       notFound()
     }
     error = await getCommonErrorMessage(err, () => getTranslations('common'))
+    retryable = isRetryableError(err)
   }
 
   if (error) {
     return (
       <StandardContainer className='py-4'>
-        <PageErrorState>{error}</PageErrorState>
+        <PageErrorState retryable={retryable}>{error}</PageErrorState>
       </StandardContainer>
     )
   }
