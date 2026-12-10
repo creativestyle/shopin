@@ -15,7 +15,7 @@ import { StandardContainer } from '@/components/ui/standard-container'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 import { getCommonErrorMessage } from '@/lib/error-translation-keys'
-import { ErrorDisplay } from '@/components/ui/error-display'
+import { PageErrorState } from '@/components/page-error-state'
 import { HttpError } from '@/lib/error-utils'
 import { JsonLd } from '@/features/seo/json-ld'
 import { buildProductJsonLd } from '@/features/seo/build-product-json-ld'
@@ -58,7 +58,7 @@ export async function ProductPage({
   if (error) {
     return (
       <StandardContainer className='p-4'>
-        <ErrorDisplay centered>{error}</ErrorDisplay>
+        <PageErrorState>{error}</PageErrorState>
       </StandardContainer>
     )
   }

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import { getProductCollectionPage } from './get-product-collection-page'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { StandardContainer } from '@/components/ui/standard-container'
-import { ErrorDisplay } from '@/components/ui/error-display'
+import { PageErrorState } from '@/components/page-error-state'
 import { ProductCollectionContent } from './product-collection-content'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import { ITEMS_PER_PAGE, type SortOption } from '@config/constants'
@@ -61,7 +61,7 @@ export async function ProductCollectionPage({
   if (error) {
     return (
       <StandardContainer className='py-4'>
-        <ErrorDisplay centered>{error}</ErrorDisplay>
+        <PageErrorState>{error}</PageErrorState>
       </StandardContainer>
     )
   }

@@ -18,13 +18,14 @@ import {
   orderCompletePage,
   productList,
   productPage,
+  retryWithoutReload,
   storefrontStatus,
 } from '../support/pages'
 import { BFF_ROUTES, ROUTES } from '../support/test-data'
 
 test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
   test(
-    'a category whose data request fails shows a message without technical detail, and lists its products once it answers',
+    'a category whose data request fails shows a message without technical detail, and lists its products once it answers and the shopper retries',
     {
       tag: ['@desktop', '@priority-high', '@unverified'],
       annotation: {
@@ -44,8 +45,7 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await expectNoTechnicalDetail(page, 500)
 
       await faults.reset()
-      await page.reload()
-      await expect(productList.tiles(page)).not.toHaveCount(0)
+      await retryWithoutReload(page, productList.tiles(page))
       await expect(errorState.message(page)).toHaveCount(0)
     }
   )
@@ -77,7 +77,7 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
   )
 
   test(
-    'with every BFF connection dropped a product page shows a message instead of failing, and the storefront serves it once the BFF is back',
+    'with every BFF connection dropped a product page shows a message instead of failing, and shows the product once the BFF is back and the shopper retries',
     { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page, request, faults }) => {
       // The layout's store config stays cached, as on a running shop; only the product data is fetched again
@@ -94,8 +94,8 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await expectNoTechnicalDetail(page)
 
       await faults.reset()
-      await openRoute(page, ROUTES.discountedProduct)
-      await expect(productPage.addToBasket(page)).toBeVisible()
+      await retryWithoutReload(page, productPage.addToBasket(page))
+      await expect(errorState.message(page)).toHaveCount(0)
     }
   )
 })
