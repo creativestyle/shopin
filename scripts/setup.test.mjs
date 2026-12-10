@@ -11,6 +11,10 @@ import {
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CATEGORIES } from "@core/integration-kit";
+import {
+  CapabilitiesResponseSchema,
+  UNAVAILABLE_CODES,
+} from "@core/contracts/capabilities/capabilities";
 import { isValidSelection, resolveShop } from "@core/integration-kit/core";
 import {
   CONFIG_FILE,
@@ -20,6 +24,7 @@ import {
   IMAGES_GENERATED,
   CONFIG_GENERATED,
   configCheck,
+  envBlocks,
   findIntegrations,
   loadConfig,
   report,
@@ -54,6 +59,49 @@ const STORE_KEYS_ENV = {
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 // --- the committed config ---
+
+test("the capabilities contract names the kit's categories, no more and no fewer", () => {
+  const { integrations } = CapabilitiesResponseSchema.shape;
+  assert.deepEqual(Object.keys(integrations.shape), [...CATEGORIES]);
+  assert.deepEqual(
+    UNAVAILABLE_CODES,
+    CATEGORIES.map((category) => `${category}-unavailable`),
+  );
+});
+
+test(".env.example lists every variable a descriptor declares, each vendor's in the block whose title names its folder, and only those", async () => {
+  const example = readFileSync(join(REPO, ".env.example"), "utf8");
+  const listed = new Set([...example.matchAll(/^(\w+)=/gm)].map(([, n]) => n));
+  const { available } = await findIntegrations(REPO, await loadConfig(REPO));
+  for (const { path, descriptor: d } of available) {
+    for (const name of [
+      ...d.env,
+      ...(d.optionalEnv ?? []),
+      ...Object.values(d.options ?? {}).map((o) => o.env),
+    ].filter(Boolean)) {
+      assert.ok(listed.has(name), `${path}: list ${name} in .env.example`);
+    }
+  }
+  const vendors = readdirSync(join(REPO, "integrations"), {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isDirectory())
+    .map(({ name }) => name);
+  for (const { text, vendor } of envBlocks(example)) {
+    for (const [, name] of text.matchAll(/^(\w+)=/gm)) {
+      const id = vendors.find((v) =>
+        name.startsWith(`${v.toUpperCase().replaceAll("-", "_")}_`),
+      );
+      assert.equal(
+        vendor,
+        id,
+        id
+          ? `${name}: put it in the .env.example block whose title names integrations/${id}`
+          : `${name}: move it out of the integrations/${vendor} block`,
+      );
+    }
+  }
+});
 
 test("the committed shop config has the demo off", async () => {
   const config = await loadConfig(REPO);
@@ -1600,6 +1648,7 @@ test(
     `  demo: false,\n  commerce: ${CT_COMMERCE},\n  auth: 'commercetools',`,
     { env: "FRONTEND_URL=http://localhost:3000\n" },
     async (root) => {
+      const envExample = readFileSync(join(root, ".env.example"), "utf8");
       assert.equal((await setup(root, { install: false })).ok, true);
       const rootJson = readJson(root, "package.json");
       rootJson.scripts = {
@@ -1615,6 +1664,11 @@ test(
       });
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.deepEqual(mentions(root, "commercetools-auth"), []);
+      // the vendor's folder stays, so does its .env.example block
+      assert.equal(
+        readFileSync(join(root, ".env.example"), "utf8"),
+        envExample,
+      );
       assert.deepEqual(integrationWorkspaces(root), [
         "integrations/commercetools/commerce",
         "integrations/commercetools/core",
@@ -1624,8 +1678,18 @@ test(
       // then the whole vendor
       writeConfig(root, "  demo: false,\n  commerce: 'mock',");
       rmSync(join(root, "integrations/commercetools"), { recursive: true });
+      assert.ok(
+        (await configCheck(root)).errors.includes(
+          "setup would change .env.example. Fix: npm run setup, and commit what it writes.",
+        ),
+      );
       assert.equal((await setup(root, { install: false })).ok, true);
       assert.deepEqual(mentions(root, "commercetools"), []);
+      // its .env.example block goes, every other block stays as it was
+      assert.equal(
+        readFileSync(join(root, ".env.example"), "utf8"),
+        envExample.replace(/# -+\n# Commercetools [\s\S]*?(?=# -+\n# BFF)/, ""),
+      );
       // .env is the developer's: setup never writes it
       assert.equal(
         readFileSync(join(root, ".env"), "utf8"),

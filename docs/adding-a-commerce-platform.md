@@ -17,7 +17,8 @@ In the copy:
   drop `@faker-js/faker` and `@integrations/mock-core`, add your platform's SDK. The `NODE_OPTIONS` in its `test`
   script are only for faker (an ESM package): drop them too.
 - `src/descriptor.ts`: your platform's `name` and `description`, the `env` names it reads (setup lists those
-  missing from `.env`), its `options`.
+  missing from `.env`), its `options`. Its variables go into `.env.example` in a block whose title names
+  `integrations/<vendor>`, so setup can drop the block when the vendor is removed and the setup test checks it.
 - `src/index.ts`: export `integration` with your module, its port token and a `classifyError` that reads your
   platform's errors (`not-found`, `conflict`, `bad-request`, `bad-gateway`, `unavailable`, `timeout`;
   `PortErrorKind`). The commercetools one is in `integrations/commercetools/commerce/src/index.ts`.
