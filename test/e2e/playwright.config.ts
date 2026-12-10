@@ -5,6 +5,9 @@ import {
   MOCK_BFF_PORT,
   APP_BASE,
   FAULT_PROXY_PORT,
+  MAINTENANCE_APP_PORT,
+  MAINTENANCE_APP_BASE,
+  E2E_MAINTENANCE_BYPASS_SECRET,
   STOREFRONT_URL,
   USES_EXTERNAL_STACK,
 } from './config'
@@ -126,6 +129,7 @@ export default defineConfig({
       // Variant routing needs switchable variants: a shop config has one (~shop); the demo config runs them
       testIgnore: [
         '**/preview-iframe.spec.ts',
+        'maintenance/**',
         ...(integrations.demo ? [] : ['variants/**']),
       ],
       workers: 1,
@@ -148,6 +152,21 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         baseURL: APP_BASE,
         storageState: platformStorageState,
+      },
+    },
+    {
+      // The storefront started in maintenance mode, on its own port
+      name: 'maintenance',
+      testDir: './specs',
+      testMatch: 'maintenance/**/*.spec.ts',
+      // Its bypass test renders pages through the recording mock BFF, so it waits for the projects that read its
+      // request log. Trade-off: a failing platform test skips these; `--no-deps` runs them alone.
+      dependencies: ['platform-crossorigin'],
+      use: {
+        ...devices['Desktop Chrome'],
+        ...journeyUse,
+        baseURL: MAINTENANCE_APP_BASE,
+        storageState: journeyStorageState(MAINTENANCE_APP_BASE),
       },
     },
     ...journeyProjects,
@@ -176,6 +195,19 @@ export default defineConfig({
       url: `http://127.0.0.1:${APP_PORT}/`,
       timeout: 30_000,
       reuseExistingServer: true,
+    },
+    {
+      // The same build in maintenance mode; these values win over .env.e2e
+      command: `cd ${appDir} && npm run start:e2e`,
+      // Pages answer 503, which Playwright reads as not ready: a public file the proxy skips
+      url: `http://127.0.0.1:${MAINTENANCE_APP_PORT}/apple-touch-icon.png`,
+      timeout: 30_000,
+      reuseExistingServer: false,
+      env: {
+        PORT: String(MAINTENANCE_APP_PORT),
+        MAINTENANCE_MODE: 'true',
+        MAINTENANCE_BYPASS_SECRET: E2E_MAINTENANCE_BYPASS_SECRET,
+      },
     },
     // Journey stack: storefront → fault proxy → real BFF (stack/start-stack.ts)
     ...(USES_EXTERNAL_STACK

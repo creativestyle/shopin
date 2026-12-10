@@ -460,6 +460,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - draft collection BFF calls carry x-next-draft-mode header
   - draft product renders DRAFT: prefixed title (fixture divergence visible)
 
+#### specs/maintenance/maintenance.spec.ts
+
+- **Maintenance mode**
+  - a page answers 503 with Retry-After and the maintenance page
+  - a German page shows the maintenance page in German
+  - the bypass secret opens the shop and leaves the address bar
+  - a wrong bypass secret gets the maintenance page
+
 #### specs/routing/fallback-shell.spec.ts
 
 - **Root fallback shell on 404**
@@ -541,6 +549,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `buildDraftApiUrl(secret, slug, locale, baseUrl)` — Builds the URL the test should navigate to for a preview page, using the HTTP path (i.e. \_\_pt URL param — always on localhost which is HTTP).
 - `buildDirectPreviewUrl(slug, locale, token, baseUrl)` — Builds a direct /preview/... URL with ?\_\_pt= for tests that don't go through /api/draft (e.g. the iframe test, or when manually minting a token).
 - `framingPolicyOf(request, url)` — Who may frame the page at `url`, which must render (2xx): its Content-Security-Policy header (undefined without one).
+
+#### helpers/maintenance.ts
+
+- `MAINTENANCE_PAGES`: `en`, `de`, `other` — Pages of the maintenance storefront's mock BFF that render when the shop is open.
+- `maintenanceHeading(page, locale)` — The maintenance page's headline in `locale`.
+- `pageLanguage(page)` — The page's language tag: `<html lang>`, the one element that carries it.
+- `withBypass(path, secret)` — `path` with the bypass secret, as an operator opens it once.
 
 #### fixtures.ts
 

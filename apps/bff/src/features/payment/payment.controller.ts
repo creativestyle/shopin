@@ -5,6 +5,7 @@ import {
   Put,
   HttpCode,
   HttpStatus,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common'
 import {
@@ -16,6 +17,7 @@ import {
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiResponse,
+  ApiServiceUnavailableResponse,
 } from '@nestjs/swagger'
 import { SecureRateLimit } from '../../common/throttler/secure-rate-limit.decorator'
 import { PaymentService } from './payment.service'
@@ -38,6 +40,7 @@ import type { CartResponse } from '@core/contracts/cart/cart'
 import { ZodBody } from '../../common/validation'
 import { CartTokenRefreshInterceptor } from '../cart/cart-token-refresh.interceptor'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
+import { MaintenanceGuard } from '../../common/maintenance/maintenance.guard'
 
 @Controller('payment')
 @ApiTags('payment')
@@ -86,6 +89,8 @@ export class PaymentController {
   @Post('initiate')
   @SecureRateLimit()
   @UseCsrfGuard()
+  // Return and notify stay open: a payment started before maintenance still ends as an order or a refund due
+  @UseGuards(MaintenanceGuard)
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatedResponse({
     description: 'Payment link generated successfully',
@@ -96,6 +101,9 @@ export class PaymentController {
   @ApiResponse({
     status: HttpStatus.LOCKED,
     description: 'An earlier payment of the cart may still pay',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The shop is in maintenance: no payment starts',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
