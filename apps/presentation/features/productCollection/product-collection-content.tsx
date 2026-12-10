@@ -66,6 +66,7 @@ export function ProductCollectionContent({
   return (
     <>
       <ProductCollectionToolbarWrapper
+        listing='category'
         currentSort={currentSort}
         facets={facets}
         currentFilters={currentFilters}

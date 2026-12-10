@@ -1,14 +1,12 @@
 import React from 'react'
 import ReturnsIcon from '@/public/icons/returns.svg'
 import DeliveryTruckIcon from '@/public/icons/delivery-truck.svg'
-import CoinsIcon from '@/public/icons/coins.svg'
 
 export interface BuyBoxInfoProps {
   deliveryEstimate?: string
   className?: string
   returnsPolicyLabel: string
   freeReturnLabel: string
-  loyaltyBonusLabel: string
 }
 
 export const BuyBoxInfo: React.FC<BuyBoxInfoProps> = ({
@@ -16,11 +14,10 @@ export const BuyBoxInfo: React.FC<BuyBoxInfoProps> = ({
   className,
   returnsPolicyLabel,
   freeReturnLabel,
-  loyaltyBonusLabel,
 }) => {
   return (
     <div className={className}>
-      {/* Availability + Reserve in store */}
+      {/* Availability */}
       <div className='mt-3 flex flex-col gap-2 text-sm/[1.6] text-gray-950'>
         {deliveryEstimate && (
           <div className='flex items-center gap-3'>
@@ -57,15 +54,6 @@ export const BuyBoxInfo: React.FC<BuyBoxInfoProps> = ({
             <DeliveryTruckIcon className='size-full' />
           </span>
           <span>{freeReturnLabel}</span>
-        </div>
-        <div className='flex items-center gap-3'>
-          <span
-            className='flex size-6 shrink-0 items-center justify-center text-gray-950'
-            aria-hidden
-          >
-            <CoinsIcon className='size-full' />
-          </span>
-          <span>{loyaltyBonusLabel}</span>
         </div>
       </div>
     </div>

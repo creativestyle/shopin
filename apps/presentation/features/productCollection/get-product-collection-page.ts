@@ -9,7 +9,7 @@ import { ProductCollectionService } from './lib/product-collection-service'
 import {
   ITEMS_PER_PAGE,
   MIN_PAGE,
-  DEFAULT_SORT_OPTION,
+  defaultSort,
   PRODUCT_COLLECTION_PAGE_REVALIDATE_SECONDS,
   type SortOption,
 } from '@config/constants'
@@ -19,7 +19,7 @@ export const getProductCollectionPage = cache(
     slug: string,
     page: number = MIN_PAGE,
     limit: number = ITEMS_PER_PAGE,
-    sort: SortOption = DEFAULT_SORT_OPTION,
+    sort: SortOption = defaultSort('category'),
     filters?: Filters,
     saleOnly: boolean = false,
     priceMin?: number,
