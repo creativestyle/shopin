@@ -362,6 +362,7 @@ export interface PaidOrderService {
 
 export interface OrderService {
   getOrder(orderId: string): Promise<OrderResponse>
+  /** Filters match the shown `orderNumber` and `orderState`; `total` counts the filtered orders. */
   getOrders(request?: GetOrdersRequest): Promise<OrdersResponse>
 }
 

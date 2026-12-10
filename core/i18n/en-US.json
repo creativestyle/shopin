@@ -639,6 +639,15 @@
       "Complete": "Complete",
       "Delivered": "Delivered",
       "Cancelled": "Cancelled"
+    },
+    "filters": {
+      "label": "Filter orders",
+      "orderNumber": "Order number",
+      "search": "Search",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "clear": "Clear filters",
+      "noMatches": "No orders match your filters."
     }
   },
   "carousel": {

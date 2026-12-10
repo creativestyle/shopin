@@ -44,6 +44,27 @@ export function moveGuestOrdersToCustomer(
 
 onSignIn(moveGuestOrdersToCustomer)
 
+let lastOrderNumber = 0
+
+/** Time-based like before, but unique: two orders in one millisecond get different numbers. */
+export function nextOrderNumber(): string {
+  lastOrderNumber = Math.max(Date.now(), lastOrderNumber + 1)
+  return String(lastOrderNumber)
+}
+
+/** The same rule as commercetools: the shown number, or the id it stands in for. */
+function matchesFilters(
+  order: OrderResponse,
+  { orderNumber, status }: GetOrdersRequest = {}
+): boolean {
+  return (
+    (!orderNumber ||
+      order.orderNumber === orderNumber ||
+      order.id === orderNumber) &&
+    (!status || order.orderState === status)
+  )
+}
+
 function toOrderSummary(order: OrderResponse): OrderSummaryResponse {
   return {
     id: order.id,
@@ -87,7 +108,8 @@ export class OrderService {
       ? [...orderStore.values()]
           .filter(
             (order) =>
-              orderOwnerStore.get(order.id) === customerOwner(customerId)
+              orderOwnerStore.get(order.id) === customerOwner(customerId) &&
+              matchesFilters(order, request)
           )
           .reverse()
       : []

@@ -9,12 +9,16 @@ import {
 import {
   ApiTags,
   ApiOkResponse,
+  ApiBadRequestResponse,
   ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
+  ApiQuery,
 } from '@nestjs/swagger'
 import { OrderService } from './order.service'
 import {
+  GetOrdersRequestSchema,
   OrderResponseSchema,
+  OrderStateSchema,
   OrdersResponseSchema,
 } from '@core/contracts/order/order'
 import type {
@@ -26,7 +30,7 @@ import { z } from 'zod'
 import { ZodQuery } from '../../common/validation'
 import { CartTokenRefreshInterceptor } from '../cart/cart-token-refresh.interceptor'
 
-const GetOrdersQuerySchema = z.object({
+const GetOrdersQuerySchema = GetOrdersRequestSchema.extend({
   limit: z.coerce.number().int().positive().optional(),
   offset: z.coerce.number().int().nonnegative().optional(),
 })
@@ -39,8 +43,15 @@ export class OrderController {
 
   @Get()
   @HttpCode(HttpStatus.OK)
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'offset', required: false, type: Number })
+  @ApiQuery({ name: 'orderNumber', required: false, type: String })
+  @ApiQuery({ name: 'status', required: false, enum: OrderStateSchema.options })
   @ApiOkResponse({
     description: 'Orders retrieved successfully',
+  })
+  @ApiBadRequestResponse({
+    description: 'Unknown status or invalid order number',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',

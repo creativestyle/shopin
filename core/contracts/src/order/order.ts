@@ -9,6 +9,7 @@ import {
 import { AddressBaseSchema } from '../address/address-base'
 
 export const DEFAULT_ORDER_PAGE_SIZE = 20
+export const ORDER_NUMBER_FILTER_MAX_LENGTH = 100
 
 export const OrderStateSchema = z.enum([
   'Open',
@@ -73,11 +74,19 @@ export const OrderSummaryResponseSchema = z.object({
 export type OrderSummaryResponse = z.infer<typeof OrderSummaryResponseSchema>
 
 /**
- * Get orders request schema - pagination parameters
+ * Get orders request schema - pagination and filters
  */
 export const GetOrdersRequestSchema = z.object({
   limit: z.number().int().positive().optional(),
   offset: z.number().int().nonnegative().optional(),
+  // Exact match on the number the list shows
+  orderNumber: z
+    .string()
+    .trim()
+    .min(1)
+    .max(ORDER_NUMBER_FILTER_MAX_LENGTH)
+    .optional(),
+  status: OrderStateSchema.optional(),
 })
 
 export type GetOrdersRequest = z.infer<typeof GetOrdersRequestSchema>

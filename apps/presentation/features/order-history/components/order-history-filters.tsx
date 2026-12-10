@@ -1,0 +1,95 @@
+'use client'
+
+import { FC, FormEvent } from 'react'
+import { useTranslations } from 'next-intl'
+import {
+  ORDER_NUMBER_FILTER_MAX_LENGTH,
+  OrderStateSchema,
+  type OrderState,
+} from '@core/contracts/order/order'
+import { TextInput } from '@/components/ui/inputs/text-input'
+import { Select } from '@/components/ui/select'
+import { Button } from '@/components/ui/button'
+
+// Radix Select items need a non-empty value
+const ALL_STATUSES = 'all'
+
+interface OrderHistoryFiltersProps {
+  orderNumber?: string
+  status?: OrderState
+  hasFilters: boolean
+  onOrderNumberChange: (orderNumber: string | undefined) => void
+  onStatusChange: (status: OrderState | undefined) => void
+  onClear: () => void
+}
+
+export const OrderHistoryFilters: FC<OrderHistoryFiltersProps> = ({
+  orderNumber,
+  status,
+  hasFilters,
+  onOrderNumberChange,
+  onStatusChange,
+  onClear,
+}) => {
+  const t = useTranslations('orderHistory.filters')
+  const tState = useTranslations('orderHistory.orderState')
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const value = new FormData(event.currentTarget).get('orderNumber')
+    onOrderNumberChange(typeof value === 'string' ? value : undefined)
+  }
+
+  return (
+    <form
+      role='search'
+      aria-label={t('label')}
+      onSubmit={handleSubmit}
+      className='flex flex-col gap-3 lg:flex-row lg:items-center'
+    >
+      <div className='lg:flex-1'>
+        <TextInput
+          // Remounts with the URL's value, e.g. after clearing
+          key={orderNumber ?? ''}
+          id='order-history-order-number'
+          name='orderNumber'
+          label={t('orderNumber')}
+          defaultValue={orderNumber}
+          maxLength={ORDER_NUMBER_FILTER_MAX_LENGTH}
+          autoComplete='off'
+        />
+      </div>
+      <Button
+        type='submit'
+        variant='secondary'
+        scheme='black'
+      >
+        {t('search')}
+      </Button>
+      <Select
+        label={t('status')}
+        value={status ?? ALL_STATUSES}
+        options={[
+          { value: ALL_STATUSES, label: t('allStatuses') },
+          ...OrderStateSchema.options.map((state) => ({
+            value: state,
+            label: tState(state),
+          })),
+        ]}
+        onValueChange={(value) =>
+          onStatusChange(OrderStateSchema.safeParse(value).data)
+        }
+      />
+      {hasFilters && (
+        <Button
+          type='button'
+          variant='tertiary'
+          scheme='black'
+          onClick={onClear}
+        >
+          {t('clear')}
+        </Button>
+      )}
+    </form>
+  )
+}
