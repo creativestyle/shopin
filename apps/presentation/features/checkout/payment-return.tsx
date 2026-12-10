@@ -39,18 +39,22 @@ export function PaymentReturn() {
   const queryClient = useQueryClient()
   const { checkoutService } = useCheckoutService()
   const [shown, setShown] = useState<Shown>('processing')
+  /** A `returnPayment` call is in flight; it starts on mount. */
+  const [busy, setBusy] = useState(true)
   const query = searchParams.toString()
 
   const ask = useEffectEvent(async (stopped: () => boolean) => {
     const { paymentId, ...params } = Object.fromEntries(
       new URLSearchParams(query)
     )
+    setBusy(true)
     const result = await checkoutService
       .returnPayment({ paymentId, params })
       .catch(() => null)
     if (stopped()) {
       return 'done'
     }
+    setBusy(false)
     if (result?.status === 'paid' && result.orderId) {
       queryClient.removeQueries({ queryKey: cartKeys.all })
       const token = getStoredToken(result.orderId)?.token ?? generateToken()
@@ -99,6 +103,7 @@ export function PaymentReturn() {
   return (
     <div
       role='status'
+      aria-busy={busy}
       className='flex flex-col items-center gap-4 text-center'
     >
       {shown === 'processing' && <LoadingSpinner className='size-8' />}
