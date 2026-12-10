@@ -3,28 +3,8 @@ import { TailoredSlugs } from '../config/tailored-slugs'
 
 type TailoringRequest = { queryArgs: Record<string, unknown> }
 
-/** A client's in-store product tailoring query, answering each call with the next of `pages` (an error rejects); then none. */
-export function tailoringApi(...pages: (unknown[] | Error)[]) {
-  const get = mock.fn<(request: TailoringRequest) => unknown>(() => {
-    const page = pages.shift() ?? []
-    return {
-      execute: () =>
-        page instanceof Error
-          ? Promise.reject(page)
-          : Promise.resolve({ body: { results: page } }),
-    }
-  })
-  const inStoreKeyWithStoreKeyValue = mock.fn<
-    (store: { storeKey: string }) => unknown
-  >(() => ({ productTailoring: () => ({ get }) }))
-  return {
-    api: { inStoreKeyWithStoreKeyValue },
-    inStoreKeyWithStoreKeyValue,
-    get,
-  }
-}
-
-type Page = unknown[] | Error | Promise<never>
+/** An answered page of tailorings, a failed read, or a read that never answers */
+export type Page = unknown[] | Error | Promise<never>
 
 const answer = (page: Page) => ({
   execute: () =>
@@ -35,8 +15,8 @@ const answer = (page: Page) => ({
         : Promise.resolve({ body: { results: page } }),
 })
 
-/** A store's tailoring: slug index reads answer `index` pages in order, a product's tailoring read `products`; then none. */
-export function storeTailoringApi({
+/** A client's in-store tailoring query: slug index reads answer `index` in order, product reads `products`; then none. */
+export function tailoringApi({
   index = [],
   products = [],
 }: { index?: Page[]; products?: Page[] } = {}) {

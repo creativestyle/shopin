@@ -8,16 +8,14 @@ import { fetchPublishedTailorings } from '../helpers/fetch-tailorings'
 import { fetchProjectionsByIds } from '../helpers/fetch-projections'
 import type { ProductProjectionApiResponse } from '../schemas/product-projection'
 import { ProductService } from '../services/product.service'
-import { fakeStores } from './fake-stores'
+import { fakeStores, fakeStoresOf } from './fake-stores'
 import {
   fakeTailoredSlugs,
   image,
   pending,
-  storeTailoringApi,
   tailoring,
   tailoringApi,
 } from './fake-tailoring'
-import { CommercetoolsStores } from '../config/stores'
 
 const price = {
   id: 'price-1',
@@ -149,7 +147,7 @@ describe('published tailoring of products', () => {
   afterEach(() => mock.restoreAll())
 
   it("is read in the store, published only, for the given products' ids", async () => {
-    const api = tailoringApi([])
+    const api = tailoringApi()
 
     await fetchPublishedTailorings(api.api as never, 'eu-store', [
       'product-1',
@@ -171,10 +169,19 @@ describe('published tailoring of products', () => {
   })
 
   it("is each product's current data; an unpublished one is ignored", async () => {
-    const api = tailoringApi([
-      tailoring('t-1', 'product-1', { name: { 'de-DE': 'Hemd Berlin' } }),
-      tailoring('t-2', 'product-2', { name: { 'de-DE': 'Entwurf' } }, false),
-    ])
+    const api = tailoringApi({
+      products: [
+        [
+          tailoring('t-1', 'product-1', { name: { 'de-DE': 'Hemd Berlin' } }),
+          tailoring(
+            't-2',
+            'product-2',
+            { name: { 'de-DE': 'Entwurf' } },
+            false
+          ),
+        ],
+      ],
+    })
 
     const tailorings = await fetchPublishedTailorings(
       api.api as never,
@@ -200,7 +207,7 @@ describe('published tailoring of products', () => {
 
   it('is undefined when the read fails, which is logged', async () => {
     const warn = mock.method(Logger.prototype, 'warn', () => {})
-    const api = tailoringApi(new Error('down'))
+    const api = tailoringApi({ products: [new Error('down')] })
 
     const tailorings = await fetchPublishedTailorings(
       api.api as never,
@@ -221,12 +228,16 @@ describe('published tailoring of products', () => {
 
 describe('projections by id for cards', () => {
   it("come with the store's published tailoring merged in", async () => {
-    const api = tailoringApi([
-      tailoring('t-1', 'product-1', {
-        name: { 'de-DE': 'Hemd Berlin' },
-        variants: [{ id: 1, images: [image('store-shirt-1')] }],
-      }),
-    ])
+    const api = tailoringApi({
+      products: [
+        [
+          tailoring('t-1', 'product-1', {
+            name: { 'de-DE': 'Hemd Berlin' },
+            variants: [{ id: 1, images: [image('store-shirt-1')] }],
+          }),
+        ],
+      ],
+    })
     const plain = { ...shirt(), id: 'product-2' }
     const client = {
       productProjections: () => ({
@@ -262,7 +273,7 @@ describe('the product page', () => {
   /** A product service whose projections query answers each where predicate of `finds` with its product */
   function createService(
     finds: Record<string, ProductProjectionApiResponse>,
-    api: ReturnType<typeof storeTailoringApi>,
+    api: ReturnType<typeof tailoringApi>,
     stores = fakeStores()
   ) {
     /** How many tailoring reads had started when each projections query answered */
@@ -302,7 +313,7 @@ describe('the product page', () => {
   it("shows the store's published tailoring: name, original description, images, slug and meta fields", async () => {
     const { service } = createService(
       { 'slug(de-DE="hemd")': shirt() },
-      storeTailoringApi({ products: [[tailoredShirt]] })
+      tailoringApi({ products: [[tailoredShirt]] })
     )
 
     const { product, breadcrumb, seo } = await service.getProduct('hemd')
@@ -333,22 +344,13 @@ describe('the product page', () => {
     })
 
     it('is the tailored one for every language of the store', async () => {
-      const sharedStore = new CommercetoolsStores(
-        { storeKeys: { 'en-US': 'eu-store', 'de-DE': 'eu-store' } },
-        { get: () => undefined } as never,
-        {
-          getClient: () => ({
-            stores: () => ({
-              withKey: () => ({
-                get: () => ({ execute: async () => ({ body: {} }) }),
-              }),
-            }),
-          }),
-        } as never
-      )
+      const sharedStore = fakeStoresOf({
+        'en-US': 'eu-store',
+        'de-DE': 'eu-store',
+      })
       const { service } = createService(
         { 'slug(de-DE="hemd")': shirt() },
-        storeTailoringApi({ products: [[bilingual]] }),
+        tailoringApi({ products: [[bilingual]] }),
         sharedStore
       )
 
@@ -363,7 +365,7 @@ describe('the product page', () => {
     it('is the original one for a language of another store', async () => {
       const { service } = createService(
         { 'slug(de-DE="hemd")': shirt() },
-        storeTailoringApi({ products: [[bilingual]] })
+        tailoringApi({ products: [[bilingual]] })
       )
 
       const { product } = await service.getProduct('hemd')
@@ -378,7 +380,7 @@ describe('the product page', () => {
   it('shows the original data without published tailoring', async () => {
     const { service } = createService(
       { 'slug(de-DE="hemd")': shirt() },
-      storeTailoringApi({
+      tailoringApi({
         products: [
           [
             tailoring(
@@ -402,7 +404,7 @@ describe('the product page', () => {
   })
 
   it('opens by a tailored slug the store has, reading the product and its tailoring by id together', async () => {
-    const api = storeTailoringApi({
+    const api = tailoringApi({
       index: [[tailoredShirt]],
       products: [[tailoredShirt]],
     })
@@ -422,7 +424,7 @@ describe('the product page', () => {
   it('is not found by a slug the index still has but the published tailoring no longer does', async () => {
     const { service } = createService(
       { 'id="product-1"': shirt() },
-      storeTailoringApi({ index: [[tailoredShirt]], products: [[renamed]] })
+      tailoringApi({ index: [[tailoredShirt]], products: [[renamed]] })
     )
 
     await assert.rejects(service.getProduct('hemd-berlin'), {
@@ -434,7 +436,7 @@ describe('the product page', () => {
     const warn = mock.method(Logger.prototype, 'warn', () => {})
     const { service } = createService(
       { 'id="product-1"': shirt() },
-      storeTailoringApi({
+      tailoringApi({
         index: [[tailoredShirt]],
         products: [new Error('down')],
       })
@@ -463,7 +465,7 @@ describe('the product page', () => {
         'slug(de-DE="hemd-berlin")': namesake(),
         'id="product-1"': shirt(),
       },
-      storeTailoringApi({
+      tailoringApi({
         index: [[tailoredShirt]],
         products: [[tailoredShirt]],
       })
@@ -478,7 +480,7 @@ describe('the product page', () => {
   })
 
   it("opens the original slug's product without waiting for the store's index, which it starts reading", async () => {
-    const api = storeTailoringApi({ index: [pending()] })
+    const api = tailoringApi({ index: [pending()] })
     const { service, wheres } = createService(
       { 'slug(de-DE="hemd-berlin")': namesake() },
       api
@@ -498,7 +500,7 @@ describe('the product page', () => {
         'slug(de-DE="hemd-berlin")': namesake(),
         'id="product-1"': shirt(),
       },
-      storeTailoringApi({
+      tailoringApi({
         index: [[tailoredShirt]],
         products: [[], [tailoredShirt]],
       })
@@ -521,7 +523,7 @@ describe('the product page', () => {
         'slug(de-DE="hemd-berlin")': namesake(),
         'id="product-1"': shirt(),
       },
-      storeTailoringApi({ index: [[tailoredShirt]], products: [[renamed], []] })
+      tailoringApi({ index: [[tailoredShirt]], products: [[renamed], []] })
     )
     await slugs.productId('eu-store', 'de-DE', 'hemd-berlin')
 
@@ -533,7 +535,7 @@ describe('the product page', () => {
   it("is not found for a slug neither the product nor the store's tailoring has", async () => {
     const { service } = createService(
       {},
-      storeTailoringApi({ index: [[tailoredShirt]] })
+      tailoringApi({ index: [[tailoredShirt]] })
     )
 
     await assert.rejects(service.getProduct('jacke'), {

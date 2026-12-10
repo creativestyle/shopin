@@ -70,7 +70,7 @@ function createService(
       }),
     }),
   }
-  const tailoring = tailoringApi(tailorings)
+  const tailoring = tailoringApi({ products: [tailorings] })
   const productClient = {
     productProjections: () => ({ get: projectionsGet }),
     ...tailoring.api,

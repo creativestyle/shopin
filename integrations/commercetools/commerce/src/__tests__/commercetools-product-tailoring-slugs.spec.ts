@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { Logger } from '@nestjs/common'
 import { calledWith } from '@core/contracts/testing/mock-calls'
-import { fakeTailoredSlugs, tailoring, tailoringApi } from './fake-tailoring'
+import {
+  fakeTailoredSlugs,
+  tailoring,
+  tailoringApi,
+  type Page,
+} from './fake-tailoring'
 
 /** A tailoring that sets only slugs */
 const slugged = (
@@ -13,8 +18,8 @@ const slugged = (
 ) => tailoring(id, productId, { slug }, published)
 
 /** The slug index over a tailoring query answering `pages` in order */
-function slugIndex(...pages: Parameters<typeof tailoringApi>) {
-  const api = tailoringApi(...pages)
+function slugIndex(...pages: Page[]) {
+  const api = tailoringApi({ index: pages })
   return { slugs: fakeTailoredSlugs(api.api), ...api }
 }
 
