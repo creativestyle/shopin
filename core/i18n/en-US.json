@@ -714,6 +714,7 @@
     "paymentInitiationError": "Failed to initiate payment. Please try again.",
     "paymentInProgress": "A payment for this cart is already being processed. If it does not go through, try again in a few minutes.",
     "processingOrder": "Processing your order...",
+    "retry": "Retry",
     "paymentProcessing": "Processing payment result...",
     "paymentPending": "Your payment is being processed. Your order is placed as soon as the payment provider confirms it.",
     "paymentFailure": "Payment failed. Please try again.",
