@@ -1,4 +1,4 @@
-import { DEFAULT_SUGGESTION_LIMIT, type SortOption } from '@config/constants'
+import { DEFAULT_SUGGESTION_LIMIT } from '@config/constants'
 import {
   SUGGESTION_FETCH_SIZE,
   type SearchProvider,
@@ -23,7 +23,7 @@ export class CommerceSearchAdapter implements SearchProvider {
       filters: options.filters,
       priceMin: options.priceMin,
       priceMax: options.priceMax,
-      sort: options.sort as SortOption | undefined,
+      sort: options.sort,
       saleOnly: options.saleOnly,
     })
     return {
