@@ -5,9 +5,12 @@ import type { Page } from '@playwright/test'
 import { E2E_MAINTENANCE_BYPASS_SECRET } from '../config'
 import { t, type Locale } from '../journeys/support/i18n'
 
-/** Pages of the maintenance storefront's mock BFF that render when the shop is open. */
+/**
+ * Pages of the maintenance storefront's mock BFF that render when the shop is open. `en` is the default locale,
+ * whose prefix next-intl redirects away (`localePrefix: 'as-needed'`), so its page has none.
+ */
 export const MAINTENANCE_PAGES = {
-  en: '/en/p/blue-shirt',
+  en: '/p/blue-shirt',
   de: '/de/p/blaues-hemd',
   other: '/en/c/mens-shirts',
 }
