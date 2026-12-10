@@ -202,8 +202,59 @@ test("BFF code that branches on a provider id fails", async () => {
   );
 });
 
+/**
+ * What the root `lines` (`[where, line]`) must not hold, as `<where>: <hit>`: a vendor's name, or an integration
+ * reached by its package name or its folder instead of its descriptor. Substring, not \b: `_` is a word character,
+ * so `COMMERCETOOLS_STORE_KEYS` must match too.
+ */
+function vendorHits(vendors, lines) {
+  return lines.flatMap(([where, line]) =>
+    [
+      ...vendors.filter((vendor) => line.toLowerCase().includes(vendor)),
+      ...Array.from(
+        line.matchAll(/@integrations\/[\w-]+|integrations\/[\w-]+\/[\w-]+/g),
+        ([hit]) => hit,
+      ),
+    ].map((hit) => `${where}: ${hit}`),
+  );
+}
+
+test("the root-file check reports a vendor's name and an integration reached directly, not the mock's name", () => {
+  assert.deepEqual(
+    vendorHits(
+      ["acme"],
+      [
+        [
+          ".github/workflows/ci.yml:1",
+          "  ACME_STORE_KEYS: ${{ secrets.ACME_STORE_KEYS }}",
+        ],
+        [
+          ".github/workflows/ci.yml:2",
+          "    working-directory: integrations/mock/commerce",
+        ],
+        ["scripts/x.mjs:1", "const vendor = 'acme';"],
+        ["scripts/x.mjs:2", "// integrations/mock and mock-commerce stay"],
+        ["package.json scripts.a", "npm run x -w @integrations/acme-commerce"],
+        ["package.json scripts.b", "npm run x -w @integrations/mock-commerce"],
+        [
+          "package.json scripts.test",
+          "turbo run test --filter='!./integrations/*/*'",
+        ],
+      ],
+    ),
+    [
+      ".github/workflows/ci.yml:1: acme",
+      ".github/workflows/ci.yml:2: integrations/mock/commerce",
+      "scripts/x.mjs:1: acme",
+      "package.json scripts.a: acme",
+      "package.json scripts.a: @integrations/acme-commerce",
+      "package.json scripts.b: @integrations/mock-commerce",
+    ],
+  );
+});
+
 // The root files name no vendor but the mock every install starts from: CI, scripts and tasks reach an integration
-// through its descriptor. Substring, not \b: `_` is a word character, so `COMMERCETOOLS_STORE_KEYS` must match too.
+// through its descriptor.
 test("the root files name no vendor but the mock", () => {
   const vendors = readdirSync(join(REPO, "integrations"), {
     withFileTypes: true,
@@ -212,27 +263,30 @@ test("the root files name no vendor but the mock", () => {
     .map((entry) => entry.name);
   const read = (path) => readFileSync(join(REPO, path), "utf8");
   const { scripts } = JSON.parse(read("package.json"));
+  const files = [
+    ...globSync(".github/workflows/*.{yml,yaml}", { cwd: REPO }),
+    "turbo.json",
+    ...globSync("scripts/**/*.{mjs,cjs,js,ts,sh}", { cwd: REPO }).filter(
+      (path) => !/\.test\.[cm]?[jt]s$/.test(path),
+    ),
+  ];
+  for (const path of [
+    ".github/workflows/ci.yml",
+    "turbo.json",
+    "scripts/setup.mjs",
+  ]) {
+    assert.ok(files.includes(path), `${path} is checked`);
+  }
   const lines = [
     ...Object.entries(scripts).map(([name, line]) => [
       `package.json scripts.${name}`,
       line,
     ]),
-    ...[
-      ...globSync(".github/workflows/*.{yml,yaml}", { cwd: REPO }),
-      "turbo.json",
-      ...globSync("scripts/**/*.{mjs,cjs,js,ts,sh}", { cwd: REPO }).filter(
-        (path) => !/\.test\.[cm]?[jt]s$/.test(path),
-      ),
-    ].flatMap((path) =>
+    ...files.flatMap((path) =>
       read(path)
         .split("\n")
         .map((line, i) => [`${path}:${i + 1}`, line]),
     ),
   ];
-  const found = lines.flatMap(([where, line]) =>
-    vendors
-      .filter((vendor) => line.toLowerCase().includes(vendor))
-      .map((vendor) => `${where}: ${vendor}`),
-  );
-  assert.deepEqual(found, []);
+  assert.deepEqual(vendorHits(vendors, lines), []);
 });
