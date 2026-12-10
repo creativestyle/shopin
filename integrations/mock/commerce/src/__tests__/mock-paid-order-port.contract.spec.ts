@@ -10,7 +10,8 @@ const logger = { setContext: mock.fn(), warn: mock.fn(), info: mock.fn() }
 const carts = new CartService(
   { getCurrentLanguage: () => 'en-US' } as never,
   logger as never,
-  new MockSessionService({ getAccessToken: async () => undefined } as never)
+  new MockSessionService({ getAccessToken: async () => undefined } as never),
+  {} as never
 )
 
 describePaidOrderPortContract('mock', {

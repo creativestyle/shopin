@@ -52,7 +52,9 @@ async function read(...[input, init]: Parameters<typeof fetch>) {
 /** The catalog, product-tailoring and store-config (the store, the project) reads the contract makes, by method: no
  * write, cart or customer is ever recorded. The one POST is the product search */
 const RECORDED: Record<string, RegExp | undefined> = {
-  GET: /^(\/(product-projections|categories|product-types|stores\/[^/?]+|in-store\/key=[^/?]+\/product-tailoring))?(\?|$)/,
+  GET: /^(\/(product-projections|categories|product-types|stores\/[^/?]+|in-store\/key=[^/?]+\/(product-tailoring|product-selection-assignments)))?(\?|$)/,
+  // the product page's check that the store offers the product
+  HEAD: /^\/in-store\/key=[^/?]+\/product-projections\/[^/?]+(\?|$)/,
   POST: /^\/products\/search(\?|$)/,
 }
 /** Who created or changed a resource (staff, API clients, customers): never needed, never kept */
