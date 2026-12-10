@@ -23,7 +23,7 @@ One product, `e2e-product-in-two-categories`, is listed first on two category pa
 
 The store assortment (store = language) is `STORE_ASSORTMENT` in `src/generators/shopin-store-assortment.ts`: the de-DE store has an active exclusion Product Selection that hides `e2e-product-outside-assortment` (Electronic Steel Bike) and variant 2 of `e2e-product-with-excluded-variant` (Ergonomic Marble Pizza); the en-US store sells both. Both are listed first on `e2e-store-assortment` and found by a search for their name. In de-DE the first is missing from listings, search and suggestions, its product page is not found and adding it to the cart answers 400; the variant is missing from the product page and the cart refuses it. The rules (`isInStoreAssortment`, `@core/contracts/product/store-assortment`) follow commercetools.
 
-Category pages sort by price (the price shown, discounted where there is one) and by name; the other sort options keep the generated order.
+Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
 
 ## Service Provider
 

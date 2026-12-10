@@ -28,6 +28,8 @@ export const MOCK_DATA: IntegrationTestData = {
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'shirt',
     noMatchTerm: 'zzzqx',
+    // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
+    searchSynonym: { term: 'pants', synonym: 'trousers' },
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,
@@ -58,6 +60,8 @@ export const MOCK_DATA: IntegrationTestData = {
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'hemd',
     noMatchTerm: 'zzzqx',
+    // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
+    searchSynonym: { term: 'hose', synonym: 'beinkleid' },
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,

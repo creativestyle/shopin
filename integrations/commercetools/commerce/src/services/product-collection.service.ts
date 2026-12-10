@@ -8,7 +8,7 @@ import type { Filters } from '@core/contracts/product-collection/product-collect
 import {
   ITEMS_PER_PAGE,
   MIN_PAGE,
-  DEFAULT_SORT_OPTION,
+  defaultSort,
   type SortOption,
 } from '@config/constants'
 import type { Category, LocalizedString } from '@commercetools/platform-sdk'
@@ -101,7 +101,7 @@ export class ProductCollectionService {
     productCollectionSlug: string,
     page: number = MIN_PAGE,
     limit: number = ITEMS_PER_PAGE,
-    sort: SortOption = DEFAULT_SORT_OPTION,
+    sort: SortOption = defaultSort('category'),
     filters?: Filters,
     saleOnly: boolean = false,
     priceMin?: number,

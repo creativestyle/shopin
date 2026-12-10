@@ -7,7 +7,6 @@ import { Link } from '@/lib/navigation'
 import AccountIcon from '../../public/icons/account.svg'
 import HeartIcon from '../../public/icons/heart.svg'
 import CartIcon from '../../public/icons/cart.svg'
-// import PinIcon from '../../public/icons/pin.svg'
 import { AccountIconBadge } from './account-icon-badge'
 import { useAccountHref } from '@/features/account/use-account-href'
 import { CartBadge } from '@/features/cart/cart-badge'
@@ -26,18 +25,6 @@ export function UserMenuWrapper({ className }: UserMenuWrapperProps) {
     <div className={cn('flex items-center gap-2 lg:gap-3', className)}>
       {/* Language Switcher */}
       <LanguageSwitcher />
-
-      {/* Store Locator */}
-      {/* <Button
-        variant='tertiary'
-        scheme='black'
-        size='auto'
-        className='h-6 min-w-6'
-        aria-label={t('storeLocator')}
-      >
-        <PinIcon className='size-6' />
-        <span className='sr-only'>{t('storeLocator')}</span>
-      </Button> */}
 
       {/* Account */}
       <Button

@@ -41,7 +41,10 @@ import {
   LOCALIZED_ATTR_TYPES,
 } from '@config/constants'
 import type { FacetableFieldType } from '@config/constants'
-import { buildAlgoliaFieldNames } from '../src/mappers/algolia-query-utils'
+import {
+  buildAlgoliaFieldNames,
+  buildAlgoliaSortReplicas,
+} from '../src/mappers/algolia-query-utils'
 import {
   buildSearchableAttributes,
   mapSearchKeywordFields,
@@ -574,18 +577,10 @@ program
       fieldType: a.fieldType,
     }))
 
-    // Build virtual replica names for sorting
-    const replicas: string[] = []
-    for (const lang of LANGUAGES) {
-      const { langKey } = buildAlgoliaFieldNames(lang)
-      replicas.push(
-        `virtual(${algoliaIndexName}_price_${langKey}_asc)`,
-        `virtual(${algoliaIndexName}_price_${langKey}_desc)`,
-        `virtual(${algoliaIndexName}_name_${langKey}_asc)`,
-        `virtual(${algoliaIndexName}_name_${langKey}_desc)`
-      )
-    }
-    replicas.push(`virtual(${algoliaIndexName}_newest)`)
+    const sortReplicas = buildAlgoliaSortReplicas(algoliaIndexName, LANGUAGES)
+    const replicas = sortReplicas.map(
+      ({ indexName }) => `virtual(${indexName})`
+    )
 
     // Settings first, so the store filter's facet exists when the new records land
     console.log('\nConfiguring index settings...')
@@ -618,49 +613,13 @@ program
     )
 
     // Configure each virtual replica with its custom ranking
-    for (const lang of LANGUAGES) {
-      const {
-        langKey,
-        priceField,
-        nameAttr: nameField,
-      } = buildAlgoliaFieldNames(lang)
-
-      const replicaSettings: Array<{
-        indexName: string
-        ranking: string[]
-      }> = [
-        {
-          indexName: `${algoliaIndexName}_price_${langKey}_asc`,
-          ranking: [`asc(${priceField})`],
-        },
-        {
-          indexName: `${algoliaIndexName}_price_${langKey}_desc`,
-          ranking: [`desc(${priceField})`],
-        },
-        {
-          indexName: `${algoliaIndexName}_name_${langKey}_asc`,
-          ranking: [`asc(${nameField})`],
-        },
-        {
-          indexName: `${algoliaIndexName}_name_${langKey}_desc`,
-          ranking: [`desc(${nameField})`],
-        },
-      ]
-
-      for (const { indexName, ranking } of replicaSettings) {
-        await algoliaClient.setSettings({
-          indexName,
-          indexSettings: { customRanking: ranking },
-        })
-        console.log(`  Configured replica: ${indexName}`)
-      }
+    for (const { indexName, ranking } of sortReplicas) {
+      await algoliaClient.setSettings({
+        indexName,
+        indexSettings: { customRanking: ranking },
+      })
+      console.log(`  Configured replica: ${indexName}`)
     }
-
-    await algoliaClient.setSettings({
-      indexName: `${algoliaIndexName}_newest`,
-      indexSettings: { customRanking: ['desc(createdAt)'] },
-    })
-    console.log(`  Configured replica: ${algoliaIndexName}_newest`)
   })
 
 program.parse()
