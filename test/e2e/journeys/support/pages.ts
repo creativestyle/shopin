@@ -732,6 +732,14 @@ export async function submitSearch(page: Page, term: string) {
   await searchPopup.input(page).press('Enter')
 }
 
+/** Submits a term from the home page's header search and waits for its search page. */
+export async function searchFromHome(page: Page, term: string) {
+  await openRoute(page, ROUTES.home)
+  await openSearch(page)
+  await submitSearch(page, term)
+  await expect(page).toHaveURL(atPath(ROUTES.search(term)))
+}
+
 /** Opens a product suggestion: arrow keys and Enter on desktop, a tap on the phone. */
 export async function chooseSearchProduct(
   page: Page,
@@ -794,27 +802,34 @@ export async function pickSearchWord(
   return products.map(({ name }) => name)
 }
 
-/** Checks the open search suggests exactly these products. */
-export async function expectSearchProducts(page: Page, names: string[]) {
-  await expect(searchPopup.products(page)).toHaveCount(names.length)
+/** Checks `scope` links exactly these products, each as often as `names` holds it. */
+async function expectProductLinks(scope: Locator, names: string[]) {
+  await expect(productLinks(scope)).toHaveCount(names.length)
   for (const name of new Set(names)) {
-    await expect(searchPopup.product(page, name)).toHaveCount(
+    await expect(productLink(scope, name)).toHaveCount(
       names.filter((candidate) => candidate === name).length
     )
   }
 }
 
-/** The search page's heading: the term and, once the search answered, its result count. */
-const searchHeading = (term: string) =>
+/** Checks the open search suggests exactly these products. */
+export async function expectSearchProducts(page: Page, names: string[]) {
+  await expectProductLinks(searchPopup.dialog(page), names)
+}
+
+/** The search page's heading: the term and, once the search answered, its result count (any, or `count`). */
+const searchHeading = (term: string, count?: number) =>
   new RegExp(
     `^${escapeRegExp(t('searchResults.titlePrefix'))}\\s*“${escapeRegExp(
       term
-    )}”\\s*\\((\\d+) ${escapeRegExp(t('searchResults.articles'))}\\)$`
+    )}”\\s*\\((${count ?? '\\d+'}) ${escapeRegExp(t('searchResults.articles'))}\\)$`
   )
 
 export const searchPage = {
   heading: (page: Page) => h1(page, startsWith(t('searchResults.titlePrefix'))),
-  resultHeading: (page: Page, term: string) => h1(page, searchHeading(term)),
+  /** The heading once the search for `term` answered; with `count`, only when it found that many. */
+  resultHeading: (page: Page, term: string, count?: number) =>
+    h1(page, searchHeading(term, count)),
   emptyTitle: (page: Page, term: string) =>
     layout
       .main(page)
@@ -898,6 +913,52 @@ export async function readSearchResultCount(
       'search result count'
     )
   )
+}
+
+/** What the search page for `term` found: its result count and the product names of its first page. */
+export interface SearchResults {
+  count: number
+  names: string[]
+}
+
+/** Reads the open search page's result count and first-page product names: test data, not a check. */
+export async function readSearchResults(
+  page: Page,
+  term: string
+): Promise<SearchResults> {
+  const count = await readSearchResultCount(page, term)
+  await expect(productList.tiles(page)).toHaveCount(
+    Math.min(count, ITEMS_PER_PAGE)
+  )
+  return { count, names: await readProductNames(productList.tiles(page)) }
+}
+
+/** Checks every product name holds `term` and none holds `synonym` (any case), so only a product's search keywords can match the synonym. */
+export function expectNamesHoldTermNotSynonym(
+  names: string[],
+  term: string,
+  synonym: string
+) {
+  const holds = (name: string, text: string) =>
+    name.toLowerCase().includes(text.toLowerCase())
+  expect(
+    names.filter((name) => !holds(name, term)),
+    `products whose name lacks "${term}"`
+  ).toEqual([])
+  expect(
+    names.filter((name) => holds(name, synonym)),
+    `products whose name holds "${synonym}"`
+  ).toEqual([])
+}
+
+/** Checks the search page for `term` found `count` results and shows exactly these products on its first page. */
+export async function expectSearchResults(
+  page: Page,
+  term: string,
+  { count, names }: SearchResults
+) {
+  await expect(searchPage.resultHeading(page, term, count)).toBeVisible()
+  await expectProductLinks(layout.main(page), names)
 }
 
 export const cartPage = {

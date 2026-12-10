@@ -109,6 +109,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Search**
   - picks a product suggestion and lands on its product page
   - submits a term, sees the result count and opens a result
+  - a synonym finds the same products as its search term
   - a search without matches offers a way back
   - picking a search word puts it in the box and suggests its products
   - Escape closes the search and keeps the shopper on the page
@@ -291,11 +292,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `openSearch(page)` — Opens the header search.
 - `typeInSearch(page, text)` — Types into the open search key by key, as a shopper does.
 - `submitSearch(page, term)` — Types a term into the open search and submits it with Enter.
+- `searchFromHome(page, term)` — Submits a term from the home page's header search and waits for its search page.
 - `chooseSearchProduct(page, name, isMobile)` — Opens a product suggestion: arrow keys and Enter on desktop, a tap on the phone.
 - `readOtherSearchWord(page, typed)` — A search-word suggestion of the open search other than the typed text.
 - `pickSearchWord(page, word)` — Picks a search-word suggestion and returns the product names the search answers for it.
+- `expectProductLinks(scope, names)` _(this file only)_ — Checks `scope` links exactly these products, each as often as `names` holds it.
 - `expectSearchProducts(page, names)` — Checks the open search suggests exactly these products.
-- `searchHeading(term)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count.
+- `searchHeading(term, count)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count (any, or `count`).
 - `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`
 - `notFoundPage`: `heading`
 - `errorState`: `message` — What a page shows in place of content it could not load.
@@ -304,6 +307,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these.
 - `expectProductPage(page, href)` — Checks the shopper is on the product page a product link led to.
 - `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
+- `readSearchResults(page, term)` — Reads the open search page's result count and first-page product names: test data, not a check.
+- `expectNamesHoldTermNotSynonym(names, term, synonym)` — Checks every product name holds `term` and none holds `synonym` (any case), so only a product's search keywords can match the synonym.
+- `expectSearchResults(page, term, { count, names })` — Checks the search page for `term` found `count` results and shows exactly these products on its first page.
 - `cartPage`: `heading`, `emptyMessage`, `loadError`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `prices`, `summaryRow`
 - `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
 - `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
