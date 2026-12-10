@@ -12,6 +12,7 @@ import { TailoredSlugs } from '../config/tailored-slugs'
 import { fetchPublishedTailorings } from '../helpers/fetch-tailorings'
 import { applyTailoring } from '../mappers/product-tailoring'
 import type { ProductTailoringDataApiResponse } from '../schemas/product-tailoring'
+import { offeredVariants } from '../helpers/assortment'
 import { mapBadges } from '../mappers/badges'
 import { mapConfigurableOptions } from '../mappers/configurable-options'
 import { mapVariantToGallery } from '../mappers/gallery'
@@ -38,7 +39,10 @@ export class ProductService {
     variantId?: string
   ): Promise<ProductResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
-    const prices = await this.stores.priceSelection(currentLanguage)
+    const [prices, assortment] = await Promise.all([
+      this.stores.priceSelection(currentLanguage),
+      this.stores.assortment(currentLanguage),
+    ])
     const storeKey = this.stores.storeKey(currentLanguage)
 
     const byOriginalSlug = await this.findProduct(
@@ -81,11 +85,21 @@ export class ProductService {
     const { original } = found
     const product = applyTailoring(original, found.tailoring)
 
-    const masterVariant = product.masterVariant
-    const allVariants = [masterVariant, ...(product.variants || [])]
+    // Only the variants the store's assortment offers; a product it does not offer is not found
+    const offered = await offeredVariants(this.client, assortment, product.id)
+    const allVariants = [
+      product.masterVariant,
+      ...(product.variants || []),
+    ].filter((v) => offered?.(v.sku))
+    const [firstVariant] = allVariants
+    if (!firstVariant) {
+      throw new NotFoundException(
+        `Product not in the store's assortment for slug: ${productSlug}`
+      )
+    }
     const selectedVariant =
       (variantId && allVariants.find((v) => String(v.id) === variantId)) ||
-      masterVariant
+      firstVariant
 
     const name =
       mapLocalized(
