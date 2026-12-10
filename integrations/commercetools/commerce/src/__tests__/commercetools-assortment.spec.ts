@@ -171,6 +171,7 @@ async function addToCart(shop: Shop, productId: string, variantId?: string) {
   if (error) {
     throw error
   }
+  assert.equal(addedVariants(shop).length, before + 1, 'one line was added')
   return { added: addedVariants(shop).at(-1) }
 }
 
