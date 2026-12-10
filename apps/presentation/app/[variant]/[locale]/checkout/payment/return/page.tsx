@@ -1,8 +1,9 @@
 import { getTranslations } from 'next-intl/server'
 import { initRouteContext } from '@/lib/request-context/route-context'
-import { PaymentSuccessCallback } from '@/features/checkout/payment-success-callback'
+import { PaymentReturn } from '@/features/checkout/payment-return'
 import { StandardContainer } from '@/components/ui/standard-container'
 
+/** The one route the payment provider returns the shopper to. */
 export default async function Page({
   params,
 }: {
@@ -16,7 +17,7 @@ export default async function Page({
   return (
     <StandardContainer className='flex w-full flex-1 flex-col items-center justify-center py-8 pb-16 lg:py-16'>
       <h1 className='sr-only'>{t('paymentProcessing')}</h1>
-      <PaymentSuccessCallback />
+      <PaymentReturn />
     </StandardContainer>
   )
 }

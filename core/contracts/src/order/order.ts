@@ -23,15 +23,6 @@ export const OrderStateSchema = z.enum([
 export type OrderState = z.infer<typeof OrderStateSchema>
 
 /**
- * Create order request schema
- */
-export const CreateOrderRequestSchema = z.object({
-  cartId: z.string(),
-})
-
-export type CreateOrderRequest = z.infer<typeof CreateOrderRequestSchema>
-
-/**
  * Order response schema - includes full order details
  */
 export const OrderResponseSchema = z.object({

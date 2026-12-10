@@ -56,6 +56,23 @@ test("no other file of @config/shop may, and the wiring file may not reach into 
   );
 });
 
+test("the wiring file in @config/shop may not import a psp's page", async () => {
+  assert.deepEqual(
+    await errors(
+      "config/shop/src/integrations.generated.ts",
+      "import { PaymentPage } from '@integrations/mock-psp/page'\n",
+    ),
+    ["shopin/no-integration-imports"],
+  );
+});
+
+test("the storefront's server wiring may not import an integration's root", async () => {
+  assert.deepEqual(
+    await errors("apps/presentation/lib/integrations.generated.ts", IMPORT),
+    ["shopin/no-integration-imports"],
+  );
+});
+
 const TEST_HELPER =
   "import { calledWith } from '@core/contracts/testing/mock-calls'\n";
 
