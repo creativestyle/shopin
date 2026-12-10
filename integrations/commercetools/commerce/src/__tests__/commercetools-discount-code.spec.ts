@@ -94,34 +94,34 @@ describe('toDiscountCodeError', () => {
   }
 })
 
-describe('CartService.addDiscountCode', () => {
-  function createService(...postResults: (() => Promise<unknown>)[]) {
-    const post =
-      mock.fn<
-        (request: {
-          body: { version: number; actions: unknown[] }
-        }) => { execute: () => Promise<unknown> } | undefined
-      >()
-    postResults.forEach((result, call) =>
-      post.mock.mockImplementationOnce(() => ({ execute: result }), call)
-    )
-    const getVersion = mock.fn(async () => ({ body: apiCart() }))
-    const client = {
-      me: () => ({
-        carts: () => ({
-          withId: () => ({ get: () => ({ execute: getVersion }), post }),
-        }),
+function createService(...postResults: (() => Promise<unknown>)[]) {
+  const post =
+    mock.fn<
+      (request: {
+        body: { version: number; actions: unknown[] }
+      }) => { execute: () => Promise<unknown> } | undefined
+    >()
+  postResults.forEach((result, call) =>
+    post.mock.mockImplementationOnce(() => ({ execute: result }), call)
+  )
+  const getVersion = mock.fn(async () => ({ body: apiCart() }))
+  const client = {
+    me: () => ({
+      carts: () => ({
+        withId: () => ({ get: () => ({ execute: getVersion }), post }),
       }),
-    }
-    const service = new CartService(
-      { getClient: async () => client } as never,
-      {} as never,
-      { getCurrentLanguage: () => 'en-US' } as never,
-      fakeStores()
-    )
-    return { service, post, getVersion }
+    }),
   }
+  const service = new CartService(
+    { getClient: async () => client } as never,
+    {} as never,
+    { getCurrentLanguage: () => 'en-US' } as never,
+    fakeStores()
+  )
+  return { service, post, getVersion }
+}
 
+describe('CartService.addDiscountCode', () => {
   const sentActions = (
     post: ReturnType<typeof createService>['post'],
     call: number
@@ -254,5 +254,47 @@ describe('CartService.addDiscountCode', () => {
       .catch((caught: unknown) => caught)
 
     assert.equal((error as DiscountCodeError).reason, 'invalid')
+  })
+})
+
+describe('CartService line writes checked against a version', () => {
+  const conflict = () =>
+    Promise.reject({
+      statusCode: 409,
+      body: { errors: [{ code: 'ConcurrentModification' }] },
+    })
+
+  afterEach(() => mock.restoreAll())
+
+  it('sends the version the caller checked instead of re-reading it', async () => {
+    const { service, post, getVersion } = createService(() =>
+      Promise.resolve({ body: apiCart() })
+    )
+
+    await service.removeCartItem('cart-1', 'line-1', { expectedVersion: 2 })
+
+    assert.equal(post.mock.calls[0]?.arguments[0].body.version, 2)
+    assert.equal(getVersion.mock.callCount(), 0)
+  })
+
+  it('throws CartVersionConflictError when the cart moved past the checked version', async () => {
+    const { service } = createService(conflict)
+
+    const error = await service
+      .updateCartItem('cart-1', 'line-1', 2, { expectedVersion: 2 })
+      .catch((caught: unknown) => caught)
+
+    assert.ok(error instanceof CartVersionConflictError)
+  })
+
+  it('passes a conflict on a version it read itself through unchanged', async () => {
+    const { service } = createService(conflict)
+
+    const error = await service
+      .removeCartItem('cart-1', 'line-1')
+      .catch((caught: unknown) => caught)
+
+    assert.equal((error as { statusCode?: number }).statusCode, 409)
+    assert.ok(!(error instanceof CartVersionConflictError))
   })
 })

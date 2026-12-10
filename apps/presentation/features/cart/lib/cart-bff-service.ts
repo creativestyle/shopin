@@ -52,7 +52,10 @@ export class CartService extends BaseService {
     lineItemId: string
     quantity: number
   }): Promise<CartResponse> {
-    const validatedRequest = UpdateCartItemRequestSchema.parse(request)
+    // The BFF reads 0 as removal; the storefront removes a line only through removeItem
+    const validatedRequest = UpdateCartItemRequestSchema.refine(
+      ({ quantity }) => quantity >= 1
+    ).parse(request)
     const data = await this.put<CartResponse>('/cart/items', validatedRequest)
     return CartResponseSchema.parse(data)
   }

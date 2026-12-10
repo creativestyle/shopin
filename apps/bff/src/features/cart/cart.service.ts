@@ -86,18 +86,24 @@ export class CartService extends BaseAuthenticatedService {
         cartId,
         request.productId,
         request.variantId,
-        request.quantity
+        request.quantity,
+        { expectedVersion: request.version }
       )
     )
   }
 
+  /** Quantity 0 removes the line. */
   async updateCartItem(request: UpdateCartItemRequest): Promise<CartResponse> {
+    if (request.quantity === 0) {
+      return this.removeCartItem(request)
+    }
     return this.withCartId(
       (cartId) =>
         this.getCartService().updateCartItem(
           cartId,
           request.lineItemId,
-          request.quantity
+          request.quantity,
+          { expectedVersion: request.version }
         ),
       { retry: false }
     )
@@ -106,7 +112,9 @@ export class CartService extends BaseAuthenticatedService {
   async removeCartItem(request: RemoveCartItemRequest): Promise<CartResponse> {
     return this.withCartId(
       (cartId) =>
-        this.getCartService().removeCartItem(cartId, request.lineItemId),
+        this.getCartService().removeCartItem(cartId, request.lineItemId, {
+          expectedVersion: request.version,
+        }),
       { retry: false }
     )
   }
@@ -317,21 +325,25 @@ export class CartService extends BaseAuthenticatedService {
     }
   }
 
-  /** On a stale cart id: new cart, then retry once (or return it empty when `retry: false`) */
+  /** On a stale cart id: new cart, then retry once (or return it empty when `retry: false`). A cart changed since the version the caller read: 409. */
   private async withCartId(
     operation: (cartId: string) => Promise<CartResponse>,
     { retry = true }: { retry?: boolean } = {}
   ): Promise<CartResponse> {
     const cartId = await this.getOrCreateCartId()
     try {
-      return await operation(cartId)
+      return await operation(cartId).catch(async (error: unknown) => {
+        if (!(await this.isStaleCartError(error, cartId))) {
+          throw error
+        }
+        await this.clearCartId()
+        const cart = await this.createCart()
+        return retry ? await operation(cart.id) : cart
+      })
     } catch (error) {
-      if (!(await this.isStaleCartError(error, cartId))) {
-        throw error
-      }
-      await this.clearCartId()
-      const cart = await this.createCart()
-      return retry ? await operation(cart.id) : cart
+      throw error instanceof CartVersionConflictError
+        ? new ConflictException()
+        : error
     }
   }
 

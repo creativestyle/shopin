@@ -73,6 +73,7 @@ export function makeProbeProduct(
     breadcrumb: [{ label: dataSource, path: `/p/${slug}` }],
     product: {
       id: `probe-${slug}`,
+      variantId: '1',
       name: `${label} — ${slug}`,
       slug,
       price: { regularPriceInCents: 999, currency: 'EUR' },
@@ -132,6 +133,7 @@ function makeProduct(
     breadcrumb: [{ label: name, path: `/p/${slug}` }],
     product: {
       id,
+      variantId: '1',
       name: draft ? `DRAFT: ${name}` : name,
       slug,
       price: { regularPriceInCents: 4999, currency: 'EUR' },

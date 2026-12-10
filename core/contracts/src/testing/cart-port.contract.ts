@@ -11,6 +11,8 @@ export interface CartPortContractSetup {
   discountCodes: { valid: [string, string]; invalid: string }
   /** A field the integration declares writable, taking a string. */
   writableField: string
+  /** A product the cart can add as a line. */
+  product: () => { productId: string; variantId?: string }
 }
 
 /** What every commerce integration's cart port does, whichever platform is behind it. */
@@ -97,6 +99,67 @@ export function describeCartPortContract(
         { name: 'DiscountCodeError', reason: 'invalid' }
       )
       assert.deepEqual(codesOf(await service.getCart(cartId)), [])
+    })
+  })
+
+  describe(`${name} cart port: lines checked against a cart version`, () => {
+    const lineOf = async (service: CartService, cartId: string) => {
+      const { productId, variantId } = setup.product()
+      const cart = await service.addToCart(cartId, productId, variantId)
+      const line = cart.lineItems.find((item) => item.productId === productId)
+      assert.ok(line, 'the added product has a line')
+      return { checked: cart.version, lineItemId: line.id }
+    }
+    const linesOf = async (service: CartService, cartId: string) =>
+      (await service.getCart(cartId)).lineItems.map(({ id, quantity }) => ({
+        id,
+        quantity,
+      }))
+
+    it('refuses an add checked against an older cart version', async () => {
+      const { service, cartId } = await start()
+      const { checked } = await lineOf(service, cartId)
+      await service.addToCart(cartId, setup.product().productId)
+      const lines = await linesOf(service, cartId)
+      const { productId, variantId } = setup.product()
+
+      await assert.rejects(
+        service.addToCart(cartId, productId, variantId, 1, {
+          expectedVersion: checked,
+        }),
+        { name: 'CartVersionConflictError' }
+      )
+      assert.deepEqual(await linesOf(service, cartId), lines)
+    })
+
+    it('refuses a quantity change checked against an older cart version', async () => {
+      const { service, cartId } = await start()
+      const { checked, lineItemId } = await lineOf(service, cartId)
+      await service.updateCartItem(cartId, lineItemId, 2)
+      const lines = await linesOf(service, cartId)
+
+      await assert.rejects(
+        service.updateCartItem(cartId, lineItemId, 3, {
+          expectedVersion: checked,
+        }),
+        { name: 'CartVersionConflictError' }
+      )
+      assert.deepEqual(await linesOf(service, cartId), lines)
+    })
+
+    it('refuses a removal checked against an older cart version', async () => {
+      const { service, cartId } = await start()
+      const { checked, lineItemId } = await lineOf(service, cartId)
+      await service.updateCartItem(cartId, lineItemId, 2)
+      const lines = await linesOf(service, cartId)
+
+      await assert.rejects(
+        service.removeCartItem(cartId, lineItemId, {
+          expectedVersion: checked,
+        }),
+        { name: 'CartVersionConflictError' }
+      )
+      assert.deepEqual(await linesOf(service, cartId), lines)
     })
   })
 

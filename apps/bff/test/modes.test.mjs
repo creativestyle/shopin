@@ -204,7 +204,7 @@ test(
     const { shopper, csrf, signIn } = await shopperWithAccount()
     const added = await shopper.post('/bff/cart/items', csrf, {
       productId: 'boot-product',
-      variantId: 'boot-variant',
+      variantId: '1',
       quantity: 2,
     })
     assert.equal(added.status, 201)

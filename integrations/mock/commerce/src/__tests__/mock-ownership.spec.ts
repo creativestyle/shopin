@@ -128,14 +128,14 @@ describe('mock customer, cart and order ownership', () => {
     const { version } = await services.cart.addToCart(
       customerCart.id,
       'p-1',
-      'v-1'
+      '1'
     )
 
     const guest = guestSession()
     services.useToken(guest.accessToken)
     const guestCart = await services.cart.createCart()
-    await services.cart.addToCart(guestCart.id, 'p-1', 'v-1')
-    await services.cart.addToCart(guestCart.id, 'p-2', 'v-2')
+    await services.cart.addToCart(guestCart.id, 'p-1', '1')
+    await services.cart.addToCart(guestCart.id, 'p-2', '2')
 
     services.useToken(signIn(customerId, guest.accessToken).accessToken)
 

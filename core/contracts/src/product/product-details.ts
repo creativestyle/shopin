@@ -6,7 +6,7 @@ import { BaseEntityResponseSchema } from '../core/base-entity'
 import { ConfigurableOptionResponseSchema } from './configurable-option'
 
 export const ProductDetailsResponseSchema = BaseEntityResponseSchema.extend({
-  variantId: z.string().optional(),
+  variantId: z.string(),
   // Absent when the product has no price in the store currency (not sellable there).
   price: BasicPriceResponseSchema.optional(),
   gallery: ProductGalleryResponseSchema,

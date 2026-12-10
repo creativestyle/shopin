@@ -13,6 +13,7 @@ import {
   ApiOkResponse,
   ApiCreatedResponse,
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger'
 import { CartService } from './cart.service'
@@ -82,6 +83,9 @@ export class CartController {
   @ApiBadRequestResponse({
     description: 'Invalid request data',
   })
+  @ApiConflictResponse({
+    description: 'The cart changed since the version sent in the body',
+  })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
   })
@@ -97,10 +101,13 @@ export class CartController {
   @UseCsrfGuard()
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
-    description: 'Cart item updated successfully',
+    description: 'Cart item updated successfully; quantity 0 removes the line',
   })
   @ApiBadRequestResponse({
     description: 'Invalid request data',
+  })
+  @ApiConflictResponse({
+    description: 'The cart changed since the version sent in the body',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
@@ -121,6 +128,9 @@ export class CartController {
   })
   @ApiBadRequestResponse({
     description: 'Invalid request data',
+  })
+  @ApiConflictResponse({
+    description: 'The cart changed since the version sent in the body',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
