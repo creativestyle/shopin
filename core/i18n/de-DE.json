@@ -72,8 +72,6 @@
     "mobileNavigationMenu": "Mobile Navigation Menü",
     "toggleMobileMenu": "Mobile Menü umschalten",
     "wishlist": "Wunschliste",
-    "stores": "Stores",
-    "shopinclub": "SHOPINCLUB",
     "contact": "Kontakt",
     "faqHelp": "FAQ / Hilfe",
     "countries": {
@@ -118,7 +116,6 @@
     "footerTitle": "Region und Sprache"
   },
   "userMenu": {
-    "storeLocator": "Store Locator",
     "account": "Konto",
     "wishlist": "Wunschliste",
     "cart": "Warenkorb",
@@ -138,7 +135,6 @@
       "notSoldHere": "In diesem Shop nicht erhältlich",
       "size": "Größe",
       "findYourSize": "Finde deine Größe",
-      "reserveInStore": "Im Store reservieren",
       "wishlistSaveAria": "Zur Wunschliste speichern",
       "wishlistRemoveAria": "Von der Wunschliste entfernen",
       "addToBasket": "In den Warenkorb",
@@ -162,11 +158,10 @@
   },
   "productCollection": {
     "sorting": {
-      "top-sellers": "Bestseller",
+      "best-match": "Relevanz",
       "price-asc": "Preis: aufsteigend",
       "price-desc": "Preis: absteigend",
       "newest": "Neueste",
-      "review-score": "Beste Bewertung",
       "name-asc": "Name: A bis Z",
       "name-desc": "Name: Z bis A"
     },
@@ -174,6 +169,7 @@
       "showCategories": "Kategorien einblenden",
       "hideCategories": "Kategorien ausblenden",
       "sortBy": "Sortieren nach",
+      "sortByValue": "Sortieren nach: {value}",
       "allFilters": "Alle Filter"
     },
     "filters": {
@@ -342,7 +338,7 @@
       "confirmPasswordLabel": "Passwort bestätigen",
       "termsTextPrefix": "Ich habe die ",
       "termsLink": "Teilnahmebedingungen",
-      "termsTextMiddle": " des SHOPINCLUBs gelesen und bin damit einverstanden, auf die ",
+      "termsTextMiddle": " dieses Shops gelesen und bin damit einverstanden, auf die ",
       "privacyLink": "Datenschutzerklärung",
       "termsTextSuffix": " bin ich hingewiesen worden.",
       "submitButton": "kostenlos registrieren",
@@ -674,6 +670,7 @@
     },
     "createAccount": {
       "title": "Konto erstellen",
+      "description": "Erstellen Sie ein Konto, um Ihre Bestellungen zu sehen und Ihre Adressen zu speichern.",
       "button": "Jetzt Konto erstellen"
     },
     "shipping": {

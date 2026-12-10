@@ -17,7 +17,7 @@ export const BuyBoxInfo: React.FC<BuyBoxInfoProps> = ({
 }) => {
   return (
     <div className={className}>
-      {/* Availability + Reserve in store */}
+      {/* Availability */}
       <div className='mt-3 flex flex-col gap-2 text-sm/[1.6] text-gray-950'>
         {deliveryEstimate && (
           <div className='flex items-center gap-3'>

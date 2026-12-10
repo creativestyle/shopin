@@ -38,6 +38,18 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a product page promises no loyalty bonus
   - a product two categories list opens the same product page from both
 
+#### journeys/browse/missing-feature-copy.spec.ts
+
+- **Missing feature copy**
+  - the product page shows no loyalty bonus or reserve in store
+  - the phone menu links to no store locator or loyalty club
+
+#### journeys/browse/sorting.spec.ts
+
+- **Sorting**
+  - the ${listing} sort menu offers exactly the orders a ${listing} supports
+  - the ${listing} sort control is named with its purpose and the ${listing}'s default order
+
 #### journeys/cart/cart-edit-promo-code.spec.ts
 
 - **Cart edit and promo code**
@@ -99,6 +111,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Search**
   - picks a product suggestion and lands on its product page
   - submits a term, sees the result count and opens a result
+  - a synonym finds the same products as its search term
   - a search without matches offers a way back
   - picking a search word puts it in the box and suggests its products
   - Escape closes the search and keeps the shopper on the page
@@ -246,7 +259,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
 - `readProductHref(link)` — The product page a product link leads to.
 - `outsideInert(page)` _(this file only)_
-- `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll` _(this file only)_ — The main navigation: links in the header on desktop, a menu sheet on the phone.
+- `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links` — The main navigation: links in the header on desktop, a menu sheet on the phone.
+- `openPhoneMenu(page)` — Opens the phone menu.
 - `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
 - `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
 - `languageName(locale)` _(this file only)_ — A language as the switcher names it, in its own language: English, Deutsch.
@@ -256,10 +270,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_
 - `h1(page, name)` _(this file only)_
-- `categoryPage`: `sortBy`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`
+- `categoryPage`: `sortBy`, `sortMenu`, `sortOptions`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`
 - `facetOptionLabel(option)` _(this file only)_
 - `applyFilter(page, { facet, option })` — Applies one facet option in the filter drawer.
 - `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
+- `sortLabel(option)` — A sort order's label, as the sort menu shows it.
+- `openSortMenu(page)` — Opens the sort menu of a category or the search page.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
@@ -278,11 +294,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `openSearch(page)` — Opens the header search.
 - `typeInSearch(page, text)` — Types into the open search key by key, as a shopper does.
 - `submitSearch(page, term)` — Types a term into the open search and submits it with Enter.
+- `searchFromHome(page, term)` — Submits a term from the home page's header search and waits for its search page.
 - `chooseSearchProduct(page, name, isMobile)` — Opens a product suggestion: arrow keys and Enter on desktop, a tap on the phone.
 - `readOtherSearchWord(page, typed)` — A search-word suggestion of the open search other than the typed text.
 - `pickSearchWord(page, word)` — Picks a search-word suggestion and returns the product names the search answers for it.
+- `expectProductLinks(scope, names)` _(this file only)_ — Checks `scope` links exactly these products, each as often as `names` holds it.
 - `expectSearchProducts(page, names)` — Checks the open search suggests exactly these products.
-- `searchHeading(term)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count.
+- `searchHeading(term, count)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count (any, or `count`).
 - `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`
 - `notFoundPage`: `heading`
 - `errorState`: `message` — What a page shows in place of content it could not load.
@@ -291,6 +309,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these.
 - `expectProductPage(page, href)` — Checks the shopper is on the product page a product link led to.
 - `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
+- `readSearchResults(page, term)` — Reads the open search page's result count and first-page product names: test data, not a check.
+- `expectNamesHoldTermNotSynonym(names, term, synonym)` — Checks every product name holds `term` and none holds `synonym` (any case), so only a product's search keywords can match the synonym.
+- `expectSearchResults(page, term, { count, names })` — Checks the search page for `term` found `count` results and shows exactly these products on its first page.
 - `cartPage`: `heading`, `emptyMessage`, `loadError`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `prices`, `summaryRow`
 - `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
 - `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
@@ -398,6 +419,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
+- `MISSING_FEATURE_COPY`: `buyBox`, `menuLink` — Copy of features the shop does not have (loyalty bonus, reserve in store, store locator, the loyalty club), in every storefront language: none of it may show again. Not from core/i18n, whose keys for it are gone.
 
 #### journeys/support/test-data/mock.ts
 
