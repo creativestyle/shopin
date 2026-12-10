@@ -178,16 +178,18 @@ export class CartService {
     this.logger.setContext(CartService.name)
   }
 
-  /** Refuses (400) a product or variant the language's store does not sell. */
+  /** Refuses a product or variant the language's store does not sell as not sold. */
   private checkAssortment(productId: string, variantId?: string) {
     const language = this.languageProvider.getCurrentLanguage()
     const getFaker = () => this.mockApi.getFaker()
     if (
       !isProductIdInMockAssortment(getFaker, language, productId, variantId)
     ) {
-      throw new BadRequestException(
-        `Product ${productId} is not in the store's assortment`
-      )
+      throw new LineItemNotSoldError({
+        cause: new BadRequestException(
+          `Product ${productId} is not in the store's assortment`
+        ),
+      })
     }
   }
 

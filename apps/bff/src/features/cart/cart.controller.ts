@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -26,6 +27,7 @@ import {
   ApplyDiscountCodeRequestSchema,
   RemoveDiscountCodeRequestSchema,
   SetCartFieldsRequestSchema,
+  LineItemNotSoldError,
 } from '@core/contracts/cart/cart'
 import {
   ShippingMethodsResponseSchema,
@@ -80,7 +82,8 @@ export class CartController {
     description: 'Item added to cart successfully',
   })
   @ApiBadRequestResponse({
-    description: 'Invalid request data',
+    description:
+      'Invalid request data, or a product or variant the shop no longer sells (e.g. outside the store assortment)',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
@@ -88,9 +91,14 @@ export class CartController {
   async addToCart(
     @ZodBody(AddToCartRequestSchema) request: AddToCartRequest
   ): Promise<CartResponse> {
-    return CartResponseSchema.strip().parse(
-      await this.cartService.addToCart(request)
-    )
+    const cart = await this.cartService
+      .addToCart(request)
+      .catch((error: unknown) => {
+        throw error instanceof LineItemNotSoldError
+          ? new BadRequestException(error.message, { cause: error })
+          : error
+      })
+    return CartResponseSchema.strip().parse(cart)
   }
 
   @Put('items')

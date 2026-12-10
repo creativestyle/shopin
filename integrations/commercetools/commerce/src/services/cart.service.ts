@@ -404,7 +404,7 @@ export class CartService {
     )
   }
 
-  /** The variant to add, the first offered when none is given; 400 for one outside the store's assortment. */
+  /** The variant to add, the first offered when none is given; one outside the store's assortment is not sold. */
   private async offeredVariantId(
     language: string,
     productId: string,
@@ -418,7 +418,7 @@ export class CartService {
       `Product ${productId}${variantId ? ` variant ${variantId}` : ''} is not in the assortment of commercetools Store "${assortment.storeKey}"`
     )
     if (assortment.kind === 'none') {
-      throw refused
+      throw new LineItemNotSoldError({ cause: refused })
     }
     const client = this.serverClientService.getClient()
     const [offered, product] = await Promise.all([
@@ -442,7 +442,7 @@ export class CartService {
       .filter((v) => v && offered?.(v.sku))
       .find((v) => variantId === undefined || v?.id === variantId)
     if (!variant) {
-      throw refused
+      throw new LineItemNotSoldError({ cause: refused })
     }
     return variant.id
   }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, describe, it, mock } from 'node:test'
 import { BadRequestException, NotFoundException } from '@nestjs/common'
+import { LineItemNotSoldError } from '@core/contracts/cart/cart'
 import type { Faker } from '@faker-js/faker' with {
   'resolution-mode': 'import',
 }
@@ -182,10 +183,12 @@ describe('mock store assortment', () => {
       return service.addToCart(cart.id, productId, variantId)
     }
 
-    it('refuses the product outside the de-DE store with a 400', async () => {
+    it('refuses the product outside the de-DE store as no longer sold, a 400 on the cart route', async () => {
       await assert.rejects(
         addToCart('de-DE', productOutsideAssortment, '1'),
-        BadRequestException
+        (error: unknown) =>
+          error instanceof LineItemNotSoldError &&
+          error.cause instanceof BadRequestException
       )
       const cart = await addToCart('en-US', productOutsideAssortment, '1')
       assert.equal(cart.itemCount, 1)
@@ -194,7 +197,7 @@ describe('mock store assortment', () => {
     it('refuses only the excluded variant in the de-DE store', async () => {
       await assert.rejects(
         addToCart('de-DE', productWithExcludedVariant, '2'),
-        BadRequestException
+        LineItemNotSoldError
       )
       const cart = await addToCart('de-DE', productWithExcludedVariant, '1')
       assert.equal(cart.itemCount, 1)
