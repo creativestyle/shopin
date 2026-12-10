@@ -253,7 +253,7 @@ export function recordBackend(
 export function replayBackend(file: string, fakeEnv: Record<string, string>) {
   if (!existsSync(file)) {
     throw new Error(
-      `No recording at ${file}: run npm run record:contract first`
+      `No recording at ${file}: run npm run contract:record -w @integrations/commercetools-commerce first`
     )
   }
   const recording = JSON.parse(readFileSync(file, 'utf8')) as Recording

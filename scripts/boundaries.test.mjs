@@ -2,6 +2,7 @@
 // setup writes in @config/shop.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { globSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
@@ -199,4 +200,39 @@ test("BFF code that branches on a provider id fails", async () => {
     await errors("apps/bff/src/data-source/x.ts", "if (id === 'mock') {}\n"),
     ["shopin/no-vendor-name"],
   );
+});
+
+// The root files name no vendor but the mock every install starts from: CI, scripts and tasks reach an integration
+// through its descriptor. Substring, not \b: `_` is a word character, so `COMMERCETOOLS_STORE_KEYS` must match too.
+test("the root files name no vendor but the mock", () => {
+  const vendors = readdirSync(join(REPO, "integrations"), {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isDirectory() && entry.name !== "mock")
+    .map((entry) => entry.name);
+  const read = (path) => readFileSync(join(REPO, path), "utf8");
+  const { scripts } = JSON.parse(read("package.json"));
+  const lines = [
+    ...Object.entries(scripts).map(([name, line]) => [
+      `package.json scripts.${name}`,
+      line,
+    ]),
+    ...[
+      ...globSync(".github/workflows/*.{yml,yaml}", { cwd: REPO }),
+      "turbo.json",
+      ...globSync("scripts/**/*.{mjs,cjs,js,ts,sh}", { cwd: REPO }).filter(
+        (path) => !/\.test\.[cm]?[jt]s$/.test(path),
+      ),
+    ].flatMap((path) =>
+      read(path)
+        .split("\n")
+        .map((line, i) => [`${path}:${i + 1}`, line]),
+    ),
+  ];
+  const found = lines.flatMap(([where, line]) =>
+    vendors
+      .filter((vendor) => line.toLowerCase().includes(vendor))
+      .map((vendor) => `${where}: ${vendor}`),
+  );
+  assert.deepEqual(found, []);
 });
