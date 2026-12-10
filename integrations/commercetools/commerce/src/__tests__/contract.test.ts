@@ -6,6 +6,7 @@ import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import { commerceCatalogContract } from '@core/integration-kit/testing'
 import { ServerClientService } from '@integrations/commercetools-core'
 import { CommercetoolsStores } from '../config/stores'
+import { TailoredSlugs } from '../config/tailored-slugs'
 import { FilterableAttributesCacheService } from '../services/filterable-attributes-cache.service'
 import { NavigationService } from '../services/navigation.service'
 import { ProductCollectionService } from '../services/product-collection.service'
@@ -34,16 +35,17 @@ function backend(): Record<string, string | undefined> {
     return process.env
   }
   if (mode === 'replay') {
-    const { fetch, env, unused } = replayBackend(RECORDING, FAKE_ENV)
+    const { fetch, env, unused, missed } = replayBackend(RECORDING, FAKE_ENV)
     globalThis.fetch = fetch
     // a call the integration no longer makes is a change the recording should show
-    after(() =>
+    after(() => {
+      assert.deepEqual(missed, [], 'calls not in the recording: record again')
       assert.deepEqual(
         unused.map((e) => `${e.method} ${e.url}`),
         [],
         'recorded calls the contract no longer makes'
       )
-    )
+    })
     return env
   }
   globalThis.fetch = fakeCommercetoolsFetch
@@ -78,7 +80,12 @@ it(`holds the commerce catalog contract (${mode ?? 'fake client'})`, async () =>
       attributes,
       stores
     ),
-    productService: new ProductService(client, language, stores),
+    productService: new ProductService(
+      client,
+      language,
+      stores,
+      new TailoredSlugs(server)
+    ),
     productSearchService: new ProductSearchService(
       client,
       language,

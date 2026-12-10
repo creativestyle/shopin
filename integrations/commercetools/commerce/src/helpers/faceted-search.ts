@@ -27,6 +27,8 @@ export interface FacetedSearchParams {
   sortExpressions: SearchSorting[]
   language: string
   prices: PriceSelection
+  /** The commercetools Store whose product tailoring the cards show */
+  storeKey: string
   limit: number
   offset: number
   filterableAttributes: FilterableAttribute[]
@@ -52,6 +54,7 @@ export async function executeFacetedSearch(
     sortExpressions,
     language,
     prices,
+    storeKey,
     limit,
     offset,
     filterableAttributes,
@@ -104,7 +107,7 @@ export async function executeFacetedSearch(
   const ids = results.map((r) => r.id)
 
   const projections = ids.length
-    ? await fetchProjectionsByIds(client, ids, language, prices)
+    ? await fetchProjectionsByIds(client, ids, language, prices, storeKey)
     : []
 
   return {

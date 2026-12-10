@@ -186,7 +186,8 @@ describe('a clean recording', () => {
       'the token exchange is not recorded'
     )
     const unused = [...saved.exchanges]
-    const replay = replayFetch(unused)
+    const missed: string[] = []
+    const replay = replayFetch(unused, missed)
     const answer = await replay(
       'https://elsewhere.test/other-project/categories?limit=500'
     )
@@ -196,6 +197,7 @@ describe('a clean recording', () => {
       replay('https://elsewhere.test/project/categories?limit=1'),
       /not in the recording: GET \/categories\?limit=1/
     )
+    assert.deepEqual(missed, ['GET /categories?limit=1'])
   })
 })
 
@@ -243,6 +245,29 @@ describe('the recorder keeps only what the contract reads', () => {
     assert.deepEqual(
       recorded.map(({ url }) => url),
       ['/stores/key=us-store', '']
+    )
+  })
+
+  it("records a store's product tailoring read, never a write to it or another in-store call", async () => {
+    const recorded: Exchange[] = []
+    const record = recordingFetch(real, recorded)
+    const tailoring = '/in-store/key=us-store/product-tailoring'
+
+    await record(`https://api.example.test/project${tailoring}?limit=1`)
+    await assert.rejects(
+      record(`https://api.example.test/project${tailoring}`, {
+        method: 'POST',
+      }),
+      /not recorded: POST/
+    )
+    await assert.rejects(
+      record('https://api.example.test/project/in-store/key=us-store/carts'),
+      /not recorded: GET/
+    )
+
+    assert.deepEqual(
+      recorded.map(({ url }) => url),
+      [`${tailoring}?limit=1`]
     )
   })
 

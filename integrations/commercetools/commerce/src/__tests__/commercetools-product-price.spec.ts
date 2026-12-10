@@ -2,6 +2,7 @@ import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { calledWith } from '@core/contracts/testing/mock-calls'
 import { fakeStores } from './fake-stores'
+import { fakeTailoredSlugs, tailoringApi } from './fake-tailoring'
 import { ProductService } from '..'
 
 type Price = {
@@ -70,12 +71,13 @@ function createService(
   const get = mock.fn<(request: { queryArgs: object }) => unknown>(() => ({
     execute: async () => ({ body: { results: [product] } }),
   }))
-  const client = { productProjections: () => ({ get }) }
+  const client = { productProjections: () => ({ get }), ...tailoringApi().api }
   const languageProvider = { getCurrentLanguage: () => language }
   const service = new ProductService(
     client as never,
     languageProvider as never,
-    fakeStores()
+    fakeStores(),
+    fakeTailoredSlugs(client)
   )
   return { service, get }
 }
