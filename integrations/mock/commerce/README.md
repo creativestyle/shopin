@@ -8,6 +8,17 @@ Implements the commerce port, like `@integrations/commercetools-commerce`. Its p
 
 A search term starting with `zzz` finds nothing, so tests can reach the empty search state.
 
+A few products carry search keywords per language, the way a merchant adds them to a product in the commerce platform's back office (`SEARCH_CATALOGUE`). The search finds them by the start of a word of their name or of one of their keywords in the request's language, never by a keyword of another language, and a term that finds one of them finds only these, in a fixed order. So a name and its keyword find the same products:
+
+| Language | Name term | Keywords             | Products                                |
+| -------- | --------- | -------------------- | --------------------------------------- |
+| en-US    | `pants`   | `trousers`, `slacks` | `e2e-slim-fit-pants`, `e2e-cargo-pants` |
+| de-DE    | `hose`    | `beinkleid`, `buxe`  | `e2e-slim-fit-pants`, `e2e-cargo-pants` |
+| en-US    | `merino`  | `jumper`             | `e2e-merino-sweater`                    |
+| de-DE    | `merino`  | `strickpullover`     | `e2e-merino-sweater`                    |
+
+A catalogue product's page shows its catalogue name. Any other term gets products generated from it, their names containing the term.
+
 One product, `e2e-product-in-two-categories`, is listed first on two category pages, `e2e-category-a` and `e2e-category-b` (`PRODUCT_IN_TWO_CATEGORIES`), so tests can reach a product with two categories.
 
 Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.

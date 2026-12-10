@@ -4,10 +4,12 @@ import {
   type ProductProjectionApiResponse,
 } from '../schemas/product-projection'
 import { buildInClause } from './build-in-clause'
+import { fetchPublishedTailorings } from './fetch-tailorings'
+import { applyTailoring } from '../mappers/product-tailoring'
 import type { PriceSelection } from '../config/stores'
 
 /**
- * Fetches Product Projections by product IDs.
+ * Fetches Product Projections by product IDs, with the store's published tailoring merged in.
  * Used as the data-integration step after Product Search
  * (which no longer returns `productProjection` inline).
  *
@@ -17,7 +19,8 @@ export async function fetchProjectionsByIds(
   client: Client,
   ids: string[],
   language: string,
-  prices: PriceSelection
+  prices: PriceSelection,
+  storeKey: string
 ): Promise<ProductProjectionApiResponse[]> {
   if (ids.length === 0) {
     return []
@@ -25,21 +28,26 @@ export async function fetchProjectionsByIds(
 
   const wherePredicate = buildInClause('id', ids)
 
-  const response = await client
-    .productProjections()
-    .get({
-      queryArgs: {
-        where: wherePredicate,
-        staged: false,
-        localeProjection: language,
-        ...prices,
-        limit: ids.length,
-      },
-    })
-    .execute()
+  const [response, tailorings] = await Promise.all([
+    client
+      .productProjections()
+      .get({
+        queryArgs: {
+          where: wherePredicate,
+          staged: false,
+          localeProjection: language,
+          ...prices,
+          limit: ids.length,
+        },
+      })
+      .execute(),
+    fetchPublishedTailorings(client, storeKey, ids),
+  ])
 
   const parsed = ProductProjectionPagedQueryApiResponseSchema.parse(
     response.body
   )
-  return parsed.results
+  return parsed.results.map((product) =>
+    applyTailoring(product, tailorings?.get(product.id))
+  )
 }

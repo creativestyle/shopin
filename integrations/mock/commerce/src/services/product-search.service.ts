@@ -8,7 +8,9 @@ import type { ProductSearchResponse } from '@core/contracts/product-search/produ
 import { generateSeed } from '../helpers/generateSeed'
 import {
   createShopinProductCardList,
+  createShopinProductCardForSlug,
   buildFacetsFromProducts,
+  findSearchCatalogueProducts,
   withShopinVariantSummary,
   type ProductCardWithAttributes,
 } from '../generators'
@@ -38,7 +40,18 @@ export class ProductSearchService {
       return []
     }
 
+    const catalogueMatches = findSearchCatalogueProducts(
+      term,
+      this.languageProvider.getCurrentLanguage()
+    )
     const faker = this.mockApi.getFaker()
+    if (catalogueMatches.length > 0) {
+      return catalogueMatches.map(({ slug, name }) => {
+        const card = createShopinProductCardForSlug(faker, slug)
+        return { ...card, name, image: { ...card.image, alt: name } }
+      })
+    }
+
     faker.seed(generateSeed(`search-${term.toLocaleLowerCase()}`))
 
     const count = faker.number.int({

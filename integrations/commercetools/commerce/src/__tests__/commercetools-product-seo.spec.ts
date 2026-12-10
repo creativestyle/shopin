@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeStores } from './fake-stores'
+import { fakeTailoredSlugs, tailoringApi } from './fake-tailoring'
 import { ProductService } from '..'
 
 function createService(
@@ -21,12 +22,13 @@ function createService(
   const get = () => ({
     execute: async () => ({ body: { results: [product] } }),
   })
-  const client = { productProjections: () => ({ get }) }
+  const client = { productProjections: () => ({ get }), ...tailoringApi().api }
   const languageProvider = { getCurrentLanguage: () => language }
   return new ProductService(
     client as never,
     languageProvider as never,
-    fakeStores()
+    fakeStores(),
+    fakeTailoredSlugs(client)
   )
 }
 
