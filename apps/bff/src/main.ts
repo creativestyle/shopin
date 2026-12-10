@@ -2,7 +2,7 @@ import './tracing'
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 import { Logger } from 'nestjs-pino'
-import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger'
+import { setupApiDocs } from './common/api-docs/api-docs'
 import { HttpErrorFilter } from './common/filters/http-exception.filter'
 import {
   CORRELATION_ID_HEADER,
@@ -30,15 +30,8 @@ async function bootstrap() {
     allowedHeaders: DEFAULT_CORS_HEADERS,
     exposedHeaders: [CORRELATION_ID_HEADER],
   })
-  const config = new DocumentBuilder()
-    .setTitle('Shopin BFF')
-    .setDescription('The API description')
-    .setVersion('1.0')
-    .addTag('bff')
-    .build()
   app.setGlobalPrefix('bff')
-  const documentFactory = () => SwaggerModule.createDocument(app, config)
-  SwaggerModule.setup('api', app, documentFactory)
+  setupApiDocs(app)
   await app.listen(process.env.PORT ?? 4000)
 }
 bootstrap()

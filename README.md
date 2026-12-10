@@ -43,7 +43,7 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
    ```
 
    - **Storefront:** http://localhost:3000
-   - **BFF API:** http://localhost:4000 — Swagger: http://localhost:4000/bff/api
+   - **BFF API:** http://localhost:4000 — Swagger: http://localhost:4000/api (not served when `NODE_ENV=production`)
    - **Storybook:** http://localhost:6006
    - **Typedoc:** http://localhost:5000
 

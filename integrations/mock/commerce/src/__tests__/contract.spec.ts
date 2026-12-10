@@ -215,24 +215,25 @@ const sabotages: [string, (services: Services) => void, string?][] = [
   [
     'getOrder',
     (s) => {
-      const { createOrder } = s.orderService
+      const { createOrder } = s.paidOrderService
       let last: Awaited<ReturnType<typeof createOrder>>
-      s.orderService.createOrder = async (request) =>
-        (last = await createOrder.call(s.orderService, request))
-      s.orderService.getOrder = async () => last
+      s.paidOrderService.createOrder = async (cartId, payment) =>
+        (last = await createOrder.call(s.paidOrderService, cartId, payment))
+      s.orderService.getOrder = async () => last!
     },
     'hands any caller the order last created',
   ],
   [
     'getOrder',
     (s) => {
-      const { createOrder, getOrder } = s.orderService
+      const { createOrder } = s.paidOrderService
+      const { getOrder } = s.orderService
       let last: Awaited<ReturnType<typeof createOrder>>
-      s.orderService.createOrder = async (request) =>
-        (last = await createOrder.call(s.orderService, request))
+      s.paidOrderService.createOrder = async (cartId, payment) =>
+        (last = await createOrder.call(s.paidOrderService, cartId, payment))
       s.orderService.getOrder = async (id) =>
         owner && 'customerId' in owner
-          ? last
+          ? last!
           : getOrder.call(s.orderService, id)
     },
     'hands any signed-in customer the order last created',

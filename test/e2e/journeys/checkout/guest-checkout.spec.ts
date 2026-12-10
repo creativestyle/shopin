@@ -9,13 +9,13 @@ import {
   cartPage,
   expectOrderConfirmation,
   openRoute,
-  payOnMockedPaymentPage,
+  payOnDemoPaymentPage,
   placeOrder,
   readOneLineSummary,
 } from '../support/pages'
 import { PAYMENT_METHOD, ROUTES, uniqueEmail } from '../support/test-data'
 
-test.describe('Guest checkout', { tag: '@checkout' }, () => {
+test.describe('Guest checkout', { tag: ['@checkout', '@mock-psp'] }, () => {
   test(
     'guest checks out a one-line cart and sees the order confirmation',
     {
@@ -38,7 +38,7 @@ test.describe('Guest checkout', { tag: '@checkout' }, () => {
       const { itemName, total } = await readOneLineSummary(page)
 
       await placeOrder(page)
-      await payOnMockedPaymentPage(page)
+      await payOnDemoPaymentPage(page)
 
       await expectOrderConfirmation(page, {
         email,

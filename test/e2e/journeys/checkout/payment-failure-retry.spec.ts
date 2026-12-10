@@ -1,7 +1,7 @@
 /**
  * Payment failure and retry: a guest's payment declined on the test payment
- * page keeps the cart and addresses; a retry with another method places exactly
- * one order.
+ * page brings them back to the payment step with the cart and addresses kept; a
+ * retry with another method places exactly one order.
  */
 
 import {
@@ -11,13 +11,12 @@ import {
 } from '../support/checkout'
 import { expect, test } from '../support/fixtures'
 import {
-  atPath,
   checkoutPages,
-  declineOnMockedPaymentPage,
+  declineOnDemoPaymentPage,
   expectAddressesKept,
   expectOrderConfirmation,
   orderCompletePage,
-  payOnMockedPaymentPage,
+  payOnDemoPaymentPage,
   placeOrder,
   readOneLineSummary,
   summaryTotal,
@@ -25,12 +24,11 @@ import {
 import {
   OTHER_PAYMENT_METHOD,
   PAYMENT_METHOD,
-  ROUTES,
   TEST_DATA,
   uniqueEmail,
 } from '../support/test-data'
 
-test.describe('Payment failure', { tag: '@checkout' }, () => {
+test.describe('Payment failure', { tag: ['@checkout', '@mock-psp'] }, () => {
   test(
     'guest retries a declined payment with another method and gets one order',
     {
@@ -52,7 +50,7 @@ test.describe('Payment failure', { tag: '@checkout' }, () => {
       const { itemName, total } = await readOneLineSummary(page)
 
       await placeOrder(page)
-      await declineOnMockedPaymentPage(page)
+      await declineOnDemoPaymentPage(page)
 
       await expect(checkoutPages.paymentFailedMessage(page)).toBeVisible()
       await expect(checkoutPages.orderSummaryItems(page)).toHaveCount(1)
@@ -69,12 +67,6 @@ test.describe('Payment failure', { tag: '@checkout' }, () => {
         )
       ).toBeVisible()
       await expect(
-        checkoutPages.doneStepDetail(page, 'payment', PAYMENT_METHOD)
-      ).toBeVisible()
-
-      await checkoutPages.editStep(page, 'payment').click()
-      await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('payment')))
-      await expect(
         checkoutPages.paymentMethod(page, PAYMENT_METHOD)
       ).toBeChecked()
       await choosePaymentMethodAndReview(page, OTHER_PAYMENT_METHOD)
@@ -85,7 +77,7 @@ test.describe('Payment failure', { tag: '@checkout' }, () => {
       await expectAddressesKept(page)
 
       await placeOrder(page)
-      await payOnMockedPaymentPage(page)
+      await payOnDemoPaymentPage(page)
 
       const orderNumber = await expectOrderConfirmation(page, {
         email,

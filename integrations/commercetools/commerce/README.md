@@ -16,23 +16,25 @@ Create the API client in **Merchant Center → Settings → Developer settings �
 
 Every commercetools shop:
 
-| Scopes                                                                                                               | Used for                                                                  |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)  |
-| `create_anonymous_token`                                                                                             | Guest tokens                                                              |
-| `view_categories`                                                                                                    | Categories                                                                |
-| `view_products`                                                                                                      | Product types, inventory                                                  |
-| `view_stores`                                                                                                        | Stores by key                                                             |
-| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                            |
-| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in |
-| `view_customers`                                                                                                     | Customer lookup by e-mail                                                 |
-| `manage_payments`                                                                                                    | The payment authorization an order needs (the demo payment records it)    |
+| Scopes                                                                                                               | Used for                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)                                                 |
+| `create_anonymous_token`                                                                                             | Guest tokens                                                                                                             |
+| `view_categories`                                                                                                    | Categories                                                                                                               |
+| `view_products`                                                                                                      | Product types, inventory                                                                                                 |
+| `view_stores`                                                                                                        | Stores by key                                                                                                            |
+| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                                                                           |
+| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in                                                |
+| `view_customers`                                                                                                     | Customer lookup by e-mail                                                                                                |
+| `manage_orders`, `manage_payments`, `view_payments`                                                                  | Each payment the shopper starts (its provider id), and the order and payment that paid it, when the provider confirms it |
+
+Each payment the shopper starts is a commercetools Payment of the cart, by the provider's id (`interfaceId`), and stays there: the one that paid the order has a successful Charge or Authorization, one paid but not ordered a Refund in state `Initial` (refund due). Accepted risk: the shopper's token stays in the BFF's encrypted session, which sends no Payment updates through it; whoever got hold of one could, with `manage_my_payments`, add transactions to or delete that shopper's own Payments, affecting only their own cart, while the shop still orders only what the provider confirms.
 
 Only when the shop can serve a request without commercetools' own sign-in (an outside sign-in provider, or no sign-in at all), since commerce then acts for the shopper through the project API:
 
 | Scopes                                   | Used for                    |
 | ---------------------------------------- | --------------------------- |
-| `manage_orders`, `manage_shopping_lists` | Carts and orders, wishlists |
+| `manage_shopping_lists`                  | Wishlists                   |
 | `view_shipping_methods` or `view_orders` | Shipping methods for a cart |
 
 Only when `cartFields.writable` names a field (see [Cart fields](#cart-fields)):
@@ -88,13 +90,14 @@ A writable name must not also be a field of another Type a cart can carry: the c
 
 ### Cart contract against your project
 
-`npm run test:contract -w @integrations/commercetools-commerce` runs the cart port contract (discount codes, cart fields) against the project, with the `COMMERCETOOLS_*` variables of `.env` exported and:
+`npm run test:contract -w @integrations/commercetools-commerce` runs the cart port contract (discount codes, cart fields) and the paid-order port contract (payment attempts, orders) against the project, with the `COMMERCETOOLS_*` variables of `.env` exported and:
 
 - the `shopin-cart` Type with a `giftMessage` field of type `String`, and `view_types` on the API client
 - a published product whose master variant has a price in the currency of the shop's default language, for every customer (the first one found is used)
 - `manage_cart_discounts` and `manage_discount_codes`: the run creates two discount codes that stack, and deletes them and their cart discounts when it ends. Give the run an API client of its own with these scopes, exporting its id and secret as `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET` for the run only; never add them to the client the BFF uses, whose secret would then create discounts
+- `manage_orders`, `manage_payments` and `view_payments`, as for the BFF: the paid-order contract starts payments, orders carts and marks refunds (not checked up front: a missing one fails its tests with 403)
 
-What the project lacks is named in one error before any test runs. Each test makes a guest cart of its own, which is left in the project. A run that is killed leaves its cart discounts behind, expiring an hour after the run: their keys start with `shopin-contract-` and they are safe to delete.
+What else the project lacks is named in one error before any test runs. The guests are served through the project API (as for a sign-in outside commercetools), so a commercetools sign-in's own `me()` adding a Payment the project API made is not covered. Each test makes a guest cart of its own, which is left in the project, as are the paid-order contract's orders and Payments. A run that is killed leaves its cart discounts behind, expiring an hour after the run: their keys start with `shopin-contract-` and they are safe to delete.
 
 ## Synthetic orders
 

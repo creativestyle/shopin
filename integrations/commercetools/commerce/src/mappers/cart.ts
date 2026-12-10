@@ -11,6 +11,7 @@ import type {
 import { CART_FIELDS_MAX, CartFieldsSchema } from '@core/contracts/cart/cart'
 import { AddressBaseSchema } from '@core/contracts/address/address-base'
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
+import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { SHIPPING_METHOD_DELIVERY_TIME_FIELD } from '../schemas/shipping-method-custom'
 import { getLocalizedString } from '../helpers/get-localized-string'
@@ -274,13 +275,42 @@ function paymentStatus(
     : 'pending'
 }
 
-/** The cart's one payment (needs `paymentInfo.payments[*]` expanded) as a neutral summary. */
+/**
+ * A payment attempt's state by its transactions: refund due once the shop marked it (markRefundDue: a Refund or
+ * CancelAuthorization for the attempt's own provider id); else paid by a successful Charge or Authorization, whatever
+ * refunds came later (a return of goods).
+ */
+export function attemptState(
+  payment: ApiPayment['obj']
+): PaymentAttempt['state'] {
+  const transactions = payment?.transactions ?? []
+  const marked = transactions.some(
+    (t) =>
+      (t.type === 'Refund' || t.type === 'CancelAuthorization') &&
+      t.interactionId !== undefined &&
+      t.interactionId === payment?.interfaceId
+  )
+  if (marked) {
+    return 'refundDue'
+  }
+  return transactions.some(
+    (t) =>
+      (t.type === 'Charge' || t.type === 'Authorization') &&
+      t.state === 'Success'
+  )
+    ? 'paid'
+    : 'started'
+}
+
+/** The payment that paid the cart, else its latest (needs `paymentInfo.payments[*]` expanded), as a neutral summary. */
 export function mapPaymentInfo(
   paymentInfo: CartApiResponse['paymentInfo'],
   language: string,
   cartTotal: BasicPriceResponse
 ): CartResponse['paymentInfo'] {
-  const payment = paymentInfo?.payments?.[0]
+  const payments = paymentInfo?.payments ?? []
+  const payment =
+    payments.find(({ obj }) => attemptState(obj) === 'paid') ?? payments.at(-1)
   const info = payment?.obj?.paymentMethodInfo ?? payment?.paymentMethodInfo
   if (!payment || !info?.method || !info.paymentInterface) {
     return undefined

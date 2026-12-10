@@ -32,11 +32,13 @@ const ALWAYS = [
   'view_project_settings',
   'manage_customers',
   'view_customers',
+  // a paid cart's order and the payment that paid it, when the provider confirms it, with no shopper session
+  'manage_orders',
   'manage_payments',
+  'view_payments',
 ]
 // Customers and guests commercetools did not sign in: the project API on their behalf
 const OUTSIDE_SIGN_IN = [
-  'manage_orders',
   'manage_shopping_lists',
   'view_shipping_methods or view_orders',
 ]
@@ -54,12 +56,7 @@ describe('commercetools start-up credentials and scope check', () => {
     ])
     assert.deepEqual(
       missingScopes(
-        granted(
-          ...ALWAYS,
-          'manage_orders',
-          'manage_shopping_lists',
-          'view_orders'
-        ),
+        granted(...ALWAYS, 'manage_shopping_lists', 'view_orders'),
         'shop',
         true
       ),
@@ -98,10 +95,7 @@ describe('commercetools start-up credentials and scope check', () => {
 
   it('accepted credentials pass the check, naming the scopes the client lacks', async () => {
     const warn = silenceWarnings()
-    assert.equal(
-      await check({ scope: granted(...ALWAYS, 'manage_orders') }),
-      true
-    )
+    assert.equal(await check({ scope: granted(...ALWAYS) }), true)
     assert.ok(
       calledWith(
         warn,

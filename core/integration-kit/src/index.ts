@@ -34,9 +34,6 @@ export interface IntegrationDescriptor<C extends string = Category> {
   demo?: IntegrationOptions
   /** Integrations it only works with, per category (e.g. a platform's own sign-in needs that platform's commerce). */
   requires?: Readonly<Partial<Record<Category, string>>>
-  /** A psp whose payment page authorizes through the BFF's demo route, with no provider behind it: the BFF then
-   * records an authorization on the shopper's word. Read for the psp only; a real payment provider never sets it. */
-  demoAuthorization?: boolean
 }
 
 export function defineIntegration<C extends string>(
@@ -60,6 +57,7 @@ export interface PortServices {
     | 'customerAddressService'
     | 'customerLinkService'
     | 'orderService'
+    | 'paidOrderService'
     | 'wishlistService'
   >
   search: Pick<AllServices, 'searchService'>
@@ -108,6 +106,11 @@ export interface IntegrationPackage<C extends string = Category> {
   port: string
   /** Reads the platform's failures; the BFF answers each kind with its status. None: errors pass as thrown. */
   classifyError?: ClassifyError
+  /**
+   * psp only: a provider that confirms payments inside the BFF's process (the mock) calls the listener with the
+   * payment id, as a real one calls the shop's notify route.
+   */
+  onPaymentConfirmed?: (listener: (paymentId: string) => void) => void
   /** The `CredentialsCheck` class the module provides and exports (its own token). None: always available. Run for
    * SHOPin's categories only; an integration of a shop's own category is never checked. */
   credentialsCheck?: abstract new (...args: never[]) => CredentialsCheck

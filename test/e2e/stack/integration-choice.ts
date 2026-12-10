@@ -23,7 +23,7 @@ const first = (choices?: Choice | Choice[]) => {
 export interface IntegrationSet {
   demo: boolean
   /** The config's default per category (a demo visitor may choose others) */
-  serves: { commerce: string; search?: string; cms?: string }
+  serves: { commerce: string; search?: string; cms?: string; psp?: string }
 }
 
 export function resolveIntegrations(): IntegrationSet {
@@ -33,6 +33,7 @@ export function resolveIntegrations(): IntegrationSet {
       commerce: first(shop.commerce)!,
       search: first(shop.search),
       cms: first(shop.cms),
+      psp: first(shop.psp),
     },
   }
 }
