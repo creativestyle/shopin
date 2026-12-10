@@ -3,8 +3,6 @@
 import { Link } from '@/lib/navigation'
 import { useTranslations } from 'next-intl'
 import HeartIcon from '@/public/icons/heart.svg'
-import PinIcon from '@/public/icons/pin.svg'
-import AccountIcon from '@/public/icons/account.svg'
 import MailIcon from '@/public/icons/mail.svg'
 import HelpIcon from '@/public/icons/help.svg'
 import { CountryBlock } from '@/components/layout/footer/country-block'
@@ -15,8 +13,6 @@ interface NavigationFooterProps {
 
 const footerLinks = [
   { translationKey: 'wishlist', href: '/wishlist', icon: HeartIcon },
-  { translationKey: 'stores', href: '/stores', icon: PinIcon },
-  { translationKey: 'shopinclub', href: '/shopinclub', icon: AccountIcon },
   { translationKey: 'contact', href: '/contact', icon: MailIcon },
   { translationKey: 'faqHelp', href: '/faq', icon: HelpIcon },
 ] as const
