@@ -13,7 +13,9 @@ import {
   createShopinProductDetails,
   getSearchCatalogueName,
   getShopinSaleStatus,
+  isInMockAssortment,
 } from '../generators'
+import { isProductIdInMockAssortment } from '../helpers/product-in-assortment'
 import { buildCategoryPath, buildProductPath } from '@config/constants'
 
 @Injectable()
@@ -27,13 +29,22 @@ export class ProductService {
     productSlug: string,
     variantId?: string
   ): Promise<ProductResponse> {
-    if (isNoProduct(productSlug)) {
+    const currentLanguage = this.languageProvider.getCurrentLanguage()
+    if (
+      isNoProduct(productSlug) ||
+      !isInMockAssortment(currentLanguage, productSlug)
+    ) {
       throw new NotFoundException(`Product not found for slug: ${productSlug}`)
     }
+    const inAssortment = (id: string) =>
+      isInMockAssortment(currentLanguage, productSlug, id)
     const faker = this.mockApi.getFaker()
     faker.seed(generateSeed(productSlug))
-    const productBase = createShopinProductDetails(faker, variantId)
-    const currentLanguage = this.languageProvider.getCurrentLanguage()
+    // A variant the store does not sell opens the product's default variant
+    const productBase = createShopinProductDetails(
+      faker,
+      variantId && inAssortment(variantId) ? variantId : undefined
+    )
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const product = {
       ...productBase,
@@ -41,6 +52,7 @@ export class ProductService {
         getSearchCatalogueName(productSlug, currentLanguage) ??
         productBase.name,
       price: productBase.price && { ...productBase.price, currency },
+      variants: productBase.variants?.filter((v) => inAssortment(v.id)),
     }
     return {
       product,
@@ -61,8 +73,16 @@ export class ProductService {
   async getSaleStatus(
     variants: VariantReference[]
   ): Promise<VariantSaleStatus[]> {
+    const language = this.languageProvider.getCurrentLanguage()
+    const getFaker = () => this.mockApi.getFaker()
     return variants.map((variant) =>
-      isNoProduct(variant.productId)
+      isNoProduct(variant.productId) ||
+      !isProductIdInMockAssortment(
+        getFaker,
+        language,
+        variant.productId,
+        variant.variantId
+      )
         ? { sold: false }
         : getShopinSaleStatus(variant)
     )

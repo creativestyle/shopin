@@ -16,6 +16,7 @@ import { TailoredSlugs } from '../config/tailored-slugs'
 import { fetchPublishedTailorings } from '../helpers/fetch-tailorings'
 import { applyTailoring } from '../mappers/product-tailoring'
 import type { ProductTailoringDataApiResponse } from '../schemas/product-tailoring'
+import { offeredVariants } from '../helpers/assortment'
 import { mapBadges } from '../mappers/badges'
 import { mapConfigurableOptions } from '../mappers/configurable-options'
 import { mapVariantToGallery } from '../mappers/gallery'
@@ -43,7 +44,10 @@ export class ProductService {
     variantId?: string
   ): Promise<ProductResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
-    const prices = await this.stores.priceSelection(currentLanguage)
+    const [prices, assortment] = await Promise.all([
+      this.stores.priceSelection(currentLanguage),
+      this.stores.assortment(currentLanguage),
+    ])
     const storeKey = this.stores.storeKey(currentLanguage)
 
     const byOriginalSlug = await this.findProduct(
@@ -86,11 +90,21 @@ export class ProductService {
     const { original } = found
     const product = applyTailoring(original, found.tailoring)
 
-    const masterVariant = product.masterVariant
-    const allVariants = [masterVariant, ...(product.variants || [])]
+    // Only the variants the store's assortment offers; a product it does not offer is not found
+    const offered = await offeredVariants(this.client, assortment, product.id)
+    const allVariants = [
+      product.masterVariant,
+      ...(product.variants || []),
+    ].filter((v) => offered?.(v.sku))
+    const [firstVariant] = allVariants
+    if (!firstVariant) {
+      throw new NotFoundException(
+        `Product not in the store's assortment for slug: ${productSlug}`
+      )
+    }
     const selectedVariant =
       (variantId && allVariants.find((v) => String(v.id) === variantId)) ||
-      masterVariant
+      firstVariant
 
     const name =
       mapLocalized(
@@ -194,10 +208,11 @@ export class ProductService {
       return []
     }
     // A cart line takes the store's channel price, so an unreadable store fails like the add would
-    const prices = await this.stores.priceSelection(
-      this.languageProvider.getCurrentLanguage(),
-      { required: true }
-    )
+    const language = this.languageProvider.getCurrentLanguage()
+    const [prices, assortment] = await Promise.all([
+      this.stores.priceSelection(language, { required: true }),
+      this.stores.assortment(language),
+    ])
     const response = await this.client
       .productProjections()
       .get({
@@ -214,6 +229,15 @@ export class ProductService {
         response.body
       ).results.map((product) => [product.id, product])
     )
+    // Outside the store's assortment a product or variant is not sold
+    const offered = new Map(
+      await Promise.all(
+        [...products.keys()].map(
+          async (id) =>
+            [id, await offeredVariants(this.client, assortment, id)] as const
+        )
+      )
+    )
 
     return variants.map(({ productId, variantId, sku }) => {
       const product = products.get(productId)
@@ -225,7 +249,7 @@ export class ProductService {
         : sku
           ? all.find((v) => v.sku === sku)
           : product?.masterVariant
-      if (!variant?.price) {
+      if (!variant?.price || !offered.get(productId)?.(variant.sku)) {
         return { sold: false }
       }
       const availableQuantity = variant.availability?.availableQuantity

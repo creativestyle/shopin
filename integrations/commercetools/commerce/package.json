@@ -25,7 +25,8 @@
     "search-keywords:record": "npm run test:build && SEARCH_KEYWORDS_MODE=record node --env-file=../../../.env --test .test/__tests__/commercetools-search-keywords.recorded.js",
     "search-keywords:replay": "npm run test:build && node --test .test/__tests__/commercetools-search-keywords.recorded.js",
     "tailoring:record": "npm run test:build && TAILORING_MODE=record node --env-file=../../../.env --test .test/__tests__/commercetools-product-tailoring.recorded.js",
-    "tailoring:replay": "npm run test:build && node --test .test/__tests__/commercetools-product-tailoring.recorded.js"
+    "tailoring:replay": "npm run test:build && node --test .test/__tests__/commercetools-product-tailoring.recorded.js",
+    "test:routes": "npm run test:build && node --test --test-concurrency=1 --test-timeout=60000 .test/__tests__/commercetools-assortment.routes.js"
   },
   "dependencies": {
     "@commercetools/platform-sdk": "^8.13.0",
