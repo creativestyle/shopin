@@ -147,7 +147,7 @@ export async function readProductHref(link: Locator): Promise<string> {
 const outsideInert = (page: Page) => page.locator(':not([inert], [inert] *)')
 
 /** The main navigation: links in the header on desktop, a menu sheet on the phone. */
-const mainNavigation = {
+export const mainNavigation = {
   link: (page: Page, name: string) =>
     layout.header(page).getByRole('link', { name, exact: true }),
   logo: (page: Page) =>
@@ -175,6 +175,17 @@ const mainNavigation = {
       .menu(page)
       .getByRole('link', { name: t('common.viewAll'), exact: true })
       .and(outsideInert(page)),
+  /** Links of the phone menu whose name matches `name`. */
+  links: (page: Page, name: RegExp) =>
+    mainNavigation.menu(page).getByRole('link', { name }),
+}
+
+/** Opens the phone menu. */
+export async function openPhoneMenu(page: Page) {
+  await clickUntilVisible(
+    mainNavigation.menuButton(page),
+    mainNavigation.menu(page)
+  )
 }
 
 /** Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing. */
@@ -199,10 +210,7 @@ export async function openFromNavigation(
     await mainNavigation.logo(page).hover()
     return
   }
-  await clickUntilVisible(
-    mainNavigation.menuButton(page),
-    mainNavigation.menu(page)
-  )
+  await openPhoneMenu(page)
   await mainNavigation.menuEntry(page, name).click()
   await mainNavigation.viewAll(page).click()
   await expect(mainNavigation.menu(page)).toBeHidden()
@@ -299,11 +307,12 @@ export const categoryPage = {
     page.getByRole('combobox', {
       name: t('productCollection.topbar.sortBy', {}, locale),
     }),
+  /** The open sort menu: the page's only listbox while it is open. */
+  sortMenu: (page: Page) => page.getByRole('listbox'),
+  /** The options of the open sort menu, in the order it lists them. */
+  sortOptions: (page: Page) => categoryPage.sortMenu(page).getByRole('option'),
   sortOption: (page: Page, option: SortOption) =>
-    page.getByRole('option', {
-      name: t(`productCollection.sorting.${option}`),
-      exact: true,
-    }),
+    page.getByRole('option', { name: sortLabel(option), exact: true }),
   allFilters: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('productCollection.topbar.allFilters'),
@@ -392,13 +401,23 @@ export async function expectFilteredList(
     .toBeLessThanOrEqual(Math.min(optionCount, ITEMS_PER_PAGE))
 }
 
+/** A sort order's label, as the sort menu shows it. */
+export const sortLabel = (option: SortOption) =>
+  t(`productCollection.sorting.${option}`)
+
+/** Opens the sort menu of a category or the search page. */
+export async function openSortMenu(page: Page) {
+  await clickUntilVisible(
+    categoryPage.sortBy(page),
+    categoryPage.sortMenu(page)
+  )
+}
+
 /** Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows. */
 export async function chooseSort(page: Page, option: SortOption) {
-  await categoryPage.sortBy(page).click()
+  await openSortMenu(page)
   await categoryPage.sortOption(page, option).click()
-  await expect(categoryPage.sortBy(page)).toHaveText(
-    t(`productCollection.sorting.${option}`)
-  )
+  await expect(categoryPage.sortBy(page)).toHaveText(sortLabel(option))
 }
 
 /** Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`). */

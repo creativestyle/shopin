@@ -13,7 +13,7 @@ import {
 import { BaseService } from '@/lib/bff/services/base-service'
 import type { BffCacheOptions } from '@/lib/bff/bff-cache-options'
 import { logger } from '@/lib/logger'
-import { DEFAULT_SORT_OPTION } from '@config/constants'
+import { defaultSort } from '@config/constants'
 
 /**
  * BFF reads used by sitemap generation.
@@ -90,7 +90,7 @@ export class SitemapService extends BaseService {
       ProductCollectionPageResponseSchema,
       {
         ...cacheOptions,
-        queryParams: { page, limit, sort: DEFAULT_SORT_OPTION },
+        queryParams: { page, limit, sort: defaultSort('category') },
       }
     )
   }
