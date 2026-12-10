@@ -71,12 +71,31 @@ export const PaymentInfoResponseSchema = z
 
 export type PaymentInfoResponse = z.infer<typeof PaymentInfoResponseSchema>
 
+/** invalid: unknown code; outOfPeriod: not started yet or ended; notApplicable: does not match the cart. */
+export const DISCOUNT_CODE_ERROR_REASONS = [
+  'invalid',
+  'inactive',
+  'outOfPeriod',
+  'notApplicable',
+  'usedUp',
+  'notCombinable',
+  'alreadyApplied',
+] as const
+
+export const DiscountCodeErrorReasonSchema = z.enum(DISCOUNT_CODE_ERROR_REASONS)
+
+export type DiscountCodeErrorReason = z.infer<
+  typeof DiscountCodeErrorReasonSchema
+>
+
 /** `id` is the reference needed to remove the code; `code` is what the shopper typed. */
 export const DiscountCodeResponseSchema = z.object({
   id: z.string(),
   code: z.string(),
   // False when the code is still on the cart but no longer grants its discount.
   applied: z.boolean(),
+  // Why it does not apply; set only when `applied` is false.
+  reason: DiscountCodeErrorReasonSchema.optional(),
 })
 
 export type DiscountCodeResponse = z.infer<typeof DiscountCodeResponseSchema>
@@ -188,19 +207,6 @@ export const RemoveDiscountCodeRequestSchema = z.object({
 
 export type RemoveDiscountCodeRequest = z.infer<
   typeof RemoveDiscountCodeRequestSchema
->
-
-export const DISCOUNT_CODE_ERROR_REASONS = [
-  'invalid',
-  'expired',
-  'notApplicable',
-  'alreadyApplied',
-] as const
-
-export const DiscountCodeErrorReasonSchema = z.enum(DISCOUNT_CODE_ERROR_REASONS)
-
-export type DiscountCodeErrorReason = z.infer<
-  typeof DiscountCodeErrorReasonSchema
 >
 
 /** Thrown by data-source implementations when a code cannot be applied. */

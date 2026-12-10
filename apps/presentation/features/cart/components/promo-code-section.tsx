@@ -88,6 +88,9 @@ export function PromoCodeSection({
           {appliedCode ? (
             <div className='flex items-center justify-between gap-4'>
               <span className='text-sm text-gray-950'>
+                {!appliedCode.applied &&
+                  appliedCode.reason &&
+                  `${t(`errors.${appliedCode.reason}`)} `}
                 {appliedCode.applied
                   ? t('applied', { code: appliedCode.code })
                   : t('notApplied', { code: appliedCode.code })}

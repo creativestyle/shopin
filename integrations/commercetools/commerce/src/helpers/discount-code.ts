@@ -6,12 +6,17 @@ import type { CartApiResponse } from '../schemas/cart'
 
 /** CT DiscountCodeState values that mean the code was not applied. */
 const DISCOUNT_CODE_STATE_REASONS: Record<string, DiscountCodeErrorReason> = {
-  NotValid: 'expired',
-  NotActive: 'invalid',
+  NotValid: 'outOfPeriod',
+  NotActive: 'inactive',
   DoesNotMatchCart: 'notApplicable',
-  MaxApplicationReached: 'notApplicable',
-  ApplicationStoppedByPreviousDiscount: 'notApplicable',
-  ApplicationStoppedByGroupBestDeal: 'notApplicable',
+  MaxApplicationReached: 'usedUp',
+  ApplicationStoppedByPreviousDiscount: 'notCombinable',
+  ApplicationStoppedByGroupBestDeal: 'notCombinable',
+}
+
+/** Shared by the add path and the cart mapper, so both give the same reason. */
+export function discountCodeReason(state: string): DiscountCodeErrorReason {
+  return DISCOUNT_CODE_STATE_REASONS[state] ?? 'notApplicable'
 }
 
 /** CT can accept the action and still not grant the discount; the state says so. */
@@ -29,7 +34,7 @@ export function findRejectedDiscountCode(
 
   return {
     id: info.discountCode.id,
-    reason: DISCOUNT_CODE_STATE_REASONS[info.state] ?? 'notApplicable',
+    reason: discountCodeReason(info.state),
   }
 }
 
@@ -46,7 +51,13 @@ export function toDiscountCodeError(error: unknown): unknown {
     return error
   }
 
+  // Any other reason: the code exists but its discounts do not apply here (inactive, another store)
+  const reason = nonApplicable.reason
   return new DiscountCodeError(
-    nonApplicable.reason === 'TimeRangeNonApplicable' ? 'expired' : 'invalid'
+    reason === 'DoesNotExist'
+      ? 'invalid'
+      : reason === 'TimeRangeNonApplicable'
+        ? 'outOfPeriod'
+        : 'notApplicable'
   )
 }
