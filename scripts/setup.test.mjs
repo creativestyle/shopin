@@ -103,9 +103,18 @@ test(".env.example lists every variable a descriptor declares, each vendor's in 
   }
 });
 
-test("the committed shop config has the demo off", async () => {
+test("the committed shop config has the demo off, runs on mock and needs no environment", async () => {
   const config = await loadConfig(REPO);
   assert.equal(config.demo, false);
+  for (const category of CATEGORIES) {
+    assert.ok([undefined, "mock"].includes(config[category]), category);
+  }
+  // a copy without .env, and env {}: neither the developer's .env nor their shell hides a name a fresh clone lacks
+  await withShop(COMMITTED, {}, async (root) => {
+    const result = await setup(root, { install: false, env: {} });
+    assert.equal(result.ok, true, result.errors?.join("\n"));
+    assert.deepEqual(result.unset, []);
+  })();
 });
 
 // --- the rules (kit) ---

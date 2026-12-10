@@ -34,6 +34,25 @@ test.describe('Demo provider switch', { tag: '@demo' }, () => {
   )
 
   test(
+    "on the defaults, the BFF serves each category with the demo config's first integration",
+    { tag: TAGS },
+    async ({ context }) => {
+      const capabilities = await bffApi(context.request).get<{
+        integrations: Record<string, string | null>
+      }>('capabilities')
+
+      // the committed config's defaults; it configures no search
+      expect(capabilities.integrations).toEqual({
+        commerce: 'mock',
+        search: null,
+        cms: 'mock',
+        psp: 'mock',
+        auth: 'mock',
+      })
+    }
+  )
+
+  test(
     'choosing commercetools commerce switches this visitor at once, with its own sign-in',
     { tag: TAGS },
     async ({ page, context }) => {

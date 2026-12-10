@@ -32,11 +32,17 @@ const PEOPLE = {
   },
 }
 const refreshes = []
-const tokens = () => ({
-  accessToken: randomBytes(600).toString('base64url'),
-  refreshToken: randomBytes(48).toString('base64url'),
-  expiresIn: 3600,
-})
+const signOuts = []
+const issued = []
+const tokens = () => {
+  const pair = {
+    accessToken: randomBytes(600).toString('base64url'),
+    refreshToken: randomBytes(48).toString('base64url'),
+    expiresIn: 3600,
+  }
+  issued.push(pair.refreshToken)
+  return pair
+}
 const standInPort = {
   getAuthServices: () => ({
     loginService: {
@@ -64,7 +70,7 @@ const standInPort = {
         }
       },
     },
-    logoutService: { logout: async () => undefined },
+    logoutService: { logout: async (session) => signOuts.push(session) },
     refreshTokenService: {
       refreshToken: async ({ refreshToken }) => {
         refreshes.push(refreshToken)
@@ -164,12 +170,14 @@ test(
         await shopper.post('/bff/auth/login', {
           email: 'ada@example.com',
           password: 'Secret123!',
+          // the forged id in the request as well: commerce acts for the session's customer only
+          customerId: 'victim',
         })
       ).status,
       200
     )
 
-    const me = await shopper.get('/bff/customer/me')
+    const me = await shopper.get('/bff/customer/me?customerId=victim')
     assert.equal(me.body.email, 'ada@example.com')
     assert.match(me.body.id, /^mock-customer-/)
     const cart = await shopper.get('/bff/cart')
@@ -186,9 +194,16 @@ test(
     })
     assert.equal((await again.get('/bff/customer/me')).body.id, me.body.id)
 
-    // sign-out ends it
+    // sign-out ends it, through the stand-in
+    const session = issued[0]
     await shopper.post('/bff/auth/logout', {})
-    assert.equal((await shopper.get('/bff/customer/me')).body.email, undefined)
+    assert.deepEqual(
+      signOuts.map((s) => s.refreshToken),
+      [session]
+    )
+    const signedOut = await shopper.get('/bff/customer/me')
+    assert.equal(signedOut.status, 200, 'a guest, not an error')
+    assert.equal(signedOut.body.email, undefined)
   }
 )
 
