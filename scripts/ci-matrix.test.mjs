@@ -1,11 +1,11 @@
 // The legs of the integrations workflow: every `npm run use` key, and every integration package removed in turn.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveShop } from "@core/integration-kit/core";
-import { findIntegrations, loadConfig } from "./setup.mjs";
+import { CONFIG_FILE, findIntegrations, loadConfig } from "./setup.mjs";
 import { apply, legs } from "./ci-matrix.mjs";
 import { COMMITTED, withShop } from "./test-shop.mjs";
 
@@ -154,14 +154,20 @@ test(
         use: "commercetools",
         options: { storeKeys: { "en-US": "a", "de-DE": "b" } },
       });
-      // a use leg that leaves commerce alone keeps the shop's own stores, not the demo's
-      const other = shopLegs.find((l) => l.use && !l.use.includes("commerce"));
-      assert.ok(other, shopLegs.map((l) => l.name).join("\n"));
-      await apply(root, other.name);
-      assert.deepEqual((await loadConfig(root)).commerce, {
-        use: "commercetools",
-        options: { storeKeys: { "en-US": "a", "de-DE": "b" } },
-      });
+      // every use leg applies on the shop's config and keeps its own stores, not the demo's
+      const file = join(root, CONFIG_FILE);
+      const before = readFileSync(file, "utf8");
+      const uses = shopLegs.filter((l) => l.use);
+      assert.ok(uses.length > 0);
+      for (const { name } of uses) {
+        writeFileSync(file, before);
+        await apply(root, name);
+        assert.deepEqual(
+          (await loadConfig(root)).commerce,
+          leg.config.commerce,
+          name,
+        );
+      }
     },
   ),
 );

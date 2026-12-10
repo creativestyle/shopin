@@ -27,11 +27,12 @@ npm run setup
 npm run config:check
 ```
 
-Setup then leaves nothing of it: no workspace, dependency, generated import or root script that runs it. It never
-writes `.env`: delete the removed platform's credentials there yourself. If a configured package
-still depends on a deleted one, setup names it and changes nothing. `npm run config:check` fails while the lockfile
-still installs a removed package; `npm ci` after setup passes. Algolia search requires commercetools commerce: switch
-search away (or leave the line out) before removing commercetools.
+Setup then leaves nothing of it: no workspace, dependency, generated import, root script that runs it, or
+`.env.example` block (the one whose title names `integrations/commercetools`). It never writes `.env`: delete the
+removed platform's credentials there yourself. If a configured package still depends on a deleted one, setup names it
+and changes nothing. `npm run config:check` fails while the lockfile still installs a removed package, or
+`.env.example` still holds its block; `npm ci` after setup passes. Algolia search requires commercetools commerce:
+switch search away (or leave the line out) before removing commercetools.
 
 CI does the same on every push to `main`: each commercetools part, then the whole vendor, removed in turn, each
 followed by setup, `npm ci`, `config:check`, the type check and the unit tests, and on the mock config `npm ls`
