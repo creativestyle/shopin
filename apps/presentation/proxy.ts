@@ -31,10 +31,14 @@ import { cmsPreview } from '@/lib/integrations.generated'
 import { createMaintenance } from '@/lib/maintenance'
 
 const intlMiddleware = createMiddleware(routing)
-// Read once, when the proxy loads: a value it cannot read fails every page, naming the variable
+// Read once, when the proxy loads; instrumentation.ts reads it at start, so a bad value stops `next start`
 const maintenance = createMaintenance(process.env, isSiteHttps())
-/** Pages that finish a payment started before maintenance: the shopper's return and the psp's own page, if it has one. */
-const PAYMENT_FINISH = /^(checkout\/payment\/return|demo\/payment\/[^/]+)$/
+/**
+ * Pages that finish a payment started before maintenance: the shopper's return, the order confirmation it leads to
+ * (the BFF serves an order only to its owner's session) and the psp's own page, if it has one.
+ */
+const PAYMENT_FINISH =
+  /^(checkout\/payment\/return|checkout\/complete|demo\/payment\/[^/]+)$/
 
 const knownLocalePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
 const defaultLocalePrefix = getLocale(I18N_CONFIG.defaultLocale).urlPrefix

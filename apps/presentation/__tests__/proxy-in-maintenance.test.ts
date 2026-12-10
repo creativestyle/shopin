@@ -82,9 +82,22 @@ it("marks the bypass cookie Secure on the site's HTTPS setting", () => {
   expect(res.headers.get('set-cookie')).toMatch(/Secure/i)
 })
 
-it.each(['/en/checkout/payment/return?paymentId=p-1', '/de/demo/payment/p-1'])(
+it.each([
+  '/en/checkout/payment/return?paymentId=p-1',
+  '/en/checkout/complete?orderId=o-1&token=t',
+  '/de/demo/payment/p-1',
+])(
   'lets %s through: it finishes a payment started before the switch',
   (path) => {
     expect(proxy(new NextRequest(`http://localhost${path}`)).status).toBe(200)
   }
 )
+
+it.each([
+  '/en/checkout/payment',
+  '/en/checkout',
+  '/de/demo/payment/p-1/x',
+  '/en/checkout/payment/return-x',
+])('serves the maintenance page on %s', (path) => {
+  expect(proxy(new NextRequest(`http://localhost${path}`)).status).toBe(503)
+})

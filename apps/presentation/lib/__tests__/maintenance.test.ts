@@ -20,6 +20,12 @@ const bypassCookie = () =>
   on()(request(`/en?maintenance_bypass=${SECRET}`), 'en', false)!
     .headers.get('set-cookie')!
     .split(';')[0]!
+/** The redirect's path and query. Parsed with no base, as Next parses a proxy's Location: a path-only one throws. */
+const target = (res: Response) => {
+  const url = new URL(res.headers.get('location')!)
+  expect(url.origin).toBe('http://shop.test')
+  return url.pathname + url.search
+}
 
 describe('maintenance switch', () => {
   it('is off for " FALSE "', () => {
@@ -94,7 +100,7 @@ describe('maintenance bypass', () => {
       false
     )!
     expect(res.status).toBe(307)
-    expect(res.headers.get('location')).toBe('/en/c/shirts?sort=price')
+    expect(target(res)).toBe('/en/c/shirts?sort=price')
     expect(res.headers.get('cache-control')).toBe('private, no-store')
     const cookie = res.headers.get('set-cookie')!
     expect(cookie).toMatch(/^maintenance-bypass=\d+\.[\w-]{43};/)
@@ -136,7 +142,7 @@ describe('maintenance bypass', () => {
 
   it('takes the secret off the URL in a preview session too', () => {
     const res = on()(request(`/en?maintenance_bypass=${SECRET}`), 'en', true)!
-    expect(res.headers.get('location')).toBe('/en')
+    expect(target(res)).toBe('/en')
   })
 
   it('serves the page for a forged cookie', () => {

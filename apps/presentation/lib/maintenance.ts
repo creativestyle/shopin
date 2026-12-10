@@ -13,7 +13,6 @@ import {
   timingSafeEqualSecrets,
   verifyDraftToken,
 } from '@core/draft-token'
-import { relativeRedirect } from '@/lib/relative-redirect'
 import enUS from '@core/i18n/en-US.json'
 import deDE from '@core/i18n/de-DE.json'
 
@@ -91,8 +90,8 @@ export function createMaintenance(
       if (given !== null && timingSafeEqualSecrets(sha256(given), secretHash)) {
         const url = request.nextUrl.clone()
         url.searchParams.delete(BYPASS_PARAM)
-        // Path-only: behind a proxy the server may not know its public host
-        const response = relativeRedirect(url.pathname + url.search)
+        // Absolute: Next parses a proxy's Location as a URL, then makes a same-host one relative again
+        const response = NextResponse.redirect(url, 307)
         response.headers.set('Cache-Control', 'private, no-store')
         // The expiry is signed into the value: a copied cookie ends with it too
         response.cookies.set({
