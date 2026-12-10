@@ -16,9 +16,8 @@ jest.mock('../use-order-history-service', () => ({
 }))
 
 const setOpen = jest.fn()
-const setNotice = jest.fn()
 jest.mock('@/features/cart/cart-add-to-cart-modal-provider', () => ({
-  useAddToCartModal: () => ({ setOpen, setNotice }),
+  useAddToCartModal: () => ({ setOpen }),
 }))
 
 const addToast = jest.fn()
@@ -40,6 +39,9 @@ function renderWithCart(queryClient: QueryClient) {
 
 const shirtNotSold = { name: 'Blue Shirt', reason: 'not-sold' }
 const shoesOutOfStock = { name: 'Red Shoes', reason: 'out-of-stock' }
+const capNotAdded = { name: 'Green Cap', reason: 'not-added' }
+// Over the per-line maximum: left out, or added in part
+const socksAtLimit = { name: 'Wool Socks', reason: 'quantity-limit' }
 
 beforeEach(() => jest.clearAllMocks())
 
@@ -54,41 +56,41 @@ it('puts the answered cart into the cart query and opens the cart sheet', async 
 
   expect(reorder).toHaveBeenCalledWith('order-1')
   expect(queryClient.getQueryData(cartKeys.all)).toEqual(cart)
-  expect(setNotice).toHaveBeenCalledWith({
+  expect(setOpen).toHaveBeenCalledWith(true, {
     message: 'orderHistory.orderAgain.added',
   })
-  expect(setOpen).toHaveBeenCalledWith(true)
   expect(addToast).not.toHaveBeenCalled()
 })
 
 it('names the lines left out, with their reason, in the opened cart sheet', async () => {
   reorder.mockResolvedValue({
     cart: { id: 'cart-1', itemCount: 2 },
-    leftOut: [shirtNotSold, shoesOutOfStock],
-    addedCount: 1,
+    leftOut: [shirtNotSold, shoesOutOfStock, capNotAdded, socksAtLimit],
+    addedCount: 2,
   })
   const { result } = renderWithCart(new QueryClient())
 
   await act(() => result.current.handleReorder('order-1'))
 
-  expect(setNotice).toHaveBeenCalledWith({
-    message: 'orderHistory.orderAgain.added',
+  expect(setOpen).toHaveBeenCalledWith(true, {
+    message: 'orderHistory.orderAgain.addedAvailable',
     notAdded: {
       message: 'orderHistory.orderAgain.notAdded',
       lines: [
         'orderHistory.orderAgain.leftOutLine Blue Shirt orderHistory.orderAgain.reasons.not-sold',
         'orderHistory.orderAgain.leftOutLine Red Shoes orderHistory.orderAgain.reasons.out-of-stock',
+        'orderHistory.orderAgain.leftOutLine Green Cap orderHistory.orderAgain.reasons.not-added',
+        'orderHistory.orderAgain.leftOutLine Wool Socks orderHistory.orderAgain.reasons.quantity-limit',
       ],
     },
   })
-  expect(setOpen).toHaveBeenCalledWith(true)
 })
 
-it('tells the shopper with a toast, and keeps the cart closed, when no line was added', async () => {
+it('tells the shopper with a toast that stays until dismissed, and keeps the cart closed, when no line was added', async () => {
   // The cart already held a line, so its count says nothing about this reorder
   reorder.mockResolvedValue({
     cart: { id: 'cart-1', itemCount: 4 },
-    leftOut: [shirtNotSold],
+    leftOut: [shirtNotSold, socksAtLimit],
     addedCount: 0,
   })
   const { result } = renderWithCart(new QueryClient())
@@ -97,11 +99,11 @@ it('tells the shopper with a toast, and keeps the cart closed, when no line was 
 
   expect(addToast).toHaveBeenCalledWith({
     type: 'warning',
+    duration: Infinity,
     children:
-      'orderHistory.orderAgain.noneAdded orderHistory.orderAgain.leftOutLine Blue Shirt orderHistory.orderAgain.reasons.not-sold',
+      'orderHistory.orderAgain.noneAdded orderHistory.orderAgain.leftOutLine Blue Shirt orderHistory.orderAgain.reasons.not-sold, orderHistory.orderAgain.leftOutLine Wool Socks orderHistory.orderAgain.reasons.quantity-limit',
   })
   expect(setOpen).not.toHaveBeenCalled()
-  expect(setNotice).not.toHaveBeenCalled()
 })
 
 it('reports an unknown order with a toast and refreshes the cart', async () => {

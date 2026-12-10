@@ -54,15 +54,105 @@ describe('planReorder', () => {
     ])
   })
 
-  it('caps a line at the quantity one cart line takes', () => {
+  it('adds a line above what one cart line takes in part, and reports it', () => {
     const plan = planReorder(
       [line('Shirt', '1', CART_LINE_ITEM_MAX_QUANTITY + 51)],
       [{ sold: true }]
     )
 
-    expect(plan.toAdd).toEqual([
-      { ...line('Shirt', '1', CART_LINE_ITEM_MAX_QUANTITY), index: 0 },
-    ])
+    expect(plan).toEqual({
+      toAdd: [{ ...line('Shirt', '1', CART_LINE_ITEM_MAX_QUANTITY), index: 0 }],
+      leftOut: [{ name: 'Shirt', reason: 'quantity-limit', index: 0 }],
+    })
+  })
+
+  it('skips a gift line silently: the discount adds it again if it still applies', () => {
+    const plan = planReorder(
+      [{ ...line('Gift', '1'), isGift: true }, line('Shirt', '2')],
+      [{ sold: true }, { sold: true }]
+    )
+
+    expect(plan).toEqual({
+      toAdd: [{ ...line('Shirt', '2'), index: 1 }],
+      leftOut: [],
+    })
+  })
+
+  it('adds a line in part to what its cart line still takes, counting the cart, and reports it', () => {
+    const plan = planReorder(
+      [line('Shirt', '1', 60)],
+      [{ sold: true }],
+      [line('Shirt', '1', 60)]
+    )
+
+    expect(plan).toEqual({
+      toAdd: [
+        { ...line('Shirt', '1', CART_LINE_ITEM_MAX_QUANTITY - 60), index: 0 },
+      ],
+      leftOut: [{ name: 'Shirt', reason: 'quantity-limit', index: 0 }],
+    })
+  })
+
+  it('reports no limit for a line that fits exactly', () => {
+    const plan = planReorder(
+      [line('Shirt', '1', 39)],
+      [{ sold: true }],
+      [line('Shirt', '1', 60)]
+    )
+
+    expect(plan).toEqual({
+      toAdd: [{ ...line('Shirt', '1', 39), index: 0 }],
+      leftOut: [],
+    })
+  })
+
+  it("counts every cart line of the variant, but no other variant's and no gift's", () => {
+    const plan = planReorder(
+      [line('Shirt', '1', 10)],
+      [{ sold: true }],
+      [
+        line('Shirt', '1', 40),
+        line('Shirt', '1', 50),
+        line('Shirt', '2', 90),
+        { ...line('Shirt', '1', 5), isGift: true },
+      ]
+    )
+
+    expect(plan).toEqual({
+      toAdd: [{ ...line('Shirt', '1', 9), index: 0 }],
+      leftOut: [{ name: 'Shirt', reason: 'quantity-limit', index: 0 }],
+    })
+  })
+
+  it("counts the order's earlier lines of the same variant", () => {
+    const plan = planReorder(
+      [line('Shirt', '1', 60), line('Shirt', '1', 60), line('Shirt', '1', 1)],
+      [{ sold: true }, { sold: true }, { sold: true }]
+    )
+
+    expect(plan).toEqual({
+      toAdd: [
+        { ...line('Shirt', '1', 60), index: 0 },
+        { ...line('Shirt', '1', CART_LINE_ITEM_MAX_QUANTITY - 60), index: 1 },
+      ],
+      leftOut: [
+        { name: 'Shirt', reason: 'quantity-limit', index: 1 },
+        { name: 'Shirt', reason: 'quantity-limit', index: 2 },
+      ],
+    })
+  })
+
+  it('leaves a line out for its quantity limit when its cart line is full', () => {
+    const plan = planReorder(
+      [line('Shirt', '1', 2), line('Socks', '1', 1)],
+      [{ sold: true }, { sold: true }],
+      [line('Shirt', '1', CART_LINE_ITEM_MAX_QUANTITY)]
+    )
+
+    expect(plan).toEqual({
+      toAdd: [{ ...line('Socks', '1', 1), index: 1 }],
+      leftOut: [{ name: 'Shirt', reason: 'quantity-limit', index: 0 }],
+    })
   })
 
   it('keeps the quantity ordered even above the stock left', () => {

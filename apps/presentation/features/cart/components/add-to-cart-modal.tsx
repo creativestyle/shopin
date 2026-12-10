@@ -22,6 +22,8 @@ interface AddToCartModalProps {
   onOpenChange: (open: boolean) => void
   restoreFocusRef?: React.RefObject<HTMLElement | null>
   notice?: AddToCartModalNotice | null
+  /** Called once the sheet has finished closing. */
+  onClosed?: () => void
 }
 
 export function AddToCartModal({
@@ -29,6 +31,7 @@ export function AddToCartModal({
   onOpenChange,
   restoreFocusRef,
   notice,
+  onClosed,
 }: AddToCartModalProps) {
   const t = useTranslations('cart')
   const { cart, refetch, error } = useCart()
@@ -55,6 +58,7 @@ export function AddToCartModal({
       <SheetContent
         className='md:max-w-md'
         restoreFocusRef={restoreFocusRef}
+        onCloseAutoFocus={() => onClosed?.()}
       >
         <SheetHeader className='text-center'>
           <SheetTitle className='font-normal'>

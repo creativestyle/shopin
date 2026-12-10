@@ -95,9 +95,15 @@ export const OrdersResponseSchema = z.object({
 
 export type OrdersResponse = z.infer<typeof OrdersResponseSchema>
 
-export const REORDER_LEFT_OUT_REASONS = ['not-sold', 'out-of-stock'] as const
+// quantity-limit: its cart line takes no more, or only part; not-added: the cart failed after other lines were added
+export const REORDER_LEFT_OUT_REASONS = [
+  'not-sold',
+  'out-of-stock',
+  'quantity-limit',
+  'not-added',
+] as const
 
-/** An order line not put back into the cart, by the name the shopper saw on the order. */
+/** An order line not put back into the cart, or added only in part, by the name the shopper saw on the order. */
 export const ReorderLeftOutLineSchema = z.object({
   name: z.string(),
   reason: z.enum(REORDER_LEFT_OUT_REASONS),

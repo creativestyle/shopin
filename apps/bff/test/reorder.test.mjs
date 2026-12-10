@@ -180,6 +180,38 @@ test(
 )
 
 test(
+  "a reorder fills a variant's cart line only up to the most one line takes",
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.signUpAndIn()
+    const shirt = { productId: 'p-1', variantId: '1' }
+    const orderId = await order(shopper, [
+      { ...shirt, quantity: 60 },
+      { productId: 'p-2', variantId: '1', quantity: 1 },
+    ])
+    await shopper.send('post', '/bff/cart/items', { ...shirt, quantity: 60 })
+
+    const first = await shopper.reorder(orderId)
+    const second = await shopper.reorder(orderId)
+
+    assert.equal(first.status, 201, JSON.stringify(first.body))
+    const limited = [{ name: 'Mock Product p-1', reason: 'quantity-limit' }]
+    assert.equal(first.body.addedCount, 2, 'the shirts in part')
+    assert.deepEqual(first.body.leftOut, limited)
+    assert.equal(second.body.addedCount, 1, 'no shirt')
+    assert.deepEqual(second.body.leftOut, limited)
+    const shirts = (await shopper.lines()).filter(
+      (line) => line.productId === shirt.productId
+    )
+    assert.equal(
+      shirts.reduce((sum, line) => sum + line.quantity, 0),
+      99
+    )
+  }
+)
+
+test(
   'an order of lines no longer sold adds nothing and says so',
   CASES,
   async () => {

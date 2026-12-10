@@ -67,6 +67,7 @@ export const CartLineItemApiResponseSchema = z.object({
   quantity: z.number().int().positive(),
   supplyChannel: z.object({ id: z.string() }).optional(),
   inventoryMode: InventoryModeApiResponseSchema.optional(),
+  lineItemMode: z.string().optional(),
   name: LocalizedStringApiResponseSchema.optional(),
   product: CartLineItemProductApiResponseSchema.optional(),
   variant: CartLineItemVariantApiResponseSchema.optional(),

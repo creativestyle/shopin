@@ -59,8 +59,9 @@ jest.mock('../hooks/use-reorder', () => ({
   }),
 }))
 
+const setTrigger = jest.fn()
 jest.mock('@/features/cart/cart-add-to-cart-modal-provider', () => ({
-  useAddToCartModal: () => ({ setTrigger: jest.fn() }),
+  useAddToCartModal: () => ({ setTrigger }),
 }))
 
 beforeEach(() => {
@@ -104,13 +105,14 @@ describe('OrderHistoryList', () => {
     const entry = screen.getByRole('listitem', {
       name: 'orderHistory.orderNumber 1001',
     })
-    await user.click(
-      within(entry).getByRole('button', {
-        name: 'orderHistory.orderAgain.button orderHistory.orderNumber 1001',
-      })
-    )
+    const button = within(entry).getByRole('button', {
+      name: 'orderHistory.orderAgain.button orderHistory.orderNumber 1001',
+    })
+    await user.click(button)
 
     expect(handleReorder).toHaveBeenCalledWith('order-1')
+    // The cart sheet returns focus here when it closes
+    expect(setTrigger).toHaveBeenCalledWith(button)
   })
 
   it('names each order-again button by its order', () => {

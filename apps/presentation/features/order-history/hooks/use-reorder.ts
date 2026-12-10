@@ -18,7 +18,7 @@ import { orderHistoryKeys } from '../order-history-keys'
 export function useReorder() {
   const { orderHistoryService } = useOrderHistoryService()
   const queryClient = useQueryClient()
-  const { setOpen, setNotice } = useAddToCartModal()
+  const { setOpen } = useAddToCartModal()
   const handleError = useMutationErrorHandler()
   const t = useTranslations('orderHistory.orderAgain')
 
@@ -37,20 +37,24 @@ export function useReorder() {
 
       const lines = leftOut.map(describe)
       if (addedCount === 0) {
+        // Open until dismissed: the list takes a while to read
         addToast({
           type: 'warning',
+          duration: Infinity,
           children: t('noneAdded', { lines: lines.join(', ') }),
         })
         return
       }
 
-      setNotice({
-        message: t('added'),
-        ...(lines.length > 0 && {
-          notAdded: { message: t('notAdded'), lines },
-        }),
-      })
-      setOpen(true)
+      setOpen(
+        true,
+        lines.length > 0
+          ? {
+              message: t('addedAvailable'),
+              notAdded: { message: t('notAdded'), lines },
+            }
+          : { message: t('added') }
+      )
     },
     onError: async (error) => {
       if (HttpError.hasStatusCode(error, 404)) {

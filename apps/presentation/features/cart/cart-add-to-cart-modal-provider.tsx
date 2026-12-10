@@ -4,7 +4,7 @@ import * as React from 'react'
 import { createContext, useContext, useRef, useState } from 'react'
 import { AddToCartModal } from './components/add-to-cart-modal'
 
-/** Replaces the sheet's added-to-cart confirmation until the sheet closes. */
+/** Replaces the sheet's added-to-cart confirmation for one opening. */
 export interface AddToCartModalNotice {
   message: string
   notAdded?: { message: string; lines: string[] }
@@ -12,9 +12,8 @@ export interface AddToCartModalNotice {
 
 interface AddToCartModalContextType {
   open: boolean
-  setOpen: (open: boolean) => void
+  setOpen: (open: boolean, notice?: AddToCartModalNotice) => void
   setTrigger: (element: HTMLElement | null) => void
-  setNotice: (notice: AddToCartModalNotice | null) => void
 }
 
 const AddToCartModalContext = createContext<
@@ -34,23 +33,23 @@ export function AddToCartModalProvider({
     triggerRef.current = element
   }
 
-  const setOpen = (next: boolean) => {
-    setOpenState(next)
-    if (!next) {
-      setNotice(null)
+  const setOpen = (next: boolean, nextNotice?: AddToCartModalNotice) => {
+    if (next) {
+      setNotice(nextNotice ?? null)
     }
+    setOpenState(next)
   }
 
   return (
-    <AddToCartModalContext.Provider
-      value={{ open, setOpen, setTrigger, setNotice }}
-    >
+    <AddToCartModalContext.Provider value={{ open, setOpen, setTrigger }}>
       {children}
       <AddToCartModal
         open={open}
         onOpenChange={setOpen}
         restoreFocusRef={triggerRef}
         notice={notice}
+        // Kept through the slide-out so the text does not jump
+        onClosed={() => setNotice(null)}
       />
     </AddToCartModalContext.Provider>
   )

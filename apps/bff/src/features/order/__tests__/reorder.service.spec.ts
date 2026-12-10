@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common'
+import { ConflictException, Logger, NotFoundException } from '@nestjs/common'
 import { LineItemNotSoldError } from '@core/contracts/cart/cart'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { VariantSaleStatus } from '@core/contracts/product/variant-sale-status'
@@ -21,25 +21,30 @@ const cartLine = (name: string, variantId: string, quantity: number) => ({
   quantity,
 })
 
+beforeAll(() => Logger.overrideLogger(false))
+
 function createService({
   lines = [line('Shirt', '2', 3)],
   statuses = lines.map((): VariantSaleStatus => ({ sold: true })),
   getOrder = jest.fn().mockResolvedValue({ lineItems: lines }),
   addLineItems = jest.fn().mockResolvedValue(CART),
   addToCart = jest.fn().mockResolvedValue(CART),
+  activeCart = null,
 }: {
   lines?: ReturnType<typeof line>[]
   statuses?: VariantSaleStatus[]
   getOrder?: jest.Mock
   addLineItems?: jest.Mock
   addToCart?: jest.Mock
+  activeCart?: CartResponse | null
 } = {}) {
+  const getCart = jest.fn().mockResolvedValue(activeCart)
   const getSaleStatus = jest.fn().mockResolvedValue(statuses)
   const getOrCreateCart = jest.fn().mockResolvedValue(CART)
   const service = new ReorderService(
     { getServices: () => ({ productService: { getSaleStatus } }) } as never,
     { getOrder } as never,
-    { addLineItems, addToCart, getOrCreateCart } as never
+    { getCart, addLineItems, addToCart, getOrCreateCart } as never
   )
   return {
     service,
@@ -48,6 +53,7 @@ function createService({
     addLineItems,
     addToCart,
     getOrCreateCart,
+    getCart,
   }
 }
 
@@ -98,14 +104,34 @@ describe('ReorderService.reorder', () => {
     expect(addLineItems).toHaveBeenCalledWith([cartLine('Shirt', '3', 2)])
   })
 
-  it('caps a line at the quantity one cart line takes', async () => {
+  it('adds a line above what one cart line takes in part, counts it and reports it', async () => {
     const { service, addLineItems } = createService({
       lines: [line('Shirt', '1', 150)],
     })
 
-    await service.reorder('order-1')
-
+    await expect(service.reorder('order-1')).resolves.toEqual({
+      cart: CART,
+      leftOut: [{ name: 'Shirt', reason: 'quantity-limit' }],
+      addedCount: 1,
+    })
     expect(addLineItems).toHaveBeenCalledWith([cartLine('Shirt', '1', 99)])
+  })
+
+  it('reports a line refused when added alone as not sold, not as limited', async () => {
+    const { service } = createService({
+      lines: [line('Shirt', '1', 150), line('Socks', '2', 1)],
+      addLineItems: jest.fn().mockRejectedValue(new LineItemNotSoldError()),
+      addToCart: jest
+        .fn()
+        .mockRejectedValueOnce(new LineItemNotSoldError())
+        .mockResolvedValueOnce(CART),
+    })
+
+    await expect(service.reorder('order-1')).resolves.toEqual({
+      cart: CART,
+      leftOut: [{ name: 'Shirt', reason: 'not-sold' }],
+      addedCount: 1,
+    })
   })
 
   it('adds the lines one by one after the platform refused the update, leaving out the refused ones', async () => {
@@ -165,6 +191,62 @@ describe('ReorderService.reorder', () => {
       ],
       addedCount: 1,
     })
+  })
+
+  it('caps each line at what its line in the active cart still takes', async () => {
+    const { service, getCart, addLineItems } = createService({
+      lines: [line('Shirt', '1', 60), line('Socks', '2', 1)],
+      activeCart: {
+        ...CART,
+        lineItems: [line('Shirt', '1', 60), line('Socks', '2', 99)],
+      } as CartResponse,
+    })
+
+    await expect(service.reorder('order-1')).resolves.toEqual({
+      cart: CART,
+      leftOut: [
+        { name: 'Shirt', reason: 'quantity-limit' },
+        { name: 'Socks', reason: 'quantity-limit' },
+      ],
+      addedCount: 1,
+    })
+    expect(getCart).toHaveBeenCalledWith({ withInventory: false })
+    expect(addLineItems).toHaveBeenCalledWith([cartLine('Shirt', '1', 39)])
+  })
+
+  it('stops at a failure once a line is in, keeping the cart and leaving that line and the rest out', async () => {
+    const after = { id: 'cart-1', version: 3 } as CartResponse
+    const addToCart = jest
+      .fn()
+      .mockResolvedValueOnce(after)
+      .mockRejectedValueOnce(new ConflictException())
+    const { service } = createService({
+      lines: [
+        line('Shirt', '1', 1),
+        line('Gone', '2', 1),
+        line('Socks', '3', 1),
+        line('Cap', '4', 1),
+      ],
+      statuses: [
+        { sold: true },
+        { sold: false },
+        { sold: true },
+        { sold: true },
+      ],
+      addLineItems: jest.fn().mockRejectedValue(new LineItemNotSoldError()),
+      addToCart,
+    })
+
+    await expect(service.reorder('order-1')).resolves.toEqual({
+      cart: after,
+      leftOut: [
+        { name: 'Gone', reason: 'not-sold' },
+        { name: 'Socks', reason: 'not-added' },
+        { name: 'Cap', reason: 'not-added' },
+      ],
+      addedCount: 1,
+    })
+    expect(addToCart).toHaveBeenCalledTimes(2)
   })
 
   it('answers the active cart when the platform refuses every line one by one', async () => {
