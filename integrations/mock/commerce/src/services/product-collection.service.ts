@@ -8,7 +8,7 @@ import {
   buildCategoryPath,
   ITEMS_PER_PAGE,
   MIN_PAGE,
-  DEFAULT_SORT_OPTION,
+  defaultSort,
   type SortOption,
 } from '@config/constants'
 import { generateSeed } from '../helpers/generateSeed'
@@ -37,7 +37,7 @@ export class ProductCollectionService {
     productCollectionSlug: string,
     page: number = MIN_PAGE,
     limit: number = ITEMS_PER_PAGE,
-    sort: SortOption = DEFAULT_SORT_OPTION,
+    sort: SortOption = defaultSort('category'),
     filters?: Filters,
     saleOnly: boolean = false,
     priceMin?: number,
