@@ -1,5 +1,7 @@
 import { useBffFetchClient } from '../core/bff-fetch-client'
 import { createBffFetchServer } from '../core/bff-fetch-server'
+import { createBffFetchWithCookies } from '../core/bff-fetch-server-with-cookies'
+import { BffUnreachableError } from '../utils/bff-unreachable-error'
 import * as BffFetchModule from '../core/bff-fetch'
 import { logger } from '../../logger'
 
@@ -34,6 +36,11 @@ jest.mock('next-intl/server', () => ({
 
 jest.mock('../core/bff-utils-server', () => ({
   getBffServerUrl: () => Promise.resolve('http://server-bff'),
+}))
+
+jest.mock('../../logger/logger-context', () => ({
+  getCorrelationId: () => Promise.resolve('corr-1'),
+  isSyntheticRequest: () => Promise.resolve(false),
 }))
 
 describe('bff fetch wrappers', () => {
@@ -79,5 +86,19 @@ describe('bff fetch wrappers', () => {
       },
       'BFF request failed'
     )
+  })
+
+  it('per-user server wrapper throws BffUnreachableError when the BFF refuses the connection', async () => {
+    const refused = new TypeError('fetch failed', {
+      cause: { code: 'ECONNREFUSED' },
+    })
+    ;(BffFetchModule.bffFetch as jest.Mock).mockRejectedValueOnce(refused)
+
+    const server = await createBffFetchWithCookies([])
+    const thrown = await server.fetch('cart').catch((e: unknown) => e)
+
+    expect(thrown).toBeInstanceOf(BffUnreachableError)
+    expect((thrown as BffUnreachableError).code).toBe('ECONNREFUSED')
+    expect((thrown as BffUnreachableError).cause).toBe(refused)
   })
 })

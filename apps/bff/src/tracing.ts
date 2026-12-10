@@ -1,4 +1,4 @@
-// Loaded before anything else in main.ts: the HTTP instrumentation must patch `http` before Express loads it.
+// Loaded in main.ts right after the process error handlers, before Nest: the HTTP instrumentation must patch `http` before Express loads it.
 // The root .env first, so OTEL_EXPORTER_OTLP_ENDPOINT set there starts tracing.
 import './shop/shop-env'
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http'

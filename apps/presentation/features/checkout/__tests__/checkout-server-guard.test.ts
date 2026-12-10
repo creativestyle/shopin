@@ -28,6 +28,7 @@ jest.mock('@/lib/logger/logger-context', () => ({
 import { cookies } from 'next/headers'
 import { redirect } from '@/lib/navigation'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
+import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
 import { runWithRequestVariant } from '@/lib/request-context/variant'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import {
@@ -125,6 +126,17 @@ describe('ensureCheckoutStep', () => {
       'NEXT_REDIRECT:/cart'
     )
     expect(mockLogger.warn).toHaveBeenCalled()
+  })
+
+  it('throws instead of redirecting to /cart when the BFF is unreachable', async () => {
+    const unreachable = new BffUnreachableError(
+      'http://server-bff',
+      'ECONNREFUSED'
+    )
+    baseFetch.mockRejectedValue(unreachable)
+
+    await expect(ensureCheckoutStep('shipping')).rejects.toBe(unreachable)
+    expect(redirect).not.toHaveBeenCalled()
   })
 
   it('redirects payment to shipping when billing is set but shipping is not', async () => {

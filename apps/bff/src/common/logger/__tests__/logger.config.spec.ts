@@ -42,3 +42,36 @@ describe('createLoggerConfig genReqId', () => {
     expect(setHeader).toHaveBeenCalledWith(CORRELATION_ID_HEADER, id)
   })
 })
+
+describe('createLoggerConfig customProps', () => {
+  type CustomProps = (
+    req: IncomingMessage,
+    res: ServerResponse
+  ) => Record<string, unknown>
+
+  function customProps(req: object) {
+    const { pinoHttp } = createLoggerConfig()
+    const props = (pinoHttp as { customProps: CustomProps }).customProps
+    // A real request always carries headers
+    return props(
+      { headers: {}, ...req } as IncomingMessage,
+      {} as ServerResponse
+    )
+  }
+
+  it('adds the exception the filter attached, with the BFF layer', () => {
+    const exception = { name: 'TypeError', message: 'boom', stack: 'at x' }
+
+    const props = customProps({ id: 'req-1', __nestException: exception })
+
+    expect(props).toEqual({
+      correlationId: 'req-1',
+      layer: 'bff',
+      error: exception,
+    })
+  })
+
+  it('logs only the correlation id when no exception was attached', () => {
+    expect(customProps({ id: 'req-1' })).toEqual({ correlationId: 'req-1' })
+  })
+})
