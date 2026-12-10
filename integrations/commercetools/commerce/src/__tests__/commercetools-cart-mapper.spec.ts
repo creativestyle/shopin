@@ -141,7 +141,7 @@ describe('mapCartToResponse discounts', () => {
 })
 
 describe('mapCartToResponse payment', () => {
-  type Transaction = { type: string; state: string }
+  type Transaction = { type: string; state: string; interactionId?: string }
 
   function cartWithPayment(transactions?: Transaction[]) {
     return {
@@ -213,6 +213,39 @@ describe('mapCartToResponse payment', () => {
       summary('pending')
     )
     assert.deepEqual(response.paymentInfo, summary('pending'))
+  })
+
+  it('shows the payment that paid over a later one, and else the latest', () => {
+    const paidFirst = cartWithPayment([{ type: 'Charge', state: 'Success' }])
+    const [first] = paidFirst.paymentInfo.payments
+    const later = {
+      ...first!,
+      id: 'pay-2',
+      obj: {
+        ...first!.obj,
+        transactions: undefined,
+        paymentMethodInfo: { method: 'card', paymentInterface: 'mocked' },
+      },
+    }
+    const marked = cartWithPayment([
+      { type: 'Charge', state: 'Success' },
+      { type: 'Refund', state: 'Initial', interactionId: 'psp-1' },
+    ]).paymentInfo.payments[0]!
+    const refunded = { ...marked, obj: { ...marked.obj, interfaceId: 'psp-1' } }
+    const shown = (payments: object[]) =>
+      mapCartToResponse(
+        { ...paidFirst, paymentInfo: { payments } } as never,
+        'de-DE'
+      ).paymentInfo
+
+    assert.partialDeepStrictEqual(shown([first!, later]), {
+      method: 'invoice',
+      status: 'paid',
+    })
+    assert.partialDeepStrictEqual(shown([refunded, later]), {
+      method: 'card',
+      status: 'pending',
+    })
   })
 
   it('is paid only once a charge succeeded', () => {

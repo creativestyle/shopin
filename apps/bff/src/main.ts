@@ -1,7 +1,10 @@
+// First: a throw while the modules below load gets the fatal log line too
+import { processLogger } from './common/logger/register-process-error-handlers'
+import { logFatal } from './common/logger/process-error-handlers'
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 import { Logger } from 'nestjs-pino'
-import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger'
+import { setupApiDocs } from './common/api-docs/api-docs'
 import { HttpErrorFilter } from './common/filters/http-exception.filter'
 import {
   CORRELATION_ID_HEADER,
@@ -12,7 +15,11 @@ import cookieParser from 'cookie-parser'
 
 async function bootstrap() {
   // Buffered until useLogger: the start-up checks' lines, logged while the app is created, come out as JSON too
-  const app = await NestFactory.create(AppModule, { bufferLogs: true })
+  // abortOnError: false rejects into the catch below instead of exiting before the fatal line
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    abortOnError: false,
+  })
 
   app.useLogger(app.get(Logger))
   app.useGlobalFilters(new HttpErrorFilter())
@@ -29,15 +36,10 @@ async function bootstrap() {
     allowedHeaders: DEFAULT_CORS_HEADERS,
     exposedHeaders: [CORRELATION_ID_HEADER],
   })
-  const config = new DocumentBuilder()
-    .setTitle('Shopin BFF')
-    .setDescription('The API description')
-    .setVersion('1.0')
-    .addTag('bff')
-    .build()
   app.setGlobalPrefix('bff')
-  const documentFactory = () => SwaggerModule.createDocument(app, config)
-  SwaggerModule.setup('api', app, documentFactory)
+  setupApiDocs(app)
   await app.listen(process.env.PORT ?? 4000)
 }
-bootstrap()
+bootstrap().catch((error: unknown) =>
+  logFatal(processLogger, 'BFF failed to start', error)
+)

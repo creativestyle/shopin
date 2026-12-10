@@ -1,6 +1,6 @@
 /**
  * Checkout route group: each step page with a cart that has reached it, and
- * the payment callback and order-complete routes.
+ * the payment return and order-complete routes.
  */
 
 import { prepareCheckout } from '../journeys/support/checkout'
@@ -28,21 +28,11 @@ test.describe('Checkout routes', { tag: '@smoke' }, () => {
     })
   }
 
-  test('payment success callback', { tag: TAGS }, async ({ page }) => {
-    await openRoute(page, ROUTES.paymentSuccess(PLACEHOLDER_IDS.payment))
+  test('payment return', { tag: TAGS }, async ({ page }) => {
+    await openRoute(page, ROUTES.paymentReturn(PLACEHOLDER_IDS.payment))
 
-    await expect(checkoutPages.paymentCallbackHeading(page)).toBeAttached()
+    await expect(checkoutPages.paymentReturnHeading(page)).toBeAttached()
   })
-
-  test(
-    'payment failure callback sends an empty cart back to the cart',
-    { tag: TAGS },
-    async ({ page }) => {
-      await page.goto(ROUTES.paymentFailure(PLACEHOLDER_IDS.payment))
-
-      await expect(page).toHaveURL(atPath(ROUTES.cart))
-    }
-  )
 
   test(
     'order complete without an order sends the shopper home',

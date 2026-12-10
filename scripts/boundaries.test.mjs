@@ -26,6 +26,16 @@ test("an integration import in the BFF fails", async () => {
   ]);
 });
 
+test("an inline eslint-disable comment does not turn a boundary rule off", async () => {
+  assert.deepEqual(
+    await errors(
+      "apps/bff/src/data-source/x.ts",
+      `// eslint-disable-next-line shopin/no-integration-imports\n${IMPORT}`,
+    ),
+    ["shopin/no-integration-imports"],
+  );
+});
+
 test("the wiring file in @config/shop may import integration packages by name", async () => {
   assert.deepEqual(
     await errors("config/shop/src/integrations.generated.ts", IMPORT),
@@ -42,6 +52,23 @@ test("no other file of @config/shop may, and the wiring file may not reach into 
       "config/shop/src/integrations.generated.ts",
       "import { x } from '@integrations/mock-commerce/dist/services'\n",
     ),
+    ["shopin/no-integration-imports"],
+  );
+});
+
+test("the wiring file in @config/shop may not import a psp's page", async () => {
+  assert.deepEqual(
+    await errors(
+      "config/shop/src/integrations.generated.ts",
+      "import { PaymentPage } from '@integrations/mock-psp/page'\n",
+    ),
+    ["shopin/no-integration-imports"],
+  );
+});
+
+test("the storefront's server wiring may not import an integration's root", async () => {
+  assert.deepEqual(
+    await errors("apps/presentation/lib/integrations.generated.ts", IMPORT),
     ["shopin/no-integration-imports"],
   );
 });

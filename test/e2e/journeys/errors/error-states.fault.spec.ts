@@ -1,12 +1,12 @@
 /**
  * Error states of a failing backend, forced through the fault proxy: a failed
- * category request, an order that cannot be created after payment, and a BFF
+ * category request, an order the BFF cannot place yet after payment, and a BFF
  * that closes every connection unanswered. The shopper sees a translated
  * message without technical detail, and the shop works again once the backend
  * answers.
  */
 
-import { payThroughBff, prepareCheckout } from '../support/checkout'
+import { prepareCheckout, startPaymentThroughBff } from '../support/checkout'
 import { expect, test } from '../support/fixtures'
 import {
   atPath,
@@ -20,7 +20,7 @@ import {
   productPage,
   storefrontStatus,
 } from '../support/pages'
-import { BFF_ROUTES, PLACEHOLDER_IDS, ROUTES } from '../support/test-data'
+import { BFF_ROUTES, ROUTES } from '../support/test-data'
 
 test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
   test(
@@ -51,21 +51,26 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
   )
 
   test(
-    'an order that cannot be created after payment shows only the translated message, and a retry places it',
+    'a paid payment whose order the BFF cannot place yet shows only the translated message, and is placed once it answers',
     { tag: ['@desktop', '@priority-critical', '@unverified'] },
     async ({ page, faults }) => {
       await prepareCheckout(page)
-      await payThroughBff(page)
-      await faults.fail(BFF_ROUTES.order, { method: 'POST' })
+      const paymentId = await startPaymentThroughBff(page)
+      await faults.fail(BFF_ROUTES.paymentReturn, { method: 'POST' })
 
-      await openRoute(page, ROUTES.paymentSuccess(PLACEHOLDER_IDS.payment))
+      // The mock provider's pay link returns with result=paid
+      await openRoute(page, `${ROUTES.paymentReturn(paymentId)}&result=paid`)
 
-      await expect(checkoutPages.orderCreationError(page)).toBeVisible()
+      // The status reads the same before any answer: wait until the failure has answered
+      await expect.poll(() => faults.totalHits()).toBeGreaterThan(0)
+      await expect(checkoutPages.paymentProcessing(page)).toBeVisible()
       await expectNoTechnicalDetail(page, 500)
 
+      // The return page asks again every 2 s
       await faults.reset()
-      await checkoutPages.retryOrder(page).click()
-      await expect(page).toHaveURL(atPath(ROUTES.checkoutComplete))
+      await expect(page).toHaveURL(atPath(ROUTES.checkoutComplete), {
+        timeout: 15_000,
+      })
       await expect(orderCompletePage.heading(page)).toBeVisible()
       await expect(orderCompletePage.orderNumber(page)).toBeVisible()
     }
