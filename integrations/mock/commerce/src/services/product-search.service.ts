@@ -1,7 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common'
 import { MOCK_API, MockApi } from '../client/client.module'
 import { LANGUAGE_TOKEN, resolveCurrencyFromLanguage } from '@core/i18n'
-import { ITEMS_PER_PAGE, MIN_PAGE } from '@config/constants'
+import { defaultSort, ITEMS_PER_PAGE, MIN_PAGE } from '@config/constants'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductSearchParams } from '@core/contracts/core/data-source-interfaces'
 import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
@@ -17,6 +17,7 @@ import {
 import {
   calculatePriceRange,
   filterProductCards,
+  sortProductCards,
 } from '../helpers/product-card-filters'
 
 const MIN_MATCH_COUNT = 8
@@ -70,7 +71,6 @@ export class ProductSearchService {
     })
   }
 
-  // Sort is ignored, matching ProductCollectionService.
   async searchProducts(
     options: ProductSearchParams
   ): Promise<ProductSearchResponse> {
@@ -82,6 +82,7 @@ export class ProductSearchService {
       priceMin,
       priceMax,
       saleOnly,
+      sort = defaultSort('search'),
     } = options
 
     const allProducts = this.generateMatches(query)
@@ -93,12 +94,15 @@ export class ProductSearchService {
       this.languageProvider.getCurrentLanguage()
     )
     const priceRange = calculatePriceRange(allProducts)
-    const filteredProducts = filterProductCards(allProducts, {
-      filters,
-      saleOnly,
-      priceMin,
-      priceMax,
-    })
+    const filteredProducts = sortProductCards(
+      filterProductCards(allProducts, {
+        filters,
+        saleOnly,
+        priceMin,
+        priceMax,
+      }),
+      sort
+    )
 
     const facets = buildFacetsFromProducts(allProducts, filteredProducts)
     const offset = (page - 1) * limit
