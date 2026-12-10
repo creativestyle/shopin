@@ -416,6 +416,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
+- `DEMO_DEFAULTS` — Per category, the first integration the demo config names, as the BFF's capabilities report it. It configures no search.
 - `MISSING_FEATURE_COPY`: `buyBox`, `menuLink` — Copy of features the shop does not have (loyalty bonus, reserve in store, store locator, the loyalty club), in every storefront language: none of it may show again. Not from core/i18n, whose keys for it are gone.
 
 #### journeys/support/test-data/mock.ts

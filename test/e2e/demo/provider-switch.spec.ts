@@ -14,7 +14,7 @@ import {
   setupPage,
   visitorSelection,
 } from '../journeys/support/pages'
-import { DEMO_INTEGRATIONS } from '../journeys/support/test-data'
+import { DEMO_DEFAULTS, DEMO_INTEGRATIONS } from '../journeys/support/test-data'
 
 const TAGS = ['@desktop', '@priority-high', '@unverified']
 
@@ -41,14 +41,7 @@ test.describe('Demo provider switch', { tag: '@demo' }, () => {
         integrations: Record<string, string | null>
       }>('capabilities')
 
-      // the committed config's defaults; it configures no search
-      expect(capabilities.integrations).toEqual({
-        commerce: 'mock',
-        search: null,
-        cms: 'mock',
-        psp: 'mock',
-        auth: 'mock',
-      })
+      expect(capabilities.integrations).toEqual(DEMO_DEFAULTS)
     }
   )
 

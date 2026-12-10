@@ -22,42 +22,71 @@ jest.mock('next-intl', () => ({
       ).replace(/\{(\w+)\}/g, (_, name: string) => values[name]),
 }))
 
-const cases = ['en-US', 'de-DE'].flatMap((locale) =>
+// What the shopper reads, typed out: the real messages above render it, this table pins it
+const expected = {
+  'en-US': {
+    aria: 'Order status: {state}',
+    orderState: {
+      Open: 'Open',
+      Confirmed: 'Confirmed',
+      Processing: 'Processing',
+      Shipped: 'Shipped',
+      Complete: 'Complete',
+      Delivered: 'Delivered',
+      Cancelled: 'Cancelled',
+    },
+  },
+  'de-DE': {
+    aria: 'Bestellstatus: {state}',
+    orderState: {
+      Open: 'Offen',
+      Confirmed: 'Bestätigt',
+      Processing: 'In Bearbeitung',
+      Shipped: 'Versendet',
+      Complete: 'Abgeschlossen',
+      Delivered: 'Zugestellt',
+      Cancelled: 'Storniert',
+    },
+  },
+} as const
+
+const cases = (['en-US', 'de-DE'] as const).flatMap((locale) =>
   OrderStateSchema.options.map((state) => ({
     locale,
     state,
     messages: (locale === 'de-DE' ? deDE : enUS).orderHistory,
+    text: expected[locale],
   }))
 )
 
-describe.each(cases)('order state $state in $locale', ({ state, messages }) => {
-  beforeEach(() => {
-    mockMessages = { orderHistory: messages }
-  })
-
-  it('the badge shows its translation', () => {
-    render(<OrderStateBadge state={state} />)
-
-    expect(screen.getByText(messages.orderState[state])).toBeInTheDocument()
-  })
-
-  it('the progress names the state and labels its steps', () => {
-    render(<OrderStatusProgress orderState={state} />)
-
-    const steps =
-      state === 'Cancelled'
-        ? (['Open', 'Cancelled'] as const)
-        : (['Open', 'Processing', 'Shipped'] as const)
-    const progress = screen.getByRole('progressbar', {
-      name: messages.orderStatusAria.replace(
-        '{state}',
-        messages.orderState[state]
-      ),
+describe.each(cases)(
+  'order state $state in $locale',
+  ({ state, messages, text }) => {
+    beforeEach(() => {
+      mockMessages = { orderHistory: messages }
     })
-    expect(
-      within(progress)
-        .getAllByRole('listitem')
-        .map((step) => step.textContent)
-    ).toEqual(steps.map((step) => messages.orderState[step]))
-  })
-})
+
+    it('the badge shows its translation', () => {
+      render(<OrderStateBadge state={state} />)
+
+      expect(screen.getByText(text.orderState[state])).toBeInTheDocument()
+    })
+
+    it('the progress names the state and labels its steps', () => {
+      render(<OrderStatusProgress orderState={state} />)
+
+      const steps =
+        state === 'Cancelled'
+          ? (['Open', 'Cancelled'] as const)
+          : (['Open', 'Processing', 'Shipped'] as const)
+      const progress = screen.getByRole('progressbar', {
+        name: text.aria.replace('{state}', text.orderState[state]),
+      })
+      expect(
+        within(progress)
+          .getAllByRole('listitem')
+          .map((step) => step.textContent)
+      ).toEqual(steps.map((step) => text.orderState[step]))
+    })
+  }
+)

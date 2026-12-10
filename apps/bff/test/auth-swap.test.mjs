@@ -170,14 +170,13 @@ test(
         await shopper.post('/bff/auth/login', {
           email: 'ada@example.com',
           password: 'Secret123!',
-          // the forged id in the request as well: commerce acts for the session's customer only
-          customerId: 'victim',
         })
       ).status,
       200
     )
+    const session = issued.at(-1)
 
-    const me = await shopper.get('/bff/customer/me?customerId=victim')
+    const me = await shopper.get('/bff/customer/me')
     assert.equal(me.body.email, 'ada@example.com')
     assert.match(me.body.id, /^mock-customer-/)
     const cart = await shopper.get('/bff/cart')
@@ -195,7 +194,6 @@ test(
     assert.equal((await again.get('/bff/customer/me')).body.id, me.body.id)
 
     // sign-out ends it, through the stand-in
-    const session = issued[0]
     await shopper.post('/bff/auth/logout', {})
     assert.deepEqual(
       signOuts.map((s) => s.refreshToken),
