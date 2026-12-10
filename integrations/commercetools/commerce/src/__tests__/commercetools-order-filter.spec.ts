@@ -114,13 +114,16 @@ describe('CommercetoolsOrderService order filters', () => {
     )
   })
 
-  it('also matches the id, which the list shows for an order without a number', async () => {
+  it('matches the id of an order without a number, which the list shows in its place', async () => {
     const { calls, getOrders } = createService()
     const id = '6f1c2e0a-3b4d-4c5e-8f9a-0b1c2d3e4f5a'
 
-    await getOrders({ orderNumber: id })
+    await getOrders({ orderNumber: id.toUpperCase() })
 
-    assert.equal(calls[0]?.where, `(orderNumber = "${id}" or id = "${id}")`)
+    assert.equal(
+      calls[0]?.where,
+      `(orderNumber = "${id.toUpperCase()}" or (orderNumber is not defined and id = "${id}"))`
+    )
   })
 
   it('answers an empty page for Confirmed, which it never shows, without asking commercetools', async () => {

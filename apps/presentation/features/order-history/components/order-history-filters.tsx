@@ -1,6 +1,6 @@
 'use client'
 
-import { FC, FormEvent } from 'react'
+import { FC, FormEvent, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import {
   ORDER_NUMBER_FILTER_MAX_LENGTH,
@@ -34,10 +34,17 @@ export const OrderHistoryFilters: FC<OrderHistoryFiltersProps> = ({
   const t = useTranslations('orderHistory.filters')
   const tState = useTranslations('orderHistory.orderState')
 
+  // What the shopper types; follows the URL's value when that changes (a search, clearing)
+  const [draft, setDraft] = useState(orderNumber ?? '')
+  const [appliedNumber, setAppliedNumber] = useState(orderNumber)
+  if (orderNumber !== appliedNumber) {
+    setAppliedNumber(orderNumber)
+    setDraft(orderNumber ?? '')
+  }
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const value = new FormData(event.currentTarget).get('orderNumber')
-    onOrderNumberChange(typeof value === 'string' ? value : undefined)
+    onOrderNumberChange(draft)
   }
 
   return (
@@ -49,12 +56,11 @@ export const OrderHistoryFilters: FC<OrderHistoryFiltersProps> = ({
     >
       <div className='lg:flex-1'>
         <TextInput
-          // Remounts with the URL's value, e.g. after clearing
-          key={orderNumber ?? ''}
           id='order-history-order-number'
           name='orderNumber'
           label={t('orderNumber')}
-          defaultValue={orderNumber}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
           maxLength={ORDER_NUMBER_FILTER_MAX_LENGTH}
           autoComplete='off'
         />

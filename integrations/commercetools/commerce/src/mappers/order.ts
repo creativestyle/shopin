@@ -111,7 +111,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * The `where` for the shopper's order list: undefined without a filter, null when nothing can match. The order
- * number matches the id too, which the list shows when an order has no number.
+ * number matches the id of an order without a number, which the list shows in its place.
  */
 export function ordersWhere({ orderNumber, status }: GetOrdersRequest = {}):
   | string
@@ -120,9 +120,11 @@ export function ordersWhere({ orderNumber, status }: GetOrdersRequest = {}):
   const parts: string[] = []
   if (orderNumber) {
     const value = JSON.stringify(orderNumber)
+    // Ids are lower case
+    const id = JSON.stringify(orderNumber.toLowerCase())
     parts.push(
       UUID.test(orderNumber)
-        ? `(orderNumber = ${value} or id = ${value})`
+        ? `(orderNumber = ${value} or (orderNumber is not defined and id = ${id}))`
         : `orderNumber = ${value}`
     )
   }

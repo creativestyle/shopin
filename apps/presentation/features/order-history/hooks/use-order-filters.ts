@@ -7,7 +7,7 @@ import {
   SEARCH_PARAM_PAGE,
 } from '@config/constants'
 import {
-  ORDER_NUMBER_FILTER_MAX_LENGTH,
+  GetOrdersRequestSchema,
   OrderStateSchema,
   type OrderState,
 } from '@core/contracts/order/order'
@@ -18,21 +18,27 @@ export function useOrderFilters() {
   const router = useRouter()
   const pathname = usePathname()
 
-  const rawNumber = searchParams.get(SEARCH_PARAM_ORDER_NUMBER)?.trim() ?? ''
-  const orderNumber =
-    rawNumber && rawNumber.length <= ORDER_NUMBER_FILTER_MAX_LENGTH
-      ? rawNumber
-      : undefined
+  const orderNumber = GetOrdersRequestSchema.shape.orderNumber.safeParse(
+    searchParams.get(SEARCH_PARAM_ORDER_NUMBER) ?? undefined
+  ).data
   const status = OrderStateSchema.safeParse(
     searchParams.get(SEARCH_PARAM_ORDER_STATUS)
   ).data
   const page = Math.max(1, Number(searchParams.get(SEARCH_PARAM_PAGE)) || 1)
 
-  const navigate = (update: (params: URLSearchParams) => void) => {
+  const navigate = (
+    update: (params: URLSearchParams) => void,
+    { replace = false } = {}
+  ) => {
     const params = new URLSearchParams(searchParams.toString())
     update(params)
     const query = params.toString()
-    router.push(query ? `${pathname}?${query}` : pathname)
+    const href = query ? `${pathname}?${query}` : pathname
+    if (replace) {
+      router.replace(href)
+    } else {
+      router.push(href)
+    }
   }
 
   // A changed filter starts again at page 1
@@ -61,13 +67,14 @@ export function useOrderFilters() {
         params.delete(SEARCH_PARAM_ORDER_NUMBER)
         params.delete(SEARCH_PARAM_ORDER_STATUS)
       }),
-    goToPage: (target: number) =>
+    /** `replace`: corrects the URL without a history entry, e.g. a page past the last one. */
+    goToPage: (target: number, options?: { replace?: boolean }) =>
       navigate((params) => {
         if (target <= 1) {
           params.delete(SEARCH_PARAM_PAGE)
         } else {
           params.set(SEARCH_PARAM_PAGE, String(target))
         }
-      }),
+      }, options),
   }
 }

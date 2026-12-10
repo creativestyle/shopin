@@ -11,10 +11,11 @@ jest.mock('next-intl', () => ({
 
 let searchParams = new URLSearchParams()
 const push = jest.fn()
+const replace = jest.fn()
 
 jest.mock('next/navigation', () => ({
   useSearchParams: () => searchParams,
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
   usePathname: () => '/account/orders',
 }))
 
@@ -40,6 +41,8 @@ function order(id: string, orderNumber: string): OrderSummaryResponse {
 }
 
 let listed = [order('order-2', '1002'), order('order-1', '1001')]
+// What useOrders answers besides the listed orders
+let answer: Record<string, unknown> = {}
 const useOrders = jest.fn()
 
 jest.mock('../hooks/use-orders', () => ({
@@ -51,7 +54,9 @@ jest.mock('../hooks/use-orders', () => ({
       limit: 10,
       offset: 0,
       isLoading: false,
+      isPlaceholderData: false,
       error: null,
+      ...answer,
     }
   },
 }))
@@ -59,7 +64,9 @@ jest.mock('../hooks/use-orders', () => ({
 beforeEach(() => {
   searchParams = new URLSearchParams()
   listed = [order('order-2', '1002'), order('order-1', '1001')]
+  answer = {}
   push.mockClear()
+  replace.mockClear()
   useOrders.mockClear()
 })
 
@@ -155,5 +162,43 @@ describe('OrderHistoryList', () => {
     expect(push).toHaveBeenCalledWith(
       '/account/orders?status=Open&orderNumber=1001'
     )
+  })
+
+  it('keeps the filters on a load error, so a failing filter can be cleared', () => {
+    searchParams = new URLSearchParams('orderNumber=1001')
+    answer = { error: new Error('500') }
+
+    render(<OrderHistoryList />)
+
+    expect(screen.getByText('orderHistory.loadError')).toBeInTheDocument()
+    expect(
+      within(filterForm()!).getByRole('button', {
+        name: 'orderHistory.filters.clear',
+      })
+    ).toBeInTheDocument()
+  })
+
+  it('goes to the last page there is from a page past it, without a history entry', () => {
+    searchParams = new URLSearchParams('status=Open&page=9')
+    listed = []
+    answer = { total: 25 }
+
+    render(<OrderHistoryList />)
+
+    expect(replace).toHaveBeenCalledWith('/account/orders?status=Open&page=3')
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('waits for the answer while the empty list of the last filter is still shown', () => {
+    listed = []
+    answer = { isPlaceholderData: true }
+
+    render(<OrderHistoryList />)
+
+    expect(
+      screen.queryByText('orderHistory.emptyOrders')
+    ).not.toBeInTheDocument()
+    expect(filterForm()).toBeInTheDocument()
+    expect(replace).not.toHaveBeenCalled()
   })
 })

@@ -79,12 +79,13 @@ export type OrderSummaryResponse = z.infer<typeof OrderSummaryResponseSchema>
 export const GetOrdersRequestSchema = z.object({
   limit: z.number().int().positive().optional(),
   offset: z.number().int().nonnegative().optional(),
-  // Exact match on the number the list shows
+  // Exact match on the number the list shows; no control characters, which a backend's query text may not take
   orderNumber: z
     .string()
     .trim()
     .min(1)
     .max(ORDER_NUMBER_FILTER_MAX_LENGTH)
+    .regex(/^[^\p{Cc}\p{Cs}]+$/u)
     .optional(),
   status: OrderStateSchema.optional(),
 })

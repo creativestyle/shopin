@@ -504,12 +504,18 @@ export async function commerceContract({
       const read = await s.orderService.getOrder(order?.id ?? '').catch(refused)
       expect(read === REFUSED, 'another owner read the order')
     })
-    await check('getOrders', undefined, async () => {
-      const found = await s.orderService.getOrders({
-        orderNumber: order?.orderNumber ?? '',
+    // without an order (createOrder failed) an empty number would filter nothing
+    if (order) {
+      await check('getOrders', undefined, async () => {
+        const found = await s.orderService.getOrders({
+          orderNumber: order.orderNumber,
+        })
+        expect(
+          found.total === 0,
+          "another owner's order number listed an order"
+        )
       })
-      expect(found.total === 0, "another owner's order number listed an order")
-    })
+    }
   }
   actAs({ customerId: customer.id })
   await check('getOrders', OrdersResponseSchema, async () => {
@@ -521,26 +527,28 @@ export async function commerceContract({
     return orders
   })
   // filters match what the list shows: the number and the state
-  await check('getOrders', OrdersResponseSchema, async () => {
-    const orders = await s.orderService.getOrders({
-      orderNumber: order?.orderNumber ?? '',
+  if (order) {
+    await check('getOrders', OrdersResponseSchema, async () => {
+      const orders = await s.orderService.getOrders({
+        orderNumber: order.orderNumber,
+      })
+      expect(
+        orders.total === 1 && orders.orders[0]?.id === order.id,
+        'the order number did not list exactly its order'
+      )
+      return orders
     })
-    expect(
-      orders.total === 1 && orders.orders[0]?.id === order?.id,
-      'the order number did not list exactly its order'
-    )
-    return orders
-  })
-  await check('getOrders', OrdersResponseSchema, async () => {
-    const state = order?.orderState ?? 'Open'
-    const orders = await s.orderService.getOrders({ status: state })
-    expect(
-      orders.orders.some((o) => o.id === order?.id) &&
-        orders.orders.every((o) => o.orderState === state),
-      'the status filter did not list only orders in that state'
-    )
-    return orders
-  })
+    await check('getOrders', OrdersResponseSchema, async () => {
+      const state = order.orderState
+      const orders = await s.orderService.getOrders({ status: state })
+      expect(
+        orders.orders.some((o) => o.id === order.id) &&
+          orders.orders.every((o) => o.orderState === state),
+        'the status filter did not list only orders in that state'
+      )
+      return orders
+    })
+  }
   await check('removeCartItem', CartResponseSchema, async () => {
     const next = await carts.createCart()
     const withItem = await carts.addToCart(next.id, listed.id, undefined, 1)

@@ -115,9 +115,8 @@ test(
     assert.equal(byNumber.status, 200)
     assert.deepEqual(ids(byNumber), [first.id])
     assert.equal(byNumber.body.total, 1)
-    assert.deepEqual(ids(await ada.orders({ orderNumber: first.id })), [
-      first.id,
-    ])
+    // The list shows the order's own number, not its id
+    assert.deepEqual(ids(await ada.orders({ orderNumber: first.id })), [])
 
     assert.deepEqual(ids(await ada.orders({ status: 'Open' })), [
       second.id,
@@ -152,7 +151,7 @@ test("never lists another customer's order", CASES, async () => {
 })
 
 test(
-  'answers 400 for an unknown status or an empty order number',
+  'answers 400 for an unknown status or an order number it cannot take',
   CASES,
   async () => {
     const ada = await shopper()
@@ -162,6 +161,7 @@ test(
       { status: 'open' },
       { orderNumber: ' ' },
       { orderNumber: '1'.repeat(101) },
+      { orderNumber: 'a\tb' },
     ]) {
       assert.equal(
         (await ada.orders(query)).status,

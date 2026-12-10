@@ -1,6 +1,6 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   DEFAULT_ORDER_PAGE_SIZE,
   type OrderState,
@@ -30,11 +30,14 @@ export function useOrders(options: UseOrdersOptions = {}) {
   const {
     data: ordersData,
     isLoading,
+    isPlaceholderData,
     error,
   } = useQuery({
     queryKey: orderHistoryKeys.list(request),
     queryFn,
     enabled,
+    // Another page or filter keeps the current list on screen until it loads
+    placeholderData: keepPreviousData,
   })
 
   return {
@@ -43,6 +46,8 @@ export function useOrders(options: UseOrdersOptions = {}) {
     offset: ordersData?.offset ?? offset,
     limit: ordersData?.limit ?? DEFAULT_ORDER_PAGE_SIZE,
     isLoading,
+    // Still the previous page's or filter's list
+    isPlaceholderData,
     error,
   }
 }

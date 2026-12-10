@@ -1,6 +1,6 @@
 'use client'
 
-import { FC } from 'react'
+import { FC, useEffect } from 'react'
 import { Link } from '@/lib/navigation'
 import { useTranslations } from 'next-intl'
 import { useOrders } from './hooks/use-orders'
@@ -28,11 +28,27 @@ export const OrderHistoryList: FC = () => {
 
   const filters = useOrderFilters()
   const { orderNumber, status, hasFilters, page: currentPage } = filters
-  const { orders, total, limit, offset, isLoading, error } = useOrders({
-    page: currentPage,
-    orderNumber,
-    status,
-  })
+  const { orders, total, limit, offset, isLoading, isPlaceholderData, error } =
+    useOrders({
+      page: currentPage,
+      orderNumber,
+      status,
+    })
+
+  // A page past the last one (an old link, fewer orders now) goes to the last page there is
+  const lastPage = Math.max(1, Math.ceil(total / limit))
+  const isPastLastPage =
+    !isLoading &&
+    !isPlaceholderData &&
+    !error &&
+    orders.length === 0 &&
+    currentPage > 1
+  const { goToPage } = filters
+  useEffect(() => {
+    if (isPastLastPage) {
+      goToPage(lastPage, { replace: true })
+    }
+  }, [isPastLastPage, lastPage, goToPage])
 
   const filterBar = (
     <OrderHistoryFilters
@@ -45,17 +61,23 @@ export const OrderHistoryList: FC = () => {
     />
   )
 
-  if (isLoading) {
+  // An empty list kept from the last filter is not an answer yet; the bar stays where the shopper used it
+  if (isLoading || isPastLastPage || (isPlaceholderData && !orders.length)) {
     return (
       <div className='space-y-4'>
-        {hasFilters && filterBar}
+        {(hasFilters || isPlaceholderData) && filterBar}
         <LoadingSpinner className='size-6' />
       </div>
     )
   }
 
   if (error) {
-    return <ErrorDisplay className='py-4'>{t('loadError')}</ErrorDisplay>
+    return (
+      <div className='space-y-4'>
+        {hasFilters && filterBar}
+        <ErrorDisplay className='py-4'>{t('loadError')}</ErrorDisplay>
+      </div>
+    )
   }
 
   if (orders.length === 0 && currentPage === 1 && hasFilters) {
@@ -143,7 +165,7 @@ export const OrderHistoryList: FC = () => {
                 variant='secondary'
                 scheme='black'
                 size='sm'
-                onClick={() => filters.goToPage(currentPage - 1)}
+                onClick={() => goToPage(currentPage - 1)}
                 disabled={!hasPrevious}
               >
                 <ChevronLeftIcon className='h-4 w-4' />
@@ -156,7 +178,7 @@ export const OrderHistoryList: FC = () => {
                 variant='secondary'
                 scheme='black'
                 size='sm'
-                onClick={() => filters.goToPage(currentPage + 1)}
+                onClick={() => goToPage(currentPage + 1)}
                 disabled={!hasNext}
               >
                 {t('next')}

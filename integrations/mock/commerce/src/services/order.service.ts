@@ -52,15 +52,13 @@ export function nextOrderNumber(): string {
   return String(lastOrderNumber)
 }
 
-/** The same rule as commercetools: the shown number, or the id it stands in for. */
+/** The number the list shows: the order's own, or its id when it has none (as commercetools). */
 function matchesFilters(
   order: OrderResponse,
   { orderNumber, status }: GetOrdersRequest = {}
 ): boolean {
   return (
-    (!orderNumber ||
-      order.orderNumber === orderNumber ||
-      order.id === orderNumber) &&
+    (!orderNumber || (order.orderNumber || order.id) === orderNumber) &&
     (!status || order.orderState === status)
   )
 }

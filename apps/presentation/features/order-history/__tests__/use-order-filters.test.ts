@@ -31,6 +31,17 @@ describe('useOrderFilters', () => {
     })
   })
 
+  it('leaves out an order number with a control character', () => {
+    searchParams = new URLSearchParams('orderNumber=a%09b')
+
+    const { result } = renderHook(() => useOrderFilters())
+
+    expect(result.current).toMatchObject({
+      orderNumber: undefined,
+      hasFilters: false,
+    })
+  })
+
   it('sets a status from page 1 and keeps the order number', () => {
     searchParams = new URLSearchParams('orderNumber=1001&page=3')
 

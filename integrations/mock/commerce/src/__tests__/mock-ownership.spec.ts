@@ -204,10 +204,10 @@ describe('mock customer, cart and order ownership', () => {
       [first!.id]
     )
     assert.equal(byNumber.total, 1)
-    const byId = await services.order.getOrders({ orderNumber: second!.id })
-    assert.deepEqual(
-      byId.orders.map(({ id }) => id),
-      [second!.id]
+    // The list shows the order's own number, not its id
+    assert.partialDeepStrictEqual(
+      await services.order.getOrders({ orderNumber: second!.id }),
+      { orders: [], total: 0 }
     )
     assert.partialDeepStrictEqual(
       await services.order.getOrders({
