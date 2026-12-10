@@ -1,3 +1,5 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import { fakeStores } from './fake-stores'
 import { CartService } from '..'
 
@@ -74,13 +76,13 @@ function createService(language: string, lineItems: unknown[]) {
       carts: () => ({
         withId: () => ({
           get: () => ({
-            execute: jest.fn().mockResolvedValue({ body: cart }),
+            execute: async () => ({ body: cart }),
           }),
         }),
       }),
     }),
   }
-  const serverGetClient = jest.fn()
+  const serverGetClient = mock.fn()
   const service = new CartService(
     { getClient: async () => client } as never,
     { getClient: serverGetClient } as never,
@@ -100,10 +102,10 @@ describe('CommercetoolsCartService line item variant attributes', () => {
 
     const cart = await service.getCart('cart-1', { withInventory: false })
 
-    expect(cart.lineItems[0]?.variantAttributes).toEqual([
+    assert.deepEqual(cart.lineItems[0]?.variantAttributes, [
       { name: 'color', label: 'Color', value: 'Blue' },
     ])
-    expect(serverGetClient).not.toHaveBeenCalled()
+    assert.equal(serverGetClient.mock.callCount(), 0)
   })
 
   it('localizes labels from the product type', async () => {
@@ -115,7 +117,7 @@ describe('CommercetoolsCartService line item variant attributes', () => {
 
     const cart = await service.getCart('cart-1', { withInventory: false })
 
-    expect(cart.lineItems[0]?.variantAttributes).toEqual([
+    assert.deepEqual(cart.lineItems[0]?.variantAttributes, [
       { name: 'color', label: 'Farbe', value: 'Blau' },
       { name: 'size', label: 'Größe', value: 'L' },
     ])
@@ -129,7 +131,7 @@ describe('CommercetoolsCartService line item variant attributes', () => {
 
     const cart = await service.getCart('cart-1', { withInventory: false })
 
-    expect(cart.lineItems[0]?.variantAttributes).toBeUndefined()
+    assert.equal(cart.lineItems[0]?.variantAttributes, undefined)
   })
 
   it('keeps color/size keyed by name, and no variant attributes, without the expanded product', async () => {
@@ -139,7 +141,10 @@ describe('CommercetoolsCartService line item variant attributes', () => {
 
     const cart = await service.getCart('cart-1', { withInventory: false })
 
-    expect(cart.lineItems[0]?.attributes).toEqual({ color: 'Red', size: 'M' })
-    expect(cart.lineItems[0]?.variantAttributes).toBeUndefined()
+    assert.deepEqual(cart.lineItems[0]?.attributes, {
+      color: 'Red',
+      size: 'M',
+    })
+    assert.equal(cart.lineItems[0]?.variantAttributes, undefined)
   })
 })

@@ -1,4 +1,8 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import { fakeStores } from './fake-stores'
+import { image, tailoring, tailoringApi } from './fake-tailoring'
 import { WishlistService } from '..'
 
 function price(
@@ -46,31 +50,45 @@ function createService(
   language: string,
   lineItems: unknown[],
   projections: unknown[],
-  ...distributionChannels: string[]
+  {
+    channels = [],
+    tailorings = [],
+  }: { channels?: string[]; tailorings?: unknown[] } = {}
 ) {
   const shoppingList = { id: 'wishlist-1', version: 1, lineItems }
   const execute = (body: unknown) => ({
-    execute: jest.fn().mockResolvedValue({ body }),
+    execute: async () => ({ body }),
   })
-  const projectionsGet = jest
-    .fn()
-    .mockReturnValue(execute({ results: projections }))
-  const client = {
+  const projectionsGet = mock.fn<(request: { queryArgs: object }) => unknown>(
+    () => execute({ results: projections })
+  )
+  // The shopper's token reads the list only: products and their tailoring go through the server client
+  const userClient = {
     me: () => ({
       shoppingLists: () => ({
         withId: () => ({ get: () => execute(shoppingList) }),
       }),
     }),
-    productProjections: () => ({ get: projectionsGet }),
   }
-  const userClientService = { getClient: async () => client }
+  const tailoring = tailoringApi({ products: [tailorings] })
+  const productClient = {
+    productProjections: () => ({ get: projectionsGet }),
+    ...tailoring.api,
+  }
+  const userClientService = { getClient: async () => userClient }
   const languageProvider = { getCurrentLanguage: () => language }
   const service = new WishlistService(
     userClientService as never,
     languageProvider as never,
-    fakeStores(...distributionChannels)
+    fakeStores(...channels),
+    productClient as never
   )
-  return { service, projectionsGet }
+  return {
+    service,
+    projectionsGet,
+    tailoringGet: tailoring.get,
+    tailoringStore: tailoring.inStoreKeyWithStoreKeyValue,
+  }
 }
 
 describe('CommercetoolsWishlistService price selection', () => {
@@ -88,18 +106,23 @@ describe('CommercetoolsWishlistService price selection', () => {
 
     const wishlist = await service.getWishlist('wishlist-1')
 
-    expect(projectionsGet).toHaveBeenCalledWith({
-      queryArgs: expect.objectContaining({
-        priceCurrency: 'EUR',
-        priceCountry: 'DE',
-      }),
-    })
-    expect(wishlist.items[0]?.product.price).toEqual({
+    assert.ok(
+      calledWith(
+        projectionsGet,
+        (request: { queryArgs?: Record<string, unknown> }) =>
+          Object.keys(request).length === 1 &&
+          request.queryArgs?.priceCurrency === 'EUR' &&
+          request.queryArgs.priceCountry === 'DE'
+      )
+    )
+    assert.deepEqual(wishlist.items[0]?.product.price, {
       regularPriceInCents: 3000,
+      // the mapper sets it, undefined without a discount
+      discountedPriceInCents: undefined,
       currency: 'EUR',
       fractionDigits: 2,
     })
-    expect(wishlist.items[0]?.product.slug).toBe('product-a')
+    assert.equal(wishlist.items[0]?.product.slug, 'product-a')
   })
 
   it('keeps an item commercetools selected no price for, without a price', async () => {
@@ -111,8 +134,8 @@ describe('CommercetoolsWishlistService price selection', () => {
 
     const wishlist = await service.getWishlist('wishlist-1')
 
-    expect(wishlist.itemCount).toBe(1)
-    expect(wishlist.items[0]?.product.price).toBeUndefined()
+    assert.equal(wishlist.itemCount, 1)
+    assert.equal(wishlist.items[0]?.product.price, undefined)
   })
 
   it("is selected by the store's distribution channel, like the product page", async () => {
@@ -120,13 +143,47 @@ describe('CommercetoolsWishlistService price selection', () => {
       'de-DE',
       [lineItem('a', [price('eur-de', 3000, 'EUR', 'DE')])],
       [projection('a')],
-      'eu-channel'
+      { channels: ['eu-channel'] }
     )
 
     await service.getWishlist('wishlist-1')
 
-    expect(projectionsGet).toHaveBeenCalledWith({
-      queryArgs: expect.objectContaining({ priceChannel: 'eu-channel' }),
+    assert.ok(
+      calledWith(
+        projectionsGet,
+        (request: { queryArgs: Record<string, unknown> }) =>
+          request.queryArgs.priceChannel === 'eu-channel'
+      )
+    )
+  })
+
+  it("shows the store's published tailoring: the tailored name and image", async () => {
+    const { service, tailoringGet, tailoringStore } = createService(
+      'de-DE',
+      [lineItem('a', [])],
+      [
+        {
+          ...projection('a'),
+          masterVariant: { id: 1, images: [image('shirt-a')] },
+        },
+      ],
+      {
+        tailorings: [
+          tailoring('t-a', 'product-a', {
+            name: { 'de-DE': 'Hemd Berlin' },
+            variants: [{ id: 1, images: [image('berlin-a')] }],
+          }),
+        ],
+      }
+    )
+
+    const wishlist = await service.getWishlist('wishlist-1')
+
+    assert.partialDeepStrictEqual(wishlist.items[0]?.product, {
+      name: 'Hemd Berlin',
+      image: { src: image('berlin-a').url },
     })
+    assert.equal(tailoringGet.mock.callCount(), 1)
+    assert.ok(calledWith(tailoringStore, { storeKey: 'eu-store' }))
   })
 })

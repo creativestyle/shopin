@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { CartResponseSchema } from '@core/contracts/cart/cart'
 import { mapCartToResponse, mapDiscountCodes, type CartApiResponse } from '..'
 
@@ -18,7 +20,7 @@ function lineItem(overrides: Partial<LineItem> = {}): LineItem {
 
 describe('mapDiscountCodes', () => {
   it('marks only MatchesCart codes as applied', () => {
-    expect(
+    assert.deepEqual(
       mapDiscountCodes([
         {
           discountCode: {
@@ -36,11 +38,12 @@ describe('mapDiscountCodes', () => {
           },
           state: 'DoesNotMatchCart',
         },
-      ])
-    ).toEqual([
-      { id: 'dc-1', code: 'SAVE10', applied: true },
-      { id: 'dc-2', code: 'OLD', applied: false },
-    ])
+      ]),
+      [
+        { id: 'dc-1', code: 'SAVE10', applied: true },
+        { id: 'dc-2', code: 'OLD', applied: false },
+      ]
+    )
   })
 })
 
@@ -67,9 +70,9 @@ describe('mapCartToResponse discounts', () => {
 
     const result = mapCartToResponse(cart, 'en-US')
 
-    expect(result.subtotal.regularPriceInCents).toBe(2000)
-    expect(result.discountAmount?.regularPriceInCents).toBe(200)
-    expect(result.grandTotal.regularPriceInCents).toBe(1800)
+    assert.equal(result.subtotal.regularPriceInCents, 2000)
+    assert.equal(result.discountAmount?.regularPriceInCents, 200)
+    assert.equal(result.grandTotal.regularPriceInCents, 1800)
   })
 
   it('adds a total price discount on top of line item discounts', () => {
@@ -95,8 +98,8 @@ describe('mapCartToResponse discounts', () => {
 
     const result = mapCartToResponse(cart, 'en-US')
 
-    expect(result.subtotal.regularPriceInCents).toBe(2000)
-    expect(result.discountAmount?.regularPriceInCents).toBe(700)
+    assert.equal(result.subtotal.regularPriceInCents, 2000)
+    assert.equal(result.discountAmount?.regularPriceInCents, 700)
   })
 
   it('counts a shipping discount and keeps the full shipping price', () => {
@@ -115,13 +118,14 @@ describe('mapCartToResponse discounts', () => {
 
     const result = mapCartToResponse(cart, 'en-US')
 
-    expect(result.discountAmount?.regularPriceInCents).toBe(500)
-    expect(result.shippingInfo?.price.regularPriceInCents).toBe(500)
-    expect(
+    assert.equal(result.discountAmount?.regularPriceInCents, 500)
+    assert.equal(result.shippingInfo?.price.regularPriceInCents, 500)
+    assert.equal(
       result.subtotal.regularPriceInCents -
         (result.discountAmount?.regularPriceInCents ?? 0) +
-        (result.shippingInfo?.price.regularPriceInCents ?? 0)
-    ).toBe(result.grandTotal.regularPriceInCents)
+        (result.shippingInfo?.price.regularPriceInCents ?? 0),
+      result.grandTotal.regularPriceInCents
+    )
   })
 
   it('reports no discount when none applies', () => {
@@ -132,12 +136,12 @@ describe('mapCartToResponse discounts', () => {
       lineItems: [lineItem()],
     } as CartApiResponse
 
-    expect(mapCartToResponse(cart, 'en-US').discountAmount).toBeUndefined()
+    assert.equal(mapCartToResponse(cart, 'en-US').discountAmount, undefined)
   })
 })
 
 describe('mapCartToResponse payment', () => {
-  type Transaction = { type: string; state: string }
+  type Transaction = { type: string; state: string; interactionId?: string }
 
   function cartWithPayment(transactions?: Transaction[]) {
     return {
@@ -204,10 +208,44 @@ describe('mapCartToResponse payment', () => {
   it('maps the payment to a flat, neutral summary in the request language', () => {
     const response = mapCartToResponse(cartWithPayment(), 'de-DE')
 
-    expect(CartResponseSchema.parse(response).paymentInfo).toEqual(
+    assert.deepEqual(
+      CartResponseSchema.parse(response).paymentInfo,
       summary('pending')
     )
-    expect(response.paymentInfo).toEqual(summary('pending'))
+    assert.deepEqual(response.paymentInfo, summary('pending'))
+  })
+
+  it('shows the payment that paid over a later one, and else the latest', () => {
+    const paidFirst = cartWithPayment([{ type: 'Charge', state: 'Success' }])
+    const [first] = paidFirst.paymentInfo.payments
+    const later = {
+      ...first!,
+      id: 'pay-2',
+      obj: {
+        ...first!.obj,
+        transactions: undefined,
+        paymentMethodInfo: { method: 'card', paymentInterface: 'mocked' },
+      },
+    }
+    const marked = cartWithPayment([
+      { type: 'Charge', state: 'Success' },
+      { type: 'Refund', state: 'Initial', interactionId: 'psp-1' },
+    ]).paymentInfo.payments[0]!
+    const refunded = { ...marked, obj: { ...marked.obj, interfaceId: 'psp-1' } }
+    const shown = (payments: object[]) =>
+      mapCartToResponse(
+        { ...paidFirst, paymentInfo: { payments } } as never,
+        'de-DE'
+      ).paymentInfo
+
+    assert.partialDeepStrictEqual(shown([first!, later]), {
+      method: 'invoice',
+      status: 'paid',
+    })
+    assert.partialDeepStrictEqual(shown([refunded, later]), {
+      method: 'card',
+      status: 'pending',
+    })
   })
 
   it('is paid only once a charge succeeded', () => {
@@ -219,7 +257,7 @@ describe('mapCartToResponse payment', () => {
       'de-DE'
     )
 
-    expect(response.paymentInfo?.status).toBe('paid')
+    assert.equal(response.paymentInfo?.status, 'paid')
   })
 
   it('stays pending when the money is only authorized', () => {
@@ -228,7 +266,7 @@ describe('mapCartToResponse payment', () => {
       'de-DE'
     )
 
-    expect(response.paymentInfo?.status).toBe('pending')
+    assert.equal(response.paymentInfo?.status, 'pending')
   })
 
   it('is failed when a transaction failed and no charge succeeded', () => {
@@ -237,7 +275,7 @@ describe('mapCartToResponse payment', () => {
       'de-DE'
     )
 
-    expect(response.paymentInfo?.status).toBe('failed')
+    assert.equal(response.paymentInfo?.status, 'failed')
   })
 
   it('stays pending when a charge failed after the money was authorized', () => {
@@ -249,7 +287,7 @@ describe('mapCartToResponse payment', () => {
       'de-DE'
     )
 
-    expect(response.paymentInfo?.status).toBe('pending')
+    assert.equal(response.paymentInfo?.status, 'pending')
   })
 
   it('goes by the latest attempt: a retry after a decline is pending again', () => {
@@ -261,7 +299,7 @@ describe('mapCartToResponse payment', () => {
       'de-DE'
     )
 
-    expect(response.paymentInfo?.status).toBe('pending')
+    assert.equal(response.paymentInfo?.status, 'pending')
   })
 
   it('falls back to the cart total when the payment is not expanded', () => {
@@ -270,22 +308,26 @@ describe('mapCartToResponse payment', () => {
       'de-DE'
     )
 
-    expect(response.paymentInfo).toEqual({
+    assert.deepEqual(response.paymentInfo, {
       method: 'invoice',
       provider: 'mocked',
+      // the mapper sets name, undefined when the payment carries none
+      name: undefined,
       status: 'pending',
       amount: { regularPriceInCents: 2000, currency: 'EUR', fractionDigits: 2 },
     })
   })
 
-  it.each([
+  for (const [field, info] of [
     ['method', { paymentInterface: 'mocked' }],
     ['provider', { method: 'invoice' }],
-  ])('has no payment info when the payment has no %s', (_field, info) => {
-    const response = mapCartToResponse(withPaymentInfo(info), 'de-DE')
+  ] as const) {
+    it(`has no payment info when the payment has no ${field}`, () => {
+      const response = mapCartToResponse(withPaymentInfo(info), 'de-DE')
 
-    expect(response.paymentInfo).toBeUndefined()
-  })
+      assert.equal(response.paymentInfo, undefined)
+    })
+  }
 
   it('reads a name stored under the storefront’s URL prefix in the request language', () => {
     const response = mapCartToResponse(
@@ -297,7 +339,7 @@ describe('mapCartToResponse payment', () => {
       'en-US'
     )
 
-    expect(response.paymentInfo?.name).toBe('Invoice')
+    assert.equal(response.paymentInfo?.name, 'Invoice')
   })
 
   it('has no payment info when the cart has no payment', () => {
@@ -306,6 +348,6 @@ describe('mapCartToResponse payment', () => {
       'de-DE'
     )
 
-    expect(response.paymentInfo).toBeUndefined()
+    assert.equal(response.paymentInfo, undefined)
   })
 })

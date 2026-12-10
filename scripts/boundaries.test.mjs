@@ -26,6 +26,16 @@ test("an integration import in the BFF fails", async () => {
   ]);
 });
 
+test("an inline eslint-disable comment does not turn a boundary rule off", async () => {
+  assert.deepEqual(
+    await errors(
+      "apps/bff/src/data-source/x.ts",
+      `// eslint-disable-next-line shopin/no-integration-imports\n${IMPORT}`,
+    ),
+    ["shopin/no-integration-imports"],
+  );
+});
+
 test("the wiring file in @config/shop may import integration packages by name", async () => {
   assert.deepEqual(
     await errors("config/shop/src/integrations.generated.ts", IMPORT),
@@ -44,6 +54,47 @@ test("no other file of @config/shop may, and the wiring file may not reach into 
     ),
     ["shopin/no-integration-imports"],
   );
+});
+
+test("the wiring file in @config/shop may not import a psp's page", async () => {
+  assert.deepEqual(
+    await errors(
+      "config/shop/src/integrations.generated.ts",
+      "import { PaymentPage } from '@integrations/mock-psp/page'\n",
+    ),
+    ["shopin/no-integration-imports"],
+  );
+});
+
+test("the storefront's server wiring may not import an integration's root", async () => {
+  assert.deepEqual(
+    await errors("apps/presentation/lib/integrations.generated.ts", IMPORT),
+    ["shopin/no-integration-imports"],
+  );
+});
+
+const TEST_HELPER =
+  "import { calledWith } from '@core/contracts/testing/mock-calls'\n";
+
+test("the shared test helpers are imported by tests only, never by code that ships", async () => {
+  for (const path of [
+    "apps/bff/src/features/cart/x.ts",
+    "apps/presentation/features/cart/x.tsx",
+    "integrations/mock/commerce/src/services/x.ts",
+  ]) {
+    assert.deepEqual(
+      await errors(path, TEST_HELPER),
+      ["no-restricted-imports"],
+      path,
+    );
+  }
+  for (const path of [
+    "integrations/mock/commerce/src/__tests__/x.spec.ts",
+    "integrations/mock/commerce/src/__tests__/x.test.ts",
+    "apps/bff/test/x.test.mjs",
+  ]) {
+    assert.deepEqual(await errors(path, TEST_HELPER), [], path);
+  }
 });
 
 test("the storefront's wiring files import integrations only through their own entries", async () => {

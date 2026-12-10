@@ -12,7 +12,7 @@
  *   excepted).
  * - shopin/no-vendor-name: apps/ and core/ name no vendor in code or comments and branch on no provider id.
  *
- * There is no list of exceptions, and inline `eslint-disable` comments have no effect here (--no-inline-config).
+ * There is no list of exceptions, and inline `eslint-disable` comments have no effect here (noInlineConfig).
  */
 import typescriptEslint from "typescript-eslint";
 import { shopinPlugin } from "@core/eslint-config/boundaries";
@@ -47,6 +47,7 @@ export default [
       "**/.turbo/**",
       "**/storybook-static/**",
       "**/coverage/**",
+      "**/.test/**",
       "**/test-results/**",
       "**/playwright-report/**",
       ".claude/**",
@@ -63,6 +64,7 @@ export default [
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
     linterOptions: {
+      noInlineConfig: true,
       reportUnusedDisableDirectives: "off",
     },
     plugins: { shopin: shopinPlugin },
@@ -84,6 +86,24 @@ export default [
               [...Object.keys(WIRING[pkg] ?? {}), ...(DEMO[pkg] ?? [])],
             ]),
           ),
+        },
+      ],
+    },
+  },
+  {
+    // core/contracts/src/testing holds test helpers (node:test): only tests import them
+    files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    ignores: ["**/__tests__/**", "**/*.{test,spec}.*", "**/test/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@core/contracts/testing/*"],
+              message: "Test helpers: import them from tests only.",
+            },
+          ],
         },
       ],
     },

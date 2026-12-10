@@ -45,6 +45,7 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 
 - **`FRONTEND_URL`** – CORS origin for the frontend
 - **`LOG_LEVEL`**, **`LOG_PRETTY_PRINT`** – Logging (via `@core/logger-config`)
+- **`BFF_ERROR_DETAILS`** – When `true`, 5xx responses carry `layer` and the error message (`detail`); off when unset. For local debugging only, never in production: the message can include upstream error text
 - **`BFF_RATE_LIMIT_*`** – Rate limiting (optional)
 - **`BFF_INTERNAL_SECRET`** – Shared secret for the presentation server's per-shopper calls (checkout guard, and the session check on every account, sign-in and sign-up page view); requests carrying it skip rate limiting. Set the same value for **both** the presentation and BFF apps; when unset, those calls are rate-limited by the Next.js server's IP and share one bucket, and once it runs out the account and auth pages fall back to the client-side guard
 - **`JWT_ENCRYPTION_KEY`**, **`JWT_SIGNING_KEY`** – Token encryption/signing

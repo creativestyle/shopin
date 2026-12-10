@@ -1,3 +1,6 @@
+import { describe, it, afterEach, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import { Logger } from '@nestjs/common'
 import { CommercetoolsCredentialsCheck, missingScopes } from '../scope-check'
 import { cartFields } from '../cart-fields'
@@ -29,45 +32,43 @@ const ALWAYS = [
   'view_project_settings',
   'manage_customers',
   'view_customers',
+  // a paid cart's order and the payment that paid it, when the provider confirms it, with no shopper session
+  'manage_orders',
   'manage_payments',
+  'view_payments',
 ]
 // Customers and guests commercetools did not sign in: the project API on their behalf
 const OUTSIDE_SIGN_IN = [
-  'manage_orders',
   'manage_shopping_lists',
   'view_shipping_methods or view_orders',
 ]
 
 describe('commercetools start-up credentials and scope check', () => {
   it("with commercetools' own sign-in only: names the token and server scopes, not the outside sign-in's", () => {
-    expect(missingScopes('', 'shop', false)).toEqual(ALWAYS)
-    expect(missingScopes(granted(...ALWAYS), 'shop', false)).toEqual([])
+    assert.deepEqual(missingScopes('', 'shop', false), ALWAYS)
+    assert.deepEqual(missingScopes(granted(...ALWAYS), 'shop', false), [])
   })
 
   it('with a sign-in that is not commercetools’ own: names the outside sign-in’s scopes too', () => {
-    expect(missingScopes('', 'shop', true)).toEqual([
+    assert.deepEqual(missingScopes('', 'shop', true), [
       ...ALWAYS,
       ...OUTSIDE_SIGN_IN,
     ])
-    expect(
+    assert.deepEqual(
       missingScopes(
-        granted(
-          ...ALWAYS,
-          'manage_orders',
-          'manage_shopping_lists',
-          'view_orders'
-        ),
+        granted(...ALWAYS, 'manage_shopping_lists', 'view_orders'),
         'shop',
         true
-      )
-    ).toEqual([])
+      ),
+      []
+    )
   })
 
   it('names view_types once the shop declares a cart field', () => {
     const declared = cartFields.writable
     Object.assign(cartFields, { writable: ['giftMessage'] })
     try {
-      expect(missingScopes(granted(...ALWAYS), 'shop', false)).toEqual([
+      assert.deepEqual(missingScopes(granted(...ALWAYS), 'shop', false), [
         'view_types',
       ])
     } finally {
@@ -76,8 +77,9 @@ describe('commercetools start-up credentials and scope check', () => {
   })
 
   it('manage_project covers everything; a scope of another project does not count', () => {
-    expect(missingScopes(granted('manage_project'), 'shop', true)).toEqual([])
-    expect(missingScopes('manage_project:other', 'shop', true)).toHaveLength(
+    assert.deepEqual(missingScopes(granted('manage_project'), 'shop', true), [])
+    assert.equal(
+      missingScopes('manage_project:other', 'shop', true).length,
       ALWAYS.length + OUTSIDE_SIGN_IN.length
     )
   })
@@ -88,30 +90,33 @@ describe('commercetools start-up credentials and scope check', () => {
       { get: async () => answer } as never,
       true
     ).check()
-  let warn: jest.SpyInstance
-  beforeEach(() => {
-    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
-  })
-  afterEach(() => warn.mockRestore())
+  afterEach(() => mock.restoreAll())
+  const silenceWarnings = () => mock.method(Logger.prototype, 'warn', () => {})
 
   it('accepted credentials pass the check, naming the scopes the client lacks', async () => {
-    expect(await check({ scope: granted(...ALWAYS, 'manage_orders') })).toBe(
-      true
-    )
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining(
-        'lacks manage_shopping_lists, view_shipping_methods or view_orders (project shop)'
+    const warn = silenceWarnings()
+    assert.equal(await check({ scope: granted(...ALWAYS) }), true)
+    assert.ok(
+      calledWith(
+        warn,
+        (message: unknown) =>
+          typeof message === 'string' &&
+          message.includes(
+            'lacks manage_shopping_lists, view_shipping_methods or view_orders (project shop)'
+          )
       )
     )
   })
 
   it('rejected credentials fail the check, and are not reported as missing scopes', async () => {
-    expect(await check('rejected')).toBe(false)
-    expect(warn).not.toHaveBeenCalled()
+    const warn = silenceWarnings()
+    assert.equal(await check('rejected'), false)
+    assert.equal(warn.mock.callCount(), 0)
   })
 
   it('no answer passes the check, and names no missing scope', async () => {
-    expect(await check(undefined)).toBe(true)
-    expect(warn).not.toHaveBeenCalled()
+    const warn = silenceWarnings()
+    assert.equal(await check(undefined), true)
+    assert.equal(warn.mock.callCount(), 0)
   })
 })

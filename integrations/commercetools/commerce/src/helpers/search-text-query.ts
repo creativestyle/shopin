@@ -1,7 +1,7 @@
 import type { _SearchQuery } from '@commercetools/platform-sdk'
 
 /** What a shopper's search text matches: the name and the merchant's search keywords. */
-export const SEARCH_TEXT_FIELDS = ['name', 'searchKeywords'] as const
+const SEARCH_TEXT_FIELDS = ['name', 'searchKeywords'] as const
 
 /** Products with a name or search keyword word starting with `text`, in `language` only. */
 export function buildSearchTextQuery(

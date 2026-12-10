@@ -64,7 +64,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Error states: a failing backend**
   - a category whose data request fails shows a message without technical detail, and lists its products once it answers
-  - an order that cannot be created after payment shows only the translated message, and a retry places it
+  - a paid payment whose order the BFF cannot place yet shows only the translated message, and is placed once it answers
   - with every BFF connection dropped a product page shows a message instead of failing, and the storefront serves it once the BFF is back
 
 #### journeys/errors/error-states.spec.ts
@@ -83,6 +83,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Language, store and currency switch**
   - switching the language on a category page shows the other store and its cart, and switching back the first cart
   - a deep link to a product page in the other language opens it in that language
+
+#### journeys/real-config-payment-return.spec.ts
+
+- **Payment return**
+  - a paid payment shows the order confirmation
+  - a pending payment says it is being processed, then shows the confirmation
+  - a failed payment returns to the payment step with a message
+  - a cancelled payment returns to the payment step with a message
 
 #### journeys/search/search.spec.ts
 
@@ -113,8 +121,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Checkout routes**
   - ${step} step
-  - payment success callback
-  - payment failure callback sends an empty cart back to the cart
+  - payment return
   - order complete without an order sends the shopper home
 
 #### smoke/fault-proxy.fault.spec.ts
@@ -178,8 +185,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `testDataAddress(email)` _(this file only)_ — The test-data address with `email`, as the BFF takes it.
 - `saveAddress(page, email, { asDefault = false })` — Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address.
 - `prepareCheckout(page)` — A cart with a product and every checkout step completed, ready for review.
-- `payThroughBff(page)` — Pays for the session's prepared cart on the demo payment provider, through the BFF; returns the cart's id.
-- `placeOrderThroughBff(page)` — Places an order of one product through the BFF, paid on the demo payment provider; returns its number.
+- `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
+- `startPaymentThroughBff(page)` — Starts the payment of the session's prepared cart on the mock payment provider, through the BFF; returns its id.
+- `placeOrderThroughBff(page)` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number.
 
 #### journeys/support/cookies.ts
 
@@ -195,7 +203,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/support/fixtures.ts
 
 - `MOCK_ONLY_TAG`
+- `MOCK_PSP_TAG`
 - `LOCAL_ONLY_TAG`
+- `mockPspSkip(tags, psp)` — Why a `@mock-psp` test is skipped on this psp; none on the mock psp.
 - `newApiContext(browser)` _(this file only)_
 - `accountDetails(label)` _(this file only)_
 - `logAccount(email)` _(this file only)_
@@ -323,7 +333,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
 - `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
 - `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in.
-- `checkoutPages`: `step`, `activeStep`, `paymentCallbackHeading`, `orderCreationError`, `retryOrder`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
+- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
 - `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
 - `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.
 - `placeOrder(page)` — Accepts the terms on the review step and buys, which opens the payment page.
@@ -347,9 +357,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its one line, the test-data address for shipping and billing, and its total.
 - `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
-- `mockedPaymentPage`: `payNow`, `failPayment`
-- `payOnMockedPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.
-- `declineOnMockedPaymentPage(page)` — Declines the payment on the demo payment page and waits for the review step.
+- `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.
+- `payOnDemoPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.
+- `declineOnDemoPaymentPage(page)` — Declines the payment on the demo payment page and waits for the payment step.
 - `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart.
 - `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
 - `findProducts(page, count)` — Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses.
@@ -386,8 +396,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `BFF_ROUTES`: `all`, `productCollection`, `order`, `csrfToken`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `soldOutVariant`, `otherLocale`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `mockedPaymentStep`, `checkoutStep`, `paymentSuccess`, `paymentFailure`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `soldOutVariant`, `otherLocale`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
@@ -395,6 +405,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/support/test-data/mock.ts
 
 - `MOCK_DATA`: `'en-US'`, `'de-DE'`
+- `MOCK_PSP_PAGE`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page: an imitation of a foreign page, so the same in every locale.
 
 ## Platform
 

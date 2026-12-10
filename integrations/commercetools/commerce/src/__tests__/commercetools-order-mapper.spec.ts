@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { OrderResponseSchema } from '@core/contracts/order/order'
 import { mapOrderToResponse } from '../mappers/order'
 
@@ -26,8 +28,8 @@ describe('mapOrderToResponse status', () => {
       )
     )
 
-    expect(response.orderState).toBe('Processing')
-    expect(response.providerStatus).toEqual({
+    assert.equal(response.orderState, 'Processing')
+    assert.deepEqual(response.providerStatus, {
       orderState: 'Confirmed',
       shipmentState: 'Delayed',
       paymentState: 'Paid',
@@ -44,21 +46,23 @@ describe('mapOrderToResponse status', () => {
       'en-US'
     )
 
-    expect(response).not.toHaveProperty('shipmentState')
-    expect(response).not.toHaveProperty('paymentState')
+    assert.ok(!('shipmentState' in response))
+    assert.ok(!('paymentState' in response))
   })
 
   it('leaves out the platform states it does not have', () => {
     const response = mapOrderToResponse(order({ orderState: 'Open' }), 'en-US')
 
-    expect(response.providerStatus).toEqual({ orderState: 'Open' })
+    assert.deepEqual(response.providerStatus, { orderState: 'Open' })
   })
 
   it('parses without a version', () => {
     const response = mapOrderToResponse(order({ orderState: 'Open' }), 'en-US')
 
-    expect(
-      OrderResponseSchema.safeParse({ ...response, version: undefined }).success
-    ).toBe(true)
+    assert.equal(
+      OrderResponseSchema.safeParse({ ...response, version: undefined })
+        .success,
+      true
+    )
   })
 })

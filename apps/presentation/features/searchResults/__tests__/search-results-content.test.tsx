@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { SearchResultsContent } from '../search-results-content'
 
@@ -71,22 +71,30 @@ const products = [
 ]
 
 let mockProducts: typeof products = products
-// The query the mocked results answer; undefined: the one searched
+/** The query the results answer; the rendered one when unset. */
 let mockResultsQuery: string | undefined
+let mockIsLoading = false
+let mockIsError = false
+const mockRetry = jest.fn()
 
 jest.mock('../hooks/use-product-search', () => ({
   useProductSearch: (query: string) => ({
     results: { products: mockProducts, facets: [], total: mockProducts.length },
     resultsQuery: mockResultsQuery ?? query,
-    isLoading: false,
+    isLoading: mockIsLoading,
+    isError: mockIsError,
+    retry: mockRetry,
   }),
 }))
 
 describe('SearchResultsContent', () => {
   beforeEach(() => {
     mockAddToCart.mockClear()
+    mockRetry.mockClear()
     mockProducts = products
     mockResultsQuery = undefined
+    mockIsLoading = false
+    mockIsError = false
   })
 
   it('passes variantId and variantCount of each product to AddToCart', () => {
@@ -133,7 +141,7 @@ describe('SearchResultsContent', () => {
     ).toHaveAttribute('href', '/')
   })
 
-  it('shows no count or products of another term while the new one loads', () => {
+  it("shows the loading message and no count or products of another term until the new term's results arrive", () => {
     mockResultsQuery = 'shirt'
     render(
       <SearchResultsContent
@@ -142,12 +150,44 @@ describe('SearchResultsContent', () => {
       />
     )
 
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'searchResults.loading'
+    )
     expect(
       screen.queryByText(/searchResults\.articles/)
     ).not.toBeInTheDocument()
     expect(mockAddToCart).not.toHaveBeenCalled()
-    expect(
-      screen.queryByText('searchResults.emptyTitle')
-    ).not.toBeInTheDocument()
+  })
+
+  it("keeps the term's results while its filters, sort or page load", () => {
+    mockIsLoading = true
+    render(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
+    )
+
+    expect(mockAddToCart).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('says the results could not be loaded and searches again on retry', () => {
+    mockIsError = true
+    render(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
+    )
+
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('searchResults.loadError')
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByText('searchResults.loading')).not.toBeInTheDocument()
+    expect(mockAddToCart).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'searchResults.retry' }))
+    expect(mockRetry).toHaveBeenCalledTimes(1)
   })
 })

@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import {
   SEARCH_CATALOGUE,
   findSearchCatalogueProducts,
@@ -10,72 +12,72 @@ const slugs = (query: string, language: string) =>
 const PANTS = ['e2e-slim-fit-pants', 'e2e-cargo-pants']
 
 describe('mock search catalogue', () => {
-  it.each([
+  for (const [language, name, keyword] of [
     ['en-US', 'pants', 'trousers'],
     ['en-US', 'pants', 'slacks'],
     ['de-DE', 'hose', 'beinkleid'],
     ['de-DE', 'Hose', 'BUXE'],
-  ])(
-    'in %s finds the same products in the same order for "%s" and its keyword "%s"',
-    (language, name, keyword) => {
-      expect(slugs(name, language)).toEqual(PANTS)
-      expect(slugs(keyword, language)).toEqual(PANTS)
-    }
-  )
+  ] as const) {
+    it(`in ${language} finds the same products in the same order for "${name}" and its keyword "${keyword}"`, () => {
+      assert.deepEqual(slugs(name, language), PANTS)
+      assert.deepEqual(slugs(keyword, language), PANTS)
+    })
+  }
 
   it('finds a product by the start of a keyword, as shoppers type', () => {
-    expect(slugs('trou', 'en-US')).toEqual(PANTS)
-    expect(slugs(' jump ', 'en-US')).toEqual(['e2e-merino-sweater'])
+    assert.deepEqual(slugs('trou', 'en-US'), PANTS)
+    assert.deepEqual(slugs(' jump ', 'en-US'), ['e2e-merino-sweater'])
   })
 
   it('finds a product by a word of its name in that language', () => {
-    expect(slugs('fit', 'en-US')).toEqual(['e2e-slim-fit-pants'])
-    expect(slugs('pulli', 'de-DE')).toEqual(['e2e-merino-sweater'])
+    assert.deepEqual(slugs('fit', 'en-US'), ['e2e-slim-fit-pants'])
+    assert.deepEqual(slugs('pulli', 'de-DE'), ['e2e-merino-sweater'])
   })
 
-  it.each([
+  for (const [query, language] of [
     ['trousers', 'de-DE'],
     ['jumper', 'de-DE'],
     ['beinkleid', 'en-US'],
     ['strickpullover', 'en-US'],
-  ])(
-    'does not find "%s", a keyword of another language, in %s',
-    (query, language) => {
-      expect(slugs(query, language)).toEqual([])
-    }
-  )
+  ] as const) {
+    it(`does not find "${query}", a keyword of another language, in ${language}`, () => {
+      assert.deepEqual(slugs(query, language), [])
+    })
+  }
 
-  it.each(['jeans', 'ousers', 'ants', '', '   '])(
-    'finds nothing for "%s", neither a keyword nor in a name',
-    (query) => {
-      expect(slugs(query, 'en-US')).toEqual([])
-    }
-  )
+  for (const query of ['jeans', 'ousers', 'ants', '', '   ']) {
+    it(`finds nothing for "${query}", neither a keyword nor in a name`, () => {
+      assert.deepEqual(slugs(query, 'en-US'), [])
+    })
+  }
 
-  it.each([
+  for (const [query, language] of [
     ['shi', 'en-US'],
     ['shirt', 'en-US'],
     ['hem', 'de-DE'],
     ['hemd', 'de-DE'],
-  ])(
-    'leaves "%s" in %s, which the search journeys use, to the generated results',
-    (query, language) => {
-      expect(slugs(query, language)).toEqual([])
-    }
-  )
+  ] as const) {
+    it(`leaves "${query}" in ${language}, which the search journeys use, to the generated results`, () => {
+      assert.deepEqual(slugs(query, language), [])
+    })
+  }
 
   it('keeps each language its own keywords', () => {
     for (const { text } of SEARCH_CATALOGUE) {
       const en = text['en-US'].searchKeywords.map((k) => k.toLowerCase())
       const de = text['de-DE'].searchKeywords.map((k) => k.toLowerCase())
-      expect(en.filter((k) => de.includes(k))).toEqual([])
+      assert.deepEqual(
+        en.filter((k) => de.includes(k)),
+        []
+      )
     }
   })
 
   it('gives the product page the name the search shows', () => {
-    expect(getSearchCatalogueName('e2e-cargo-pants', 'de-DE')).toBe(
+    assert.equal(
+      getSearchCatalogueName('e2e-cargo-pants', 'de-DE'),
       'Cargo Hose'
     )
-    expect(getSearchCatalogueName('pizzza-oven', 'en-US')).toBeUndefined()
+    assert.equal(getSearchCatalogueName('pizzza-oven', 'en-US'), undefined)
   })
 })

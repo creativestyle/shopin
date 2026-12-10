@@ -1,12 +1,12 @@
 import type { SupportedLocale } from '@config/constants'
 
 /** A product's name and search keywords in one language, as a merchant keeps them in the back office. */
-export interface SearchCatalogueText {
+interface SearchCatalogueText {
   name: string
   searchKeywords: string[]
 }
 
-export interface SearchCatalogueProduct {
+interface SearchCatalogueProduct {
   slug: string
   text: Record<SupportedLocale, SearchCatalogueText>
 }

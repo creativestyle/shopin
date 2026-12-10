@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import {
   buildSearchableAttributes,
   mapSearchKeywordFields,
@@ -15,23 +17,24 @@ describe('mapSearchKeywordFields', () => {
       LANGUAGES
     )
 
-    expect(fields).toEqual({
+    assert.deepEqual(fields, {
       searchKeywords_en_US: ['trousers', 'slacks'],
       searchKeywords_de_DE: ['Beinkleid'],
     })
-    expect(buildSearchableAttributes(LANGUAGES)).toEqual(
-      expect.arrayContaining(Object.keys(fields))
-    )
+    const searchable = buildSearchableAttributes(LANGUAGES)
+    for (const field of Object.keys(fields)) {
+      assert.ok(searchable.includes(field), field)
+    }
   })
 
   it('gives a product without keywords none', () => {
-    expect(mapSearchKeywordFields(undefined, LANGUAGES)).toEqual({})
-    expect(mapSearchKeywordFields({}, LANGUAGES)).toEqual({})
-    expect(mapSearchKeywordFields({ 'en-US': [] }, LANGUAGES)).toEqual({})
+    assert.deepEqual(mapSearchKeywordFields(undefined, LANGUAGES), {})
+    assert.deepEqual(mapSearchKeywordFields({}, LANGUAGES), {})
+    assert.deepEqual(mapSearchKeywordFields({ 'en-US': [] }, LANGUAGES), {})
   })
 
   it('gives a language without keywords none, and drops blank and repeated ones', () => {
-    expect(
+    assert.deepEqual(
       mapSearchKeywordFields(
         {
           'en-US': [
@@ -41,20 +44,22 @@ describe('mapSearchKeywordFields', () => {
           ],
         },
         LANGUAGES
-      )
-    ).toEqual({ searchKeywords_en_US: ['trousers'] })
+      ),
+      { searchKeywords_en_US: ['trousers'] }
+    )
   })
 
   it('leaves out languages the shop does not serve', () => {
-    expect(
-      mapSearchKeywordFields({ 'fr-FR': [{ text: 'pantalon' }] }, LANGUAGES)
-    ).toEqual({})
+    assert.deepEqual(
+      mapSearchKeywordFields({ 'fr-FR': [{ text: 'pantalon' }] }, LANGUAGES),
+      {}
+    )
   })
 })
 
 describe('buildSearchableAttributes', () => {
   it('searches the names first, then the search keywords', () => {
-    expect(buildSearchableAttributes(LANGUAGES)).toEqual([
+    assert.deepEqual(buildSearchableAttributes(LANGUAGES), [
       'name_en_US',
       'name_de_DE',
       'searchKeywords_en_US',

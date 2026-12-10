@@ -1,4 +1,8 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import { fakeStores } from './fake-stores'
+import { fakeTailoredSlugs, tailoringApi } from './fake-tailoring'
 import { ProductService } from '..'
 
 type Price = {
@@ -64,15 +68,16 @@ function createService(
     slug: { [language]: 'shirt' },
     masterVariant: { id: 1, sku: 'SKU-1', ...variant },
   }
-  const get = jest.fn().mockReturnValue({
-    execute: jest.fn().mockResolvedValue({ body: { results: [product] } }),
-  })
-  const client = { productProjections: () => ({ get }) }
+  const get = mock.fn<(request: { queryArgs: object }) => unknown>(() => ({
+    execute: async () => ({ body: { results: [product] } }),
+  }))
+  const client = { productProjections: () => ({ get }), ...tailoringApi().api }
   const languageProvider = { getCurrentLanguage: () => language }
   const service = new ProductService(
     client as never,
     languageProvider as never,
-    fakeStores()
+    fakeStores(),
+    fakeTailoredSlugs(client)
   )
   return { service, get }
 }
@@ -85,12 +90,15 @@ describe('CommercetoolsProductService price selection', () => {
 
     await service.getProduct('shirt')
 
-    expect(get).toHaveBeenCalledWith({
-      queryArgs: expect.objectContaining({
-        priceCurrency: 'EUR',
-        priceCountry: 'DE',
-      }),
-    })
+    assert.ok(
+      calledWith(
+        get,
+        (request: { queryArgs?: Record<string, unknown> }) =>
+          Object.keys(request).length === 1 &&
+          request.queryArgs?.priceCurrency === 'EUR' &&
+          request.queryArgs.priceCountry === 'DE'
+      )
+    )
   })
 
   it('uses the price commercetools selected over the prices list', async () => {
@@ -104,7 +112,7 @@ describe('CommercetoolsProductService price selection', () => {
 
     const { product } = await service.getProduct('shirt')
 
-    expect(product.price).toEqual({
+    assert.deepEqual(product.price, {
       regularPriceInCents: 2000,
       currency: 'EUR',
       fractionDigits: 2,
@@ -119,8 +127,8 @@ describe('CommercetoolsProductService price selection', () => {
 
     const { product } = await service.getProduct('shirt')
 
-    expect(product.price).toBeUndefined()
-    expect(product.badges).toBeUndefined()
+    assert.equal(product.price, undefined)
+    assert.equal(product.badges, undefined)
   })
 
   it('shows a free product at 0, not as unavailable', async () => {
@@ -130,7 +138,7 @@ describe('CommercetoolsProductService price selection', () => {
 
     const { product } = await service.getProduct('shirt')
 
-    expect(product.price).toEqual({
+    assert.deepEqual(product.price, {
       regularPriceInCents: 0,
       currency: 'EUR',
       fractionDigits: 2,
@@ -144,8 +152,8 @@ describe('CommercetoolsProductService price selection', () => {
 
     const { product } = await service.getProduct('shirt')
 
-    expect(product.price).toBeUndefined()
-    expect(product.badges).toBeUndefined()
+    assert.equal(product.price, undefined)
+    assert.equal(product.badges, undefined)
   })
 
   it('shows no price when the variant has no price', async () => {
@@ -153,8 +161,8 @@ describe('CommercetoolsProductService price selection', () => {
 
     const { product } = await service.getProduct('shirt')
 
-    expect(product.price).toBeUndefined()
-    expect(product.badges).toBeUndefined()
+    assert.equal(product.price, undefined)
+    assert.equal(product.badges, undefined)
   })
 })
 
@@ -170,13 +178,13 @@ describe('CommercetoolsProductService PDP badges', () => {
 
     const { product } = await service.getProduct('shirt')
 
-    expect(product.price).toEqual({
+    assert.deepEqual(product.price, {
       regularPriceInCents: 2000,
       discountedPriceInCents: 1500,
       currency: 'EUR',
       fractionDigits: 2,
     })
-    expect(product.badges).toEqual([{ variant: 'red', text: '-25%' }])
+    assert.deepEqual(product.badges, [{ variant: 'red', text: '-25%' }])
   })
 
   it('shows no discount badge when commercetools selected no price', async () => {
@@ -186,7 +194,7 @@ describe('CommercetoolsProductService PDP badges', () => {
 
     const { product } = await service.getProduct('shirt')
 
-    expect(product.price).toBeUndefined()
-    expect(product.badges).toBeUndefined()
+    assert.equal(product.price, undefined)
+    assert.equal(product.badges, undefined)
   })
 })

@@ -16,23 +16,25 @@ Create the API client in **Merchant Center → Settings → Developer settings �
 
 Every commercetools shop:
 
-| Scopes                                                                                                               | Used for                                                                  |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)  |
-| `create_anonymous_token`                                                                                             | Guest tokens                                                              |
-| `view_categories`                                                                                                    | Categories                                                                |
-| `view_products`                                                                                                      | Product types, inventory                                                  |
-| `view_stores`                                                                                                        | Stores by key                                                             |
-| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                            |
-| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in |
-| `view_customers`                                                                                                     | Customer lookup by e-mail                                                 |
-| `manage_payments`                                                                                                    | The payment authorization an order needs (the demo payment records it)    |
+| Scopes                                                                                                               | Used for                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)                                                 |
+| `create_anonymous_token`                                                                                             | Guest tokens                                                                                                             |
+| `view_categories`                                                                                                    | Categories                                                                                                               |
+| `view_products`                                                                                                      | Product types, inventory, product tailoring                                                                              |
+| `view_stores`                                                                                                        | Stores by key                                                                                                            |
+| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                                                                           |
+| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in                                                |
+| `view_customers`                                                                                                     | Customer lookup by e-mail                                                                                                |
+| `manage_orders`, `manage_payments`, `view_payments`                                                                  | Each payment the shopper starts (its provider id), and the order and payment that paid it, when the provider confirms it |
+
+Each payment the shopper starts is a commercetools Payment of the cart, by the provider's id (`interfaceId`), and stays there: the one that paid the order has a successful Charge or Authorization, one paid but not ordered a Refund in state `Initial` (refund due). Accepted risk: the shopper's token stays in the BFF's encrypted session, which sends no Payment updates through it; whoever got hold of one could, with `manage_my_payments`, add transactions to or delete that shopper's own Payments, affecting only their own cart, while the shop still orders only what the provider confirms.
 
 Only when the shop can serve a request without commercetools' own sign-in (an outside sign-in provider, or no sign-in at all), since commerce then acts for the shopper through the project API:
 
 | Scopes                                   | Used for                    |
 | ---------------------------------------- | --------------------------- |
-| `manage_orders`, `manage_shopping_lists` | Carts and orders, wishlists |
+| `manage_shopping_lists`                  | Wishlists                   |
 | `view_shipping_methods` or `view_orders` | Shipping methods for a cart |
 
 Only when `cartFields.writable` names a field (see [Cart fields](#cart-fields)):
@@ -66,6 +68,25 @@ A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,d
 
 If a Store has **no countries configured** or the Store fetch fails, the storefront logs a warning and `shippingCountries` is `[]` — the shipping country dropdown in checkout will be empty. Likewise, if the commercetools project fetch fails or returns no countries, `projectCountries` is `[]` and billing address forms and customer account address management will render with an empty country dropdown. A sensible fallback varies per project; callers that need a guaranteed non-empty list should pass an explicit `countries` prop to `AddressForm`.
 
+## Product Tailoring
+
+A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, attributes and categories, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is. A tailoring read that fails is logged and the original data is shown; a tailored slug the BFF already knows still opens the product.
+
+Limits:
+
+- Search, sorting and filters use the product's own values: a shopper finds a product by its original name, not by its tailored one, and lists sort by the original name.
+- A tailored slug is the product URL in the languages of its store; a language served by another store keeps the product's original slug in the language switcher and in the page's hreflang links, even where its own store tailors it.
+- Tailored slugs are looked up in a list of each store's published tailoring that the BFF reads on a store's first product page and again in the background after 5 minutes, answering from the old list meanwhile, and at once when a slug is not in a list older than 60 seconds: a newly published tailored slug opens within a minute, and an old one stops opening the product as soon as its tailoring changes. The original slug opens the product, unless another product's tailoring in that store uses it as its slug (from the request after the list is read). Pages the storefront caches show a tailoring change once they revalidate.
+
+### Tailoring against recorded answers
+
+`commercetools-product-tailoring.recorded.ts` checks tailoring against your project: an unpublished tailoring is never returned, a product without published tailoring in a store shows its own data there, and a published tailoring, when the project has one, is shown on the product page and the cards (skipped, saying so, when there is none). Record and replay it like the [search keywords](#search-against-recorded-answers), with read-only requests; the recording goes to `.recordings/product-tailoring.json` (gitignored, never committed):
+
+```sh
+npm run tailoring:record -w @integrations/commercetools-commerce
+npm run tailoring:replay -w @integrations/commercetools-commerce
+```
+
 ## Shipping method delivery time
 
 The delivery estimate shown next to each option in the checkout delivery step, on the order confirmation page and in the account's last-order summary comes from a custom field on the shipping method. Commercetools has no built-in field for it, so the project needs this custom Type:
@@ -88,13 +109,14 @@ A writable name must not also be a field of another Type a cart can carry: the c
 
 ### Cart contract against your project
 
-`npm run test:contract -w @integrations/commercetools-commerce` runs the cart port contract (discount codes, cart fields) against the project, with the `COMMERCETOOLS_*` variables of `.env` exported and:
+`npm run test:contract -w @integrations/commercetools-commerce` runs the cart port contract (discount codes, cart fields) and the paid-order port contract (payment attempts, orders) against the project, with the `COMMERCETOOLS_*` variables of `.env` exported and:
 
 - the `shopin-cart` Type with a `giftMessage` field of type `String`, and `view_types` on the API client
 - a published product whose master variant has a price in the currency of the shop's default language, for every customer (the first one found is used)
 - `manage_cart_discounts` and `manage_discount_codes`: the run creates two discount codes that stack, and deletes them and their cart discounts when it ends. Give the run an API client of its own with these scopes, exporting its id and secret as `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET` for the run only; never add them to the client the BFF uses, whose secret would then create discounts
+- `manage_orders`, `manage_payments` and `view_payments`, as for the BFF: the paid-order contract starts payments, orders carts and marks refunds (not checked up front: a missing one fails its tests with 403)
 
-What the project lacks is named in one error before any test runs. Each test makes a guest cart of its own, which is left in the project. A run that is killed leaves its cart discounts behind, expiring an hour after the run: their keys start with `shopin-contract-` and they are safe to delete.
+What else the project lacks is named in one error before any test runs. The guests are served through the project API (as for a sign-in outside commercetools), so a commercetools sign-in's own `me()` adding a Payment the project API made is not covered. Each test makes a guest cart of its own, which is left in the project, as are the paid-order contract's orders and Payments. A run that is killed leaves its cart discounts behind, expiring an hour after the run: their keys start with `shopin-contract-` and they are safe to delete.
 
 ## Search keywords
 
@@ -102,13 +124,14 @@ Product search (the header search and the search results page) finds a product b
 
 ### Search against recorded answers
 
-`commercetools-product-search.recorded.spec.ts` checks the search query against answers recorded from your project: a product's keyword finds it in its language, not in another, and a word that is neither a keyword nor in a name finds nothing. The answers are recorded locally into `src/__tests__/__recordings__/` (gitignored, never committed); without them `npm run test` skips the test. Record them, with read-only requests; the script reads the `COMMERCETOOLS_*` variables from the root `.env`:
+`commercetools-search-keywords.recorded.ts` checks the search query against your project: a product's keyword finds it in its language, not in another, and a word that is neither a keyword nor in a name finds nothing. Record the project's answers once, with read-only catalog requests and the `COMMERCETOOLS_*` variables of the root `.env`; the recording goes to `.recordings/search-keywords.json` (gitignored, never committed) and keeps no token, header or credential, the same way as the contract recording. Then replay it offline:
 
 ```sh
-npm run test:record -w @integrations/commercetools-commerce
+npm run search-keywords:record -w @integrations/commercetools-commerce
+npm run search-keywords:replay -w @integrations/commercetools-commerce
 ```
 
-It needs a published product with a search keyword that neither its names nor its keywords in the other languages match. Record again after the query changes: a request without a recorded answer fails the test.
+It needs a published product with a search keyword that neither its names nor its keywords in the other languages match. Record again after the requests change: a request that is not in the recording (also one whose failure the services only log, such as a tailoring read), or a recorded one the test no longer makes, fails the replay.
 
 ## Service Provider
 

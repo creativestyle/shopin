@@ -1,10 +1,13 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { fakeStores } from './fake-stores'
+import { tailoringApi } from './fake-tailoring'
 import { UserClientService } from '../client/user-client.service'
 import { WishlistService } from '../services/wishlist.service'
 
 const GUEST = { anonymousId: 'guest-1' }
 
-/** The project API with shopping lists and product projections, in memory. */
+/** The project API with shopping lists, in memory. */
 function fakeProject() {
   const lists: Record<string, unknown>[] = []
   const run = (body: unknown) => ({ execute: async () => ({ body }) })
@@ -44,9 +47,15 @@ function fakeProject() {
         },
       }),
     }),
-    // a public read: the wishlist's slugs and prices
-    productProjections: () => ({ get: () => run({ results: [] }) }),
   }
+}
+
+/** The server client's product reads: no products, no tailoring */
+const productClient = {
+  productProjections: () => ({
+    get: () => ({ execute: async () => ({ body: { results: [] } }) }),
+  }),
+  ...tailoringApi().api,
 }
 
 // commercetools commerce with no sign-in configured: every shopper is a guest, served through the project API
@@ -62,13 +71,17 @@ describe('commercetools wishlist for a guest of a shop without sign-in', () => {
     const wishlists = new WishlistService(
       userClient,
       { getCurrentLanguage: () => 'en-US' },
-      fakeStores()
+      fakeStores(),
+      productClient as never
     )
 
     const { id } = await wishlists.getOrCreateWishlist()
     await wishlists.addToWishlist(id, { productId: 'shirt', variantId: '1' })
 
     const wishlist = await wishlists.getWishlist(id)
-    expect(wishlist.items.map((item) => item.product.id)).toEqual(['shirt'])
+    assert.deepEqual(
+      wishlist.items.map((item) => item.product.id),
+      ['shirt']
+    )
   })
 })

@@ -10,8 +10,14 @@ import { PaginationWrapper } from '@/components/ui/pagination-wrapper'
 import { ProductCollectionToolbarWrapper } from '@/features/productCollection/product-collection-toolbar-wrapper'
 import { ActiveFilters } from '@/features/productCollection/active-filters'
 import { useFilterState } from '@/features/productCollection/use-filter-params'
-import { ITEMS_PER_PAGE, SEARCH_PARAM_PAGE, MIN_PAGE } from '@config/constants'
+import {
+  ITEMS_PER_PAGE,
+  SEARCH_PARAM_PAGE,
+  MIN_PAGE,
+  MIN_SEARCH_QUERY_LENGTH,
+} from '@config/constants'
 import { Button } from '@/components/ui/button'
+import { ErrorDisplay } from '@/components/ui/error-display'
 import { Link } from '@/lib/navigation'
 
 interface SearchResultsContentProps {
@@ -44,9 +50,12 @@ export function SearchResultsContent({
   )
 
   const search = useProductSearch(query, searchOptions)
+  const { isLoading, isError, retry } = search
   // Never another term's results; this term's stay while filters, sort or page load
-  const results = search.resultsQuery === query ? search.results : null
-  const { isLoading } = search
+  const results =
+    !isError && search.resultsQuery === query ? search.results : null
+  const isWaiting =
+    query.length >= MIN_SEARCH_QUERY_LENGTH && !results && !isError
 
   const productCount = results?.total ?? 0
   const totalPages = Math.ceil(productCount / ITEMS_PER_PAGE)
@@ -87,9 +96,25 @@ export function SearchResultsContent({
         currentPriceMax={priceMax}
       />
 
-      {isLoading && !results && (
-        <div className='flex justify-center py-12'>
-          <span className='text-sm text-gray-500'>{t('loading')}</span>
+      {/* Always rendered, so screen readers announce the message when it appears */}
+      <div role='status'>
+        {isWaiting && (
+          <p className='py-12 text-center text-sm text-gray-500'>
+            {t('loading')}
+          </p>
+        )}
+      </div>
+
+      {isError && (
+        <div className='flex flex-col items-center gap-6 py-12'>
+          <ErrorDisplay centered>{t('loadError')}</ErrorDisplay>
+          <Button
+            variant='secondary'
+            scheme='black'
+            onClick={retry}
+          >
+            {t('retry')}
+          </Button>
         </div>
       )}
 
