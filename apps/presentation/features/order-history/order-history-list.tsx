@@ -86,6 +86,7 @@ export const OrderHistoryList: FC = () => {
             {t(`columns.${key}`)}
           </span>
         ))}
+        <span />
       </OrderHistoryRow>
 
       <ol
