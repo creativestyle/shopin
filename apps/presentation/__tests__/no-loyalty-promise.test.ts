@@ -3,8 +3,10 @@ import deDE from '@core/i18n/de-DE.json'
 
 // No shop can configure a loyalty programme yet, so no text may promise a loyalty bonus or points
 const LOYALTY_PROMISE = {
-  'en-US': /loyalty|bonus|reward|\b(?:collect|earn)\b[^.]*\bpoints?\b/i,
-  'de-DE': /treue|bonus|prämie|punkte\s+sammeln|sammeln[^.]*punkte/i,
+  'en-US':
+    /loyalty|\b(?:collect|earn)\s+(?:[\w%-]+\s+){0,2}?(?<!pickup\s)(?:points?|rewards?)\b/i,
+  'de-DE':
+    /treue|(?<!abhol)punkte\s+sammeln|sammeln\s+(?:\S+\s+){0,3}?\S*(?<!abhol)(?:punkte?|prämien?)\b/i,
 }
 const locales = { 'en-US': enUS, 'de-DE': deDE }
 
@@ -20,11 +22,16 @@ describe('no loyalty promise', () => {
     ['en-US', 'Earn rewards with this purchase', true],
     ['en-US', 'Agree to the terms of SHOPINCLUB via the API endpoints', false],
     ['en-US', 'Choose a pickup point', false],
+    ['en-US', 'Collect your order at a pickup point near you', false],
+    ['en-US', 'Click & collect: choose one of 3 pickup points', false],
+    ['en-US', 'Collect from pickup points', false],
+    ['en-US', 'Free bonus gift with orders over €50', false],
     ['de-DE', 'Konto erstellen und SHOPINCLUB-Punkte sammeln', true],
     ['de-DE', '3% Treuebonus sammeln', true],
     ['de-DE', 'Sammeln Sie 1 Bonuspunkt oder eine Prämie', true],
     ['de-DE', 'Ich habe die AGB des SHOPINCLUBs gelesen', false],
     ['de-DE', 'Abholpunkte in Ihrer Nähe', false],
+    ['de-DE', 'Bonusartikel gratis ab 50 €', false],
   ] as const)('%s pattern on "%s" matches: %s', (locale, text, matches) => {
     expect(LOYALTY_PROMISE[locale].test(text)).toBe(matches)
   })

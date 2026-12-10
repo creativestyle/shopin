@@ -67,8 +67,10 @@ export const OTHER_PAYMENT_METHOD = {
 
 /** A loyalty bonus or points: no shop can configure a loyalty programme yet. */
 export const LOYALTY_PROMISE = {
-  'en-US': /loyalty|bonus|reward|\b(?:collect|earn)\b[^.]*\bpoints?\b/i,
-  'de-DE': /treue|bonus|prämie|punkte\s+sammeln|sammeln[^.]*punkte/i,
+  'en-US':
+    /loyalty|\b(?:collect|earn)\s+(?:[\w%-]+\s+){0,2}?(?<!pickup\s)(?:points?|rewards?)\b/i,
+  'de-DE':
+    /treue|(?<!abhol)punkte\s+sammeln|sammeln\s+(?:\S+\s+){0,3}?\S*(?<!abhol)(?:punkte?|prämien?)\b/i,
 }[LOCALE]
 
 /** A promo code no integration knows: the shopper's typo. */
