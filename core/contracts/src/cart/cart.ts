@@ -223,6 +223,14 @@ export class CartFieldsError extends Error {
   }
 }
 
+/** Thrown by `addToCart` when the platform refuses a product or variant that can no longer be bought. */
+export class LineItemNotSoldError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('Product can no longer be bought', options)
+    this.name = 'LineItemNotSoldError'
+  }
+}
+
 /** Thrown when the cart changed after the version the caller checked. */
 export class CartVersionConflictError extends Error {
   constructor() {

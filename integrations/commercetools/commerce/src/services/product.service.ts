@@ -4,6 +4,10 @@ import { COMMERCETOOLS_CLIENT } from '../client/client.module'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductResponse } from '@core/contracts/product/product'
+import type {
+  VariantReference,
+  VariantSaleStatus,
+} from '@core/contracts/product/variant-sale-status'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { getLocalizedString as mapLocalized } from '../helpers/get-localized-string'
 import { mapVariantPriceToShopin } from '../mappers/price'
@@ -17,6 +21,7 @@ import { mapConfigurableOptions } from '../mappers/configurable-options'
 import { mapVariantToGallery } from '../mappers/gallery'
 import { mapMetaSeo } from '../mappers/seo'
 import { mapVariantsToShopin, mapVariantsToResponse } from '../mappers/variants'
+import { buildInClause } from '../helpers/build-in-clause'
 import {
   ProductProjectionPagedQueryApiResponseSchema,
   type ProductProjectionApiResponse,
@@ -178,6 +183,56 @@ export class ProductService {
       ],
       seo: mapMetaSeo(product, currentLanguage),
     }
+  }
+
+  /** Sold: published, the variant still there, priced for the store like a cart line; stock from its availability. */
+  async getSaleStatus(
+    variants: VariantReference[]
+  ): Promise<VariantSaleStatus[]> {
+    const ids = [...new Set(variants.map(({ productId }) => productId))]
+    if (ids.length === 0) {
+      return []
+    }
+    // A cart line takes the store's channel price, so an unreadable store fails like the add would
+    const prices = await this.stores.priceSelection(
+      this.languageProvider.getCurrentLanguage(),
+      { required: true }
+    )
+    const response = await this.client
+      .productProjections()
+      .get({
+        queryArgs: {
+          where: buildInClause('id', ids),
+          staged: false,
+          limit: ids.length,
+          ...prices,
+        },
+      })
+      .execute()
+    const products = new Map(
+      ProductProjectionPagedQueryApiResponseSchema.parse(
+        response.body
+      ).results.map((product) => [product.id, product])
+    )
+
+    return variants.map(({ productId, variantId, sku }) => {
+      const product = products.get(productId)
+      const all = product
+        ? [product.masterVariant, ...(product.variants ?? [])]
+        : []
+      const variant = variantId
+        ? all.find((v) => String(v.id) === variantId)
+        : sku
+          ? all.find((v) => v.sku === sku)
+          : product?.masterVariant
+      if (!variant?.price) {
+        return { sold: false }
+      }
+      const availableQuantity = variant.availability?.availableQuantity
+      return availableQuantity === undefined
+        ? { sold: true }
+        : { sold: true, availableQuantity: Math.max(0, availableQuantity) }
+    })
   }
 
   private async findProduct(

@@ -218,6 +218,7 @@ describe('CartService stale cart recovery', () => {
     getCart: jest.Mock
     createCart: jest.Mock
     addToCart: jest.Mock
+    addLineItems: jest.Mock
     updateCartItem: jest.Mock
     removeCartItem: jest.Mock
     getActiveCart: jest.Mock
@@ -241,6 +242,7 @@ describe('CartService stale cart recovery', () => {
       getCart: jest.fn(),
       createCart: jest.fn().mockResolvedValue({ id: FRESH_ID }),
       addToCart: jest.fn(),
+      addLineItems: jest.fn(),
       updateCartItem: jest.fn(),
       removeCartItem: jest.fn(),
       getActiveCart: jest.fn().mockResolvedValue(null),
@@ -366,6 +368,30 @@ describe('CartService stale cart recovery', () => {
       expect(cartIdService.deleteGuestCartId).not.toHaveBeenCalled()
       expect(dataSourceCartService.createCart).not.toHaveBeenCalled()
       expect(dataSourceCartService.addToCart).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('addLineItems', () => {
+    const items = [
+      { productId: 'p1', variantId: '1', quantity: 2 },
+      { productId: 'p2', quantity: 1 },
+    ]
+
+    it('clears a stale id, creates a new cart and adds every line to it', async () => {
+      const updated = { id: FRESH_ID, itemCount: 3 }
+      dataSourceCartService.addLineItems
+        .mockRejectedValueOnce(new NotFoundException('Cart not found'))
+        .mockResolvedValueOnce(updated)
+      dataSourceCartService.getCart.mockRejectedValue(
+        new NotFoundException('Cart not found')
+      )
+
+      await expect(service.addLineItems(items)).resolves.toBe(updated)
+      expect(cartIdService.setGuestCartId).toHaveBeenCalledWith(FRESH_ID)
+      expect(dataSourceCartService.addLineItems.mock.calls).toEqual([
+        [STALE_ID, items],
+        [FRESH_ID, items],
+      ])
     })
   })
 

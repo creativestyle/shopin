@@ -21,6 +21,8 @@ A catalogue product's page shows its catalogue name. Any other term gets product
 
 One product, `e2e-product-in-two-categories`, is listed first on two category pages, `e2e-category-a` and `e2e-category-b` (`PRODUCT_IN_TWO_CATEGORIES`), so tests can reach a product with two categories.
 
+Every product is still sold and tracks no stock, except two fixtures (`SHOPIN_STOCK` and the ids next to it), so tests can reorder an order holding lines the shop no longer sells: `e2e-discontinued-product` is no longer sold, and `e2e-limited-stock-product` has 5 of variant `1` and none of variant `2` (any other variant of it is gone). The mock cart checks neither, so an order can hold them. A product id starting with `zzz` is no product: its sale status is not sold, and the cart refuses it (`LineItemNotSoldError`), adding none of the lines of an update that holds it.
+
 Category pages sort by price (the price shown, discounted where there is one) and by name; the other sort options keep the generated order.
 
 ## Service Provider

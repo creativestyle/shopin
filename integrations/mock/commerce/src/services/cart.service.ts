@@ -7,6 +7,7 @@ import {
   CartResponseSchema,
   CartVersionConflictError,
   DiscountCodeError,
+  LineItemNotSoldError,
 } from '@core/contracts/cart/cart'
 import type {
   CartResponse,
@@ -24,13 +25,17 @@ import {
   ShippingMethodsResponseSchema,
   SetShippingMethodRequestSchema,
 } from '@core/contracts/cart/shipping-method'
-import type { AddDiscountCodeOptions } from '@core/contracts/core/data-source-interfaces'
+import type {
+  AddDiscountCodeOptions,
+  CartLineInput,
+} from '@core/contracts/core/data-source-interfaces'
 import { randomUUID } from 'crypto'
 import {
   recalculateCartTotals,
   findLineItem,
   computeGrandTotal,
 } from '../helpers/cart-helpers'
+import { isNoProduct } from '../helpers/no-product'
 import {
   createShopinPrice,
   createShopinLineItem,
@@ -228,23 +233,42 @@ export class CartService {
     variantId?: string,
     quantity?: number
   ): Promise<CartResponse> {
-    const cart = await this.getCart(cartId)
-    const resolvedQuantity = quantity ?? 1
-    const itemPriceInCents = 1000
-    const newLineItem = createShopinLineItem(
-      productId,
-      variantId,
-      resolvedQuantity,
-      cart.currency,
-      itemPriceInCents
-    )
+    return this.addLineItems(cartId, [
+      { productId, variantId, quantity: quantity ?? 1 },
+    ])
+  }
 
-    const priceDiff = itemPriceInCents * resolvedQuantity
-    const updatedCart: CartResponse = {
-      ...cart,
-      lineItems: [...cart.lineItems, newLineItem],
-      ...recalculateCartTotals(cart, priceDiff, resolvedQuantity),
+  /** Every line checked before the cart changes, so a refused one adds none. */
+  async addLineItems(
+    cartId: string,
+    items: CartLineInput[]
+  ): Promise<CartResponse> {
+    const cart = await this.getCart(cartId)
+    if (items.some(({ productId }) => isNoProduct(productId))) {
+      throw new LineItemNotSoldError()
     }
+    const itemPriceInCents = 1000
+    const updatedCart = items.reduce<CartResponse>(
+      (current, { productId, variantId, quantity }) => ({
+        ...current,
+        lineItems: [
+          ...current.lineItems,
+          createShopinLineItem(
+            productId,
+            variantId,
+            quantity,
+            current.currency,
+            itemPriceInCents
+          ),
+        ],
+        ...recalculateCartTotals(
+          current,
+          itemPriceInCents * quantity,
+          quantity
+        ),
+      }),
+      cart
+    )
 
     return this.save(updatedCart)
   }
