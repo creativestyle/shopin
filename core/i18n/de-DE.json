@@ -150,8 +150,7 @@
       "showMoreSizesAria": "Zeige {count} weitere Größen",
       "benefits": {
         "returnsPolicy": "14 Tage Rückgaberecht",
-        "freeReturn": "Kostenlose Retoure",
-        "loyaltyBonus": "3% Treuebonus sammeln"
+        "freeReturn": "Kostenlose Retoure"
       },
       "recommendedRetailPrice": "UVP",
       "omnibusPrice": "30-Tage Bestpreis:"
@@ -293,7 +292,6 @@
     "passwordHint": "{min}-{max} Zeichen, davon mindestens 1 Buchstabe.",
     "signIn": {
       "title": "Einloggen",
-      "description": "Nutzen Sie Ihr Konto und sammeln Sie Punkte für diesen Einkauf",
       "emailLabel": "E-Mail-Adresse",
       "passwordLabel": "Passwort",
       "signInButton": "Einloggen",
@@ -667,8 +665,7 @@
     "backToCart": "Zurück zum Warenkorb",
     "loadError": "Der Checkout konnte gerade nicht geladen werden. Bitte versuchen Sie es erneut.",
     "login": {
-      "title": "Einloggen",
-      "description": "Nutzen Sie Ihr Konto und sammeln Sie Punkte für diesen Einkauf"
+      "title": "Einloggen"
     },
     "guest": {
       "title": "Als Gast bestellen",
@@ -677,7 +674,6 @@
     },
     "createAccount": {
       "title": "Konto erstellen",
-      "description": "Erstellen Sie ein Konto und sammeln Sie SHOPINCLUB-Punkte für Ihre Bestellung.",
       "button": "Jetzt Konto erstellen"
     },
     "shipping": {

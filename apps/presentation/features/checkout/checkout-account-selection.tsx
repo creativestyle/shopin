@@ -44,9 +44,6 @@ export function CheckoutAccountSelection() {
           <h2 className='mb-2 text-2xl font-normal text-gray-950'>
             {t('login.title')}
           </h2>
-          <p className='text-base/[1.6] font-normal text-gray-700'>
-            {t('login.description')}
-          </p>
         </div>
 
         <div className='w-full max-w-112'>
@@ -76,12 +73,9 @@ export function CheckoutAccountSelection() {
 
         {/* Create Account Section */}
         <div className='w-full max-w-112'>
-          <h2 className='mb-2 text-2xl font-normal text-gray-950'>
+          <h2 className='mb-6 text-2xl font-normal text-gray-950'>
             {t('createAccount.title')}
           </h2>
-          <p className='mb-6 text-base/[1.6] font-normal text-gray-700'>
-            {t('createAccount.description')}
-          </p>
           <Button
             variant='primary'
             scheme='red'

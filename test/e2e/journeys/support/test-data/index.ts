@@ -65,6 +65,12 @@ export const OTHER_PAYMENT_METHOD = {
   'de-DE': 'Rechnung (Zahlung innerhalb von 14 Tagen)',
 }[LOCALE]
 
+/** A loyalty bonus or points: no shop can configure a loyalty programme yet. */
+export const LOYALTY_PROMISE = {
+  'en-US': /loyalty|bonus|reward|\bpoints?\b/i,
+  'de-DE': /treue|bonus|prämie|punkte/i,
+}[LOCALE]
+
 /** A promo code no integration knows: the shopper's typo. */
 export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
 

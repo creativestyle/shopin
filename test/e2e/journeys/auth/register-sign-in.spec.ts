@@ -7,17 +7,19 @@
 import { addCartLineIn, addProductToCart } from '../support/checkout'
 import { expect, signedInTest, test } from '../support/fixtures'
 import {
+  authPages,
   cartPage,
   expectCartLines,
   expectSignInRequired,
   findProductUrls,
+  layout,
   openRoute,
   readCartLineNames,
   registerAndConfirm,
   signInAs,
   signOut,
 } from '../support/pages'
-import { ROUTES } from '../support/test-data'
+import { LOYALTY_PROMISE, ROUTES } from '../support/test-data'
 
 test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
   test(
@@ -68,6 +70,17 @@ test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
       await openRoute(page, ROUTES.cart)
       await expect(cartPage.emptyMessage(page)).toBeVisible()
       await expect(cartPage.lines(page)).toHaveCount(0)
+    }
+  )
+
+  test(
+    'the sign-in page promises no points',
+    { tag: ['@desktop', '@mobile', '@priority-low', '@unverified'] },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.signIn)
+      await expect(authPages.signInButton(page)).toBeVisible()
+
+      await expect(layout.main(page)).not.toContainText(LOYALTY_PROMISE)
     }
   )
 
