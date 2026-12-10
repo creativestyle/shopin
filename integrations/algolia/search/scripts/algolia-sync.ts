@@ -31,6 +31,11 @@ import {
   LOCALIZED_ATTR_TYPES,
 } from '@config/constants'
 import type { FacetableFieldType } from '@config/constants'
+import { buildAlgoliaFieldNames } from '../src/mappers/algolia-query-utils'
+import {
+  buildSearchableAttributes,
+  mapSearchKeywordFields,
+} from '../src/mappers/algolia-search-keywords'
 
 const BATCH_SIZE = 100
 
@@ -161,7 +166,7 @@ function extractVariantAttributes(
 
     if (isLocalizedText) {
       for (const lang of LANGUAGES) {
-        const langKey = lang.replace('-', '_')
+        const { langKey } = buildAlgoliaFieldNames(lang)
         const values = new Set<string>()
         for (const variant of variants) {
           const found: Attribute | undefined = variant.attributes?.find(
@@ -236,20 +241,21 @@ function mapToAlgoliaRecord(
   }
 
   for (const lang of LANGUAGES) {
+    const { nameAttr, langKey } = buildAlgoliaFieldNames(lang)
     const name = product.name[lang]
     if (name) {
-      record[`name_${lang.replace('-', '_')}`] = name
+      record[nameAttr] = name
+    }
+    const desc = product.description?.[lang]
+    if (desc) {
+      record[`description_${langKey}`] = desc
     }
   }
 
-  if (product.description) {
-    for (const lang of LANGUAGES) {
-      const desc = product.description[lang]
-      if (desc) {
-        record[`description_${lang.replace('-', '_')}`] = desc
-      }
-    }
-  }
+  Object.assign(
+    record,
+    mapSearchKeywordFields(product.searchKeywords, LANGUAGES)
+  )
 
   const categories = product.categories as CategoryReference[] | undefined
   if (categories?.length) {
@@ -265,7 +271,7 @@ function mapToAlgoliaRecord(
   for (const lang of LANGUAGES) {
     const country = lang.split('-')[1]
     const currency = CURRENCY_MAP[lang]
-    const prefix = `price_${lang.replace('-', '_')}`
+    const prefix = `price_${buildAlgoliaFieldNames(lang).langKey}`
     const selectedPrice: Price | undefined =
       prices.find((p: Price) => p.country === country) ??
       prices.find((p: Price) => !p.country && p.value.currencyCode === currency)
@@ -306,14 +312,16 @@ function buildFacetAttributes(
   for (const a of filterableAttributes) {
     if (LOCALIZED_ATTR_TYPES.has(a.fieldType)) {
       for (const lang of LANGUAGES) {
-        facetAttributes.push(`attr_${a.name}_${lang.replace('-', '_')}`)
+        facetAttributes.push(
+          `attr_${a.name}_${buildAlgoliaFieldNames(lang).langKey}`
+        )
       }
     } else {
       facetAttributes.push(`attr_${a.name}`)
     }
   }
   for (const lang of LANGUAGES) {
-    const prefix = `price_${lang.replace('-', '_')}`
+    const prefix = `price_${buildAlgoliaFieldNames(lang).langKey}`
     facetAttributes.push(`filterOnly(${prefix}_centAmount)`)
     facetAttributes.push(`filterOnly(${prefix}_discountedCentAmount)`)
   }
@@ -409,7 +417,7 @@ program
     // Build virtual replica names for sorting
     const replicas: string[] = []
     for (const lang of LANGUAGES) {
-      const langKey = lang.replace('-', '_')
+      const { langKey } = buildAlgoliaFieldNames(lang)
       replicas.push(
         `virtual(${algoliaIndexName}_price_${langKey}_asc)`,
         `virtual(${algoliaIndexName}_price_${langKey}_desc)`,
@@ -423,7 +431,7 @@ program
     await algoliaClient.setSettings({
       indexName: algoliaIndexName,
       indexSettings: {
-        searchableAttributes: ['name_en_US', 'name_de_DE'],
+        searchableAttributes: buildSearchableAttributes(LANGUAGES),
         typoTolerance: false,
         attributesForFaceting: facetAttributes,
         userData: { filterableAttributes: attributeMetadata },
@@ -436,9 +444,11 @@ program
 
     // Configure each virtual replica with its custom ranking
     for (const lang of LANGUAGES) {
-      const langKey = lang.replace('-', '_')
-      const priceField = `price_${langKey}_centAmount`
-      const nameField = `name_${langKey}`
+      const {
+        langKey,
+        priceField,
+        nameAttr: nameField,
+      } = buildAlgoliaFieldNames(lang)
 
       const replicaSettings: Array<{
         indexName: string
