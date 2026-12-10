@@ -665,6 +665,7 @@
     "title": "Kasse",
     "accountSelectionTitle": "Kontoauswahl",
     "backToCart": "Zurück zum Warenkorb",
+    "loadError": "Der Checkout konnte gerade nicht geladen werden. Bitte versuchen Sie es erneut.",
     "login": {
       "title": "Einloggen",
       "description": "Nutzen Sie Ihr Konto und sammeln Sie Punkte für diesen Einkauf"
@@ -713,6 +714,7 @@
     "paymentInitiationError": "Fehler beim Initiieren der Zahlung. Bitte versuchen Sie es erneut.",
     "paymentInProgress": "Für diesen Warenkorb wird bereits eine Zahlung bearbeitet. Falls sie nicht durchgeht, versuchen Sie es in einigen Minuten erneut.",
     "processingOrder": "Ihre Bestellung wird verarbeitet...",
+    "retry": "Erneut versuchen",
     "paymentProcessing": "Zahlungsergebnis wird verarbeitet...",
     "paymentPending": "Ihre Zahlung wird bearbeitet. Ihre Bestellung wird aufgegeben, sobald der Zahlungsanbieter sie bestätigt.",
     "paymentFailure": "Zahlung fehlgeschlagen. Bitte versuchen Sie es erneut.",

@@ -10,7 +10,7 @@ import {
 } from '../helpers/assortment'
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductCollectionService } from '../services/product-collection.service'
-import { fakeStores, fakeStoresOf } from './fake-stores'
+import { fakeStores, fakeStoresAnswering } from './fake-stores'
 
 const selection = (id: string, mode: string, active: boolean) => ({
   productSelection: { typeId: 'product-selection', id, obj: { id, mode } },
@@ -170,7 +170,7 @@ describe('the assortment filter', () => {
 
 /** A store with an active selection, or without any */
 const withSelection = () =>
-  fakeStoresOf({
+  fakeStoresAnswering({
     id: 'store-id',
     productSelections: [selection('a', IN, true)],
   })

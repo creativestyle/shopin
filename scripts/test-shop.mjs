@@ -29,6 +29,7 @@ function tempShop(configBody, { env } = {}) {
     }
   };
   copy("package.json");
+  copy(".env.example");
   copy("config/shop/package.json");
   for (const app of readdirSync(join(REPO, "apps"))) {
     copy(`apps/${app}/package.json`);

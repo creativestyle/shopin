@@ -190,6 +190,20 @@ function envNames(root, { shop, available }, env, unset) {
   };
 }
 
+/**
+ * .env.example in blocks: each starts at a `# ---` / title / `# ---` header (the text before the first is a block
+ * too). `vendor` is the folder a title names as integrations/<vendor>, else undefined.
+ */
+export const envBlocks = (text) =>
+  text.split(/^(?=# -+\r?\n# .*\r?\n# -+\r?\n)/m).map((block) => {
+    const title = /^# -+\r?\n(# [^\r\n]*)/.exec(block)?.[1] ?? "";
+    return {
+      text: block,
+      title,
+      vendor: /\bintegrations\/([\w-]+)/.exec(title)?.[1],
+    };
+  });
+
 /** The ids a resolved shop uses for a category, SHOPin's or its own. */
 const inUse = (shop, category) =>
   Object.hasOwn(shop.categories, category)
@@ -262,6 +276,24 @@ export async function planFiles(root, { shop, available, support }) {
     ),
   );
   update("package.json", json(rootJson));
+
+  // No .env.example block of a vendor deleted from integrations/ (its title names the folder; one only switched
+  // away from stays, for a switch back)
+  if (existsSync(join(root, ".env.example"))) {
+    const blocks = envBlocks(readFileSync(join(root, ".env.example"), "utf8"));
+    const kept = blocks.filter(
+      ({ vendor }) => !vendor || existsSync(join(root, INTEGRATIONS, vendor)),
+    );
+    if (kept.length < blocks.length) {
+      update(
+        ".env.example",
+        kept
+          .map(({ text }) => text)
+          .join("")
+          .replace(/(\r?\n)*$/, "\n"),
+      );
+    }
+  }
 
   // Apps: no dependency on an integration that is not configured (npm would look for it on the registry)
   for (const app of dirs(join(root, APPS))) {

@@ -385,7 +385,7 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     assert.throws(() => guest.get(), { statusCode: 401 })
   })
 
-  it('exposes me(), shipping methods and published products only: no other project endpoint is reachable', () => {
+  it('exposes me() and shipping methods only: no other project endpoint is reachable', () => {
     const client = ownerScopedClient(
       fakeProject().server,
       ME
@@ -397,6 +397,7 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
       'customers',
       'payments',
       'shoppingLists',
+      'productProjections',
     ]) {
       assert.equal(client[endpoint], undefined)
     }

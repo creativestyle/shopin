@@ -8,6 +8,17 @@ Implements the commerce port, like `@integrations/commercetools-commerce`. Its p
 
 A search term starting with `zzz` finds nothing, so tests can reach the empty search state.
 
+A few products carry search keywords per language, the way a merchant adds them to a product in the commerce platform's back office (`SEARCH_CATALOGUE`). The search finds them by the start of a word of their name or of one of their keywords in the request's language, never by a keyword of another language, and a term that finds one of them finds only these, in a fixed order. So a name and its keyword find the same products:
+
+| Language | Name term | Keywords             | Products                                |
+| -------- | --------- | -------------------- | --------------------------------------- |
+| en-US    | `pants`   | `trousers`, `slacks` | `e2e-slim-fit-pants`, `e2e-cargo-pants` |
+| de-DE    | `hose`    | `beinkleid`, `buxe`  | `e2e-slim-fit-pants`, `e2e-cargo-pants` |
+| en-US    | `merino`  | `jumper`             | `e2e-merino-sweater`                    |
+| de-DE    | `merino`  | `strickpullover`     | `e2e-merino-sweater`                    |
+
+A catalogue product's page shows its catalogue name. Any other term gets products generated from it, their names containing the term.
+
 One product, `e2e-product-in-two-categories`, is listed first on two category pages, `e2e-category-a` and `e2e-category-b` (`PRODUCT_IN_TWO_CATEGORIES`), so tests can reach a product with two categories.
 
 The store assortment (store = language) is `STORE_ASSORTMENT` in `src/generators/shopin-store-assortment.ts`: the de-DE store has an active exclusion Product Selection that hides `e2e-product-outside-assortment` (Electronic Steel Bike) and variant 2 of `e2e-product-with-excluded-variant` (Ergonomic Marble Pizza); the en-US store sells both. Both are listed first on `e2e-store-assortment` and found by a search for their name. In de-DE the first is missing from listings, search and suggestions, its product page is not found and adding it to the cart answers 400; the variant is missing from the product page and the cart refuses it. The rules (`isInStoreAssortment`, `@core/contracts/product/store-assortment`) follow commercetools.

@@ -4,7 +4,11 @@ import { LANGUAGE_TOKEN, resolveCurrencyFromLanguage } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductResponse } from '@core/contracts/product/product'
 import { generateSeed } from '../helpers/generateSeed'
-import { createShopinProductDetails, isInMockAssortment } from '../generators'
+import {
+  createShopinProductDetails,
+  getSearchCatalogueName,
+  isInMockAssortment,
+} from '../generators'
 import { buildCategoryPath, buildProductPath } from '@config/constants'
 
 // A slug starting with this finds no product, so the not-found page can be shown
@@ -40,6 +44,9 @@ export class ProductService {
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const product = {
       ...productBase,
+      name:
+        getSearchCatalogueName(productSlug, currentLanguage) ??
+        productBase.name,
       price: productBase.price && { ...productBase.price, currency },
       variants: productBase.variants?.filter((v) => inAssortment(v.id)),
     }

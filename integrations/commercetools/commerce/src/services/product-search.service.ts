@@ -20,6 +20,7 @@ import {
 import { CommercetoolsStores, type PriceSelection } from '../config/stores'
 import { assortmentFilter, withAssortment } from '../helpers/assortment'
 import { executeFacetedSearch } from '../helpers/faceted-search'
+import { buildSearchTextQuery } from '../helpers/search-text-query'
 import { mapProjectionsToCards } from '../mappers/search-results'
 import { fetchProjectionsByIds } from '../helpers/fetch-projections'
 import { FilterableAttributesCacheService } from './filterable-attributes-cache.service'
@@ -38,28 +39,7 @@ export class ProductSearchService {
     language: string,
     saleOnly: boolean
   ): _SearchQuery[] {
-    const lowerQuery = query.toLowerCase()
-
-    const textQuery = {
-      or: [
-        {
-          wildcard: {
-            field: 'name',
-            language,
-            value: `${lowerQuery}*`,
-            caseInsensitive: true,
-          },
-        },
-        {
-          wildcard: {
-            field: 'name',
-            language,
-            value: `* ${lowerQuery}*`,
-            caseInsensitive: true,
-          },
-        },
-      ],
-    }
+    const textQuery = buildSearchTextQuery(query, language)
 
     return saleOnly
       ? [textQuery, { exists: { field: 'variants.prices.discounted' } }]
@@ -144,6 +124,7 @@ export class ProductSearchService {
       sortExpressions,
       language: currentLanguage,
       prices,
+      storeKey: this.stores.storeKey(currentLanguage),
       limit,
       offset,
       filterableAttributes,
@@ -183,7 +164,13 @@ export class ProductSearchService {
     const ids = results.map((r) => r.id)
 
     const projections = ids.length
-      ? await fetchProjectionsByIds(this.client, ids, language, prices)
+      ? await fetchProjectionsByIds(
+          this.client,
+          ids,
+          language,
+          prices,
+          this.stores.storeKey(language)
+        )
       : []
 
     const products = mapProjectionsToCards(ids, projections, language)

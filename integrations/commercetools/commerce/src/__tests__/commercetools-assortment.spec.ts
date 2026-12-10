@@ -8,6 +8,7 @@ import {
   ServerClientService,
 } from '@integrations/commercetools-core'
 import { CommercetoolsStores } from '../config/stores'
+import { TailoredSlugs } from '../config/tailored-slugs'
 import { CartService } from '../services/cart.service'
 import { ProductCollectionService } from '../services/product-collection.service'
 import { ProductSearchService } from '../services/product-search.service'
@@ -75,7 +76,12 @@ function shop(fakeStore: FakeStore) {
   )
   return {
     fake,
-    product: new ProductService(client, language, stores),
+    product: new ProductService(
+      client,
+      language,
+      stores,
+      new TailoredSlugs(server)
+    ),
     search: new ProductSearchService(
       client,
       language,

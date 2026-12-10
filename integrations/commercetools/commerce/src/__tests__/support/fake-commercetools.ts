@@ -1,6 +1,12 @@
-// A fake commercetools API over a small synthetic world (catalog, stores, carts); an unexpected request fails loudly
+// A fake commercetools API over a small synthetic world (catalog, tailorings, stores, carts); an unexpected request fails loudly
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+
+/** The store of each language FAKE_ENV names */
+export const FAKE_STORES = {
+  'en-US': 'fake-us-store',
+  'de-DE': 'fake-de-store',
+} as const
 
 /** The environment the fake answers under */
 export const FAKE_ENV: Record<string, string> = {
@@ -9,7 +15,9 @@ export const FAKE_ENV: Record<string, string> = {
   COMMERCETOOLS_CLIENT_SECRET: 'fake-secret',
   COMMERCETOOLS_API_URL: 'https://api.fake.commercetools.test',
   COMMERCETOOLS_AUTH_URL: 'https://auth.fake.commercetools.test',
-  COMMERCETOOLS_STORE_KEYS: 'en-US:fake-store,de-DE:fake-store',
+  COMMERCETOOLS_STORE_KEYS: Object.entries(FAKE_STORES)
+    .map(([language, key]) => `${language}:${key}`)
+    .join(','),
 }
 
 type Localized = Record<string, string>
@@ -21,16 +29,22 @@ const money = (centAmount: number) => ({
   fractionDigits: 2,
 })
 
+const image = (name: string, label?: string) => ({
+  url: `https://images.fake.commercetools.test/${name}.png`,
+  dimensions: { w: 800, h: 800 },
+  ...(label && { label }),
+})
+
 const root = {
   id: 'cat-root',
-  name: { 'en-US': 'Clothing' } as Localized,
-  slug: { 'en-US': 'clothing' } as Localized,
+  name: { 'en-US': 'Clothing', 'de-DE': 'Kleidung' } as Localized,
+  slug: { 'en-US': 'clothing', 'de-DE': 'kleidung' } as Localized,
   ancestors: [],
 }
 const shirts = {
   id: 'cat-shirts',
-  name: { 'en-US': 'Shirts' } as Localized,
-  slug: { 'en-US': 'shirts' } as Localized,
+  name: { 'en-US': 'Shirts', 'de-DE': 'Hemden' } as Localized,
+  slug: { 'en-US': 'shirts', 'de-DE': 'hemden' } as Localized,
   parent: { typeId: 'category', id: root.id },
   ancestors: [{ typeId: 'category', id: root.id }],
 }
@@ -46,19 +60,118 @@ const product = (n: number, skus = [`SKU-${n}`]) => {
     price,
     prices: [price],
     attributes: [],
-    images: [],
+    images: [image(`shirt-${n}`)],
   })
   return {
     id: `prod-${n}`,
     createdAt: '2026-01-01T00:00:00.000Z',
-    name: { 'en-US': `Shirt ${n}` } as Localized,
-    slug: { 'en-US': `shirt-${n}` } as Localized,
+    name: { 'en-US': `Shirt ${n}`, 'de-DE': `Hemd ${n}` } as Localized,
+    slug: { 'en-US': `shirt-${n}`, 'de-DE': `hemd-${n}` } as Localized,
+    description: {
+      'en-US': `Shirt ${n} description`,
+      'de-DE': `Hemd ${n} Beschreibung`,
+    },
+    metaTitle: { 'en-US': `Shirt ${n} title`, 'de-DE': `Hemd ${n} Titel` },
+    metaDescription: {
+      'en-US': `Shirt ${n} meta description`,
+      'de-DE': `Hemd ${n} Meta-Beschreibung`,
+    },
     categories: [{ typeId: 'category', id: shirts.id, obj: shirts }],
     masterVariant: variant(skus[0]!, 0),
     variants: skus.slice(1).map((sku, i) => variant(sku, i + 1)),
   }
 }
 export type FakeProduct = ReturnType<typeof product>
+
+interface TailoringData {
+  name?: Localized
+  description?: Localized
+  slug?: Localized
+  metaTitle?: Localized
+  metaDescription?: Localized
+  variants: { id: number; images?: unknown[] }[]
+  attributes: unknown[]
+}
+
+const tailoring = (
+  id: string,
+  store: string,
+  productId: string,
+  published: boolean,
+  current: TailoringData,
+  staged: TailoringData = current
+) => ({
+  id,
+  version: 1,
+  key: id,
+  createdAt: '2026-01-02T00:00:00.000Z',
+  lastModifiedAt: '2026-01-02T00:00:00.000Z',
+  store: { typeId: 'store', key: store },
+  product: { typeId: 'product', id: productId },
+  published,
+  hasStagedChanges: staged !== current,
+  current,
+  staged,
+})
+type FakeTailoring = ReturnType<typeof tailoring>
+
+/** Shirt 2 in the en-US store: name, slug, meta and images tailored, the description not */
+const PUBLISHED_US = {
+  name: { 'en-US': 'Tailored Shirt 2' },
+  slug: { 'en-US': 'tailored-shirt-2' },
+  metaTitle: { 'en-US': 'Tailored Shirt 2 title' },
+  metaDescription: { 'en-US': 'Tailored Shirt 2 meta description' },
+  variants: [
+    {
+      id: 1,
+      images: [
+        image('tailored-shirt-2', 'Tailored Shirt 2 front'),
+        image('tailored-shirt-2-back'),
+      ],
+    },
+  ],
+  attributes: [],
+}
+/** Shirt 1 in the en-US store: only the description tailored */
+const DESCRIPTION_US = {
+  description: { 'en-US': 'Tailored Shirt 1 description' },
+  variants: [],
+  attributes: [],
+}
+/** Shirt 1 in the de-DE store: every field tailored, never published */
+const UNPUBLISHED_DE = {
+  name: { 'de-DE': 'Unveröffentlichtes Hemd 1' },
+  description: { 'de-DE': 'Unveröffentlichte Beschreibung' },
+  slug: { 'de-DE': 'unveroeffentlichtes-hemd-1' },
+  metaTitle: { 'de-DE': 'Unveröffentlichter Titel' },
+  metaDescription: { 'de-DE': 'Unveröffentlichte Meta-Beschreibung' },
+  variants: [{ id: 1, images: [image('unveroeffentlichtes-hemd-1')] }],
+  attributes: [],
+}
+const TAILORINGS = [
+  tailoring(
+    'tailoring-us-1',
+    FAKE_STORES['en-US'],
+    'prod-1',
+    true,
+    DESCRIPTION_US
+  ),
+  tailoring(
+    'tailoring-us-2',
+    FAKE_STORES['en-US'],
+    'prod-2',
+    true,
+    PUBLISHED_US,
+    { ...PUBLISHED_US, name: { 'en-US': 'Staged Shirt 2' } }
+  ),
+  tailoring(
+    'tailoring-de-1',
+    FAKE_STORES['de-DE'],
+    'prod-1',
+    false,
+    UNPUBLISHED_DE
+  ),
+]
 
 type VariantSelection = {
   type: 'includeOnly' | 'includeAllExcept'
@@ -89,16 +202,19 @@ export interface FakeStore {
 export interface FakeWorld {
   categories: FakeCategory[]
   products: FakeProduct[]
+  tailorings: FakeTailoring[]
   stores: FakeStore[]
 }
 
-/** The catalog the commerce contract reads: three shirts, no store with selections */
+/** Three shirts with their tailorings in the FAKE_STORES, no store with selections: what the contract reads */
 export const DEFAULT_WORLD: FakeWorld = {
   categories: CATEGORIES,
   products: [1, 2, 3].map((n) => product(n)),
+  tailorings: TAILORINGS,
   stores: [],
 }
 
+/** The en-US name and slug in de-DE too, so a de-DE shopper finds the same words */
 const inLanguages = <T extends { name: Localized; slug: Localized }>(
   item: T
 ): T => ({
@@ -107,7 +223,7 @@ const inLanguages = <T extends { name: Localized; slug: Localized }>(
   slug: { ...item.slug, 'de-DE': item.slug['en-US']! },
 })
 
-/** Shirt 1 in sizes (SKU-1-S, SKU-1-M, SKU-1-L), shirts 2 and 3, in en-US and de-DE, and these stores */
+/** Shirt 1 in sizes (SKU-1-S, SKU-1-M, SKU-1-L), shirts 2 and 3, named alike in en-US and de-DE, and these stores */
 export function assortmentWorld(...stores: FakeStore[]): FakeWorld {
   return {
     categories: CATEGORIES.map(inLanguages),
@@ -116,6 +232,7 @@ export function assortmentWorld(...stores: FakeStore[]): FakeWorld {
       product(2),
       product(3),
     ].map(inLanguages),
+    tailorings: [],
     stores,
   }
 }
@@ -166,18 +283,79 @@ export interface FakeRequest {
   body?: unknown
 }
 
-/** An answer of the API other than 200 */
+/** An answer of the API other than 200: its status, error code and message */
 class ApiError extends Error {
   constructor(
     readonly status: number,
-    readonly code = 'ResourceNotFound'
+    readonly code = 'ResourceNotFound',
+    message = `${status} ${code}`
   ) {
-    super(`${status} ${code}`)
+    super(message)
   }
 }
 
 const quoted = (text: string) =>
-  [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1])
+  [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1]!)
+
+const unexpected = (method: string, url: URL, why = '') =>
+  new Error(
+    `fake commercetools: no answer for ${method} ${url.pathname}${url.search}${why && ` (${why})`}`
+  )
+
+const LIMIT = { default: 20, max: 500 }
+
+/** The predicates a ProductTailoring query accepts that the fake knows; a field the API refuses answers 400 */
+function tailoringTerm(term: string): (t: FakeTailoring) => boolean {
+  const published = /^published\s*=\s*(true|false)$/.exec(term)
+  if (published) {
+    return (t) => t.published === (published[1] === 'true')
+  }
+  const productIn = /^product\(\s*id\s+in\s*\((.*)\)\s*\)$/.exec(term)
+  if (productIn) {
+    const ids = quoted(productIn[1]!)
+    return (t) => ids.includes(t.product.id)
+  }
+  const productIs = /^product\(\s*id\s*=\s*"([^"]*)"\s*\)$/.exec(term)
+  if (productIs) {
+    return (t) => t.product.id === productIs[1]
+  }
+  const after = /^id\s*>\s*"([^"]*)"$/.exec(term)
+  if (after) {
+    return (t) => t.id > after[1]!
+  }
+  if (/^(current|staged|slug|name)\b/.test(term)) {
+    throw new ApiError(
+      400,
+      'InvalidInput',
+      `Malformed parameter: where: Unknown field '${term.split(/[\s(]/)[0]}'.`
+    )
+  }
+  throw new Error(`fake commercetools: unknown tailoring predicate: ${term}`)
+}
+
+/** `slug(en-US="x")`, `id="x"` or `id in ("x", "y")`; none lists every product */
+function projectionFilter(
+  where: string
+): ((p: FakeProduct) => boolean) | undefined {
+  if (!where) {
+    return () => true
+  }
+  const slug = /^slug\(([^=\s]+)\s*=\s*"([^"]*)"\)$/.exec(where)
+  if (slug) {
+    const [, language, value] = slug
+    return (p) => p.slug[language!] === value
+  }
+  const id = /^id\s*=\s*"([^"]*)"$/.exec(where)
+  if (id) {
+    return (p) => p.id === id[1]
+  }
+  const ids = /^id\s+in\s*\((.*)\)$/.exec(where)
+  if (ids) {
+    const listed = quoted(ids[1]!)
+    return (p) => listed.includes(p.id)
+  }
+  return undefined
+}
 
 type Query = Record<string, unknown>
 type Cart = {
@@ -194,6 +372,21 @@ function api(world: FakeWorld) {
   const offeredIn = (s: FakeStore | undefined, p: FakeProduct) =>
     !!s && offeredSkus(s, p).length > 0
   const productById = (id: string) => world.products.find((p) => p.id === id)
+
+  /** Name criteria (prefix, wildcard) on the product's name; it has no search keywords */
+  const nameMatches = (criterion: Query, p: FakeProduct, prefix: boolean) => {
+    const { field, value, language } = criterion
+    if (field !== 'name') {
+      return false
+    }
+    const name = (p.name[String(language)] ?? '').toLowerCase()
+    const text = String(value).toLowerCase()
+    if (prefix) {
+      return name.startsWith(text)
+    }
+    const pattern = text.split('*').map((s) => s.replace(/\W/g, '\\$&'))
+    return new RegExp(`^${pattern.join('.*')}$`).test(name)
+  }
 
   const matches = (query: Query, p: FakeProduct): boolean => {
     if (Array.isArray(query.and)) {
@@ -224,14 +417,11 @@ function api(world: FakeWorld) {
           )
       }
     }
+    if (query.prefix) {
+      return nameMatches(query.prefix as Query, p, true)
+    }
     if (query.wildcard) {
-      const { value, language } = query.wildcard as Query
-      const pattern = String(value)
-        .split('*')
-        .map((s) => s.replace(/\W/g, '\\$&'))
-      return new RegExp(`^${pattern.join('.*')}$`, 'i').test(
-        p.name[String(language)] ?? ''
-      )
+      return nameMatches(query.wildcard as Query, p, false)
     }
     if (
       (query.exists as Query | undefined)?.field ===
@@ -242,6 +432,46 @@ function api(world: FakeWorld) {
     throw new Error(
       `fake commercetools: no Product Search criterion ${JSON.stringify(query)}`
     )
+  }
+
+  const tailorings = (method: string, url: URL, storeKey: string) => {
+    const params = url.searchParams
+    const known = new Set(['where', 'sort', 'limit', 'offset', 'withTotal'])
+    const unknown = [...params.keys()].filter((key) => !known.has(key))
+    if (unknown.length) {
+      throw unexpected(method, url, `unknown parameter ${unknown.join(', ')}`)
+    }
+    const sort = params.getAll('sort')
+    if (sort.some((s) => s !== 'id asc')) {
+      throw unexpected(method, url, 'the fake sorts by id asc only')
+    }
+    const limit = Number(params.get('limit') ?? LIMIT.default)
+    const offset = Number(params.get('offset') ?? 0)
+    if (!(limit >= 0 && limit <= LIMIT.max)) {
+      throw new ApiError(
+        400,
+        'InvalidInput',
+        `Malformed parameter: limit: ${limit}`
+      )
+    }
+    const terms = params
+      .getAll('where')
+      .flatMap((where) => where.split(/\s+and\s+/i))
+      .map((term) => tailoringTerm(term.trim()))
+    const found = world.tailorings.filter(
+      (t) => t.store.key === storeKey && terms.every((matches) => matches(t))
+    )
+    if (sort.length) {
+      found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    }
+    const results = found.slice(offset, offset + limit)
+    return {
+      limit,
+      offset,
+      count: results.length,
+      ...(params.get('withTotal') !== 'false' && { total: found.length }),
+      results,
+    }
   }
 
   const cart = (id: string) => {
@@ -261,13 +491,11 @@ function api(world: FakeWorld) {
 
   return (method: string, path: string, url: URL, body: unknown): unknown => {
     const where = url.searchParams.get('where') ?? ''
-    const slugWhere = /^slug\(([^=]+)="([^"]*)"\)$/.exec(where)
     if (method === 'GET' && path === '/categories') {
+      const slug = /^slug\(([^=]+)="([^"]*)"\)$/.exec(where)
       return {
-        results: slugWhere
-          ? world.categories.filter(
-              (c) => c.slug[slugWhere[1]!] === slugWhere[2]
-            )
+        results: slug
+          ? world.categories.filter((c) => c.slug[slug[1]!] === slug[2])
           : world.categories,
       }
     }
@@ -321,14 +549,11 @@ function api(world: FakeWorld) {
       }
     }
     if (method === 'GET' && path === '/product-projections') {
-      const ids = slugWhere ? [] : quoted(where)
-      return {
-        results: world.products.filter((p) =>
-          slugWhere
-            ? p.slug[slugWhere[1]!] === slugWhere[2]
-            : ids.includes(p.id)
-        ),
+      const filter = projectionFilter(where)
+      if (!filter) {
+        throw unexpected(method, url, 'unknown predicate')
       }
+      return { results: world.products.filter(filter) }
     }
     let match = /^\/product-projections\/([^/]+)$/.exec(path)
     if (method === 'GET' && match) {
@@ -337,6 +562,10 @@ function api(world: FakeWorld) {
         throw new ApiError(404)
       }
       return found
+    }
+    match = /^\/in-store\/key=([^/]+)\/product-tailoring$/.exec(path)
+    if (method === 'GET' && match) {
+      return tailorings(method, url, decodeURIComponent(match[1]!))
     }
     match = /^\/in-store\/key=([^/]+)\/product-projections\/([^/]+)$/.exec(path)
     if (method === 'HEAD' && match) {
@@ -384,9 +613,7 @@ function api(world: FakeWorld) {
       }
       return answer
     }
-    throw new Error(
-      `fake commercetools: no answer for ${method} ${url.pathname}${url.search}`
-    )
+    throw unexpected(method, url)
   }
 }
 
@@ -434,7 +661,8 @@ export function fakeCommercetools(world: FakeWorld = DEFAULT_WORLD) {
         : Response.json(
             {
               statusCode: error.status,
-              errors: [{ code: error.code }],
+              message: error.message,
+              errors: [{ code: error.code, message: error.message }],
             },
             { status: error.status }
           )
@@ -443,7 +671,7 @@ export function fakeCommercetools(world: FakeWorld = DEFAULT_WORLD) {
   return { fetch, requests }
 }
 
-/** The fake over the default catalog, as the commerce contract reads it */
+/** The fake over the default world, as the contract and the tailoring tests read it */
 export const fakeCommercetoolsFetch: typeof fetch = (input, init) =>
   fakeCommercetools().fetch(input, init)
 

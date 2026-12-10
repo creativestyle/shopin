@@ -1,5 +1,6 @@
 import type { Request } from 'express'
 import type { Params } from 'nestjs-pino'
+import type { LoggerOptions } from 'pino'
 import { CORRELATION_ID_HEADER } from '@config/constants'
 import {
   getLogLevel,
@@ -30,6 +31,20 @@ function shouldSkipRequestLog(req: Request): boolean {
   )
 }
 
+/** Names the BFF in error logs and dev error responses, so a failure points at its layer. */
+export const BFF_LAYER = 'bff'
+
+/** Level, redaction, formatters and transport shared by the HTTP logger and the process logger. */
+export function createBaseLoggerOptions(): LoggerOptions {
+  return {
+    level: getLogLevel(),
+    redact: createRedactConfig(),
+    formatters: createGcpFormatters('bff'),
+    timestamp: createTimestamp,
+    transport: isPrettyPrintEnabled() ? createPrettyTransport() : undefined,
+  }
+}
+
 /**
  * BFF HTTP logging config. For developer rules and log shape, see docs/LOGGING.md.
  */
@@ -55,17 +70,14 @@ export type NestExceptionForLog = {
  * - Redaction, GCP formatters, health-path skip: see @core/logger-config.
  */
 export function createLoggerConfig(): Params {
-  const gcpFormatters = createGcpFormatters('bff')
-
   return {
     pinoHttp: {
-      level: getLogLevel(),
+      ...createBaseLoggerOptions(),
       genReqId: (req, res) => {
         const id = getCorrelationId(req as Request)
         res.setHeader(CORRELATION_ID_HEADER, id)
         return id
       },
-      redact: createRedactConfig(),
 
       serializers: {
         req: (req) => ({
@@ -78,10 +90,6 @@ export function createLoggerConfig(): Params {
           statusCode: res.statusCode,
         }),
       },
-
-      formatters: gcpFormatters,
-      timestamp: createTimestamp,
-      transport: isPrettyPrintEnabled() ? createPrettyTransport() : undefined,
 
       customLogLevel: (_req, res, err) => {
         if (res.statusCode >= 500 || err) {
@@ -107,6 +115,7 @@ export function createLoggerConfig(): Params {
           correlationId: request.id,
         }
         if (request.__nestException) {
+          props.layer = BFF_LAYER
           props.error = request.__nestException
         }
         return props
