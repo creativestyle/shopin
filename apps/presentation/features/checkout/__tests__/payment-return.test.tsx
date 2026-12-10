@@ -94,6 +94,26 @@ describe('PaymentReturn', () => {
     )
   })
 
+  it('marks the status busy while it asks, idle once a failed answer is handled, and busy again on the next ask', async () => {
+    jest.useFakeTimers()
+    let fail = (_: Error) => {}
+    mockReturnPayment
+      .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+      .mockReturnValue(new Promise(() => {}))
+
+    render(<PaymentReturn />)
+    // The spinner inside is a status too
+    const status = screen.getByText('checkout.processingOrder').parentElement
+    expect(status).toHaveAttribute('aria-busy', 'true')
+
+    await act(async () => fail(new Error('network')))
+    expect(status).toHaveAttribute('aria-busy', 'false')
+    expect(status).toHaveTextContent('checkout.processingOrder')
+
+    await act(() => jest.advanceTimersByTimeAsync(PENDING_POLL_MS))
+    expect(status).toHaveAttribute('aria-busy', 'true')
+  })
+
   it('says the payment is unconfirmed once it stops asking', async () => {
     jest.useFakeTimers()
     mockReturnPayment.mockResolvedValue({ status: 'pending' })

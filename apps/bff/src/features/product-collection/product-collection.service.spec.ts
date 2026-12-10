@@ -1,5 +1,5 @@
 import { ProductCollectionService } from '../product-collection/product-collection.service'
-import { ITEMS_PER_PAGE, DEFAULT_SORT_OPTION } from '@config/constants'
+import { ITEMS_PER_PAGE, SORT_OPTIONS } from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 
 interface ProductServicePort {
@@ -70,7 +70,7 @@ describe('ProductCollectionService', () => {
       'c1',
       1,
       ITEMS_PER_PAGE,
-      DEFAULT_SORT_OPTION,
+      SORT_OPTIONS.NEWEST,
       undefined,
       false,
       undefined,

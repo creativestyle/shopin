@@ -29,6 +29,7 @@ const ALWAYS = [
   'view_categories',
   'view_products',
   'view_stores',
+  'view_product_selections',
   'view_project_settings',
   'manage_customers',
   'view_customers',

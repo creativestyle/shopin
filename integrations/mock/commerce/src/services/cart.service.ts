@@ -1,4 +1,9 @@
-import { Injectable, Inject, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  Injectable,
+  Inject,
+  NotFoundException,
+} from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
 import { LANGUAGE_TOKEN, getLocalizedString } from '@core/i18n'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
@@ -35,6 +40,12 @@ import {
   createShopinPrice,
   createShopinLineItem,
 } from '../generators/shopin-cart'
+import { createShopinProductCardForSlug } from '../generators/shopin-product-cards'
+import {
+  isInMockAssortment,
+  selectionProductSlugs,
+} from '../generators/shopin-store-assortment'
+import { MOCK_API, type MockApi } from '../client/client.module'
 import {
   MockSessionService,
   customerOwner,
@@ -160,9 +171,29 @@ export class CartService {
   constructor(
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
     private readonly logger: PinoLogger,
-    private readonly sessionService: MockSessionService
+    private readonly sessionService: MockSessionService,
+    @Inject(MOCK_API) private readonly mockApi: MockApi
   ) {
     this.logger.setContext(CartService.name)
+  }
+
+  /** Refuses (400) a product or variant the language's store does not sell. */
+  private checkAssortment(productId: string, variantId?: string) {
+    const language = this.languageProvider.getCurrentLanguage()
+    const slugs = selectionProductSlugs(language)
+    if (slugs.length === 0) {
+      return
+    }
+    // Selections name products by slug; the cart knows only the product id
+    const faker = this.mockApi.getFaker()
+    const slug = slugs.find(
+      (s) => createShopinProductCardForSlug(faker, s).id === productId
+    )
+    if (!isInMockAssortment(language, slug ?? productId, variantId)) {
+      throw new BadRequestException(
+        `Product ${productId} is not in the store's assortment`
+      )
+    }
   }
 
   // A fixture field, like the discount codes
@@ -229,6 +260,7 @@ export class CartService {
     quantity?: number
   ): Promise<CartResponse> {
     const cart = await this.getCart(cartId)
+    this.checkAssortment(productId, variantId)
     const resolvedQuantity = quantity ?? 1
     const itemPriceInCents = 1000
     const newLineItem = createShopinLineItem(

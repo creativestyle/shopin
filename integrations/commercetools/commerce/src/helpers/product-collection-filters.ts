@@ -159,6 +159,12 @@ export function buildSortExpressions(
   const desc: SearchSortOrder = 'desc'
 
   switch (sort) {
+    case SORT_OPTIONS.BEST_MATCH:
+      // Equal scores are common (the query is name wildcards): newest breaks ties so pages don't repeat or skip
+      return [
+        { field: 'score', order: desc },
+        { field: 'createdAt', order: desc },
+      ]
     case SORT_OPTIONS.PRICE_ASC:
       return [{ field: 'variants.prices.centAmount', order: asc }]
     case SORT_OPTIONS.PRICE_DESC:
@@ -169,10 +175,10 @@ export function buildSortExpressions(
       return [{ field: 'name', language, order: desc }]
     case SORT_OPTIONS.NEWEST:
       return [{ field: 'createdAt', order: desc }]
-    // top-sellers and review-score not available in CT product search
-    case SORT_OPTIONS.TOP_SELLERS:
-    case SORT_OPTIONS.REVIEW_SCORE:
-    default:
-      return [{ field: 'createdAt', order: desc }]
+    default: {
+      // A new sort option fails to compile here until commercetools sorts by it
+      const unsupported: never = sort
+      throw new Error(`Unsupported sort option: ${String(unsupported)}`)
+    }
   }
 }

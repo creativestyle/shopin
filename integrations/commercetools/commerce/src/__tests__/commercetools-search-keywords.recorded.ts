@@ -12,6 +12,7 @@ import {
 import { ProductSearchService } from '../services/product-search.service'
 import { FilterableAttributesCacheService } from '../services/filterable-attributes-cache.service'
 import { CommercetoolsStores } from '../config/stores'
+import { offeredVariants } from '../helpers/assortment'
 import { FAKE_ENV } from './support/fake-commercetools'
 import { recordBackend, replayBackend } from './support/recording'
 
@@ -75,11 +76,12 @@ const matches = (text: string | undefined, term: string) =>
   (text.toLowerCase().startsWith(term) ||
     text.toLowerCase().includes(` ${term}`))
 
-/** A product's search keyword in one language that neither its names nor its keywords in the others match. */
-function pickSubject(
+/** A product every language's store offers, with a search keyword in one language that neither its names nor its keywords in the others match. */
+async function pickSubject(
   products: readonly ProductProjection[],
-  languages: readonly string[]
-): Subject | undefined {
+  languages: readonly string[],
+  offered: (productId: string) => Promise<boolean>
+): Promise<Subject | undefined> {
   for (const product of products) {
     for (const language of languages) {
       for (const { text } of product.searchKeywords?.[language] ?? []) {
@@ -94,7 +96,7 @@ function pickSubject(
                 matches(k.text, keyword)
               )
           )
-        if (clear && others[0]) {
+        if (clear && others[0] && (await offered(product.id))) {
           return {
             productId: product.id,
             keyword,
@@ -151,13 +153,26 @@ describe('commercetools product search by search keyword', () => {
   }
 
   before(async () => {
-    const found = pickSubject(
+    const languages = I18N_CONFIG.supportedLocales
+    const assortments = await Promise.all(
+      languages.map((language) => stores.assortment(language))
+    )
+    const offered = async (productId: string) =>
+      (
+        await Promise.all(
+          assortments.map((assortment) =>
+            offeredVariants(client, assortment, productId)
+          )
+        )
+      ).every((variants) => variants !== null)
+    const found = await pickSubject(
       await publishedProducts(client),
-      I18N_CONFIG.supportedLocales
+      languages,
+      offered
     )
     if (!found) {
       throw new Error(
-        `The project needs a published product with a search keyword in one of ${I18N_CONFIG.supportedLocales.join(', ')} that its names and its keywords in the other languages do not match (Merchant Center: the product's search keywords)`
+        `The project needs a published product that every language's store offers, with a search keyword in one of ${I18N_CONFIG.supportedLocales.join(', ')} that its names and its keywords in the other languages do not match (Merchant Center: the product's search keywords)`
       )
     }
     subject = found
