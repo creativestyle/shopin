@@ -186,7 +186,8 @@ describe('a clean recording', () => {
       'the token exchange is not recorded'
     )
     const unused = [...saved.exchanges]
-    const replay = replayFetch(unused)
+    const missed: string[] = []
+    const replay = replayFetch(unused, missed)
     const answer = await replay(
       'https://elsewhere.test/other-project/categories?limit=500'
     )
@@ -196,6 +197,7 @@ describe('a clean recording', () => {
       replay('https://elsewhere.test/project/categories?limit=1'),
       /not in the recording: GET \/categories\?limit=1/
     )
+    assert.deepEqual(missed, ['GET /categories?limit=1'])
   })
 })
 

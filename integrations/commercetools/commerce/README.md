@@ -75,8 +75,8 @@ A product can show other data in one store than in the rest of the shop through 
 Limits:
 
 - Search, sorting and filters use the product's own values: a shopper finds a product by its original name, not by its tailored one, and lists sort by the original name.
-- A tailored slug is the product URL in its store's language only; the language switcher opens the other languages by their own slugs.
-- Tailored slugs are looked up in a list of each store's published tailoring that the BFF keeps for 5 minutes and reads again when a slug is not in a list older than 60 seconds: a newly published tailored slug opens within a minute, and an old one stops opening the product as soon as its tailoring changes. The original slug opens the product, unless another product's tailoring in that store uses it as its slug. Pages the storefront caches show a tailoring change once they revalidate.
+- A tailored slug is the product URL in the languages of its store; a language served by another store keeps that store's own slug in the language switcher and in the page's hreflang links, even where the other store tailors it.
+- Tailored slugs are looked up in a list of each store's published tailoring that the BFF reads on a store's first product page and again in the background after 5 minutes, answering from the old list meanwhile, and at once when a slug is not in a list older than 60 seconds: a newly published tailored slug opens within a minute, and an old one stops opening the product as soon as its tailoring changes. The original slug opens the product, unless another product's tailoring in that store uses it as its slug (from the request after the list is read). Pages the storefront caches show a tailoring change once they revalidate.
 
 ### Tailoring against recorded answers
 

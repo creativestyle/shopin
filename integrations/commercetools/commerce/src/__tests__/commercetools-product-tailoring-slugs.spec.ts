@@ -19,6 +19,8 @@ function slugIndex(...pages: Parameters<typeof tailoringApi>) {
 }
 
 const silenceWarnings = () => mock.method(Logger.prototype, 'warn', () => {})
+/** Lets a read started in the background answer */
+const settle = () => new Promise(setImmediate)
 const SECOND = 1000
 const MINUTE = 60 * SECOND
 
@@ -131,7 +133,7 @@ describe('the tailored slug index', () => {
     assert.equal(get.mock.callCount(), 2)
   })
 
-  it('is read again for a slug it has once five minutes have passed', async () => {
+  it('is read again in the background once five minutes have passed, answering from the old index meanwhile', async () => {
     const { slugs, get } = slugIndex(
       [slugged('t-1', 'product-1', { 'de-DE': 'hemd' })],
       [slugged('t-1', 'product-2', { 'de-DE': 'hemd' })]
@@ -145,6 +147,11 @@ describe('the tailored slug index', () => {
     )
 
     mock.timers.tick(1)
+    assert.equal(
+      await slugs.productId('eu-store', 'de-DE', 'hemd'),
+      'product-1'
+    )
+    await settle()
     assert.equal(
       await slugs.productId('eu-store', 'de-DE', 'hemd'),
       'product-2'
@@ -196,6 +203,11 @@ describe('the tailored slug index', () => {
       await slugs.productId('eu-store', 'de-DE', 'hemd-berlin'),
       'product-1'
     )
+    await settle()
+    assert.equal(
+      await slugs.productId('eu-store', 'de-DE', 'hemd-berlin'),
+      'product-1'
+    )
     assert.ok(
       calledWith(
         warn,
@@ -238,21 +250,34 @@ describe('the tailored slug index', () => {
     assert.equal(get.mock.callCount(), 2)
   })
 
-  it('answers from the index already built without reading', async () => {
-    const { slugs, get } = slugIndex([
-      slugged('t-1', 'product-1', { 'de-DE': 'hemd-berlin' }),
-    ])
+  it('answers from the index already built without waiting, and starts reading a missing or expired one', async () => {
+    const { slugs, get } = slugIndex(
+      [slugged('t-1', 'product-1', { 'de-DE': 'hemd-berlin' })],
+      [slugged('t-1', 'product-2', { 'de-DE': 'hemd-berlin' })]
+    )
 
     assert.equal(
       slugs.builtProductId('eu-store', 'de-DE', 'hemd-berlin'),
       undefined
     )
-    assert.equal(get.mock.callCount(), 0)
-
-    await slugs.productId('eu-store', 'de-DE', 'hemd-berlin')
+    assert.equal(get.mock.callCount(), 1)
+    await settle()
     assert.equal(
       slugs.builtProductId('eu-store', 'de-DE', 'hemd-berlin'),
       'product-1'
+    )
+    assert.equal(get.mock.callCount(), 1)
+
+    mock.timers.tick(5 * MINUTE)
+    assert.equal(
+      slugs.builtProductId('eu-store', 'de-DE', 'hemd-berlin'),
+      'product-1'
+    )
+    assert.equal(get.mock.callCount(), 2)
+    await settle()
+    assert.equal(
+      slugs.builtProductId('eu-store', 'de-DE', 'hemd-berlin'),
+      'product-2'
     )
   })
 })

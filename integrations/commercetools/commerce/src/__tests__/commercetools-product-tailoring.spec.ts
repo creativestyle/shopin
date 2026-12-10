@@ -12,9 +12,12 @@ import { fakeStores } from './fake-stores'
 import {
   fakeTailoredSlugs,
   image,
+  pending,
+  storeTailoringApi,
   tailoring,
   tailoringApi,
 } from './fake-tailoring'
+import { CommercetoolsStores } from '../config/stores'
 
 const price = {
   id: 'price-1',
@@ -259,7 +262,8 @@ describe('the product page', () => {
   /** A product service whose projections query answers each where predicate of `finds` with its product */
   function createService(
     finds: Record<string, ProductProjectionApiResponse>,
-    api: ReturnType<typeof tailoringApi>
+    api: ReturnType<typeof storeTailoringApi>,
+    stores = fakeStores()
   ) {
     /** How many tailoring reads had started when each projections query answered */
     const tailoringReadsAtAnswer: number[] = []
@@ -276,7 +280,7 @@ describe('the product page', () => {
     const service = new ProductService(
       client as never,
       { getCurrentLanguage: () => 'de-DE' } as never,
-      fakeStores(),
+      stores,
       slugs
     )
     const wheres = () =>
@@ -298,7 +302,7 @@ describe('the product page', () => {
   it("shows the store's published tailoring: name, original description, images, slug and meta fields", async () => {
     const { service } = createService(
       { 'slug(de-DE="hemd")': shirt() },
-      tailoringApi([tailoredShirt])
+      storeTailoringApi({ products: [[tailoredShirt]] })
     )
 
     const { product, breadcrumb, seo } = await service.getProduct('hemd')
@@ -323,12 +327,69 @@ describe('the product page', () => {
     })
   })
 
+  describe("each language's slug", () => {
+    const bilingual = tailoring('t-1', 'product-1', {
+      slug: { 'de-DE': 'hemd-berlin', 'en-US': 'berlin-shirt' },
+    })
+
+    it('is the tailored one for every language of the store', async () => {
+      const sharedStore = new CommercetoolsStores(
+        { storeKeys: { 'en-US': 'eu-store', 'de-DE': 'eu-store' } },
+        { get: () => undefined } as never,
+        {
+          getClient: () => ({
+            stores: () => ({
+              withKey: () => ({
+                get: () => ({ execute: async () => ({ body: {} }) }),
+              }),
+            }),
+          }),
+        } as never
+      )
+      const { service } = createService(
+        { 'slug(de-DE="hemd")': shirt() },
+        storeTailoringApi({ products: [[bilingual]] }),
+        sharedStore
+      )
+
+      const { product } = await service.getProduct('hemd')
+
+      assert.deepEqual(product.slugByLocale, {
+        'en-US': 'berlin-shirt',
+        'de-DE': 'hemd-berlin',
+      })
+    })
+
+    it('is the original one for a language of another store', async () => {
+      const { service } = createService(
+        { 'slug(de-DE="hemd")': shirt() },
+        storeTailoringApi({ products: [[bilingual]] })
+      )
+
+      const { product } = await service.getProduct('hemd')
+
+      assert.deepEqual(product.slugByLocale, {
+        'en-US': 'shirt',
+        'de-DE': 'hemd-berlin',
+      })
+    })
+  })
+
   it('shows the original data without published tailoring', async () => {
     const { service } = createService(
       { 'slug(de-DE="hemd")': shirt() },
-      tailoringApi([
-        tailoring('t-1', 'product-1', { name: { 'de-DE': 'Entwurf' } }, false),
-      ])
+      storeTailoringApi({
+        products: [
+          [
+            tailoring(
+              't-1',
+              'product-1',
+              { name: { 'de-DE': 'Entwurf' } },
+              false
+            ),
+          ],
+        ],
+      })
     )
 
     const { product } = await service.getProduct('hemd')
@@ -341,7 +402,10 @@ describe('the product page', () => {
   })
 
   it('opens by a tailored slug the store has, reading the product and its tailoring by id together', async () => {
-    const api = tailoringApi([tailoredShirt], [tailoredShirt])
+    const api = storeTailoringApi({
+      index: [[tailoredShirt]],
+      products: [[tailoredShirt]],
+    })
     const { service, wheres, tailoringReadsAtAnswer } = createService(
       { 'id="product-1"': shirt() },
       api
@@ -358,7 +422,7 @@ describe('the product page', () => {
   it('is not found by a slug the index still has but the published tailoring no longer does', async () => {
     const { service } = createService(
       { 'id="product-1"': shirt() },
-      tailoringApi([tailoredShirt], [renamed])
+      storeTailoringApi({ index: [[tailoredShirt]], products: [[renamed]] })
     )
 
     await assert.rejects(service.getProduct('hemd-berlin'), {
@@ -370,7 +434,10 @@ describe('the product page', () => {
     const warn = mock.method(Logger.prototype, 'warn', () => {})
     const { service } = createService(
       { 'id="product-1"': shirt() },
-      tailoringApi([tailoredShirt], new Error('down'))
+      storeTailoringApi({
+        index: [[tailoredShirt]],
+        products: [new Error('down')],
+      })
     )
 
     const { product } = await service.getProduct('hemd-berlin')
@@ -396,7 +463,10 @@ describe('the product page', () => {
         'slug(de-DE="hemd-berlin")': namesake(),
         'id="product-1"': shirt(),
       },
-      tailoringApi([tailoredShirt], [tailoredShirt])
+      storeTailoringApi({
+        index: [[tailoredShirt]],
+        products: [[tailoredShirt]],
+      })
     )
     await slugs.productId('eu-store', 'de-DE', 'hemd-berlin')
 
@@ -407,8 +477,8 @@ describe('the product page', () => {
     assert.deepEqual(wheres(), ['slug(de-DE="hemd-berlin")', 'id="product-1"'])
   })
 
-  it("opens the original slug's product without building the index first", async () => {
-    const api = tailoringApi([])
+  it("opens the original slug's product without waiting for the store's index, which it starts reading", async () => {
+    const api = storeTailoringApi({ index: [pending()] })
     const { service, wheres } = createService(
       { 'slug(de-DE="hemd-berlin")': namesake() },
       api
@@ -418,12 +488,31 @@ describe('the product page', () => {
 
     assert.equal(product.id, 'product-2')
     assert.deepEqual(wheres(), ['slug(de-DE="hemd-berlin")'])
-    // only the product's own tailoring is read, no index page
-    assert.equal(api.get.mock.callCount(), 1)
-    assert.match(
-      String(api.get.mock.calls[0]!.arguments[0].queryArgs.where),
-      /product\(id in \("product-2"\)\)/
+    assert.equal(api.indexReads(), 1)
+    assert.equal(api.productReads(), 1)
+  })
+
+  it('opens the tailored product on the next request once the index started by an original slug is read', async () => {
+    const { service } = createService(
+      {
+        'slug(de-DE="hemd-berlin")': namesake(),
+        'id="product-1"': shirt(),
+      },
+      storeTailoringApi({
+        index: [[tailoredShirt]],
+        products: [[], [tailoredShirt]],
+      })
     )
+
+    assert.equal(
+      (await service.getProduct('hemd-berlin')).product.id,
+      'product-2'
+    )
+    await new Promise(setImmediate)
+
+    const { product } = await service.getProduct('hemd-berlin')
+    assert.equal(product.id, 'product-1')
+    assert.equal(product.name, 'Hemd Berlin')
   })
 
   it("keeps the original slug's product when the index's product no longer has that tailored slug", async () => {
@@ -432,7 +521,7 @@ describe('the product page', () => {
         'slug(de-DE="hemd-berlin")': namesake(),
         'id="product-1"': shirt(),
       },
-      tailoringApi([tailoredShirt], [renamed], [])
+      storeTailoringApi({ index: [[tailoredShirt]], products: [[renamed], []] })
     )
     await slugs.productId('eu-store', 'de-DE', 'hemd-berlin')
 
@@ -442,7 +531,10 @@ describe('the product page', () => {
   })
 
   it("is not found for a slug neither the product nor the store's tailoring has", async () => {
-    const { service } = createService({}, tailoringApi([tailoredShirt]))
+    const { service } = createService(
+      {},
+      storeTailoringApi({ index: [[tailoredShirt]] })
+    )
 
     await assert.rejects(service.getProduct('jacke'), {
       message: 'Product not found for slug: jacke',

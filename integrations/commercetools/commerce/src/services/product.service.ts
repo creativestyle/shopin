@@ -45,7 +45,7 @@ export class ProductService {
       `slug(${currentLanguage}="${productSlug}")`,
       prices
     )
-    // A tailored slug wins over another product's original one; that check builds no index
+    // A tailored slug wins over another product's original one; that check waits for no index read
     const tailoredId = byOriginalSlug
       ? this.tailoredSlugs.builtProductId(
           storeKey,
@@ -93,12 +93,16 @@ export class ProductService {
         currentLanguage
       ) || 'Unnamed Product'
     const slug = mapLocalized(product.slug, currentLanguage) || product.id
-    // Other languages open in their own stores, by the original slug
+    // Languages of this store take its tailored slugs; the others keep the original ones
     const slugByLocale = Object.fromEntries(
-      Object.entries({
-        ...original.slug,
-        [currentLanguage]: product.slug[currentLanguage],
-      }).filter(([, value]) => typeof value === 'string' && value.length > 0)
+      Object.entries(product.slug)
+        .map(([language, value]) => [
+          language,
+          this.stores.storeKey(language) === storeKey
+            ? value
+            : original.slug[language],
+        ])
+        .filter(([, value]) => typeof value === 'string' && value.length > 0)
     ) as Record<string, string>
     // One price for the price box and the badges, so they can never disagree.
     const price = mapVariantPriceToShopin(selectedVariant)

@@ -43,12 +43,15 @@ export class TailoredSlugs {
 
   constructor(private readonly serverClientService: ServerClientService) {}
 
-  /** The product whose published tailoring in the store has this slug, by the index already built: no read. */
+  /** The product by the index already built, without waiting; a missing or expired index is read in the background. */
   builtProductId(
     storeKey: string,
     language: string,
     slug: string
   ): string | undefined {
+    if (this.age(storeKey) >= SLUG_INDEX_TTL_MS) {
+      void this.rebuild(storeKey)
+    }
     return this.stores.get(storeKey)?.index?.get(language)?.get(slug)
   }
 
@@ -58,7 +61,7 @@ export class TailoredSlugs {
     language: string,
     slug: string
   ): Promise<string | undefined> {
-    if (this.age(storeKey) >= SLUG_INDEX_TTL_MS) {
+    if (this.age(storeKey) === Infinity) {
       await this.rebuild(storeKey)
     }
     const found = this.builtProductId(storeKey, language, slug)

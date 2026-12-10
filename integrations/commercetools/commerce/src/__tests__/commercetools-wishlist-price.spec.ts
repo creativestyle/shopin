@@ -83,7 +83,12 @@ function createService(
     fakeStores(...channels),
     productClient as never
   )
-  return { service, projectionsGet, tailoringGet: tailoring.get }
+  return {
+    service,
+    projectionsGet,
+    tailoringGet: tailoring.get,
+    tailoringStore: tailoring.inStoreKeyWithStoreKeyValue,
+  }
 }
 
 describe('CommercetoolsWishlistService price selection', () => {
@@ -153,7 +158,7 @@ describe('CommercetoolsWishlistService price selection', () => {
   })
 
   it("shows the store's published tailoring: the tailored name and image", async () => {
-    const { service, tailoringGet } = createService(
+    const { service, tailoringGet, tailoringStore } = createService(
       'de-DE',
       [lineItem('a', [])],
       [
@@ -179,5 +184,6 @@ describe('CommercetoolsWishlistService price selection', () => {
       image: { src: image('berlin-a').url },
     })
     assert.equal(tailoringGet.mock.callCount(), 1)
+    assert.ok(calledWith(tailoringStore, { storeKey: 'eu-store' }))
   })
 })

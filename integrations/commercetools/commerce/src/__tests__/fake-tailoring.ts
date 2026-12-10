@@ -24,6 +24,46 @@ export function tailoringApi(...pages: (unknown[] | Error)[]) {
   }
 }
 
+type Page = unknown[] | Error | Promise<never>
+
+const answer = (page: Page) => ({
+  execute: () =>
+    page instanceof Promise
+      ? page
+      : page instanceof Error
+        ? Promise.reject(page)
+        : Promise.resolve({ body: { results: page } }),
+})
+
+/** A store's tailoring: slug index reads answer `index` pages in order, a product's tailoring read `products`; then none. */
+export function storeTailoringApi({
+  index = [],
+  products = [],
+}: { index?: Page[]; products?: Page[] } = {}) {
+  const isProductRead = (request: TailoringRequest) =>
+    String(request.queryArgs.where).includes('product(')
+  const get = mock.fn<(request: TailoringRequest) => unknown>((request) =>
+    answer((isProductRead(request) ? products : index).shift() ?? [])
+  )
+  const inStoreKeyWithStoreKeyValue = mock.fn<
+    (store: { storeKey: string }) => unknown
+  >(() => ({ productTailoring: () => ({ get }) }))
+  const reads = (product: boolean) =>
+    get.mock.calls.filter(
+      (call) => isProductRead(call.arguments[0]) === product
+    ).length
+  return {
+    api: { inStoreKeyWithStoreKeyValue },
+    inStoreKeyWithStoreKeyValue,
+    get,
+    indexReads: () => reads(false),
+    productReads: () => reads(true),
+  }
+}
+
+/** A read that never answers */
+export const pending = () => new Promise<never>(() => {})
+
 /** The tailored-slug index over a client */
 export const fakeTailoredSlugs = (client: unknown) =>
   new TailoredSlugs({ getClient: () => client } as never)
