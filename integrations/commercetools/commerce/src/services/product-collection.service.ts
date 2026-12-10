@@ -164,6 +164,7 @@ export class ProductCollectionService {
       sortExpressions,
       language: currentLanguage,
       prices,
+      storeKey: this.stores.storeKey(currentLanguage),
       limit,
       offset,
       filterableAttributes,

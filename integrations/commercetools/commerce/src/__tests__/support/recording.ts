@@ -49,10 +49,10 @@ async function read(...[input, init]: Parameters<typeof fetch>) {
   }
 }
 
-/** The catalog and store-config (the store, the project) reads the contract makes, by method: no write, cart or
- * customer is ever recorded. The one POST is the product search */
+/** The catalog, product-tailoring and store-config (the store, the project) reads the contract makes, by method: no
+ * write, cart or customer is ever recorded. The one POST is the product search */
 const RECORDED: Record<string, RegExp | undefined> = {
-  GET: /^(\/(product-projections|categories|product-types|stores\/[^/?]+))?(\?|$)/,
+  GET: /^(\/(product-projections|categories|product-types|stores\/[^/?]+|in-store\/key=[^/?]+\/product-tailoring))?(\?|$)/,
   POST: /^\/products\/search(\?|$)/,
 }
 /** Who created or changed a resource (staff, API clients, customers): never needed, never kept */
@@ -92,8 +92,11 @@ export function recordingFetch(
   }
 }
 
-/** Answers from `unused`, taking each exchange out as it is replayed: what is left was recorded but not asked for */
-export function replayFetch(unused: Exchange[]): typeof fetch {
+/** Answers from `unused`, taking each exchange out as it is replayed; a call not in it throws and joins `missed` */
+export function replayFetch(
+  unused: Exchange[],
+  missed: string[] = []
+): typeof fetch {
   return async (input, init) => {
     const { url, method, path, body } = await read(input, init)
     if (isTokenRequest(url)) {
@@ -106,6 +109,7 @@ export function replayFetch(unused: Exchange[]): typeof fetch {
         JSON.stringify(e.body) === JSON.stringify(body)
     )
     if (index < 0) {
+      missed.push(`${method} ${path}`)
       throw new Error(`not in the recording: ${method} ${path}`)
     }
     const [exchange] = unused.splice(index, 1)
@@ -245,7 +249,7 @@ export function recordBackend(
 }
 
 /** Replay mode: `fetch` answers from the recording, `env` is `fakeEnv` under the recorded store keys, `unused` what
- * was recorded and not yet asked for */
+ * was recorded and not yet asked for, `missed` what was asked for and not recorded */
 export function replayBackend(file: string, fakeEnv: Record<string, string>) {
   if (!existsSync(file)) {
     throw new Error(
@@ -254,9 +258,11 @@ export function replayBackend(file: string, fakeEnv: Record<string, string>) {
   }
   const recording = JSON.parse(readFileSync(file, 'utf8')) as Recording
   const unused = [...recording.exchanges]
+  const missed: string[] = []
   return {
-    fetch: replayFetch(unused),
+    fetch: replayFetch(unused, missed),
     env: { ...fakeEnv, COMMERCETOOLS_STORE_KEYS: recording.storeKeys },
     unused,
+    missed,
   }
 }
