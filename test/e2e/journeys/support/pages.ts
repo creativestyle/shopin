@@ -35,6 +35,7 @@ import {
   type Address,
   type CheckoutStep,
 } from './test-data'
+import { MOCK_PSP_PAGE } from './test-data/mock'
 
 export const layout = {
   header: (page: Page) => page.getByRole('banner'),
@@ -1512,19 +1513,13 @@ export const checkoutPages = {
   /** The step being filled in; each step has one region, so `step()` finds it. */
   activeStep: (page: Page, step: CheckoutStep) =>
     checkoutPages.step(page, step),
-  paymentCallbackHeading: (page: Page) =>
+  paymentReturnHeading: (page: Page) =>
     h1(page, t('checkout.paymentProcessing')),
-  /** The payment callback's message when the order could not be created after payment. */
-  orderCreationError: (page: Page) =>
-    layout
-      .main(page)
-      .getByRole('alert')
-      .filter({ hasText: tPattern('checkout.orderCreationError') }),
-  /** The payment callback's button that tries to create the order again. */
-  retryOrder: (page: Page) =>
-    layout
-      .main(page)
-      .getByRole('button', { name: t('checkout.retry'), exact: true }),
+  /** The payment return's message while it waits for the BFF's answer. */
+  paymentProcessing: (page: Page) =>
+    page.getByRole('status').filter({ hasText: t('checkout.processingOrder') }),
+  paymentPending: (page: Page) =>
+    page.getByRole('status').filter({ hasText: t('checkout.paymentPending') }),
   orderAsGuest: (page: Page) =>
     page.getByRole('button', { name: t('checkout.guest.button') }),
   /** A step's button that moves on to the next step. */
@@ -1576,12 +1571,10 @@ export const checkoutPages = {
       name: `${t('checkout.complete.edit')} ${t(`checkout.steps.${step}.title`)}`,
       exact: true,
     }),
-  /** The error toast the review step shows after a declined payment. */
+  /** The error toast the payment step shows after a declined or cancelled payment. */
   paymentFailedMessage: (page: Page) =>
     page.getByRole('alert').filter({
-      has: page.getByText(t('checkout.steps.review.paymentFailure'), {
-        exact: true,
-      }),
+      has: page.getByText(t('checkout.paymentFailure'), { exact: true }),
     }),
   /** The cart summary beside the steps. */
   orderSummary: (page: Page) =>
@@ -1868,23 +1861,28 @@ export const setupPage = {
     }),
 }
 
-// The demo payment provider page is not translated
-export const mockedPaymentPage = {
-  payNow: (page: Page) => page.getByRole('button', { name: 'Pay Now' }),
-  failPayment: (page: Page) =>
-    page.getByRole('link', { name: 'Simulate Failed Payment' }),
+/** The mock psp's pretend provider page; its labels come from the mock's test data. */
+export const demoPaymentPage = {
+  heading: (page: Page) => h1(page, MOCK_PSP_PAGE.heading),
+  payNow: (page: Page) =>
+    page.getByRole('link', { name: MOCK_PSP_PAGE.payNow }),
+  payConfirmedLater: (page: Page) =>
+    page.getByRole('link', { name: MOCK_PSP_PAGE.payConfirmedLater }),
+  fail: (page: Page) => page.getByRole('link', { name: MOCK_PSP_PAGE.fail }),
+  cancel: (page: Page) =>
+    page.getByRole('link', { name: MOCK_PSP_PAGE.cancel }),
 }
 
 /** Pays on the demo payment page and waits for the order confirmation route. */
-export async function payOnMockedPaymentPage(page: Page) {
-  await mockedPaymentPage.payNow(page).click()
+export async function payOnDemoPaymentPage(page: Page) {
+  await demoPaymentPage.payNow(page).click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutComplete))
 }
 
-/** Declines the payment on the demo payment page and waits for the review step. */
-export async function declineOnMockedPaymentPage(page: Page) {
-  await mockedPaymentPage.failPayment(page).click()
-  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('review')))
+/** Declines the payment on the demo payment page and waits for the payment step. */
+export async function declineOnDemoPaymentPage(page: Page) {
+  await demoPaymentPage.fail(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('payment')))
 }
 
 /** Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart. */

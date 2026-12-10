@@ -93,7 +93,7 @@ const UNKNOWN_PRODUCT_SLUG = 'zzz-e2e-no-such-product'
 export const BFF_ROUTES = {
   all: '',
   productCollection: 'productCollection',
-  order: 'order',
+  paymentReturn: 'payment/return',
   csrfToken: 'csrf/token',
   /** A route the BFF does not have: it answers 404. */
   noSuchRoute: 'e2e-no-such-route',
@@ -141,13 +141,12 @@ export const ROUTES = {
     ),
   search: (term: string) =>
     `${localePath('/search')}?q=${encodeURIComponent(term)}`,
-  mockedPaymentStep: (paymentId: string) =>
-    `/demo/mocked-payment-step/${encodeURIComponent(paymentId)}`,
+  /** The mock psp's pretend provider page (routed by setup) */
+  demoPayment: (paymentId: string) =>
+    `/demo/payment/${encodeURIComponent(paymentId)}`,
   checkoutStep: (step: CheckoutStep) => localePath(CHECKOUT_STEP_PATHS[step]),
-  paymentSuccess: (paymentId: string) =>
-    `${localePath('/checkout/payment/success')}?paymentId=${encodeURIComponent(paymentId)}`,
-  paymentFailure: (paymentId: string) =>
-    `${localePath('/checkout/payment/failure')}?paymentId=${encodeURIComponent(paymentId)}`,
+  paymentReturn: (paymentId: string) =>
+    `${localePath('/checkout/payment/return')}?paymentId=${encodeURIComponent(paymentId)}`,
   checkoutComplete: localePath('/checkout/complete'),
   /** The demo's provider switcher (demo config only) */
   setup: localePath('/setup'),

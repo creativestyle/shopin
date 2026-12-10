@@ -13,6 +13,7 @@ import {
   CartPaymentService,
   StoreConfigService,
   OrderService,
+  PaidOrderService,
   WishlistService,
 } from './services'
 
@@ -32,6 +33,7 @@ export class CommercetoolsServiceProviderImpl
     private readonly cartPaymentService: CartPaymentService,
     private readonly storeConfigService: StoreConfigService,
     private readonly orderService: OrderService,
+    private readonly paidOrderService: PaidOrderService,
     private readonly wishlistService: WishlistService
   ) {}
 
@@ -48,6 +50,7 @@ export class CommercetoolsServiceProviderImpl
       cartPaymentService: this.cartPaymentService,
       storeConfigService: this.storeConfigService,
       orderService: this.orderService,
+      paidOrderService: this.paidOrderService,
       wishlistService: this.wishlistService,
     }
   }

@@ -13,7 +13,7 @@ import {
   categoryPage,
   findProductUrl,
   layout,
-  mockedPaymentPage,
+  demoPaymentPage,
   openRoute,
   productPage,
   searchPage,
@@ -100,11 +100,15 @@ test.describe('Storefront routes', { tag: '@smoke' }, () => {
     await expect(authPages.sendResetLinkButton(page)).toBeVisible()
   })
 
-  test('demo payment provider page', { tag: TAGS }, async ({ page }) => {
-    await openRoute(page, ROUTES.mockedPaymentStep(PLACEHOLDER_IDS.payment))
+  test(
+    'demo payment provider page',
+    { tag: [...TAGS, '@mock-psp'] },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.demoPayment(PLACEHOLDER_IDS.payment))
 
-    await expect(mockedPaymentPage.payNow(page)).toBeVisible()
-  })
+      await expect(demoPaymentPage.payNow(page)).toBeVisible()
+    }
+  )
 
   test('reset password asks for its token', { tag: TAGS }, async ({ page }) => {
     await openRoute(page, ROUTES.resetPassword)
