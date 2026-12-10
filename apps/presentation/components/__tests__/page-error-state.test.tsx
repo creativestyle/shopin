@@ -28,6 +28,7 @@ describe('PageErrorState', () => {
     const retry = screen.getByRole('button', { name: 'common.retry' })
     expect(alert).not.toContainElement(retry)
     expect(retry).toBeEnabled()
+    expect(retry).toHaveAttribute('aria-disabled', 'false')
     expect(retry).toHaveAttribute('aria-busy', 'false')
   })
 
@@ -45,13 +46,16 @@ describe('PageErrorState', () => {
   })
 
   it('shows the retry in progress and ignores presses while it runs', async () => {
-    jest.mocked(useTransition).mockReturnValue([true, jest.fn()])
+    const startTransition = jest.fn()
+    jest.mocked(useTransition).mockReturnValue([true, startTransition])
     render(<PageErrorState>Could not load</PageErrorState>)
 
     const retry = screen.getByRole('button', { name: 'common.retry' })
-    expect(retry).toBeDisabled()
+    // not `disabled`: that drops keyboard focus from the button just pressed
+    expect(retry).toBeEnabled()
+    expect(retry).toHaveAttribute('aria-disabled', 'true')
     expect(retry).toHaveAttribute('aria-busy', 'true')
     await userEvent.click(retry)
-    expect(mockRefresh).not.toHaveBeenCalled()
+    expect(startTransition).not.toHaveBeenCalled()
   })
 })

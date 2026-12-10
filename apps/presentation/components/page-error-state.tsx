@@ -8,7 +8,8 @@ import { ErrorDisplay } from '@/components/ui/error-display'
 
 /**
  * A page's load error with a retry. The retry re-renders the Server Components
- * (router.refresh, no full reload) and stays disabled until the new render is in.
+ * (router.refresh, no full reload) and refuses presses until the new render is in;
+ * aria-disabled, not disabled, so the pressed button keeps keyboard focus.
  */
 export function PageErrorState({ children }: { children: React.ReactNode }) {
   const router = useRouter()
@@ -22,9 +23,13 @@ export function PageErrorState({ children }: { children: React.ReactNode }) {
         type='button'
         variant='secondary'
         scheme='black'
-        disabled={isPending}
+        aria-disabled={isPending}
         aria-busy={isPending}
-        onClick={() => startTransition(() => router.refresh())}
+        onClick={() => {
+          if (!isPending) {
+            startTransition(() => router.refresh())
+          }
+        }}
       >
         {t('retry')}
       </Button>
