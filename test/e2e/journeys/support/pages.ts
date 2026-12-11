@@ -1853,6 +1853,14 @@ export const orderDetailPage = {
       name: t('orderHistory.orderNumber', { orderNumber }),
       exact: true,
     }),
+  // The status as screen readers hear it: the progress names the order's state
+  status: (page: Page, state: string) =>
+    layout.main(page).getByRole('progressbar', {
+      name: t('orderHistory.orderStatusAria', {
+        state: t(`orderHistory.orderState.${state}`),
+      }),
+      exact: true,
+    }),
   lines: (page: Page) =>
     layout
       .main(page)
@@ -1876,7 +1884,7 @@ export const orderDetailPage = {
       ),
 }
 
-/** Checks an order's detail page shows its number, its one line, the test-data address for shipping and billing, and its total. */
+/** Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing, and its total. */
 export async function expectOneLineOrderDetail(
   page: Page,
   order: { orderNumber: string; itemName: string; total: string }
@@ -1884,6 +1892,7 @@ export async function expectOneLineOrderDetail(
   await expect(
     orderDetailPage.orderNumber(page, order.orderNumber)
   ).toBeVisible()
+  await expect(orderDetailPage.status(page, 'Open')).toBeVisible()
   await expect(orderDetailPage.lines(page)).toHaveCount(1)
   await expect(orderDetailPage.line(page, order.itemName)).toBeVisible()
   for (const kind of ['shippingAddress', 'billingAddress'] as const) {

@@ -13,6 +13,10 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
   locale,
 }) => {
   const t = useTranslations('orderHistory')
+  const discount = order.discountAmount
+  const appliedCodes = (order.discountCodes ?? [])
+    .filter(({ applied }) => applied)
+    .map(({ code }) => code)
 
   return (
     <div className='space-y-2 border-t border-gray-200 pt-4'>
@@ -25,9 +29,29 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
           locale={locale}
         />
       </div>
+      {discount && discount.regularPriceInCents > 0 && (
+        <div className='text-sm'>
+          <div className='flex justify-between gap-4'>
+            <span>{t('discount')}</span>
+            <FormattedPrice
+              value={-discount.regularPriceInCents}
+              currency={order.currency}
+              fractionDigits={discount.fractionDigits}
+              locale={locale}
+              className='shrink-0'
+            />
+          </div>
+          {/* The amount can include automatic promotions, so the codes are listed apart from it */}
+          {appliedCodes.length > 0 && (
+            <p className='text-xs wrap-anywhere text-gray-500'>
+              {t('discountCodes', { codes: appliedCodes.join(', ') })}
+            </p>
+          )}
+        </div>
+      )}
       {order.shippingInfo && (
-        <div className='flex justify-between text-sm'>
-          <span>
+        <div className='flex justify-between gap-4 text-sm'>
+          <span className='min-w-0 break-words'>
             {t('shippingWithMethod', {
               method: order.shippingInfo.shippingMethodName,
             })}
@@ -37,6 +61,7 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
             currency={order.currency}
             fractionDigits={order.shippingInfo.price.fractionDigits}
             locale={locale}
+            className='shrink-0'
           />
         </div>
       )}
