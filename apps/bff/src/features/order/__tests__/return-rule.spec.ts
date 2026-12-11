@@ -10,6 +10,7 @@ import {
   checkReturn,
   returnCost,
   returnOptions,
+  returnLastDay,
   returnWindowEnd,
 } from '../return-rule'
 
@@ -85,10 +86,34 @@ const lines = (o: OrderResponse) =>
     ])
   )
 
-describe('returnWindowEnd', () => {
-  it('ends the setting’s days after the delivery', () => {
-    expect(returnWindowEnd('2026-02-01T10:00:00.000Z', 14).toISOString()).toBe(
-      '2026-02-15T10:00:00.000Z'
+describe('the return window', () => {
+  it('has its last day the setting’s days after the delivery', () => {
+    expect(returnLastDay('2026-02-01T10:00:00.000Z', 14)).toBe('2026-02-15')
+    expect(returnLastDay('2026-02-01T23:30:00.000Z', 14)).toBe('2026-02-15')
+  })
+
+  it('closes once the last day has ended everywhere on earth', () => {
+    expect(returnWindowEnd('2026-02-15').toISOString()).toBe(
+      '2026-02-16T12:00:00.000Z'
+    )
+  })
+
+  it('stays open all of its last day, whatever the hour of the delivery', () => {
+    const delivered = order([
+      delivery('d-1', '2026-02-15T09:00:00.000Z', [['line-1', 1]]),
+    ])
+    const open = (now: string) =>
+      returnOptions(delivered, settings, new Date(now))?.lines[0]
+    // The last day is 1 March: late that evening in Los Angeles, then past its end in the last zone
+    expect(open('2026-03-02T07:59:00.000Z')).toEqual(
+      expect.objectContaining({
+        returnUntil: '2026-03-01',
+        windowOpen: true,
+        returnableQuantity: 1,
+      })
+    )
+    expect(open('2026-03-02T12:00:00.000Z')).toEqual(
+      expect.objectContaining({ windowOpen: false, returnableQuantity: 0 })
     )
   })
 })
@@ -170,7 +195,7 @@ describe('returnable quantity per line', () => {
       delivery('d-2', daysAgo(2), [['line-1', 1]]),
     ])
     expect(returnOptions(o, settings, NOW)?.lines[0]?.returnUntil).toBe(
-      returnWindowEnd(daysAgo(2), 14).toISOString()
+      returnLastDay(daysAgo(2), 14)
     )
   })
 })

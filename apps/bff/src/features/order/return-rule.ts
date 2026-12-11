@@ -11,11 +11,21 @@ import {
   type ReturnableLineResponse,
 } from '@core/contracts/order/return'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 
-/** The moment a delivery's return window closes: `windowDays` after the delivery. */
-export function returnWindowEnd(deliveredAt: string, windowDays: number): Date {
+/** A delivery's last return day (YYYY-MM-DD, UTC): `windowDays` after the delivery. */
+export function returnLastDay(deliveredAt: string, windowDays: number): string {
   return new Date(Date.parse(deliveredAt) + windowDays * DAY_MS)
+    .toISOString()
+    .slice(0, 10)
+}
+
+/** The window closes once its last day has ended everywhere on earth (UTC-12), so the date shown holds in any zone. */
+export function returnWindowEnd(lastDay: string): Date {
+  return new Date(
+    Date.parse(`${lastDay}T00:00:00.000Z`) + DAY_MS + 12 * HOUR_MS
+  )
 }
 
 /** A return's cost for an order in `currency` shipped to `country`: the country's own, else the currency's. */
@@ -37,7 +47,7 @@ export function returnCost(
 
 interface LineTerms extends ReturnableLineResponse {
   // Delivered in a delivery whose window is still open
-  inWindow: number
+  inOpenWindow: number
 }
 
 /** Each delivered line: delivered minus already returned, of what came in a delivery whose window is open. */
@@ -55,38 +65,42 @@ function lineTerms(
   }
   const lines = new Map<
     string,
-    { delivered: number; inWindow: number; until: Date }
+    { delivered: number; inOpenWindow: number; lastDay: string }
   >()
   for (const delivery of order.deliveries) {
-    const until = returnWindowEnd(delivery.createdAt, windowDays)
-    const open = until.getTime() > now.getTime()
+    const lastDay = returnLastDay(delivery.createdAt, windowDays)
+    const open = returnWindowEnd(lastDay).getTime() > now.getTime()
     for (const item of delivery.items) {
       const line = lines.get(item.lineItemId) ?? {
         delivered: 0,
-        inWindow: 0,
-        until,
+        inOpenWindow: 0,
+        lastDay,
       }
       line.delivered += item.quantity
-      line.inWindow += open ? item.quantity : 0
-      if (until > line.until) {
-        line.until = until
+      line.inOpenWindow += open ? item.quantity : 0
+      // ISO dates compare as strings
+      if (lastDay > line.lastDay) {
+        line.lastDay = lastDay
       }
       lines.set(item.lineItemId, line)
     }
   }
-  return [...lines].map(([lineItemId, { delivered, inWindow, until }]) => ({
-    lineItemId,
-    inWindow,
-    // What came back may have come from a delivery whose window has closed since
-    returnableQuantity: Math.max(
-      0,
-      Math.min(delivered - (returned.get(lineItemId) ?? 0), inWindow)
-    ),
-    returnUntil: until.toISOString(),
-  }))
+  return [...lines].map(
+    ([lineItemId, { delivered, inOpenWindow, lastDay }]) => ({
+      lineItemId,
+      inOpenWindow,
+      // What came back may have come from a delivery whose window has closed since
+      returnableQuantity: Math.max(
+        0,
+        Math.min(delivered - (returned.get(lineItemId) ?? 0), inOpenWindow)
+      ),
+      returnUntil: lastDay,
+      windowOpen: inOpenWindow > 0,
+    })
+  )
 }
 
-// Complete comes after delivery on commercetools; its delivered lines still go back
+// A platform may complete an order after delivery; its delivered lines still go back
 const RETURNABLE_STATES: OrderResponse['orderState'][] = [
   'Delivered',
   'Complete',
@@ -116,10 +130,11 @@ export function returnOptions(
     windowDays: settings.windowDays,
     cost,
     lines: lineTerms(order, settings.windowDays, now).map(
-      ({ lineItemId, returnableQuantity, returnUntil }) => ({
+      ({ lineItemId, returnableQuantity, returnUntil, windowOpen }) => ({
         lineItemId,
         returnableQuantity,
         returnUntil,
+        windowOpen,
       })
     ),
   }
@@ -141,7 +156,7 @@ export function checkReturn(
     if (!line) {
       return RETURN_NOT_DELIVERED_CODE
     }
-    if (!line.inWindow) {
+    if (!line.inOpenWindow) {
       return RETURN_WINDOW_CLOSED_CODE
     }
     if (item.quantity > line.returnableQuantity) {

@@ -170,7 +170,8 @@ test('an item not delivered answers 400', CASES, async () => {
 
 test('a return after the window answers 400', CASES, async () => {
   const shopper = await customer()
-  const order = await orderOf(shopper, { daysAgo: returns.windowDays + 1 })
+  // The last day ends everywhere on earth up to a day and a half later
+  const order = await orderOf(shopper, { daysAgo: returns.windowDays + 2 })
 
   const late = await returnOf(shopper, order, [
     { lineItemId: lineOf(order, 'p-2').id, quantity: 1 },

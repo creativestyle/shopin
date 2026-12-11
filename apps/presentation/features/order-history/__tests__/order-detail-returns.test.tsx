@@ -56,14 +56,23 @@ jest.mock('../hooks/use-create-return', () => ({
 }))
 
 const price = { regularPriceInCents: 2000, currency: 'EUR' }
-const future = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString()
 
 const returnOptions: ReturnOptionsResponse = {
   windowDays: 14,
   cost: { regularPriceInCents: 0, currency: 'EUR' },
   lines: [
-    { lineItemId: 'line-1', returnableQuantity: 2, returnUntil: future },
-    { lineItemId: 'line-2', returnableQuantity: 0, returnUntil: future },
+    {
+      lineItemId: 'line-1',
+      returnableQuantity: 2,
+      returnUntil: '2026-12-24',
+      windowOpen: true,
+    },
+    {
+      lineItemId: 'line-2',
+      returnableQuantity: 0,
+      returnUntil: '2026-11-30',
+      windowOpen: false,
+    },
   ],
 }
 
@@ -203,6 +212,25 @@ describe('the return dialog', () => {
     )
     return { user, dialog: screen.getByRole('dialog') }
   }
+
+  it('keeps header, body and footer as the dialog’s own children, so the body scrolls between them', async () => {
+    const { dialog } = await openDialog()
+
+    for (const slot of ['dialog-header', 'dialog-body', 'dialog-footer']) {
+      expect(
+        dialog.querySelector(`:scope > [data-slot=${slot}]`)
+      ).toBeInTheDocument()
+    }
+  })
+
+  it('shows each line’s last return day, and why a line cannot go back', async () => {
+    const { dialog } = await openDialog()
+
+    expect(dialog).toHaveTextContent(
+      'orderHistory.returns.returnUntil 12/24/2026'
+    )
+    expect(dialog).toHaveTextContent('orderHistory.returns.windowClosed')
+  })
 
   it('requests the chosen items in the chosen quantity, for the reason given', async () => {
     createReturn.mockResolvedValue({ success: true, data: order() })

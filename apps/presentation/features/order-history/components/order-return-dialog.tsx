@@ -37,11 +37,13 @@ interface OrderReturnDialogProps {
   locale: string
 }
 
-const formatDate = (iso: string, locale: string) =>
-  new Date(iso).toLocaleDateString(locale, {
+// A calendar day (YYYY-MM-DD) as that day in any zone
+const formatDay = (day: string, locale: string) =>
+  new Date(`${day}T00:00:00.000Z`).toLocaleDateString(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
+    timeZone: 'UTC',
   })
 
 /** The customer picks items, quantities and a reason, sees the window and cost, and requests the return. */
@@ -52,6 +54,7 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
 }) => {
   const t = useTranslations('orderHistory.returns')
   const baseId = useId()
+  const formId = `${baseId}-form`
   const [open, setOpen] = useState(false)
   // Line id -> quantity to return, for the lines picked
   const [picked, setPicked] = useState<Record<string, number>>({})
@@ -106,18 +109,22 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
           {t('start')}
         </Button>
       </DialogTrigger>
+      {/* Header, body and footer stay the dialog's own children: its layout scrolls the body between them */}
       <DialogContent>
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>{t('dialogTitle')}</DialogTitle>
-          </DialogHeader>
-          <DialogBody>
-            <DialogDescription>{t('dialogDescription')}</DialogDescription>
-            <ReturnTerms
-              returnOptions={returnOptions}
-              locale={locale}
-              className='mb-4'
-            />
+        <DialogHeader>
+          <DialogTitle>{t('dialogTitle')}</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <DialogDescription>{t('dialogDescription')}</DialogDescription>
+          <ReturnTerms
+            returnOptions={returnOptions}
+            locale={locale}
+            className='mb-4'
+          />
+          <form
+            id={formId}
+            onSubmit={handleSubmit}
+          >
             <ul className='mb-6 flex flex-col gap-4'>
               {returnOptions.lines.map((option) => {
                 const line = lines.get(option.lineItemId)
@@ -162,11 +169,11 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
                         <span className='text-gray-500'>
                           {returnable
                             ? t('returnUntil', {
-                                date: formatDate(option.returnUntil, locale),
+                                date: formatDay(option.returnUntil, locale),
                               })
-                            : new Date(option.returnUntil) < new Date()
-                              ? t('windowClosed')
-                              : t('allReturned')}
+                            : option.windowOpen
+                              ? t('allReturned')
+                              : t('windowClosed')}
                         </span>
                       </label>
                     </div>
@@ -206,27 +213,28 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
                 {t(`errors.${refusal}`)}
               </ErrorDisplay>
             )}
-          </DialogBody>
-          <DialogFooter className='flex flex-col gap-2 sm:flex-row sm:justify-end'>
-            <DialogClose asChild>
-              <Button
-                type='button'
-                variant='secondary'
-                scheme='black'
-              >
-                {t('cancel')}
-              </Button>
-            </DialogClose>
+          </form>
+        </DialogBody>
+        <DialogFooter className='flex flex-col gap-2 sm:flex-row sm:justify-end'>
+          <DialogClose asChild>
             <Button
-              type='submit'
-              variant='primary'
+              type='button'
+              variant='secondary'
               scheme='black'
-              disabled={!items.length || !reason || isPending}
             >
-              {t('submit')}
+              {t('cancel')}
             </Button>
-          </DialogFooter>
-        </form>
+          </DialogClose>
+          <Button
+            type='submit'
+            form={formId}
+            variant='primary'
+            scheme='black'
+            disabled={!items.length || !reason || isPending}
+          >
+            {t('submit')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

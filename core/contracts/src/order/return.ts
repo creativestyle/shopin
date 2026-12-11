@@ -62,8 +62,10 @@ export type CreateReturnRequest = z.infer<typeof CreateReturnRequestSchema>
 export const ReturnableLineResponseSchema = z.object({
   lineItemId: z.string(),
   returnableQuantity: z.number().int().nonnegative(),
-  // The last day of the line's latest delivery's window, as an ISO timestamp
-  returnUntil: z.string(),
+  // The last return day of the line's latest delivery (YYYY-MM-DD); the window closes once it has ended everywhere
+  returnUntil: z.iso.date(),
+  // Some of the line came in a delivery whose window is still open
+  windowOpen: z.boolean(),
 })
 
 export type ReturnableLineResponse = z.infer<
