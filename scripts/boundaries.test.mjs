@@ -2,7 +2,16 @@
 // setup writes in @config/shop.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { globSync, readdirSync, readFileSync } from "node:fs";
+import {
+  globSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
@@ -253,40 +262,78 @@ test("the root-file check reports a vendor's name and an integration reached dir
   );
 });
 
-// The root files name no vendor but the mock every install starts from: CI, scripts and tasks reach an integration
-// through its descriptor.
-test("the root files name no vendor but the mock", () => {
-  const vendors = readdirSync(join(REPO, "integrations"), {
-    withFileTypes: true,
-  })
-    .filter((entry) => entry.isDirectory() && entry.name !== "mock")
-    .map((entry) => entry.name);
+/** The vendors in `root`'s integrations/ but the mock: folders that hold a package (a leftover with only `.turbo` is none). */
+function vendors(root) {
+  return [
+    ...new Set(
+      globSync("integrations/*/*/package.json", { cwd: root }).map(
+        (path) => path.split("/")[1],
+      ),
+    ),
+  ].filter((vendor) => vendor !== "mock");
+}
+
+test("a vendor folder with no package is not a vendor", () => {
+  const root = mkdtempSync(join(tmpdir(), "vendors-"));
+  try {
+    for (const path of [
+      "integrations/acme/.turbo/x.log",
+      "integrations/beta/commerce/package.json",
+      "integrations/mock/commerce/package.json",
+    ]) {
+      mkdirSync(join(root, dirname(path)), { recursive: true });
+      writeFileSync(join(root, path), "{}");
+    }
+    assert.deepEqual(vendors(root), ["beta"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// The root files name no vendor but the mock every install starts from: CI, tasks, scripts, git hooks and lint-staged
+// reach an integration through its descriptor.
+test("CI, tasks, scripts, git hooks and lint-staged name no vendor but the mock", () => {
   const read = (path) => readFileSync(join(REPO, path), "utf8");
-  const { scripts } = JSON.parse(read("package.json"));
+  const { scripts, "lint-staged": lintStaged } = JSON.parse(
+    read("package.json"),
+  );
   const files = [
     ...globSync(".github/workflows/*.{yml,yaml}", { cwd: REPO }),
     "turbo.json",
     ...globSync("scripts/**/*.{mjs,cjs,js,ts,sh}", { cwd: REPO }).filter(
       (path) => !/\.test\.[cm]?[jt]s$/.test(path),
     ),
+    ...readdirSync(join(REPO, ".husky"), { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => `.husky/${entry.name}`),
+    ...globSync("{.lintstagedrc*,lint-staged.config.*}", { cwd: REPO }),
   ];
   for (const path of [
     ".github/workflows/ci.yml",
     "turbo.json",
     "scripts/setup.mjs",
+    ".husky/pre-commit",
+    ".husky/commit-msg.js",
+    ".lintstagedrc",
   ]) {
     assert.ok(files.includes(path), `${path} is checked`);
   }
+  assert.ok(lintStaged, "package.json lint-staged is checked");
   const lines = [
     ...Object.entries(scripts).map(([name, line]) => [
       `package.json scripts.${name}`,
       line,
     ]),
+    ...Object.entries(lintStaged).flatMap(([glob, commands]) =>
+      [commands]
+        .flat()
+        .map((line) => [`package.json lint-staged.${glob}`, line]),
+    ),
     ...files.flatMap((path) =>
       read(path)
         .split("\n")
         .map((line, i) => [`${path}:${i + 1}`, line]),
     ),
   ];
-  assert.deepEqual(vendorHits(vendors, lines), []);
+  assert.deepEqual(vendorHits(vendors(REPO), lines), []);
 });
