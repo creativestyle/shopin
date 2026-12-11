@@ -51,8 +51,7 @@ before(async () => {
     return
   }
   open = await start('')
-  // The storefront's spelling rules: trimmed, any case
-  closed = await start(' TRUE ')
+  closed = await start('true')
 })
 after(() => Promise.all([open?.close(), closed?.close()]))
 

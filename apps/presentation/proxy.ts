@@ -362,8 +362,9 @@ export default function proxy(request: NextRequest) {
   const intlTarget = intlResponse.headers.get('location')
   const blocked = maintenance?.(
     request,
+    // A target without a locale prefix ('' for `/`) gets the default locale's page: urlPrefixToRfc falls back to it
     intlTarget
-      ? (new URL(intlTarget, request.url).pathname.split('/')[1] ?? ctx.locale)
+      ? new URL(intlTarget, request.url).pathname.split('/')[1]!
       : ctx.locale,
     PAYMENT_FINISH.test(
       (ctx.firstIsLocale ? ctx.segments.slice(1) : ctx.segments).join('/')

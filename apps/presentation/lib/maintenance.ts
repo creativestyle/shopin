@@ -7,7 +7,11 @@
  */
 import { createHash, createHmac } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
-import { urlPrefixToRfc, type SupportedLocale } from '@config/constants'
+import {
+  readMaintenanceMode,
+  urlPrefixToRfc,
+  type SupportedLocale,
+} from '@config/constants'
 import {
   createDraftToken,
   timingSafeEqualSecrets,
@@ -39,16 +43,6 @@ const escapeHtml = (text: string) =>
 const sha256 = (value: string) =>
   createHash('sha256').update(value).digest('hex')
 
-function readSwitch(value = ''): boolean {
-  const normalized = value.trim().toLowerCase()
-  if (normalized === 'true' || normalized === 'false' || normalized === '') {
-    return normalized === 'true'
-  }
-  throw new Error(
-    `MAINTENANCE_MODE must be true, false or empty, not "${value}"`
-  )
-}
-
 /**
  * The maintenance gate, or null when the shop is open. Throws, naming the variable, on a value it cannot read.
  * The gate returns the response to send (the 503 page, or the redirect that sets the bypass cookie), or null to
@@ -58,7 +52,7 @@ export function createMaintenance(
   env: Record<string, string | undefined>,
   secure: boolean
 ) {
-  if (!readSwitch(env.MAINTENANCE_MODE)) {
+  if (!readMaintenanceMode(env.MAINTENANCE_MODE)) {
     return null
   }
   const retryAfter = env.MAINTENANCE_RETRY_AFTER?.trim() || '3600'

@@ -28,8 +28,16 @@ const target = (res: Response) => {
 }
 
 describe('maintenance switch', () => {
-  it('is off for " FALSE "', () => {
-    expect(createMaintenance({ MAINTENANCE_MODE: ' FALSE ' }, false)).toBeNull()
+  // The one table of spellings: the BFF reads the switch with the same parser (readMaintenanceMode)
+  it.each([
+    [' TRUE ', true],
+    [' FALSE ', false],
+    ['', false],
+    [undefined, false],
+  ])('reads %p as on: %p', (value, isOn) => {
+    expect(createMaintenance({ MAINTENANCE_MODE: value }, false) !== null).toBe(
+      isOn
+    )
   })
 
   it('refuses "ture", naming the variable', () => {
