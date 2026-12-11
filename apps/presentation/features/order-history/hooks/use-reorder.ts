@@ -40,6 +40,7 @@ export function useReorder() {
         // Open until dismissed: the list takes a while to read
         addToast({
           type: 'warning',
+          id: 'reorder-none-added',
           duration: Infinity,
           children: t('noneAdded', { lines: lines.join(', ') }),
         })

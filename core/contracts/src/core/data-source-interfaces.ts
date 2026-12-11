@@ -88,7 +88,7 @@ import type { SearchProvider } from '@core/contracts/product-search/search-provi
 // Define service interfaces for type safety
 export interface ProductService {
   getProduct(productSlug: string, variantId?: string): Promise<ProductResponse>
-  /** Each variant's sale status, in the order given; a product or variant the shop no longer has is not sold. */
+  /** Each variant's sale status, in the order given; one the shop no longer has or outside its store's assortment is not sold. */
   getSaleStatus(variants: VariantReference[]): Promise<VariantSaleStatus[]>
 }
 
@@ -166,14 +166,14 @@ export interface CartService {
   /** NotFoundException also for a cart that already has its order: for the shop it is gone (no second payment). */
   getCart(cartId: string, options?: GetCartOptions): Promise<CartResponse>
   createCart(): Promise<CartResponse>
-  /** LineItemNotSoldError when the platform refuses the product or variant as no longer sold. */
+  /** LineItemNotSoldError for a product or variant no longer sold, or one outside the store's assortment. */
   addToCart(
     cartId: string,
     productId: string,
     variantId?: string,
     quantity?: number
   ): Promise<CartResponse>
-  /** All lines in one update or none; LineItemNotSoldError when the platform refuses one as no longer sold. */
+  /** All lines or none; LineItemNotSoldError for one no longer sold or outside the store's assortment; any other error fails a reorder. */
   addLineItems(cartId: string, items: CartLineInput[]): Promise<CartResponse>
   updateCartItem(
     cartId: string,

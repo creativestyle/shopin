@@ -99,6 +99,7 @@ it('tells the shopper with a toast that stays until dismissed, and keeps the car
 
   expect(addToast).toHaveBeenCalledWith({
     type: 'warning',
+    id: 'reorder-none-added',
     duration: Infinity,
     children:
       'orderHistory.orderAgain.noneAdded orderHistory.orderAgain.leftOutLine Blue Shirt orderHistory.orderAgain.reasons.not-sold, orderHistory.orderAgain.leftOutLine Wool Socks orderHistory.orderAgain.reasons.quantity-limit',
