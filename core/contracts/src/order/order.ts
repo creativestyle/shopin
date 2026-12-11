@@ -5,6 +5,7 @@ import {
   ShippingInfoResponseSchema,
   PaymentInfoResponseSchema,
   DiscountCodeResponseSchema,
+  CartResponseSchema,
 } from '../cart/cart'
 import { AddressBaseSchema } from '../address/address-base'
 import { ReturnItemResponseSchema, ReturnOptionsResponseSchema } from './return'
@@ -129,3 +130,29 @@ export const OrdersResponseSchema = z.object({
 })
 
 export type OrdersResponse = z.infer<typeof OrdersResponseSchema>
+
+// quantity-limit: its cart line takes no more, or only part; not-added: the cart failed after other lines were added
+export const REORDER_LEFT_OUT_REASONS = [
+  'not-sold',
+  'out-of-stock',
+  'quantity-limit',
+  'not-added',
+] as const
+
+/** An order line not put back into the cart, or added only in part, by the name the shopper saw on the order. */
+export const ReorderLeftOutLineSchema = z.object({
+  name: z.string(),
+  reason: z.enum(REORDER_LEFT_OUT_REASONS),
+})
+
+export type ReorderLeftOutLine = z.infer<typeof ReorderLeftOutLineSchema>
+
+/** The active cart after an order's still-sold lines were added, and the lines left out. */
+export const ReorderResponseSchema = z.object({
+  cart: CartResponseSchema,
+  leftOut: z.array(ReorderLeftOutLineSchema),
+  // Order lines actually put into the cart
+  addedCount: z.number().int().nonnegative(),
+})
+
+export type ReorderResponse = z.infer<typeof ReorderResponseSchema>

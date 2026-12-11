@@ -1,4 +1,8 @@
 import type { ProductResponse } from '@core/contracts/product/product'
+import type {
+  VariantReference,
+  VariantSaleStatus,
+} from '@core/contracts/product/variant-sale-status'
 import type { ProductCollectionResponse } from '@core/contracts/product-collection/product-collection'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { MainNavigationResponse } from '@core/contracts/navigation/main-navigation'
@@ -85,6 +89,8 @@ import type { SearchProvider } from '@core/contracts/product-search/search-provi
 // Define service interfaces for type safety
 export interface ProductService {
   getProduct(productSlug: string, variantId?: string): Promise<ProductResponse>
+  /** Each variant's sale status, in the order given; one the shop no longer has or outside its store's assortment is not sold. */
+  getSaleStatus(variants: VariantReference[]): Promise<VariantSaleStatus[]>
 }
 
 export interface ProductSearchParams {
@@ -150,16 +156,26 @@ export interface AddDiscountCodeOptions {
   expectedVersion?: number
 }
 
+/** A line to add to a cart: the product's master variant when no variant is named. */
+export interface CartLineInput {
+  productId: string
+  variantId?: string
+  quantity: number
+}
+
 export interface CartService {
   /** NotFoundException also for a cart that already has its order: for the shop it is gone (no second payment). */
   getCart(cartId: string, options?: GetCartOptions): Promise<CartResponse>
   createCart(): Promise<CartResponse>
+  /** LineItemNotSoldError for a product or variant no longer sold, or one outside the store's assortment. */
   addToCart(
     cartId: string,
     productId: string,
     variantId?: string,
     quantity?: number
   ): Promise<CartResponse>
+  /** All lines or none; LineItemNotSoldError for one no longer sold or outside the store's assortment; any other error fails a reorder. */
+  addLineItems(cartId: string, items: CartLineInput[]): Promise<CartResponse>
   updateCartItem(
     cartId: string,
     lineItemId: string,

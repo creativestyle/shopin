@@ -166,6 +166,39 @@ const sabotages: [string, (services: Services) => void, string?][] = [
     'a product without an id',
   ],
   [
+    'getSaleStatus',
+    (s) =>
+      (s.productService.getSaleStatus = async (variants) =>
+        variants.map(() => ({ sold: true }))),
+    'every product sold, an unknown one too',
+  ],
+  [
+    'addLineItems',
+    (s) =>
+      (s.cartService.addLineItems = (id, [first]) =>
+        s.cartService.addToCart(
+          id,
+          first!.productId,
+          first!.variantId,
+          first!.quantity
+        )),
+    'adds only the first line',
+  ],
+  [
+    'addLineItems',
+    (s) => {
+      const carts = s.cartService
+      const { addLineItems } = carts
+      carts.addLineItems = async (id, items) => {
+        for (const item of items) {
+          await addLineItems.call(carts, id, [item])
+        }
+        return carts.getCart(id)
+      }
+    },
+    'adds the lines before the refused one',
+  ],
+  [
     'getStoreConfig',
     storeConfig([]),
     'no shipping country, as a failed store read leaves',

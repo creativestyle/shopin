@@ -15,6 +15,7 @@ import { OrderDetailSummary } from './components/order-detail-summary'
 import { OrderDetailAddresses } from './components/order-detail-addresses'
 import { OrderDetailDeliveries } from './components/order-detail-deliveries'
 import { OrderDetailReturns } from './components/order-detail-returns'
+import { OrderAgainButton } from './components/order-again-button'
 
 interface OrderHistoryDetailProps {
   orderId: string
@@ -90,6 +91,11 @@ export const OrderHistoryDetail: FC<OrderHistoryDetailProps> = ({
         <h2 className='mb-4 text-lg font-semibold lg:mb-0'>
           {t('orderNumber', { orderNumber: order.orderNumber })}
         </h2>
+
+        <OrderAgainButton
+          orderId={order.id}
+          className='lg:ml-auto'
+        />
       </div>
 
       <OrderDetailStatusCard
