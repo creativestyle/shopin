@@ -156,7 +156,7 @@ Uptime probes, E2E runs and load tests send the header `x-synthetic-traffic: 1` 
 - **Spans:** with `OTEL_EXPORTER_OTLP_ENDPOINT` set, every span of a marked request, in the BFF and in the storefront (server, render and fetch spans), carries the attribute `synthetic = true` (select traces with, e.g., `{ span.synthetic = true }`). Without it, tracing is off and nothing is exported. Exported spans carry no query strings, in their attributes or names, and no client address or user agent, like the request log.
 - **Analytics:** the storefront sets the session cookie `synthetic_traffic=1` on a marked page request; while it is set, no consent-gated tag runs, so nothing reaches the data layer.
 
-The Playwright journey and smoke projects send the header on every request. `.github/workflows/synthetic-check.yml` runs home, product page and cart against the deployment every 15 minutes (repository variables `SYNTHETIC_STOREFRONT_URL` and `SYNTHETIC_BFF_URL`); a failed scheduled run opens or comments on the issue "Synthetic check failing", and the check places no order. GitHub turns off schedules in a public repository after 60 days without activity; re-enable the workflow in the Actions tab. An outside probe or load generator sends the header itself. Orders are never flagged by the header; see the commercetools README, "Synthetic orders".
+The Playwright journey and smoke projects send the header on every request. An outside probe or load generator sends the header itself. Orders are never flagged by the header; see the commercetools README, "Synthetic orders".
 
 ## AI coding assistants
 

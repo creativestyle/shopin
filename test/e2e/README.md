@@ -84,8 +84,6 @@ Tests tagged `@places-order` place an order. A deployed stack skips them with th
 
 Journey and smoke projects send `x-synthetic-traffic: 1` on every request (`playwright.config.ts`), so their traffic is tagged in logs and spans and kept out of analytics (README, "Synthetic traffic"). An order placed by a synthetic check on a real commercetools project is flagged only when it signs in as an account of the `synthetic-checks` customer group (commercetools README, "Synthetic orders").
 
-`.github/workflows/synthetic-check.yml` runs the smoke tests home, product page and cart this way every 15 minutes against the repository variables `SYNTHETIC_STOREFRONT_URL` and `SYNTHETIC_BFF_URL`.
-
 ## Where things live
 
 | What                                                                                                                                                | Where                                                                                                                                                                                                                                                                                          |
