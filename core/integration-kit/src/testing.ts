@@ -485,6 +485,7 @@ export async function commerceContract({
   await check('getOrder', OrderResponseSchema, async () => {
     const read = await s.orderService.getOrder(order?.id ?? '')
     expect(read.id === order?.id, 'not the order asked for')
+    expect(read.deliveries.length === 0, 'a new order has a delivery')
     return read
   })
   // an order is read only by its owner: not by a guest, not by another customer

@@ -22,6 +22,35 @@ export const OrderStateSchema = z.enum([
 
 export type OrderState = z.infer<typeof OrderStateSchema>
 
+/** A parcel of a delivery; tracking data only once the carrier has given it. */
+export const ParcelResponseSchema = z.object({
+  id: z.string(),
+  trackingNumber: z.string().optional(),
+  carrier: z.string().optional(),
+  // Only for a carrier the integration has a tracking page for; never a script link
+  trackingUrl: z.url({ protocol: /^https?$/ }).optional(),
+})
+
+export type ParcelResponse = z.infer<typeof ParcelResponseSchema>
+
+/** An order line, or part of it, sent in a delivery: `lineItemId` names one of the order's `lineItems`. */
+export const DeliveryItemResponseSchema = z.object({
+  lineItemId: z.string(),
+  quantity: z.number().int().positive(),
+})
+
+export type DeliveryItemResponse = z.infer<typeof DeliveryItemResponseSchema>
+
+/** One shipment of an order, with its items and the parcels they travel in. */
+export const DeliveryResponseSchema = z.object({
+  id: z.string(),
+  createdAt: z.string(),
+  items: z.array(DeliveryItemResponseSchema),
+  parcels: z.array(ParcelResponseSchema),
+})
+
+export type DeliveryResponse = z.infer<typeof DeliveryResponseSchema>
+
 /**
  * Order response schema - includes full order details
  */
@@ -46,6 +75,8 @@ export const OrderResponseSchema = z.object({
   shippingAddress: AddressBaseSchema.optional(),
   shippingInfo: ShippingInfoResponseSchema,
   paymentInfo: PaymentInfoResponseSchema,
+  // Empty until the first delivery is created
+  deliveries: z.array(DeliveryResponseSchema),
 })
 
 export type OrderResponse = z.infer<typeof OrderResponseSchema>
