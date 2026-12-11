@@ -125,6 +125,16 @@ What else the project lacks is named in one error before any test runs. The gues
 
 `npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections. It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock.
 
+## Synthetic orders
+
+An order a synthetic check places is flagged by its customer, never by the `x-synthetic-traffic` header (any client can send a header; that one only tags logs and spans). Synthetic checks that order on a real project sign in as a test account in the customer group `synthetic-checks`:
+
+1. Merchant Center → Customers → Customer groups: add one with the key `synthetic-checks`.
+2. Assign each test account to it before the account shops: commercetools takes the group onto a cart when the customer is set, so a cart the account already has keeps no group (delete it).
+3. In every consumer of new orders (fulfilment, the order e-mail, an OMS subscription): skip orders in that group. An order's `customerGroup` is a reference (`{ "typeId": "customer-group", "id": "…" }`), not the key: look up the group's id once (`GET /{projectKey}/customer-groups/key=synthetic-checks`) and compare `customerGroup.id` with it, or expand `customerGroup` and compare `customerGroup.obj.key`.
+
+commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account missing from the group, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
+
 ## Search keywords
 
 Product search (the header search and the search results page) finds a product by a word of its name or of one of its **search keywords** in the shopper's language, as they type: "trou" finds a product with the keyword "trousers". commercetools has no synonym list, so the other words shoppers use for a product go into its search keywords: in the **Merchant Center**, open the product and add them per language under its search keywords. They are searched as soon as the product is saved (published, for the live catalog), without a deploy, and only in their language: an `en-US` keyword finds nothing on the `de-DE` storefront. With Algolia as the shop's search integration, the [index sync](../../algolia/search/README.md#search-keywords-and-synonyms) copies them into the index.

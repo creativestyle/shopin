@@ -4,11 +4,16 @@ import {
   CORRELATION_ID_HEADER,
   INTERNAL_SECRET_HEADER,
   SESSION_COOKIE_NAME,
+  SYNTHETIC_TRAFFIC_HEADER,
+  SYNTHETIC_TRAFFIC_VALUE,
   WISHLIST_ID_COOKIE_PREFIX_GUEST,
   WISHLIST_ID_COOKIE_PREFIX_LOGGED,
 } from '@config/constants'
 import { createBffFetchServer } from './bff-fetch-server'
-import { getCorrelationId } from '@/lib/logger/logger-context'
+import {
+  getCorrelationId,
+  isSyntheticRequest,
+} from '@/lib/logger/logger-context'
 import type { BffFetchClient } from '../types'
 
 export type RequestCookie = { name: string; value: string }
@@ -29,7 +34,7 @@ function isBffCookie({ name }: RequestCookie): boolean {
   )
 }
 
-/** Per-user server BFF client: forwards the BFF's own cookies and the correlation id. */
+/** Per-user server BFF client: forwards the BFF's own cookies, the correlation id and the synthetic-traffic marker. */
 export async function createBffFetchWithCookies(
   requestCookies: RequestCookie[]
 ): Promise<BffFetchClient> {
@@ -38,9 +43,10 @@ export async function createBffFetchWithCookies(
     .map(({ name, value }) => `${name}=${value}`)
     .join('; ')
 
-  const [baseClient, correlationId] = await Promise.all([
+  const [baseClient, correlationId, synthetic] = await Promise.all([
     createBffFetchServer(),
     getCorrelationId(),
+    isSyntheticRequest(),
   ])
 
   const internalSecret = process.env.BFF_INTERNAL_SECRET?.trim()
@@ -50,6 +56,9 @@ export async function createBffFetchWithCookies(
       const bffHeaders = new Headers(options?.headers)
       bffHeaders.set('Cookie', cookieHeader)
       bffHeaders.set(CORRELATION_ID_HEADER, correlationId)
+      if (synthetic) {
+        bffHeaders.set(SYNTHETIC_TRAFFIC_HEADER, SYNTHETIC_TRAFFIC_VALUE)
+      }
       // Exempts the call from the BFF rate limit, which would key it on the Next server's IP
       if (internalSecret) {
         bffHeaders.set(INTERNAL_SECRET_HEADER, internalSecret)

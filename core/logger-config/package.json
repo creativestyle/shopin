@@ -4,7 +4,8 @@
   "author": "creativestyle GmbH",
   "private": true,
   "exports": {
-    ".": "./dist/index.js"
+    ".": "./dist/index.js",
+    "./tracing": "./dist/tracing.js"
   },
   "scripts": {
     "build": "tsc --build",
@@ -15,7 +16,8 @@
     "format": "prettier --write --ignore-unknown .",
     "format:check": "prettier --check --ignore-unknown .",
     "lint": "eslint --max-warnings=0 --fix .",
-    "setup": "npm run build"
+    "setup": "npm run build",
+    "test": "tsc --build && node --test 'test/*.test.mjs'"
   },
   "devDependencies": {
     "@core/eslint-config": "*",
@@ -25,5 +27,14 @@
   },
   "peerDependencies": {
     "pino": "^10.1.0"
+  },
+  "dependencies": {
+    "@config/constants": "*",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.1.1",
+    "@opentelemetry/core": "3.1.1",
+    "@opentelemetry/exporter-trace-otlp-http": "0.301.2",
+    "@opentelemetry/resources": "3.1.1",
+    "@opentelemetry/sdk-trace": "3.1.1"
   }
 }

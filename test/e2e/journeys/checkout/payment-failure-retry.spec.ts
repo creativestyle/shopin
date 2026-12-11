@@ -32,7 +32,13 @@ test.describe('Payment failure', { tag: ['@checkout', '@mock-psp'] }, () => {
   test(
     'guest retries a declined payment with another method and gets one order',
     {
-      tag: ['@desktop', '@priority-high', '@mock-only', '@unverified'],
+      tag: [
+        '@desktop',
+        '@priority-high',
+        '@mock-only',
+        '@places-order',
+        '@unverified',
+      ],
     },
     async ({ page, newAccount }) => {
       const email = uniqueEmail('payment-retry')

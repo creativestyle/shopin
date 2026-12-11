@@ -52,7 +52,7 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
 
   test(
     'a paid payment whose order the BFF cannot place yet shows only the translated message, and is placed once it answers',
-    { tag: ['@desktop', '@priority-critical', '@unverified'] },
+    { tag: ['@desktop', '@priority-critical', '@places-order', '@unverified'] },
     async ({ page, faults }) => {
       await prepareCheckout(page)
       const paymentId = await startPaymentThroughBff(page)

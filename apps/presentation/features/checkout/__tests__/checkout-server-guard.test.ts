@@ -11,7 +11,8 @@ jest.mock('@/lib/navigation', () => ({
 jest.mock('@/lib/bff/core/bff-fetch-server', () => ({
   createBffFetchServer: jest.fn(),
 }))
-jest.mock('@/lib/logger', () => ({ logger: { warn: jest.fn() } }))
+const mockLogger = { warn: jest.fn() }
+jest.mock('@/lib/logger', () => ({ getRequestLogger: async () => mockLogger }))
 // A shop by default; one test runs with the demo on
 let mockDemo: unknown = null
 jest.mock('@/lib/demo.generated', () => ({
@@ -21,12 +22,12 @@ jest.mock('@/lib/demo.generated', () => ({
 }))
 jest.mock('@/lib/logger/logger-context', () => ({
   getCorrelationId: jest.fn(async () => 'corr-1'),
+  isSyntheticRequest: jest.fn(async () => false),
 }))
 
 import { cookies } from 'next/headers'
 import { redirect } from '@/lib/navigation'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
-import { logger } from '@/lib/logger'
 import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
 import { runWithRequestVariant } from '@/lib/request-context/variant'
 import type { CartResponse } from '@core/contracts/cart/cart'
@@ -124,7 +125,7 @@ describe('ensureCheckoutStep', () => {
     await expect(ensureCheckoutStep('shipping')).rejects.toThrow(
       'NEXT_REDIRECT:/cart'
     )
-    expect(logger.warn).toHaveBeenCalled()
+    expect(mockLogger.warn).toHaveBeenCalled()
   })
 
   it('throws instead of redirecting to /cart when the BFF is unreachable', async () => {
@@ -227,6 +228,27 @@ describe('ensureCheckoutStep', () => {
 
         const headers = new Headers(baseFetch.mock.calls[0][1].headers)
         expect(headers.has('x-bff-internal-secret')).toBe(false)
+      }
+    )
+  })
+
+  describe('synthetic-traffic marker', () => {
+    const isSyntheticRequest = jest.requireMock('@/lib/logger/logger-context')
+      .isSyntheticRequest as jest.Mock
+
+    it.each([
+      [true, '1'],
+      [false, null],
+    ])(
+      'a request marked %p sends the marker %p on to the BFF',
+      async (marked, expected) => {
+        isSyntheticRequest.mockResolvedValueOnce(marked)
+        respondWithCart({ ...BASE_CART, billingAddress: ADDRESS })
+
+        await ensureCheckoutStep('shipping')
+
+        const headers = new Headers(baseFetch.mock.calls[0][1].headers)
+        expect(headers.get('x-synthetic-traffic')).toBe(expected)
       }
     )
   })

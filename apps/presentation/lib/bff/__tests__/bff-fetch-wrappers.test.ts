@@ -40,6 +40,7 @@ jest.mock('../core/bff-utils-server', () => ({
 
 jest.mock('../../logger/logger-context', () => ({
   getCorrelationId: () => Promise.resolve('corr-1'),
+  isSyntheticRequest: () => Promise.resolve(false),
 }))
 
 describe('bff fetch wrappers', () => {

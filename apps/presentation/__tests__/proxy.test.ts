@@ -809,3 +809,47 @@ describe('preview framing', () => {
     expect(res.headers.get('content-security-policy')).toBeNull()
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Synthetic traffic: the marker keeps the browser out of the data layer
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('synthetic-traffic marker', () => {
+  function syntheticRequest(path: string, value = '1') {
+    return new NextRequest(`${BASE}${path}`, {
+      headers: { 'x-synthetic-traffic': value },
+    })
+  }
+
+  it('sets the session cookie on a marked page request', () => {
+    const res = proxy(syntheticRequest('/en/cart'))
+
+    const cookie = res.cookies.get('synthetic_traffic')
+    expect(cookie?.value).toBe('1')
+    expect(cookie?.maxAge).toBeUndefined()
+  })
+
+  it('marks a request the proxy redirects too', () => {
+    const res = proxy(syntheticRequest(`/${DEFAULT_VARIANT}/en`))
+
+    expect(res.status).toBe(308)
+    expect(res.cookies.get('synthetic_traffic')?.value).toBe('1')
+  })
+
+  it.each([
+    ['without the header', makeRequest('/en/cart')],
+    ['with another value', syntheticRequest('/en/cart', 'true')],
+  ])('leaves a request %s unmarked', (_name, request) => {
+    const res = proxy(request)
+
+    expect(res.cookies.get('synthetic_traffic')).toBeUndefined()
+  })
+
+  it('clears the cookie on a later unmarked request', () => {
+    const res = proxy(
+      makeRequest('/en/cart', { cookie: 'synthetic_traffic=1' })
+    )
+
+    expect(res.cookies.get('synthetic_traffic')?.value).toBe('')
+  })
+})

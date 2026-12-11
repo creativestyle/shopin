@@ -8,6 +8,9 @@ import {
   PREVIEW_ACTIVE_COOKIE,
   PREVIEW_TOKEN_COOKIE,
   PREVIEW_TOKEN_INTERNAL_PARAM,
+  SYNTHETIC_TRAFFIC_COOKIE,
+  SYNTHETIC_TRAFFIC_HEADER,
+  SYNTHETIC_TRAFFIC_VALUE,
 } from '@config/constants'
 import { routing } from '@/i18n/routing'
 import {
@@ -326,7 +329,7 @@ function handleStandardPath(
 
 // ─── Middleware entry point ───────────────────────────────────────────────────
 
-export default function proxy(request: NextRequest) {
+function route(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl
 
   // [variant]-segment guard: the ~ prefix is an internal implementation detail and
@@ -357,6 +360,26 @@ export default function proxy(request: NextRequest) {
     return handlePreviewPath(request, ctx, intlResponse)
   }
   return handleStandardPath(request, ctx, intlResponse)
+}
+
+export default function proxy(request: NextRequest) {
+  const response = route(request)
+  // Synthetic traffic keeps the browser out of the data layer (spans are marked by tracing); grants nothing
+  if (
+    request.headers.get(SYNTHETIC_TRAFFIC_HEADER) === SYNTHETIC_TRAFFIC_VALUE
+  ) {
+    response.cookies.set({
+      name: SYNTHETIC_TRAFFIC_COOKIE,
+      value: SYNTHETIC_TRAFFIC_VALUE,
+      path: '/',
+      secure: isSiteHttps(),
+      sameSite: 'lax',
+    })
+  } else if (request.cookies.has(SYNTHETIC_TRAFFIC_COOKIE)) {
+    // Marked once, not now: the browser's tags run again
+    response.cookies.delete(SYNTHETIC_TRAFFIC_COOKIE)
+  }
+  return response
 }
 
 export const config = {

@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import { createBffFetchWithCookies } from '@/lib/bff/core/bff-fetch-server-with-cookies'
-import { logger } from '@/lib/logger'
+import { getRequestLogger } from '@/lib/logger'
 import { requestAuthId } from '@/lib/variant/request-auth'
 import { SESSION_COOKIE_NAME, hasLiveAccessToken } from '@config/constants'
 import { CustomerService } from './lib/customer-bff-service'
@@ -28,7 +28,8 @@ export async function getServerSession(): Promise<ServerSession> {
     const customer = await new CustomerService(bffFetch).getCurrentCustomer()
     return customer ? 'signed-in' : 'signed-out'
   } catch (error) {
-    logger.warn(
+    const log = await getRequestLogger()
+    log.warn(
       { error: error instanceof Error ? error.message : String(error) },
       'Server session: customer fetch failed'
     )

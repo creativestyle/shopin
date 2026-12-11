@@ -6,6 +6,7 @@ import {
   APP_BASE,
   FAULT_PROXY_PORT,
   STOREFRONT_URL,
+  SYNTHETIC_TRAFFIC_HEADERS,
   USES_EXTERNAL_STACK,
 } from './config'
 import { READY_PATH } from './fault-proxy/server'
@@ -37,6 +38,8 @@ const journeyUse = {
   locale: process.env.E2E_LOCALE ?? 'en-US',
   timezoneId: 'Europe/Berlin',
   storageState: journeyStorageState(STOREFRONT_URL),
+  // Marks the run as synthetic traffic: tagged in logs and spans, kept out of the data layer
+  extraHTTPHeaders: SYNTHETIC_TRAFFIC_HEADERS,
 }
 const journeyFiles = ['journeys/**/*.spec.ts', 'smoke/**/*.spec.ts']
 const faultFiles = '**/*.fault.spec.ts'
