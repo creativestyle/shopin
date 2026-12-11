@@ -40,6 +40,8 @@
     "welcomeMessage": "Welcome to our application!",
     "yes": "Yes",
     "no": "No",
+    "retry": "Try again",
+    "retrying": "Trying again...",
     "description": "Your e-commerce platform with a modern design system.",
     "skipToContent": "Skip to main content",
     "homepage": "Home",
@@ -93,6 +95,7 @@
     "errors": {
       "tooManyRequests": "Too many requests. Please wait a moment and try again.",
       "internalServerError": "Something went wrong. Please try again.",
+      "loadFailed": "This page could not be loaded.",
       "validationFailed": "Please check your input."
     }
   },
