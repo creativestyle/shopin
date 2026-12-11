@@ -369,8 +369,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
 - `orderHistoryPage`: `list`, `orders`, `order`, `viewOrder` — The account's order list, newest first; each order is named by its number.
 - `expectOrderList(page, orderNumbers)` — Checks the order list shows exactly these orders, in this order.
-- `orderDetailPage`: `heading`, `orderNumber`, `lines`, `line`, `address`, `total`
-- `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its one line, the test-data address for shipping and billing, and its total.
+- `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `address`, `total`
+- `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing, and its total.
 - `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
 - `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.

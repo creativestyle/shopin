@@ -2,6 +2,7 @@ import { FC } from 'react'
 import { Link } from '@/lib/navigation'
 
 import { useLocale, useTranslations } from 'next-intl'
+import { urlPrefixToRfc } from '@config/constants'
 import { FormattedPrice } from '@/components/ui/price/formatted-price'
 import { type OrderSummaryResponse } from '@core/contracts/order/order'
 import { Button } from '@/components/ui/button'
@@ -16,7 +17,9 @@ interface OrderHistoryItemProps {
 export const OrderHistoryItem: FC<OrderHistoryItemProps> = ({ order }) => {
   const locale = useLocale()
   const t = useTranslations('orderHistory')
-  const formattedDate = new Date(order.createdAt).toLocaleDateString(locale)
+  const formattedDate = new Date(order.createdAt).toLocaleDateString(
+    urlPrefixToRfc(locale)
+  )
 
   return (
     <div className='mb-4 flex flex-col gap-3 rounded-lg border border-gray-200 px-4 py-4 lg:grid lg:grid-cols-[12rem_5rem_6rem_1fr_7rem] lg:items-center lg:gap-x-2 lg:gap-y-0 lg:px-2 lg:py-2 xl:grid-cols-[12rem_5rem_6rem_1fr_7rem_7rem] xl:gap-x-6 xl:px-4 xl:py-4'>

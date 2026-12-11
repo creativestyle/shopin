@@ -7,13 +7,9 @@ import type { LineItemResponse } from '@core/contracts/cart/cart'
 import { CartItemActions } from './cart-item-actions'
 import { CartItemQuantitySwitcher } from './cart-item-quantity-switcher'
 import { useLocale, useTranslations } from 'next-intl'
-import {
-  calculateItemPrices,
-  formatItemAttributes,
-  getProductHref,
-  getUnitPrice,
-  labelForAttribute,
-} from './cart-item-utils'
+import { calculateItemPrices, getUnitPrice } from '@/lib/line-item-prices'
+import { labelForAttribute } from '@/lib/line-item-attributes'
+import { formatItemAttributes, getProductHref } from './cart-item-utils'
 import { formatPriceWithPrefix } from '@/lib/price-formatter'
 import { DecoratedPrice } from '@/components/ui/price/decorated-price'
 import { CartItemRemovalConfirmation } from '../cart-item-removal-confirmation'
