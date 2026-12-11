@@ -35,6 +35,7 @@ import { UserClientService } from '../client/user-client.service'
 import {
   ServerClientService,
   isConcurrentModificationError,
+  mayHaveLanded,
 } from '@integrations/commercetools-core'
 import { mapCartToResponse } from '../mappers/cart'
 import { CART_TYPE_KEY, cartFields } from '../cart-fields'
@@ -111,14 +112,17 @@ export class CartService {
     return (await this.getRawCart(cartId)).version
   }
 
-  private async getRawCart(cartId: string): Promise<CartApiResponse> {
+  private async getRawCart(
+    cartId: string,
+    expand?: string[]
+  ): Promise<CartApiResponse> {
     const client = await this.getClient()
     try {
       const response = await client
         .me()
         .carts()
         .withId({ ID: cartId })
-        .get()
+        .get(expand && { queryArgs: { expand } })
         .execute()
 
       return CartApiResponseSchema.parse(response.body)
@@ -238,7 +242,12 @@ export class CartService {
     return CartResponseSchema.parse(mapCartToResponse(cart, currentLanguage))
   }
 
-  /** Returns the raw CT response so callers can read fields the mapped shape drops. */
+  /**
+   * Returns the raw CT response so callers can read fields the mapped shape drops. Without `expectedVersion`, a
+   * version conflict is sent once more with the current version. A write that failed without a usable answer is read
+   * before it is repeated: a version moved past the one sent means it landed (pinned: the first error, since another
+   * write may have moved it); the same version means it did not, and it is sent once more.
+   */
   private async updateCartWithActionsRaw(
     cartId: string,
     actionsData: unknown[],
@@ -252,22 +261,53 @@ export class CartService {
       CartUpdateActionSchema.parse(actionData)
     )
 
-    const response = await client
-      .me()
-      .carts()
-      .withId({ ID: cartId })
-      .post({
-        body: {
-          version: cartVersion,
-          actions: validatedActions,
-        },
-        queryArgs: {
-          expand: CartService.CART_EXPAND,
-        },
-      })
-      .execute()
+    const send = async (version: number) =>
+      (
+        await client
+          .me()
+          .carts()
+          .withId({ ID: cartId })
+          .post({
+            body: { version, actions: validatedActions },
+            queryArgs: { expand: CartService.CART_EXPAND },
+          })
+          .execute()
+      ).body
 
-    return response.body
+    try {
+      return await send(cartVersion)
+    } catch (error) {
+      if (
+        expectedVersion === undefined &&
+        isConcurrentModificationError(error)
+      ) {
+        return send(await this.getCartVersion(cartId))
+      }
+      if (!mayHaveLanded(error)) {
+        throw error
+      }
+      const read = await this.getRawCart(cartId, CartService.CART_EXPAND).catch(
+        () => {
+          throw error
+        }
+      )
+      if (read.version === cartVersion) {
+        // Our first write may land late and refuse this one: unpinned, a moved version reads as landed here too
+        return send(cartVersion).catch((repeatError: unknown) => {
+          if (
+            expectedVersion === undefined &&
+            isConcurrentModificationError(repeatError)
+          ) {
+            return this.getRawCart(cartId, CartService.CART_EXPAND)
+          }
+          throw repeatError
+        })
+      }
+      if (expectedVersion !== undefined) {
+        throw error
+      }
+      return read
+    }
   }
 
   /** `expectedVersion`: the version the caller read, so a cart written to since then is refused (409). */

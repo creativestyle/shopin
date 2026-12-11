@@ -24,5 +24,5 @@ export const classifyAlgoliaError: ClassifyError = (error) => {
   if (name === 'DeserializationError') {
     return 'bad-gateway'
   }
-  return status === 429 ? 'unavailable' : undefined
+  return status === 429 ? 'rate-limited' : undefined
 }

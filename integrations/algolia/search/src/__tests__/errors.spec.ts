@@ -61,10 +61,10 @@ describe('classifyAlgoliaError', () => {
     )
   })
 
-  it('reads a rate limit as unavailable, at once', async () => {
+  it('reads a rate limit as rate-limited, at once', async () => {
     assert.equal(
       classifyAlgoliaError(await searchError(status(429))),
-      'unavailable'
+      'rate-limited'
     )
     assert.equal(send.mock.callCount(), 1)
   })

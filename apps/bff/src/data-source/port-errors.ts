@@ -22,8 +22,21 @@ const EXCEPTIONS: Record<
   'bad-request': BadRequestException,
   'bad-gateway': BadGatewayException,
   'unavailable': ServiceUnavailableException,
+  'rate-limited': ServiceUnavailableException,
   'timeout': GatewayTimeoutException,
 }
+
+/** The kinds a circuit breaker counts: the platform failed. A rate limit is a refusal, and so is every 4xx. */
+const FAILURES = new Set<PortErrorKind>([
+  'bad-gateway',
+  'unavailable',
+  'timeout',
+])
+const platformFailures = new WeakSet<HttpException>()
+
+/** Whether `portError` built this exception from a platform failure (never one an integration threw itself). */
+export const isPlatformFailure = (error: unknown): boolean =>
+  error instanceof HttpException && platformFailures.has(error)
 
 /** The platform's message goes to the log only: the BFF answers each status with a fixed body. */
 export function portError(kind: PortErrorKind, cause: unknown): HttpException {
@@ -39,10 +52,14 @@ export function portError(kind: PortErrorKind, cause: unknown): HttpException {
   const code =
     (source as Fetched)?.cause?.code ??
     (source as { error?: Fetched })?.error?.cause?.code
-  return new EXCEPTIONS[kind](
+  const exception = new EXCEPTIONS[kind](
     typeof code === 'string' ? `${message} (${code})` : message,
     { cause }
   )
+  if (FAILURES.has(kind)) {
+    platformFailures.add(exception)
+  }
+  return exception
 }
 
 /**
@@ -96,7 +113,7 @@ export function translateErrors<T extends object>(
 }
 
 /** The port with whatever services it hands out passed through `wrap`. */
-function wrapPort<P extends object>(
+export function wrapPort<P extends object>(
   port: P,
   wrap: (services: object) => object
 ): P {
@@ -109,6 +126,33 @@ function wrapPort<P extends object>(
     },
   })
 }
+
+/** Services whose every method is called through `through`. */
+export function throughMethods(
+  services: object,
+  through: (call: () => unknown) => unknown
+): object {
+  return Object.fromEntries(
+    Object.entries(services).map(([name, service]) => [
+      name,
+      new Proxy(service as object, {
+        get(target, property) {
+          const value: unknown = Reflect.get(target, property)
+          return typeof value === 'function'
+            ? (...args: unknown[]) => through(() => value.apply(target, args))
+            : value
+        },
+      }),
+    ])
+  )
+}
+
+/** The 503 of a category that is not served now, naming only the category. */
+export const unavailable = (category: CapabilityCategory) =>
+  new ServiceUnavailableException({
+    message: `${category} is unavailable`,
+    code: unavailableCode(category),
+  })
 
 /** The port as the BFF uses it: whatever services it hands out, with their errors translated. */
 export function translatePort<P extends object>(
@@ -126,23 +170,9 @@ export function refusePort<P extends object>(
   port: P,
   category: CapabilityCategory
 ): P {
-  const refuse = () => {
-    throw new ServiceUnavailableException({
-      message: `${category} is unavailable`,
-      code: unavailableCode(category),
-    })
-  }
   return wrapPort(port, (services) =>
-    Object.fromEntries(
-      Object.entries(services).map(([name, service]) => [
-        name,
-        new Proxy(service as object, {
-          get: (target, property) =>
-            typeof Reflect.get(target, property) === 'function'
-              ? refuse
-              : Reflect.get(target, property),
-        }),
-      ])
-    )
+    throughMethods(services, () => {
+      throw unavailable(category)
+    })
   )
 }
