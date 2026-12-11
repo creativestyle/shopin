@@ -15,7 +15,10 @@ over the storefront before building. These notes are what each deploy needs from
    path, build worker, image hosts) and `apps/presentation/app/layout.tsx` with its own copies. Each deploy of a new
    release starts those copies again from this release's files and applies the deployment's changes on top: a stale
    copy silently drops what changed here, such as image hosts setup now writes to
-   `apps/presentation/lib/images.generated.ts`, or a provider added to the root layout.
+   `apps/presentation/lib/images.generated.ts`, or a provider added to the root layout. The `next.config.ts` copy keeps
+   `images.remotePatterns: []` and the `import './lib/image-loader'` line, so remote images never go through Next's
+   optimizer and a malformed `NEXT_PUBLIC_IMAGE_CDN_*` setting stops the build; set those two variables to keep the
+   commercetools sample images resized.
 3. **Build** each app as in CI (`npm ci`, `npm run setup`, the build), with the environment the configured
    integrations name in their descriptors (`env`); `npm run config:check` before the build catches a tree that is not
    what the config asks for. Run the BFF with `NODE_ENV=production` in the BFF process itself (`npm run start:local`

@@ -1,40 +1,62 @@
-import type { ImageLoader } from '@core/integration-kit'
+import { matchesImageHost, type ImageLoader } from '@core/integration-kit'
 // Relative, not `@/lib`: next.config.ts imports this file, and its loader resolves `@/` from this file's folder
 import { imageSources } from './images.generated'
 
-/** Every configured host the browser loads images from, once (for preconnect hints). */
+const CDN_URL = 'NEXT_PUBLIC_IMAGE_CDN_URL'
+const CDN_HOSTS = 'NEXT_PUBLIC_IMAGE_CDN_HOSTS'
+
+/**
+ * The shop's image CDN: a URL pattern with `{width}` and `{url}` (the source), and the exact source hosts it may
+ * resize. Read once; next.config.ts imports this file, so a malformed setting stops `next dev` and `next build`.
+ */
+function readImageCdn() {
+  // Literal names: Next inlines NEXT_PUBLIC_ variables into client bundles only where they are written out
+  const pattern = process.env.NEXT_PUBLIC_IMAGE_CDN_URL ?? ''
+  const hosts = (process.env.NEXT_PUBLIC_IMAGE_CDN_HOSTS ?? '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean)
+  if (!pattern && !hosts.length) {
+    return undefined
+  }
+  const once = (part: string) => pattern.split(part).length === 2
+  if (
+    !URL.canParse(pattern) ||
+    new URL(pattern).protocol !== 'https:' ||
+    !once('{width}') ||
+    !once('{url}')
+  ) {
+    throw new Error(
+      `${CDN_URL} must be an https:// URL holding {width} and {url} once each`
+    )
+  }
+  const bad = hosts.find((h) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h))
+  if (!hosts.length || bad) {
+    throw new Error(
+      `${CDN_HOSTS} must list the source hosts ${CDN_URL} may resize, comma-separated host names without scheme, port, path or wildcard${bad ? `; got "${bad}"` : ''}`
+    )
+  }
+  const loader: ImageLoader = ({ src, width }) =>
+    pattern.replace('{width}', String(width)).replace('{url}', () => src)
+  return { host: new URL(pattern).hostname, hosts: new Set(hosts), loader }
+}
+
+const cdn = readImageCdn()
+
+/** Every image host the browser loads from, once (for preconnect hints); a bare domain stands for its subdomains. */
 export const imageHosts = [
-  ...new Set(imageSources.filter((s) => s.loader).flatMap((s) => s.hosts)),
+  ...new Set([
+    ...imageSources.flatMap((s) =>
+      s.hosts.filter((h) => h.split('.').length > 2)
+    ),
+    ...(cdn ? [cdn.host] : []),
+  ]),
 ]
 
 /**
- * next.config's `images.remotePatterns`: the exact hosts of the sources without a loader (no subdomains: on shared
- * storage those belong to anyone), within each source's `pathname`.
- */
-export const optimizerPatterns = imageSources
-  .filter((s) => !s.loader)
-  .flatMap(({ hosts, pathname = '/**' }) =>
-    hosts.map((hostname) => ({
-      protocol: 'https' as const,
-      hostname,
-      pathname,
-    }))
-  )
-
-/** A `remotePatterns` path glob as Next reads it: `**` any number of segments, `*` part of one segment. */
-function pathGlob(glob: string): RegExp {
-  const part = (p: string) =>
-    p
-      .split('*')
-      .map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-      .join('[^/]*')
-  return new RegExp(`^${glob.split('**').map(part).join('.*')}$`)
-}
-
-/**
- * next/image props for `src`: the loader of the integration that hosts it, or none (Next's optimizer) when that
- * integration has no loader and `src` is within its `optimizerPatterns`; unoptimised (as given, no srcset) for any
- * other absolute URL; none for local images.
+ * next/image props for `src`: the loader of the integration that hosts it; else the image CDN's loader when `src`
+ * is an https URL on one of its allowed hosts (exact: on shared storage a subdomain belongs to anyone); else
+ * unoptimised (as given, no srcset). None for local images: only those go through Next's optimizer.
  */
 export function imageProps(
   src: string
@@ -45,21 +67,20 @@ export function imageProps(
   } catch {
     return {}
   }
-  const host = url.hostname
-  // A loader serves the host's subdomains too; the optimizer only the exact host, as optimizerPatterns allow
   const source = imageSources.find((s) =>
-    s.hosts.some((h) => host === h || (s.loader && host.endsWith(`.${h}`)))
+    matchesImageHost(s.hosts, url.hostname)
   )
-  if (source?.loader) {
+  if (source) {
     return { loader: source.loader }
   }
-  // The optimizer fetches only what optimizerPatterns allow; anything else would answer 400
+  // No port, user or password; the CDN gets `url.href`, so dot segments resolve inside the source
   if (
-    source &&
-    url.protocol === 'https:' &&
-    pathGlob(source.pathname ?? '/**').test(url.pathname)
+    cdn &&
+    src.startsWith('https://') &&
+    url.href.startsWith(`https://${url.hostname}/`) &&
+    cdn.hosts.has(url.hostname)
   ) {
-    return {}
+    return { loader: ({ width }) => cdn.loader({ src: url.href, width }) }
   }
   return { unoptimized: true }
 }
