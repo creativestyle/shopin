@@ -1,4 +1,5 @@
 import {
+  type GetOrdersRequest,
   type OrderResponse,
   type OrderSummaryResponse,
   type OrdersResponse,
@@ -21,7 +22,7 @@ import { createBasicPrice } from '../helpers/create-basic-price'
  *
  * We combine them into a single OrderState for display purposes.
  */
-function deriveOrderState(
+export function deriveOrderState(
   orderState: string | undefined,
   shipmentState: string | undefined
 ): OrderState {
@@ -46,6 +47,95 @@ function deriveOrderState(
   }
 
   return OrderStateSchema.enum.Open
+}
+
+type FieldCondition = { in?: string[]; notIn?: string[] }
+
+/** The platform states each shown state comes from; keep in step with `deriveOrderState`. */
+export type OrderStateCondition = {
+  orderState: FieldCondition
+  shipmentState?: FieldCondition
+}
+
+const NOT_YET_SHIPPED: FieldCondition = { notIn: ['Shipped', 'Delivered'] }
+const NOT_CLOSED: FieldCondition = { notIn: ['Cancelled', 'Complete'] }
+
+// null: commercetools never shows this state
+export const ORDER_STATE_CONDITIONS: Record<
+  OrderState,
+  OrderStateCondition | null
+> = {
+  Cancelled: { orderState: { in: ['Cancelled'] } },
+  Complete: { orderState: { in: ['Complete'] } },
+  Delivered: { orderState: NOT_CLOSED, shipmentState: { in: ['Delivered'] } },
+  Shipped: { orderState: NOT_CLOSED, shipmentState: { in: ['Shipped'] } },
+  Processing: {
+    orderState: { in: ['Confirmed'] },
+    shipmentState: NOT_YET_SHIPPED,
+  },
+  Open: { orderState: { in: ['Open'] }, shipmentState: NOT_YET_SHIPPED },
+  Confirmed: null,
+}
+
+const list = (values: string[]) =>
+  values.map((v) => JSON.stringify(v)).join(', ')
+
+function fieldPredicate(
+  field: string,
+  { in: included, notIn }: FieldCondition,
+  // An order without the field counts as not in any list
+  optional: boolean
+): string {
+  const parts = [
+    included && `${field} in (${list(included)})`,
+    notIn &&
+      (optional
+        ? `(${field} is not defined or ${field} not in (${list(notIn)}))`
+        : `${field} not in (${list(notIn)})`),
+  ]
+  return parts.filter(Boolean).join(' and ')
+}
+
+export function orderStatePredicate(condition: OrderStateCondition): string {
+  return [
+    fieldPredicate('orderState', condition.orderState, false),
+    condition.shipmentState &&
+      fieldPredicate('shipmentState', condition.shipmentState, true),
+  ]
+    .filter(Boolean)
+    .join(' and ')
+}
+
+// commercetools refuses an `id` predicate with anything but a UUID
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * The `where` for the shopper's order list: undefined without a filter, null when nothing can match. The order
+ * number matches the id of an order without a number, which the list shows in its place.
+ */
+export function ordersWhere({ orderNumber, status }: GetOrdersRequest = {}):
+  | string
+  | undefined
+  | null {
+  const parts: string[] = []
+  if (orderNumber) {
+    const value = JSON.stringify(orderNumber)
+    // Ids are lower case
+    const id = JSON.stringify(orderNumber.toLowerCase())
+    parts.push(
+      UUID.test(orderNumber)
+        ? `(orderNumber = ${value} or (orderNumber is not defined and id = ${id}))`
+        : `orderNumber = ${value}`
+    )
+  }
+  if (status) {
+    const condition = ORDER_STATE_CONDITIONS[status]
+    if (!condition) {
+      return null
+    }
+    parts.push(`(${orderStatePredicate(condition)})`)
+  }
+  return parts.length ? parts.join(' and ') : undefined
 }
 
 /** The platform's own states behind `orderState`, those the order has. */

@@ -12,7 +12,11 @@ import {
   OrdersResponseSchema,
 } from '@core/contracts/order/order'
 import { UserClientService } from '../client/user-client.service'
-import { mapOrderToResponse, mapOrdersToResponse } from '../mappers/order'
+import {
+  mapOrderToResponse,
+  mapOrdersToResponse,
+  ordersWhere,
+} from '../mappers/order'
 import {
   OrderApiResponseSchema,
   OrdersListApiResponseSchema,
@@ -91,11 +95,15 @@ export class OrderService {
   }
 
   async getOrders(request?: GetOrdersRequest): Promise<OrdersResponse> {
-    const currentLanguage = this.getCurrentLanguage()
-    const client = await this.getClient()
-
     const limit = request?.limit ?? OrderService.ORDER_LIST_DEFAULT_LIMIT
     const offset = request?.offset ?? 0
+    const where = ordersWhere(request)
+    if (where === null) {
+      return { orders: [], total: 0, offset, limit }
+    }
+
+    const currentLanguage = this.getCurrentLanguage()
+    const client = await this.getClient()
 
     const ordersResponse = await client
       .me()
@@ -106,6 +114,7 @@ export class OrderService {
           sort: ['createdAt desc'],
           limit,
           offset,
+          ...(where && { where }),
         },
       })
       .execute()

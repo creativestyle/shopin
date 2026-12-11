@@ -658,6 +658,15 @@
       "Complete": "Abgeschlossen",
       "Delivered": "Zugestellt",
       "Cancelled": "Storniert"
+    },
+    "filters": {
+      "label": "Bestellungen filtern",
+      "orderNumber": "Bestellnummer",
+      "search": "Suchen",
+      "status": "Status",
+      "allStatuses": "Alle Status",
+      "clear": "Filter zurücksetzen",
+      "noMatches": "Keine Bestellungen entsprechen Ihren Filtern."
     }
   },
   "carousel": {

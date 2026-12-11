@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { OrderSummaryResponse } from '@core/contracts/order/order'
 import { OrderHistoryList } from '../order-history-list'
@@ -10,9 +10,13 @@ jest.mock('next-intl', () => ({
       `${ns}.${key}${values ? ` ${Object.values(values).join(' ')}` : ''}`,
 }))
 
+let searchParams = new URLSearchParams()
+const push = jest.fn()
+const replace = jest.fn()
+
 jest.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push: jest.fn() }),
+  useSearchParams: () => searchParams,
+  useRouter: () => ({ push, replace }),
   usePathname: () => '/account/orders',
 }))
 
@@ -37,15 +41,25 @@ function order(id: string, orderNumber: string): OrderSummaryResponse {
   }
 }
 
+let listed = [order('order-2', '1002'), order('order-1', '1001')]
+// What useOrders answers besides the listed orders
+let answer: Record<string, unknown> = {}
+const useOrders = jest.fn()
+
 jest.mock('../hooks/use-orders', () => ({
-  useOrders: () => ({
-    orders: [order('order-2', '1002'), order('order-1', '1001')],
-    total: 2,
-    limit: 10,
-    offset: 0,
-    isLoading: false,
-    error: null,
-  }),
+  useOrders: (options: unknown) => {
+    useOrders(options)
+    return {
+      orders: listed,
+      total: listed.length,
+      limit: 10,
+      offset: 0,
+      isLoading: false,
+      isPlaceholderData: false,
+      error: null,
+      ...answer,
+    }
+  },
 }))
 
 const handleReorder = jest.fn()
@@ -66,9 +80,15 @@ jest.mock('@/features/cart/cart-add-to-cart-modal-provider', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks()
+  searchParams = new URLSearchParams()
+  listed = [order('order-2', '1002'), order('order-1', '1001')]
+  answer = {}
   isReorderPending = false
   isAnyReorderPending = false
 })
+
+const filterForm = () =>
+  screen.queryByRole('search', { name: 'orderHistory.filters.label' })
 
 describe('OrderHistoryList', () => {
   it('lists the orders in a named list, each named by its number', () => {
@@ -96,6 +116,149 @@ describe('OrderHistoryList', () => {
     expect(
       within(entry).getByRole('link', { name: 'orderHistory.viewOrder' })
     ).toHaveAttribute('href', '/account/orders/order-1?from=orders')
+  })
+
+  it('lists by the filters in the URL, leaving out a status the BFF does not know', () => {
+    searchParams = new URLSearchParams('orderNumber=1001&status=Bogus&page=2')
+
+    render(<OrderHistoryList />)
+
+    expect(useOrders).toHaveBeenCalledWith({
+      page: 2,
+      orderNumber: '1001',
+      status: undefined,
+    })
+    expect(filterForm()).toBeInTheDocument()
+  })
+
+  it('shows no filters to a shopper without orders', () => {
+    listed = []
+
+    render(<OrderHistoryList />)
+
+    expect(screen.getByText('orderHistory.emptyOrders')).toBeInTheDocument()
+    expect(filterForm()).not.toBeInTheDocument()
+  })
+
+  it('says when no order matches the filters, and clears them', () => {
+    searchParams = new URLSearchParams('status=Cancelled')
+    listed = []
+
+    render(<OrderHistoryList />)
+
+    expect(
+      screen.getByText('orderHistory.filters.noMatches')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('orderHistory.emptyOrders')
+    ).not.toBeInTheDocument()
+    const clearButtons = screen.getAllByRole('button', {
+      name: 'orderHistory.filters.clear',
+    })
+    const [inForm, inMessage] = [
+      clearButtons.filter((button) => filterForm()?.contains(button)),
+      clearButtons.filter((button) => !filterForm()?.contains(button)),
+    ]
+    expect([inForm.length, inMessage.length]).toEqual([1, 1])
+    fireEvent.click(inMessage[0]!)
+    expect(push).toHaveBeenCalledWith('/account/orders')
+  })
+
+  it('announces the result of a filter in a status region that stays mounted while it loads', () => {
+    const { rerender } = render(<OrderHistoryList />)
+    const region = screen.getByRole('status')
+    expect(region).toHaveTextContent('orderHistory.showingResults 1 2 2')
+
+    searchParams = new URLSearchParams('status=Cancelled')
+    listed = []
+    answer = { isPlaceholderData: true }
+    rerender(<OrderHistoryList />)
+    expect(region).toBeInTheDocument()
+    expect(region).toBeEmptyDOMElement()
+
+    answer = {}
+    rerender(<OrderHistoryList />)
+    expect(region).toBeInTheDocument()
+    expect(region).toHaveTextContent('orderHistory.filters.noMatches')
+  })
+
+  it.each(['in the filter bar', 'in the message'])(
+    'moves focus to the order-number field when Clear %s removes the button',
+    async (place) => {
+      const user = userEvent.setup()
+      searchParams = new URLSearchParams('status=Cancelled')
+      listed = []
+      render(<OrderHistoryList />)
+
+      const clear = screen
+        .getAllByRole('button', { name: 'orderHistory.filters.clear' })
+        .find(
+          (button) =>
+            Boolean(filterForm()?.contains(button)) ===
+            (place === 'in the filter bar')
+        )!
+      await user.click(clear)
+
+      expect(push).toHaveBeenCalledWith('/account/orders')
+      expect(
+        screen.getByLabelText('orderHistory.filters.orderNumber')
+      ).toHaveFocus()
+    }
+  )
+
+  it('searches an order number from page 1', () => {
+    searchParams = new URLSearchParams('page=3&status=Open')
+
+    render(<OrderHistoryList />)
+    fireEvent.change(
+      screen.getByLabelText('orderHistory.filters.orderNumber'),
+      { target: { value: ' 1001 ' } }
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'orderHistory.filters.search' })
+    )
+
+    expect(push).toHaveBeenCalledWith(
+      '/account/orders?status=Open&orderNumber=1001'
+    )
+  })
+
+  it('keeps the filters on a load error, so a failing filter can be cleared', () => {
+    searchParams = new URLSearchParams('orderNumber=1001')
+    answer = { error: new Error('500') }
+
+    render(<OrderHistoryList />)
+
+    expect(screen.getByText('orderHistory.loadError')).toBeInTheDocument()
+    expect(
+      within(filterForm()!).getByRole('button', {
+        name: 'orderHistory.filters.clear',
+      })
+    ).toBeInTheDocument()
+  })
+
+  it('goes to the last page there is from a page past it, without a history entry', () => {
+    searchParams = new URLSearchParams('status=Open&page=9')
+    listed = []
+    answer = { total: 25 }
+
+    render(<OrderHistoryList />)
+
+    expect(replace).toHaveBeenCalledWith('/account/orders?status=Open&page=3')
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('waits for the answer while the empty list of the last filter is still shown', () => {
+    listed = []
+    answer = { isPlaceholderData: true }
+
+    render(<OrderHistoryList />)
+
+    expect(
+      screen.queryByText('orderHistory.emptyOrders')
+    ).not.toBeInTheDocument()
+    expect(filterForm()).toBeInTheDocument()
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it("puts each order's lines back into the cart from its entry", async () => {

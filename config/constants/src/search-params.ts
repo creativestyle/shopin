@@ -5,6 +5,8 @@ export const SEARCH_PARAM_FILTERS = 'filters' as const
 export const SEARCH_PARAM_SALE_ONLY = 'saleOnly' as const
 export const SEARCH_PARAM_PRICE_MIN = 'priceMin' as const
 export const SEARCH_PARAM_PRICE_MAX = 'priceMax' as const
+export const SEARCH_PARAM_ORDER_NUMBER = 'orderNumber' as const
+export const SEARCH_PARAM_ORDER_STATUS = 'status' as const
 
 /** All search params to clear on a full filter reset (drawer "reset all"). */
 export const FILTER_RESET_PARAMS = [
