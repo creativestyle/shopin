@@ -36,7 +36,6 @@ test.describe('Language, store and currency switch', { tag: '@locale' }, () => {
       await expectStorefrontLanguage(page, LOCALE)
       await expectPricesIn(productList.prices(page), LOCALE)
 
-      // Both integrations keep the slug in both languages, so this proves the prefix (#573)
       await switchLanguage(
         page,
         { from: LOCALE, to: OTHER_LOCALE, path: ROUTES.otherLocale.category },
