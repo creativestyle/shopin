@@ -52,7 +52,9 @@ async function read(...[input, init]: Parameters<typeof fetch>) {
 /** The catalog, product-tailoring and store-config (the store, the project) reads the contract makes, by method: no
  * write, cart or customer is ever recorded. The one POST is the product search */
 const RECORDED: Record<string, RegExp | undefined> = {
-  GET: /^(\/(product-projections|categories|product-types|stores\/[^/?]+|in-store\/key=[^/?]+\/product-tailoring))?(\?|$)/,
+  GET: /^(\/(product-projections|categories|product-types|stores\/[^/?]+|in-store\/key=[^/?]+\/(product-tailoring|product-selection-assignments)))?(\?|$)/,
+  // the product page's check that the store offers the product
+  HEAD: /^\/in-store\/key=[^/?]+\/product-projections\/[^/?]+(\?|$)/,
   POST: /^\/products\/search(\?|$)/,
 }
 /** Who created or changed a resource (staff, API clients, customers): never needed, never kept */
@@ -253,7 +255,7 @@ export function recordBackend(
 export function replayBackend(file: string, fakeEnv: Record<string, string>) {
   if (!existsSync(file)) {
     throw new Error(
-      `No recording at ${file}: run npm run record:contract first`
+      `No recording at ${file}: run npm run contract:record -w @integrations/commercetools-commerce first`
     )
   }
   const recording = JSON.parse(readFileSync(file, 'utf8')) as Recording

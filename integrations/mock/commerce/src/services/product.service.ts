@@ -7,6 +7,7 @@ import { generateSeed } from '../helpers/generateSeed'
 import {
   createShopinProductDetails,
   getSearchCatalogueName,
+  isInMockAssortment,
 } from '../generators'
 import { buildCategoryPath, buildProductPath } from '@config/constants'
 
@@ -24,13 +25,22 @@ export class ProductService {
     productSlug: string,
     variantId?: string
   ): Promise<ProductResponse> {
-    if (productSlug.toLocaleLowerCase().startsWith(NO_PRODUCT_PREFIX)) {
+    const currentLanguage = this.languageProvider.getCurrentLanguage()
+    if (
+      productSlug.toLocaleLowerCase().startsWith(NO_PRODUCT_PREFIX) ||
+      !isInMockAssortment(currentLanguage, productSlug)
+    ) {
       throw new NotFoundException(`Product not found for slug: ${productSlug}`)
     }
+    const inAssortment = (id: string) =>
+      isInMockAssortment(currentLanguage, productSlug, id)
     const faker = this.mockApi.getFaker()
     faker.seed(generateSeed(productSlug))
-    const productBase = createShopinProductDetails(faker, variantId)
-    const currentLanguage = this.languageProvider.getCurrentLanguage()
+    // A variant the store does not sell opens the product's default variant
+    const productBase = createShopinProductDetails(
+      faker,
+      variantId && inAssortment(variantId) ? variantId : undefined
+    )
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const product = {
       ...productBase,
@@ -38,6 +48,7 @@ export class ProductService {
         getSearchCatalogueName(productSlug, currentLanguage) ??
         productBase.name,
       price: productBase.price && { ...productBase.price, currency },
+      variants: productBase.variants?.filter((v) => inAssortment(v.id)),
     }
     return {
       product,
