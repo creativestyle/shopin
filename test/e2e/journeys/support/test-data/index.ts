@@ -187,6 +187,18 @@ export const DEMO_INTEGRATIONS = {
 } as const
 
 /**
+ * Per category, the first integration the demo config names, as the BFF's capabilities report it. It configures no
+ * search.
+ */
+export const DEMO_DEFAULTS = {
+  commerce: 'mock',
+  search: null,
+  cms: 'mock',
+  psp: 'mock',
+  auth: 'mock',
+} as const
+
+/**
  * Copy of features the shop does not have (loyalty bonus, reserve in store, store locator, the loyalty club),
  * in every storefront language: none of it may show again. Not from core/i18n, whose keys for it are gone.
  */
