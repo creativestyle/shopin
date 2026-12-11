@@ -65,14 +65,6 @@ export const OTHER_PAYMENT_METHOD = {
   'de-DE': 'Rechnung (Zahlung innerhalb von 14 Tagen)',
 }[LOCALE]
 
-/** A loyalty bonus or points: no shop can configure a loyalty programme yet. */
-export const LOYALTY_PROMISE = {
-  'en-US':
-    /loyalty|\b(?:collect|earn)\s+(?:[\w%-]+\s+){0,2}?(?<!pickup\s)(?:points?|rewards?)\b/i,
-  'de-DE':
-    /treue|(?<!abhol)punkte\s+sammeln|sammeln\s+(?:\S+\s+){0,3}?\S*(?<!abhol)(?:punkte?|prämien?)\b/i,
-}[LOCALE]
-
 /** A promo code no integration knows: the shopper's typo. */
 export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
 
@@ -202,4 +194,11 @@ export const MISSING_FEATURE_COPY = {
   buyBox:
     /loyalty|treuebonus|reserve in store|im store reservieren|store locator/i,
   menuLink: /^(stores|shopinclub|store locator)$/i,
+  /** A loyalty bonus or points: no shop can configure a loyalty programme yet. */
+  signIn: {
+    'en-US':
+      /loyalty|\b(?:collect|earn)\s+(?:[\w%-]+\s+){0,2}?(?<!pickup\s)(?:points?|rewards?)\b/i,
+    'de-DE':
+      /treue|(?<!abhol)punkte\s+sammeln|samm(?:le|eln)\s+(?:\S+\s+){0,3}?\S*(?<!abhol)(?:punkte?|prämien?)\b/i,
+  }[LOCALE],
 }

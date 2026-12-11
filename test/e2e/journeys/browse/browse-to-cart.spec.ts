@@ -19,7 +19,6 @@ import {
   expectProductPage,
   expectReducedBelowEarlier,
   expectSortedByPrice,
-  findProductUrl,
   layout,
   openFromNavigation,
   openRoute,
@@ -32,7 +31,7 @@ import {
   summaryTotal,
   withSearchParam,
 } from '../support/pages'
-import { LOYALTY_PROMISE, ROUTES, TEST_DATA } from '../support/test-data'
+import { ROUTES, TEST_DATA } from '../support/test-data'
 
 test.describe('Browse to cart', { tag: '@browse' }, () => {
   test(
@@ -117,17 +116,6 @@ test.describe('Browse to cart', { tag: '@browse' }, () => {
       await expect(productPage.earlierPrice(page)).toHaveCount(0)
       await expect(productPage.reducedPrice(page)).toHaveCount(0)
       await expect(productPage.lowestPriceOf30Days(page)).toHaveCount(0)
-    }
-  )
-
-  test(
-    'a product page promises no loyalty bonus',
-    { tag: ['@desktop', '@mobile', '@priority-low', '@unverified'] },
-    async ({ page }) => {
-      await openRoute(page, await findProductUrl(page))
-      await expect(productPage.addToBasket(page)).toBeVisible()
-
-      await expect(productPage.buyBox(page)).not.toContainText(LOYALTY_PROMISE)
     }
   )
 
