@@ -1,9 +1,11 @@
-// A shopper's browser against a BFF started in-process (NestFactory), for the boot tests.
-import { randomBytes } from 'node:crypto'
+// A shopper's browser against an app started in the test: its own cookies, a CSRF token on every write.
 import request from 'supertest'
 
-/** A browser with its own cookies, sending to `app`; `jar` shares the cookies of another one (another BFF, same shopper). */
-export function browser(app, jar = new Map()) {
+/**
+ * `server()` is read on each call, so a browser can be made before the app starts. `jar` shares another browser's
+ * cookies: the same shopper on another app.
+ */
+export function browser(server, jar = new Map()) {
   const send = async (method, path, body) => {
     const cookies = () => [...jar].map(([n, v]) => `${n}=${v}`).join('; ')
     const keep = (response) => {
@@ -17,49 +19,17 @@ export function browser(app, jar = new Map()) {
       method === 'get'
         ? ''
         : keep(
-            await request(app.getHttpServer())
+            await request(server())
               .get('/bff/csrf/token')
               .set('Cookie', cookies())
           ).body.token
     return keep(
-      await request(app.getHttpServer())
+      await request(server())
         [method](path)
         .set('Cookie', cookies())
         .set('X-CSRF-Token', csrf)
         .send(body)
     )
   }
-  return {
-    jar,
-    send,
-    lineItems: async () =>
-      (await send('get', '/bff/cart')).body?.lineItems?.length ?? 0,
-    cartId: async () => (await send('get', '/bff/cart')).body?.id,
-    addItem: (productId = 'p-1') =>
-      send('post', '/bff/cart/items', { productId }),
-    /** Back from the pretend page; `result` is the shopper's choice there, if any. */
-    returnFrom: async (paymentId, result) =>
-      (
-        await send('post', '/bff/payment/return', {
-          paymentId,
-          params: result ? { result } : undefined,
-        })
-      ).body,
-    orders: async () => (await send('get', '/bff/order')).body.total,
-    signUpAndIn: async () => {
-      const email = `payment-${randomBytes(4).toString('hex')}@example.com`
-      const password = 'Secret123!'
-      const { body } = await send('post', '/bff/auth/register', {
-        firstName: 'Ada',
-        lastName: 'Lovelace',
-        email,
-        password,
-        acceptTerms: true,
-      })
-      await send('post', '/bff/auth/confirm-email', {
-        tokenValue: body.emailToken,
-      })
-      await send('post', '/bff/auth/login', { email, password })
-    },
-  }
+  return { jar, send }
 }

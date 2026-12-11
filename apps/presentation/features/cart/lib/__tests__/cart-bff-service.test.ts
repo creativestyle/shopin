@@ -3,7 +3,7 @@
  */
 import { ZodError } from 'zod'
 import { CartService } from '../cart-bff-service'
-import { PromoCodeError } from '../promo-code-error'
+import { PromoCodeError } from '../../promo-code-error'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
 import type { BffFetchClient } from '@/lib/bff/types'
 
@@ -86,7 +86,7 @@ describe('CartService.applyDiscountCode', () => {
       jsonResponse(400, {
         statusCode: 400,
         message: 'Bad request',
-        reason: 'expired',
+        reason: 'outOfPeriod',
       })
     )
 
@@ -95,7 +95,7 @@ describe('CartService.applyDiscountCode', () => {
       .catch((caught: unknown) => caught)
 
     expect(error).toBeInstanceOf(PromoCodeError)
-    expect((error as PromoCodeError).reason).toBe('expired')
+    expect((error as PromoCodeError).reason).toBe('outOfPeriod')
   })
 
   it('throws RateLimitError on 429', async () => {

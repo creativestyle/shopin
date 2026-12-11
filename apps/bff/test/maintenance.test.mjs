@@ -55,11 +55,30 @@ before(async () => {
 })
 after(() => Promise.all([open?.close(), closed?.close()]))
 
+/** A browser on `app`; `jar` makes it the same shopper as another one. */
+function shopper(app, jar) {
+  const { send, jar: cookies } = browser(() => app.getHttpServer(), jar)
+  return {
+    jar: cookies,
+    send,
+    lineItems: async () =>
+      (await send('get', '/bff/cart')).body?.lineItems?.length ?? 0,
+    /** Back from the pretend page with the shopper's choice there. */
+    returnFrom: async (paymentId, result) =>
+      (
+        await send('post', '/bff/payment/return', {
+          paymentId,
+          params: { result },
+        })
+      ).body,
+  }
+}
+
 /** One shopper's browser on the open shop and on the closed one, a cart with one item and a payment method. */
 async function shopperReadyToPay() {
-  const atOpen = browser(open)
-  const atClosed = browser(closed, atOpen.jar)
-  await atOpen.addItem()
+  const atOpen = shopper(open)
+  const atClosed = shopper(closed, atOpen.jar)
+  await atOpen.send('post', '/bff/cart/items', { productId: 'p-1' })
   await atOpen.send('put', '/bff/payment/method', {
     paymentMethodId: 'invoice',
     provider: 'mocked',

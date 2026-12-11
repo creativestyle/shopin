@@ -1,45 +1,55 @@
 // Payment by redirect and return on the built BFF, mock commerce and mock psp: payment starts only for the caller's
 // own cart, and an order exists only once the payment integration says the cart is paid, whether the shopper's
 // return or the provider's notification asks first.
-import { after, before, test } from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { createRequire } from 'node:module'
-import { NestFactory } from '@nestjs/core'
-import cookieParser from 'cookie-parser'
 import request from 'supertest'
-import { onlyTheMock } from './support/mock-shop.mjs'
-import { browser } from './support/browser.mjs'
+import { nestApp } from './support/nest-app.mjs'
+import { browser as sharedBrowser } from './support/browser.mjs'
 
-const key = () => randomBytes(32).toString('base64')
-Object.assign(process.env, {
-  JWT_ENCRYPTION_KEY: key(),
-  JWT_SIGNING_KEY: key(),
-  CSRF_TOKEN_ENCRYPTION_KEY: key(),
-  CSRF_TOKEN_SIGNING_KEY: key(),
-  FRONTEND_URL: 'http://localhost:3000',
-  BFF_RATE_LIMIT_ENABLED: 'false',
-  LOG_LEVEL: 'silent',
-})
-
-const wiring = createRequire(import.meta.url)('@config/shop')
-const CASES = onlyTheMock(wiring, ['commerce', 'psp', 'auth'])
-const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
+const { cases: CASES, server } = await nestApp()
 // The mock psp's pending payment turns paid after 3 s (PENDING_CONFIRMATION_MS)
 const CONFIRMED = 3500
 
-let app
-before(async () => {
-  if (CASES.skip) {
-    return
+/** A browser with its own cookies. */
+function browser() {
+  const { jar, send } = sharedBrowser(server)
+  return {
+    jar,
+    send,
+    lineItems: async () =>
+      (await send('get', '/bff/cart')).body?.lineItems?.length ?? 0,
+    cartId: async () => (await send('get', '/bff/cart')).body?.id,
+    addItem: (productId = 'p-1') =>
+      send('post', '/bff/cart/items', { productId }),
+    /** Back from the pretend page; `result` is the shopper's choice there, if any. */
+    returnFrom: async (paymentId, result) =>
+      (
+        await send('post', '/bff/payment/return', {
+          paymentId,
+          params: result ? { result } : undefined,
+        })
+      ).body,
+    orders: async () => (await send('get', '/bff/order')).body.total,
+    signUpAndIn: async () => {
+      const email = `payment-${randomBytes(4).toString('hex')}@example.com`
+      const password = 'Secret123!'
+      const { body } = await send('post', '/bff/auth/register', {
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        email,
+        password,
+        acceptTerms: true,
+      })
+      await send('post', '/bff/auth/confirm-email', {
+        tokenValue: body.emailToken,
+      })
+      await send('post', '/bff/auth/login', { email, password })
+    },
   }
-  app = await NestFactory.create(AppModule, { logger: false })
-  app.use(cookieParser())
-  app.setGlobalPrefix('bff')
-  await app.init()
-})
-after(() => app?.close())
+}
 
 /** A cart with one item and a payment method, payment started: the payment id from the link. */
 async function startPayment(shopper, body) {
@@ -55,17 +65,17 @@ async function startPayment(shopper, body) {
 }
 
 const notify = (body) =>
-  request(app.getHttpServer()).post('/bff/payment/notify').send(body)
+  request(server()).post('/bff/payment/notify').send(body)
 
 test(
   "payment starts for the caller's own cart, whatever cart id the request names",
   CASES,
   async () => {
-    const victim = browser(app)
+    const victim = browser()
     await victim.addItem()
     await victim.addItem('p-2')
     const victimCartId = await victim.cartId()
-    const shopper = browser(app)
+    const shopper = browser()
 
     const paymentId = await startPayment(shopper, { cartId: victimCartId })
 
@@ -79,7 +89,7 @@ test(
 
 for (const result of ['failed', 'cancelled']) {
   test(`a ${result} payment creates nothing`, CASES, async () => {
-    const shopper = browser(app)
+    const shopper = browser()
     const paymentId = await startPayment(shopper)
 
     assert.deepEqual(await shopper.returnFrom(paymentId, result), {
@@ -90,7 +100,7 @@ for (const result of ['failed', 'cancelled']) {
 }
 
 test('a pending payment creates nothing', CASES, async () => {
-  const shopper = browser(app)
+  const shopper = browser()
   const paymentId = await startPayment(shopper)
 
   assert.deepEqual(await shopper.returnFrom(paymentId, 'pending'), {
@@ -101,7 +111,7 @@ test('a pending payment creates nothing', CASES, async () => {
 })
 
 test('a paid payment creates its order once', CASES, async () => {
-  const shopper = browser(app)
+  const shopper = browser()
   await shopper.signUpAndIn()
   const paymentId = await startPayment(shopper)
 
@@ -118,7 +128,7 @@ test(
   "the provider's confirmation creates the order once with no session; the shopper's return shows it",
   CASES,
   async () => {
-    const shopper = browser(app)
+    const shopper = browser()
     await shopper.signUpAndIn()
     const paymentId = await startPayment(shopper)
     assert.equal(
@@ -143,10 +153,10 @@ test(
   'a return in a browser that did not start the payment learns and changes nothing',
   CASES,
   async () => {
-    const shopper = browser(app)
+    const shopper = browser()
     const paymentId = await startPayment(shopper)
 
-    assert.deepEqual(await browser(app).returnFrom(paymentId, 'failed'), {
+    assert.deepEqual(await browser().returnFrom(paymentId, 'failed'), {
       status: 'pending',
     })
     assert.equal(await shopper.lineItems(), 1)
@@ -158,9 +168,9 @@ test(
   'a payment cookie the BFF did not sign settles nothing',
   CASES,
   async () => {
-    const shopper = browser(app)
+    const shopper = browser()
     const paymentId = await startPayment(shopper)
-    const stranger = browser(app)
+    const stranger = browser()
     await stranger.addItem()
     stranger.jar.set('payment-id', encodeURIComponent(paymentId))
 
@@ -175,7 +185,7 @@ test(
   "the next shopper of the same browser cannot settle the last one's payment for their cart",
   CASES,
   async () => {
-    const shared = browser(app)
+    const shared = browser()
     const paymentId = await startPayment(shared)
     // The first shopper leaves; the next one starts a cart of their own in the same browser
     for (const name of shared.jar.keys()) {
@@ -196,9 +206,9 @@ test(
   'a payment cookie signed with the session signing key itself is refused',
   CASES,
   async () => {
-    const shopper = browser(app)
+    const shopper = browser()
     const paymentId = await startPayment(shopper)
-    const stranger = browser(app)
+    const stranger = browser()
     await stranger.addItem()
     const cartId = await stranger.cartId()
     const key = process.env.JWT_SIGNING_KEY
@@ -220,7 +230,7 @@ test('an oversized payment id is refused at the door', CASES, async () => {
 })
 
 test('orders are created only by a settled payment', CASES, async () => {
-  const shopper = browser(app)
+  const shopper = browser()
   await shopper.addItem()
 
   assert.equal((await shopper.send('post', '/bff/order', {})).status, 404)
@@ -228,7 +238,7 @@ test('orders are created only by a settled payment', CASES, async () => {
 })
 
 test('a status in the notification changes nothing', CASES, async () => {
-  const shopper = browser(app)
+  const shopper = browser()
   const paymentId = await startPayment(shopper)
 
   await notify({ paymentId, status: 'paid', result: 'paid' })
@@ -242,7 +252,7 @@ test(
   'a notification for an unknown payment creates nothing',
   CASES,
   async () => {
-    const shopper = browser(app)
+    const shopper = browser()
     await shopper.addItem()
 
     assert.equal(
@@ -257,7 +267,7 @@ test(
   'a cart changed after payment started is not ordered for the amount paid',
   CASES,
   async () => {
-    const shopper = browser(app)
+    const shopper = browser()
     const paymentId = await startPayment(shopper)
     await shopper.addItem('p-2')
 

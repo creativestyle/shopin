@@ -156,13 +156,16 @@ describe('PromoCodeSection', () => {
   })
 
   it('announces an error via an alert region', async () => {
-    mockFeedback = { type: 'error', message: 'This code has expired.' }
+    mockFeedback = {
+      type: 'error',
+      message: 'This promo code is not valid at this time.',
+    }
     const user = userEvent.setup()
     render(<PromoCodeSection label='Promo code' />)
     await openSection(user)
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'This code has expired.'
+      'This promo code is not valid at this time.'
     )
   })
 
@@ -176,14 +179,17 @@ describe('PromoCodeSection', () => {
   })
 
   it('links the error message to the input', async () => {
-    mockFeedback = { type: 'error', message: 'This code has expired.' }
+    mockFeedback = {
+      type: 'error',
+      message: 'This promo code is not valid at this time.',
+    }
     const user = userEvent.setup()
     render(<PromoCodeSection label='Promo code' />)
     await openSection(user)
 
     expect(
       screen.getByRole('textbox', { name: 'cart.promoCode.label' })
-    ).toHaveAccessibleDescription('This code has expired.')
+    ).toHaveAccessibleDescription('This promo code is not valid at this time.')
   })
 
   it('keeps the input focusable while a code is being applied', async () => {
@@ -214,6 +220,93 @@ describe('PromoCodeSection', () => {
       })
     ).toBeInTheDocument()
   })
+
+  it('reopens a collapsed section when the code stops applying', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <PromoCodeSection
+        label='Promo code'
+        appliedCodes={[{ id: 'dc-1', code: 'OVER100', applied: true }]}
+      />
+    )
+    await openSection(user)
+
+    rerender(
+      <PromoCodeSection
+        label='Promo code'
+        appliedCodes={[
+          {
+            id: 'dc-1',
+            code: 'OVER100',
+            applied: false,
+            reason: 'notApplicable',
+          },
+        ]}
+      />
+    )
+
+    expect(
+      screen.getByText(
+        'cart.promoCode.errors.notApplicable cart.promoCode.notApplied:OVER100'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'cart.promoCode.removeAriaLabel:OVER100',
+      })
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the section open and focuses the input after a stale code is removed', async () => {
+    const user = userEvent.setup()
+    const stale = [
+      { id: 'dc-1', code: 'OVER100', applied: false, reason: 'notApplicable' },
+    ] as const
+    const { rerender } = render(
+      <PromoCodeSection
+        label='Promo code'
+        appliedCodes={[...stale]}
+      />
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'cart.promoCode.removeAriaLabel:OVER100',
+      })
+    )
+    rerender(<PromoCodeSection label='Promo code' />)
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'cart.promoCode.label' })
+      ).toHaveFocus()
+    )
+  })
+
+  it.each([
+    'inactive',
+    'outOfPeriod',
+    'notApplicable',
+    'usedUp',
+    'notCombinable',
+  ] as const)(
+    'says why a code with reason %s no longer applies, never that it is applied',
+    (reason) => {
+      render(
+        <PromoCodeSection
+          label='Promo code'
+          appliedCodes={[{ id: 'dc-1', code: 'OLD', applied: false, reason }]}
+        />
+      )
+
+      expect(
+        screen.getByText(
+          `cart.promoCode.errors.${reason} cart.promoCode.notApplied:OLD`
+        )
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/promoCode\.applied/)).not.toBeInTheDocument()
+    }
+  )
 
   it('prefers a working code over one that no longer applies', () => {
     render(
