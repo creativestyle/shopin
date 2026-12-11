@@ -168,10 +168,10 @@ describe('classifyCommercetoolsError', () => {
     })
   }
 
-  it('reads a rate limit as unavailable', async () => {
+  it('reads a rate limit as rate-limited', async () => {
     assert.equal(
       classifyCommercetoolsError(await clientError(answer(429))),
-      'unavailable'
+      'rate-limited'
     )
   })
 

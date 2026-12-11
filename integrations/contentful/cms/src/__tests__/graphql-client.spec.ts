@@ -28,6 +28,29 @@ describe('the Contentful GraphQL client', () => {
     assert.equal(classifyContentfulError(error), 'unavailable')
   })
 
+  it('retries a 503 and answers with the attempt that follows', async () => {
+    const platformFetch = mock.fn<typeof globalThis.fetch>()
+    platformFetch.mock.mockImplementationOnce(
+      () => Promise.resolve(new Response(null, { status: 503 })),
+      0
+    )
+    platformFetch.mock.mockImplementationOnce(
+      () =>
+        Promise.resolve(
+          Response.json({ data: { pageCollection: { total: 3 } } })
+        ),
+      1
+    )
+    globalThis.fetch = platformFetch
+
+    const data = await createGraphQLClient(tokens).request<{
+      pageCollection: { total: number }
+    }>('{ pageCollection { total } }')
+
+    assert.equal(data.pageCollection.total, 3)
+    assert.equal(platformFetch.mock.callCount(), 2)
+  })
+
   it('gives every call a timeout', async () => {
     const platformFetch = mock.fn<typeof globalThis.fetch>(() =>
       Promise.resolve(Response.json({ data: { pageCollection: { total: 0 } } }))

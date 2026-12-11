@@ -26,6 +26,8 @@ jest.mock('@/components/ui/product-card', () => ({
     />
   ),
 }))
+// The hook keeps the previous answer after a failure: only `isError` says the shown query failed
+let mockSearchFailed = false
 jest.mock('@/features/searchResults/use-product-search', () => ({
   useProductSearch: (query: string) => ({
     results:
@@ -41,6 +43,7 @@ jest.mock('@/features/searchResults/use-product-search', () => ({
           }
         : null,
     isLoading: false,
+    isError: mockSearchFailed,
   }),
 }))
 
@@ -67,6 +70,19 @@ async function openWithQuery() {
 }
 
 describe('SearchPopup keyboard navigation', () => {
+  it('focuses the input when it opens', () => {
+    render(
+      <SearchPopup
+        open
+        onOpenChange={jest.fn()}
+      />
+    )
+
+    expect(
+      screen.getByRole('textbox', { name: 'common.searchPlaceholder' })
+    ).toHaveFocus()
+  })
+
   it('moves focus down through suggestions and products with ArrowDown', async () => {
     const { user } = await openWithQuery()
 
@@ -163,5 +179,24 @@ describe('SearchPopup keyboard navigation', () => {
     await user.click(suggestion('shirt red'))
     expect(input).toHaveValue('shirt red')
     expect(input).toHaveFocus()
+  })
+})
+
+describe('SearchPopup when the search fails', () => {
+  afterEach(() => {
+    mockSearchFailed = false
+  })
+
+  it("says search is not available instead of the previous query's products", async () => {
+    mockSearchFailed = true
+    await openWithQuery()
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'common.searchUnavailable'
+    )
+    expect(
+      screen.queryByRole('link', { name: 'Blue Shirt' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('common.suggestions')).not.toBeInTheDocument()
   })
 })

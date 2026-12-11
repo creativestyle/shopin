@@ -1,0 +1,43 @@
+import { render, screen } from '@testing-library/react'
+import { ContentPage } from '../content-page'
+import { getContentPage } from '../get-content-page'
+
+jest.mock('next-intl/server', () => ({
+  getTranslations: jest.fn(
+    async (namespace: string) => (key: string) => `${namespace}.${key}`
+  ),
+}))
+jest.mock('../get-content-page', () => ({ getContentPage: jest.fn() }))
+
+describe('ContentPage with the CMS down', () => {
+  it('shows fallback content in place of the body, not an error', async () => {
+    jest
+      .mocked(getContentPage)
+      .mockRejectedValue(
+        Object.assign(new Error('cms unavailable'), { statusCode: 503 })
+      )
+
+    render(await ContentPage({ slug: 'home' }))
+
+    expect(
+      screen.getByRole('heading', { name: 'common.contentFallbackTitle' })
+    ).toBeInTheDocument()
+    expect(screen.getByText('common.contentFallbackText')).toBeInTheDocument()
+    expect(screen.queryByText(/errors\./)).not.toBeInTheDocument()
+  })
+
+  it('keeps the error for a draft, so an editor in the preview sees why it failed', async () => {
+    jest
+      .mocked(getContentPage)
+      .mockRejectedValue(
+        Object.assign(new Error('cms unavailable'), { statusCode: 503 })
+      )
+
+    render(await ContentPage({ slug: 'home', isDraft: true }))
+
+    expect(screen.getByText(/^common\.errors\./)).toBeInTheDocument()
+    expect(
+      screen.queryByText('common.contentFallbackTitle')
+    ).not.toBeInTheDocument()
+  })
+})

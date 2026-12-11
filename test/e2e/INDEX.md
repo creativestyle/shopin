@@ -79,6 +79,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a category whose data request fails shows a message without technical detail, and lists its products once it answers
   - a paid payment whose order the BFF cannot place yet shows only the translated message, and is placed once it answers
   - with every BFF connection dropped a product page shows a message instead of failing, and the storefront serves it once the BFF is back
+  - with the header and footer content failing the home page renders its header and the fallback footer, not the error page, and the CMS footer once the content answers
 
 #### journeys/errors/error-states.spec.ts
 
@@ -247,7 +248,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/pages.ts
 
-- `layout`: `header`, `main`, `cartLink`, `pageHeadings`
+- `layout`: `header`, `main`, `footer`, `cartLink`, `pageHeadings`
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
 - `productLinks(scope)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
 - `productLink(scope, name)` _(this file only)_
@@ -260,6 +261,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `outsideInert(page)` _(this file only)_
 - `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links` — The main navigation: links in the header on desktop, a menu sheet on the phone.
 - `openPhoneMenu(page)` — Opens the phone menu.
+- `siteFrame`: `logo`, `fallbackCopyright` — The frame around every page: the header's logo, and the copyright the footer shows without CMS data.
 - `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
 - `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
 - `languageName(locale)` _(this file only)_ — A language as the switcher names it, in its own language: English, Deutsch.
@@ -412,7 +414,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
+- `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
 - `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `soldOutVariant`, `otherLocale`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.

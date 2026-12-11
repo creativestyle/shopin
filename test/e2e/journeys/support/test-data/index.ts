@@ -95,6 +95,8 @@ export const BFF_ROUTES = {
   productCollection: 'productCollection',
   paymentReturn: 'payment/return',
   csrfToken: 'csrf/token',
+  contentHeader: 'content/header',
+  contentFooter: 'content/footer',
   /** A route the BFF does not have: it answers 404. */
   noSuchRoute: 'e2e-no-such-route',
 }

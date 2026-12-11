@@ -2,7 +2,7 @@ import { Module, Global, Logger, Scope } from '@nestjs/common'
 import type { CredentialsCheck } from '@core/integration-kit'
 import { REQUEST } from '@nestjs/core'
 import type { Request } from 'express'
-import { DataSourceFactory } from './data-source.factory'
+import { DataSourceFactory, factoryFor } from './data-source.factory'
 import {
   isPlatformSignIn,
   optionProviders,
@@ -84,17 +84,7 @@ async function checkCredentials(
         UNAVAILABLE,
         ...all.map(({ integration }) => integration.port),
       ],
-      useFactory: (
-        selection: RequestSelection,
-        unavailable: Set<InstalledIntegration>,
-        ...ports: unknown[]
-      ) =>
-        new DataSourceFactory(
-          SHOP_INTEGRATIONS,
-          new Map(all.map((installed, i) => [installed, ports[i]])),
-          selection,
-          unavailable
-        ),
+      useFactory: factoryFor(SHOP_INTEGRATIONS),
     },
   ],
   exports: [

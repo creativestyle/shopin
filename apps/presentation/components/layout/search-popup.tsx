@@ -122,7 +122,10 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
   const resultsRef = React.useRef<HTMLDivElement>(null)
   const resultsId = React.useId()
   const hintId = React.useId()
-  const { results, isLoading } = useProductSearch(query)
+  const search = useProductSearch(query)
+  // After a failure the hook still holds the previous query's answer: never show it
+  const results = search.isError ? null : search.results
+  const { isLoading } = search
 
   const suggestions = results?.suggestions ?? []
   const hasResults =
@@ -143,6 +146,14 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className='fixed inset-0 z-(--z-modal) bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0' />
         <DialogPrimitive.Content
+          onOpenAutoFocus={(e) => {
+            e.preventDefault()
+            inputRef.current?.focus()
+          }}
+          // One handler for the input and the results: moveFocus acts only on those two
+          onKeyDown={(e) =>
+            moveFocus(e, inputRef.current, resultsRef.current, setQuery)
+          }
           className={cn(
             'fixed inset-x-0 top-0 z-(--z-modal) max-h-dvh overflow-y-auto bg-white shadow-lg',
             'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top',
@@ -201,11 +212,7 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                 placeholder={t('searchPlaceholder')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) =>
-                  moveFocus(e, inputRef.current, resultsRef.current, setQuery)
-                }
                 ref={inputRef}
-                autoFocus
                 aria-label={t('searchPlaceholder')}
                 aria-describedby={hintId}
                 aria-controls={
@@ -235,9 +242,6 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
             <div
               id={resultsId}
               ref={resultsRef}
-              onKeyDown={(e) =>
-                moveFocus(e, inputRef.current, resultsRef.current, setQuery)
-              }
               className='border-t border-gray-100 px-5 py-6 lg:px-[30px]'
             >
               {isLoading && (
@@ -245,6 +249,19 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                   <span className='text-sm text-gray-500'>{t('loading')}</span>
                 </div>
               )}
+
+              {/* Always mounted, so a screen reader announces the failure */}
+              <p
+                role='status'
+                className={cn(
+                  'text-center text-sm text-gray-500',
+                  !isLoading &&
+                    search.isError &&
+                    'flex min-h-[400px] items-center justify-center'
+                )}
+              >
+                {!isLoading && search.isError && t('searchUnavailable')}
+              </p>
 
               {!isLoading && results && !hasResults && (
                 <div className='mx-auto flex min-h-[400px] w-full max-w-[1640px] items-center justify-center'>

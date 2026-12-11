@@ -6,6 +6,7 @@ import type {
 import type { CapabilitiesResponse } from '@core/contracts/capabilities/capabilities'
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
 import { refusePort, translatePort } from './port-errors'
+import { createBreakers, type CircuitBreaker } from './circuit-breaker'
 import {
   isPlatformSignIn,
   type InstalledIntegration,
@@ -35,7 +36,12 @@ export class DataSourceFactory {
     private readonly ports: ReadonlyMap<InstalledIntegration, unknown>,
     private readonly request: RequestSelection,
     /** The integrations whose platform rejected the credentials at start */
-    private readonly unavailable: ReadonlySet<InstalledIntegration> = new Set()
+    private readonly unavailable: ReadonlySet<InstalledIntegration> = new Set(),
+    /** One per integration with a classifier, for the process's life */
+    private readonly breakers: ReadonlyMap<
+      InstalledIntegration,
+      CircuitBreaker
+    > = new Map()
   ) {}
 
   private chosen(category: Category): InstalledIntegration | undefined {
@@ -50,7 +56,8 @@ export class DataSourceFactory {
     return !chosen || !this.unavailable.has(chosen)
   }
 
-  /** The chosen integration's port, its failures read by the integration's own classifier when it has one. */
+  /** The chosen integration's port, its failures read by the integration's own classifier and counted by its
+   * breaker when it has one. */
   private port<C extends Category>(category: C): Port<C> | undefined {
     const chosen = this.chosen(category)
     if (!chosen) {
@@ -61,7 +68,11 @@ export class DataSourceFactory {
       return refusePort(port, category)
     }
     const { classifyError } = chosen.integration
-    return classifyError ? translatePort(port, classifyError) : port
+    if (!classifyError) {
+      return port
+    }
+    const translated = translatePort(port, classifyError)
+    return this.breakers.get(chosen)?.guard(translated, category) ?? translated
   }
 
   /** The port of a shop's own category (declared in the shop config's `categories`), from its configured integration. */
@@ -133,4 +144,22 @@ export class DataSourceFactory {
       ),
     }
   }
+}
+
+/** The module's `useFactory`: each request's factory, every request sharing one breaker per classified
+ * integration for the process's life. `ports` in the order of `integrations.all`. */
+export function factoryFor(integrations: ResolvedIntegrations) {
+  const breakers = createBreakers(integrations.all)
+  return (
+    selection: RequestSelection,
+    unavailable: ReadonlySet<InstalledIntegration>,
+    ...ports: unknown[]
+  ) =>
+    new DataSourceFactory(
+      integrations,
+      new Map(integrations.all.map((installed, i) => [installed, ports[i]])),
+      selection,
+      unavailable,
+      breakers
+    )
 }

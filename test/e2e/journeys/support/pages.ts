@@ -40,6 +40,7 @@ import { MOCK_PSP_PAGE } from './test-data/mock'
 export const layout = {
   header: (page: Page) => page.getByRole('banner'),
   main: (page: Page) => page.getByRole('main'),
+  footer: (page: Page) => page.getByRole('contentinfo'),
   /** The header's cart link, named "Cart" and the badge's item count. */
   cartLink: (page: Page, locale: Locale = LOCALE) =>
     layout.header(page).getByRole('link', {
@@ -186,6 +187,13 @@ export async function openPhoneMenu(page: Page) {
     mainNavigation.menuButton(page),
     mainNavigation.menu(page)
   )
+}
+
+/** The frame around every page: the header's logo, and the copyright the footer shows without CMS data. */
+export const siteFrame = {
+  logo: mainNavigation.logo,
+  fallbackCopyright: (page: Page) =>
+    layout.footer(page).getByText(t('legalBar.copyright'), { exact: true }),
 }
 
 /** Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing. */

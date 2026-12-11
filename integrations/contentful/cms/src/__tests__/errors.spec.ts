@@ -33,7 +33,7 @@ describe('classifyContentfulError', () => {
     [502, 'bad-gateway'],
     [503, 'unavailable'],
     [504, 'timeout'],
-    [429, 'unavailable'],
+    [429, 'rate-limited'],
   ] as const) {
     it(`reads a ${status} answer as ${kind}`, async () => {
       assert.equal(

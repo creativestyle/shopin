@@ -328,8 +328,11 @@ describe('CartService.getCart with recalculate', () => {
       statusCode: 500,
       body: { errors: [{ code: 'General' }] },
     }
-    const { service, post } = createService(conflict, () =>
-      Promise.reject(failed)
+    // A 5xx that left the version unmoved is sent once more by the write itself (#408), then passes through
+    const { service, post } = createService(
+      conflict,
+      () => Promise.reject(failed),
+      () => Promise.reject(failed)
     )
 
     const error = await service
@@ -338,7 +341,7 @@ describe('CartService.getCart with recalculate', () => {
 
     assert.equal(error, failed)
     assert.ok(!(error instanceof CartVersionConflictError))
-    assert.equal(post.mock.callCount(), 2)
+    assert.equal(post.mock.callCount(), 3)
   })
 
   it('reads a cart ordered while it recalculated as gone', async () => {

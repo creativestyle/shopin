@@ -293,7 +293,31 @@ describe('PaymentService.settle', () => {
     expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
   })
 
-  it('lets an outage (503) through, unlogged, for the next return or notification', async () => {
+  it('reads after an outage (503): the order it made is paid, and not created again', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockRejectedValue(
+      new ServiceUnavailableException()
+    )
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ order, paymentId: 'pay-1' })
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
+  })
+
+  it('reads after an outage (503): no order, so it is created exactly once more', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockRejectedValueOnce(
+      new ServiceUnavailableException()
+    )
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets a second outage through, unlogged, for the next return or notification', async () => {
     const { service, paidOrderService } = createService()
     const logged = jest.spyOn(Logger.prototype, 'error')
     paidOrderService.createOrder.mockRejectedValue(
@@ -303,9 +327,22 @@ describe('PaymentService.settle', () => {
     await expect(service.settle('pay-1')).rejects.toBeInstanceOf(
       ServiceUnavailableException
     )
-    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
     expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
     expect(logged).not.toHaveBeenCalled()
+  })
+
+  it('lets the outage through, creating nothing more, when the read after it fails', async () => {
+    const { service, paidOrderService } = createService()
+    const outage = new ServiceUnavailableException()
+    paidOrderService.createOrder.mockRejectedValue(outage)
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('read failed'))
+
+    await expect(service.settle('pay-1')).rejects.toBe(outage)
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -701,6 +738,48 @@ describe('PaymentService.initiatePayment', () => {
     await expect(service.initiatePayment()).rejects.toBe(refused)
     expect(paymentService.cancelPayment).toHaveBeenCalledWith('pay-9')
   })
+
+  it('goes on after an outage (503) of the start when the read shows the attempt recorded, and closes nothing', async () => {
+    const { service, paymentService, cartPaymentService, notifier } =
+      createService()
+    cartPaymentService.startPayment.mockRejectedValue(
+      new ServiceUnavailableException()
+    )
+    cartPaymentService.getPaymentAttempts
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 'pay-9', state: 'started' }])
+
+    expect(await service.initiatePayment()).toEqual({
+      paymentLink: 'https://psp.example/pay-9',
+    })
+    expect(cartPaymentService.startPayment).toHaveBeenCalledTimes(1)
+    expect(paymentService.cancelPayment).not.toHaveBeenCalled()
+    expect(notifier.remember).toHaveBeenCalledWith('pay-9', expect.any(String))
+  })
+
+  it.each([
+    ['shows no attempt', async () => []],
+    [
+      'fails',
+      async () => {
+        throw new Error('read failed')
+      },
+    ],
+  ])(
+    'closes the payment and keeps the outage (503) of the start when the read %s',
+    async (_, read) => {
+      const { service, paymentService, cartPaymentService } = createService()
+      const outage = new ServiceUnavailableException()
+      cartPaymentService.startPayment.mockRejectedValue(outage)
+      cartPaymentService.getPaymentAttempts
+        .mockResolvedValueOnce([])
+        .mockImplementationOnce(read)
+
+      await expect(service.initiatePayment()).rejects.toBe(outage)
+      expect(cartPaymentService.startPayment).toHaveBeenCalledTimes(1)
+      expect(paymentService.cancelPayment).toHaveBeenCalledWith('pay-9')
+    }
+  )
 
   it('remembers the selection a payment started under, for its confirmation', async () => {
     const { service, notifier } = createService()
