@@ -288,7 +288,6 @@
     "passwordHint": "{min}-{max} characters, including at least 1 letter.",
     "signIn": {
       "title": "Sign In",
-      "description": "Use your account and collect points for this purchase",
       "emailLabel": "E-Mail-Address",
       "passwordLabel": "Password",
       "signInButton": "Sign in",
@@ -662,8 +661,7 @@
     "backToCart": "Back to basket",
     "loadError": "We couldn't load your checkout right now. Please try again.",
     "login": {
-      "title": "Sign In",
-      "description": "Use your account and collect points for this purchase"
+      "title": "Sign In"
     },
     "guest": {
       "title": "Order as Guest",
