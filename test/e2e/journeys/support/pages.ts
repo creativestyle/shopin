@@ -864,25 +864,16 @@ export const errorState = {
       .getByRole('button', { name: tPattern('common.retrying') }),
 }
 
-/** Presses the error state's retry (again until it takes: a press before hydration does nothing), waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. With `slowAnswer` (the data request delayed), it first checks the retry shows it is in progress: labelled as retrying and aria-disabled. */
-export async function retryWithoutReload(
-  page: Page,
-  rendered: Locator,
-  { slowAnswer = false } = {}
-) {
+/** Presses the error state's retry (again until it takes: a press before hydration does nothing) while the data request is delayed, checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. */
+export async function retryWithoutReload(page: Page, rendered: Locator) {
   await page.evaluate(() => {
     document.documentElement.dataset.beforeRetry = 'kept'
   })
-  await clickUntilVisible(
-    errorState.retry(page),
-    slowAnswer ? errorState.retrying(page) : rendered.first()
+  await clickUntilVisible(errorState.retry(page), errorState.retrying(page))
+  await expect(errorState.retrying(page)).toHaveAttribute(
+    'aria-disabled',
+    'true'
   )
-  if (slowAnswer) {
-    await expect(errorState.retrying(page)).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    )
-  }
   await expect(rendered).not.toHaveCount(0)
   await expect(page.locator('html')).toHaveAttribute(
     'data-before-retry',

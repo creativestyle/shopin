@@ -51,13 +51,10 @@ describe('getPageError', () => {
       zodErrorOf(() => ProductSlugSchema.parse('a'.repeat(256))),
       'errors.loadFailed',
     ],
-  ])(
-    'offers no retry for %s, and no "try again" in its message',
-    async (_, error, message) => {
-      expect(await getPageError(error, tCommon)).toEqual({
-        message,
-        retryable: false,
-      })
-    }
-  )
+  ])('offers no retry for %s, with %s', async (_, error, message) => {
+    expect(await getPageError(error, tCommon)).toEqual({
+      message,
+      retryable: false,
+    })
+  })
 })

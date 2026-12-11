@@ -58,9 +58,7 @@ export async function getCommonErrorMessage(
 }
 
 /** Keys a page error can show: the common ones, and a message for a refused request that does not ask to try again. */
-export type PageErrorTranslationKey =
-  | CommonErrorTranslationKey
-  | 'errors.loadFailed'
+type PageErrorTranslationKey = CommonErrorTranslationKey | 'errors.loadFailed'
 
 /**
  * Server components with a retry: decides the message and whether a retry can help, in one place.
