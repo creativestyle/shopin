@@ -2,8 +2,12 @@ import type {
   OrdersResponse,
   OrderResponse,
   GetOrdersRequest,
+  ReorderResponse,
 } from '@core/contracts/order/order'
-import { DEFAULT_ORDER_PAGE_SIZE } from '@core/contracts/order/order'
+import {
+  DEFAULT_ORDER_PAGE_SIZE,
+  ReorderResponseSchema,
+} from '@core/contracts/order/order'
 import { BaseService } from '@/lib/bff/services/base-service'
 
 /**
@@ -57,5 +61,13 @@ export class OrderHistoryService extends BaseService {
         )
       },
     })
+  }
+
+  /**
+   * Add an order's still-sold lines to the active cart
+   */
+  async reorder(orderId: string): Promise<ReorderResponse> {
+    const data = await this.post<ReorderResponse>(`/order/${orderId}/reorder`)
+    return ReorderResponseSchema.parse(data)
   }
 }
