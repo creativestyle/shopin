@@ -323,6 +323,24 @@ describe('CartService.getCart with recalculate', () => {
     assert.equal(post.mock.callCount(), 1)
   })
 
+  it('passes any other error on the retry through unchanged', async () => {
+    const failed = {
+      statusCode: 500,
+      body: { errors: [{ code: 'General' }] },
+    }
+    const { service, post } = createService(conflict, () =>
+      Promise.reject(failed)
+    )
+
+    const error = await service
+      .getCart('cart-1', { recalculate: true, withInventory: false })
+      .catch((caught: unknown) => caught)
+
+    assert.equal(error, failed)
+    assert.ok(!(error instanceof CartVersionConflictError))
+    assert.equal(post.mock.callCount(), 2)
+  })
+
   it('reads a cart ordered while it recalculated as gone', async () => {
     const { service } = createService(conflict, () =>
       Promise.resolve({ body: { ...apiCart(), cartState: 'Ordered' } })
