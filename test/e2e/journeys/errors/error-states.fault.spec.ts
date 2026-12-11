@@ -64,8 +64,12 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       // The mock provider's pay link returns with result=paid
       await openRoute(page, `${ROUTES.paymentReturn(paymentId)}&result=paid`)
 
-      // The status reads the same before any answer: wait until the failure has answered
+      // The text reads the same before any answer: wait until the page has handled the failure
       await expect.poll(() => faults.totalHits()).toBeGreaterThan(0)
+      await expect(checkoutPages.paymentProcessing(page)).toHaveAttribute(
+        'aria-busy',
+        'false'
+      )
       await expect(checkoutPages.paymentProcessing(page)).toBeVisible()
       await expectNoTechnicalDetail(page, 500)
 

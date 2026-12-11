@@ -148,7 +148,7 @@ export async function readProductHref(link: Locator): Promise<string> {
 const outsideInert = (page: Page) => page.locator(':not([inert], [inert] *)')
 
 /** The main navigation: links in the header on desktop, a menu sheet on the phone. */
-const mainNavigation = {
+export const mainNavigation = {
   link: (page: Page, name: string) =>
     layout.header(page).getByRole('link', { name, exact: true }),
   logo: (page: Page) =>
@@ -176,6 +176,17 @@ const mainNavigation = {
       .menu(page)
       .getByRole('link', { name: t('common.viewAll'), exact: true })
       .and(outsideInert(page)),
+  /** Links of the phone menu whose name matches `name`. */
+  links: (page: Page, name: RegExp) =>
+    mainNavigation.menu(page).getByRole('link', { name }),
+}
+
+/** Opens the phone menu. */
+export async function openPhoneMenu(page: Page) {
+  await clickUntilVisible(
+    mainNavigation.menuButton(page),
+    mainNavigation.menu(page)
+  )
 }
 
 /** The frame around every page: the header's logo, and the copyright the footer shows without CMS data. */
@@ -207,10 +218,7 @@ export async function openFromNavigation(
     await mainNavigation.logo(page).hover()
     return
   }
-  await clickUntilVisible(
-    mainNavigation.menuButton(page),
-    mainNavigation.menu(page)
-  )
+  await openPhoneMenu(page)
   await mainNavigation.menuEntry(page, name).click()
   await mainNavigation.viewAll(page).click()
   await expect(mainNavigation.menu(page)).toBeHidden()
@@ -307,11 +315,12 @@ export const categoryPage = {
     page.getByRole('combobox', {
       name: t('productCollection.topbar.sortBy', {}, locale),
     }),
+  /** The open sort menu: the page's only listbox while it is open. */
+  sortMenu: (page: Page) => page.getByRole('listbox'),
+  /** The options of the open sort menu, in the order it lists them. */
+  sortOptions: (page: Page) => categoryPage.sortMenu(page).getByRole('option'),
   sortOption: (page: Page, option: SortOption) =>
-    page.getByRole('option', {
-      name: t(`productCollection.sorting.${option}`),
-      exact: true,
-    }),
+    page.getByRole('option', { name: sortLabel(option), exact: true }),
   allFilters: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('productCollection.topbar.allFilters'),
@@ -400,13 +409,23 @@ export async function expectFilteredList(
     .toBeLessThanOrEqual(Math.min(optionCount, ITEMS_PER_PAGE))
 }
 
+/** A sort order's label, as the sort menu shows it. */
+export const sortLabel = (option: SortOption) =>
+  t(`productCollection.sorting.${option}`)
+
+/** Opens the sort menu of a category or the search page. */
+export async function openSortMenu(page: Page) {
+  await clickUntilVisible(
+    categoryPage.sortBy(page),
+    categoryPage.sortMenu(page)
+  )
+}
+
 /** Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows. */
 export async function chooseSort(page: Page, option: SortOption) {
-  await categoryPage.sortBy(page).click()
+  await openSortMenu(page)
   await categoryPage.sortOption(page, option).click()
-  await expect(categoryPage.sortBy(page)).toHaveText(
-    t(`productCollection.sorting.${option}`)
-  )
+  await expect(categoryPage.sortBy(page)).toHaveText(sortLabel(option))
 }
 
 /** Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`). */
@@ -721,6 +740,14 @@ export async function submitSearch(page: Page, term: string) {
   await searchPopup.input(page).press('Enter')
 }
 
+/** Submits a term from the home page's header search and waits for its search page. */
+export async function searchFromHome(page: Page, term: string) {
+  await openRoute(page, ROUTES.home)
+  await openSearch(page)
+  await submitSearch(page, term)
+  await expect(page).toHaveURL(atPath(ROUTES.search(term)))
+}
+
 /** Opens a product suggestion: arrow keys and Enter on desktop, a tap on the phone. */
 export async function chooseSearchProduct(
   page: Page,
@@ -783,27 +810,34 @@ export async function pickSearchWord(
   return products.map(({ name }) => name)
 }
 
-/** Checks the open search suggests exactly these products. */
-export async function expectSearchProducts(page: Page, names: string[]) {
-  await expect(searchPopup.products(page)).toHaveCount(names.length)
+/** Checks `scope` links exactly these products, each as often as `names` holds it. */
+async function expectProductLinks(scope: Locator, names: string[]) {
+  await expect(productLinks(scope)).toHaveCount(names.length)
   for (const name of new Set(names)) {
-    await expect(searchPopup.product(page, name)).toHaveCount(
+    await expect(productLink(scope, name)).toHaveCount(
       names.filter((candidate) => candidate === name).length
     )
   }
 }
 
-/** The search page's heading: the term and, once the search answered, its result count. */
-const searchHeading = (term: string) =>
+/** Checks the open search suggests exactly these products. */
+export async function expectSearchProducts(page: Page, names: string[]) {
+  await expectProductLinks(searchPopup.dialog(page), names)
+}
+
+/** The search page's heading: the term and, once the search answered, its result count (any, or `count`). */
+const searchHeading = (term: string, count?: number) =>
   new RegExp(
     `^${escapeRegExp(t('searchResults.titlePrefix'))}\\s*“${escapeRegExp(
       term
-    )}”\\s*\\((\\d+) ${escapeRegExp(t('searchResults.articles'))}\\)$`
+    )}”\\s*\\((${count ?? '\\d+'}) ${escapeRegExp(t('searchResults.articles'))}\\)$`
   )
 
 export const searchPage = {
   heading: (page: Page) => h1(page, startsWith(t('searchResults.titlePrefix'))),
-  resultHeading: (page: Page, term: string) => h1(page, searchHeading(term)),
+  /** The heading once the search for `term` answered; with `count`, only when it found that many. */
+  resultHeading: (page: Page, term: string, count?: number) =>
+    h1(page, searchHeading(term, count)),
   emptyTitle: (page: Page, term: string) =>
     layout
       .main(page)
@@ -887,6 +921,52 @@ export async function readSearchResultCount(
       'search result count'
     )
   )
+}
+
+/** What the search page for `term` found: its result count and the product names of its first page. */
+export interface SearchResults {
+  count: number
+  names: string[]
+}
+
+/** Reads the open search page's result count and first-page product names: test data, not a check. */
+export async function readSearchResults(
+  page: Page,
+  term: string
+): Promise<SearchResults> {
+  const count = await readSearchResultCount(page, term)
+  await expect(productList.tiles(page)).toHaveCount(
+    Math.min(count, ITEMS_PER_PAGE)
+  )
+  return { count, names: await readProductNames(productList.tiles(page)) }
+}
+
+/** Checks every product name holds `term` and none holds `synonym` (any case), so only a product's search keywords can match the synonym. */
+export function expectNamesHoldTermNotSynonym(
+  names: string[],
+  term: string,
+  synonym: string
+) {
+  const holds = (name: string, text: string) =>
+    name.toLowerCase().includes(text.toLowerCase())
+  expect(
+    names.filter((name) => !holds(name, term)),
+    `products whose name lacks "${term}"`
+  ).toEqual([])
+  expect(
+    names.filter((name) => holds(name, synonym)),
+    `products whose name holds "${synonym}"`
+  ).toEqual([])
+}
+
+/** Checks the search page for `term` found `count` results and shows exactly these products on its first page. */
+export async function expectSearchResults(
+  page: Page,
+  term: string,
+  { count, names }: SearchResults
+) {
+  await expect(searchPage.resultHeading(page, term, count)).toBeVisible()
+  await expectProductLinks(layout.main(page), names)
 }
 
 export const cartPage = {

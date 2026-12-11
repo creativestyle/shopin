@@ -4,7 +4,7 @@ import type {
   Filters,
 } from '@core/contracts/product-collection/product-collection-page'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
-import { DEFAULT_SORT_OPTION, type SortOption } from '@config/constants'
+import { defaultSort, type SortOption } from '@config/constants'
 
 @Injectable()
 export class ProductCollectionService {
@@ -14,7 +14,7 @@ export class ProductCollectionService {
     productCollectionSlug: string,
     page: number,
     limit: number,
-    sort: SortOption = DEFAULT_SORT_OPTION,
+    sort: SortOption = defaultSort('category'),
     filters?: Filters,
     saleOnly: boolean = false,
     priceMin?: number,

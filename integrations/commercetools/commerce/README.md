@@ -21,8 +21,9 @@ Every commercetools shop:
 | `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)                                                 |
 | `create_anonymous_token`                                                                                             | Guest tokens                                                                                                             |
 | `view_categories`                                                                                                    | Categories                                                                                                               |
-| `view_products`                                                                                                      | Product types, inventory                                                                                                 |
+| `view_products`                                                                                                      | Product types, inventory, product tailoring                                                                              |
 | `view_stores`                                                                                                        | Stores by key                                                                                                            |
+| `view_product_selections`                                                                                            | The store's Product Selections, a product's assignments to them                                                          |
 | `view_project_settings`                                                                                              | The project (countries, currencies, languages)                                                                           |
 | `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in                                                |
 | `view_customers`                                                                                                     | Customer lookup by e-mail                                                                                                |
@@ -54,9 +55,11 @@ Each storefront language ([`config/locales.json`](../../../config/locales.json))
 commerce: { use: "commercetools", options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } } },
 ```
 
-A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,de-DE:eu-store`, in `.env` or the environment); `storeKeys` wins for the languages it names. Setup and `npm run use` refuse commercetools commerce with neither, and a language with neither stops the BFF at start, naming both; a key that names no Store fails each add to cart with a 500, and the BFF log names the key and the language. `npm run use` rewrites a choice with options when it is on one line; a choice written over several lines is edited by hand.
+A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,de-DE:eu-store`, in `.env` or the environment); `storeKeys` wins for the languages it names. Setup and `npm run use` refuse commercetools commerce with neither, and a language with neither stops the BFF at start, naming both; a key that names no Store fails the product page, category listings, search and add to cart with a 500, and the BFF log names the key and the language. `npm run use` rewrites a choice with options when it is on one line; a choice written over several lines is edited by hand.
 
-**Channels** are read from the store, not configured here. When the store has a distribution channel, product prices (product page, search, category listings, wishlist) and the lines added to the cart are priced by it; with several, the first is used and the BFF logs which. Stock stays summed over all supply channels. The BFF reads each store again after 5 minutes, so a Store channel change needs no restart; pages the storefront caches show it once they revalidate. A store that cannot be read is logged and read again on the next request; meanwhile the store read before is used. When there is none, or the store no longer exists (404), prices are selected without a channel and adding to the cart fails rather than add a line without its channel.
+**Channels** are read from the store, not configured here. When the store has a distribution channel, product prices (product page, search, category listings, wishlist) and the lines added to the cart are priced by it; with several, the first is used and the BFF logs which. Stock stays summed over all supply channels. The BFF reads each store again after 5 minutes, so a Store channel change needs no restart; pages the storefront caches show it once they revalidate. A store that cannot be read is logged and read again on the next request; meanwhile the store read before is used. When there is none, or the store no longer exists (404), the pages that read the assortment and add to cart fail (see Assortment); only the wishlist still prices without a channel.
+
+**Assortment** follows the store's Product Selections, read with the store (so a change shows within 5 minutes, in search once commercetools has indexed it). A store without selections, or with only inactive exclusion ones, offers the whole catalog; one whose selections are all inactive, an inclusion one among them, offers nothing. Otherwise category listings, search and suggestions ask Product Search for the store's products only (the `stores` field), a product the store does not offer answers 404 on its page and shows only the variants its selections offer, and adding it (or a variant the store does not offer) to the cart is refused with a 400; added without a variant, a product gets its first offered one. Listing and search cards do not read variant selections: under a variant-level selection a card still shows the master variant's price and counts every variant. A store that cannot be read keeps its assortment from the read before; until it was read once, listings, search, suggestions, the product page and add to cart fail with a 5xx (502, 503 or 504 depending on the commercetools answer, or 500 when the store key names no store) rather than show the whole catalog or a 404.
 
 **When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `storeKeys` or `COMMERCETOOLS_STORE_KEYS`.
 
@@ -67,6 +70,25 @@ A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,d
 3. Save. No restart is needed: the BFF reads each Store again after 5 minutes, and the storefront keeps the store config for up to `STORE_CONFIG_REVALIDATE_SECONDS` (an hour), so the dropdown shows the change within about an hour.
 
 If a Store has **no countries configured** or the Store fetch fails, the storefront logs a warning and `shippingCountries` is `[]` — the shipping country dropdown in checkout will be empty. Likewise, if the commercetools project fetch fails or returns no countries, `projectCountries` is `[]` and billing address forms and customer account address management will render with an empty country dropdown. A sensible fallback varies per project; callers that need a guaranteed non-empty list should pass an explicit `countries` prop to `AddressForm`.
+
+## Product Tailoring
+
+A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, attributes and categories, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is. A tailoring read that fails is logged and the original data is shown; a tailored slug the BFF already knows still opens the product.
+
+Limits:
+
+- Search, sorting and filters use the product's own values: a shopper finds a product by its original name, not by its tailored one, and lists sort by the original name.
+- A tailored slug is the product URL in the languages of its store; a language served by another store keeps the product's original slug in the language switcher and in the page's hreflang links, even where its own store tailors it.
+- Tailored slugs are looked up in a list of each store's published tailoring that the BFF reads on a store's first product page and again in the background after 5 minutes, answering from the old list meanwhile, and at once when a slug is not in a list older than 60 seconds: a newly published tailored slug opens within a minute, and an old one stops opening the product as soon as its tailoring changes. The original slug opens the product, unless another product's tailoring in that store uses it as its slug (from the request after the list is read). Pages the storefront caches show a tailoring change once they revalidate.
+
+### Tailoring against recorded answers
+
+`commercetools-product-tailoring.recorded.ts` checks tailoring against your project: an unpublished tailoring is never returned, a product without published tailoring in a store shows its own data there, and a published tailoring, when the project has one, is shown on the product page and the cards (skipped, saying so, when there is none). Record and replay it like the [search keywords](#search-against-recorded-answers), with read-only requests; the recording goes to `.recordings/product-tailoring.json` (gitignored, never committed):
+
+```sh
+npm run tailoring:record -w @integrations/commercetools-commerce
+npm run tailoring:replay -w @integrations/commercetools-commerce
+```
 
 ## Shipping method delivery time
 
@@ -98,6 +120,25 @@ A writable name must not also be a field of another Type a cart can carry: the c
 - `manage_orders`, `manage_payments` and `view_payments`, as for the BFF: the paid-order contract starts payments, orders carts and marks refunds (not checked up front: a missing one fails its tests with 403)
 
 What else the project lacks is named in one error before any test runs. The guests are served through the project API (as for a sign-in outside commercetools), so a commercetools sign-in's own `me()` adding a Payment the project API made is not covered. Each test makes a guest cart of its own, which is left in the project, as are the paid-order contract's orders and Payments. A run that is killed leaves its cart discounts behind, expiring an hour after the run: their keys start with `shopin-contract-` and they are safe to delete.
+
+### Store assortment through the BFF routes
+
+`npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections. It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock.
+
+## Search keywords
+
+Product search (the header search and the search results page) finds a product by a word of its name or of one of its **search keywords** in the shopper's language, as they type: "trou" finds a product with the keyword "trousers". commercetools has no synonym list, so the other words shoppers use for a product go into its search keywords: in the **Merchant Center**, open the product and add them per language under its search keywords. They are searched as soon as the product is saved (published, for the live catalog), without a deploy, and only in their language: an `en-US` keyword finds nothing on the `de-DE` storefront. With Algolia as the shop's search integration, the [index sync](../../algolia/search/README.md#search-keywords-and-synonyms) copies them into the index.
+
+### Search against recorded answers
+
+`commercetools-search-keywords.recorded.ts` checks the search query against your project: a product's keyword finds it in its language, not in another, and a word that is neither a keyword nor in a name finds nothing. Record the project's answers once, with read-only catalog requests and the `COMMERCETOOLS_*` variables of the root `.env`; the recording goes to `.recordings/search-keywords.json` (gitignored, never committed) and keeps no token, header or credential, the same way as the contract recording. Then replay it offline:
+
+```sh
+npm run search-keywords:record -w @integrations/commercetools-commerce
+npm run search-keywords:replay -w @integrations/commercetools-commerce
+```
+
+It needs a published product with a search keyword that neither its names nor its keywords in the other languages match. Record again after the requests change: a request that is not in the recording (also one whose failure the services only log, such as a tailoring read), or a recorded one the test no longer makes, fails the replay.
 
 ## Service Provider
 

@@ -32,7 +32,7 @@ export function SearchResultsContent({
   const t = useTranslations('searchResults')
   const searchParams = useSearchParams()
   const { currentSort, saleOnly, priceMin, priceMax, currentFilters } =
-    useFilterState()
+    useFilterState('search')
 
   const currentPage = Number(searchParams?.get(SEARCH_PARAM_PAGE)) || MIN_PAGE
 
@@ -78,6 +78,7 @@ export function SearchResultsContent({
       </h1>
 
       <ProductCollectionToolbarWrapper
+        listing='search'
         currentSort={currentSort}
         facets={results?.facets}
         currentFilters={currentFilters}

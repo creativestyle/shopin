@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Inject,
   Logger,
@@ -51,6 +52,7 @@ import {
 } from '@config/constants'
 import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
 import { isNotFoundError } from '../helpers/is-not-found-error'
+import { offeredVariants } from '../helpers/assortment'
 import {
   CartUpdateActionSchema,
   type CartUpdateAction,
@@ -402,14 +404,15 @@ export class CartService {
 
     // Priced like the product page: by the store's distribution channel. A line keeps its channel for the
     // cart's life, so an unreadable store fails the add rather than adding a line without one
-    const { priceChannel } = await this.stores.priceSelection(
-      await this.getCurrentLanguage(),
-      { required: true }
-    )
+    const language = await this.getCurrentLanguage()
+    const [{ priceChannel }, offeredVariantId] = await Promise.all([
+      this.stores.priceSelection(language, { required: true }),
+      this.offeredVariantId(language, productId, parsedVariantId),
+    ])
     const actionData: CartUpdateAction = {
       action: 'addLineItem',
       productId,
-      variantId: parsedVariantId,
+      variantId: offeredVariantId,
       quantity: quantity ?? 1,
       ...(priceChannel && {
         distributionChannel: { typeId: 'channel', id: priceChannel },
@@ -417,6 +420,49 @@ export class CartService {
     }
 
     return this.updateCartWithAction(cartId, actionData, true)
+  }
+
+  /** The variant to add, the first offered when none is given; 400 for one outside the store's assortment. */
+  private async offeredVariantId(
+    language: string,
+    productId: string,
+    variantId: number | undefined
+  ): Promise<number | undefined> {
+    const assortment = await this.stores.assortment(language)
+    if (assortment.kind === 'all') {
+      return variantId
+    }
+    const refused = new BadRequestException(
+      `Product ${productId}${variantId ? ` variant ${variantId}` : ''} is not in the assortment of commercetools Store "${assortment.storeKey}"`
+    )
+    if (assortment.kind === 'none') {
+      throw refused
+    }
+    const client = this.serverClientService.getClient()
+    const [offered, product] = await Promise.all([
+      offeredVariants(client, assortment, productId),
+      client
+        .productProjections()
+        .withId({ ID: productId })
+        .get({ queryArgs: { staged: false } })
+        .execute()
+        .then(
+          ({ body }) => body,
+          (err: unknown) => {
+            if (isNotFoundError(err)) {
+              return undefined
+            }
+            throw err
+          }
+        ),
+    ])
+    const variant = [product?.masterVariant, ...(product?.variants ?? [])]
+      .filter((v) => v && offered?.(v.sku))
+      .find((v) => variantId === undefined || v?.id === variantId)
+    if (!variant) {
+      throw refused
+    }
+    return variant.id
   }
 
   async updateCartItem(

@@ -7,7 +7,7 @@ import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
 import type { ProductSearchParams } from '@core/contracts/core/data-source-interfaces'
 import {
-  DEFAULT_SORT_OPTION,
+  defaultSort,
   MIN_PAGE,
   SEARCH_POPUP_PRODUCT_LIMIT,
 } from '@config/constants'
@@ -18,7 +18,9 @@ import {
   buildAttributeFilters,
 } from '../helpers/product-collection-filters'
 import { CommercetoolsStores, type PriceSelection } from '../config/stores'
+import { assortmentFilter, withAssortment } from '../helpers/assortment'
 import { executeFacetedSearch } from '../helpers/faceted-search'
+import { buildSearchTextQuery } from '../helpers/search-text-query'
 import { mapProjectionsToCards } from '../mappers/search-results'
 import { fetchProjectionsByIds } from '../helpers/fetch-projections'
 import { FilterableAttributesCacheService } from './filterable-attributes-cache.service'
@@ -37,28 +39,7 @@ export class ProductSearchService {
     language: string,
     saleOnly: boolean
   ): _SearchQuery[] {
-    const lowerQuery = query.toLowerCase()
-
-    const textQuery = {
-      or: [
-        {
-          wildcard: {
-            field: 'name',
-            language,
-            value: `${lowerQuery}*`,
-            caseInsensitive: true,
-          },
-        },
-        {
-          wildcard: {
-            field: 'name',
-            language,
-            value: `* ${lowerQuery}*`,
-            caseInsensitive: true,
-          },
-        },
-      ],
-    }
+    const textQuery = buildSearchTextQuery(query, language)
 
     return saleOnly
       ? [textQuery, { exists: { field: 'variants.prices.discounted' } }]
@@ -73,15 +54,24 @@ export class ProductSearchService {
     filters,
     priceMin,
     priceMax,
-    sort = DEFAULT_SORT_OPTION,
+    sort = defaultSort('search'),
     saleOnly = false,
   }: ProductSearchParams): Promise<ProductSearchResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
-    const prices = await this.stores.priceSelection(currentLanguage)
+    const [prices, assortment] = await Promise.all([
+      this.stores.priceSelection(currentLanguage),
+      this.stores.assortment(currentLanguage).then(assortmentFilter),
+    ])
     const offset = (page - 1) * limit
 
     if (!faceted && !saleOnly) {
-      return this.simpleSearch(query, limit, currentLanguage, prices)
+      return this.simpleSearch(
+        query,
+        limit,
+        currentLanguage,
+        prices,
+        assortment
+      )
     }
 
     // Full faceted search (results page)
@@ -134,9 +124,11 @@ export class ProductSearchService {
       sortExpressions,
       language: currentLanguage,
       prices,
+      storeKey: this.stores.storeKey(currentLanguage),
       limit,
       offset,
       filterableAttributes,
+      assortment,
     })
 
     return {
@@ -151,7 +143,8 @@ export class ProductSearchService {
     query: string,
     limit: number,
     language: string,
-    prices: PriceSelection
+    prices: PriceSelection,
+    assortment: _SearchQuery | undefined
   ): Promise<ProductSearchResponse> {
     const [baseQuery] = this.buildQueryParts(query, language, false)
 
@@ -160,7 +153,7 @@ export class ProductSearchService {
       .search()
       .post({
         body: {
-          query: baseQuery,
+          query: withAssortment(baseQuery, assortment),
           limit,
           offset: 0,
         },
@@ -171,7 +164,13 @@ export class ProductSearchService {
     const ids = results.map((r) => r.id)
 
     const projections = ids.length
-      ? await fetchProjectionsByIds(this.client, ids, language, prices)
+      ? await fetchProjectionsByIds(
+          this.client,
+          ids,
+          language,
+          prices,
+          this.stores.storeKey(language)
+        )
       : []
 
     const products = mapProjectionsToCards(ids, projections, language)

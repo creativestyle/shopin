@@ -16,6 +16,7 @@ import {
 import { mapProjectionsToCards } from '../mappers/search-results'
 import { fetchProjectionsByIds } from './fetch-projections'
 import type { PriceSelection } from '../config/stores'
+import { withAssortment } from './assortment'
 
 export interface FacetedSearchParams {
   client: Client
@@ -27,9 +28,13 @@ export interface FacetedSearchParams {
   sortExpressions: SearchSorting[]
   language: string
   prices: PriceSelection
+  /** The commercetools Store whose product tailoring the cards show */
+  storeKey: string
   limit: number
   offset: number
   filterableAttributes: FilterableAttribute[]
+  /** The store's assortment criterion, when it has one */
+  assortment?: _SearchQuery
 }
 
 export interface FacetedSearchResult {
@@ -52,9 +57,11 @@ export async function executeFacetedSearch(
     sortExpressions,
     language,
     prices,
+    storeKey,
     limit,
     offset,
     filterableAttributes,
+    assortment,
   } = params
 
   const mainSearchPromise = client
@@ -62,7 +69,7 @@ export async function executeFacetedSearch(
     .search()
     .post({
       body: {
-        query: baseQuery,
+        query: withAssortment(baseQuery, assortment),
         ...(postFilters.length > 0 && {
           postFilter:
             postFilters.length === 1 ? postFilters[0] : { and: postFilters },
@@ -81,7 +88,7 @@ export async function executeFacetedSearch(
         .search()
         .post({
           body: {
-            query: countQuery,
+            query: withAssortment(countQuery, assortment),
             facets,
             limit: 0,
           },
@@ -104,7 +111,7 @@ export async function executeFacetedSearch(
   const ids = results.map((r) => r.id)
 
   const projections = ids.length
-    ? await fetchProjectionsByIds(client, ids, language, prices)
+    ? await fetchProjectionsByIds(client, ids, language, prices, storeKey)
     : []
 
   return {

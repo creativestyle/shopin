@@ -29,7 +29,12 @@ function createServices() {
   const logger = { setContext: mock.fn(), warn: mock.fn(), info: mock.fn() }
   const language = { getCurrentLanguage: () => 'en-US' }
 
-  const cart = new CartService(language as never, logger as never, sessions)
+  const cart = new CartService(
+    language as never,
+    logger as never,
+    sessions,
+    {} as never
+  )
   const paidOrder = new PaidOrderService(logger as never)
 
   return {

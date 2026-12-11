@@ -8,7 +8,7 @@ import {
   buildCategoryPath,
   ITEMS_PER_PAGE,
   MIN_PAGE,
-  DEFAULT_SORT_OPTION,
+  defaultSort,
   type SortOption,
 } from '@config/constants'
 import { generateSeed } from '../helpers/generateSeed'
@@ -19,6 +19,9 @@ import {
   generateMockCategoryTree,
   buildFacetsFromProducts,
   withShopinVariantSummary,
+  isInMockAssortment,
+  STORE_ASSORTMENT,
+  type ProductCardWithAttributes,
 } from '../generators'
 import {
   calculatePriceRange,
@@ -37,7 +40,7 @@ export class ProductCollectionService {
     productCollectionSlug: string,
     page: number = MIN_PAGE,
     limit: number = ITEMS_PER_PAGE,
-    sort: SortOption = DEFAULT_SORT_OPTION,
+    sort: SortOption = defaultSort('category'),
     filters?: Filters,
     saleOnly: boolean = false,
     priceMin?: number,
@@ -61,14 +64,10 @@ export class ProductCollectionService {
 
     faker.seed(generateSeed(`${productCollectionSlug}-all`))
     const generatedProducts = createShopinProductCardList(faker, 100)
-    const allProducts = PRODUCT_IN_TWO_CATEGORIES.categorySlugs.includes(
-      productCollectionSlug
-    )
-      ? [
-          createShopinProductCardForSlug(faker, PRODUCT_IN_TWO_CATEGORIES.slug),
-          ...generatedProducts,
-        ]
-      : generatedProducts
+    const allProducts = [
+      ...this.fixtureProducts(productCollectionSlug),
+      ...generatedProducts,
+    ].filter((p) => isInMockAssortment(currentLanguage, p.slug))
 
     const priceRange = calculatePriceRange(allProducts)
     const filteredProducts = sortProductCards(
@@ -88,7 +87,8 @@ export class ProductCollectionService {
     const offset = (page - 1) * limit
     const paginatedProducts = withShopinVariantSummary(
       faker,
-      filteredProducts.slice(offset, offset + limit)
+      filteredProducts.slice(offset, offset + limit),
+      (slug, variantId) => isInMockAssortment(currentLanguage, slug, variantId)
     )
 
     const productList = paginatedProducts.map((p) => ({
@@ -112,5 +112,22 @@ export class ProductCollectionService {
       categoryTree,
       currentCategoryId,
     }
+  }
+
+  /** The fixture products the category lists before its generated ones; re-seeds faker. */
+  private fixtureProducts(slug: string): ProductCardWithAttributes[] {
+    const faker = this.mockApi.getFaker()
+    if (PRODUCT_IN_TWO_CATEGORIES.categorySlugs.includes(slug)) {
+      return [
+        createShopinProductCardForSlug(faker, PRODUCT_IN_TWO_CATEGORIES.slug),
+      ]
+    }
+    if (slug === STORE_ASSORTMENT.categorySlug) {
+      return [
+        STORE_ASSORTMENT.productOutsideAssortment,
+        STORE_ASSORTMENT.productWithExcludedVariant,
+      ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
+    }
+    return []
   }
 }

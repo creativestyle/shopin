@@ -1,11 +1,16 @@
 import { LanguageTagUtils } from '@core/i18n'
-import { LOCALIZED_ATTR_TYPES, SORT_OPTIONS } from '@config/constants'
-import type { FacetableFieldType } from '@config/constants'
+import {
+  defaultSort,
+  LOCALIZED_ATTR_TYPES,
+  SORT_OPTIONS,
+} from '@config/constants'
+import type { FacetableFieldType, SortOption } from '@config/constants'
 import type { AttributeMetadata } from './algolia-facets'
 
 export interface AlgoliaFieldNames {
   langKey: string
   nameAttr: string
+  keywordsAttr: string
   priceField: string
   discountedPriceField: string
 }
@@ -15,6 +20,7 @@ export function buildAlgoliaFieldNames(language: string): AlgoliaFieldNames {
   return {
     langKey,
     nameAttr: `name_${langKey}`,
+    keywordsAttr: `searchKeywords_${langKey}`,
     priceField: `price_${langKey}_centAmount`,
     discountedPriceField: `price_${langKey}_discountedCentAmount`,
   }
@@ -86,17 +92,19 @@ export function buildAlgoliaNumericFilters(
 
 /**
  * Algolia uses virtual-replica indices for sorting.
- * Returns the replica index name for the given sort option,
- * or the primary index when no replica is needed.
+ * Returns the replica index name for the given sort option; the sync script
+ * creates a replica for each name this returns.
  */
 export function resolveAlgoliaSortIndex(
   primaryIndex: string,
-  sort: string | undefined,
+  sort: SortOption = defaultSort('search'),
   language: string
 ): string {
   const langKey = LanguageTagUtils.toUnderscoreKey(language)
 
   switch (sort) {
+    case SORT_OPTIONS.BEST_MATCH:
+      return primaryIndex
     case SORT_OPTIONS.PRICE_ASC:
       return `${primaryIndex}_price_${langKey}_asc`
     case SORT_OPTIONS.PRICE_DESC:
@@ -107,7 +115,44 @@ export function resolveAlgoliaSortIndex(
       return `${primaryIndex}_name_${langKey}_desc`
     case SORT_OPTIONS.NEWEST:
       return `${primaryIndex}_newest`
-    default:
-      return primaryIndex
+    default: {
+      // A new sort option fails to compile here until Algolia sorts by it
+      const unsupported: never = sort
+      throw new Error(`Unsupported sort option: ${String(unsupported)}`)
+    }
   }
+}
+
+/** The ranking of each sort's replica; best match ranks on the primary index and needs none. */
+const SORT_RANKING: Record<
+  Exclude<SortOption, typeof SORT_OPTIONS.BEST_MATCH>,
+  (fields: AlgoliaFieldNames) => string
+> = {
+  [SORT_OPTIONS.PRICE_ASC]: ({ priceField }) => `asc(${priceField})`,
+  [SORT_OPTIONS.PRICE_DESC]: ({ priceField }) => `desc(${priceField})`,
+  [SORT_OPTIONS.NAME_ASC]: ({ nameAttr }) => `asc(${nameAttr})`,
+  [SORT_OPTIONS.NAME_DESC]: ({ nameAttr }) => `desc(${nameAttr})`,
+  [SORT_OPTIONS.NEWEST]: () => 'desc(createdAt)',
+}
+
+/** The virtual replicas the sync script creates: one per index name resolveAlgoliaSortIndex can return, but the primary. */
+export function buildAlgoliaSortReplicas(
+  primaryIndex: string,
+  languages: readonly string[]
+): Array<{ indexName: string; ranking: string[] }> {
+  const replicas = new Map<string, string>()
+  for (const language of languages) {
+    for (const sort of Object.keys(SORT_RANKING) as Array<
+      keyof typeof SORT_RANKING
+    >) {
+      replicas.set(
+        resolveAlgoliaSortIndex(primaryIndex, sort, language),
+        SORT_RANKING[sort](buildAlgoliaFieldNames(language))
+      )
+    }
+  }
+  return [...replicas].map(([indexName, ranking]) => ({
+    indexName,
+    ranking: [ranking],
+  }))
 }

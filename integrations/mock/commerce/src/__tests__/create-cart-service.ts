@@ -6,6 +6,7 @@ export function createCartService() {
   return new CartService(
     { getCurrentLanguage: () => 'en-US' } as never,
     { setContext: mock.fn(), warn: mock.fn() } as never,
-    { getOwner: async () => undefined } as never
+    { getOwner: async () => undefined } as never,
+    {} as never
   )
 }
