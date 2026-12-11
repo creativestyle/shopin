@@ -178,6 +178,8 @@ export const mainNavigation = {
   /** Links of the phone menu whose name matches `name`. */
   links: (page: Page, name: RegExp) =>
     mainNavigation.menu(page).getByRole('link', { name }),
+  /** The desktop mega menu: subcategories of the hovered entry. A test id, as the panel has no role or name. */
+  megaMenu: (page: Page) => page.getByTestId('mega-menu'),
 }
 
 /** Opens the phone menu. */
@@ -196,6 +198,25 @@ async function clickUntilVisible(opener: Locator, opened: Locator) {
     }
     await expect(opened).toBeVisible({ timeout: 1_000 })
   }).toPass()
+}
+
+/** Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it. */
+export async function openMegaMenu(page: Page, name: string) {
+  await expect(async () => {
+    // A hover before hydration does nothing; the pointer leaves and comes back to retry
+    await mainNavigation.logo(page).hover()
+    await mainNavigation.link(page, name).hover()
+    await expect(mainNavigation.megaMenu(page)).toBeVisible({ timeout: 1_000 })
+  }).toPass()
+}
+
+/** Opens the main menu: the test-data entry's mega menu on desktop, the menu sheet on the phone. */
+export async function openMainMenu(page: Page, isMobile: boolean) {
+  if (isMobile) {
+    await openPhoneMenu(page)
+    return
+  }
+  await openMegaMenu(page, TEST_DATA.browse.navigationItem)
 }
 
 /** Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu. */
@@ -549,8 +570,6 @@ export async function pickOtherVariant(page: Page): Promise<string> {
   await expect(productPage.optionGroups(page)).not.toHaveCount(0)
   // Test data, not a check: any option that leads to another variant will do.
   // With every option of the shown variant selected, an enabled unselected one does.
-  // Attributes, not roles: swatches and sizes mark selection with aria-selected,
-  // which Playwright's role filters do not read on buttons
   const choices = await productPage.optionGroups(page).evaluateAll((groups) =>
     groups.flatMap((group) => {
       const name =
@@ -560,9 +579,7 @@ export async function pickOtherVariant(page: Page): Promise<string> {
       return Array.from(group.querySelectorAll('button'))
         .filter(
           (button) =>
-            !button.disabled &&
-            (button.getAttribute('aria-selected') === 'false' ||
-              button.getAttribute('aria-pressed') === 'false')
+            !button.disabled && button.getAttribute('aria-pressed') === 'false'
         )
         .map((button) => ({
           group: name,

@@ -41,7 +41,7 @@ export const ColorSelector: React.FC<ColorSelectorProps> = ({
                 'cursor-not-allowed opacity-40': opt.disabled,
               }
             )}
-            aria-selected={isSelected}
+            aria-pressed={isSelected}
             aria-label={opt.label}
             title={opt.label}
             style={{ backgroundColor: opt.swatch }}
