@@ -8,6 +8,19 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 ### Tests
 
+#### journeys/accessibility/accessibility.spec.ts
+
+- **Accessibility**
+  - the home page breaks no rule
+  - a category page breaks no rule
+  - a product page breaks no rule
+  - the cart with a line breaks no rule
+  - the billing step of checkout breaks no rule
+  - the sign-in page breaks no rule
+  - the open main menu breaks no rule
+  - the open search with suggestions breaks no rule
+  - the open add-to-cart sheet breaks no rule
+
 #### journeys/account/profile.spec.ts
 
 - **Account: profile, addresses, password**
@@ -168,6 +181,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 ### Helpers
 
+#### journeys/support/a11y.ts
+
+- `EXCLUDED_RULES` — Rules the check leaves out, by axe rule id, each with its reason. The one place for them.
+- `EXCLUDED_ELEMENTS` — Elements the check leaves out, by CSS selector, each with its reason. The one place for them.
+- `waitForAnimations(page)` _(this file only)_ — Waits until every finite animation and transition has finished: contrast read mid-fade is wrong.
+- `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule; lists each violation with its elements.
+
 #### journeys/support/bff-api.ts
 
 - `UUID_V4` — A UUID v4, the form of a BFF correlation id.
@@ -258,9 +278,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
 - `readProductHref(link)` — The product page a product link leads to.
 - `outsideInert(page)` _(this file only)_
-- `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links` — The main navigation: links in the header on desktop, a menu sheet on the phone.
+- `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links`, `megaMenu` — The main navigation: links in the header on desktop, a menu sheet on the phone.
 - `openPhoneMenu(page)` — Opens the phone menu.
 - `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
+- `openMegaMenu(page, name)` — Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it.
+- `openMainMenu(page, isMobile)` — Opens the main menu: the test-data entry's mega menu on desktop, the menu sheet on the phone.
 - `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
 - `languageName(locale)` _(this file only)_ — A language as the switcher names it, in its own language: English, Deutsch.
 - `languageSwitcher`: `headerOpener`, `blockOpener`, `list`, `option` — The language switcher of the header (desktop) and of the Region & Language block (phone menu, footer).

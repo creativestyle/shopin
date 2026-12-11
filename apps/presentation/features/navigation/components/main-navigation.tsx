@@ -149,6 +149,7 @@ export const MainNavigation: React.FC<MainNavigationProps> = ({
         mounted &&
         createPortal(
           <div
+            data-testid='mega-menu'
             className='absolute inset-x-0 z-50 bg-white shadow-lg'
             style={{ top: `${dropdownTop}px` }}
             onMouseEnter={handleDropdownMouseEnter}
