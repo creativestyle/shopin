@@ -7,17 +7,22 @@ function responseWith(body: unknown): Response {
 }
 
 describe('toPromoCodeError', () => {
-  it.each(['invalid', 'expired', 'notApplicable', 'alreadyApplied'] as const)(
-    'keeps the %s reason from the response body',
-    async (reason) => {
-      const error = await toPromoCodeError(
-        responseWith({ statusCode: 400, message: 'Bad request', reason })
-      )
+  it.each([
+    'invalid',
+    'inactive',
+    'outOfPeriod',
+    'notApplicable',
+    'usedUp',
+    'notCombinable',
+    'alreadyApplied',
+  ] as const)('keeps the %s reason from the response body', async (reason) => {
+    const error = await toPromoCodeError(
+      responseWith({ statusCode: 400, message: 'Bad request', reason })
+    )
 
-      expect(error).toBeInstanceOf(PromoCodeError)
-      expect(error.reason).toBe(reason)
-    }
-  )
+    expect(error).toBeInstanceOf(PromoCodeError)
+    expect(error.reason).toBe(reason)
+  })
 
   it('falls back to null for an unrecognised reason', async () => {
     const error = await toPromoCodeError(

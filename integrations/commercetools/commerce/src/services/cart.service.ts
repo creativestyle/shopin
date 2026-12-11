@@ -305,6 +305,7 @@ export class CartService {
     {
       expand = CartService.CART_EXPAND,
       withInventory = true,
+      recalculate = false,
     }: GetCartOptions = {}
   ): Promise<CartResponse> {
     const currentLanguage = await this.getCurrentLanguage()
@@ -328,11 +329,34 @@ export class CartService {
       }
       throw error
     }
-    // An ordered cart stays readable in commercetools; for the shop it is gone, so the next one starts fresh
+    if (recalculate && body.cartState !== 'Ordered') {
+      body = (await this.recalculate(cartId, body.version)) as typeof body
+    }
+    // An ordered cart stays readable in commercetools; for the shop it is gone, so the next one starts fresh.
+    // Read again after a recalculation: the cart may have been ordered in between.
     if (body.cartState === 'Ordered') {
       throw new NotFoundException(`Cart already ordered: ${cartId}`)
     }
     return this.processCartResponse(body, currentLanguage, withInventory)
+  }
+
+  /** CT re-evaluates prices and code states only on a write; idempotent, so one retry after a conflict is safe. */
+  private async recalculate(cartId: string, version: number) {
+    const action = [{ action: 'recalculate' }]
+    try {
+      return await this.updateCartWithActionsRaw(cartId, action, version)
+    } catch (error) {
+      if (!isConcurrentModificationError(error)) {
+        throw error
+      }
+    }
+    try {
+      return await this.updateCartWithActionsRaw(cartId, action)
+    } catch (error) {
+      throw isConcurrentModificationError(error)
+        ? new CartVersionConflictError()
+        : error
+    }
   }
 
   async createCart(): Promise<CartResponse> {

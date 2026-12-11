@@ -150,7 +150,7 @@ export class CartController {
   })
   @ApiBadRequestResponse({
     description:
-      'Code rejected; body carries a reason of invalid, expired, notApplicable or alreadyApplied',
+      'Code rejected; body carries a reason of invalid, inactive, outOfPeriod, notApplicable, usedUp, notCombinable or alreadyApplied',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',

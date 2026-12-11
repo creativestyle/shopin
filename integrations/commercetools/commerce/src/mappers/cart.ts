@@ -19,6 +19,7 @@ import { getLocalizedProductSlug } from '../helpers/get-localized-product-slug'
 import { calculateTaxFromCart } from '../helpers/calculate-tax-from-cart'
 import { createBasicPrice } from '../helpers/create-basic-price'
 import { stringifySelectableAttributeValue } from '../helpers/stringify-selectable-attribute-value'
+import { discountCodeReason } from '../helpers/discount-code'
 import type { CartApiResponse } from '../schemas/cart'
 import { mapVariantsToShopin } from './variants'
 import { parseColorPair } from '../helpers/color-utils'
@@ -350,6 +351,9 @@ export function mapDiscountCodes(
             id: info.discountCode.id,
             code,
             applied: info.state === 'MatchesCart',
+            ...(info.state !== 'MatchesCart' && {
+              reason: discountCodeReason(info.state),
+            }),
           },
         ]
       : []

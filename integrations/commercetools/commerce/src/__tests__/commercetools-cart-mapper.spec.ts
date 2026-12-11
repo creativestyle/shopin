@@ -19,7 +19,7 @@ function lineItem(overrides: Partial<LineItem> = {}): LineItem {
 }
 
 describe('mapDiscountCodes', () => {
-  it('marks only MatchesCart codes as applied', () => {
+  it('marks only MatchesCart codes as applied and gives the others their reason', () => {
     assert.deepEqual(
       mapDiscountCodes([
         {
@@ -41,7 +41,7 @@ describe('mapDiscountCodes', () => {
       ]),
       [
         { id: 'dc-1', code: 'SAVE10', applied: true },
-        { id: 'dc-2', code: 'OLD', applied: false },
+        { id: 'dc-2', code: 'OLD', applied: false, reason: 'notApplicable' },
       ]
     )
   })

@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl'
 import { useCartService } from './use-cart-service'
 import { useBffClientMutation } from '@/lib/bff/utils/mutations'
 import { cartKeys } from '../cart-keys'
-import { PromoCodeError } from '../lib/promo-code-error'
+import { PromoCodeError } from '../promo-code-error'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
 import type { CartResponse } from '@core/contracts/cart/cart'
 

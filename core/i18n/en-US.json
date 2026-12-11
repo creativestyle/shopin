@@ -256,8 +256,11 @@
       "removed": "Promo code removed. Your total has been updated.",
       "errors": {
         "invalid": "This promo code is not valid. Please check the code and try again.",
-        "expired": "This promo code has expired.",
+        "inactive": "This promo code is not active.",
+        "outOfPeriod": "This promo code is not valid at this time.",
         "notApplicable": "This promo code does not apply to the items in your cart.",
+        "usedUp": "This promo code has reached its usage limit.",
+        "notCombinable": "This promo code cannot be combined with another discount on your cart.",
         "alreadyApplied": "A promo code is already applied. Remove it before entering a new one.",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
         "generic": "We could not apply this promo code. Please try again."
@@ -288,7 +291,6 @@
     "passwordHint": "{min}-{max} characters, including at least 1 letter.",
     "signIn": {
       "title": "Sign In",
-      "description": "Use your account and collect points for this purchase",
       "emailLabel": "E-Mail-Address",
       "passwordLabel": "Password",
       "signInButton": "Sign in",
@@ -679,8 +681,7 @@
     "backToCart": "Back to basket",
     "loadError": "We couldn't load your checkout right now. Please try again.",
     "login": {
-      "title": "Sign In",
-      "description": "Use your account and collect points for this purchase"
+      "title": "Sign In"
     },
     "guest": {
       "title": "Order as Guest",
@@ -724,6 +725,7 @@
       "via": "via {interface}"
     },
     "paymentInitiationError": "Failed to initiate payment. Please try again.",
+    "promoCodeNoLongerApplies": "Your promo code no longer applies. Remove it in the order summary to continue.",
     "paymentInProgress": "A payment for this cart is already being processed. If it does not go through, try again in a few minutes.",
     "processingOrder": "Processing your order...",
     "retry": "Retry",
