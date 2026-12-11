@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { OrderSummaryResponse } from '@core/contracts/order/order'
 import { OrderHistoryList } from '../order-history-list'
 
@@ -61,13 +62,29 @@ jest.mock('../hooks/use-orders', () => ({
   },
 }))
 
+const handleReorder = jest.fn()
+let isReorderPending = false
+let isAnyReorderPending = false
+jest.mock('../hooks/use-reorder', () => ({
+  useReorder: () => ({
+    handleReorder,
+    isPending: isReorderPending,
+    isAnyPending: isAnyReorderPending,
+  }),
+}))
+
+const setTrigger = jest.fn()
+jest.mock('@/features/cart/cart-add-to-cart-modal-provider', () => ({
+  useAddToCartModal: () => ({ setTrigger }),
+}))
+
 beforeEach(() => {
+  jest.clearAllMocks()
   searchParams = new URLSearchParams()
   listed = [order('order-2', '1002'), order('order-1', '1001')]
   answer = {}
-  push.mockClear()
-  replace.mockClear()
-  useOrders.mockClear()
+  isReorderPending = false
+  isAnyReorderPending = false
 })
 
 const filterForm = () =>
@@ -200,5 +217,71 @@ describe('OrderHistoryList', () => {
     ).not.toBeInTheDocument()
     expect(filterForm()).toBeInTheDocument()
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("puts each order's lines back into the cart from its entry", async () => {
+    const user = userEvent.setup()
+    render(<OrderHistoryList />)
+
+    const entry = screen.getByRole('listitem', {
+      name: 'orderHistory.orderNumber 1001',
+    })
+    const button = within(entry).getByRole('button', {
+      name: 'orderHistory.orderAgain.button orderHistory.orderNumber 1001',
+    })
+    await user.click(button)
+
+    expect(handleReorder).toHaveBeenCalledWith('order-1')
+    // The cart sheet returns focus here when it closes
+    expect(setTrigger).toHaveBeenCalledWith(button)
+  })
+
+  it('names each order-again button by its order', () => {
+    render(<OrderHistoryList />)
+
+    expect(
+      screen
+        .getAllByRole('button', { name: /^orderHistory\.orderAgain\.button/ })
+        .map((button) => button.textContent)
+    ).toEqual([
+      'orderHistory.orderAgain.button orderHistory.orderNumber 1002',
+      'orderHistory.orderAgain.button orderHistory.orderNumber 1001',
+    ])
+  })
+
+  it('marks the clicked order-again button busy while its order is added', () => {
+    isReorderPending = true
+    isAnyReorderPending = true
+    render(<OrderHistoryList />)
+
+    const entry = screen.getByRole('listitem', {
+      name: 'orderHistory.orderNumber 1001',
+    })
+    const button = within(entry).getByRole('button', {
+      name: 'orderHistory.orderAgain.adding orderHistory.orderNumber 1001',
+    })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    expect(button).toBeEnabled()
+  })
+
+  it("disables every order's button while any reorder runs, keeping them focusable", async () => {
+    isAnyReorderPending = true
+    const user = userEvent.setup()
+    render(<OrderHistoryList />)
+
+    const buttons = screen.getAllByRole('button', {
+      name: /^orderHistory\.orderAgain\.button/,
+    })
+    expect(buttons).toHaveLength(2)
+    for (const button of buttons) {
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+    }
+
+    // A keyboard press is not stopped by pointer-events
+    buttons[1].focus()
+    await user.keyboard('{Enter}')
+    expect(buttons[1]).toHaveFocus()
+    expect(handleReorder).not.toHaveBeenCalled()
   })
 })

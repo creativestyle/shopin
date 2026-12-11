@@ -13,4 +13,7 @@ export const orderHistoryKeys = {
     ] as const,
   detail: (orderId: string) =>
     [...orderHistoryKeys.all, 'detail', orderId] as const,
+  mutations: {
+    reorder: () => [...orderHistoryKeys.all, 'mutations', 'reorder'] as const,
+  },
 }
