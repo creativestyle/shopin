@@ -74,6 +74,10 @@ jobs:
       - name: Test
         run: npx turbo run test
 
+      # Routes on the BFF that Test built, over a local fake project; skipped, with the reason, on other configs
+      - name: Route tests
+        run: npm run test:routes --workspaces --if-present
+
       - name: Nothing of the removed packages is installed
         if: matrix.leg.absent
         env:

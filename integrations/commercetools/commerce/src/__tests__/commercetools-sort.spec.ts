@@ -1,8 +1,10 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { SORT_OPTIONS, SORT_OPTIONS_BY_LISTING } from '@config/constants'
 import { buildSortExpressions } from '../helpers/product-collection-filters'
 
 describe('commercetools buildSortExpressions', () => {
-  it.each([
+  for (const [sort, expected] of [
     [
       SORT_OPTIONS.BEST_MATCH,
       [
@@ -27,15 +29,17 @@ describe('commercetools buildSortExpressions', () => {
       SORT_OPTIONS.NAME_DESC,
       [{ field: 'name', language: 'de-DE', order: 'desc' }],
     ],
-  ])('sorts %s by the field its label names', (sort, expected) => {
-    expect(buildSortExpressions(sort, 'de-DE')).toEqual(expected)
-  })
+  ] as const) {
+    it(`sorts ${sort} by the field its label names`, () => {
+      assert.deepEqual(buildSortExpressions(sort, 'de-DE'), expected)
+    })
+  }
 
   it('gives every offered sort option its own expression', () => {
     const sorts = SORT_OPTIONS_BY_LISTING.search
     const expressions = sorts.map((sort) =>
       JSON.stringify(buildSortExpressions(sort, 'en-US'))
     )
-    expect(new Set(expressions).size).toBe(sorts.length)
+    assert.equal(new Set(expressions).size, sorts.length)
   })
 })
