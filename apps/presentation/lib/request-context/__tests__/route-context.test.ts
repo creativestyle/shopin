@@ -11,6 +11,7 @@
 
 jest.mock('next-intl/server', () => ({ setRequestLocale: jest.fn() }))
 jest.mock('../variant', () => ({ setRequestVariantFromSegment: jest.fn() }))
+jest.mock('../site', () => ({ setRequestSiteFromSegment: jest.fn() }))
 jest.mock('@/lib/variant/variant-key', () => ({
   isVariantSegment: jest.fn(),
 }))
@@ -24,6 +25,9 @@ function mocks() {
     ),
     setRequestVariantFromSegment: jest.mocked(
       jest.requireMock('../variant').setRequestVariantFromSegment as jest.Mock
+    ),
+    setRequestSiteFromSegment: jest.mocked(
+      jest.requireMock('../site').setRequestSiteFromSegment as jest.Mock
     ),
     isVariantSegment: jest.mocked(
       jest.requireMock('@/lib/variant/variant-key')
@@ -57,6 +61,15 @@ describe('initRouteContext', () => {
     )
   })
 
+  it('sets the request site from the same segment', () => {
+    const m = mocks()
+    m.isVariantSegment.mockReturnValue(true)
+    initRouteContext({ variant: '~acme_none_pages_none_acme~1', locale: 'en' })
+    expect(m.setRequestSiteFromSegment).toHaveBeenCalledWith(
+      '~acme_none_pages_none_acme~1'
+    )
+  })
+
   it('sets both locale and variant on every call — neither is conditional', () => {
     const m = mocks()
     m.isVariantSegment.mockReturnValue(true)
@@ -79,5 +92,6 @@ describe('initRouteContext', () => {
     ).not.toThrow()
     expect(m.setRequestLocale).not.toHaveBeenCalled()
     expect(m.setRequestVariantFromSegment).not.toHaveBeenCalled()
+    expect(m.setRequestSiteFromSegment).not.toHaveBeenCalled()
   })
 })

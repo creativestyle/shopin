@@ -5,6 +5,7 @@ import {
   listLocales,
   SITEMAP_COLLECTION_PAGE_SIZE,
   SITEMAP_MAX_COLLECTION_RESULTS,
+  SITEMAP_REVALIDATE_SECONDS,
 } from '@config/constants'
 import { logger } from '@/lib/logger'
 import { getSitemapEntries } from '../get-sitemap-entries'
@@ -20,9 +21,6 @@ jest.mock('@/lib/logger', () => ({
 }))
 jest.mock('@/lib/bff/core/bff-fetch-server', () => ({
   createBffFetchServer: jest.fn().mockResolvedValue({}),
-}))
-jest.mock('@/lib/bff/bff-cache-options', () => ({
-  getBffCacheOptions: () => ({}),
 }))
 jest.mock('../lib/sitemap-service', () => ({
   SitemapService: jest.fn().mockImplementation(() => service),
@@ -71,6 +69,22 @@ describe('getSitemapEntries product paging', () => {
       250 * LOCALE_COUNT
     )
     expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  it('keeps every BFF call of the crawl in the Data Cache', async () => {
+    mockCategoryWithTotal(1)
+
+    await getSitemapEntries(BASE)
+
+    const dataCache = {
+      next: expect.objectContaining({ revalidate: SITEMAP_REVALIDATE_SECONDS }),
+    }
+    expect(service.getNavigation).toHaveBeenCalledWith(dataCache)
+    expect(service.getFooter).toHaveBeenCalledWith(dataCache)
+    expect(service.getCollectionPage).toHaveBeenCalled()
+    for (const call of service.getCollectionPage.mock.calls) {
+      expect(call).toContainEqual(dataCache)
+    }
   })
 
   it('stops at the pageable result window and warns about the rest', async () => {

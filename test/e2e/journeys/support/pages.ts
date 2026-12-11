@@ -49,6 +49,14 @@ export const layout = {
     }),
   /** Every level-1 heading: CMS pages can hold more than one. */
   pageHeadings: (page: Page) => page.getByRole('heading', { level: 1 }),
+  /** The page's canonical link in the head: no role reaches head elements, so an attribute. */
+  canonical: (page: Page) => page.locator('link[rel="canonical"]'),
+}
+
+/** Opens a route with `x-forwarded-host` set to `host` on every request, as openRoute does, and returns the page response's headers. */
+export async function openForwardedFor(page: Page, path: string, host: string) {
+  await page.setExtraHTTPHeaders({ 'x-forwarded-host': host })
+  return openRoute(page, path)
 }
 
 /** Reads the first group of `pattern` in a visible element's text: test data, not a check. */
@@ -1950,9 +1958,14 @@ export async function declineOnDemoPaymentPage(page: Page) {
 export const atPath = (path: string) =>
   new RegExp(`^[a-z]+://[^/]+${escapeRegExp(path)}(\\?.*)?$`)
 
+/** Matches a URL on this origin (scheme, host and port), at any path; Next writes the root as the bare origin. */
+export const onOrigin = (origin: string) =>
+  new RegExp(`^${escapeRegExp(origin)}(/|$)`)
+
 /**
  * Opens a route and checks the storefront answered it, rather than a 404 or an
  * error page. A page without a level-1 heading passes `{ heading: false }`.
+ * Returns the response's headers.
  */
 export async function openRoute(
   page: Page,
@@ -1964,6 +1977,7 @@ export async function openRoute(
   if (heading) {
     await expect(layout.pageHeadings(page)).not.toHaveCount(0)
   }
+  return response?.headers() ?? {}
 }
 
 /** Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses. */

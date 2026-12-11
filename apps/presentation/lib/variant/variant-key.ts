@@ -7,6 +7,24 @@ const SEP = '__'
 // Uses ~ (tilde) to avoid double-underscore which can clash with Turbopack's
 // internal chunk-name separator and cause a build panic.
 const VARIANT_PREFIX = '~'
+// Site index > 0 (lib/site-url.ts, resolveSiteIndex) as a suffix of the same segment: /~<variant>~1/de/…
+const SITE_SUFFIX = /~([1-9]\d*)$/
+
+/** Appends the site index to a variant segment; the default site (0) adds nothing. */
+export function withSiteIndex(segment: string, siteIndex: number): string {
+  return siteIndex > 0 ? `${segment}~${siteIndex}` : segment
+}
+
+/** The site index a variant segment carries, 0 when it carries none. */
+export function siteIndexOf(segment: string): number {
+  const match = SITE_SUFFIX.exec(segment.slice(VARIANT_PREFIX.length))
+  return match ? Number(match[1]) : 0
+}
+
+/** The variant dimensions part of a segment: without the `~` prefix and the site suffix. */
+function variantPart(segment: string): string {
+  return segment.slice(VARIANT_PREFIX.length).replace(SITE_SUFFIX, '')
+}
 
 export function resolveVariant(
   getCookie: (name: string) => string | undefined
@@ -31,7 +49,7 @@ export function encodeVariant(resolved: Record<string, string>): string {
 
 export function decodeVariant(segment: string): Record<string, string> {
   const inner = segment.startsWith(VARIANT_PREFIX)
-    ? segment.slice(VARIANT_PREFIX.length)
+    ? variantPart(segment)
     : segment
   const parts = inner.split(SEP)
   const resolved: Record<string, string> = {}
@@ -57,8 +75,7 @@ export function isVariantSegment(segment: string): boolean {
   if (!segment.startsWith(VARIANT_PREFIX)) {
     return false
   }
-  const inner = segment.slice(VARIANT_PREFIX.length)
-  const parts = inner.split(SEP)
+  const parts = variantPart(segment).split(SEP)
   if (parts.length !== VARIANT_DIMENSIONS.length) {
     return false
   }

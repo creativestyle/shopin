@@ -1,6 +1,6 @@
 import { MAX_ITEMS_PER_PAGE } from './pagination'
 
-/** Revalidate time for the generated sitemap.xml (crawl-facing, changes rarely). */
+/** Data Cache lifetime of the BFF reads behind sitemap.xml (the route itself renders per request). */
 export const SITEMAP_REVALIDATE_SECONDS = 3600
 
 /**

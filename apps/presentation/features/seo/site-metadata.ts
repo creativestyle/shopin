@@ -1,7 +1,7 @@
 /**
- * Site-level SEO constants shared by the root layout and the per-template
+ * Site-level SEO constants shared by the locale layout and the per-template
  * metadata builders. Kept in one place because Next.js merges metadata
- * *shallowly*: a page that sets `openGraph` replaces the root layout's object
+ * *shallowly*: a page that sets `openGraph` replaces the locale layout's object
  * entirely, so every builder has to re-state siteName / default image itself.
  */
 
