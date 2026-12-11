@@ -95,6 +95,7 @@
     "errors": {
       "tooManyRequests": "Too many requests. Please wait a moment and try again.",
       "internalServerError": "Something went wrong. Please try again.",
+      "loadFailed": "This page could not be loaded.",
       "validationFailed": "Please check your input."
     }
   },

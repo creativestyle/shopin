@@ -95,6 +95,7 @@
     "errors": {
       "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
       "internalServerError": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+      "loadFailed": "Diese Seite konnte nicht geladen werden.",
       "validationFailed": "Bitte überprüfen Sie Ihre Eingabe."
     }
   },

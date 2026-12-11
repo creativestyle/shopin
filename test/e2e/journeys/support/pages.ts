@@ -864,7 +864,7 @@ export const errorState = {
       .getByRole('button', { name: tPattern('common.retrying') }),
 }
 
-/** Presses the error state's retry, waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. With `slowAnswer` (the data request delayed), it first checks the retry shows it is in progress: labelled as retrying and aria-disabled. */
+/** Presses the error state's retry (again until it takes: a press before hydration does nothing), waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. With `slowAnswer` (the data request delayed), it first checks the retry shows it is in progress: labelled as retrying and aria-disabled. */
 export async function retryWithoutReload(
   page: Page,
   rendered: Locator,
@@ -873,7 +873,10 @@ export async function retryWithoutReload(
   await page.evaluate(() => {
     document.documentElement.dataset.beforeRetry = 'kept'
   })
-  await errorState.retry(page).click()
+  await clickUntilVisible(
+    errorState.retry(page),
+    slowAnswer ? errorState.retrying(page) : rendered.first()
+  )
   if (slowAnswer) {
     await expect(errorState.retrying(page)).toHaveAttribute(
       'aria-disabled',
