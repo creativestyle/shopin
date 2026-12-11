@@ -23,5 +23,11 @@ export const USES_EXTERNAL_STACK = Boolean(
   process.env.E2E_STOREFRONT_URL && process.env.E2E_BFF_URL
 )
 
+/** A second platform storefront, started in maintenance mode (MAINTENANCE_MODE is read at start). */
+export const MAINTENANCE_APP_PORT = 3300
+export const MAINTENANCE_APP_BASE = `http://localhost:${MAINTENANCE_APP_PORT}`
+export const E2E_MAINTENANCE_BYPASS_SECRET =
+  'e2e-maintenance-bypass-do-not-use-in-prod'
+
 /** The draft secret used in .env.e2e and minted in test helpers. */
 export const E2E_DRAFT_SECRET = 'e2e-test-secret-do-not-use-in-prod'

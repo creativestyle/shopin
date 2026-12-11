@@ -51,3 +51,6 @@ export * from './routes'
 
 // Re-export internal request constants
 export * from './internal-request'
+
+// Re-export the maintenance switch
+export * from './maintenance'
