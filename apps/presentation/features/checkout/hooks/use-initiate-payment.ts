@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import { addToast } from '@/components/ui/toast'
 import { cartKeys } from '@/features/cart/cart-keys'
+import { PromoCodeError } from '@/features/cart/promo-code-error'
 import { HttpError } from '@/lib/error-utils'
 import {
   useBffClientMutation,
@@ -14,7 +15,8 @@ import { checkoutKeys } from '../checkout-keys'
 
 /**
  * Starts payment for the shopper's cart; a cart the BFF can no longer take payment for (404, 409) is dropped from
- * every view. 423: an earlier payment of the cart may still pay.
+ * every view. 423: an earlier payment of the cart may still pay. A promo code that stopped applying: the cart is
+ * read again, so the order summary shows the code with its reason and Remove.
  */
 export function useInitiatePayment() {
   const { checkoutService } = useCheckoutService()
@@ -36,6 +38,12 @@ export function useInitiatePayment() {
         // Reset, not remove: every mounted cart view (the header's count too) asks the BFF again
         await queryClient.resetQueries({ queryKey: cartKeys.all })
         addToast({ type: 'info', children: t('orderAlreadyExists') })
+        return
+      }
+      if (error instanceof PromoCodeError) {
+        // Refetch, keeping the checkout on screen meanwhile (a reset would swap it for the loading state)
+        await queryClient.invalidateQueries({ queryKey: cartKeys.all })
+        addToast({ type: 'info', children: t('promoCodeNoLongerApplies') })
         return
       }
       if (HttpError.hasStatusCode(error, 423)) {

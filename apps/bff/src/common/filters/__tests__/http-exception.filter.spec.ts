@@ -74,13 +74,13 @@ describe('HttpErrorFilter', () => {
     const { host, getStatus, getJson } = createHttpHostMock()
     const filter = new HttpErrorFilter()
 
-    filter.catch(new FrontendSafeException('expired'), host)
+    filter.catch(new FrontendSafeException('outOfPeriod'), host)
 
     expect(getStatus()).toBe(400)
     expect(getJson()).toEqual({
       statusCode: 400,
       message: 'Bad request',
-      reason: 'expired',
+      reason: 'outOfPeriod',
     })
   })
 

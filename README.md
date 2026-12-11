@@ -107,8 +107,8 @@ the whole suite against the mock, its catalog part (`commerceCatalogContract`) a
 
   ```bash
   npm run use commerce commercetools auth commercetools   # installs commercetools commerce; auth must match
-  npm run record:contract
-  npm run replay:contract
+  npm run contract:record -w @integrations/commercetools-commerce
+  npm run contract:replay -w @integrations/commercetools-commerce
   ```
 
   Recording reads the credentials from `.env`, makes the catalog and store-config reads (the store, the project)
@@ -117,7 +117,7 @@ the whole suite against the mock, its catalog part (`commerceCatalogContract`) a
   exchange and all headers are left out, and a recording that holds a credential or personal data (names, e-mail
   addresses, addresses, phone numbers, customer and anonymous ids) is refused: nothing is written.
   Recording and replay read the stores from `COMMERCETOOLS_STORE_KEYS` in `.env` (e.g. `en-US:us-store`), not from
-  the shop config's `storeKeys`: set it before `npm run record:contract`.
+  the shop config's `storeKeys`: set it before `npm run contract:record -w @integrations/commercetools-commerce`.
 
 ## Adding a new locale
 

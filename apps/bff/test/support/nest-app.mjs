@@ -1,0 +1,42 @@
+// The built BFF's AppModule started in the test process, on mock commerce, psp and auth, with fresh keys.
+import { after, before } from 'node:test'
+import { randomBytes } from 'node:crypto'
+import { createRequire } from 'node:module'
+import { NestFactory } from '@nestjs/core'
+import cookieParser from 'cookie-parser'
+import { onlyTheMock } from './mock-shop.mjs'
+
+/**
+ * Registers the file's `before`/`after` that start and close the app. Returns `cases`, the node:test options for the
+ * file's cases (a skip when setup installed no mock for one of the categories), and `server()` for supertest.
+ */
+export async function nestApp() {
+  const key = () => randomBytes(32).toString('base64')
+  Object.assign(process.env, {
+    JWT_ENCRYPTION_KEY: key(),
+    JWT_SIGNING_KEY: key(),
+    CSRF_TOKEN_ENCRYPTION_KEY: key(),
+    CSRF_TOKEN_SIGNING_KEY: key(),
+    FRONTEND_URL: 'http://localhost:3000',
+    BFF_RATE_LIMIT_ENABLED: 'false',
+    LOG_LEVEL: 'silent',
+  })
+  const wiring = createRequire(import.meta.url)('@config/shop')
+  const cases = onlyTheMock(wiring, ['commerce', 'psp', 'auth'])
+  const { AppModule } = cases.skip
+    ? {}
+    : await import('../../dist/app.module.js')
+
+  let app
+  before(async () => {
+    if (cases.skip) {
+      return
+    }
+    app = await NestFactory.create(AppModule, { logger: false })
+    app.use(cookieParser())
+    app.setGlobalPrefix('bff')
+    await app.init()
+  })
+  after(() => app?.close())
+  return { cases, server: () => app.getHttpServer() }
+}
