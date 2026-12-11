@@ -30,6 +30,8 @@ export const LineItemResponseSchema = z.object({
   // Attributes that tell this variant apart from its siblings, with display labels
   variantAttributes: z.array(LineItemVariantAttributeResponseSchema).optional(),
   maxQuantity: z.number().int().nonnegative().optional(),
+  // A line a cart discount added as a gift
+  isGift: z.boolean().optional(),
 })
 
 export type LineItemResponse = z.infer<typeof LineItemResponseSchema>
@@ -229,6 +231,14 @@ export class CartFieldsError extends Error {
   constructor(readonly reason: CartFieldsErrorReason) {
     super(`Cart fields rejected: ${reason}`)
     this.name = 'CartFieldsError'
+  }
+}
+
+/** Thrown by `addToCart` when the platform refuses a product or variant that can no longer be bought. */
+export class LineItemNotSoldError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('Product can no longer be bought', options)
+    this.name = 'LineItemNotSoldError'
   }
 }
 

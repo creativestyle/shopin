@@ -351,3 +351,34 @@ describe('mapCartToResponse payment', () => {
     assert.equal(response.paymentInfo, undefined)
   })
 })
+
+describe('mapCartToResponse gift lines', () => {
+  it('marks a line a cart discount added as a gift, and only that one', () => {
+    const cart = {
+      id: 'cart-1',
+      version: 1,
+      totalPrice: money(2000),
+      lineItems: [
+        lineItem({ lineItemMode: 'Standard' }),
+        lineItem({
+          id: 'li-gift',
+          quantity: 1,
+          lineItemMode: 'GiftLineItem',
+          totalPrice: money(0),
+        }),
+      ],
+    } as CartApiResponse
+
+    const mapped = mapCartToResponse(cart, 'en-US')
+    const { lineItems } = mapped
+
+    assert.deepEqual(
+      lineItems.map(({ id, isGift }) => ({ id, isGift })),
+      [
+        { id: 'li-1', isGift: undefined },
+        { id: 'li-gift', isGift: true },
+      ]
+    )
+    assert.equal(CartResponseSchema.safeParse(mapped).success, true)
+  })
+})
