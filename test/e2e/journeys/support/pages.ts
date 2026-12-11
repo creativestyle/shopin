@@ -511,7 +511,7 @@ const amountOf = async (price: Locator) =>
   Number(((await price.textContent()) ?? '').replace(/\D/g, ''))
 
 /** A price in minor units as the storefront prints it in `locale` and its store's currency, e.g. 12,34 € in de-DE. */
-export function formatPrice(priceInCents: number, locale: Locale) {
+function formatPrice(priceInCents: number, locale: Locale) {
   const { currency } = LOCALE_CONFIG[locale]
   return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(
     priceInCents / 100

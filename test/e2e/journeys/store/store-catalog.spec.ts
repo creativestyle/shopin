@@ -85,6 +85,7 @@ test.describe('Store-specific catalog and prices', { tag: '@store' }, () => {
       await expect(
         searchPage.resultHeading(page, left.searchTerm, undefined, store)
       ).toBeVisible()
+      await expect(productList.tiles(page, store)).not.toHaveCount(0)
       await expect(productList.tile(page, left.name, store)).toHaveCount(0)
 
       const response = await page.goto(linkPath(left.path, store))
