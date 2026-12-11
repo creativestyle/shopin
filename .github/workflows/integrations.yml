@@ -1,10 +1,21 @@
 name: Integrations
 
 # Every `npm run use` key, and every integration package removed in turn (each part, each whole vendor with its
-# core), with and without the demo: the legs scripts/ci-matrix.mjs lists. Too many for every pull request.
+# core), with and without the demo: the legs scripts/ci-matrix.mjs lists. On pull requests only when they change
+# what a leg switches, removes or installs.
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'integrations/**'
+      - 'core/integration-kit/**'
+      - 'config/shop/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/integrations.yml'
   workflow_dispatch:
 
 permissions:
