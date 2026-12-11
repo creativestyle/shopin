@@ -6,8 +6,9 @@ import {
   selectionFor,
   serves,
   type InstalledIntegration,
+  type ResolvedIntegrations,
 } from '../shop/shop'
-import { DataSourceFactory } from './data-source.factory'
+import { DataSourceFactory, factoryFor } from './data-source.factory'
 import { BREAKER_FAILURES, CircuitBreaker } from './circuit-breaker'
 
 function stubPackage(id: string, category: string): InstalledIntegration {
@@ -265,10 +266,7 @@ describe('DataSourceFactory platform failures', () => {
       ? ('unavailable' as const)
       : undefined
 
-  function factoryWith(
-    withClassifier: boolean,
-    breaker?: (installed: InstalledIntegration) => CircuitBreaker
-  ) {
+  function integrationsWith(withClassifier: boolean) {
     const packages = (
       ['commerce', 'cms', 'psp', 'search', 'auth'] as const
     ).map((category) => {
@@ -277,7 +275,7 @@ describe('DataSourceFactory platform failures', () => {
         ? { ...stub, integration: { ...stub.integration, classifyError } }
         : stub
     })
-    const integrations = resolveIntegrations(
+    return resolveIntegrations(
       {
         demo: false,
         commerce: 'vendor',
@@ -288,6 +286,15 @@ describe('DataSourceFactory platform failures', () => {
       },
       packages
     )
+  }
+  const portsOf = (integrations: ResolvedIntegrations) =>
+    integrations.all.map((i) => failingPorts[i.integration.descriptor.category])
+
+  function factoryWith(
+    withClassifier: boolean,
+    breaker?: (installed: InstalledIntegration) => CircuitBreaker
+  ) {
+    const integrations = integrationsWith(withClassifier)
     return new DataSourceFactory(
       integrations,
       new Map(
@@ -340,6 +347,24 @@ describe('DataSourceFactory platform failures', () => {
 
     for (let i = 0; i < BREAKER_FAILURES + 1; i++) {
       await expect(port.fail()).rejects.toMatchObject({ status: 503 })
+    }
+
+    expect(failing.fail).toHaveBeenCalledTimes(BREAKER_FAILURES)
+  })
+
+  it("factoryFor (the module's useFactory) keeps a classified integration's breaker across requests: once open, the platform is not reached", async () => {
+    const integrations = integrationsWith(true)
+    const forRequest = factoryFor(integrations)
+    const page = () =>
+      forRequest(
+        selectionFor(integrations, undefined),
+        new Set(),
+        ...portsOf(integrations)
+      ).getServices().pageService as unknown as typeof failing
+    failing.fail.mockClear()
+
+    for (let i = 0; i < BREAKER_FAILURES + 1; i++) {
+      await expect(page().fail()).rejects.toMatchObject({ status: 503 })
     }
 
     expect(failing.fail).toHaveBeenCalledTimes(BREAKER_FAILURES)

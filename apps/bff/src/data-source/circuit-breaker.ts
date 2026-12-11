@@ -70,6 +70,9 @@ export class CircuitBreaker {
   private record(error: unknown, trial: boolean): void {
     if (trial) {
       this.trying = false
+    } else if (this.openedAt !== undefined) {
+      // A call started before it opened: while open, only the trial settles it
+      return
     }
     if (!isPlatformFailure(error)) {
       this.failures = 0

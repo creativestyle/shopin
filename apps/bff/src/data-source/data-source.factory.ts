@@ -6,7 +6,7 @@ import type {
 import type { CapabilitiesResponse } from '@core/contracts/capabilities/capabilities'
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
 import { refusePort, translatePort } from './port-errors'
-import type { CircuitBreaker } from './circuit-breaker'
+import { createBreakers, type CircuitBreaker } from './circuit-breaker'
 import {
   isPlatformSignIn,
   type InstalledIntegration,
@@ -144,4 +144,22 @@ export class DataSourceFactory {
       ),
     }
   }
+}
+
+/** The module's `useFactory`: each request's factory, every request sharing one breaker per classified
+ * integration for the process's life. `ports` in the order of `integrations.all`. */
+export function factoryFor(integrations: ResolvedIntegrations) {
+  const breakers = createBreakers(integrations.all)
+  return (
+    selection: RequestSelection,
+    unavailable: ReadonlySet<InstalledIntegration>,
+    ...ports: unknown[]
+  ) =>
+    new DataSourceFactory(
+      integrations,
+      new Map(integrations.all.map((installed, i) => [installed, ports[i]])),
+      selection,
+      unavailable,
+      breakers
+    )
 }

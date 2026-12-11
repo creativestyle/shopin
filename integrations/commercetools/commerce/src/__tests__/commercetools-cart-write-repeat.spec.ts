@@ -105,6 +105,7 @@ describe('a cart write that failed without an answer', () => {
   for (const [name, failure] of [
     ['no answer', noAnswer],
     ['a timeout', timeout],
+    ['a 502', { statusCode: 502 }],
   ] as const) {
     it(`${name}, the read shows it landed: the read cart, no second write`, async () => {
       const { service, versionsSent, readExpand, writeExpand } = createService({
@@ -193,6 +194,15 @@ describe('a cart write that failed without an answer', () => {
     assert.deepEqual(versionsSent(), [3, 3])
   })
 
+  it('pinned, the repeat meets a conflict: the first error, no success claimed', async () => {
+    const { service, versionsSent } = createService({
+      posts: [noAnswer, conflict],
+      reads: [3],
+    })
+    await assert.rejects(pinnedWrite(service), (e) => e === noAnswer)
+    assert.deepEqual(versionsSent(), [3, 3])
+  })
+
   it('pinned, the version moved: the first error, no success claimed', async () => {
     const { service, versionsSent } = createService({
       posts: [noAnswer],
@@ -200,5 +210,18 @@ describe('a cart write that failed without an answer', () => {
     })
     await assert.rejects(pinnedWrite(service), (e) => e === noAnswer)
     assert.deepEqual(versionsSent(), [3])
+  })
+
+  it('recalculate before payment: no answer, then the repeat meets a conflict: tried again on the version read now', async () => {
+    const { service, versionsSent } = createService({
+      posts: [noAnswer, conflict, 'ok'],
+      reads: [3, 3, 4],
+    })
+    const cart = await service.getCart('cart-1', {
+      recalculate: true,
+      withInventory: false,
+    })
+    assert.equal(cart.version, 5)
+    assert.deepEqual(versionsSent(), [3, 3, 4])
   })
 })

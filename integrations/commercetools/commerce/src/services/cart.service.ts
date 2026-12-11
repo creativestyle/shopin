@@ -294,15 +294,16 @@ export class CartService {
         }
       )
       if (read.version === cartVersion) {
-        // Our first write may land late and refuse this one: unpinned, a moved version reads as landed here too
+        // Our first write may land late and refuse this one: unpinned, a moved version reads as landed here too;
+        // pinned, the first error, as below, since another write may have moved it
         return send(cartVersion).catch((repeatError: unknown) => {
-          if (
-            expectedVersion === undefined &&
-            isConcurrentModificationError(repeatError)
-          ) {
-            return this.getRawCart(cartId, CartService.CART_EXPAND)
+          if (!isConcurrentModificationError(repeatError)) {
+            throw repeatError
           }
-          throw repeatError
+          if (expectedVersion !== undefined) {
+            throw error
+          }
+          return this.getRawCart(cartId, CartService.CART_EXPAND)
         })
       }
       if (expectedVersion !== undefined) {
@@ -372,13 +373,16 @@ export class CartService {
     return this.processCartResponse(body, currentLanguage, withInventory)
   }
 
-  /** CT re-evaluates prices and code states only on a write; idempotent, so one retry after a conflict is safe. */
+  /**
+   * CT re-evaluates prices and code states only on a write; idempotent, so one retry after a conflict, or after a
+   * write that may have landed, is safe.
+   */
   private async recalculate(cartId: string, version: number) {
     const action = [{ action: 'recalculate' }]
     try {
       return await this.updateCartWithActionsRaw(cartId, action, version)
     } catch (error) {
-      if (!isConcurrentModificationError(error)) {
+      if (!isConcurrentModificationError(error) && !mayHaveLanded(error)) {
         throw error
       }
     }

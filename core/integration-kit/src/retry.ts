@@ -1,9 +1,9 @@
 /** Retries after the first attempt. */
-export const RETRY_LIMIT = 2
+const RETRY_LIMIT = 2
 /** The wait before retry n is `RETRY_BASE_DELAY_MS * 2^(n-1)`: 100 ms, then 200 ms. */
-export const RETRY_BASE_DELAY_MS = 100
+const RETRY_BASE_DELAY_MS = 100
 /** A 429 is retried only when its Retry-After asks for this long or less. */
-export const RETRY_AFTER_CAP_MS = 2_000
+const RETRY_AFTER_CAP_MS = 2_000
 
 const RETRIED_STATUSES = new Set([502, 503])
 

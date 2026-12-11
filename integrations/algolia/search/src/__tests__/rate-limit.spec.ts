@@ -47,6 +47,23 @@ describe('rateLimitRequester', () => {
     assert.equal(send.mock.callCount(), 2)
   })
 
+  it('returns the second 429 when the one more send is limited too: two sends', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    const second = answer(429, { 'retry-after': '1' })
+    const { send, requester } = hosts(
+      answer(429, { 'retry-after': '1' }),
+      second
+    )
+    const call = requester.send(request)
+    await settle()
+    mock.timers.tick(1000)
+    await settle()
+    mock.timers.tick(1000)
+    await settle()
+    assert.equal(send.mock.callCount(), 2)
+    assert.equal(await call, second)
+  })
+
   for (const [name, headers] of [
     ['without Retry-After', undefined],
     ['whose Retry-After is over 2 s', { 'retry-after': '3' }],

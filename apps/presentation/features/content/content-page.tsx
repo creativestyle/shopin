@@ -27,28 +27,30 @@ function resolvePageTitle(page: ContentPageResponse, slug: string): string {
  * other pages respect pageTitleVisibility from API.
  */
 export async function ContentPage({ slug, isDraft = false }: ContentPageProps) {
-  let pageData: ContentPageResponse | null = null
-  let error: string | null = null
   const t = await getTranslations('common')
-
+  let pageData: ContentPageResponse
   try {
     pageData = await getContentPage(slug, isDraft)
-  } catch (err) {
-    error = await getCommonErrorMessage(err, () => getTranslations('common'))
-  }
-
-  if (error) {
+  } catch (error) {
+    // The preview route relies on this: an editor sees why the draft failed
+    if (isDraft) {
+      return (
+        <StandardContainer className='p-4'>
+          <ErrorDisplay centered>
+            {await getCommonErrorMessage(error, () =>
+              getTranslations('common')
+            )}
+          </ErrorDisplay>
+        </StandardContainer>
+      )
+    }
+    // The CMS is down: fallback content in the page's frame, never the error page
     return (
-      <StandardContainer className='p-4'>
-        <ErrorDisplay centered>{error}</ErrorDisplay>
-      </StandardContainer>
-    )
-  }
-
-  if (!pageData) {
-    return (
-      <StandardContainer className='p-4'>
-        <div className='text-center'>{t('noDataFound')}</div>
+      <StandardContainer className='flex flex-col items-center gap-2 p-8 text-center'>
+        <h1 className='text-2xl font-bold md:text-3xl'>
+          {t('contentFallbackTitle')}
+        </h1>
+        <p>{t('contentFallbackText')}</p>
       </StandardContainer>
     )
   }

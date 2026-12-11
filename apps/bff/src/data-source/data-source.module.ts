@@ -2,8 +2,7 @@ import { Module, Global, Logger, Scope } from '@nestjs/common'
 import type { CredentialsCheck } from '@core/integration-kit'
 import { REQUEST } from '@nestjs/core'
 import type { Request } from 'express'
-import { DataSourceFactory } from './data-source.factory'
-import { createBreakers } from './circuit-breaker'
+import { DataSourceFactory, factoryFor } from './data-source.factory'
 import {
   isPlatformSignIn,
   optionProviders,
@@ -53,9 +52,6 @@ async function checkCredentials(
   return new Set(unavailable)
 }
 
-// A breaker per classified integration, kept for the process
-const breakers = createBreakers(all)
-
 @Global()
 @Module({
   // Only the integrations setup installed for the shop config
@@ -88,18 +84,7 @@ const breakers = createBreakers(all)
         UNAVAILABLE,
         ...all.map(({ integration }) => integration.port),
       ],
-      useFactory: (
-        selection: RequestSelection,
-        unavailable: Set<InstalledIntegration>,
-        ...ports: unknown[]
-      ) =>
-        new DataSourceFactory(
-          SHOP_INTEGRATIONS,
-          new Map(all.map((installed, i) => [installed, ports[i]])),
-          selection,
-          unavailable,
-          breakers
-        ),
+      useFactory: factoryFor(SHOP_INTEGRATIONS),
     },
   ],
   exports: [

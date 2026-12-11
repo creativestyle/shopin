@@ -126,6 +126,21 @@ describe('CircuitBreaker', () => {
     expect(log.mock.calls.at(-1)![0]).toContain('closed')
   })
 
+  it('stays open when a call that was in flight before it opened succeeds', async () => {
+    const { service, call, answer, fail } = setUp()
+    let finishStale: (value: string) => void = () => undefined
+    answer(() => new Promise((resolve) => (finishStale = resolve)))
+    const stale = service.getPage()
+    answer(down)
+    await fail(BREAKER_FAILURES)
+
+    finishStale('ok')
+    await stale
+
+    await expect(service.getPage()).rejects.toMatchObject({ status: 503 })
+    expect(call).toHaveBeenCalledTimes(BREAKER_FAILURES + 1)
+  })
+
   it('opens again when the one call fails', async () => {
     const { service, call, answer, fail, wait, warn } = setUp()
     answer(down)
