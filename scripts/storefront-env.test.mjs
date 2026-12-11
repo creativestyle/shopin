@@ -3,7 +3,7 @@
 // (FRONTEND_URL): an integration's own names carry its vendor's prefix, as setup's own rule has it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   DEMO_GENERATED,
@@ -14,7 +14,8 @@ import {
 } from "./setup.mjs";
 import { REPO } from "./test-shop.mjs";
 
-const STOREFRONT = "apps/presentation";
+// demo/ too: setup imports its packages into the storefront (DEMO_GENERATED); a shop may delete it
+const STOREFRONT_ROOTS = ["apps/presentation", "demo"];
 
 test("the storefront names no variable an integration declares under its vendor's prefix", async () => {
   const { available } = await findIntegrations(REPO, await loadConfig(REPO));
@@ -31,23 +32,27 @@ test("the storefront names no variable an integration declares under its vendor'
   );
   assert.ok(declared.size, "the integrations declare variables");
 
-  const found = readdirSync(join(REPO, STOREFRONT), { recursive: true })
-    .filter(
-      (path) =>
-        /\.(ts|tsx|js|mjs)$/.test(path) &&
-        !/(^|\/)(node_modules|\.next)\//.test(path) &&
-        ![STOREFRONT_GENERATED, IMAGES_GENERATED, DEMO_GENERATED].includes(
-          `${STOREFRONT}/${path}`,
-        ),
-    )
-    .flatMap((path) => {
-      const text = readFileSync(join(REPO, STOREFRONT, path), "utf8");
-      return (
-        [...declared]
-          // a name at the end of any identifier: NEXT_PUBLIC_<name> would put it in the browser bundle
-          .filter((name) => new RegExp(`${name}(?![A-Za-z0-9_])`).test(text))
-          .map((name) => `${STOREFRONT}/${path}: ${name}`)
-      );
-    });
+  const found = STOREFRONT_ROOTS.filter((root) =>
+    existsSync(join(REPO, root)),
+  ).flatMap((root) =>
+    readdirSync(join(REPO, root), { recursive: true })
+      .filter(
+        (path) =>
+          /\.(ts|tsx|js|mjs)$/.test(path) &&
+          !/(^|\/)(node_modules|\.next|dist)\//.test(path) &&
+          ![STOREFRONT_GENERATED, IMAGES_GENERATED, DEMO_GENERATED].includes(
+            `${root}/${path}`,
+          ),
+      )
+      .flatMap((path) => {
+        const text = readFileSync(join(REPO, root, path), "utf8");
+        return (
+          [...declared]
+            // a name at the end of any identifier: NEXT_PUBLIC_<name> would put it in the browser bundle
+            .filter((name) => new RegExp(`${name}(?![A-Za-z0-9_])`).test(text))
+            .map((name) => `${root}/${path}: ${name}`)
+        );
+      }),
+  );
   assert.deepEqual(found, []);
 });
