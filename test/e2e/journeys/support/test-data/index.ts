@@ -188,3 +188,13 @@ export const DEMO_INTEGRATIONS = {
   cms: { mock: 'Mock content', contentful: 'Contentful' },
   auth: { mock: 'Mock sign-in', commercetools: 'commercetools' },
 } as const
+
+/**
+ * Copy of features the shop does not have (loyalty bonus, reserve in store, store locator, the loyalty club),
+ * in every storefront language: none of it may show again. Not from core/i18n, whose keys for it are gone.
+ */
+export const MISSING_FEATURE_COPY = {
+  buyBox:
+    /loyalty|treuebonus|reserve in store|im store reservieren|store locator/i,
+  menuLink: /^(stores|shopinclub|store locator)$/i,
+}

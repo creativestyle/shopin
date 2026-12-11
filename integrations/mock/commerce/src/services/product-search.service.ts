@@ -1,7 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common'
 import { MOCK_API, MockApi } from '../client/client.module'
 import { LANGUAGE_TOKEN, resolveCurrencyFromLanguage } from '@core/i18n'
-import { ITEMS_PER_PAGE, MIN_PAGE } from '@config/constants'
+import { defaultSort, ITEMS_PER_PAGE, MIN_PAGE } from '@config/constants'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductSearchParams } from '@core/contracts/core/data-source-interfaces'
 import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
@@ -12,17 +12,30 @@ import {
   buildFacetsFromProducts,
   findSearchCatalogueProducts,
   withShopinVariantSummary,
+  isInMockAssortment,
+  STORE_ASSORTMENT,
   type ProductCardWithAttributes,
 } from '../generators'
 import {
   calculatePriceRange,
   filterProductCards,
+  sortProductCards,
 } from '../helpers/product-card-filters'
 
 const MIN_MATCH_COUNT = 8
 const MAX_MATCH_COUNT = 60
 // Terms starting with this match nothing, so the empty search state can be shown
 const NO_MATCH_PREFIX = 'zzz'
+const MIN_FIXTURE_TERM_LENGTH = 3
+
+/** An assortment fixture joins a search whose term (3+ characters) starts a word of its name. */
+export function nameMatchesFixtureTerm(name: string, term: string): boolean {
+  const normalized = term.trim().toLocaleLowerCase()
+  return (
+    normalized.length >= MIN_FIXTURE_TERM_LENGTH &&
+    ` ${name.toLocaleLowerCase()}`.includes(` ${normalized}`)
+  )
+}
 
 /** The mock's own product search; the BFF's neutral search adapter serves results and suggestions from it. */
 @Injectable()
@@ -59,18 +72,26 @@ export class ProductSearchService {
     })
     const label = term.charAt(0).toLocaleUpperCase() + term.slice(1)
 
-    return createShopinProductCardList(faker, count).map((product) => {
-      const name = `${faker.commerce.productAdjective()} ${label} ${faker.commerce.product()}`
-      return {
-        ...product,
-        name,
-        slug: faker.helpers.slugify(name).toLocaleLowerCase(),
-        image: { ...product.image, alt: name },
+    const generated = createShopinProductCardList(faker, count).map(
+      (product) => {
+        const name = `${faker.commerce.productAdjective()} ${label} ${faker.commerce.product()}`
+        return {
+          ...product,
+          name,
+          slug: faker.helpers.slugify(name).toLocaleLowerCase(),
+          image: { ...product.image, alt: name },
+        }
       }
-    })
+    )
+    const fixtures = [
+      STORE_ASSORTMENT.productOutsideAssortment,
+      STORE_ASSORTMENT.productWithExcludedVariant,
+    ]
+      .map((slug) => createShopinProductCardForSlug(faker, slug))
+      .filter((card) => nameMatchesFixtureTerm(card.name, term))
+    return [...fixtures, ...generated]
   }
 
-  // Sort is ignored, matching ProductCollectionService.
   async searchProducts(
     options: ProductSearchParams
   ): Promise<ProductSearchResponse> {
@@ -82,29 +103,35 @@ export class ProductSearchService {
       priceMin,
       priceMax,
       saleOnly,
+      sort = defaultSort('search'),
     } = options
 
-    const allProducts = this.generateMatches(query)
+    const language = this.languageProvider.getCurrentLanguage()
+    const allProducts = this.generateMatches(query).filter((p) =>
+      isInMockAssortment(language, p.slug)
+    )
     if (allProducts.length === 0) {
       return { products: [], facets: [], total: 0 }
     }
 
-    const currency = resolveCurrencyFromLanguage(
-      this.languageProvider.getCurrentLanguage()
-    )
+    const currency = resolveCurrencyFromLanguage(language)
     const priceRange = calculatePriceRange(allProducts)
-    const filteredProducts = filterProductCards(allProducts, {
-      filters,
-      saleOnly,
-      priceMin,
-      priceMax,
-    })
+    const filteredProducts = sortProductCards(
+      filterProductCards(allProducts, {
+        filters,
+        saleOnly,
+        priceMin,
+        priceMax,
+      }),
+      sort
+    )
 
     const facets = buildFacetsFromProducts(allProducts, filteredProducts)
     const offset = (page - 1) * limit
     const pageProducts = withShopinVariantSummary(
       this.mockApi.getFaker(),
-      filteredProducts.slice(offset, offset + limit)
+      filteredProducts.slice(offset, offset + limit),
+      (slug, variantId) => isInMockAssortment(language, slug, variantId)
     )
 
     return {
