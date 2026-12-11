@@ -25,6 +25,13 @@ The store assortment (store = language) is `STORE_ASSORTMENT` in `src/generators
 
 Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
 
+Orders are placed `Open` with no delivery. Shipping is a back-office step: with `MOCK_COMMERCE_TEST_HOOKS=true`,
+`POST /bff/mock-commerce/orders/<order id>/ship` with `{ "deliveries": 1 }` or `{ "deliveries": 2 }` ships the order
+(`shipOrder` in `src/test-hooks`): one delivery with all its items and a DHL parcel with a tracking link, or two, the
+second with a parcel whose carrier has no tracking page and one not tracked yet. Anyone could ship any order there, so
+leave it off on any other BFF, a public demo above all. The route is always mounted and answers 404 unless the variable
+is `true`.
+
 ## Service Provider
 
 `MockServiceProviderImpl` (token `MOCK_SERVICE_PROVIDER`) implements `Port<'commerce'>` from `@core/integration-kit`.

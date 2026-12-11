@@ -7,6 +7,7 @@ import {
 } from '@core/contracts/order/order'
 import type { OrderApiResponse, OrdersListApiResponse } from '../schemas/order'
 import { mapCartToResponse } from './cart'
+import { mapDeliveries } from './delivery'
 import { getLocalizedString } from '../helpers/get-localized-string'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { SHIPPING_METHOD_DELIVERY_TIME_FIELD } from '../schemas/shipping-method-custom'
@@ -87,6 +88,10 @@ export function mapOrderToResponse(
     orderState: deriveOrderState(order.orderState, order.shipmentState),
     providerStatus: providerStatus(order),
     email,
+    deliveries: mapDeliveries(
+      order.shippingInfo?.deliveries,
+      new Set(cartResponse.lineItems.map((line) => line.id))
+    ),
   }
 }
 

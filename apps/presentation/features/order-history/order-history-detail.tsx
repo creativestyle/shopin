@@ -13,6 +13,7 @@ import { OrderDetailStatusCard } from './components/order-detail-status-card'
 import { OrderDetailLineItem } from './components/order-detail-line-item'
 import { OrderDetailSummary } from './components/order-detail-summary'
 import { OrderDetailAddresses } from './components/order-detail-addresses'
+import { OrderDetailDeliveries } from './components/order-detail-deliveries'
 
 interface OrderHistoryDetailProps {
   orderId: string
@@ -116,6 +117,12 @@ export const OrderHistoryDetail: FC<OrderHistoryDetailProps> = ({
           ))}
         </ul>
       </div>
+
+      <OrderDetailDeliveries
+        deliveries={order.deliveries}
+        lineItems={order.lineItems}
+        locale={locale}
+      />
 
       <OrderDetailSummary
         order={order}
