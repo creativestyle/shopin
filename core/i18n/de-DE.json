@@ -256,8 +256,11 @@
       "removed": "Gutscheincode entfernt. Ihre Summe wurde aktualisiert.",
       "errors": {
         "invalid": "Dieser Gutscheincode ist ungültig. Bitte überprüfen Sie den Code und versuchen Sie es erneut.",
-        "expired": "Dieser Gutscheincode ist abgelaufen.",
+        "inactive": "Dieser Gutscheincode ist nicht aktiv.",
+        "outOfPeriod": "Dieser Gutscheincode ist derzeit nicht gültig.",
         "notApplicable": "Dieser Gutscheincode gilt nicht für die Artikel in Ihrem Warenkorb.",
+        "usedUp": "Dieser Gutscheincode wurde bereits so oft wie möglich eingelöst.",
+        "notCombinable": "Dieser Gutscheincode lässt sich nicht mit einem anderen Rabatt in Ihrem Warenkorb kombinieren.",
         "alreadyApplied": "Es ist bereits ein Gutscheincode eingelöst. Bitte entfernen Sie ihn, bevor Sie einen neuen eingeben.",
         "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
         "generic": "Der Gutscheincode konnte nicht eingelöst werden. Bitte versuchen Sie es erneut."
@@ -705,6 +708,7 @@
       "via": "über {interface}"
     },
     "paymentInitiationError": "Fehler beim Initiieren der Zahlung. Bitte versuchen Sie es erneut.",
+    "promoCodeNoLongerApplies": "Ihr Gutscheincode gilt nicht mehr. Entfernen Sie ihn in der Bestellübersicht, um fortzufahren.",
     "paymentInProgress": "Für diesen Warenkorb wird bereits eine Zahlung bearbeitet. Falls sie nicht durchgeht, versuchen Sie es in einigen Minuten erneut.",
     "processingOrder": "Ihre Bestellung wird verarbeitet...",
     "retry": "Erneut versuchen",
