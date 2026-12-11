@@ -33,7 +33,8 @@ picks, in this order:
    commercetools declares `commercetools.com`, so every region's and cloud's image CDN gets its size suffixes;
    Contentful declares `images.ctfassets.net`.
 2. **The shop's image CDN**, for an `https://` image whose host is exactly one of the allowed source hosts:
-   - `NEXT_PUBLIC_IMAGE_CDN_URL`: the CDN URL with `{width}` and `{url}` (the source URL as given), once each, e.g.
+   - `NEXT_PUBLIC_IMAGE_CDN_URL`: the CDN URL with `{width}` and `{url}` (the source URL as given), once each, `{url}`
+     last, not in a query or fragment, e.g.
      Cloudinary fetch `https://res.cloudinary.com/<cloud>/image/fetch/w_{width}/{url}` or Cloudflare Image Resizing
      `https://<zone>/cdn-cgi/image/width={width}/{url}`.
    - `NEXT_PUBLIC_IMAGE_CDN_HOSTS`: the allowed source hosts, comma-separated, exact names (no scheme, port, path or

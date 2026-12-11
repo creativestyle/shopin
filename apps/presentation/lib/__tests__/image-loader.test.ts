@@ -177,7 +177,12 @@ describe('imageProps with an image CDN', () => {
       ALLOWED,
       'NEXT_PUBLIC_IMAGE_CDN_URL',
     ],
-    // in a query or fragment, a source's own `?…&w=` or `#` would override or cut the width
+    // not last, or in a query or fragment: a source's own `?…&w=` or `#` would override or cut the width
+    [
+      'https://cdn.example/{url}?w={width}',
+      ALLOWED,
+      'NEXT_PUBLIC_IMAGE_CDN_URL',
+    ],
     [
       'https://cdn.example/?url={url}&w={width}',
       ALLOWED,
