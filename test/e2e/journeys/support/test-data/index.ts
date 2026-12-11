@@ -206,4 +206,11 @@ export const MISSING_FEATURE_COPY = {
   buyBox:
     /loyalty|treuebonus|reserve in store|im store reservieren|store locator/i,
   menuLink: /^(stores|shopinclub|store locator)$/i,
+  /** A loyalty bonus or points: no shop can configure a loyalty programme yet. */
+  signIn: {
+    'en-US':
+      /loyalty|\b(?:collect|earn)\s+(?:[\w%-]+\s+){0,2}?(?<!pickup\s)(?:points?|rewards?)\b/i,
+    'de-DE':
+      /treue|(?<!abhol)punkte\s+sammeln|samm(?:le|eln)\s+(?:\S+\s+){0,3}?\S*(?<!abhol)(?:punkte?|prämien?)\b/i,
+  }[LOCALE],
 }

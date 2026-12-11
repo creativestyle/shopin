@@ -1,4 +1,9 @@
-import { Injectable, Inject, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  Injectable,
+  Inject,
+  NotFoundException,
+} from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
 import { LANGUAGE_TOKEN, getLocalizedString } from '@core/i18n'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
@@ -10,7 +15,6 @@ import {
 } from '@core/contracts/cart/cart'
 import type {
   CartResponse,
-  DiscountCodeErrorReason,
   DiscountCodeResponse,
   SetCartFieldsRequest,
   SetBillingAddressRequest,
@@ -35,6 +39,12 @@ import {
   createShopinPrice,
   createShopinLineItem,
 } from '../generators/shopin-cart'
+import { createShopinProductCardForSlug } from '../generators/shopin-product-cards'
+import {
+  isInMockAssortment,
+  selectionProductSlugs,
+} from '../generators/shopin-store-assortment'
+import { MOCK_API, type MockApi } from '../client/client.module'
 import {
   MockSessionService,
   customerOwner,
@@ -52,9 +62,12 @@ const MOCK_DELIVERY_TIMES: Record<string, Record<string, string>> = {
 // Cart IDs are stored in cookies, so we just need to persist cart data by ID
 export const cartStore = new Map<string, CartResponse>()
 
-/** Every write is a new version, as on commercetools. */
+/** Every write is a new version and re-evaluates the codes, as on commercetools. */
 export function saveCart(cart: CartResponse) {
-  cartStore.set(cart.id, { ...cart, version: (cart.version ?? 0) + 1 })
+  cartStore.set(cart.id, {
+    ...withDiscountCodes(cart, cart.discountCodes ?? []),
+    version: (cart.version ?? 0) + 1,
+  })
 }
 // Cart id -> owner: the customer once known, the guest session before
 export const cartOwnerStore = new Map<string, string>()
@@ -62,33 +75,44 @@ export const cartOwnerStore = new Map<string, string>()
 /** Fixture codes covering each outcome. Anything unlisted is treated as invalid. */
 export const MOCK_DISCOUNT_CODES: Record<
   string,
-  { discountInCents: number } | { reason: DiscountCodeErrorReason }
+  | { discountInCents: number; minSubtotalInCents?: number }
+  | { reason: NonNullable<DiscountCodeResponse['reason']> }
 > = {
   SAVE10: { discountInCents: 1000 },
   SAVE5: { discountInCents: 500 },
-  EXPIRED: { reason: 'expired' },
-  NOTYET: { reason: 'notApplicable' },
+  // Applies while the items sum to 100.00 or more; fewer items make it stop applying
+  OVER100: { discountInCents: 1000, minSubtotalInCents: 10000 },
+  INACTIVE: { reason: 'inactive' },
+  EXPIRED: { reason: 'outOfPeriod' },
+  NOTYET: { reason: 'outOfPeriod' },
+  USEDUP: { reason: 'usedUp' },
 }
 
-/** The cart with these codes, its discount the sum of their fixtures. */
+/** The cart with these codes, each applied or not with its reason; the discount sums the applied ones. */
 function withDiscountCodes(
   cart: CartResponse,
-  codes: DiscountCodeResponse[]
+  codes: Pick<DiscountCodeResponse, 'id' | 'code'>[]
 ): CartResponse {
-  const discountInCents = codes.reduce((sum, { code }) => {
+  let discountInCents = 0
+  const evaluated = codes.map(({ id, code }): DiscountCodeResponse => {
     const fixture = MOCK_DISCOUNT_CODES[code]
-    return (
-      sum +
-      (fixture && 'discountInCents' in fixture ? fixture.discountInCents : 0)
-    )
-  }, 0)
+    if (fixture && 'reason' in fixture) {
+      return { id, code, applied: false, reason: fixture.reason }
+    }
+    const minSubtotal = fixture?.minSubtotalInCents ?? 0
+    if (!fixture || cart.subtotal.regularPriceInCents < minSubtotal) {
+      return { id, code, applied: false, reason: 'notApplicable' }
+    }
+    discountInCents += fixture.discountInCents
+    return { id, code, applied: true }
+  })
   const discountAmount =
     discountInCents > 0
       ? createShopinPrice(discountInCents, cart.currency)
       : undefined
   return {
     ...cart,
-    discountCodes: codes.length > 0 ? codes : undefined,
+    discountCodes: evaluated.length > 0 ? evaluated : undefined,
     discountAmount,
     grandTotal: computeGrandTotal({ ...cart, discountAmount }),
   }
@@ -160,9 +184,29 @@ export class CartService {
   constructor(
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
     private readonly logger: PinoLogger,
-    private readonly sessionService: MockSessionService
+    private readonly sessionService: MockSessionService,
+    @Inject(MOCK_API) private readonly mockApi: MockApi
   ) {
     this.logger.setContext(CartService.name)
+  }
+
+  /** Refuses (400) a product or variant the language's store does not sell. */
+  private checkAssortment(productId: string, variantId?: string) {
+    const language = this.languageProvider.getCurrentLanguage()
+    const slugs = selectionProductSlugs(language)
+    if (slugs.length === 0) {
+      return
+    }
+    // Selections name products by slug; the cart knows only the product id
+    const faker = this.mockApi.getFaker()
+    const slug = slugs.find(
+      (s) => createShopinProductCardForSlug(faker, s).id === productId
+    )
+    if (!isInMockAssortment(language, slug ?? productId, variantId)) {
+      throw new BadRequestException(
+        `Product ${productId} is not in the store's assortment`
+      )
+    }
   }
 
   // A fixture field, like the discount codes
@@ -229,6 +273,7 @@ export class CartService {
     quantity?: number
   ): Promise<CartResponse> {
     const cart = await this.getCart(cartId)
+    this.checkAssortment(productId, variantId)
     const resolvedQuantity = quantity ?? 1
     const itemPriceInCents = 1000
     const newLineItem = createShopinLineItem(
@@ -318,24 +363,19 @@ export class CartService {
       throw new DiscountCodeError('alreadyApplied')
     }
 
-    const fixture = MOCK_DISCOUNT_CODES[normalizedCode]
-    if (!fixture) {
+    if (!MOCK_DISCOUNT_CODES[normalizedCode]) {
       throw new DiscountCodeError('invalid')
     }
-    if ('reason' in fixture) {
-      throw new DiscountCodeError(fixture.reason)
+    const next = withDiscountCodes(cart, [
+      ...kept,
+      { id: `mock-discount-${normalizedCode}`, code: normalizedCode },
+    ])
+    const added = next.discountCodes?.at(-1)
+    if (added?.reason) {
+      throw new DiscountCodeError(added.reason)
     }
 
-    return this.save(
-      withDiscountCodes(cart, [
-        ...kept,
-        {
-          id: `mock-discount-${normalizedCode}`,
-          code: normalizedCode,
-          applied: true,
-        },
-      ])
-    )
+    return this.save(next)
   }
 
   async removeDiscountCode(
@@ -343,14 +383,12 @@ export class CartService {
     discountCodeId: string
   ): Promise<CartResponse> {
     const cart = await this.getCart(cartId)
-    return this.save(
-      withDiscountCodes(
-        cart,
-        (cart.discountCodes ?? []).filter(
-          (entry) => entry.id !== discountCodeId
-        )
-      )
-    )
+    return this.save({
+      ...cart,
+      discountCodes: cart.discountCodes?.filter(
+        (entry) => entry.id !== discountCodeId
+      ),
+    })
   }
 
   async getActiveCart(): Promise<CartResponse | null> {
