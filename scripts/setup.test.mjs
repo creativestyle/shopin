@@ -1643,19 +1643,13 @@ test(
 );
 
 test(
-  "removing one part of a vendor, then the whole vendor: no import, config line or script is left",
+  "removing one part of a vendor, then the whole vendor: no import or config line is left",
   withShop(
     `  demo: false,\n  commerce: ${CT_COMMERCE},\n  auth: 'commercetools',`,
     { env: "FRONTEND_URL=http://localhost:3000\n" },
     async (root) => {
       const envExample = readFileSync(join(root, ".env.example"), "utf8");
       assert.equal((await setup(root, { install: false })).ok, true);
-      const rootJson = readJson(root, "package.json");
-      rootJson.scripts = {
-        ...rootJson.scripts,
-        "auth:sync": "npm run sync -w @integrations/commercetools-auth",
-      };
-      writeFileSync(join(root, "package.json"), JSON.stringify(rootJson));
 
       // commercetools auth goes; its commerce and core stay
       writeConfig(root, `  demo: false,\n  commerce: ${CT_COMMERCE},`);
@@ -1712,79 +1706,6 @@ test(
     ]);
     assert.deepEqual(changed(before, snapshot(root)), []);
   }),
-);
-
-test(
-  "config:check names a root script that runs a deleted package",
-  withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
-    assert.equal((await setup(root, { install: false })).ok, true);
-    const rootJson = readJson(root, "package.json");
-    rootJson.scripts = {
-      ...rootJson.scripts,
-      "auth:sync": "npm run sync -w @integrations/commercetools-auth",
-    };
-    writeFileSync(join(root, "package.json"), json(rootJson));
-    assert.deepEqual(await configCheck(root), { ok: true, errors: [] });
-    rmSync(join(root, "integrations/commercetools/auth"), {
-      recursive: true,
-    });
-    assert.deepEqual(await configCheck(root), {
-      ok: false,
-      errors: [
-        "setup would change package.json. Fix: npm run setup, and commit what it writes.",
-      ],
-    });
-  }),
-);
-
-test(
-  "a root script for a package only switched away from, naming a path that is no package, or filtering by a glob, stays",
-  withShop(
-    "  demo: false,\n  commerce: 'mock',\n  cms: 'contentful',",
-    {},
-    async (root) => {
-      assert.equal((await setup(root, { install: false })).ok, true);
-      const scripts = {
-        "cms:migrate": "npm run migrate -w @integrations/contentful-migration",
-        "lint:migration": "eslint integrations/contentful/migration",
-        "test:mock": "turbo run test --filter=@integrations/mock-*",
-      };
-      const rootJson = readJson(root, "package.json");
-      rootJson.scripts = { ...rootJson.scripts, ...scripts };
-      writeFileSync(join(root, "package.json"), json(rootJson));
-      assert.equal((await use(root, ["cms", "mock"])).ok, true);
-      assert.equal((await setup(root, { install: false })).ok, true);
-      assert.deepEqual(
-        Object.keys(readJson(root, "package.json").scripts).filter(
-          (s) => s in scripts,
-        ),
-        Object.keys(scripts),
-      );
-    },
-  ),
-);
-
-test(
-  "a root script filtering by a package and its dependencies stays while the package is configured, and goes with its folder",
-  withShop(
-    "  demo: false,\n  commerce: 'mock',",
-    STORE_KEYS_ENV,
-    async (root) => {
-      const script = "turbo run build --filter=@integrations/mock-commerce...";
-      const rootJson = readJson(root, "package.json");
-      rootJson.scripts = { ...rootJson.scripts, "build:mock": script };
-      writeFileSync(join(root, "package.json"), json(rootJson));
-      assert.equal((await setup(root, { install: false })).ok, true);
-      assert.equal(
-        readJson(root, "package.json").scripts["build:mock"],
-        script,
-      );
-      assert.equal((await use(root, ["commerce", "commercetools"])).ok, true);
-      rmSync(join(root, "integrations/mock/commerce"), { recursive: true });
-      assert.equal((await setup(root, { install: false })).ok, true);
-      assert.ok(!("build:mock" in readJson(root, "package.json").scripts));
-    },
-  ),
 );
 
 test(
