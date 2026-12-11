@@ -1,6 +1,7 @@
 // `@core/integration-kit/testing`: what an integration's own tests use to show it holds its category's contract.
 import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import { ProductResponseSchema } from '@core/contracts/product/product'
+import { VariantSaleStatusSchema } from '@core/contracts/product/variant-sale-status'
 import {
   ProductCollectionResponseSchema,
   type ProductCollectionResponse,
@@ -117,6 +118,8 @@ const PAGE = 12
 /** Smaller than a test catalog (an integration's fake API may hold only 3 products), so a service that drops the
  * limit is seen */
 const COLLECTION_PAGE = 2
+/** An id no product has */
+const NO_SUCH_PRODUCT = 'zzz-contract-no-such-product'
 
 /** The catalog reads: a collection from the navigation, its first product, a search for it. Answers that product */
 async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
@@ -188,6 +191,19 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
         'a product without id or name'
       )
       return found
+    })
+    await check('getSaleStatus', VariantSaleStatusSchema.array(), async () => {
+      const statuses = await s.productService.getSaleStatus([
+        { productId: NO_SUCH_PRODUCT },
+        { productId: listed.id },
+      ])
+      expect(
+        statuses.length === 2 &&
+          statuses[0]?.sold === false &&
+          statuses[1]?.sold === true,
+        'not an unknown product unsold and the listed one sold, in the order asked'
+      )
+      return statuses
     })
     await check('searchProducts', ProductSearchResponseSchema, () =>
       s.productSearchService.searchProducts({ query: listed.name, limit: PAGE })
@@ -517,6 +533,37 @@ export async function commerceContract({
       'the new order is not listed'
     )
     return orders
+  })
+  await check('addLineItems', CartResponseSchema, async () => {
+    const next = await carts.createCart()
+    const cart = await carts.addLineItems(next.id, [
+      { productId: listed.id, quantity: 2 },
+      { productId: listed.id, quantity: 1 },
+    ])
+    const added = cart.lineItems
+      .filter((l) => l.productId === listed.id)
+      .reduce((sum, l) => sum + l.quantity, 0)
+    expect(added === 3, 'not every line added with its quantity')
+    return cart
+  })
+  // one line refused adds none of them
+  await check('addLineItems', undefined, async () => {
+    const next = await carts.createCart()
+    const refused = await carts
+      .addLineItems(next.id, [
+        { productId: listed.id, quantity: 1 },
+        { productId: NO_SUCH_PRODUCT, quantity: 1 },
+      ])
+      .then(
+        () => undefined,
+        (error: unknown) => error
+      )
+    expect(
+      (refused as Error | undefined)?.name === 'LineItemNotSoldError',
+      'an unknown product is not refused as no longer sold'
+    )
+    const cart = await carts.getCart(next.id)
+    expect(cart.lineItems.length === 0, 'a refused update added lines')
   })
   await check('removeCartItem', CartResponseSchema, async () => {
     const next = await carts.createCart()

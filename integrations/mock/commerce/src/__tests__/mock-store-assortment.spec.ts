@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { before, describe, it, mock } from 'node:test'
 import { BadRequestException, NotFoundException } from '@nestjs/common'
+import { LineItemNotSoldError } from '@core/contracts/cart/cart'
 import type { Faker } from '@faker-js/faker' with {
   'resolution-mode': 'import',
 }
@@ -182,10 +183,12 @@ describe('mock store assortment', () => {
       return service.addToCart(cart.id, productId, variantId)
     }
 
-    it('refuses the product outside the de-DE store with a 400', async () => {
+    it('refuses the product outside the de-DE store as no longer sold, a 400 on the cart route', async () => {
       await assert.rejects(
         addToCart('de-DE', productOutsideAssortment, '1'),
-        BadRequestException
+        (error: unknown) =>
+          error instanceof LineItemNotSoldError &&
+          error.cause instanceof BadRequestException
       )
       const cart = await addToCart('en-US', productOutsideAssortment, '1')
       assert.equal(cart.itemCount, 1)
@@ -194,7 +197,7 @@ describe('mock store assortment', () => {
     it('refuses only the excluded variant in the de-DE store', async () => {
       await assert.rejects(
         addToCart('de-DE', productWithExcludedVariant, '2'),
-        BadRequestException
+        LineItemNotSoldError
       )
       const cart = await addToCart('de-DE', productWithExcludedVariant, '1')
       assert.equal(cart.itemCount, 1)
@@ -203,6 +206,41 @@ describe('mock store assortment', () => {
     it('adds a product no selection names in the de-DE store', async () => {
       const cart = await addToCart('de-DE', 'e2e-regular-product', '1')
       assert.equal(cart.itemCount, 1)
+    })
+  })
+
+  describe('sale status', () => {
+    const saleStatus = (language: Language, slug: string, variantId: string) =>
+      new ProductService(mockApi(language), languageOf(language)).getSaleStatus(
+        [
+          {
+            productId: createShopinProductCardForSlug(fakers[language], slug)
+              .id,
+            variantId,
+          },
+        ]
+      )
+
+    it('reports the product outside the de-DE store as not sold', async () => {
+      assert.deepEqual(
+        await saleStatus('de-DE', productOutsideAssortment, '1'),
+        [{ sold: false }]
+      )
+      assert.deepEqual(
+        await saleStatus('en-US', productOutsideAssortment, '1'),
+        [{ sold: true }]
+      )
+    })
+
+    it('reports only the excluded variant as not sold in the de-DE store', async () => {
+      assert.deepEqual(
+        await saleStatus('de-DE', productWithExcludedVariant, '2'),
+        [{ sold: false }]
+      )
+      assert.deepEqual(
+        await saleStatus('de-DE', productWithExcludedVariant, '1'),
+        [{ sold: true }]
+      )
     })
   })
 })

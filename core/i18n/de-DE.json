@@ -638,6 +638,23 @@
     "next": "Weiter",
     "pageOf": "Seite {current} von {total}",
     "viewOrder": "Bestellung ansehen",
+    "orderAgain": {
+      "button": "Erneut bestellen",
+      "adding": "Wird hinzugefügt...",
+      "added": "Die Artikel dieser Bestellung wurden zum Warenkorb hinzugefügt.",
+      "addedAvailable": "Die verfügbaren Artikel dieser Bestellung wurden zum Warenkorb hinzugefügt.",
+      "notAdded": "Nicht alles konnte hinzugefügt werden:",
+      "noneAdded": "Keiner der Artikel dieser Bestellung konnte zum Warenkorb hinzugefügt werden: {lines}",
+      "leftOutLine": "{name} ({reason})",
+      "reasons": {
+        "not-sold": "nicht mehr erhältlich",
+        "out-of-stock": "nicht vorrätig",
+        "not-added": "bitte erneut hinzufügen",
+        "quantity-limit": "Höchstmenge im Warenkorb erreicht"
+      },
+      "notFound": "Diese Bestellung wurde nicht gefunden.",
+      "error": "Die Artikel dieser Bestellung konnten nicht zum Warenkorb hinzugefügt werden. Bitte versuchen Sie es erneut."
+    },
     "lastOrder": "Letzte Bestellung",
     "deliveryTime": "Lieferzeit",
     "deliveryTimeValue": "2-3 Wochen",
