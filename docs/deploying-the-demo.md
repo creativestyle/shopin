@@ -17,8 +17,8 @@ over the storefront before building. These notes are what each deploy needs from
    copy silently drops what changed here, such as image hosts setup now writes to
    `apps/presentation/lib/images.generated.ts`, or a provider added to the root layout. The `next.config.ts` copy keeps
    `images.remotePatterns: []` and the `import './lib/image-loader'` line, so remote images never go through Next's
-   optimizer and a malformed `NEXT_PUBLIC_IMAGE_CDN_*` setting stops the build; set those two variables to keep the
-   commercetools sample images resized.
+   optimizer and a malformed `NEXT_PUBLIC_IMAGE_CDN_*` setting stops the build. The commercetools sample images (on
+   `storage.googleapis.com`, a host every public bucket shares) stay unoptimised, served as they are.
 3. **Build** each app as in CI (`npm ci`, `npm run setup`, the build), with the environment the configured
    integrations name in their descriptors (`env`); `npm run config:check` before the build catches a tree that is not
    what the config asks for. Run the BFF with `NODE_ENV=production` in the BFF process itself (`npm run start:local`

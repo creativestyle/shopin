@@ -114,6 +114,13 @@ describe('imageProps with an image CDN', () => {
     })
   })
 
+  it('puts a source holding $& or $1 into the CDN URL as it is', () => {
+    const src = 'https://media.example/a$&b$1.jpg'
+    expect(urlAt(load(CLOUDINARY, ALLOWED).imageProps(src), src, 100)).toBe(
+      `https://res.cloudinary.com/demo/image/fetch/w_100/${src}`
+    )
+  })
+
   it('gives no CDN URL for a source outside the allowed hosts', () => {
     const { imageProps } = load(CLOUDINARY, ALLOWED)
     for (const src of [
@@ -162,6 +169,22 @@ describe('imageProps with an image CDN', () => {
     ],
     [
       'https://res.cloudinary.com/x/w_{width}/{url}/{url}',
+      ALLOWED,
+      'NEXT_PUBLIC_IMAGE_CDN_URL',
+    ],
+    [
+      'https://res.cloudinary.com/x/w_{width}/h_{width}/{url}',
+      ALLOWED,
+      'NEXT_PUBLIC_IMAGE_CDN_URL',
+    ],
+    // in a query or fragment, a source's own `?…&w=` or `#` would override or cut the width
+    [
+      'https://cdn.example/?url={url}&w={width}',
+      ALLOWED,
+      'NEXT_PUBLIC_IMAGE_CDN_URL',
+    ],
+    [
+      'https://cdn.example/w_{width}#{url}',
       ALLOWED,
       'NEXT_PUBLIC_IMAGE_CDN_URL',
     ],

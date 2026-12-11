@@ -24,10 +24,12 @@ function readImageCdn() {
     !URL.canParse(pattern) ||
     new URL(pattern).protocol !== 'https:' ||
     !once('{width}') ||
-    !once('{url}')
+    !once('{url}') ||
+    // In a query or fragment, the source's own `?…&w=` or `#` would override or cut the width
+    /[?#].*\{url\}/s.test(pattern)
   ) {
     throw new Error(
-      `${CDN_URL} must be an https:// URL holding {width} and {url} once each`
+      `${CDN_URL} must be an https:// URL holding {width} and {url} once each, {url} before any ? or #`
     )
   }
   const bad = hosts.find((h) => !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h))

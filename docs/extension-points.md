@@ -44,9 +44,9 @@ picks, in this order:
      the CDN to the same hosts (Cloudinary: _Allowed fetch domains_ under Security; Cloudflare: _Resize images from
      any origin_ off), or anyone can use it to resize any image on the web at the shop's cost.
    - A source the CDN cannot fetch shows as a broken image; the storefront server is not involved.
-3. **Unoptimised:** any other remote image loads as given, one size, no `srcset`. Without an image CDN that includes
-   the commercetools sample data's images on `storage.googleapis.com`, which then load full size; a shop that keeps
-   them allows `storage.googleapis.com` for its CDN.
+3. **Unoptimised:** any other remote image loads as given, one size, no `srcset`. That includes the commercetools sample
+   data's images on `storage.googleapis.com`: every public Google Cloud Storage bucket shares that host, so allowing
+   it would let the CDN resize any bucket's images. They stay unoptimised (served as they are).
 
 ## The contracts stay one package
 
