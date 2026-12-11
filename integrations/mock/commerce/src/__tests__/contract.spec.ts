@@ -8,7 +8,7 @@ import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
 import { commerceContract } from '@core/integration-kit/testing'
-import { MockApiModule, integration } from '..'
+import { MockApiModule, deliverOrder, integration, shipOrder } from '..'
 
 let owner: CommerceOwner | undefined
 const silent = () => undefined
@@ -53,6 +53,10 @@ async function contract(sabotage?: (services: Services) => void) {
     services,
     actAs: (next) => (owner = next),
     discountCode: 'SAVE10',
+    deliverOrder: async (orderId) => {
+      shipOrder(orderId, 1)
+      deliverOrder(orderId)
+    },
   })
 }
 
@@ -237,6 +241,27 @@ const sabotages: [string, (services: Services) => void, string?][] = [
           : getOrder.call(s.orderService, id)
     },
     'hands any signed-in customer the order last created',
+  ],
+  [
+    'createReturn',
+    (s) => (s.orderService.createReturn = (id) => s.orderService.getOrder(id)),
+    'records nothing',
+  ],
+  [
+    'createReturn',
+    (s) => {
+      const orders = s.orderService
+      const { createReturn, getOrder } = orders
+      // the order's version now, whatever the BFF checked
+      orders.createReturn = async (id, ...rest) =>
+        createReturn.call(
+          orders,
+          id,
+          (await getOrder.call(orders, id)).version ?? 0,
+          rest[1]
+        )
+    },
+    'writes at any version',
   ],
 ]
 for (const [method, sabotage, label] of sabotages) {

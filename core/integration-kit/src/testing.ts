@@ -36,6 +36,8 @@ export interface CommerceContractTarget {
   actAs(owner: CommerceOwner): void
   /** A code the platform accepts; without one, the discount methods are not called */
   discountCode?: string
+  /** Ships and delivers an order, as the back office does; without it, createReturn is not called */
+  deliverOrder?(orderId: string): Promise<void>
 }
 
 const REFUSED = Symbol('refused')
@@ -222,10 +224,87 @@ export async function commerceCatalogContract(
  * linked from an outside sign-in with addresses, wishlist and an order), each answer parsed with its contract
  * schema. Returns the problems; none when the port holds.
  */
+/**
+ * Returns on a delivered order: a platform may itself refuse a return of an undelivered one, which the BFF never asks
+ * for. The BFF checks what may go back; the port records it, at the version the BFF checked.
+ */
+async function returns(
+  check: ReturnType<typeof checker>,
+  s: PortServices['commerce'],
+  orderId: string,
+  {
+    deliverOrder,
+    actAs,
+    owner,
+    others,
+  }: Required<Pick<CommerceContractTarget, 'deliverOrder' | 'actAs'>> & {
+    owner: CommerceOwner
+    others: CommerceOwner[]
+  }
+): Promise<void> {
+  await deliverOrder(orderId)
+  const delivered = await check('getOrder', OrderResponseSchema, () =>
+    s.orderService.getOrder(orderId)
+  )
+  if (!delivered) {
+    return
+  }
+  const version = delivered.version ?? 0
+  for (const owner of others) {
+    actAs(owner)
+    await check('createReturn', undefined, async () => {
+      const returned = await s.orderService
+        .createReturn(orderId, version, returnOf(delivered))
+        .catch(refused)
+      expect(returned === REFUSED, 'another owner returned items of the order')
+    })
+  }
+  actAs(owner)
+  const returned = await check(
+    'createReturn',
+    OrderResponseSchema,
+    async () => {
+      const after = await s.orderService.createReturn(
+        orderId,
+        version,
+        returnOf(delivered)
+      )
+      const [item] = after.returnItems
+      expect(
+        after.returnItems.length === 1 &&
+          item?.lineItemId === delivered.lineItems[0]?.id &&
+          item?.quantity === 1 &&
+          item?.reason === 'damaged' &&
+          item?.status === 'requested',
+        'not one requested item of the line, with its reason'
+      )
+      return after
+    }
+  )
+  await check('createReturn', undefined, async () => {
+    const stale = await s.orderService
+      .createReturn(orderId, version, returnOf(delivered))
+      .catch((error: unknown) => error)
+    expect(
+      (stale as { getStatus?: () => number })?.getStatus?.() === 409,
+      'a return at a version the order has left is not a conflict'
+    )
+  })
+  await check('getOrder', OrderResponseSchema, async () => {
+    const read = await s.orderService.getOrder(orderId)
+    expect(
+      read.returnItems.length === (returned?.returnItems.length ?? 1),
+      'the return is not on the order'
+    )
+    return read
+  })
+}
+
 export async function commerceContract({
   services: s,
   actAs,
   discountCode,
+  deliverOrder,
 }: CommerceContractTarget): Promise<string[]> {
   const problems: string[] = []
   const check = checker(problems)
@@ -507,62 +586,26 @@ export async function commerceContract({
       `contract|${run}-other`
     )
   )
-  for (const owner of [
+  const others: CommerceOwner[] = [
     { anonymousId: 'contract-other' },
     ...(other ? [{ customerId: other.id }] : []),
-  ]) {
+  ]
+  for (const owner of others) {
     actAs(owner)
     await check('getOrder', undefined, async () => {
       const read = await s.orderService.getOrder(order?.id ?? '').catch(refused)
       expect(read === REFUSED, 'another owner read the order')
     })
-    await check('createReturn', undefined, async () => {
-      const returned = await s.orderService
-        .createReturn(order?.id ?? '', order?.version ?? 0, returnOf(order))
-        .catch(refused)
-      expect(returned === REFUSED, 'another owner returned items of the order')
-    })
   }
   actAs({ customerId: customer.id })
-  // The BFF checks what may go back; the port records it, at the version the BFF checked
-  const returned = await check(
-    'createReturn',
-    OrderResponseSchema,
-    async () => {
-      const after = await s.orderService.createReturn(
-        order?.id ?? '',
-        order?.version ?? 0,
-        returnOf(order)
-      )
-      const [item] = after.returnItems
-      expect(
-        after.returnItems.length === 1 &&
-          item?.lineItemId === order?.lineItems[0]?.id &&
-          item?.quantity === 1 &&
-          item?.reason === 'damaged' &&
-          item?.status === 'requested',
-        'not one requested item of the line, with its reason'
-      )
-      return after
-    }
-  )
-  await check('createReturn', undefined, async () => {
-    const stale = await s.orderService
-      .createReturn(order?.id ?? '', order?.version ?? 0, returnOf(order))
-      .catch((error: unknown) => error)
-    expect(
-      (stale as { getStatus?: () => number })?.getStatus?.() === 409,
-      'a return at a version the order has left is not a conflict'
-    )
-  })
-  await check('getOrder', OrderResponseSchema, async () => {
-    const read = await s.orderService.getOrder(order?.id ?? '')
-    expect(
-      read.returnItems.length === (returned?.returnItems.length ?? 1),
-      'the return is not on the order'
-    )
-    return read
-  })
+  if (deliverOrder && order) {
+    await returns(check, s, order.id, {
+      deliverOrder,
+      actAs,
+      owner: { customerId: customer.id },
+      others,
+    })
+  }
   await check('getOrders', OrdersResponseSchema, async () => {
     const orders = await s.orderService.getOrders()
     expect(
