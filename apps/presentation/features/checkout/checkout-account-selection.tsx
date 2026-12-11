@@ -41,12 +41,9 @@ export function CheckoutAccountSelection() {
       {/* Left Column: Login Section */}
       <div className='flex max-w-3xl flex-col items-center'>
         <div className='mb-6 w-full max-w-112'>
-          <h2 className='mb-2 text-2xl font-normal text-gray-950'>
+          <h2 className='text-2xl font-normal text-gray-950'>
             {t('login.title')}
           </h2>
-          <p className='text-base/[1.6] font-normal text-gray-700'>
-            {t('login.description')}
-          </p>
         </div>
 
         <div className='w-full max-w-112'>

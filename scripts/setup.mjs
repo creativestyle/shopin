@@ -257,24 +257,6 @@ export async function planFiles(root, { shop, available, support }) {
     ...rootJson.workspaces.filter((w) => !w.startsWith(`${INTEGRATIONS}/`)),
     ...packages.map((p) => p.path).sort(),
   ];
-  // No root script that runs an integration package deleted from integrations/ (one only switched away from stays,
-  // for a switch back)
-  const onDisk = new Set([...available, ...support].map((p) => p.packageName));
-  const runsDeleted = (command) =>
-    (command.match(/@integrations\/[\w.-]+(?![\w.*-])/g) ?? []).some(
-      // turbo's `--filter=<pkg>...` (the package and its dependencies) is not part of the name
-      (name) => !onDisk.has(name.replace(/\.{3}$/, "")),
-    ) ||
-    [
-      ...command.matchAll(
-        /(?:^|[\s"'=]|\.\/)(integrations\/[\w.-]+\/[\w.-]+)/g,
-      ),
-    ].some(([, path]) => !existsSync(join(root, path)));
-  rootJson.scripts = Object.fromEntries(
-    Object.entries(rootJson.scripts ?? {}).filter(
-      ([, command]) => !runsDeleted(command),
-    ),
-  );
   update("package.json", json(rootJson));
 
   // No .env.example block of a vendor deleted from integrations/ (its title names the folder; one only switched
