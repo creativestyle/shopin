@@ -20,7 +20,10 @@ import type {
   PaymentReturnResponse,
   SetPaymentMethodRequest,
 } from '@core/contracts/cart/payment-method'
-import type { CartResponse } from '@core/contracts/cart/cart'
+import {
+  CartVersionConflictError,
+  type CartResponse,
+} from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
 import type {
   PaidOrder,
@@ -169,7 +172,7 @@ export class PaymentService {
       .getCart({ withInventory: false, recalculate: true })
       .catch((error: unknown) => {
         // A write raced the recalculation twice: not "order exists" (409), just try again
-        throw error instanceof ConflictException
+        throw error instanceof CartVersionConflictError
           ? new HttpException(
               'The cart changed meanwhile',
               HttpStatus.SERVICE_UNAVAILABLE

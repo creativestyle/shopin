@@ -221,6 +221,68 @@ describe('PromoCodeSection', () => {
     ).toBeInTheDocument()
   })
 
+  it('reopens a collapsed section when the code stops applying', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <PromoCodeSection
+        label='Promo code'
+        appliedCodes={[{ id: 'dc-1', code: 'OVER100', applied: true }]}
+      />
+    )
+    await openSection(user)
+
+    rerender(
+      <PromoCodeSection
+        label='Promo code'
+        appliedCodes={[
+          {
+            id: 'dc-1',
+            code: 'OVER100',
+            applied: false,
+            reason: 'notApplicable',
+          },
+        ]}
+      />
+    )
+
+    expect(
+      screen.getByText(
+        'cart.promoCode.errors.notApplicable cart.promoCode.notApplied:OVER100'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'cart.promoCode.removeAriaLabel:OVER100',
+      })
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the section open and focuses the input after a stale code is removed', async () => {
+    const user = userEvent.setup()
+    const stale = [
+      { id: 'dc-1', code: 'OVER100', applied: false, reason: 'notApplicable' },
+    ] as const
+    const { rerender } = render(
+      <PromoCodeSection
+        label='Promo code'
+        appliedCodes={[...stale]}
+      />
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'cart.promoCode.removeAriaLabel:OVER100',
+      })
+    )
+    rerender(<PromoCodeSection label='Promo code' />)
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'cart.promoCode.label' })
+      ).toHaveFocus()
+    )
+  })
+
   it.each([
     'inactive',
     'outOfPeriod',

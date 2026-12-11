@@ -341,7 +341,13 @@ export class CartService {
       if (!isConcurrentModificationError(error)) {
         throw error
       }
-      return this.updateCartWithActionsRaw(cartId, action)
+    }
+    try {
+      return await this.updateCartWithActionsRaw(cartId, action)
+    } catch (error) {
+      throw isConcurrentModificationError(error)
+        ? new CartVersionConflictError()
+        : error
     }
   }
 

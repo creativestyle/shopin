@@ -11,7 +11,10 @@ import type {
   GetCartOptions,
   PaymentAttempt,
 } from '@core/contracts/core/data-source-interfaces'
-import type { CartResponse } from '@core/contracts/cart/cart'
+import {
+  CartVersionConflictError,
+  type CartResponse,
+} from '@core/contracts/cart/cart'
 import { FrontendSafeException } from '../../../common/errors/frontend-safe.exception'
 import { PaymentService } from '../payment.service'
 
@@ -486,7 +489,7 @@ describe('PaymentService.initiatePayment', () => {
     const { service, paymentService, cartService } = createService()
     cartService.getCart.mockImplementation(async (options) => {
       if (options?.recalculate) {
-        throw new ConflictException()
+        throw new CartVersionConflictError()
       }
       return { id: 'cart-1', grandTotal: amount } as CartResponse
     })

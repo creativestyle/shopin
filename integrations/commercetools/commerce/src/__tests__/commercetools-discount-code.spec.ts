@@ -99,7 +99,7 @@ describe('toDiscountCodeError', () => {
   for (const [ctReason, reason] of [
     ['DoesNotExist', 'invalid'],
     ['TimeRangeNonApplicable', 'outOfPeriod'],
-    // The code exists, but its discounts are inactive or belong to another store
+    // The API names no other reason; a code that does not apply here, e.g. one for another store
     [undefined, 'notApplicable'],
     ['SomethingElse', 'notApplicable'],
   ] as const) {
@@ -304,7 +304,7 @@ describe('CartService.getCart with recalculate', () => {
     const error = await twice.service
       .getCart('cart-1', { recalculate: true, withInventory: false })
       .catch((caught: unknown) => caught)
-    assert.equal((error as { statusCode?: number }).statusCode, 409)
+    assert.ok(error instanceof CartVersionConflictError)
     assert.equal(twice.post.mock.callCount(), 2)
   })
 
@@ -333,6 +333,21 @@ describe('CartService.getCart with recalculate', () => {
       .catch((caught: unknown) => caught)
 
     assert.ok(error instanceof NotFoundException)
+  })
+
+  it('reads a cart already ordered as gone, and writes nothing', async () => {
+    const { service, post, getVersion } = createService()
+    getVersion.mock.mockImplementationOnce(
+      async () => ({ body: { ...apiCart(), cartState: 'Ordered' } }),
+      0
+    )
+
+    const error = await service
+      .getCart('cart-1', { recalculate: true, withInventory: false })
+      .catch((caught: unknown) => caught)
+
+    assert.ok(error instanceof NotFoundException)
+    assert.equal(post.mock.callCount(), 0)
   })
 
   it('writes nothing without recalculate', async () => {

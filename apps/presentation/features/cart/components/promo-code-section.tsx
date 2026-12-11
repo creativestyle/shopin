@@ -41,6 +41,18 @@ export function PromoCodeSection({
   const appliedCode =
     appliedCodes?.find((entry) => entry.applied) ?? appliedCodes?.[0]
 
+  // Open by default so an active code stays visible; reopen when the code stops applying, so the reason and Remove
+  // show even after a collapse.
+  const [open, setOpen] = useState(appliedCode ? 'promo-code' : '')
+  const stale = appliedCode?.applied === false
+  const [wasStale, setWasStale] = useState(stale)
+  if (stale !== wasStale) {
+    setWasStale(stale)
+    if (stale) {
+      setOpen('promo-code')
+    }
+  }
+
   // The Remove button unmounts on success, so hand focus to the input that replaces it.
   useEffect(() => {
     if (!appliedCode && focusInputAfterRemove.current) {
@@ -74,8 +86,8 @@ export function PromoCodeSection({
     <Accordion
       type='single'
       collapsible
-      // Open by default so an active code stays visible without extra interaction.
-      defaultValue={appliedCode ? 'promo-code' : undefined}
+      value={open}
+      onValueChange={setOpen}
     >
       <AccordionItem
         value='promo-code'

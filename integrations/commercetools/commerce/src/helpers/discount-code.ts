@@ -1,11 +1,14 @@
 import {
   DiscountCodeError,
   type DiscountCodeErrorReason,
+  type DiscountCodeResponse,
 } from '@core/contracts/cart/cart'
 import type { CartApiResponse } from '../schemas/cart'
 
+type CartCodeReason = NonNullable<DiscountCodeResponse['reason']>
+
 /** CT DiscountCodeState values that mean the code was not applied. */
-const DISCOUNT_CODE_STATE_REASONS: Record<string, DiscountCodeErrorReason> = {
+const DISCOUNT_CODE_STATE_REASONS: Record<string, CartCodeReason> = {
   NotValid: 'outOfPeriod',
   NotActive: 'inactive',
   DoesNotMatchCart: 'notApplicable',
@@ -15,7 +18,7 @@ const DISCOUNT_CODE_STATE_REASONS: Record<string, DiscountCodeErrorReason> = {
 }
 
 /** Shared by the add path and the cart mapper, so both give the same reason. */
-export function discountCodeReason(state: string): DiscountCodeErrorReason {
+export function discountCodeReason(state: string): CartCodeReason {
   return DISCOUNT_CODE_STATE_REASONS[state] ?? 'notApplicable'
 }
 
@@ -51,7 +54,8 @@ export function toDiscountCodeError(error: unknown): unknown {
     return error
   }
 
-  // Any other reason: the code exists but its discounts do not apply here (inactive, another store)
+  // The API names only DoesNotExist and TimeRangeNonApplicable; anything else, a switched-off code refused here
+  // included, reads as not applicable (on the cart the same code reads as inactive)
   const reason = nonApplicable.reason
   return new DiscountCodeError(
     reason === 'DoesNotExist'

@@ -95,7 +95,10 @@ export const DiscountCodeResponseSchema = z.object({
   // False when the code is still on the cart but no longer grants its discount.
   applied: z.boolean(),
   // Why it does not apply; set only when `applied` is false.
-  reason: DiscountCodeErrorReasonSchema.optional(),
+  reason: DiscountCodeErrorReasonSchema.exclude([
+    'invalid',
+    'alreadyApplied',
+  ]).optional(),
 })
 
 export type DiscountCodeResponse = z.infer<typeof DiscountCodeResponseSchema>

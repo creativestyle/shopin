@@ -15,7 +15,6 @@ import {
 } from '@core/contracts/cart/cart'
 import type {
   CartResponse,
-  DiscountCodeErrorReason,
   DiscountCodeResponse,
   SetCartFieldsRequest,
   SetBillingAddressRequest,
@@ -77,7 +76,7 @@ export const cartOwnerStore = new Map<string, string>()
 export const MOCK_DISCOUNT_CODES: Record<
   string,
   | { discountInCents: number; minSubtotalInCents?: number }
-  | { reason: DiscountCodeErrorReason }
+  | { reason: NonNullable<DiscountCodeResponse['reason']> }
 > = {
   SAVE10: { discountInCents: 1000 },
   SAVE5: { discountInCents: 500 },
