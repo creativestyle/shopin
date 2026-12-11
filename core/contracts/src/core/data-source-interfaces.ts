@@ -138,6 +138,8 @@ export interface NavigationService {
 export interface GetCartOptions {
   // Adds stock-based maxQuantity to line items; implementations may ignore it
   withInventory?: boolean
+  // Brings prices and code states up to date first; a cart write on platforms that keep them from the last update
+  recalculate?: boolean
 }
 
 /** Every port honours it: a write whose expectedVersion is not the cart's version is refused with CartVersionConflictError (the shared cart port contract checks it). */

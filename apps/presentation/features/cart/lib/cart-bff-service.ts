@@ -10,7 +10,7 @@ import {
   type SetCartFieldsRequest,
 } from '@core/contracts/cart/cart'
 import { BaseService } from '@/lib/bff/services/base-service'
-import { toPromoCodeError } from './promo-code-error'
+import { toPromoCodeError } from '../promo-code-error'
 
 /**
  * Service for cart operations only (get cart, add/update/remove items).

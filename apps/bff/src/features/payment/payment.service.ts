@@ -14,12 +14,16 @@ import { CartService } from '../cart/cart.service'
 import { OrderService } from '../order/order.service'
 import { CookieService } from '../../common/storage/cookie.service'
 import { PaymentNotifier } from './payment-notifier'
+import { FrontendSafeException } from '../../common/errors/frontend-safe.exception'
 import type {
   PaymentMethodsResponse,
   PaymentReturnResponse,
   SetPaymentMethodRequest,
 } from '@core/contracts/cart/payment-method'
-import type { CartResponse } from '@core/contracts/cart/cart'
+import {
+  CartVersionConflictError,
+  type CartResponse,
+} from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
 import type {
   PaidOrder,
@@ -162,14 +166,34 @@ export class PaymentService {
         throw inProgress
       }
     }
+    // Only now: no earlier payment can still pay, so the total may change. A code that stopped applying would charge
+    // without the discount the shopper expects, or fail the order after payment; it stays on the cart to remove.
+    const current = await this.cartService
+      .getCart({ withInventory: false, recalculate: true })
+      .catch((error: unknown) => {
+        // A write raced the recalculation twice: not "order exists" (409), just try again
+        throw error instanceof CartVersionConflictError
+          ? new HttpException(
+              'The cart changed meanwhile',
+              HttpStatus.SERVICE_UNAVAILABLE
+            )
+          : error
+      })
+    if (!current) {
+      throw new NotFoundException('No cart to pay for')
+    }
+    const stale = current.discountCodes?.find((code) => !code.applied)
+    if (stale) {
+      throw new FrontendSafeException(stale.reason ?? 'notApplicable')
+    }
     const payment = await paymentService.createPayment({
       cartId: cart.id,
-      amount: cart.grandTotal,
+      amount: current.grandTotal,
     })
     try {
       await cartPaymentService.startPayment(cart.id, {
         id: payment.paymentId,
-        amount: cart.grandTotal,
+        amount: current.grandTotal,
         after: attempts.at(-1)?.id,
       })
     } catch (error) {

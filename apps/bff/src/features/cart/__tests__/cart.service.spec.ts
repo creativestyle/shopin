@@ -141,13 +141,13 @@ describe('CartService.applyDiscountCode', () => {
     const { service } = createService({
       addDiscountCode: jest
         .fn()
-        .mockRejectedValue(new DiscountCodeError('expired')),
+        .mockRejectedValue(new DiscountCodeError('outOfPeriod')),
     })
 
     const error = await catchError(service.applyDiscountCode({ code: 'OLD' }))
 
     expect(error).toBeInstanceOf(FrontendSafeException)
-    expect((error as FrontendSafeException).reason).toBe('expired')
+    expect((error as FrontendSafeException).reason).toBe('outOfPeriod')
   })
 
   it('rethrows other integration errors unchanged', async () => {

@@ -43,4 +43,13 @@ describe('BuyBox', () => {
     expect(screen.queryAllByText('buyBox.taxNote')).toHaveLength(0)
     expect(screen.queryByText(/€/)).not.toBeInTheDocument()
   })
+
+  it('promises no loyalty bonus', async () => {
+    await renderBuyBox(baseProduct)
+
+    expect(
+      screen.getByText('buyBox.benefits.returnsPolicy')
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/loyalty/i)).not.toBeInTheDocument()
+  })
 })
