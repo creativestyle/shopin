@@ -14,6 +14,9 @@ import { Button } from '@/components/ui/button'
 // Radix Select items need a non-empty value
 const ALL_STATUSES = 'all'
 
+/** Stays on screen in every list state, so it takes focus when Clear unmounts. */
+export const ORDER_NUMBER_INPUT_ID = 'order-history-order-number'
+
 interface OrderHistoryFiltersProps {
   orderNumber?: string
   status?: OrderState
@@ -56,7 +59,7 @@ export const OrderHistoryFilters: FC<OrderHistoryFiltersProps> = ({
     >
       <div className='lg:flex-1'>
         <TextInput
-          id='order-history-order-number'
+          id={ORDER_NUMBER_INPUT_ID}
           name='orderNumber'
           label={t('orderNumber')}
           value={draft}

@@ -567,6 +567,23 @@ export async function commerceContract({
       )
       return orders
     })
+    // the customer's only order would pass the checks above for filters that do nothing
+    await check('getOrders', OrdersResponseSchema, async () => {
+      const orders = await s.orderService.getOrders({
+        orderNumber: `${order.orderNumber}-none`,
+      })
+      expect(orders.total === 0, 'an order number no order has listed orders')
+      return orders
+    })
+    await check('getOrders', OrdersResponseSchema, async () => {
+      const other = order.orderState === 'Cancelled' ? 'Open' : 'Cancelled'
+      const orders = await s.orderService.getOrders({ status: other })
+      expect(
+        !orders.orders.some((o) => o.id === order.id),
+        'the status filter listed an order in another state'
+      )
+      return orders
+    })
   }
   await check('addLineItems', CartResponseSchema, async () => {
     const next = await carts.createCart()

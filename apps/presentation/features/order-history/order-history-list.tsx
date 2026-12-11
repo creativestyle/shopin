@@ -5,12 +5,16 @@ import { Link } from '@/lib/navigation'
 import { useTranslations } from 'next-intl'
 import { useOrders } from './hooks/use-orders'
 import { useOrderFilters } from './hooks/use-order-filters'
-import { OrderHistoryFilters } from './components/order-history-filters'
+import {
+  OrderHistoryFilters,
+  ORDER_NUMBER_INPUT_ID,
+} from './components/order-history-filters'
 import { OrderHistoryItem } from './components/order-history-item'
 import { OrderHistoryRow } from './components/order-history-row'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import { ErrorDisplay } from '@/components/ui/error-display'
+import { cn } from '@/lib/utils'
 import ChevronLeftIcon from '@/public/icons/chevron-left.svg'
 import ChevronRightIcon from '@/public/icons/chevron-right.svg'
 
@@ -50,55 +54,22 @@ export const OrderHistoryList: FC = () => {
     }
   }, [isPastLastPage, lastPage, goToPage])
 
-  const filterBar = (
-    <OrderHistoryFilters
-      orderNumber={orderNumber}
-      status={status}
-      hasFilters={hasFilters}
-      onOrderNumberChange={filters.setOrderNumber}
-      onStatusChange={filters.setStatus}
-      onClear={filters.clearFilters}
-    />
-  )
-
-  // An empty list kept from the last filter is not an answer yet; the bar stays where the shopper used it
-  if (isLoading || isPastLastPage || (isPlaceholderData && !orders.length)) {
-    return (
-      <div className='space-y-4'>
-        {(hasFilters || isPlaceholderData) && filterBar}
-        <LoadingSpinner className='size-6' />
-      </div>
-    )
+  // Clear unmounts with the filters; the order-number field stays, so focus goes there
+  const clearFilters = () => {
+    filters.clearFilters()
+    document.getElementById(ORDER_NUMBER_INPUT_ID)?.focus()
   }
 
-  if (error) {
-    return (
-      <div className='space-y-4'>
-        {hasFilters && filterBar}
-        <ErrorDisplay className='py-4'>{t('loadError')}</ErrorDisplay>
-      </div>
-    )
-  }
+  // An empty list kept from the last filter is not an answer yet
+  const isWaiting =
+    isLoading || isPastLastPage || (isPlaceholderData && !orders.length)
+  const isError = !isWaiting && Boolean(error)
+  const isAnswered = !isWaiting && !isError
+  const hasResults = isAnswered && orders.length > 0
+  const isEmpty = isAnswered && !orders.length && currentPage === 1
+  const noMatches = isEmpty && hasFilters
 
-  if (orders.length === 0 && currentPage === 1 && hasFilters) {
-    return (
-      <div className='space-y-4'>
-        {filterBar}
-        <div className='flex flex-col items-center py-8 text-center'>
-          <p className='mb-4 text-gray-600'>{t('filters.noMatches')}</p>
-          <Button
-            variant='secondary'
-            scheme='black'
-            onClick={filters.clearFilters}
-          >
-            {t('filters.clear')}
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
-  if (orders.length === 0 && currentPage === 1) {
+  if (isEmpty && !hasFilters) {
     return (
       <div className='py-8 text-center'>
         <div className='flex w-full flex-col items-center px-0'>
@@ -120,46 +91,92 @@ export const OrderHistoryList: FC = () => {
   const totalPages = Math.ceil(total / limit)
   const hasPrevious = currentPage > 1
   const hasNext = currentPage < totalPages
+  // The bar stays where the shopper used it while a filter loads or fails
+  const showFilterBar =
+    hasResults || hasFilters || (isWaiting && isPlaceholderData)
 
+  // One tree for every state, so the bar keeps its focus and the status region is mounted before its text changes
   return (
     <div className='space-y-4'>
-      {filterBar}
+      {showFilterBar && (
+        <OrderHistoryFilters
+          orderNumber={orderNumber}
+          status={status}
+          hasFilters={hasFilters}
+          onOrderNumberChange={filters.setOrderNumber}
+          onStatusChange={filters.setStatus}
+          onClear={clearFilters}
+        />
+      )}
+      {isWaiting && <LoadingSpinner className='size-6' />}
+      {isError && (
+        <ErrorDisplay className='py-4'>{t('loadError')}</ErrorDisplay>
+      )}
       <div>
-        <OrderHistoryRow className='hidden pb-3 lg:px-4'>
-          {COLUMN_KEYS.map((key) => (
-            <span
-              key={key}
-              className='text-xs font-bold text-gray-500'
-            >
-              {t(`columns.${key}`)}
-            </span>
-          ))}
-          <span />
-        </OrderHistoryRow>
+        {hasResults && (
+          <>
+            <OrderHistoryRow className='hidden pb-3 lg:px-4'>
+              {COLUMN_KEYS.map((key) => (
+                <span
+                  key={key}
+                  className='text-xs font-bold text-gray-500'
+                >
+                  {t(`columns.${key}`)}
+                </span>
+              ))}
+              <span />
+            </OrderHistoryRow>
 
-        <ol
-          role='list'
-          aria-label={tAccount('ordersLabel')}
+            <ol
+              role='list'
+              aria-label={tAccount('ordersLabel')}
+            >
+              {orders.map((order) => (
+                <li
+                  key={order.id}
+                  aria-label={t('orderNumber', {
+                    orderNumber: order.orderNumber,
+                  })}
+                >
+                  <OrderHistoryItem order={order} />
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+
+        <div
+          className={cn(
+            hasResults &&
+              'flex items-center justify-between border-t border-gray-200 pt-4',
+            noMatches && 'flex flex-col items-center py-8 text-center'
+          )}
         >
-          {orders.map((order) => (
-            <li
-              key={order.id}
-              aria-label={t('orderNumber', { orderNumber: order.orderNumber })}
-            >
-              <OrderHistoryItem order={order} />
-            </li>
-          ))}
-        </ol>
-
-        <div className='flex items-center justify-between border-t border-gray-200 pt-4'>
-          <div className='text-sm text-gray-600'>
-            {t('showingResults', {
-              from: offset + 1,
-              to: Math.min(offset + limit, total),
-              total,
-            })}
+          <div
+            role='status'
+            className={cn(
+              hasResults && 'text-sm text-gray-600',
+              noMatches && 'mb-4 text-gray-600'
+            )}
+          >
+            {noMatches && t('filters.noMatches')}
+            {hasResults &&
+              t('showingResults', {
+                from: offset + 1,
+                to: Math.min(offset + limit, total),
+                total,
+              })}
           </div>
-          {totalPages > 1 && (
+          {noMatches && (
+            <Button
+              variant='secondary'
+              scheme='black'
+              onClick={clearFilters}
+            >
+              {t('filters.clear')}
+            </Button>
+          )}
+          {hasResults && totalPages > 1 && (
             <div className='flex items-center gap-2'>
               <Button
                 variant='secondary'

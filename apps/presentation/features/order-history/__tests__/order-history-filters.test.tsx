@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { OrderHistoryFilters } from '../components/order-history-filters'
 
 jest.mock('next-intl', () => ({
@@ -11,6 +12,17 @@ const props = {
   onStatusChange: jest.fn(),
   onClear: jest.fn(),
 }
+
+// Radix Select's pointer and scroll calls, which jsdom lacks
+beforeAll(() => {
+  Element.prototype.hasPointerCapture = () => false
+  Element.prototype.releasePointerCapture = () => {}
+  Element.prototype.scrollIntoView = () => {}
+})
+
+beforeEach(() => {
+  jest.clearAllMocks()
+})
 
 const input = () => screen.getByLabelText('orderHistory.filters.orderNumber')
 
@@ -48,5 +60,34 @@ describe('OrderHistoryFilters', () => {
     rerender(<OrderHistoryFilters {...props} />)
 
     expect(input()).toHaveValue('')
+  })
+
+  it('filters by the chosen status and by none for all statuses', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<OrderHistoryFilters {...props} />)
+
+    await user.click(
+      screen.getByRole('combobox', { name: 'orderHistory.filters.status' })
+    )
+    await user.click(
+      screen.getByRole('option', { name: 'orderHistory.orderState.Shipped' })
+    )
+    expect(props.onStatusChange).toHaveBeenLastCalledWith('Shipped')
+
+    rerender(
+      <OrderHistoryFilters
+        {...props}
+        status='Shipped'
+        hasFilters
+      />
+    )
+    await user.click(
+      screen.getByRole('combobox', { name: 'orderHistory.filters.status' })
+    )
+    await user.click(
+      screen.getByRole('option', { name: 'orderHistory.filters.allStatuses' })
+    )
+    expect(props.onStatusChange).toHaveBeenLastCalledWith(undefined)
+    expect(props.onStatusChange).toHaveBeenCalledTimes(2)
   })
 })

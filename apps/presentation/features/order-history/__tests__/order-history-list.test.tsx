@@ -164,6 +164,48 @@ describe('OrderHistoryList', () => {
     expect(push).toHaveBeenCalledWith('/account/orders')
   })
 
+  it('announces the result of a filter in a status region that stays mounted while it loads', () => {
+    const { rerender } = render(<OrderHistoryList />)
+    const region = screen.getByRole('status')
+    expect(region).toHaveTextContent('orderHistory.showingResults 1 2 2')
+
+    searchParams = new URLSearchParams('status=Cancelled')
+    listed = []
+    answer = { isPlaceholderData: true }
+    rerender(<OrderHistoryList />)
+    expect(region).toBeInTheDocument()
+    expect(region).toBeEmptyDOMElement()
+
+    answer = {}
+    rerender(<OrderHistoryList />)
+    expect(region).toBeInTheDocument()
+    expect(region).toHaveTextContent('orderHistory.filters.noMatches')
+  })
+
+  it.each(['in the filter bar', 'in the message'])(
+    'moves focus to the order-number field when Clear %s removes the button',
+    async (place) => {
+      const user = userEvent.setup()
+      searchParams = new URLSearchParams('status=Cancelled')
+      listed = []
+      render(<OrderHistoryList />)
+
+      const clear = screen
+        .getAllByRole('button', { name: 'orderHistory.filters.clear' })
+        .find(
+          (button) =>
+            Boolean(filterForm()?.contains(button)) ===
+            (place === 'in the filter bar')
+        )!
+      await user.click(clear)
+
+      expect(push).toHaveBeenCalledWith('/account/orders')
+      expect(
+        screen.getByLabelText('orderHistory.filters.orderNumber')
+      ).toHaveFocus()
+    }
+  )
+
   it('searches an order number from page 1', () => {
     searchParams = new URLSearchParams('page=3&status=Open')
 

@@ -7,10 +7,21 @@ import {
   SEARCH_PARAM_PAGE,
 } from '@config/constants'
 import {
+  DEFAULT_ORDER_PAGE_SIZE,
   GetOrdersRequestSchema,
   OrderStateSchema,
   type OrderState,
 } from '@core/contracts/order/order'
+
+/** A whole page of 1 or more whose offset stays a whole number the BFF takes; anything else is page 1. */
+function parsePage(value: string | null) {
+  const page = Number(value)
+  const isWhole =
+    Number.isInteger(page) &&
+    page >= 1 &&
+    Number.isSafeInteger((page - 1) * DEFAULT_ORDER_PAGE_SIZE)
+  return isWhole ? page : 1
+}
 
 /** The order list's page and filters, kept in the URL; a value the BFF would refuse is left out. */
 export function useOrderFilters() {
@@ -24,7 +35,7 @@ export function useOrderFilters() {
   const status = OrderStateSchema.safeParse(
     searchParams.get(SEARCH_PARAM_ORDER_STATUS)
   ).data
-  const page = Math.max(1, Number(searchParams.get(SEARCH_PARAM_PAGE)) || 1)
+  const page = parsePage(searchParams.get(SEARCH_PARAM_PAGE))
 
   const navigate = (
     update: (params: URLSearchParams) => void,
