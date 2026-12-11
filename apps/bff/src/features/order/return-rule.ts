@@ -86,7 +86,14 @@ function lineTerms(
   }))
 }
 
-const isReturnable = (order: OrderResponse) => order.orderState === 'Delivered'
+// Complete comes after delivery on commercetools; its delivered lines still go back
+const RETURNABLE_STATES: OrderResponse['orderState'][] = [
+  'Delivered',
+  'Complete',
+]
+
+const isReturnable = (order: OrderResponse) =>
+  RETURNABLE_STATES.includes(order.orderState)
 
 /** A delivered order's return terms, or none while returns are off or the order cannot be returned. */
 export function returnOptions(

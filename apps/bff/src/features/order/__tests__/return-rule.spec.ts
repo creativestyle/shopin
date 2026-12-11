@@ -225,6 +225,13 @@ describe('returnOptions', () => {
     ).toBeUndefined()
   })
 
+  it('are there for a completed order too', () => {
+    expect(
+      returnOptions({ ...delivered, orderState: 'Complete' }, settings, NOW)
+        ?.lines
+    ).toEqual([expect.objectContaining({ returnableQuantity: 1 })])
+  })
+
   it('give the window in days', () => {
     expect(returnOptions(delivered, settings, NOW)?.windowDays).toBe(14)
   })
@@ -273,5 +280,11 @@ describe('checkReturn', () => {
     expect(check([['line-1', 1]], { ...o, orderState: 'Shipped' })).toBe(
       'RETURN_NOT_DELIVERED'
     )
+  })
+
+  it('accepts a completed order', () => {
+    expect(
+      check([['line-1', 1]], { ...o, orderState: 'Complete' })
+    ).toBeUndefined()
   })
 })
