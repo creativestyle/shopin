@@ -128,12 +128,17 @@ export type ImageLoader = (params: {
  * a list of them as `images`. Pure (no Nest, no SDK, no secret): client components bundle it.
  */
 export interface ImageSource {
-  /** Host names; a subdomain of one matches too. */
+  /** Host names; a subdomain of one matches too (`matchesImageHost`). A bare domain (`example.com`) is not preconnected. */
   hosts: readonly string[]
-  /** None: the host has no image service of its own, and Next's optimizer sizes its images. */
-  loader?: ImageLoader
-  /** Without a loader: the paths Next's optimizer may fetch, in its `remotePatterns` glob syntax. Default `/**`. */
-  pathname?: string
+  loader: ImageLoader
+}
+
+/** Whether an `ImageSource` with these `hosts` serves `host`: one of them, or a subdomain of one. */
+export function matchesImageHost(
+  hosts: readonly string[],
+  host: string
+): boolean {
+  return hosts.some((h) => host === h || host.endsWith(`.${h}`))
 }
 
 /**

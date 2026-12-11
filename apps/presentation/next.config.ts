@@ -1,7 +1,9 @@
 import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
 import path from 'path'
-import { optimizerPatterns } from './lib/image-loader'
+// Checks the image CDN setting when dev, build and start load this file; a malformed one stops them with the
+// variable named. The bundles keep the values of the build, so start must get the same ones.
+import './lib/image-loader'
 
 const withNextIntl = createNextIntlPlugin()
 const svgLoader = {
@@ -29,12 +31,9 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
-    // The configured integrations' hosts without a loader of their own (lib/image-loader.ts); the others go through
-    // their integration's loader. placehold.co serves the e2e and Storybook fixtures.
-    remotePatterns: [
-      { protocol: 'https', hostname: 'placehold.co', pathname: '/**' },
-      ...optimizerPatterns,
-    ],
+    // No remote host: remote images go through their integration's loader, the image CDN or load unoptimised
+    // (lib/image-loader.ts), so the storefront server never resizes them. Only local assets use Next's optimizer.
+    remotePatterns: [],
     dangerouslyAllowSVG: true,
     contentDispositionType: 'attachment',
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
