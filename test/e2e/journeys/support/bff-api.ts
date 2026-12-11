@@ -18,15 +18,19 @@ import {
   LOCALE_CONFIG,
 } from '@config/constants'
 import { BFF_URL } from '../../config'
-import { LOCALE } from './i18n'
+import { LOCALE, type Locale } from './i18n'
 
 /** A UUID v4, the form of a BFF correlation id. */
 export const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
-export function bffApi(request: APIRequestContext, selection?: string) {
+export function bffApi(
+  request: APIRequestContext,
+  selection?: string,
+  locale: Locale = LOCALE
+) {
   const headers = {
-    'accept-language': LOCALE,
+    'accept-language': locale,
     ...(selection && { 'x-integrations': selection }),
   }
   const url = (path: string) => `${BFF_URL}/${path}`
@@ -43,16 +47,24 @@ export function bffApi(request: APIRequestContext, selection?: string) {
     return (await res.json().catch(() => null)) as T
   }
 
+  async function fetchWithCsrf(
+    method: 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    data?: unknown
+  ) {
+    return request.fetch(url(path), {
+      method,
+      headers: { ...headers, 'x-csrf-token': await csrfToken() },
+      data,
+    })
+  }
+
   async function send<T>(
     method: 'POST' | 'PUT' | 'DELETE',
     path: string,
     data?: unknown
   ): Promise<T> {
-    const res = await request.fetch(url(path), {
-      method,
-      headers: { ...headers, 'x-csrf-token': await csrfToken() },
-      data,
-    })
+    const res = await fetchWithCsrf(method, path, data)
     expect(
       res.ok(),
       `${method} ${path}: ${res.status()} ${await res.text()}`
@@ -65,6 +77,9 @@ export function bffApi(request: APIRequestContext, selection?: string) {
     post: <T>(path: string, data: unknown) => send<T>('POST', path, data),
     put: <T>(path: string, data: unknown) => send<T>('PUT', path, data),
     delete: <T>(path: string, data?: unknown) => send<T>('DELETE', path, data),
+    /** Status of a POST, without checking it succeeded: for a request the BFF should refuse. */
+    postStatus: async (path: string, data: unknown) =>
+      (await fetchWithCsrf('POST', path, data)).status(),
   }
 }
 
@@ -142,6 +157,26 @@ export async function cartProductIds(api: ReturnType<typeof bffApi>) {
     'cart'
   )
   return (cart?.lineItems ?? []).map(({ productId }) => productId)
+}
+
+/** The id of the product at a product page path (`/p/<slug>`, without the locale prefix), in the api's store. */
+export async function readProductId(
+  api: ReturnType<typeof bffApi>,
+  path: string
+) {
+  const slug = path.replace(/^\/p\//, '')
+  const { product } = await api.get<{ product: { id: string } }>(
+    `product/slug/${encodeURIComponent(slug)}/page`
+  )
+  return product.id
+}
+
+/** Status of adding one piece of a product to the session's cart, as a product card does: no variant, the store's first. */
+export async function addToCartStatus(
+  api: ReturnType<typeof bffApi>,
+  productId: string
+) {
+  return api.postStatus('cart/items', { productId, quantity: 1 })
 }
 
 /** Applies a promo code to the session's cart, as the cart page's field does. */

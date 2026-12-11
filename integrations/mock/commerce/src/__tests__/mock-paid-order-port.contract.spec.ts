@@ -3,6 +3,7 @@ import { describePaidOrderPortContract } from '@core/contracts/testing/paid-orde
 import { MockSessionService } from '@integrations/mock-core'
 import { CartService, PaidOrderService } from '..'
 import { CartPaymentService } from '../services/cart-payment.service'
+import { enUsMockApi } from './create-cart-service'
 import { cartStore } from '../services/cart.service'
 import { paymentAttemptStore } from '../services/order.service'
 
@@ -11,7 +12,7 @@ const carts = new CartService(
   { getCurrentLanguage: () => 'en-US' } as never,
   logger as never,
   new MockSessionService({ getAccessToken: async () => undefined } as never),
-  {} as never
+  enUsMockApi
 )
 
 describePaidOrderPortContract('mock', {

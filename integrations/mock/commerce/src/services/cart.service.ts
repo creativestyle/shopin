@@ -44,6 +44,11 @@ import {
   createShopinPrice,
   createShopinLineItem,
 } from '../generators/shopin-cart'
+import { createShopinProductCardForSlug } from '../generators/shopin-product-cards'
+import {
+  STORE_PRODUCT_DATA,
+  storePriceInCents,
+} from '../generators/shopin-store-product-data'
 import { isProductIdInMockAssortment } from '../helpers/product-in-assortment'
 import { MOCK_API, type MockApi } from '../client/client.module'
 import {
@@ -206,6 +211,16 @@ export class CartService {
     }
   }
 
+  /** The store's own price of the product, else the mock's flat line price. */
+  private linePriceInCents(productId: string): number {
+    const language = this.languageProvider.getCurrentLanguage()
+    const slug = STORE_PRODUCT_DATA.storePricedProduct
+    const faker = this.mockApi.getFaker()
+    const storePriced =
+      createShopinProductCardForSlug(faker, slug).id === productId
+    return (storePriced ? storePriceInCents(language, slug) : undefined) ?? 1000
+  }
+
   // A fixture field, like the discount codes
   readonly writableCartFields = ['giftMessage']
 
@@ -286,26 +301,28 @@ export class CartService {
     items.forEach(({ productId, variantId }) =>
       this.checkAssortment(productId, variantId)
     )
-    const itemPriceInCents = 1000
     const updatedCart = items.reduce<CartResponse>(
-      (current, { productId, variantId, quantity }) => ({
-        ...current,
-        lineItems: [
-          ...current.lineItems,
-          createShopinLineItem(
-            productId,
-            variantId,
-            quantity,
-            current.currency,
-            itemPriceInCents
+      (current, { productId, variantId, quantity }) => {
+        const itemPriceInCents = this.linePriceInCents(productId)
+        return {
+          ...current,
+          lineItems: [
+            ...current.lineItems,
+            createShopinLineItem(
+              productId,
+              variantId,
+              quantity,
+              current.currency,
+              itemPriceInCents
+            ),
+          ],
+          ...recalculateCartTotals(
+            current,
+            itemPriceInCents * quantity,
+            quantity
           ),
-        ],
-        ...recalculateCartTotals(
-          current,
-          itemPriceInCents * quantity,
-          quantity
-        ),
-      }),
+        }
+      },
       cart
     )
 
