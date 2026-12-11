@@ -62,6 +62,7 @@ const order: OrderResponse = {
   shippingAddress: address,
   billingAddress: { ...address, firstName: 'Grace' },
   deliveries: [],
+  returnItems: [],
 }
 
 let deliveries: DeliveryResponse[] | undefined = []

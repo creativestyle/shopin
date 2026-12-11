@@ -142,6 +142,55 @@ test("a valid config resolves; a category left out is empty", () => {
   });
 });
 
+test("returns resolve with the shop; settings in the wrong shape are refused, naming the field and an example", () => {
+  const returns = { enabled: true, windowDays: 30, cost: { EUR: 0 } };
+  assert.deepEqual(
+    resolveShop({ demo: false, commerce: "mock", returns }, available).shop
+      .returns,
+    returns,
+  );
+  const { errors } = resolveShop(
+    {
+      demo: false,
+      commerce: "mock",
+      returns: { enabled: true, windowDays: 0, cost: { eur: 1 } },
+    },
+    available,
+  );
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /^returns\.windowDays: .*Fix: e\.g\. returns: \{/);
+  assert.match(errors[1], /^returns\.cost/);
+});
+
+test(
+  "setup writes the returns into the config, and refuses them without a cost for a language's currency",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  returns: { enabled: true, windowDays: 14, cost: { EUR: 0, USD: 495 } },",
+    {},
+    async (root) => {
+      assert.equal((await setup(root, { install: false })).ok, true);
+      const { config } = await import(
+        pathToFileURL(join(root, CONFIG_GENERATED)).href
+      );
+      assert.deepEqual(config.returns, {
+        enabled: true,
+        windowDays: 14,
+        cost: { EUR: 0, USD: 495 },
+      });
+
+      writeConfig(
+        root,
+        "  demo: false,\n  commerce: 'mock',\n  returns: { enabled: true, windowDays: 14, cost: { EUR: 0 } },",
+      );
+      const refused = await setup(root, { install: false });
+      assert.equal(refused.ok, false);
+      assert.deepEqual(refused.errors, [
+        "returns.cost has no USD, the currency of a language in config/locales.json. Fix: add it, e.g. cost: { USD: 0 } (minor units, 0 = free).",
+      ]);
+    },
+  ),
+);
+
 const withOption = [
   {
     id: "acme",
@@ -268,7 +317,7 @@ test("a shop cannot declare one of SHOPin's categories, or a name that cannot be
     result.errors,
     ["search", "Reviews", "my-reviews", 3].map(
       (name) =>
-        `categories: "${name}" cannot be a shop's own category; name it in lowercase letters and digits, starting with a letter (it is a key in generated code), and not commerce, search, cms, psp, auth, demo or categories.`,
+        `categories: "${name}" cannot be a shop's own category; name it in lowercase letters and digits, starting with a letter (it is a key in generated code), and not commerce, search, cms, psp, auth, demo, categories or returns.`,
     ),
   );
   assert.deepEqual(

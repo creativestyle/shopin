@@ -145,8 +145,9 @@
       "showMoreSizesButton": "+{count} mehr",
       "showMoreSizesAria": "Zeige {count} weitere Größen",
       "benefits": {
-        "returnsPolicy": "14 Tage Rückgaberecht",
-        "freeReturn": "Kostenlose Retoure"
+        "returnsPolicy": "{days} Tage Rückgaberecht",
+        "freeReturn": "Kostenlose Retoure",
+        "returnCost": "Retoure für {cost}"
       },
       "recommendedRetailPrice": "UVP",
       "omnibusPrice": "30-Tage Bestpreis:"
@@ -649,6 +650,46 @@
       "Complete": "Abgeschlossen",
       "Delivered": "Zugestellt",
       "Cancelled": "Storniert"
+    },
+    "returns": {
+      "title": "Retouren",
+      "start": "Artikel zurücksenden",
+      "dialogTitle": "Artikel zurücksenden",
+      "dialogDescription": "Wählen Sie die Artikel und die Anzahl, die Sie zurücksenden möchten, und nennen Sie uns den Grund.",
+      "window": "{days} Tage Rückgabefrist",
+      "cost": "Retourenkosten: {cost}",
+      "free": "Kostenlos",
+      "returnUntil": "Rückgabe bis {date}",
+      "windowClosed": "Rückgabefrist abgelaufen",
+      "allReturned": "Bereits zurückgesendet",
+      "selectItem": "{name} zurücksenden",
+      "quantity": "Anzahl von {name} zur Rücksendung",
+      "reason": "Grund",
+      "reasons": {
+        "doesNotFit": "Passt nicht",
+        "notAsExpected": "Entspricht nicht den Erwartungen",
+        "damaged": "Beschädigt angekommen",
+        "wrongItem": "Falscher Artikel geliefert",
+        "changedMind": "Nicht mehr gewünscht"
+      },
+      "submit": "Retoure anmelden",
+      "cancel": "Abbrechen",
+      "success": "Ihre Retoure wurde angemeldet.",
+      "error": "Die Retoure konnte nicht angemeldet werden. Bitte versuchen Sie es erneut.",
+      "errors": {
+        "RETURN_NOT_DELIVERED": "Einer der Artikel wurde noch nicht geliefert und kann daher nicht zurückgesendet werden.",
+        "RETURN_QUANTITY_EXCEEDED": "Sie haben von einem Artikel mehr gewählt, als geliefert und noch nicht zurückgesendet wurde.",
+        "RETURN_WINDOW_CLOSED": "Die Rückgabefrist für einen der Artikel ist abgelaufen."
+      },
+      "returnedItems": "Zurückgesendete Artikel",
+      "itemLine": "{quantity} × {name}",
+      "requestedOn": "Angemeldet am {date}",
+      "status": {
+        "requested": "Retoure angemeldet",
+        "received": "Retoure eingegangen",
+        "refunded": "Erstattet",
+        "notRefunded": "Nicht erstattet"
+      }
     }
   },
   "carousel": {

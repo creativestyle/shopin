@@ -95,6 +95,7 @@ export function resolveIntegrations(
   const config: Record<string, unknown> = {
     demo: true,
     categories: Object.keys(resolved.shop.own),
+    returns: resolved.shop.returns,
   }
   for (const { id, integration } of resolved.all.filter((i) => !left.has(i))) {
     const category = integration.descriptor.category

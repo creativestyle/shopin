@@ -8,6 +8,10 @@ import {
   type IntegrationDescriptor,
   type IntegrationOptions,
 } from './index'
+import {
+  ReturnsSettingsSchema,
+  type ReturnsSettings,
+} from '@core/contracts/order/return'
 
 export const REQUIRED_CATEGORIES: readonly Category[] = ['commerce']
 
@@ -26,6 +30,8 @@ export interface ResolvedShop {
   own: Record<string, string[]>
   /** Per category (SHOPin's or the shop's own) and integration id, the options the config gives it. */
   options: Partial<Record<string, Record<string, IntegrationOptions>>>
+  /** The config's returns settings; none: returns are off. */
+  returns?: ReturnsSettings
 }
 
 export type ResolveResult =
@@ -44,12 +50,15 @@ const isChoiceWithOptions = (
 const isCategory = (key: string): key is Category =>
   (CATEGORIES as readonly string[]).includes(key)
 
+// Keys of the config that are not categories
+const SETTINGS_KEYS = ['demo', 'categories', 'returns']
+const RESERVED = [...CATEGORIES, ...SETTINGS_KEYS]
+
 const isOwnCategory = (name: unknown): name is string =>
   typeof name === 'string' &&
   /^[a-z][a-z0-9]*$/.test(name) &&
   !isCategory(name) &&
-  name !== 'demo' &&
-  name !== 'categories'
+  !SETTINGS_KEYS.includes(name)
 
 /** SHOPin's categories and the shop's own the config declares (`categories`), as far as they can be one. */
 export function knownCategories(config: unknown): string[] {
@@ -164,7 +173,7 @@ export function resolveShop(
   for (const name of Array.isArray(declared) ? declared : []) {
     if (!isOwnCategory(name)) {
       errors.push(
-        `categories: "${String(name)}" cannot be a shop's own category; name it in lowercase letters and digits, starting with a letter (it is a key in generated code), and not ${CATEGORIES.join(', ')}, demo or categories.`
+        `categories: "${String(name)}" cannot be a shop's own category; name it in lowercase letters and digits, starting with a letter (it is a key in generated code), and not ${RESERVED.slice(0, -1).join(', ')} or ${RESERVED.at(-1)}.`
       )
     }
   }
@@ -177,8 +186,20 @@ export function resolveShop(
   )
   const options: ResolvedShop['options'] = {}
 
+  const returns = ReturnsSettingsSchema.optional().safeParse(
+    (config as { returns?: unknown }).returns
+  )
+  if (!returns.success) {
+    errors.push(
+      ...returns.error.issues.map(
+        (issue) =>
+          `returns${issue.path.map((p) => `.${String(p)}`).join('')}: ${issue.message}. Fix: e.g. returns: { enabled: true, windowDays: 30, cost: { EUR: 0 } } (cost in minor units, 0 = free).`
+      )
+    )
+  }
+
   for (const [key, value] of entries) {
-    if (key === 'demo' || key === 'categories') {
+    if (SETTINGS_KEYS.includes(key)) {
       continue
     }
     if (!allowed.includes(key)) {
@@ -294,7 +315,16 @@ export function resolveShop(
 
   return errors.length
     ? { ok: false, errors }
-    : { ok: true, shop: { demo, categories, own, options } }
+    : {
+        ok: true,
+        shop: {
+          demo,
+          categories,
+          own,
+          options,
+          ...(returns.data && { returns: returns.data }),
+        },
+      }
 }
 
 /** One integration per category (`undefined`: the category is left out), as a demo visitor picks them. */

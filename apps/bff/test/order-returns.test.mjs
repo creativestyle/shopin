@@ -1,0 +1,221 @@
+// The return route on the built BFF with mock commerce, psp and auth: a delivered order's items go back as requested;
+// more than delivered, an item not delivered, a return past the window and another customer's order are refused.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { createRequire } from 'node:module'
+import request from 'supertest'
+import { nestApp } from './support/nest-app.mjs'
+import { browser } from './support/browser.mjs'
+
+process.env.MOCK_COMMERCE_TEST_HOOKS = 'true'
+const { cases, server } = await nestApp()
+const { returns } = createRequire(import.meta.url)('@config/shop').config
+const CASES = returns?.enabled
+  ? cases
+  : { skip: 'the shop config turns returns off' }
+
+/** A signed-in shopper's browser. */
+async function customer() {
+  const shopper = browser(server)
+  const email = `returns-${randomBytes(4).toString('hex')}@example.com`
+  const password = 'Secret123!'
+  const { body } = await shopper.send('post', '/bff/auth/register', {
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email,
+    password,
+    acceptTerms: true,
+  })
+  await shopper.send('post', '/bff/auth/confirm-email', {
+    tokenValue: body.emailToken,
+  })
+  await shopper.send('post', '/bff/auth/login', { email, password })
+  return shopper
+}
+
+const hook = async (path, body) => {
+  const response = await request(server())
+    .post(`/bff/mock-commerce/orders/${path}`)
+    .send(body)
+  assert.equal(response.status, 204, JSON.stringify(response.body))
+}
+
+/** The shopper's paid order of p-1 twice and p-2 once, shipped and delivered `daysAgo` unless `shipOnly`. */
+async function orderOf(shopper, { shipOnly = false, daysAgo = 0 } = {}) {
+  await shopper.send('post', '/bff/cart/items', {
+    productId: 'p-1',
+    quantity: 2,
+  })
+  await shopper.send('post', '/bff/cart/items', { productId: 'p-2' })
+  await shopper.send('put', '/bff/payment/method', {
+    paymentMethodId: 'invoice',
+    provider: 'mocked',
+    paymentMethodName: 'Invoice',
+  })
+  const started = await shopper.send('post', '/bff/payment/initiate', {})
+  const paymentId = started.body.paymentLink.split('/').pop()
+  const paid = await shopper.send('post', '/bff/payment/return', {
+    paymentId,
+    params: { result: 'paid' },
+  })
+  const orderId = paid.body.orderId
+  await hook(`${orderId}/ship`, { deliveries: 1 })
+  if (!shipOnly) {
+    await hook(`${orderId}/deliver`, { daysAgo })
+  }
+  const order = await shopper.send('get', `/bff/order/${orderId}`)
+  assert.equal(order.status, 200, JSON.stringify(order.body))
+  return order.body
+}
+
+const lineOf = (order, productId) =>
+  order.lineItems.find((line) => line.productId === productId)
+
+const returnOf = (shopper, order, items) =>
+  shopper.send('post', `/bff/order/${order.id}/returns`, {
+    items,
+    reason: 'doesNotFit',
+  })
+
+test(
+  'a delivered order shows its return terms, and returns an item as requested',
+  CASES,
+  async () => {
+    const shopper = await customer()
+    const order = await orderOf(shopper)
+    const line = lineOf(order, 'p-1')
+
+    assert.equal(order.returnOptions.windowDays, returns.windowDays)
+    assert.equal(order.returnOptions.cost.currency, order.currency)
+    assert.deepEqual(
+      order.returnOptions.lines.find((l) => l.lineItemId === line.id)
+        .returnableQuantity,
+      2
+    )
+
+    const returned = await returnOf(shopper, order, [
+      { lineItemId: line.id, quantity: 1 },
+    ])
+
+    assert.equal(returned.status, 200, JSON.stringify(returned.body))
+    assert.deepEqual(
+      returned.body.returnItems.map(
+        ({ lineItemId, quantity, reason, status }) => ({
+          lineItemId,
+          quantity,
+          reason,
+          status,
+        })
+      ),
+      [
+        {
+          lineItemId: line.id,
+          quantity: 1,
+          reason: 'doesNotFit',
+          status: 'requested',
+        },
+      ]
+    )
+    const again = await shopper.send('get', `/bff/order/${order.id}`)
+    assert.equal(
+      again.body.returnOptions.lines.find((l) => l.lineItemId === line.id)
+        .returnableQuantity,
+      1
+    )
+  }
+)
+
+test(
+  'more than the delivered quantity, counting what went back, answers 400',
+  CASES,
+  async () => {
+    const shopper = await customer()
+    const order = await orderOf(shopper)
+    const line = lineOf(order, 'p-1')
+
+    const tooMany = await returnOf(shopper, order, [
+      { lineItemId: line.id, quantity: 3 },
+    ])
+    assert.equal(tooMany.status, 400)
+    assert.equal(tooMany.body.code, 'RETURN_QUANTITY_EXCEEDED')
+
+    await returnOf(shopper, order, [{ lineItemId: line.id, quantity: 2 }])
+    const more = await returnOf(shopper, order, [
+      { lineItemId: line.id, quantity: 1 },
+    ])
+    assert.equal(more.status, 400)
+    assert.equal(more.body.code, 'RETURN_QUANTITY_EXCEEDED')
+  }
+)
+
+test('an item not delivered answers 400', CASES, async () => {
+  const shopper = await customer()
+  const shipped = await orderOf(shopper, { shipOnly: true })
+  assert.equal(shipped.returnOptions, undefined)
+
+  const notYet = await returnOf(shopper, shipped, [
+    { lineItemId: lineOf(shipped, 'p-1').id, quantity: 1 },
+  ])
+  assert.equal(notYet.status, 400)
+  assert.equal(notYet.body.code, 'RETURN_NOT_DELIVERED')
+
+  const delivered = await orderOf(shopper)
+  const unknown = await returnOf(shopper, delivered, [
+    { lineItemId: 'no-such-line', quantity: 1 },
+  ])
+  assert.equal(unknown.status, 400)
+  assert.equal(unknown.body.code, 'RETURN_NOT_DELIVERED')
+})
+
+test('a return after the window answers 400', CASES, async () => {
+  const shopper = await customer()
+  const order = await orderOf(shopper, { daysAgo: returns.windowDays + 1 })
+
+  const late = await returnOf(shopper, order, [
+    { lineItemId: lineOf(order, 'p-2').id, quantity: 1 },
+  ])
+
+  assert.equal(late.status, 400)
+  assert.equal(late.body.code, 'RETURN_WINDOW_CLOSED')
+})
+
+test(
+  "another customer's order answers 404 and keeps no return",
+  CASES,
+  async () => {
+    const owner = await customer()
+    const order = await orderOf(owner)
+
+    const other = await returnOf(await customer(), order, [
+      { lineItemId: lineOf(order, 'p-1').id, quantity: 1 },
+    ])
+
+    assert.equal(other.status, 404)
+    const read = await owner.send('get', `/bff/order/${order.id}`)
+    assert.deepEqual(read.body.returnItems, [])
+  }
+)
+
+test('an invalid body answers 400 with its issues', CASES, async () => {
+  const shopper = await customer()
+  const order = await orderOf(shopper)
+
+  const invalid = await shopper.send('post', `/bff/order/${order.id}/returns`, {
+    items: [],
+    reason: 'because',
+  })
+
+  assert.equal(invalid.status, 400)
+  assert.ok(invalid.body.issues?.length)
+})
+
+test('the store config promises the same window and cost', CASES, async () => {
+  const { body } = await browser(server).send('get', '/bff/store-config')
+
+  assert.equal(body.returns.windowDays, returns.windowDays)
+  assert.equal(
+    body.returns.cost.regularPriceInCents,
+    returns.cost[body.returns.cost.currency]
+  )
+})

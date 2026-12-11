@@ -35,6 +35,7 @@ function placed(...quantities: number[]): OrderResponse {
     currency: 'EUR',
     itemCount: quantities.reduce((sum, q) => sum + q, 0),
     deliveries: [],
+    returnItems: [],
   })
   orderStore.set(id, order)
   return order

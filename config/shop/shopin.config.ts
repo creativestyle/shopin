@@ -12,4 +12,6 @@ export default {
   cms: "mock",
   psp: "mock",
   auth: "mock",
+  // Days after a delivery, cost per currency in minor units (0 = free); costByCountry for a country's own cost
+  returns: { enabled: true, windowDays: 14, cost: { USD: 0, EUR: 0 } },
 } satisfies ShopConfig;

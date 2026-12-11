@@ -1,6 +1,23 @@
 import { z } from 'zod'
 import { CartApiResponseSchema } from './cart'
 
+// A custom line's return item has customLineItemId instead of lineItemId
+const ReturnItemApiResponseSchema = z.object({
+  id: z.string(),
+  lineItemId: z.string().optional(),
+  quantity: z.number(),
+  comment: z.string().optional(),
+  shipmentState: z.string(),
+  paymentState: z.string().optional(),
+  createdAt: z.string(),
+})
+
+export const ReturnInfoApiResponseSchema = z.object({
+  items: z.array(ReturnItemApiResponseSchema),
+})
+
+export type ReturnInfoApiResponse = z.infer<typeof ReturnInfoApiResponseSchema>
+
 /**
  * Order API response schema - extends CartApiResponseSchema with order-specific fields
  */
@@ -10,6 +27,7 @@ export const OrderApiResponseSchema = CartApiResponseSchema.extend({
   orderState: z.string().optional(),
   shipmentState: z.string().optional(),
   paymentState: z.string().optional(),
+  returnInfo: z.array(ReturnInfoApiResponseSchema).optional(),
 })
 
 export type OrderApiResponse = z.infer<typeof OrderApiResponseSchema>

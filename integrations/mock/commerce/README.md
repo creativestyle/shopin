@@ -32,6 +32,11 @@ second with a parcel whose carrier has no tracking page and one not tracked yet.
 leave it off on any other BFF, a public demo above all. The route is always mounted and answers 404 unless the variable
 is `true`.
 
+The same variable serves the rest of the back office. `POST /bff/mock-commerce/orders/<order id>/deliver` with
+`{ "daysAgo": 0 }` marks a shipped order delivered, its deliveries dated that many days back (past the return window,
+for example). `POST /bff/mock-commerce/orders/<order id>/returns/<return item id>` with `{ "status": "received" }`,
+`"refunded"` or `"notRefunded"` moves a returned item on (`deliverOrder` and `progressReturn` in `src/test-hooks`).
+
 ## Service Provider
 
 `MockServiceProviderImpl` (token `MOCK_SERVICE_PROVIDER`) implements `Port<'commerce'>` from `@core/integration-kit`.

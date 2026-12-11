@@ -7,7 +7,7 @@ import {
 } from '@core/contracts/product-collection/product-collection'
 import { ProductSearchResponseSchema } from '@core/contracts/product-search/product-search'
 import { MainNavigationResponseSchema } from '@core/contracts/navigation/main-navigation'
-import { StoreConfigResponseSchema } from '@core/contracts/store-config/store-config'
+import { PlatformStoreConfigSchema } from '@core/contracts/store-config/store-config'
 import { CartResponseSchema } from '@core/contracts/cart/cart'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
 import { CustomerResponseSchema } from '@core/contracts/customer/customer'
@@ -18,6 +18,7 @@ import {
 import {
   OrderResponseSchema,
   OrdersResponseSchema,
+  type OrderResponse,
 } from '@core/contracts/order/order'
 import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
 import type { PortServices } from './index'
@@ -64,6 +65,12 @@ function refused(error: unknown): typeof REFUSED {
   }
   throw error
 }
+
+/** One of the order's first line, for a reason */
+const returnOf = (order: OrderResponse | null | undefined) => ({
+  items: [{ lineItemId: order?.lineItems[0]?.id ?? '', quantity: 1 }],
+  reason: 'damaged' as const,
+})
 
 /** Fails the call it is in: a write that answered a valid shape but did not take effect */
 function expect(holds: boolean | undefined, what: string): void {
@@ -120,11 +127,11 @@ const COLLECTION_PAGE = 2
 
 /** The catalog reads: a collection from the navigation, its first product, a search for it. Answers that product */
 async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
-  await check('getStoreConfig', StoreConfigResponseSchema, async () => {
+  await check('getStoreConfig', PlatformStoreConfigSchema, async () => {
     const answer = await s.storeConfigService.getStoreConfig()
     // the schema names a missing list; the checkout shipping address offers only the shipping countries, billing
     // addresses and the address book the project countries
-    if (StoreConfigResponseSchema.safeParse(answer).success) {
+    if (PlatformStoreConfigSchema.safeParse(answer).success) {
       const { shippingCountries, projectCountries } = answer
       expect(
         shippingCountries.length > 0 &&
@@ -486,6 +493,7 @@ export async function commerceContract({
     const read = await s.orderService.getOrder(order?.id ?? '')
     expect(read.id === order?.id, 'not the order asked for')
     expect(read.deliveries.length === 0, 'a new order has a delivery')
+    expect(read.returnItems.length === 0, 'a new order has a return')
     return read
   })
   // an order is read only by its owner: not by a guest, not by another customer
@@ -508,8 +516,53 @@ export async function commerceContract({
       const read = await s.orderService.getOrder(order?.id ?? '').catch(refused)
       expect(read === REFUSED, 'another owner read the order')
     })
+    await check('createReturn', undefined, async () => {
+      const returned = await s.orderService
+        .createReturn(order?.id ?? '', order?.version ?? 0, returnOf(order))
+        .catch(refused)
+      expect(returned === REFUSED, 'another owner returned items of the order')
+    })
   }
   actAs({ customerId: customer.id })
+  // The BFF checks what may go back; the port records it, at the version the BFF checked
+  const returned = await check(
+    'createReturn',
+    OrderResponseSchema,
+    async () => {
+      const after = await s.orderService.createReturn(
+        order?.id ?? '',
+        order?.version ?? 0,
+        returnOf(order)
+      )
+      const [item] = after.returnItems
+      expect(
+        after.returnItems.length === 1 &&
+          item?.lineItemId === order?.lineItems[0]?.id &&
+          item?.quantity === 1 &&
+          item?.reason === 'damaged' &&
+          item?.status === 'requested',
+        'not one requested item of the line, with its reason'
+      )
+      return after
+    }
+  )
+  await check('createReturn', undefined, async () => {
+    const stale = await s.orderService
+      .createReturn(order?.id ?? '', order?.version ?? 0, returnOf(order))
+      .catch((error: unknown) => error)
+    expect(
+      (stale as { getStatus?: () => number })?.getStatus?.() === 409,
+      'a return at a version the order has left is not a conflict'
+    )
+  })
+  await check('getOrder', OrderResponseSchema, async () => {
+    const read = await s.orderService.getOrder(order?.id ?? '')
+    expect(
+      read.returnItems.length === (returned?.returnItems.length ?? 1),
+      'the return is not on the order'
+    )
+    return read
+  })
   await check('getOrders', OrdersResponseSchema, async () => {
     const orders = await s.orderService.getOrders()
     expect(

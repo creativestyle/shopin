@@ -22,6 +22,7 @@ function order(paymentInfo: OrderResponse['paymentInfo']): OrderResponse {
     itemCount: 0,
     paymentInfo,
     deliveries: [],
+    returnItems: [],
   }
 }
 

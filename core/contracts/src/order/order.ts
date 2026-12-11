@@ -7,6 +7,7 @@ import {
   DiscountCodeResponseSchema,
 } from '../cart/cart'
 import { AddressBaseSchema } from '../address/address-base'
+import { ReturnItemResponseSchema, ReturnOptionsResponseSchema } from './return'
 
 export const DEFAULT_ORDER_PAGE_SIZE = 20
 
@@ -77,6 +78,10 @@ export const OrderResponseSchema = z.object({
   paymentInfo: PaymentInfoResponseSchema,
   // Empty until the first delivery is created
   deliveries: z.array(DeliveryResponseSchema),
+  // Empty until the customer returns something
+  returnItems: z.array(ReturnItemResponseSchema),
+  // Set by the BFF on a delivered order while returns are on; never by an integration
+  returnOptions: ReturnOptionsResponseSchema.optional(),
 })
 
 export type OrderResponse = z.infer<typeof OrderResponseSchema>

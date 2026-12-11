@@ -149,9 +149,29 @@ export async function checkShop(root, config, env = process.env) {
       }
     }
   }
+  if (result.ok) {
+    errors.push(...returnsCostErrors(root, result.shop.returns));
+  }
   return errors.length
     ? { ok: false, errors }
     : { ok: true, shop: result.shop, ...found };
+}
+
+/** Returns on: a cost for the currency of every language in config/locales.json, as the storefront shows one. */
+function returnsCostErrors(root, returns) {
+  if (!returns?.enabled) {
+    return [];
+  }
+  const locales = readJson(join(root, "config/locales.json"));
+  const currencies = [
+    ...new Set(Object.values(locales).map((l) => l.currency)),
+  ];
+  return currencies
+    .filter((currency) => !Object.hasOwn(returns.cost, currency))
+    .map(
+      (currency) =>
+        `returns.cost has no ${currency}, the currency of a language in config/locales.json. Fix: add it, e.g. cost: { ${currency}: 0 } (minor units, 0 = free).`,
+    );
 }
 
 /**
@@ -404,6 +424,7 @@ function generatedConfig(shop) {
       .map(
         ([category, ids]) => `  ${category}: ${choices(shop, category, ids)},`,
       ),
+    ...(shop.returns ? [`  returns: ${JSON.stringify(shop.returns)},`] : []),
     "};",
     "",
   ].join("\n");

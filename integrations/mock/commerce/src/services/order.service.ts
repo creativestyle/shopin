@@ -1,5 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common'
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
+import { randomUUID } from 'crypto'
+import type { CreateReturnRequest } from '@core/contracts/order/return'
 import { DEFAULT_ORDER_PAGE_SIZE } from '@core/contracts/order/order'
 import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
 import type {
@@ -77,6 +83,37 @@ export class OrderService {
       throw new NotFoundException(`Order not found: ${orderId}`)
     }
     return order
+  }
+
+  /** The items join the order's returns as requested; the version check and the write have no `await` between. */
+  async createReturn(
+    orderId: string,
+    version: number,
+    request: CreateReturnRequest
+  ): Promise<OrderResponse> {
+    const order = await this.getOrder(orderId)
+    if ((order.version ?? 0) !== version) {
+      throw new ConflictException('The order changed')
+    }
+    const createdAt = new Date().toISOString()
+    const returned: OrderResponse = {
+      ...order,
+      version: version + 1,
+      returnItems: [
+        ...order.returnItems,
+        ...request.items.map((item) => ({
+          id: `return-${randomUUID()}`,
+          lineItemId: item.lineItemId,
+          quantity: item.quantity,
+          reason: request.reason,
+          status: 'requested' as const,
+          createdAt,
+        })),
+      ],
+    }
+    orderStore.set(orderId, returned)
+    this.logger.info({ orderId }, 'Return requested')
+    return returned
   }
 
   async getOrders(request?: GetOrdersRequest): Promise<OrdersResponse> {

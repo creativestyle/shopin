@@ -1,4 +1,11 @@
-import { Injectable, Inject, NotFoundException, Scope } from '@nestjs/common'
+import {
+  ConflictException,
+  Injectable,
+  Inject,
+  NotFoundException,
+  Scope,
+} from '@nestjs/common'
+import { ServerClientService } from '@integrations/commercetools-core'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type {
@@ -6,6 +13,7 @@ import type {
   OrderResponse,
   OrdersResponse,
 } from '@core/contracts/order/order'
+import type { CreateReturnRequest } from '@core/contracts/order/return'
 import { DEFAULT_ORDER_PAGE_SIZE } from '@core/contracts/order/order'
 import {
   OrderResponseSchema,
@@ -18,6 +26,7 @@ import {
   OrdersListApiResponseSchema,
 } from '../schemas/order'
 import { isNotFoundError } from '../helpers/is-not-found-error'
+import { hasStatusCode } from '../helpers/has-status-code'
 
 @Injectable({ scope: Scope.REQUEST })
 export class OrderService {
@@ -45,6 +54,7 @@ export class OrderService {
 
   constructor(
     private readonly userClientService: UserClientService,
+    private readonly serverClientService: ServerClientService,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider
   ) {}
 
@@ -85,6 +95,47 @@ export class OrderService {
     } catch (error) {
       if (isNotFoundError(error)) {
         throw new NotFoundException(`Order not found: ${orderId}`)
+      }
+      throw error
+    }
+  }
+
+  /** Read as the customer's (another's is a 404), then written with project rights: /me/orders has no update. */
+  async createReturn(
+    orderId: string,
+    version: number,
+    request: CreateReturnRequest
+  ): Promise<OrderResponse> {
+    await this.getOrder(orderId)
+    try {
+      const response = await this.serverClientService
+        .getClient()
+        .orders()
+        .withId({ ID: orderId })
+        .post({
+          body: {
+            // The version the BFF checked: commercetools refuses (409) an order changed since
+            version,
+            actions: [
+              {
+                action: 'addReturnInfo',
+                returnDate: new Date().toISOString(),
+                items: request.items.map((item) => ({
+                  lineItemId: item.lineItemId,
+                  quantity: item.quantity,
+                  comment: request.reason,
+                  shipmentState: 'Advised' as const,
+                })),
+              },
+            ],
+          },
+          queryArgs: { expand: OrderService.ORDER_DETAIL_EXPAND },
+        })
+        .execute()
+      return this.processOrderResponse(response.body, this.getCurrentLanguage())
+    } catch (error) {
+      if (hasStatusCode(error) && error.statusCode === 409) {
+        throw new ConflictException('The order changed')
       }
       throw error
     }

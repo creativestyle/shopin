@@ -8,11 +8,13 @@ import {
   Post,
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
+import type { ReturnItemStatus } from '@core/contracts/order/return'
 import {
   SHIP_DELIVERY_COUNTS,
   type ShipDeliveryCount,
   shipOrder,
 } from './ship-order'
+import { deliverOrder, progressReturn, RETURN_PROGRESS } from './deliver-order'
 
 /** Set to `true` to serve the mock's back-office hooks: for test stacks only, never a public demo. */
 export const MOCK_COMMERCE_TEST_HOOKS = 'MOCK_COMMERCE_TEST_HOOKS'
@@ -22,20 +24,54 @@ export const MOCK_COMMERCE_TEST_HOOKS = 'MOCK_COMMERCE_TEST_HOOKS'
 export class MockOrderHooksController {
   constructor(private readonly config: ConfigService) {}
 
+  // Anyone could change any order here, so only the exact value true serves it
+  private assertServed(): void {
+    if (this.config.get<string>(MOCK_COMMERCE_TEST_HOOKS) !== 'true') {
+      throw new NotFoundException()
+    }
+  }
+
   @Post(':orderId/ship')
   @HttpCode(204)
   ship(
     @Param('orderId') orderId: string,
     @Body() body?: { deliveries?: unknown }
   ): void {
-    // Anyone could ship any order here, so only the exact value true serves it
-    if (this.config.get<string>(MOCK_COMMERCE_TEST_HOOKS) !== 'true') {
-      throw new NotFoundException()
-    }
+    this.assertServed()
     const count = body?.deliveries ?? 1
     if (!SHIP_DELIVERY_COUNTS.includes(count as ShipDeliveryCount)) {
       throw new BadRequestException('deliveries must be 1 or 2')
     }
     shipOrder(orderId, count as ShipDeliveryCount)
+  }
+
+  @Post(':orderId/deliver')
+  @HttpCode(204)
+  deliver(
+    @Param('orderId') orderId: string,
+    @Body() body?: { daysAgo?: unknown }
+  ): void {
+    this.assertServed()
+    const daysAgo = body?.daysAgo ?? 0
+    if (!Number.isInteger(daysAgo) || (daysAgo as number) < 0) {
+      throw new BadRequestException('daysAgo must be a whole number, 0 or more')
+    }
+    deliverOrder(orderId, daysAgo as number)
+  }
+
+  @Post(':orderId/returns/:returnItemId')
+  @HttpCode(204)
+  progressReturn(
+    @Param('orderId') orderId: string,
+    @Param('returnItemId') returnItemId: string,
+    @Body() body?: { status?: unknown }
+  ): void {
+    this.assertServed()
+    if (!RETURN_PROGRESS.includes(body?.status as ReturnItemStatus)) {
+      throw new BadRequestException(
+        `status must be one of ${RETURN_PROGRESS.join(', ')}`
+      )
+    }
+    progressReturn(orderId, returnItemId, body?.status as ReturnItemStatus)
   }
 }
