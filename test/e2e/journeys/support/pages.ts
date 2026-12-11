@@ -64,11 +64,13 @@ async function readMatch(
 }
 
 /** Product cards' links inside `scope`, named after their product. */
-const productLinks = (scope: Locator) =>
-  scope.getByRole('link', { name: tPattern('productCard.linkAriaLabel') })
-const productLink = (scope: Locator, name: string) =>
+const productLinks = (scope: Locator, locale: Locale = LOCALE) =>
   scope.getByRole('link', {
-    name: t('productCard.linkAriaLabel', { name }),
+    name: tPattern('productCard.linkAriaLabel', {}, locale),
+  })
+const productLink = (scope: Locator, name: string, locale: Locale = LOCALE) =>
+  scope.getByRole('link', {
+    name: t('productCard.linkAriaLabel', { name }, locale),
     exact: true,
   })
 
@@ -76,8 +78,10 @@ const productLink = (scope: Locator, name: string) =>
 const pricesIn = (scope: Locator) => scope.locator('data[value]')
 
 export const productList = {
-  tiles: (page: Page) => productLinks(layout.main(page)),
-  tile: (page: Page, name: string) => productLink(layout.main(page), name),
+  tiles: (page: Page, locale: Locale = LOCALE) =>
+    productLinks(layout.main(page), locale),
+  tile: (page: Page, name: string, locale: Locale = LOCALE) =>
+    productLink(layout.main(page), name, locale),
   pagination: (page: Page) =>
     layout.main(page).getByRole('navigation', {
       name: t('pagination.ariaLabel'),
@@ -114,6 +118,9 @@ export const productCards = {
     productCards
       .card(scope, name)
       .getByRole('button', { name: t('product.buyBox.addToBasket') }),
+  /** The card's product image, named by its alt text. */
+  image: (scope: Locator, name: string, alt: string) =>
+    productCards.card(scope, name).getByRole('img', { name: alt, exact: true }),
 }
 
 /** A product name used once among the links and containing `containing` (any case), to open it by name. */
@@ -470,6 +477,18 @@ export const productPage = {
       .getByRole('heading', { level: 1, name, exact: true }),
   prices: (page: Page, locale: Locale = LOCALE) =>
     pricesIn(productPage.buyBox(page, locale)),
+  /** The details section below the gallery: the product's description. */
+  details: (page: Page, locale: Locale = LOCALE) =>
+    layout.main(page).getByRole('region', {
+      name: t('product.details', {}, locale),
+      exact: true,
+    }),
+  /** A gallery image, named by its alt text; the phone carousel's copy is hidden on desktop and the grid's on the phone. */
+  image: (page: Page, alt: string) =>
+    layout
+      .main(page)
+      .getByRole('img', { name: alt, exact: true })
+      .filter({ visible: true }),
   /** One per option the variants differ by (color, size, …), named by its label. */
   optionGroups: (page: Page) => productPage.buyBox(page).getByRole('group'),
   option: (page: Page, group: string, option: string) =>
@@ -491,13 +510,17 @@ export const productPage = {
 const amountOf = async (price: Locator) =>
   Number(((await price.textContent()) ?? '').replace(/\D/g, ''))
 
+/** A price in minor units as the storefront prints it in `locale` and its store's currency, e.g. 12,34 € in de-DE. */
+export function formatPrice(priceInCents: number, locale: Locale) {
+  const { currency } = LOCALE_CONFIG[locale]
+  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(
+    priceInCents / 100
+  )
+}
+
 /** Checks every price inside `prices` reads in `locale` and its store's currency, e.g. 12,34 € in de-DE. */
 export async function expectPricesIn(prices: Locator, locale: Locale) {
   const { currency } = LOCALE_CONFIG[locale]
-  const formatter = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-  })
   // Any spaces match: some currencies use non-breaking ones
   const spaced = (text: string) => text.replace(/\s+/g, ' ').trim()
   // Attributes, not a locator check: each price is compared with its own amount
@@ -516,13 +539,24 @@ export async function expectPricesIn(prices: Locator, locale: Locale) {
         return shown
           .filter(
             ({ amount, text }) =>
-              spaced(text) !== spaced(formatter.format(amount / 100))
+              spaced(text) !== spaced(formatPrice(amount, locale))
           )
           .map(({ text }) => text)
       },
       { message: `prices not in ${locale} with ${currency}` }
     )
     .toEqual([])
+}
+
+/** Checks `prices` shows one price, of this amount in minor units, in `locale` and its store's currency. */
+export async function expectPrice(
+  prices: Locator,
+  priceInCents: number,
+  locale: Locale
+) {
+  await expect(prices).toHaveCount(1)
+  await expect(prices).toHaveAttribute('value', String(priceInCents))
+  await expectPricesIn(prices, locale)
 }
 
 /** Checks the product page's reduced price is below its earlier, struck-through price. */
@@ -609,9 +643,13 @@ async function sendsToBff(
 }
 
 /** Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant. */
-export async function addToBasket(page: Page, variantId?: string) {
+export async function addToBasket(
+  page: Page,
+  variantId?: string,
+  locale: Locale = LOCALE
+) {
   const request = await sendsToBff(page, 'POST', '/cart/items', () =>
-    productPage.addToBasket(page).click()
+    productPage.addToBasket(page, locale).click()
   )
   if (variantId) {
     expect(request.postDataJSON(), 'add-to-cart request').toMatchObject({
@@ -681,24 +719,27 @@ export const addToCartDialog = {
 
 /** The header search: a bar on desktop, an icon button on the phone; both open the same dialog. */
 export const searchPopup = {
-  opener: (page: Page) =>
+  opener: (page: Page, locale: Locale = LOCALE) =>
     layout
       .header(page)
       .getByRole('button', {
-        name: t('common.searchPlaceholder'),
+        name: t('common.searchPlaceholder', {}, locale),
         exact: true,
       })
       .or(
-        layout
-          .header(page)
-          .getByRole('button', { name: t('userMenu.search'), exact: true })
+        layout.header(page).getByRole('button', {
+          name: t('userMenu.search', {}, locale),
+          exact: true,
+        })
       ),
-  dialog: (page: Page) =>
-    page.getByRole('dialog', { name: t('common.searchPlaceholder') }),
-  input: (page: Page) =>
-    searchPopup
-      .dialog(page)
-      .getByRole('textbox', { name: t('common.searchPlaceholder') }),
+  dialog: (page: Page, locale: Locale = LOCALE) =>
+    page.getByRole('dialog', {
+      name: t('common.searchPlaceholder', {}, locale),
+    }),
+  input: (page: Page, locale: Locale = LOCALE) =>
+    searchPopup.dialog(page, locale).getByRole('textbox', {
+      name: t('common.searchPlaceholder', {}, locale),
+    }),
   suggestions: (page: Page) =>
     searchPopup
       .dialog(page)
@@ -710,20 +751,25 @@ export const searchPopup = {
       .suggestions(page)
       .getByRole('button', { name: word, exact: true }),
   /** The product suggestions, links to the product pages. */
-  products: (page: Page) => productLinks(searchPopup.dialog(page)),
-  product: (page: Page, name: string) =>
-    productLink(searchPopup.dialog(page), name),
+  products: (page: Page, locale: Locale = LOCALE) =>
+    productLinks(searchPopup.dialog(page, locale), locale),
+  product: (page: Page, name: string, locale: Locale = LOCALE) =>
+    productLink(searchPopup.dialog(page, locale), name, locale),
 }
 
 /** Opens the header search. */
-export async function openSearch(page: Page) {
-  await searchPopup.opener(page).click()
-  await expect(searchPopup.dialog(page)).toBeVisible()
+export async function openSearch(page: Page, locale: Locale = LOCALE) {
+  await searchPopup.opener(page, locale).click()
+  await expect(searchPopup.dialog(page, locale)).toBeVisible()
 }
 
 /** Types into the open search key by key, as a shopper does. */
-export async function typeInSearch(page: Page, text: string) {
-  await searchPopup.input(page).pressSequentially(text)
+export async function typeInSearch(
+  page: Page,
+  text: string,
+  locale: Locale = LOCALE
+) {
+  await searchPopup.input(page, locale).pressSequentially(text)
 }
 
 /** Types a term into the open search and submits it with Enter. */
@@ -818,18 +864,22 @@ export async function expectSearchProducts(page: Page, names: string[]) {
 }
 
 /** The search page's heading: the term and, once the search answered, its result count (any, or `count`). */
-const searchHeading = (term: string, count?: number) =>
+const searchHeading = (term: string, count?: number, locale: Locale = LOCALE) =>
   new RegExp(
-    `^${escapeRegExp(t('searchResults.titlePrefix'))}\\s*“${escapeRegExp(
+    `^${escapeRegExp(t('searchResults.titlePrefix', {}, locale))}\\s*“${escapeRegExp(
       term
-    )}”\\s*\\((${count ?? '\\d+'}) ${escapeRegExp(t('searchResults.articles'))}\\)$`
+    )}”\\s*\\((${count ?? '\\d+'}) ${escapeRegExp(t('searchResults.articles', {}, locale))}\\)$`
   )
 
 export const searchPage = {
   heading: (page: Page) => h1(page, startsWith(t('searchResults.titlePrefix'))),
   /** The heading once the search for `term` answered; with `count`, only when it found that many. */
-  resultHeading: (page: Page, term: string, count?: number) =>
-    h1(page, searchHeading(term, count)),
+  resultHeading: (
+    page: Page,
+    term: string,
+    count?: number,
+    locale: Locale = LOCALE
+  ) => h1(page, searchHeading(term, count, locale)),
   emptyTitle: (page: Page, term: string) =>
     layout
       .main(page)
@@ -843,7 +893,8 @@ export const searchPage = {
 }
 
 export const notFoundPage = {
-  heading: (page: Page) => h1(page, t('notFound.title')),
+  heading: (page: Page, locale: Locale = LOCALE) =>
+    h1(page, t('notFound.title', {}, locale)),
 }
 
 /** What a page shows in place of content it could not load. */
@@ -1012,6 +1063,14 @@ export const cartPage = {
       exact: true,
     }),
   prices: (page: Page) => pricesIn(layout.main(page)),
+  /** A line's unit price of this amount in minor units, as the line states it in `locale`. */
+  unitPrice: (page: Page, priceInCents: number, locale: Locale = LOCALE) =>
+    layout
+      .main(page)
+      .getByText(
+        `${t('cart.item.unitPrice', {}, locale)}: ${formatPrice(priceInCents, locale)} ${t('cart.item.perUnit', {}, locale)}`,
+        { exact: true }
+      ),
   /** A row of the cart's price summary by its label key, e.g. `cart.summary.discount`. */
   summaryRow: (page: Page, labelKey: string) =>
     layout.main(page).getByText(summaryRowText(labelKey)),
@@ -1945,6 +2004,10 @@ export async function declineOnDemoPaymentPage(page: Page) {
   await demoPaymentPage.fail(page).click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('payment')))
 }
+
+/** Matches a document title of this page title: the layout's template ends it with the site name. */
+export const pageTitle = (title: string) =>
+  new RegExp(`^${escapeRegExp(title)}( \\| .+)?$`)
 
 /** Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart. */
 export const atPath = (path: string) =>

@@ -45,6 +45,10 @@ import {
   isInMockAssortment,
   selectionProductSlugs,
 } from '../generators/shopin-store-assortment'
+import {
+  STORE_PRODUCT_DATA,
+  storePriceInCents,
+} from '../generators/shopin-store-product-data'
 import { MOCK_API, type MockApi } from '../client/client.module'
 import {
   MockSessionService,
@@ -185,15 +189,27 @@ export class CartService {
       return
     }
     // Selections name products by slug; the cart knows only the product id
-    const faker = this.mockApi.getFaker()
-    const slug = slugs.find(
-      (s) => createShopinProductCardForSlug(faker, s).id === productId
-    )
+    const slug = this.slugOf(productId, slugs)
     if (!isInMockAssortment(language, slug ?? productId, variantId)) {
       throw new BadRequestException(
         `Product ${productId} is not in the store's assortment`
       )
     }
+  }
+
+  /** The one of these fixture slugs whose product has this id. */
+  private slugOf(productId: string, slugs: string[]): string | undefined {
+    const faker = this.mockApi.getFaker()
+    return slugs.find(
+      (s) => createShopinProductCardForSlug(faker, s).id === productId
+    )
+  }
+
+  /** The store's own price of the product, else the mock's flat line price. */
+  private linePriceInCents(productId: string): number {
+    const language = this.languageProvider.getCurrentLanguage()
+    const slug = this.slugOf(productId, [STORE_PRODUCT_DATA.storePricedProduct])
+    return (slug ? storePriceInCents(language, slug) : undefined) ?? 1000
   }
 
   // A fixture field, like the discount codes
@@ -262,7 +278,7 @@ export class CartService {
     const cart = await this.getCart(cartId)
     this.checkAssortment(productId, variantId)
     const resolvedQuantity = quantity ?? 1
-    const itemPriceInCents = 1000
+    const itemPriceInCents = this.linePriceInCents(productId)
     const newLineItem = createShopinLineItem(
       productId,
       variantId,

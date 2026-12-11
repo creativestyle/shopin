@@ -57,8 +57,13 @@ export function t(
 export const escapeRegExp = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-function pattern(key: string, values: Values, capture?: string): RegExp {
-  const source = message(key, LOCALE)
+function pattern(
+  key: string,
+  values: Values,
+  capture?: string,
+  locale: Locale = LOCALE
+): RegExp {
+  const source = message(key, locale)
     .split(/(\{\w+\})/)
     .map((part) => {
       const name = /^\{(\w+)\}$/.exec(part)?.[1]
@@ -75,8 +80,12 @@ function pattern(key: string, values: Values, capture?: string): RegExp {
 }
 
 /** Pattern for a translated text; placeholders without a value match any text. */
-export function tPattern(key: string, values: Values = {}): RegExp {
-  return pattern(key, values)
+export function tPattern(
+  key: string,
+  values: Values = {},
+  locale: Locale = LOCALE
+): RegExp {
+  return pattern(key, values, undefined, locale)
 }
 
 /** Like tPattern(), with the placeholder `capture` as its first group. */

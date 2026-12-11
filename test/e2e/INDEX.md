@@ -114,6 +114,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - picking a search word puts it in the box and suggests its products
   - Escape closes the search and keeps the shopper on the page
 
+#### journeys/store/store-catalog.spec.ts
+
+- **Store-specific catalog and prices**
+  - a store with a Product Selection lists, finds and sells only its selection, and a store without one the product it leaves out
+  - a store's tailoring shows on the product card and page, and another store shows the product's own data
+  - the product page and the cart line show the store's price, and the other store's after a switch
+
 #### journeys/wishlist/wishlist.spec.ts
 
 - **Wishlist**
@@ -170,7 +177,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/support/bff-api.ts
 
 - `UUID_V4` — A UUID v4, the form of a BFF correlation id.
-- `bffApi(request, selection)`
+- `bffApi(request, selection, locale)`
 - `signInThroughBff(api, { email, password })` — Signs the session in; a guest's cart and orders join the account.
 - `listOrders(api)` — The signed-in customer's orders, newest first.
 - `emptyCart(api)` — Removes every line of the session's cart; returns its id, if it has one.
@@ -179,6 +186,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `bffStatus(request, route, options)` — Status of a plain GET to a BFF route, e.g. bffStatus(request, 'csrf/token').
 - `bffResponse(request, route, headers)` — Status and headers (lower-case names) of a plain GET to a BFF route sent with `headers`, such as an Origin.
 - `cartProductIds(api)` — The product ids in the session's cart, in order (none without a cart).
+- `readProductId(api, path)` — The id of the product at a product page path (`/p/<slug>`, without the locale prefix), in the api's store.
+- `addToCartStatus(api, productId)` — Status of adding one piece of a product to the session's cart, as a product card does: no variant, the store's first.
 - `applyDiscountCode(api, code)` — Applies a promo code to the session's cart, as the cart page's field does.
 - `readPasswordResetToken(request, email)` — The token of the latest password reset mail to `email`, from the inbox only mock auth serves.
 - `readGuestCartCookie(context)` — The guest cart cookie's value, as the BFF last set it; undefined without one.
@@ -238,8 +247,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `message(key, locale)` _(this file only)_
 - `t(key, values, locale)` — Text for a core/i18n key, as the storefront renders it; in `locale` once a test switched the language.
 - `escapeRegExp(text)`
-- `pattern(key, values, capture)` _(this file only)_
-- `tPattern(key, values)` — Pattern for a translated text; placeholders without a value match any text.
+- `pattern(key, values, capture, locale)` _(this file only)_
+- `tPattern(key, values, locale)` — Pattern for a translated text; placeholders without a value match any text.
 - `tCapture(key, capture, values)` — Like tPattern(), with the placeholder `capture` as its first group.
 - `localePath(path, locale)` — Locale-prefixed path, e.g. /cart → /de/cart.
 - `linkPath(path, locale)` — Path with the locale's prefix, the default language's too (/en/cart): a link that names its language.
@@ -248,12 +257,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `layout`: `header`, `main`, `cartLink`, `pageHeadings`
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
-- `productLinks(scope)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
-- `productLink(scope, name)` _(this file only)_
+- `productLinks(scope, locale)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
+- `productLink(scope, name, locale)` _(this file only)_
 - `pricesIn(scope)` _(this file only)_
 - `productList`: `tiles`, `tile`, `pagination`, `prices`
 - `readProductNames(links)` _(this file only)_ — The product names of product links, in the order the page shows them: test data, not a check.
-- `productCards`: `card`, `wishlistToggle`, `addToBasket` — Product cards inside `scope` (a category, the wishlist), each an article named after its product.
+- `productCards`: `card`, `wishlistToggle`, `addToBasket`, `image` — Product cards inside `scope` (a category, the wishlist), each an article named after its product.
 - `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
 - `readProductHref(link)` — The product page a product link leads to.
 - `outsideInert(page)` _(this file only)_
@@ -277,20 +286,22 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
-- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `optionGroups`, `option`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
+- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `optionGroups`, `option`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
 - `amountOf(price)` _(this file only)_ — The amount of a price text in minor units, to compare two prices of one currency.
+- `formatPrice(priceInCents, locale)` — A price in minor units as the storefront prints it in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectPricesIn(prices, locale)` — Checks every price inside `prices` reads in `locale` and its store's currency, e.g. 12,34 € in de-DE.
+- `expectPrice(prices, priceInCents, locale)` — Checks `prices` shows one price, of this amount in minor units, in `locale` and its store's currency.
 - `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
 - `pickOtherVariant(page)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id.
 - `sendsToBff(page, method, route, act)` _(this file only)_ — Runs `act` and checks the BFF answered the first request it sends (`method` to a route ending in `route`); returns that request.
-- `addToBasket(page, variantId)` — Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant.
+- `addToBasket(page, variantId, locale)` — Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant.
 - `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
 - `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
 - `readOnlyCartLine(scope)` — The product name of the only line of the cart shown inside `scope`.
 - `addToCartDialog`: `dialog`, `goToCart` — The sheet that opens after adding to the cart, titled with the cart's item count.
 - `searchPopup`: `opener`, `dialog`, `input`, `suggestions`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
-- `openSearch(page)` — Opens the header search.
-- `typeInSearch(page, text)` — Types into the open search key by key, as a shopper does.
+- `openSearch(page, locale)` — Opens the header search.
+- `typeInSearch(page, text, locale)` — Types into the open search key by key, as a shopper does.
 - `submitSearch(page, term)` — Types a term into the open search and submits it with Enter.
 - `searchFromHome(page, term)` — Submits a term from the home page's header search and waits for its search page.
 - `chooseSearchProduct(page, name, isMobile)` — Opens a product suggestion: arrow keys and Enter on desktop, a tap on the phone.
@@ -298,7 +309,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `pickSearchWord(page, word)` — Picks a search-word suggestion and returns the product names the search answers for it.
 - `expectProductLinks(scope, names)` _(this file only)_ — Checks `scope` links exactly these products, each as often as `names` holds it.
 - `expectSearchProducts(page, names)` — Checks the open search suggests exactly these products.
-- `searchHeading(term, count)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count (any, or `count`).
+- `searchHeading(term, count, locale)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count (any, or `count`).
 - `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`
 - `notFoundPage`: `heading`
 - `errorState`: `message` — What a page shows in place of content it could not load.
@@ -310,7 +321,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readSearchResults(page, term)` — Reads the open search page's result count and first-page product names: test data, not a check.
 - `expectNamesHoldTermNotSynonym(names, term, synonym)` — Checks every product name holds `term` and none holds `synonym` (any case), so only a product's search keywords can match the synonym.
 - `expectSearchResults(page, term, { count, names })` — Checks the search page for `term` found `count` results and shows exactly these products on its first page.
-- `cartPage`: `heading`, `emptyMessage`, `loadError`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `prices`, `summaryRow`
+- `cartPage`: `heading`, `emptyMessage`, `loadError`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `prices`, `unitPrice`, `summaryRow`
 - `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
 - `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
 - `summaryRowText(labelKey)` _(this file only)_ — Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign).
@@ -375,6 +386,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.
 - `payOnDemoPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.
 - `declineOnDemoPaymentPage(page)` — Declines the payment on the demo payment page and waits for the payment step.
+- `pageTitle(title)` — Matches a document title of this page title: the layout's template ends it with the site name.
 - `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart.
 - `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
 - `findProducts(page, count)` — Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses.
@@ -401,6 +413,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `TEST_DATA`
 - `OTHER_TEST_DATA` — Test data of `OTHER_LOCALE`, for a test that switches the language.
+- `LOCALE_TEST_DATA` — Test data of each storefront language, for a test that visits both stores.
+- `storePair(is, other)` _(this file only)_ — The store whose test data `is` describes and another whose data `other` does; undefined when no two stores fit.
+- `STORE_CATALOG`: `assortment`, `tailoring` — The stores of the store-specific catalog journey, as the test data names them.
 - `addressLines(address)` — An address as the storefront prints it, line by line, without its country.
 - `ADDRESS_LINES` — The test-data address as the storefront prints it, line by line.
 - `EDITED_ADDRESS`: `streetNumber` — The test-data address with another street number, for editing a saved address.
