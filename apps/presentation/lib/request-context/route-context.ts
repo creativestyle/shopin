@@ -1,5 +1,6 @@
 import { setRequestLocale } from 'next-intl/server'
 import { setRequestVariantFromSegment } from './variant'
+import { setRequestSiteFromSegment } from './site'
 import { isVariantSegment } from '@/lib/variant/variant-key'
 
 /**
@@ -15,6 +16,7 @@ import { isVariantSegment } from '@/lib/variant/variant-key'
  * Sets:
  *  - next-intl locale   (enables getTranslations(), getMessages(), etc.)
  *  - request variant    (server BFF fetches hit the selected data source)
+ *  - request site       (canonical, hreflang and JSON-LD use this host's SITE_URLS entry)
  *
  * No-ops silently when variant is not a valid ~-prefixed key — it may be a
  * dot-prefixed path (/.well-known/…) or any other non-variant segment that bypassed
@@ -33,4 +35,5 @@ export function initRouteContext({
   }
   setRequestLocale(locale)
   setRequestVariantFromSegment(variant)
+  setRequestSiteFromSegment(variant)
 }

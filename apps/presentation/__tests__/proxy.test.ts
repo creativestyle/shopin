@@ -92,9 +92,10 @@ function makeRequest(
     cookie?: string
     acceptLanguage?: string
     correlationId?: string
+    headers?: Record<string, string>
   } = {}
 ): NextRequest {
-  const headers: Record<string, string> = {}
+  const headers: Record<string, string> = { ...opts.headers }
   if (opts.cookie) {
     headers['cookie'] = opts.cookie
   }
@@ -159,6 +160,87 @@ beforeEach(() => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Site per host: the site index rides on the variant segment
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('site per host', () => {
+  const original = process.env.SITE_URLS
+  beforeEach(() => {
+    process.env.SITE_URLS = 'https://shop.example,https://other.example/demo'
+  })
+  afterAll(() => {
+    process.env.SITE_URLS = original ?? ''
+  })
+
+  const onHost = (path: string, headers: Record<string, string>) =>
+    rewritePath(proxy(makeRequest(path, { headers })))
+
+  it('adds the index of a second listed Host', () => {
+    expect(onHost('/de/foo', { host: 'other.example' })).toBe(
+      `/${DEFAULT_VARIANT}~1/de/foo`
+    )
+  })
+
+  it('adds nothing for the default site', () => {
+    expect(onHost('/de/foo', { host: 'shop.example' })).toBe(
+      `/${DEFAULT_VARIANT}/de/foo`
+    )
+  })
+
+  it('uses a listed x-forwarded-host when Host is not listed', () => {
+    expect(
+      onHost('/de/foo', {
+        'host': 'internal:3000',
+        'x-forwarded-host': 'other.example',
+      })
+    ).toBe(`/${DEFAULT_VARIANT}~1/de/foo`)
+  })
+
+  it('lets a listed Host win over a listed x-forwarded-host', () => {
+    expect(
+      onHost('/de/foo', {
+        'host': 'shop.example',
+        'x-forwarded-host': 'other.example',
+      })
+    ).toBe(`/${DEFAULT_VARIANT}/de/foo`)
+  })
+
+  it.each([
+    'evil.example',
+    'other.example.evil.com',
+    'other.example x',
+    'other.example/demo',
+    'https://other.example',
+    'evil.example, other.example',
+  ])(
+    'rewrites a forged x-forwarded-host %p exactly as a request without it',
+    (forged) => {
+      const plain = onHost('/de/foo', { host: 'internal:3000' })
+      expect(plain).toBe(`/${DEFAULT_VARIANT}/de/foo`)
+      expect(
+        onHost('/de/foo', {
+          'host': 'internal:3000',
+          'x-forwarded-host': forged,
+        })
+      ).toBe(plain)
+    }
+  )
+
+  it('adds the site index on preview paths too', () => {
+    expect(onHost('/de/preview/foo', { host: 'other.example' })).toBe(
+      `/${DEFAULT_VARIANT}~1/de/preview/foo`
+    )
+  })
+
+  it('fails the request naming SITE_URLS and the entry when the list is invalid', () => {
+    process.env.SITE_URLS = 'https://shop.example,http://other.example'
+    expect(() => proxy(makeRequest('/de/foo'))).toThrow(
+      'SITE_URLS entry "http://other.example"'
+    )
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 1. Variant-segment guard — 308 canonicalisation
 // ─────────────────────────────────────────────────────────────────────────────
 // The [variant] segment is an internal implementation detail and must never appear
@@ -188,6 +270,27 @@ describe('variant-segment guard (308 canonicalisation)', () => {
     const res = proxy(makeRequest(`/${ALT_VARIANT}`))
     expect(res.status).toBe(308)
     expect(redirectPath(res)).toBe('/')
+  })
+
+  it.each(['%7E', '%7e'])(
+    '308 redirects a first segment whose ~ is percent-encoded as %s',
+    (tilde) => {
+      const res = proxy(
+        makeRequest(`/${tilde}${DEFAULT_VARIANT.slice(1)}~1/de/x`)
+      )
+      expect(res.status).toBe(308)
+      expect(redirectPath(res)).toBe('/de/x')
+    }
+  )
+
+  it('308 redirects an undecodable first segment instead of failing', () => {
+    const res = proxy(makeRequest('/%E0%A4%A/x'))
+    expect(res.status).toBe(308)
+    expect(redirectPath(res)).toBe('/x')
+  })
+
+  it('does NOT redirect a percent-encoded first segment that is no ~', () => {
+    expect(proxy(makeRequest('/%C3%BCber-uns')).status).not.toBe(308)
   })
 
   it('does NOT redirect when the first segment has no ~ prefix', () => {

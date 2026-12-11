@@ -22,6 +22,8 @@ import {
   variantHeadersFromSegment,
   getVariantSegmentFromPathname,
   DEFAULT_VARIANT_SEGMENT,
+  withSiteIndex,
+  siteIndexOf,
 } from '../variant-key'
 
 // Real constants — no mocking needed for pure functions.
@@ -104,6 +106,35 @@ describe('isVariantSegment', () => {
   it('returns false when part count is wrong (extra __ parts)', () => {
     // Registry has 1 dimension; two parts means wrong count
     expect(isVariantSegment(`~${DEFAULT}__extra`)).toBe(false)
+  })
+})
+
+// ─── site suffix ─────────────────────────────────────────────────────────────
+
+describe('withSiteIndex / siteIndexOf', () => {
+  it('adds nothing for the default site', () => {
+    expect(withSiteIndex(`~${DEFAULT}`, 0)).toBe(`~${DEFAULT}`)
+    expect(siteIndexOf(`~${DEFAULT}`)).toBe(0)
+  })
+
+  it('round-trips a site index and keeps the variant readable', () => {
+    const segment = withSiteIndex(`~${ALT}`, 12)
+    expect(segment).toBe(`~${ALT}~12`)
+    expect(siteIndexOf(segment)).toBe(12)
+    expect(isVariantSegment(segment)).toBe(true)
+    expect(decodeVariant(segment)).toEqual({ integrations: ALT })
+  })
+
+  it.each([`~${DEFAULT}~01`, `~${DEFAULT}~1x`])(
+    'reads no site index from %p',
+    (segment) => {
+      expect(siteIndexOf(segment)).toBe(0)
+    }
+  )
+
+  it('is no variant segment with a malformed suffix', () => {
+    expect(isVariantSegment(`~${DEFAULT}~0`)).toBe(false)
+    expect(isVariantSegment(`~${DEFAULT}~`)).toBe(false)
   })
 })
 

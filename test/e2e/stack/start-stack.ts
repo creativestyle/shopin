@@ -18,7 +18,12 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseEnv } from 'node:util'
-import { BFF_PORT, FAULT_PROXY_PORT, JOURNEY_APP_PORT } from '../config'
+import {
+  BFF_PORT,
+  FAULT_PROXY_PORT,
+  JOURNEY_APP_PORT,
+  SECOND_SITE_URL,
+} from '../config'
 import { createFaultProxy } from '../fault-proxy/server'
 import {
   fetchCapabilities,
@@ -185,6 +190,7 @@ async function main() {
       PORT: String(JOURNEY_APP_PORT),
       NEXT_BFF_INTERNAL_URL: PROXY_BFF_URL,
       FRONTEND_URL: STOREFRONT_ORIGIN,
+      SITE_URLS: `${STOREFRONT_ORIGIN},${SECOND_SITE_URL}`,
       LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
     },
     appDir
