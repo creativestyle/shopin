@@ -145,8 +145,9 @@
       "showMoreSizesButton": "+{count} more",
       "showMoreSizesAria": "Show {count} more sizes",
       "benefits": {
-        "returnsPolicy": "14-day return policy",
-        "freeReturn": "Free return"
+        "returnsPolicy": "{days}-day return policy",
+        "freeReturn": "Free return",
+        "returnCost": "Return for {cost}"
       },
       "recommendedRetailPrice": "RRP",
       "omnibusPrice": "30-day best price:"
@@ -615,6 +616,14 @@
     "total": "Total",
     "shippingAddress": "Shipping Address",
     "billingAddress": "Billing Address",
+    "deliveries": "Deliveries",
+    "deliveryNumber": "Delivery {number}",
+    "deliveryShippedOn": "Shipped on {date}",
+    "parcels": "Parcels",
+    "trackingNumber": "Tracking number: {trackingNumber}",
+    "trackParcel": "Track parcel",
+    "trackingPending": "Parcel not tracked yet",
+    "trackParcelLabel": "Track parcel {trackingNumber} (opens in a new tab)",
     "columns": {
       "products": "Products",
       "date": "Date",
@@ -658,6 +667,46 @@
       "Complete": "Complete",
       "Delivered": "Delivered",
       "Cancelled": "Cancelled"
+    },
+    "returns": {
+      "title": "Returns",
+      "start": "Return items",
+      "dialogTitle": "Return items",
+      "dialogDescription": "Choose the items and how many of each to send back, and tell us why.",
+      "window": "{days}-day return window",
+      "cost": "Return cost: {cost}",
+      "free": "Free",
+      "returnUntil": "Return by {date}",
+      "windowClosed": "Return window closed",
+      "allReturned": "Already returned",
+      "selectItem": "Return {name}",
+      "quantity": "Quantity of {name} to return",
+      "reason": "Reason",
+      "reasons": {
+        "doesNotFit": "Does not fit",
+        "notAsExpected": "Not as expected",
+        "damaged": "Arrived damaged",
+        "wrongItem": "Wrong item sent",
+        "changedMind": "Changed my mind"
+      },
+      "submit": "Request return",
+      "cancel": "Cancel",
+      "success": "Your return has been requested.",
+      "error": "The return could not be requested. Please try again.",
+      "errors": {
+        "RETURN_NOT_DELIVERED": "One of the items has not been delivered yet, so it cannot be returned.",
+        "RETURN_QUANTITY_EXCEEDED": "You chose more of an item than was delivered and not yet returned.",
+        "RETURN_WINDOW_CLOSED": "The return window for one of the items has closed."
+      },
+      "returnedItems": "Returned items",
+      "itemLine": "{quantity} × {name}",
+      "requestedOn": "Requested on {date}",
+      "status": {
+        "requested": "Return requested",
+        "received": "Return received",
+        "refunded": "Refunded",
+        "notRefunded": "Not refunded"
+      }
     }
   },
   "carousel": {

@@ -21,6 +21,8 @@ function order(paymentInfo: OrderResponse['paymentInfo']): OrderResponse {
     currency: 'EUR',
     itemCount: 0,
     paymentInfo,
+    deliveries: [],
+    returnItems: [],
   }
 }
 

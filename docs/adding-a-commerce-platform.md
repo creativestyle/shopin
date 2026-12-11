@@ -70,9 +70,9 @@ removes it in turn without further setup.
 ## 4. Run the contract suite
 
 `commerceContract` from `@core/integration-kit/testing` walks a shopper's path through every method (catalog, a
-guest cart through checkout, a customer linked from an outside sign-in with addresses and a wishlist, an order). It
-returns every answer that does not parse, every call that throws, and every write that did not take effect (a line
-not added, an address not stored, an order not listed). The mock runs it in
+guest cart through checkout, a customer linked from an outside sign-in with addresses and a wishlist, an order and
+its return). It returns every answer that does not parse, every call that throws, and every write that did not take
+effect (a line not added, an address not stored, an order not listed). The mock runs it in
 `integrations/mock/commerce/src/__tests__/contract.spec.ts`, which builds the module with Nest's testing module and
 stand-ins for what the BFF provides (language, the commerce session's owner, a logger).
 
@@ -85,6 +85,10 @@ contract\\.spec\\.ts$"`, and exclude it from `test`: set the package's jest `tes
   `testPathIgnorePatterns`, which applies to the script's run too.
 - **Give the stand-in what your module injects:** your token under `ACCESS_TOKEN_TOKEN` if your sign-in is the
   platform's own, `ConfigModule.forRoot()` if you read credentials with `ConfigService`.
+- **Give it a `deliverOrder`** if your test project can ship and deliver an order, as its back office would: the
+  return steps run on that delivered order. Without it the suite does not call `createReturn`, since a platform may
+  refuse to return items of an order not delivered (the BFF never asks for that). The mock delivers through its
+  test hooks.
 - **Run it against a test project** with its credentials in the environment and a `discountCode` it accepts:
 
 ```bash

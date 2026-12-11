@@ -8,7 +8,17 @@ import {
   DEFAULT_ORDER_PAGE_SIZE,
   ReorderResponseSchema,
 } from '@core/contracts/order/order'
+import {
+  RETURN_ERROR_CODES,
+  type CreateReturnRequest,
+  type ReturnErrorCode,
+} from '@core/contracts/order/return'
 import { BaseService } from '@/lib/bff/services/base-service'
+import { parseErrorCode } from '@/lib/bff/utils/error-response'
+import { ReturnRefusedError } from './return-refused-error'
+
+const isReturnErrorCode = (code: unknown): code is ReturnErrorCode =>
+  RETURN_ERROR_CODES.includes(code as ReturnErrorCode)
 
 /**
  * Service for order history BFF operations.
@@ -44,6 +54,28 @@ export class OrderHistoryService extends BaseService {
         )
       },
     })
+  }
+
+  /**
+   * Request a return of items of a delivered order; answers the order with them as requested.
+   * Throws ReturnRefusedError when the BFF refuses the items, so the form can say why.
+   */
+  async createReturn(
+    orderId: string,
+    request: CreateReturnRequest
+  ): Promise<OrderResponse> {
+    return await this.post<OrderResponse>(
+      `/order/${encodeURIComponent(orderId)}/returns`,
+      request,
+      {
+        onError: async (res) => {
+          const code = await parseErrorCode(res)
+          if (res.status === 400 && isReturnErrorCode(code)) {
+            throw new ReturnRefusedError(code)
+          }
+        },
+      }
+    )
   }
 
   /**

@@ -20,6 +20,7 @@ platform and map the answers to the contracts' types; nothing outside `integrati
 | Add a field the storefront shows             | The contract first (`core/contracts`, optional unless every integration can fill it), then each integration's mapping, then the storefront                               |
 | Add a page or a feature to the storefront    | `apps/presentation/features/<feature>` (see [apps/presentation/README.md](../apps/presentation/README.md)); data only through the BFF                                    |
 | Add an endpoint                              | A BFF module (controller → service → the category's port), and a method on the port's service interface in `core/contracts` when a platform must answer it               |
+| Change returns: on or off, window, cost      | `returns` in `config/shop/shopin.config.ts` (days after delivery, cost per currency or country in minor units, 0 = free), then `npm run setup`                           |
 | Run without the demo                         | Delete `demo/` and its two `@source` lines in `apps/presentation/app/globals.css`, then `npm run setup` ([demo/README.md](../demo/README.md))                            |
 
 ## The rules that hold it together

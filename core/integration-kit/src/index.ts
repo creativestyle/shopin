@@ -2,6 +2,7 @@ import type {
   AllAuthServices,
   AllServices,
 } from '@core/contracts/core/data-source-interfaces'
+import type { ReturnsSettings } from '@core/contracts/order/return'
 
 /** SHOPin's integration categories. `commerce` is required (`REQUIRED_CATEGORIES` in `./core`), every other one is optional. */
 export const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth'] as const
@@ -165,6 +166,8 @@ export type CmsPreviewEntry = (
 export type ShopConfig<Own extends string = never> = {
   demo: boolean
   categories?: readonly Own[]
+  /** Self-service returns: left out, customers cannot return through the storefront. */
+  returns?: ReturnsSettings
   commerce: Choice | Choice[]
 } & Partial<Record<Exclude<Category, 'commerce'> | Own, Choice | Choice[]>>
 
