@@ -7,6 +7,13 @@ import type {
 
 type Faker = ReturnType<MockApi['getFaker']>
 
+// Most colours (5) × sizes (6) × styles (3) the option generators make: no mock product has a higher variant id
+export const MAX_MOCK_VARIANT_ID = 5 * 6 * 3
+
+/** Whether some mock product could have this variant id: a whole number from 1 to MAX_MOCK_VARIANT_ID. */
+export const isMockVariantId = (id: string) =>
+  /^[1-9]\d*$/.test(id) && Number(id) <= MAX_MOCK_VARIANT_ID
+
 type AttributeDetail = { name: string; label: string; value: string }
 type Variant = { id: string; attributes: AttributeDetail[] }
 

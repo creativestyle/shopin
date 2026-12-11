@@ -260,12 +260,49 @@ describe('CartService.addDiscountCode', () => {
   })
 })
 
+const conflict = () =>
+  Promise.reject({
+    statusCode: 409,
+    body: { errors: [{ code: 'ConcurrentModification' }] },
+  })
+
+describe('CartService line writes checked against a version', () => {
+  afterEach(() => mock.restoreAll())
+
+  it('sends the version the caller checked instead of re-reading it', async () => {
+    const { service, post, getVersion } = createService(() =>
+      Promise.resolve({ body: apiCart() })
+    )
+
+    await service.removeCartItem('cart-1', 'line-1', { expectedVersion: 2 })
+
+    assert.equal(post.mock.calls[0]?.arguments[0].body.version, 2)
+    assert.equal(getVersion.mock.callCount(), 0)
+  })
+
+  it('throws CartVersionConflictError when the cart moved past the checked version', async () => {
+    const { service } = createService(conflict)
+
+    const error = await service
+      .updateCartItem('cart-1', 'line-1', 2, { expectedVersion: 2 })
+      .catch((caught: unknown) => caught)
+
+    assert.ok(error instanceof CartVersionConflictError)
+  })
+
+  it('passes a conflict on a version it read itself through unchanged', async () => {
+    const { service } = createService(conflict)
+
+    const error = await service
+      .removeCartItem('cart-1', 'line-1')
+      .catch((caught: unknown) => caught)
+
+    assert.equal((error as { statusCode?: number }).statusCode, 409)
+    assert.ok(!(error instanceof CartVersionConflictError))
+  })
+})
+
 describe('CartService.getCart with recalculate', () => {
-  const conflict = () =>
-    Promise.reject({
-      statusCode: 409,
-      body: { errors: [{ code: 'ConcurrentModification' }] },
-    })
   const recalculated = () =>
     Promise.resolve({
       body: apiCart([

@@ -18,6 +18,7 @@ export interface ConfigurableOptionsProps {
   className?: string
   variants?: ProductDetailsResponse['variants']
   layout?: 'inline' | 'grid'
+  renderedVariantId?: string
 }
 
 export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
@@ -27,11 +28,12 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
   className,
   variants,
   layout = 'inline',
+  renderedVariantId,
 }) => {
   const resolvedOptions = options ?? []
   const labelIdPrefix = React.useId()
   const { selection, handleChange, isCandidateAvailable } =
-    useConfigurableSelection(resolvedOptions, variants)
+    useConfigurableSelection(resolvedOptions, variants, renderedVariantId)
 
   if (options.length === 0) {
     return null
@@ -47,7 +49,9 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
           disabled: !isCandidateAvailable(
             optionDef.key,
             option.label,
-            currentSelection
+            // Here any value some variant has is clickable (a click lands on a variant
+            // that has it); a parent that controls the picks gets them checked together
+            selected ?? {}
           ),
         })
       )

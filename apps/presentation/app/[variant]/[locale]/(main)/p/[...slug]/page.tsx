@@ -73,6 +73,7 @@ export default async function Page({
             <AddToCart
               className='flex-1'
               productId={product.id}
+              variantId={product.variantId}
             />
           )}
           <AddToWishlist

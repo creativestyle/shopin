@@ -6,4 +6,5 @@ describeCartPortContract('mock', {
   newCart: async (service) => (await service.createCart()).id,
   discountCodes: { valid: ['SAVE10', 'SAVE5'], invalid: 'NOPE' },
   writableField: 'giftMessage',
+  product: () => ({ productId: 'mock-product', variantId: '1' }),
 })

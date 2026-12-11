@@ -47,6 +47,8 @@ export function createShopinProductDetails(
     id: faker.string.uuid(),
     slug: faker.helpers.slugify(name).toLocaleLowerCase(),
     name,
+    variantId:
+      variants.find(({ id }) => id === variantId)?.id ?? variants[0].id,
     description: faker.commerce.productDescription(),
     seoText: faker.lorem.paragraphs(2),
     price,

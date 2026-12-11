@@ -135,6 +135,9 @@ export const ROUTES = {
   },
   regularProduct:
     TEST_DATA.regularProductPath && localePath(TEST_DATA.regularProductPath),
+  multiVariantProduct:
+    TEST_DATA.multiVariantProduct &&
+    localePath(TEST_DATA.multiVariantProduct.path),
   categoriesOfSharedProduct:
     TEST_DATA.productInTwoCategories?.categoryPaths.map((path) =>
       localePath(path)

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { NotFoundException } from '@nestjs/common'
 import { ProductService } from '../services'
+import { createShopinProductDetails } from '../generators'
+import { generateSeed } from '../helpers/generateSeed'
 
 // faker is ESM-only, so the stub stops the service where it would start generating a product
 function createService() {
@@ -32,4 +34,22 @@ describe('mock ProductService', () => {
       })
     })
   }
+})
+
+describe('mock product details', () => {
+  const details = async (variantId?: string) => {
+    const { faker } = await import('@faker-js/faker')
+    faker.seed(generateSeed('e2e-regular-product'))
+    return createShopinProductDetails(faker, variantId)
+  }
+
+  it('shows the first variant when none is asked for', async () => {
+    const product = await details()
+    assert.equal(product.variantId, product.variants?.[0]?.id)
+  })
+
+  it('shows the variant asked for when the product has it', async () => {
+    const asked = (await details()).variants?.at(-1)?.id
+    assert.equal((await details(asked)).variantId, asked)
+  })
 })

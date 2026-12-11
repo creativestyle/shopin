@@ -28,6 +28,38 @@ jest.mock('../use-variant-url', () => ({
   useVariantUrl: () => mockUseVariantUrl(),
 }))
 
+// Sparse: Red only in S, Blue only in M
+const sparseOptions = [
+  {
+    key: 'color',
+    label: 'Color',
+    type: 'string' as const,
+    options: [{ label: 'Red' }, { label: 'Blue' }],
+  },
+  {
+    key: 'size',
+    label: 'Size',
+    type: 'string' as const,
+    options: [{ label: 'S' }, { label: 'M' }],
+  },
+]
+const sparseVariants = [
+  {
+    id: '1',
+    attributes: [
+      { name: 'color', label: 'Color', value: 'Red' },
+      { name: 'size', label: 'Size', value: 'S' },
+    ],
+  },
+  {
+    id: '2',
+    attributes: [
+      { name: 'color', label: 'Color', value: 'Blue' },
+      { name: 'size', label: 'Size', value: 'M' },
+    ],
+  },
+]
+
 describe('ConfigurableOptions', () => {
   beforeEach(() => {
     jest.clearAllMocks()
@@ -218,6 +250,92 @@ describe('ConfigurableOptions', () => {
     // Check that the size button is selected (aria-selected="true")
     const sizeMButton = screen.getByRole('button', { name: 'M' })
     expect(sizeMButton).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('preselects the variant the page renders when the URL holds none', () => {
+    render(
+      <ConfigurableOptions
+        options={[
+          {
+            key: 'size',
+            label: 'Size',
+            type: 'string',
+            options: [{ label: 'S' }, { label: 'M' }],
+          },
+        ]}
+        variants={[
+          {
+            id: '1',
+            attributes: [{ name: 'size', label: 'Size', value: 'S' }],
+          },
+          {
+            id: '2',
+            attributes: [{ name: 'size', label: 'Size', value: 'M' }],
+          },
+        ]}
+        renderedVariantId='2'
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+  })
+
+  it('keeps the rendered variant selected when the URL names an unknown variant', () => {
+    mockUseVariantUrl.mockReturnValue({
+      updateUrl: mockUpdateUrl,
+      variantId: '999',
+    })
+
+    render(
+      <ConfigurableOptions
+        options={sparseOptions}
+        variants={sparseVariants}
+        renderedVariantId='1'
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'S' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+  })
+
+  it('lets a value that exists only outside the current picks be clicked, and lands on a variant that has it', async () => {
+    const user = userEvent.setup()
+    render(
+      <ConfigurableOptions
+        options={sparseOptions}
+        variants={sparseVariants}
+        renderedVariantId='1'
+      />
+    )
+
+    const blue = screen.getByRole('button', { name: 'Blue' })
+    expect(blue).toBeEnabled()
+
+    await user.click(blue)
+
+    expect(mockUpdateUrl).toHaveBeenCalledWith('2')
+    expect(blue).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+  })
+
+  it('disables a value that makes no variant with the picks a parent controls', () => {
+    render(
+      <ConfigurableOptions
+        options={sparseOptions}
+        variants={sparseVariants}
+        selected={{ color: 'Red', size: 'S' }}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Blue' })).toBeDisabled()
   })
 
   it('preselects options when variants load after the URL already holds a variant ID', () => {

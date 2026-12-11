@@ -61,4 +61,5 @@ describeCartPortContract('commercetools', {
     invalid: `SHOPIN-NO-SUCH-CODE-${randomUUID()}`,
   },
   writableField: 'giftMessage',
+  product: () => ({ productId: project!.productId }),
 })

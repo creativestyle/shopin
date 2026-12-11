@@ -26,6 +26,7 @@ import {
 } from '@core/contracts/cart/cart'
 import type {
   AddDiscountCodeOptions,
+  CartWriteOptions,
   GetCartOptions as ContractGetCartOptions,
 } from '@core/contracts/core/data-source-interfaces'
 import type {
@@ -104,9 +105,26 @@ export class CartService {
   private async updateCartWithAction(
     cartId: string,
     actionData: unknown,
-    withInventory = false
+    withInventory = false,
+    expectedVersion?: number
   ): Promise<CartResponse> {
-    return this.updateCartWithActions(cartId, [actionData], withInventory)
+    try {
+      return await this.updateCartWithActions(
+        cartId,
+        [actionData],
+        withInventory,
+        expectedVersion
+      )
+    } catch (error) {
+      // Only a version the caller read is theirs to hear about
+      if (
+        expectedVersion !== undefined &&
+        isConcurrentModificationError(error)
+      ) {
+        throw new CartVersionConflictError()
+      }
+      throw error
+    }
   }
 
   private async getCartVersion(cartId: string): Promise<number> {
@@ -376,7 +394,8 @@ export class CartService {
     cartId: string,
     productId: string,
     variantId?: string,
-    quantity?: number
+    quantity?: number,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     let parsedVariantId: number | undefined = undefined
     if (variantId && variantId.trim()) {
@@ -403,7 +422,7 @@ export class CartService {
       }),
     }
 
-    return this.updateCartWithAction(cartId, actionData, true)
+    return this.updateCartWithAction(cartId, actionData, true, expectedVersion)
   }
 
   /** The variant to add, the first offered when none is given; 400 for one outside the store's assortment. */
@@ -452,7 +471,8 @@ export class CartService {
   async updateCartItem(
     cartId: string,
     lineItemId: string,
-    quantity: number
+    quantity: number,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     const actionData: CartUpdateAction = {
       action: 'changeLineItemQuantity',
@@ -460,19 +480,20 @@ export class CartService {
       quantity,
     }
 
-    return this.updateCartWithAction(cartId, actionData, true)
+    return this.updateCartWithAction(cartId, actionData, true, expectedVersion)
   }
 
   async removeCartItem(
     cartId: string,
-    lineItemId: string
+    lineItemId: string,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     const actionData: CartUpdateAction = {
       action: 'removeLineItem',
       lineItemId,
     }
 
-    return this.updateCartWithAction(cartId, actionData, true)
+    return this.updateCartWithAction(cartId, actionData, true, expectedVersion)
   }
 
   async setBillingAddress(

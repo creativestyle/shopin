@@ -4,7 +4,6 @@ import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import CartIcon from '@/public/icons/cart.svg'
 import { useTranslations } from 'next-intl'
-import { useSearchParams } from 'next/navigation'
 import { useAddToCart } from './hooks/use-add-to-cart'
 import { useAddToCartModal } from './cart-add-to-cart-modal-provider'
 import { VariantSelectorModal } from './components/variant-selector-modal'
@@ -25,20 +24,16 @@ export function AddToCart({
   productId,
   productSlug,
   productName,
-  variantId: propVariantId,
+  variantId,
   variantCount,
   variant = 'primary',
   showLoadingText = false,
 }: AddToCartProps) {
   const t = useTranslations('product.buyBox')
-  const searchParams = useSearchParams()
   const { handleAddToCart, isPending } = useAddToCart()
   const { setTrigger } = useAddToCartModal()
   const [showVariantSelector, setShowVariantSelector] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
-
-  // Use prop variantId if provided, otherwise get from URL (PDP use case)
-  const variantId = propVariantId || searchParams?.get('variantId') || undefined
 
   const handleClick = async (e: React.MouseEvent | React.FormEvent) => {
     e.preventDefault()

@@ -6,10 +6,13 @@ import { useVariantUrl } from './use-variant-url'
 
 export function useConfigurableSelection(
   options: ConfigurableOptionResponse[] | undefined,
-  variants: ProductDetailsResponse['variants'] | undefined
+  variants: ProductDetailsResponse['variants'] | undefined,
+  renderedVariantId?: string
 ) {
   const resolvedOptions = options ?? []
-  const { updateUrl, variantId } = useVariantUrl()
+  const { updateUrl, variantId: urlVariantId } = useVariantUrl()
+  // The variant the page renders (and adds); an unknown ?variantId renders the default
+  const variantId = renderedVariantId ?? urlVariantId
 
   const optionKeys = resolvedOptions.map((o) => o.key)
   const currentSelectionFromVariant = buildSelectionFromVariantId(
@@ -76,6 +79,19 @@ export function useConfigurableSelection(
       delete nextSelection[key]
     } else {
       nextSelection[key] = value
+      // No variant has these picks: keep the click, take the rest from a variant with it
+      const fallback = variants?.some((v) =>
+        variantMatchesSelection(v, nextSelection)
+      )
+        ? undefined
+        : variants?.find((v) => variantMatchesSelection(v, { [key]: value }))
+      if (fallback) {
+        setInternalSelected(
+          buildSelectionFromVariantId(fallback.id, variants, resolvedOptions)
+        )
+        updateUrl(fallback.id)
+        return
+      }
     }
     setInternalSelected(nextSelection)
 

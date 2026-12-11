@@ -165,6 +165,7 @@ describe('CartService.applyDiscountCode', () => {
 describe('CartService passes cart edits to the integration', () => {
   function createPassThroughService() {
     const cartService = {
+      addToCart: jest.fn().mockResolvedValue(CART),
       updateCartItem: jest.fn().mockResolvedValue(CART),
       removeCartItem: jest.fn().mockResolvedValue(CART),
       removeDiscountCode: jest.fn().mockResolvedValue(CART),
@@ -179,22 +180,76 @@ describe('CartService passes cart edits to the integration', () => {
     return { service, cartService }
   }
 
-  it('updates a line on the current cart', async () => {
+  it('adds a line to the current cart at the version the caller read', async () => {
     const { service, cartService } = createPassThroughService()
 
     await expect(
-      service.updateCartItem({ lineItemId: 'li-1', quantity: 3 })
+      service.addToCart({
+        productId: 'p-1',
+        variantId: '2',
+        quantity: 1,
+        version: 7,
+      })
     ).resolves.toBe(CART)
-    expect(cartService.updateCartItem).toHaveBeenCalledWith('cart-1', 'li-1', 3)
+    expect(cartService.addToCart).toHaveBeenCalledWith(
+      'cart-1',
+      'p-1',
+      '2',
+      1,
+      {
+        expectedVersion: 7,
+      }
+    )
   })
 
-  it('removes a line from the current cart', async () => {
+  it('updates a line on the current cart at the version the caller read', async () => {
     const { service, cartService } = createPassThroughService()
 
-    await expect(service.removeCartItem({ lineItemId: 'li-1' })).resolves.toBe(
-      CART
+    await expect(
+      service.updateCartItem({ lineItemId: 'li-1', quantity: 3, version: 7 })
+    ).resolves.toBe(CART)
+    expect(cartService.updateCartItem).toHaveBeenCalledWith(
+      'cart-1',
+      'li-1',
+      3,
+      {
+        expectedVersion: 7,
+      }
     )
-    expect(cartService.removeCartItem).toHaveBeenCalledWith('cart-1', 'li-1')
+  })
+
+  it('removes the line when its quantity is set to 0', async () => {
+    const { service, cartService } = createPassThroughService()
+
+    await expect(
+      service.updateCartItem({ lineItemId: 'li-1', quantity: 0, version: 7 })
+    ).resolves.toBe(CART)
+    expect(cartService.removeCartItem).toHaveBeenCalledWith('cart-1', 'li-1', {
+      expectedVersion: 7,
+    })
+    expect(cartService.updateCartItem).not.toHaveBeenCalled()
+  })
+
+  it('removes a line from the current cart at the version the caller read', async () => {
+    const { service, cartService } = createPassThroughService()
+
+    await expect(
+      service.removeCartItem({ lineItemId: 'li-1', version: 7 })
+    ).resolves.toBe(CART)
+    expect(cartService.removeCartItem).toHaveBeenCalledWith('cart-1', 'li-1', {
+      expectedVersion: 7,
+    })
+  })
+
+  it('answers 409 for a cart changed since the version read, and keeps that cart', async () => {
+    const { service, cartService } = createPassThroughService()
+    cartService.updateCartItem.mockRejectedValue(new CartVersionConflictError())
+    const createCart = jest.spyOn(service, 'createCart')
+
+    await expect(
+      service.updateCartItem({ lineItemId: 'li-1', quantity: 3, version: 6 })
+    ).rejects.toBeInstanceOf(ConflictException)
+    expect(createCart).not.toHaveBeenCalled()
   })
 
   it('removes a discount code from the current cart by its id', async () => {
@@ -329,6 +384,19 @@ describe('CartService stale cart recovery', () => {
   describe('addToCart', () => {
     const request = { productId: 'p1', variantId: '1', quantity: 1 }
 
+    it('answers 409 when the retry on the new cart meets a version the caller read on the old one', async () => {
+      dataSourceCartService.addToCart
+        .mockRejectedValueOnce(new NotFoundException('Cart not found'))
+        .mockRejectedValueOnce(new CartVersionConflictError())
+      dataSourceCartService.getCart.mockRejectedValue(
+        new NotFoundException('Cart not found')
+      )
+
+      await expect(
+        service.addToCart({ ...request, version: 5 })
+      ).rejects.toBeInstanceOf(ConflictException)
+    })
+
     it('clears a stale id, creates a new cart and retries once', async () => {
       const updated = { id: FRESH_ID, itemCount: 1 }
       dataSourceCartService.addToCart
@@ -346,14 +414,16 @@ describe('CartService stale cart recovery', () => {
         STALE_ID,
         'p1',
         '1',
-        1
+        1,
+        { expectedVersion: undefined }
       )
       expect(dataSourceCartService.addToCart).toHaveBeenNthCalledWith(
         2,
         FRESH_ID,
         'p1',
         '1',
-        1
+        1,
+        { expectedVersion: undefined }
       )
     })
 
@@ -425,12 +495,12 @@ describe('CartService stale cart recovery', () => {
     })
 
     it('passes any other error from the integration through unchanged', async () => {
-      const conflict = new CartVersionConflictError()
-      dataSourceCartService.setCartFields.mockRejectedValue(conflict)
+      const failure = new Error('platform down')
+      dataSourceCartService.setCartFields.mockRejectedValue(failure)
 
       await expect(
         service.setCartFields({ fields: { giftMessage: 'Hello' } })
-      ).rejects.toBe(conflict)
+      ).rejects.toBe(failure)
     })
 
     it.each(['otherType', 'invalidValue'] as const)(

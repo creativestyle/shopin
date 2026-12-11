@@ -142,11 +142,15 @@ export interface GetCartOptions {
   recalculate?: boolean
 }
 
-export interface AddDiscountCodeOptions {
-  // Removed in the same update, so a stale code cannot reapply alongside the new one
-  replaceDiscountCodeIds?: string[]
+/** Every port honours it: a write whose expectedVersion is not the cart's version is refused with CartVersionConflictError (the shared cart port contract checks it). */
+export interface CartWriteOptions {
   // Cart version the caller checked; a newer cart rejects with CartVersionConflictError
   expectedVersion?: number
+}
+
+export interface AddDiscountCodeOptions extends CartWriteOptions {
+  // Removed in the same update, so a stale code cannot reapply alongside the new one
+  replaceDiscountCodeIds?: string[]
 }
 
 export interface CartService {
@@ -157,14 +161,20 @@ export interface CartService {
     cartId: string,
     productId: string,
     variantId?: string,
-    quantity?: number
+    quantity?: number,
+    options?: CartWriteOptions
   ): Promise<CartResponse>
   updateCartItem(
     cartId: string,
     lineItemId: string,
-    quantity: number
+    quantity: number,
+    options?: CartWriteOptions
   ): Promise<CartResponse>
-  removeCartItem(cartId: string, lineItemId: string): Promise<CartResponse>
+  removeCartItem(
+    cartId: string,
+    lineItemId: string,
+    options?: CartWriteOptions
+  ): Promise<CartResponse>
   setBillingAddress(
     cartId: string,
     address: SetBillingAddressRequest
