@@ -632,6 +632,23 @@
     "next": "Next",
     "pageOf": "Page {current} of {total}",
     "viewOrder": "View order",
+    "orderAgain": {
+      "button": "Order again",
+      "adding": "Adding...",
+      "added": "The items of this order have been added to your cart.",
+      "addedAvailable": "The available items from this order have been added to your cart.",
+      "notAdded": "Not everything could be added:",
+      "noneAdded": "None of the items of this order could be added to your cart: {lines}",
+      "leftOutLine": "{name} ({reason})",
+      "reasons": {
+        "not-sold": "no longer sold",
+        "out-of-stock": "out of stock",
+        "not-added": "please try adding it again",
+        "quantity-limit": "maximum quantity reached in your cart"
+      },
+      "notFound": "This order could not be found.",
+      "error": "The items of this order could not be added to your cart. Please try again."
+    },
     "lastOrder": "Last order",
     "deliveryTime": "Delivery time",
     "deliveryTimeValue": "2-3 weeks",
