@@ -23,9 +23,11 @@ import {
   CartResponseSchema,
   CartVersionConflictError,
   DiscountCodeError,
+  LineItemNotSoldError,
 } from '@core/contracts/cart/cart'
 import type {
   AddDiscountCodeOptions,
+  CartLineInput,
   GetCartOptions as ContractGetCartOptions,
 } from '@core/contracts/core/data-source-interfaces'
 import type {
@@ -51,6 +53,7 @@ import {
 } from '@config/constants'
 import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
 import { isNotFoundError } from '../helpers/is-not-found-error'
+import { isProductNotSoldError } from '../helpers/is-product-not-sold-error'
 import { offeredVariants } from '../helpers/assortment'
 import {
   CartUpdateActionSchema,
@@ -63,6 +66,11 @@ interface GetCartOptions extends ContractGetCartOptions {
 
 function toStockKey(sku: string, supplyChannelId?: string): string {
   return JSON.stringify([sku, supplyChannelId ?? null])
+}
+
+function toVariantNumber(variantId?: string): number | undefined {
+  const parsed = Number.parseInt(variantId?.trim() ?? '', 10)
+  return Number.isNaN(parsed) ? undefined : parsed
 }
 
 // Never exposes more than the per-line cap, so raw stock levels stay hidden
@@ -378,35 +386,49 @@ export class CartService {
     variantId?: string,
     quantity?: number
   ): Promise<CartResponse> {
-    let parsedVariantId: number | undefined = undefined
-    if (variantId && variantId.trim()) {
-      const parsed = Number.parseInt(variantId.trim(), 10)
-      if (!Number.isNaN(parsed)) {
-        parsedVariantId = parsed
-      }
-    }
+    return this.addLineItems(cartId, [
+      { productId, variantId, quantity: quantity ?? 1 },
+    ])
+  }
 
+  /** One update of an addLineItem per line: commercetools applies all of them or none. */
+  async addLineItems(
+    cartId: string,
+    items: CartLineInput[]
+  ): Promise<CartResponse> {
     // Priced like the product page: by the store's distribution channel. A line keeps its channel for the
     // cart's life, so an unreadable store fails the add rather than adding a line without one
     const language = await this.getCurrentLanguage()
-    const [{ priceChannel }, offeredVariantId] = await Promise.all([
+    const [{ priceChannel }, variantIds] = await Promise.all([
       this.stores.priceSelection(language, { required: true }),
-      this.offeredVariantId(language, productId, parsedVariantId),
+      Promise.all(
+        items.map(({ productId, variantId }) =>
+          this.offeredVariantId(language, productId, toVariantNumber(variantId))
+        )
+      ),
     ])
-    const actionData: CartUpdateAction = {
-      action: 'addLineItem',
-      productId,
-      variantId: offeredVariantId,
-      quantity: quantity ?? 1,
-      ...(priceChannel && {
-        distributionChannel: { typeId: 'channel', id: priceChannel },
-      }),
-    }
+    const actions = items.map(
+      ({ productId, quantity }, index): CartUpdateAction => ({
+        action: 'addLineItem',
+        productId,
+        variantId: variantIds[index],
+        quantity,
+        ...(priceChannel && {
+          distributionChannel: { typeId: 'channel', id: priceChannel },
+        }),
+      })
+    )
 
-    return this.updateCartWithAction(cartId, actionData, true)
+    return this.updateCartWithActions(cartId, actions, true).catch(
+      (error: unknown) => {
+        throw isProductNotSoldError(error)
+          ? new LineItemNotSoldError({ cause: error })
+          : error
+      }
+    )
   }
 
-  /** The variant to add, the first offered when none is given; 400 for one outside the store's assortment. */
+  /** The variant to add, the first offered when none is given; one outside the store's assortment is not sold. */
   private async offeredVariantId(
     language: string,
     productId: string,
@@ -420,7 +442,7 @@ export class CartService {
       `Product ${productId}${variantId ? ` variant ${variantId}` : ''} is not in the assortment of commercetools Store "${assortment.storeKey}"`
     )
     if (assortment.kind === 'none') {
-      throw refused
+      throw new LineItemNotSoldError({ cause: refused })
     }
     const client = this.serverClientService.getClient()
     const [offered, product] = await Promise.all([
@@ -444,7 +466,7 @@ export class CartService {
       .filter((v) => v && offered?.(v.sku))
       .find((v) => variantId === undefined || v?.id === variantId)
     if (!variant) {
-      throw refused
+      throw new LineItemNotSoldError({ cause: refused })
     }
     return variant.id
   }
