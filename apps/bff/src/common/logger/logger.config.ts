@@ -6,10 +6,10 @@ import {
   isPrettyPrintEnabled,
   generateCorrelationId,
   isValidCorrelationId,
-  createRedactConfig,
   createGcpFormatters,
   createTimestamp,
   createPrettyTransport,
+  scrubLogMethod,
 } from '@core/logger-config'
 
 function getCorrelationId(req: Request): string {
@@ -36,9 +36,9 @@ function shouldSkipRequestLog(req: Request): boolean {
 
 /** Request extension set by HttpErrorFilter so pino-http can include exception in the log. */
 export type NestExceptionForLog = {
-  name: string
-  message: string
-  stack?: string
+  status: number
+  code: string
+  frames?: string[]
 }
 
 /**
@@ -50,7 +50,7 @@ export type NestExceptionForLog = {
  * - Correlation ID: genReqId from header or generated; in customProps for structured logs
  *   and traceability (correlation IDs in JSON logs are standard for observability).
  * - Exception in one place: filter attaches __nestException to req; pino-http includes it
- *   via customProps so error name/message/stack appear in the same log line (Nest doesn’t
+ *   via customProps so its status, code (and frames for our own bugs) appear in the same log line (Nest doesn’t
  *   pass exceptions to pino-http’s err, so we use request attachment).
  * - Redaction, GCP formatters, health-path skip: see @core/logger-config.
  */
@@ -65,7 +65,6 @@ export function createLoggerConfig(): Params {
         res.setHeader(CORRELATION_ID_HEADER, id)
         return id
       },
-      redact: createRedactConfig(),
 
       serializers: {
         req: (req) => ({
@@ -80,6 +79,7 @@ export function createLoggerConfig(): Params {
       },
 
       formatters: gcpFormatters,
+      hooks: { logMethod: scrubLogMethod },
       timestamp: createTimestamp,
       transport: isPrettyPrintEnabled() ? createPrettyTransport() : undefined,
 
@@ -107,7 +107,7 @@ export function createLoggerConfig(): Params {
           correlationId: request.id,
         }
         if (request.__nestException) {
-          props.error = request.__nestException
+          props.exception = request.__nestException
         }
         return props
       },

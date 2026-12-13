@@ -256,7 +256,7 @@ export class AuthController {
           reason: 'error',
           metadata: {
             phase: 'post_auth_setup',
-            message: err instanceof Error ? err.message : String(err),
+            error: err,
           },
           ...authLogContextFromRequest(req),
         })

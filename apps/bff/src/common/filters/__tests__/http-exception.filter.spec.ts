@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common'
+import { ThrottlerException } from '@nestjs/throttler'
 import { HttpErrorFilter } from '../http-exception.filter'
 import { ZodError } from 'zod'
 import { FrontendInputValidationException } from '../../validation/frontend-input-validation.exception'
@@ -65,8 +66,8 @@ describe('HttpErrorFilter', () => {
       issues: zerr.issues,
     })
     expect(request.__nestException).toEqual({
-      name: 'FrontendInputValidationException',
-      message: expect.any(String),
+      status: 400,
+      code: 'FrontendInputValidationException',
     })
   })
 
@@ -96,11 +97,8 @@ describe('HttpErrorFilter', () => {
       statusCode: 500,
       message: 'Internal server error',
     })
-    expect(request.__nestException).toMatchObject({
-      name: 'Error',
-      message: expect.any(String),
-    })
-    expect(request.__nestException).toHaveProperty('stack')
+    // zod 4 errors are not Error instances: no name, no frames
+    expect(request.__nestException).toEqual({ status: 500, code: 'Error' })
   })
 
   it('returns 401 for UnauthorizedException', () => {
@@ -112,8 +110,8 @@ describe('HttpErrorFilter', () => {
     expect(getStatus()).toBe(401)
     expect(getJson()).toEqual({ statusCode: 401, message: 'Unauthorized' })
     expect(request.__nestException).toEqual({
-      name: 'UnauthorizedException',
-      message: 'Unauthorized',
+      status: 401,
+      code: 'UnauthorizedException',
     })
   })
 
@@ -128,7 +126,7 @@ describe('HttpErrorFilter', () => {
   })
 
   it('forwards a machine-readable code from our own exceptions', () => {
-    const { host, getStatus, getJson } = createHttpHostMock()
+    const { host, getStatus, getJson, request } = createHttpHostMock()
     const filter = new HttpErrorFilter()
 
     filter.catch(
@@ -147,6 +145,10 @@ describe('HttpErrorFilter', () => {
     expect(getJson()).toEqual({
       statusCode: 400,
       message: 'Bad Request',
+      code: 'INVALID_CURRENT_PASSWORD',
+    })
+    expect(request.__nestException).toEqual({
+      status: 400,
       code: 'INVALID_CURRENT_PASSWORD',
     })
   })
@@ -184,21 +186,32 @@ describe('HttpErrorFilter', () => {
     expect(getStatus()).toBe(404)
     expect(getJson()).toEqual({ statusCode: 404, message: 'Not Found' })
     expect(request.__nestException).toEqual({
-      name: 'NotFoundException',
-      message: 'Not Found',
+      status: 404,
+      code: 'NotFoundException',
     })
   })
 
-  it('logs the stack of an exception whose status it answers as 500', () => {
+  it('logs an exception whose status it answers as 500 by that status and its name', () => {
     const { host, getStatus, request } = createHttpHostMock()
 
     new HttpErrorFilter().catch(new HttpException('gone', 410), host)
 
     expect(getStatus()).toBe(500)
-    expect(request.__nestException).toHaveProperty(
-      'stack',
-      expect.stringContaining('gone')
-    )
+    expect(request.__nestException).toEqual({
+      status: 500,
+      code: 'HttpException',
+    })
+  })
+
+  it('logs a rate-limited request by status and name only', () => {
+    const { host, request } = createHttpHostMock()
+
+    new HttpErrorFilter().catch(new ThrottlerException(), host)
+
+    expect(request.__nestException).toEqual({
+      status: 429,
+      code: 'ThrottlerException',
+    })
   })
 
   it('returns 500 for generic Error', () => {
@@ -212,11 +225,12 @@ describe('HttpErrorFilter', () => {
       statusCode: 500,
       message: 'Internal server error',
     })
-    expect(request.__nestException).toMatchObject({
-      name: 'Error',
-      message: 'boom',
+    expect(request.__nestException).toEqual({
+      status: 500,
+      code: 'Error',
+      frames: expect.arrayContaining([expect.stringMatching(/^ {4}at /)]),
     })
-    expect(request.__nestException).toHaveProperty('stack')
+    expect(JSON.stringify(request.__nestException)).not.toContain('boom')
   })
 
   describe('platform failures translated by an integration', () => {
@@ -238,10 +252,13 @@ describe('HttpErrorFilter', () => {
 
         expect(getStatus()).toBe(status)
         expect(getJson()).toEqual({ statusCode: status, message })
-        expect(request.__nestException).toMatchObject({
-          message: platformMessage,
+        expect(request.__nestException).toEqual({
+          status,
+          code: expect.any(String),
         })
-        expect(request.__nestException).toHaveProperty('stack')
+        expect(JSON.stringify(request.__nestException)).not.toMatch(
+          /db-7|abc123/
+        )
       }
     )
 
@@ -276,9 +293,12 @@ describe('HttpErrorFilter', () => {
         message: 'Internal server error',
       })
       expect(JSON.stringify(getJson())).not.toContain(platformMessage)
-      expect(request.__nestException).toMatchObject({
-        message: platformMessage,
+      expect(request.__nestException).toEqual({
+        status: 500,
+        code: 'Error',
+        frames: expect.any(Array),
       })
+      expect(JSON.stringify(request.__nestException)).not.toMatch(/db-7|abc123/)
     })
   })
 })

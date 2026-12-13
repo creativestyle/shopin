@@ -159,20 +159,29 @@ export class HttpErrorFilter implements ExceptionFilter {
       : undefined
   }
 
-  /** Attach exception to request so pino-http can include it when it logs (warn/error level). */
+  /**
+   * Attach the exception's safe fields to the request so pino-http logs them on the request line: the answered
+   * status and a code (the public code, else the class name). No message: it can carry the platform's data. Our
+   * own bugs (anything not an HttpException) add the stack frames, without the message line.
+   */
   private attachExceptionForLog(
     exception: unknown,
     request: RequestWithNestException,
     status: number
   ): void {
-    const isError = exception instanceof Error
-    const isClientError = status < HttpStatus.INTERNAL_SERVER_ERROR
+    const isHttp = exception instanceof HttpException
+    const stack = exception instanceof Error ? exception.stack : undefined
     request.__nestException = {
-      name: isError ? exception.name : 'Error',
-      message: isError ? exception.message : 'Unhandled exception',
-      ...(isClientError
-        ? {}
-        : { stack: isError ? exception.stack : undefined }),
+      status,
+      code:
+        this.getPublicErrorCode(exception) ??
+        (exception instanceof Error ? exception.name : 'Error'),
+      ...(!isHttp &&
+        stack && {
+          frames: stack
+            .split('\n')
+            .filter((line) => line.startsWith('    at ')),
+        }),
     }
   }
 }
