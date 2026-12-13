@@ -12,6 +12,7 @@ import {
   CartResponseSchema,
   CartVersionConflictError,
   DiscountCodeError,
+  LineItemNotSoldError,
 } from '@core/contracts/cart/cart'
 import type {
   CartResponse,
@@ -28,22 +29,22 @@ import {
   ShippingMethodsResponseSchema,
   SetShippingMethodRequestSchema,
 } from '@core/contracts/cart/shipping-method'
-import type { AddDiscountCodeOptions } from '@core/contracts/core/data-source-interfaces'
+import type {
+  AddDiscountCodeOptions,
+  CartLineInput,
+} from '@core/contracts/core/data-source-interfaces'
 import { randomUUID } from 'crypto'
 import {
   recalculateCartTotals,
   findLineItem,
   computeGrandTotal,
 } from '../helpers/cart-helpers'
+import { isNoProduct } from '../helpers/no-product'
 import {
   createShopinPrice,
   createShopinLineItem,
 } from '../generators/shopin-cart'
-import { createShopinProductCardForSlug } from '../generators/shopin-product-cards'
-import {
-  isInMockAssortment,
-  selectionProductSlugs,
-} from '../generators/shopin-store-assortment'
+import { isProductIdInMockAssortment } from '../helpers/product-in-assortment'
 import { MOCK_API, type MockApi } from '../client/client.module'
 import {
   MockSessionService,
@@ -190,22 +191,18 @@ export class CartService {
     this.logger.setContext(CartService.name)
   }
 
-  /** Refuses (400) a product or variant the language's store does not sell. */
+  /** Refuses a product or variant the language's store does not sell as not sold. */
   private checkAssortment(productId: string, variantId?: string) {
     const language = this.languageProvider.getCurrentLanguage()
-    const slugs = selectionProductSlugs(language)
-    if (slugs.length === 0) {
-      return
-    }
-    // Selections name products by slug; the cart knows only the product id
-    const faker = this.mockApi.getFaker()
-    const slug = slugs.find(
-      (s) => createShopinProductCardForSlug(faker, s).id === productId
-    )
-    if (!isInMockAssortment(language, slug ?? productId, variantId)) {
-      throw new BadRequestException(
-        `Product ${productId} is not in the store's assortment`
-      )
+    const getFaker = () => this.mockApi.getFaker()
+    if (
+      !isProductIdInMockAssortment(getFaker, language, productId, variantId)
+    ) {
+      throw new LineItemNotSoldError({
+        cause: new BadRequestException(
+          `Product ${productId} is not in the store's assortment`
+        ),
+      })
     }
   }
 
@@ -272,24 +269,45 @@ export class CartService {
     variantId?: string,
     quantity?: number
   ): Promise<CartResponse> {
-    const cart = await this.getCart(cartId)
-    this.checkAssortment(productId, variantId)
-    const resolvedQuantity = quantity ?? 1
-    const itemPriceInCents = 1000
-    const newLineItem = createShopinLineItem(
-      productId,
-      variantId,
-      resolvedQuantity,
-      cart.currency,
-      itemPriceInCents
-    )
+    return this.addLineItems(cartId, [
+      { productId, variantId, quantity: quantity ?? 1 },
+    ])
+  }
 
-    const priceDiff = itemPriceInCents * resolvedQuantity
-    const updatedCart: CartResponse = {
-      ...cart,
-      lineItems: [...cart.lineItems, newLineItem],
-      ...recalculateCartTotals(cart, priceDiff, resolvedQuantity),
+  /** Every line checked before the cart changes, so a refused one adds none. */
+  async addLineItems(
+    cartId: string,
+    items: CartLineInput[]
+  ): Promise<CartResponse> {
+    const cart = await this.getCart(cartId)
+    if (items.some(({ productId }) => isNoProduct(productId))) {
+      throw new LineItemNotSoldError()
     }
+    items.forEach(({ productId, variantId }) =>
+      this.checkAssortment(productId, variantId)
+    )
+    const itemPriceInCents = 1000
+    const updatedCart = items.reduce<CartResponse>(
+      (current, { productId, variantId, quantity }) => ({
+        ...current,
+        lineItems: [
+          ...current.lineItems,
+          createShopinLineItem(
+            productId,
+            variantId,
+            quantity,
+            current.currency,
+            itemPriceInCents
+          ),
+        ],
+        ...recalculateCartTotals(
+          current,
+          itemPriceInCents * quantity,
+          quantity
+        ),
+      }),
+      cart
+    )
 
     return this.save(updatedCart)
   }
