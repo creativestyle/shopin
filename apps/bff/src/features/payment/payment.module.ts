@@ -7,10 +7,11 @@ import {
 import { PaymentNotifier } from './payment-notifier'
 import { DataSourceModule } from '../../data-source/data-source.module'
 import { OrderModule } from '../order/order.module'
+import { MaintenanceGuard } from '../../common/maintenance/maintenance.guard'
 
 @Module({
   imports: [DataSourceModule, OrderModule],
-  providers: [PaymentService, PaymentNotifier],
+  providers: [PaymentService, PaymentNotifier, MaintenanceGuard],
   controllers: [PaymentController, PaymentNotifyController],
   exports: [PaymentService],
 })

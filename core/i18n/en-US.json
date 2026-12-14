@@ -101,6 +101,10 @@
     "description": "The page you are looking for doesn't exist or has been moved.",
     "backHome": "Back to home"
   },
+  "maintenance": {
+    "title": "We'll be back soon",
+    "message": "The shop is closed for maintenance. Please try again later."
+  },
   "draftMode": {
     "label": "Preview mode: you are viewing unpublished content",
     "exit": "Exit preview"
