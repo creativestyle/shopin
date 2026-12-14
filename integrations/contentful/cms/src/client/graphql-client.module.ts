@@ -13,8 +13,11 @@ import {
 /** How long a Contentful call may take before it is aborted and answers 504 */
 export const CONTENTFUL_TIMEOUT_MS = 10_000
 
-/** Every Contentful call is a read: retried on a network error, 502, 503 or a short 429 (`retryingFetch`). */
-const retryingRead = retryingFetch(() => true)
+/**
+ * Every Contentful call is a read: retried on a network error, 502, 503 or a short 429 (`retryingFetch`). Contentful
+ * gives a 429's wait in whole seconds in X-Contentful-RateLimit-Reset, not in Retry-After.
+ */
+const retryingRead = retryingFetch(() => true, 'x-contentful-ratelimit-reset')
 
 /**
  * The client on the platform's own fetch (graphql-request would fall back to cross-fetch, whose failures the

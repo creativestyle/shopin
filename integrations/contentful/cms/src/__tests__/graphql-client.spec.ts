@@ -9,10 +9,38 @@ import {
 
 const tokens = { space: 'space', environment: 'master', accessToken: 'token' }
 
+/** Lets pending promise work run; setImmediate is not faked. */
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+/** A 429 with this reset (seconds), then an answer. */
+function rateLimitedOnce(reset: string) {
+  const platformFetch = mock.fn<typeof globalThis.fetch>()
+  platformFetch.mock.mockImplementationOnce(
+    () =>
+      Promise.resolve(
+        new Response(null, {
+          status: 429,
+          headers: { 'X-Contentful-RateLimit-Reset': reset },
+        })
+      ),
+    0
+  )
+  platformFetch.mock.mockImplementationOnce(
+    () =>
+      Promise.resolve(
+        Response.json({ data: { pageCollection: { total: 3 } } })
+      ),
+    1
+  )
+  globalThis.fetch = platformFetch
+  return platformFetch
+}
+
 describe('the Contentful GraphQL client', () => {
   const original = globalThis.fetch
   afterEach(() => {
     globalThis.fetch = original
+    mock.timers.reset()
     mock.restoreAll()
   })
 
@@ -49,6 +77,33 @@ describe('the Contentful GraphQL client', () => {
 
     assert.equal(data.pageCollection.total, 3)
     assert.equal(platformFetch.mock.callCount(), 2)
+  })
+
+  it('retries a 429 after its X-Contentful-RateLimit-Reset and answers', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] })
+    const platformFetch = rateLimitedOnce('1')
+    const call = createGraphQLClient(tokens).request<{
+      pageCollection: { total: number }
+    }>('{ pageCollection { total } }')
+    await settle()
+    mock.timers.tick(999)
+    await settle()
+    assert.equal(platformFetch.mock.callCount(), 1)
+    mock.timers.tick(1)
+
+    assert.equal((await call).pageCollection.total, 3)
+    assert.equal(platformFetch.mock.callCount(), 2)
+  })
+
+  it('answers a 429 whose X-Contentful-RateLimit-Reset is over 2 s as rate-limited at once', async () => {
+    const platformFetch = rateLimitedOnce('3')
+
+    const error = await createGraphQLClient(tokens)
+      .request('{ pageCollection { total } }')
+      .catch((e: unknown) => e)
+
+    assert.equal(classifyContentfulError(error), 'rate-limited')
+    assert.equal(platformFetch.mock.callCount(), 1)
   })
 
   it('gives every call a timeout', async () => {

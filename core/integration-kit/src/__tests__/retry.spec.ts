@@ -161,6 +161,19 @@ describe('retryingFetch', () => {
     assert.equal(calls.mock.callCount(), 2)
   })
 
+  it('reads the wait from the header it is told to', async () => {
+    const reset = retryingFetch(() => true, 'x-ratelimit-reset')
+    const calls = platform([[429, { 'X-RateLimit-Reset': '1' }], 200])
+    const call = reset(ITEMS)
+    await settle()
+    mock.timers.tick(999)
+    await settle()
+    assert.equal(calls.mock.callCount(), 1)
+    mock.timers.tick(1)
+    assert.equal((await call).status, 200)
+    assert.equal(calls.mock.callCount(), 2)
+  })
+
   for (const [name, headers] of [
     ['without Retry-After', {}],
     ['whose Retry-After is over 2 s', { 'Retry-After': '3' }],
