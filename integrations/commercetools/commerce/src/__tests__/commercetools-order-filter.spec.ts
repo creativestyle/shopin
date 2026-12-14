@@ -84,6 +84,18 @@ describe('CommercetoolsOrderService order filters', () => {
     assert.match(String(calls[0]?.where), /orderState in \("Open"\)/)
   })
 
+  it('reports only the orders pages can reach, so the last page starts at an offset commercetools takes', async () => {
+    const { getOrders } = createService(15_000)
+
+    const first = await getOrders({ limit: 20, offset: 0 })
+    const past = await getOrders({ limit: 20, offset: 14_980 })
+
+    assert.equal(first.total, 10_020)
+    assert.equal(past.total, 10_020)
+    // the last page, 501, starts at offset 10,000
+    assert.equal((Math.ceil(first.total / 20) - 1) * 20, 10_000)
+  })
+
   it('still queries the page at the highest offset commercetools takes', async () => {
     const { calls, getOrders } = createService()
 

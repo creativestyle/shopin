@@ -108,7 +108,10 @@ export class OrderService {
     const currentLanguage = this.getCurrentLanguage()
     const client = await this.getClient()
 
-    // Past the reachable range, an empty page with the real total, as past the end, so the list moves to its last page
+    // The total reported is only what pages can reach, so the last page starts at an offset commercetools takes
+    const reachable =
+      (Math.floor(OrderService.ORDER_LIST_MAX_OFFSET / limit) + 1) * limit
+    // Past the reachable range, an empty page with that total, as past the end, so the list moves to its last page
     if (offset > OrderService.ORDER_LIST_MAX_OFFSET) {
       const { body } = await client
         .me()
@@ -118,7 +121,7 @@ export class OrderService {
       const { total } = OrdersListApiResponseSchema.pick({ total: true }).parse(
         body
       )
-      return { orders: [], total, offset, limit }
+      return { orders: [], total: Math.min(total, reachable), offset, limit }
     }
 
     const ordersResponse = await client
@@ -142,7 +145,7 @@ export class OrderService {
       validatedResponse,
       currentLanguage,
       {
-        total: validatedResponse.total,
+        total: Math.min(validatedResponse.total, reachable),
         offset: validatedResponse.offset,
         limit: validatedResponse.limit,
       }
