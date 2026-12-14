@@ -53,6 +53,7 @@
     "showAllResults": "Show all results",
     "noSuggestions": "<bold>0</bold> Results",
     "noSearchProducts": "Sorry - we couldn't find any results for <bold>\"{query}\"</bold>.",
+    "searchUnavailable": "Search is not available right now. Please try again later.",
     "scrollableDialogContent": "Scrollable dialog content",
     "quantitySwitcher": {
       "label": "Quantity",
@@ -89,7 +90,8 @@
     },
     "loading": "Loading...",
     "loadingAriaLabel": "Loading...",
-    "noDataFound": "No data found",
+    "contentFallbackTitle": "Welcome to our shop",
+    "contentFallbackText": "Find our products in the menu above or with the search.",
     "errors": {
       "tooManyRequests": "Too many requests. Please wait a moment and try again.",
       "internalServerError": "Something went wrong. Please try again.",
