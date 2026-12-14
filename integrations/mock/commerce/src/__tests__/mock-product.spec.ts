@@ -60,7 +60,7 @@ describe('mock product details', () => {
     assert.equal((await details(asked)).variantId, asked)
   })
 
-  it('shows the first variant the store sells for an unknown variant id', async () => {
+  it('shows the first variant for an unknown variant id', async () => {
     const product = await details('no-such-variant')
     assert.equal(product.variantId, product.variants?.[0]?.id)
   })
