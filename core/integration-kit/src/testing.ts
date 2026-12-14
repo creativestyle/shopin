@@ -258,6 +258,9 @@ export async function commerceContract({
     return cart
   })
   await check('getCart', CartResponseSchema, () => carts.getCart(id))
+  await check('getCart recalculate', CartResponseSchema, () =>
+    carts.getCart(id, { recalculate: true, withInventory: false })
+  )
   await check('setShippingAddress', CartResponseSchema, async () => {
     const cart = await carts.setShippingAddress(id, ADDRESS)
     expect(

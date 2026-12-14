@@ -2,7 +2,7 @@ import { describe, it, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { calledWith } from '@core/contracts/testing/mock-calls'
 import { fakeStores } from './fake-stores'
-import { Logger } from '@nestjs/common'
+import { Logger, NotFoundException } from '@nestjs/common'
 import {
   CartVersionConflictError,
   DiscountCodeError,
@@ -32,6 +32,38 @@ function ctError(code: string, reason?: string) {
   return { statusCode: 400, body: { errors: [{ code, reason }] } }
 }
 
+/** A CartService whose client answers the cart reads and, in turn, each POST with `postResults`. */
+function createService(...postResults: (() => Promise<unknown>)[]) {
+  const post =
+    mock.fn<
+      (request: {
+        body: { version: number; actions: unknown[] }
+      }) => { execute: () => Promise<unknown> } | undefined
+    >()
+  postResults.forEach((result, call) =>
+    post.mock.mockImplementationOnce(() => ({ execute: result }), call)
+  )
+  // The first read gives version 3; any later read, after another write, version 4
+  const getVersion = mock.fn(async () => ({
+    body: { ...apiCart(), version: 4 },
+  }))
+  getVersion.mock.mockImplementationOnce(async () => ({ body: apiCart() }), 0)
+  const client = {
+    me: () => ({
+      carts: () => ({
+        withId: () => ({ get: () => ({ execute: getVersion }), post }),
+      }),
+    }),
+  }
+  const service = new CartService(
+    { getClient: async () => client } as never,
+    {} as never,
+    { getCurrentLanguage: () => 'en-US' } as never,
+    fakeStores()
+  )
+  return { service, post, getVersion }
+}
+
 describe('findRejectedDiscountCode', () => {
   it('returns nothing when the code matches the cart', () => {
     const cart = apiCart([{ id: 'dc-1', code: 'SAVE10', state: 'MatchesCart' }])
@@ -44,12 +76,12 @@ describe('findRejectedDiscountCode', () => {
   })
 
   for (const [state, reason] of [
-    ['NotValid', 'expired'],
-    ['NotActive', 'invalid'],
+    ['NotValid', 'outOfPeriod'],
+    ['NotActive', 'inactive'],
     ['DoesNotMatchCart', 'notApplicable'],
-    ['MaxApplicationReached', 'notApplicable'],
-    ['ApplicationStoppedByPreviousDiscount', 'notApplicable'],
-    ['ApplicationStoppedByGroupBestDeal', 'notApplicable'],
+    ['MaxApplicationReached', 'usedUp'],
+    ['ApplicationStoppedByPreviousDiscount', 'notCombinable'],
+    ['ApplicationStoppedByGroupBestDeal', 'notCombinable'],
     ['SomeFutureState', 'notApplicable'],
   ]) {
     it(`maps state ${state} to ${reason}`, () => {
@@ -64,22 +96,20 @@ describe('findRejectedDiscountCode', () => {
 })
 
 describe('toDiscountCodeError', () => {
-  it('maps TimeRangeNonApplicable to expired', () => {
-    const error = toDiscountCodeError(
-      ctError('DiscountCodeNonApplicable', 'TimeRangeNonApplicable')
-    )
-
-    assert.ok(error instanceof DiscountCodeError)
-    assert.equal((error as DiscountCodeError).reason, 'expired')
-  })
-
-  for (const reason of ['DoesNotExist', undefined]) {
-    it(`maps DiscountCodeNonApplicable with reason ${reason} to invalid`, () => {
+  for (const [ctReason, reason] of [
+    ['DoesNotExist', 'invalid'],
+    ['TimeRangeNonApplicable', 'outOfPeriod'],
+    // The API names no other reason; a code that does not apply here, e.g. one for another store
+    [undefined, 'notApplicable'],
+    ['SomethingElse', 'notApplicable'],
+  ] as const) {
+    it(`maps DiscountCodeNonApplicable with reason ${ctReason} to ${reason}`, () => {
       const error = toDiscountCodeError(
-        ctError('DiscountCodeNonApplicable', reason)
+        ctError('DiscountCodeNonApplicable', ctReason)
       )
 
-      assert.equal((error as DiscountCodeError).reason, 'invalid')
+      assert.ok(error instanceof DiscountCodeError)
+      assert.equal((error as DiscountCodeError).reason, reason)
     })
   }
 
@@ -95,33 +125,6 @@ describe('toDiscountCodeError', () => {
 })
 
 describe('CartService.addDiscountCode', () => {
-  function createService(...postResults: (() => Promise<unknown>)[]) {
-    const post =
-      mock.fn<
-        (request: {
-          body: { version: number; actions: unknown[] }
-        }) => { execute: () => Promise<unknown> } | undefined
-      >()
-    postResults.forEach((result, call) =>
-      post.mock.mockImplementationOnce(() => ({ execute: result }), call)
-    )
-    const getVersion = mock.fn(async () => ({ body: apiCart() }))
-    const client = {
-      me: () => ({
-        carts: () => ({
-          withId: () => ({ get: () => ({ execute: getVersion }), post }),
-        }),
-      }),
-    }
-    const service = new CartService(
-      { getClient: async () => client } as never,
-      {} as never,
-      { getCurrentLanguage: () => 'en-US' } as never,
-      fakeStores()
-    )
-    return { service, post, getVersion }
-  }
-
   const sentActions = (
     post: ReturnType<typeof createService>['post'],
     call: number
@@ -232,7 +235,7 @@ describe('CartService.addDiscountCode', () => {
       .addDiscountCode('cart-1', 'SAVE10')
       .catch((caught: unknown) => caught)
 
-    assert.equal((error as DiscountCodeError).reason, 'expired')
+    assert.equal((error as DiscountCodeError).reason, 'outOfPeriod')
     assert.ok(
       calledWith(
         warn,
@@ -254,5 +257,122 @@ describe('CartService.addDiscountCode', () => {
       .catch((caught: unknown) => caught)
 
     assert.equal((error as DiscountCodeError).reason, 'invalid')
+  })
+})
+
+describe('CartService.getCart with recalculate', () => {
+  const conflict = () =>
+    Promise.reject({
+      statusCode: 409,
+      body: { errors: [{ code: 'ConcurrentModification' }] },
+    })
+  const recalculated = () =>
+    Promise.resolve({
+      body: apiCart([
+        { id: 'dc-1', code: 'OVER100', state: 'DoesNotMatchCart' },
+      ]),
+    })
+
+  it('posts only a recalculate on the version it read and maps the result', async () => {
+    const { service, post } = createService(recalculated)
+
+    const cart = await service.getCart('cart-1', {
+      withInventory: false,
+      recalculate: true,
+    })
+
+    assert.equal(post.mock.callCount(), 1)
+    assert.deepEqual(post.mock.calls[0]?.arguments[0].body, {
+      version: 3,
+      actions: [{ action: 'recalculate' }],
+    })
+    assert.deepEqual(cart.discountCodes, [
+      { id: 'dc-1', code: 'OVER100', applied: false, reason: 'notApplicable' },
+    ])
+  })
+
+  it('retries once after a conflict on a freshly read version, and a second conflict throws', async () => {
+    const once = createService(conflict, recalculated)
+    await once.service.getCart('cart-1', {
+      recalculate: true,
+      withInventory: false,
+    })
+    assert.equal(once.post.mock.callCount(), 2)
+    assert.equal(once.post.mock.calls[1]?.arguments[0].body.version, 4)
+
+    const twice = createService(conflict, conflict)
+    const error = await twice.service
+      .getCart('cart-1', { recalculate: true, withInventory: false })
+      .catch((caught: unknown) => caught)
+    assert.ok(error instanceof CartVersionConflictError)
+    assert.equal(twice.post.mock.callCount(), 2)
+  })
+
+  it('does not retry any other error', async () => {
+    const refused = {
+      statusCode: 400,
+      body: { errors: [{ code: 'InvalidOperation' }] },
+    }
+    const { service, post } = createService(() => Promise.reject(refused))
+
+    const error = await service
+      .getCart('cart-1', { recalculate: true, withInventory: false })
+      .catch((caught: unknown) => caught)
+
+    assert.equal(error, refused)
+    assert.equal(post.mock.callCount(), 1)
+  })
+
+  it('passes any other error on the retry through unchanged', async () => {
+    const failed = {
+      statusCode: 500,
+      body: { errors: [{ code: 'General' }] },
+    }
+    const { service, post } = createService(conflict, () =>
+      Promise.reject(failed)
+    )
+
+    const error = await service
+      .getCart('cart-1', { recalculate: true, withInventory: false })
+      .catch((caught: unknown) => caught)
+
+    assert.equal(error, failed)
+    assert.ok(!(error instanceof CartVersionConflictError))
+    assert.equal(post.mock.callCount(), 2)
+  })
+
+  it('reads a cart ordered while it recalculated as gone', async () => {
+    const { service } = createService(conflict, () =>
+      Promise.resolve({ body: { ...apiCart(), cartState: 'Ordered' } })
+    )
+
+    const error = await service
+      .getCart('cart-1', { recalculate: true, withInventory: false })
+      .catch((caught: unknown) => caught)
+
+    assert.ok(error instanceof NotFoundException)
+  })
+
+  it('reads a cart already ordered as gone, and writes nothing', async () => {
+    const { service, post, getVersion } = createService()
+    getVersion.mock.mockImplementationOnce(
+      async () => ({ body: { ...apiCart(), cartState: 'Ordered' } }),
+      0
+    )
+
+    const error = await service
+      .getCart('cart-1', { recalculate: true, withInventory: false })
+      .catch((caught: unknown) => caught)
+
+    assert.ok(error instanceof NotFoundException)
+    assert.equal(post.mock.callCount(), 0)
+  })
+
+  it('writes nothing without recalculate', async () => {
+    const { service, post } = createService()
+
+    await service.getCart('cart-1', { withInventory: false })
+
+    assert.equal(post.mock.callCount(), 0)
   })
 })

@@ -45,7 +45,7 @@ jobs:
         run: npm run test:scripts
 
       # The committed tree is what the config asks for: setup would change no file, the lockfile holds no integration
-      # the config does not use, no root script runs a removed package
+      # the config does not use
       - name: Config check
         run: npm run config:check
 

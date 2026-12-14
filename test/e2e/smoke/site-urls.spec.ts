@@ -4,6 +4,7 @@
  */
 
 import { SECOND_SITE_URL, STOREFRONT_URL, USES_EXTERNAL_STACK } from '../config'
+import { journeyStorageState } from '../journeys/support/cookies'
 import { expect, test } from '../journeys/support/fixtures'
 import {
   layout,
@@ -25,6 +26,9 @@ test.describe('Site URLs per host', { tag: '@smoke' }, () => {
     'the second listed host gets canonical URLs of its own',
     { tag: TAGS },
     async ({ page }) => {
+      await page
+        .context()
+        .addCookies(journeyStorageState(SECOND_SITE_URL).cookies)
       await openRoute(page, `${SECOND_SITE_URL}${ROUTES.home}`)
 
       await expect(layout.canonical(page)).toHaveAttribute(
