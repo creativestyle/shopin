@@ -102,13 +102,18 @@ export function createShopinProductCardForSlug(
   }
 }
 
-/** Re-seeds faker, so call it only after all other generation is done. */
+/** Re-seeds faker, so call it only after all other generation is done; `keep` says which variants the store sells. */
 export function withShopinVariantSummary<T extends ProductCardResponse>(
   faker: Faker,
-  cards: T[]
+  cards: T[],
+  keep?: (slug: string, variantId: string) => boolean
 ): T[] {
   return cards.map((card) => ({
     ...card,
-    ...getShopinProductVariantSummary(faker, card.slug),
+    ...getShopinProductVariantSummary(
+      faker,
+      card.slug,
+      keep && ((variantId) => keep(card.slug, variantId))
+    ),
   }))
 }

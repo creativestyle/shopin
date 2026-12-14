@@ -1,18 +1,14 @@
 import { Injectable, Inject, NotFoundException, Scope } from '@nestjs/common'
 import type { Client } from '@integrations/commercetools-core'
 import { COMMERCETOOLS_CLIENT } from '../client/client.module'
-import {
-  LANGUAGE_TOKEN,
-  LanguageTagUtils,
-  resolveCurrencyFromLanguage,
-} from '@core/i18n'
+import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductCollectionResponse } from '@core/contracts/product-collection/product-collection'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import {
   ITEMS_PER_PAGE,
   MIN_PAGE,
-  DEFAULT_SORT_OPTION,
+  defaultSort,
   type SortOption,
 } from '@config/constants'
 import type { Category, LocalizedString } from '@commercetools/platform-sdk'
@@ -24,6 +20,8 @@ import {
   buildSortExpressions,
   buildAttributeFilters,
 } from '../helpers/product-collection-filters'
+import { CommercetoolsStores } from '../config/stores'
+import { assortmentFilter } from '../helpers/assortment'
 import { executeFacetedSearch } from '../helpers/faceted-search'
 import { mapCategoryTree } from '../mappers/product-collection'
 import { buildCategoryBreadcrumb } from '../mappers/category-breadcrumb'
@@ -35,7 +33,8 @@ export class ProductCollectionService {
   constructor(
     @Inject(COMMERCETOOLS_CLIENT) private readonly client: Client,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
-    private readonly filterableAttributesCache: FilterableAttributesCacheService
+    private readonly filterableAttributesCache: FilterableAttributesCacheService,
+    private readonly stores: CommercetoolsStores
   ) {}
 
   private async resolveCategory(
@@ -102,7 +101,7 @@ export class ProductCollectionService {
     productCollectionSlug: string,
     page: number = MIN_PAGE,
     limit: number = ITEMS_PER_PAGE,
-    sort: SortOption = DEFAULT_SORT_OPTION,
+    sort: SortOption = defaultSort('category'),
     filters?: Filters,
     saleOnly: boolean = false,
     priceMin?: number,
@@ -110,13 +109,14 @@ export class ProductCollectionService {
   ): Promise<ProductCollectionResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
     const offset = (page - 1) * limit
-    const currency = resolveCurrencyFromLanguage(currentLanguage)
-    const country = LanguageTagUtils.getCountry(currentLanguage) ?? ''
-
     const [
+      prices,
+      assortment,
       filterableAttributes,
       { category, categoryId, categoryTree, allCategories, slugByLocale },
     ] = await Promise.all([
+      this.stores.priceSelection(currentLanguage),
+      this.stores.assortment(currentLanguage).then(assortmentFilter),
       this.filterableAttributesCache.getFilterableAttributes(),
       this.resolveCategory(productCollectionSlug, currentLanguage),
     ])
@@ -131,7 +131,7 @@ export class ProductCollectionService {
       filters,
       currentLanguage,
       filterableAttributes,
-      currency,
+      prices.priceCurrency,
       priceMin,
       priceMax
     )
@@ -166,11 +166,12 @@ export class ProductCollectionService {
       facets,
       sortExpressions,
       language: currentLanguage,
-      currency,
-      country,
+      prices,
+      storeKey: this.stores.storeKey(currentLanguage),
       limit,
       offset,
       filterableAttributes,
+      assortment,
     })
 
     const breadcrumb = buildCategoryBreadcrumb(

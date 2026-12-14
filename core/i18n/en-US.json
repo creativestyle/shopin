@@ -72,8 +72,6 @@
     "mobileNavigationMenu": "Mobile navigation menu",
     "toggleMobileMenu": "Toggle mobile menu",
     "wishlist": "Wishlist",
-    "stores": "Stores",
-    "shopinclub": "SHOPINCLUB",
     "contact": "Contact",
     "faqHelp": "FAQ / Help",
     "countries": {
@@ -118,7 +116,6 @@
     "footerTitle": "Region & Language"
   },
   "userMenu": {
-    "storeLocator": "Store Locator",
     "account": "Account",
     "wishlist": "Wishlist",
     "cart": "Cart",
@@ -138,7 +135,6 @@
       "notSoldHere": "Not available in this store",
       "size": "Size",
       "findYourSize": "Find your size",
-      "reserveInStore": "Reserve in store",
       "wishlistSaveAria": "Save to wishlist",
       "wishlistRemoveAria": "Remove from wishlist",
       "addToBasket": "Add to Basket",
@@ -150,8 +146,7 @@
       "showMoreSizesAria": "Show {count} more sizes",
       "benefits": {
         "returnsPolicy": "14-day return policy",
-        "freeReturn": "Free return",
-        "loyaltyBonus": "Collect 3% loyalty bonus"
+        "freeReturn": "Free return"
       },
       "recommendedRetailPrice": "RRP",
       "omnibusPrice": "30-day best price:"
@@ -163,11 +158,10 @@
   },
   "productCollection": {
     "sorting": {
-      "top-sellers": "Top Sellers",
+      "best-match": "Best match",
       "price-asc": "Price: Low to High",
       "price-desc": "Price: High to Low",
       "newest": "Newest",
-      "review-score": "Best Rated",
       "name-asc": "Name: A to Z",
       "name-desc": "Name: Z to A"
     },
@@ -175,6 +169,7 @@
       "showCategories": "Show categories",
       "hideCategories": "Hide categories",
       "sortBy": "Sort by",
+      "sortByValue": "Sort by: {value}",
       "allFilters": "All filters"
     },
     "filters": {
@@ -261,8 +256,11 @@
       "removed": "Promo code removed. Your total has been updated.",
       "errors": {
         "invalid": "This promo code is not valid. Please check the code and try again.",
-        "expired": "This promo code has expired.",
+        "inactive": "This promo code is not active.",
+        "outOfPeriod": "This promo code is not valid at this time.",
         "notApplicable": "This promo code does not apply to the items in your cart.",
+        "usedUp": "This promo code has reached its usage limit.",
+        "notCombinable": "This promo code cannot be combined with another discount on your cart.",
         "alreadyApplied": "A promo code is already applied. Remove it before entering a new one.",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
         "generic": "We could not apply this promo code. Please try again."
@@ -293,7 +291,6 @@
     "passwordHint": "{min}-{max} characters, including at least 1 letter.",
     "signIn": {
       "title": "Sign In",
-      "description": "Use your account and collect points for this purchase",
       "emailLabel": "E-Mail-Address",
       "passwordLabel": "Password",
       "signInButton": "Sign in",
@@ -344,7 +341,7 @@
       "confirmPasswordLabel": "Confirm Password",
       "termsTextPrefix": "I have read the ",
       "termsLink": "terms and conditions",
-      "termsTextMiddle": " of SHOPINCLUB and agree to have been informed about the ",
+      "termsTextMiddle": " of this shop and agree to have been informed about the ",
       "privacyLink": "privacy policy",
       "termsTextSuffix": ".",
       "submitButton": "register for free",
@@ -633,6 +630,23 @@
     "next": "Next",
     "pageOf": "Page {current} of {total}",
     "viewOrder": "View order",
+    "orderAgain": {
+      "button": "Order again",
+      "adding": "Adding...",
+      "added": "The items of this order have been added to your cart.",
+      "addedAvailable": "The available items from this order have been added to your cart.",
+      "notAdded": "Not everything could be added:",
+      "noneAdded": "None of the items of this order could be added to your cart: {lines}",
+      "leftOutLine": "{name} ({reason})",
+      "reasons": {
+        "not-sold": "no longer sold",
+        "out-of-stock": "out of stock",
+        "not-added": "please try adding it again",
+        "quantity-limit": "maximum quantity reached in your cart"
+      },
+      "notFound": "This order could not be found.",
+      "error": "The items of this order could not be added to your cart. Please try again."
+    },
     "lastOrder": "Last order",
     "deliveryTime": "Delivery time",
     "deliveryTimeValue": "2-3 weeks",
@@ -665,9 +679,9 @@
     "title": "Checkout",
     "accountSelectionTitle": "Account Selection",
     "backToCart": "Back to basket",
+    "loadError": "We couldn't load your checkout right now. Please try again.",
     "login": {
-      "title": "Sign In",
-      "description": "Use your account and collect points for this purchase"
+      "title": "Sign In"
     },
     "guest": {
       "title": "Order as Guest",
@@ -676,7 +690,7 @@
     },
     "createAccount": {
       "title": "Create Account",
-      "description": "Create an account and collect SHOPINCLUB points for your order.",
+      "description": "Create an account to see your orders and save your addresses.",
       "button": "Create Account now"
     },
     "shipping": {
@@ -711,12 +725,16 @@
       "via": "via {interface}"
     },
     "paymentInitiationError": "Failed to initiate payment. Please try again.",
-    "orderCreationError": "Failed to create order. Please try again.",
-    "orderAlreadyExists": "Your order has already been processed. Please check your email or account order history.",
-    "cartMissing": "Please check your email or account order history to check if order is already placed.",
+    "promoCodeNoLongerApplies": "Your promo code no longer applies. Remove it in the order summary to continue.",
+    "paymentInProgress": "A payment for this cart is already being processed. If it does not go through, try again in a few minutes.",
     "processingOrder": "Processing your order...",
     "retry": "Retry",
     "paymentProcessing": "Processing payment result...",
+    "paymentPending": "Your payment is being processed. Your order is placed as soon as the payment provider confirms it.",
+    "paymentFailure": "Payment failed. Please try again.",
+    "paymentUnconfirmed": "We haven't heard from the payment provider yet. If your payment goes through, your order is placed with nothing more for you to do.",
+    "paymentUnordered": "We received your payment, but your order could not be placed. You don't need to pay again: the payment will be refunded.",
+    "orderAlreadyExists": "This cart can no longer be paid for. If you have already paid, your order confirmation is in your email and your order history.",
     "steps": {
       "continueTo": "Continue to {step}",
       "completeLabel": "Complete",
@@ -739,8 +757,7 @@
         "buyNow": "Buy Now",
         "termsRequired": "Please accept the Terms and Conditions to continue.",
         "noCartError": "No cart found. Please try again.",
-        "processing": "Processing...",
-        "paymentFailure": "Payment failed. Please try again."
+        "processing": "Processing..."
       },
       "complete": {
         "title": "Complete"
@@ -794,6 +811,8 @@
     "emptyMessage": "Unfortunately, no results were found for your search term. Please try a different term or browse our assortment for inspiration.",
     "emptyCta": "Continue shopping",
     "loading": "Loading...",
+    "loadError": "Your search results could not be loaded.",
+    "retry": "Try again",
     "errors": {
       "queryMinLength": "Search query must be at least 3 characters",
       "queryMaxLength": "Search query is too long"

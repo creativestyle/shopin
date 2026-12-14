@@ -6,6 +6,13 @@ jest.mock('@/lib/bff/core/bff-fetch-server-with-cookies', () => ({
   createBffFetchWithCookies: jest.fn(),
 }))
 jest.mock('@/lib/logger', () => ({ logger: { warn: jest.fn() } }))
+// Not the wiring setup wrote for this checkout: each test below runs as the shop and as the demo
+let mockDemo: unknown = null
+jest.mock('@/lib/demo.generated', () => ({
+  get demo() {
+    return mockDemo
+  },
+}))
 
 import { cookies } from 'next/headers'
 import { createBffFetchWithCookies } from '@/lib/bff/core/bff-fetch-server-with-cookies'
@@ -13,8 +20,9 @@ import { logger } from '@/lib/logger'
 import { getServerSession } from '../customer-server-session'
 
 // The session cookie: `<access expiry in seconds>_<auth integration that wrote it>.<encrypted session>`
-const LIVE = `${Math.floor(Date.now() / 1000) + 3600}_mock.sealed`
-const EXPIRED = `${Math.floor(Date.now() / 1000) - 60}_mock.sealed`
+const LIVE = `${Math.floor(Date.now() / 1000) + 3600}_acme.sealed`
+const EXPIRED = `${Math.floor(Date.now() / 1000) - 60}_acme.sealed`
+const OTHER_AUTH = `${Math.floor(Date.now() / 1000) + 3600}_other.sealed`
 
 const fetchMock = jest.fn()
 
@@ -33,9 +41,14 @@ function respond(status: number, body?: unknown) {
   )
 }
 
-describe('getServerSession', () => {
+// The shop has one auth integration and takes any session; the demo takes only the request's
+describe.each([
+  ['the shop', null, 'signed-in'],
+  ['the demo', { defaultSelection: 'acme_none_mock_mock_acme' }, 'unknown'],
+] as const)('getServerSession as %s', (_, demo, withOtherAuth) => {
   beforeEach(() => {
     jest.clearAllMocks()
+    mockDemo = demo
     jest.mocked(createBffFetchWithCookies).mockResolvedValue({
       fetch: fetchMock,
     })
@@ -67,6 +80,16 @@ describe('getServerSession', () => {
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining('/customer/me'),
       expect.anything()
+    )
+  })
+
+  it(`is ${withOtherAuth} with another auth integration's live session`, async () => {
+    setCookies([{ name: 'session', value: OTHER_AUTH }])
+    respond(200, { id: 'c1', email: 'jane@example.com' })
+
+    await expect(getServerSession()).resolves.toBe(withOtherAuth)
+    expect(createBffFetchWithCookies).toHaveBeenCalledTimes(
+      withOtherAuth === 'unknown' ? 0 : 1
     )
   })
 

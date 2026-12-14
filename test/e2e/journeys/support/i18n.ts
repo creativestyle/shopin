@@ -2,8 +2,8 @@ import enUS from '../../../../core/i18n/en-US.json'
 import deDE from '../../../../core/i18n/de-DE.json'
 
 const LOCALES = {
-  'en-US': { messages: enUS, pathPrefix: '' },
-  'de-DE': { messages: deDE, pathPrefix: '/de' },
+  'en-US': { messages: enUS, pathPrefix: '', linkPrefix: '/en' },
+  'de-DE': { messages: deDE, pathPrefix: '/de', linkPrefix: '/de' },
 }
 
 export type Locale = keyof typeof LOCALES
@@ -20,17 +20,22 @@ function resolveLocale(value = 'en-US'): Locale {
 /** Storefront language of the run; `E2E_LOCALE=de-DE` runs the same specs in German. */
 export const LOCALE = resolveLocale(process.env.E2E_LOCALE)
 
+/** The storefront's other language: where a language switch from `LOCALE` goes. */
+export const OTHER_LOCALE = (Object.keys(LOCALES) as Locale[]).find(
+  (locale) => locale !== LOCALE
+)!
+
 type Values = Record<string, string | number>
 
-function message(key: string): string {
+function message(key: string, locale: Locale): string {
   const value = key
     .split('.')
     .reduce<unknown>(
       (node, part) => (node as Record<string, unknown> | undefined)?.[part],
-      LOCALES[LOCALE].messages
+      LOCALES[locale].messages
     )
   if (typeof value !== 'string') {
-    throw new Error(`Missing translation "${key}" in ${LOCALE}`)
+    throw new Error(`Missing translation "${key}" in ${locale}`)
   }
   if (/\{\s*\w+\s*,/.test(value)) {
     throw new Error(`ICU message "${key}" is not supported by t()`)
@@ -38,9 +43,13 @@ function message(key: string): string {
   return value
 }
 
-/** Text for a core/i18n key, as the storefront renders it. */
-export function t(key: string, values: Values = {}): string {
-  return message(key).replace(/\{(\w+)\}/g, (match, name: string) =>
+/** Text for a core/i18n key, as the storefront renders it; in `locale` once a test switched the language. */
+export function t(
+  key: string,
+  values: Values = {},
+  locale: Locale = LOCALE
+): string {
+  return message(key, locale).replace(/\{(\w+)\}/g, (match, name: string) =>
     name in values ? String(values[name]) : match
   )
 }
@@ -49,7 +58,7 @@ export const escapeRegExp = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 function pattern(key: string, values: Values, capture?: string): RegExp {
-  const source = message(key)
+  const source = message(key, LOCALE)
     .split(/(\{\w+\})/)
     .map((part) => {
       const name = /^\{(\w+)\}$/.exec(part)?.[1]
@@ -80,7 +89,12 @@ export function tCapture(
 }
 
 /** Locale-prefixed path, e.g. /cart → /de/cart. */
-export function localePath(path: string): string {
-  const prefix = LOCALES[LOCALE].pathPrefix
+export function localePath(path: string, locale: Locale = LOCALE): string {
+  const prefix = LOCALES[locale].pathPrefix
   return path === '/' ? prefix || '/' : `${prefix}${path}`
+}
+
+/** Path with the locale's prefix, the default language's too (/en/cart): a link that names its language. */
+export function linkPath(path: string, locale: Locale = LOCALE): string {
+  return `${LOCALES[locale].linkPrefix}${path}`
 }

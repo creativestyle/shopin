@@ -43,7 +43,7 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
    ```
 
    - **Storefront:** http://localhost:3000
-   - **BFF API:** http://localhost:4000 — Swagger: http://localhost:4000/bff/api
+   - **BFF API:** http://localhost:4000 — Swagger: http://localhost:4000/api (not served when `NODE_ENV=production`)
    - **Storybook:** http://localhost:6006
    - **Typedoc:** http://localhost:5000
 
@@ -72,7 +72,8 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 | `npm run config:check`       | Fail when setup would change a file or an unconfigured integration is installed.   |
 | `npm run dev`                | Start all development servers (presentation, BFF, Storybook, Typedoc).             |
 | `npm run build`              | Production build for apps.                                                         |
-| `npm run test`               | Run tests.                                                                         |
+| `npm run test`               | Run the apps' and scripts' tests (vendor and demo tests: see below).               |
+| `npm run integrations:check` | Type-check, lint and test every installed integration and demo package.            |
 | `npm run lint`               | Lint the codebase.                                                                 |
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)             |
 | `npm run format`             | Format the codebase.                                                               |
@@ -82,36 +83,56 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 
 **Contentful migrations** — Run from the package: `npm run migrate -w @integrations/contentful-migration --` (from root) or `npm run migrate --` from [integrations/contentful/migration](integrations/contentful/migration/README.md). See that README for subcommands.
 
+## Vendor and demo tests
+
+Each integration's tests live in its package and run on `node:test`. The commerce contract (`commerceContract` in
+[core/integration-kit/src/testing.ts](core/integration-kit/src/testing.ts)) runs against every commerce integration:
+the whole suite against the mock, its catalog part (`commerceCatalogContract`) against commercetools through a fake API.
+
+- **CI** ("Integrations (mock)") runs `npm run integrations:check` with the committed config: the mock integrations,
+  the contract against the mock, and the demo's tests.
+- **Locally**, install the other vendors, then check them all:
+
+  ```bash
+  npm run use demo                     # every integration of each configured category
+  npm run use search algolia commerce commercetools auth commercetools   # Algolia: no search line; needs commercetools
+  npm run integrations:check           # names what is not installed, with the line that installs it
+  ```
+
+  Both change `config/shop/shopin.config.ts` and what setup writes; restore them before you commit
+  (`npm run use demo off`, then the lines you changed).
+
+- **Against a real commercetools project**, record the contract's calls once and replay them offline:
+  both need commercetools commerce installed (restore the config afterwards, as above).
+
+  ```bash
+  npm run use commerce commercetools auth commercetools   # installs commercetools commerce; auth must match
+  npm run contract:record -w @integrations/commercetools-commerce
+  npm run contract:replay -w @integrations/commercetools-commerce
+  ```
+
+  Recording reads the credentials from `.env`, makes the catalog and store-config reads (the store, the project)
+  against the first category of the navigation that lists a product, and writes `integrations/commercetools/commerce/.recordings/contract.json`, which git ignores: never
+  commit it. The token
+  exchange and all headers are left out, and a recording that holds a credential or personal data (names, e-mail
+  addresses, addresses, phone numbers, customer and anonymous ids) is refused: nothing is written.
+  Recording and replay read the stores from `COMMERCETOOLS_STORE_KEYS` in `.env` (e.g. `en-US:us-store`), not from
+  the shop config's `storeKeys`: set it before `npm run contract:record -w @integrations/commercetools-commerce`.
+
 ## Adding a new locale
 
-`LOCALE_CONFIG` in [`config/constants/src/i18n.ts`](config/constants/src/i18n.ts) is the single source of truth. Adding an entry there enables it across routing, language switcher, BFF header parsing, currency formatting, and hreflang alternates.
+[`config/locales.json`](config/locales.json) is the single source of truth: each language, by its RFC 5646 tag, with its URL prefix, display name and currency. The first entry is the default. Adding an entry enables it across routing, language switcher, BFF header parsing, currency formatting, and hreflang alternates.
 
-```ts
-// config/constants/src/i18n.ts
-export type SupportedLocale = "en-US" | "de-DE"; // 1. add RFC 5646 tag to the union
-
-export const LOCALE_CONFIG: Record<SupportedLocale, Locale> = {
-  "en-US": {
-    language: "en-US",
-    urlPrefix: "en",
-    nativeName: "English",
-    ctStoreKey: "us-store",
-    currency: "USD",
-  },
-  "de-DE": {
-    language: "de-DE",
-    urlPrefix: "de",
-    nativeName: "Deutsch",
-    ctStoreKey: "eu-store",
-    currency: "EUR",
-  },
-  // 2. add an entry — urlPrefix must be unique across all locales
-};
+```json
+{
+  "en-US": { "urlPrefix": "en", "nativeName": "English", "currency": "USD" },
+  "de-DE": { "urlPrefix": "de", "nativeName": "Deutsch", "currency": "EUR" }
+}
 ```
 
-After updating `LOCALE_CONFIG`, also:
+`urlPrefix` must be unique across all locales. After editing it, rebuild `@config/constants` (`npm run build -w @config/constants`), then also:
 
-1. **commercetools** — create or designate a Store in the Merchant Center with the correct languages and countries. Add the store key to `COMMERCETOOLS_STORE_KEYS` in `.env` (e.g. `fr-FR:fr-store`). See [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md).
+1. **commercetools** — create or designate a Store in the Merchant Center with the language, its currency and countries, and give its key for the new language in the shop config's `storeKeys` (e.g. `'fr-FR': 'fr-store'`) or in `COMMERCETOOLS_STORE_KEYS`. See [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md).
 2. **Translations** — add `apps/presentation/messages/{locale}.json`.
 3. **Contentful** _(if used)_ — ensure CMS content is translated for the new locale.
 

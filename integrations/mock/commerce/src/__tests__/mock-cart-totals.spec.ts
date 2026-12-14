@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { createCartService } from './create-cart-service'
 
 describe('mock CartService totals', () => {
@@ -6,28 +8,28 @@ describe('mock CartService totals', () => {
     const { id } = await service.createCart()
 
     const withItem = await service.addToCart(id, 'p-1', undefined, 2)
-    expect(withItem.grandTotal.regularPriceInCents).toBe(2000)
+    assert.equal(withItem.grandTotal.regularPriceInCents, 2000)
     const lineItemId = withItem.lineItems[0]?.id ?? ''
 
     const shipped = await service.setShippingMethod(id, {
       shippingMethodId: 'express',
     })
-    expect(shipped.grandTotal.regularPriceInCents).toBe(2300)
+    assert.equal(shipped.grandTotal.regularPriceInCents, 2300)
 
     const updated = await service.updateCartItem(id, lineItemId, 3)
-    expect(updated.grandTotal.regularPriceInCents).toBe(3300)
+    assert.equal(updated.grandTotal.regularPriceInCents, 3300)
 
     const discounted = await service.addDiscountCode(id, 'SAVE10')
-    expect(discounted.grandTotal.regularPriceInCents).toBe(2300)
+    assert.equal(discounted.grandTotal.regularPriceInCents, 2300)
 
     const removedItem = await service.updateCartItem(id, lineItemId, 1)
-    expect(removedItem.grandTotal.regularPriceInCents).toBe(300)
+    assert.equal(removedItem.grandTotal.regularPriceInCents, 300)
 
     const undiscounted = await service.removeDiscountCode(
       id,
       'mock-discount-SAVE10'
     )
-    expect(undiscounted.grandTotal.regularPriceInCents).toBe(1300)
+    assert.equal(undiscounted.grandTotal.regularPriceInCents, 1300)
   })
 })
 
@@ -39,12 +41,12 @@ describe('mock CartService discount codes held together', () => {
 
     await service.addDiscountCode(id, 'SAVE10')
     const both = await service.addDiscountCode(id, 'SAVE5')
-    expect(both.discountAmount?.regularPriceInCents).toBe(1500)
-    expect(both.grandTotal.regularPriceInCents).toBe(1500)
+    assert.equal(both.discountAmount?.regularPriceInCents, 1500)
+    assert.equal(both.grandTotal.regularPriceInCents, 1500)
 
     const one = await service.removeDiscountCode(id, 'mock-discount-SAVE10')
-    expect(one.discountAmount?.regularPriceInCents).toBe(500)
-    expect(one.grandTotal.regularPriceInCents).toBe(2500)
+    assert.equal(one.discountAmount?.regularPriceInCents, 500)
+    assert.equal(one.grandTotal.regularPriceInCents, 2500)
   })
 })
 
@@ -58,17 +60,17 @@ describe('mock CartService discount across line edits', () => {
     await service.addDiscountCode(id, 'SAVE10')
 
     const updated = await service.updateCartItem(id, first ?? '', 3)
-    expect(updated.discountCodes).toEqual([
+    assert.deepEqual(updated.discountCodes, [
       { id: 'mock-discount-SAVE10', code: 'SAVE10', applied: true },
     ])
-    expect(updated.discountAmount?.regularPriceInCents).toBe(1000)
-    expect(updated.grandTotal.regularPriceInCents).toBe(3000)
+    assert.equal(updated.discountAmount?.regularPriceInCents, 1000)
+    assert.equal(updated.grandTotal.regularPriceInCents, 3000)
 
     const removed = await service.removeCartItem(id, second ?? '')
-    expect(removed.discountCodes).toHaveLength(1)
-    expect(removed.discountAmount?.regularPriceInCents).toBe(1000)
-    expect(removed.subtotal.regularPriceInCents).toBe(3000)
-    expect(removed.grandTotal.regularPriceInCents).toBe(2000)
+    assert.equal(removed.discountCodes?.length, 1)
+    assert.equal(removed.discountAmount?.regularPriceInCents, 1000)
+    assert.equal(removed.subtotal.regularPriceInCents, 3000)
+    assert.equal(removed.grandTotal.regularPriceInCents, 2000)
   })
 
   it('never takes the grand total below zero', async () => {
@@ -78,13 +80,13 @@ describe('mock CartService discount across line edits', () => {
     await service.addDiscountCode(id, 'SAVE10')
 
     const both = await service.addDiscountCode(id, 'SAVE5')
-    expect(both.grandTotal.regularPriceInCents).toBe(0)
+    assert.equal(both.grandTotal.regularPriceInCents, 0)
 
     const empty = await service.removeCartItem(
       id,
       withItem.lineItems[0]?.id ?? ''
     )
-    expect(empty.grandTotal.regularPriceInCents).toBe(0)
+    assert.equal(empty.grandTotal.regularPriceInCents, 0)
   })
 
   it('drops the discount amount with the last code', async () => {
@@ -95,8 +97,8 @@ describe('mock CartService discount across line edits', () => {
 
     const cart = await service.removeDiscountCode(id, 'mock-discount-SAVE10')
 
-    expect(cart.discountCodes).toBeUndefined()
-    expect(cart.discountAmount).toBeUndefined()
-    expect(cart.grandTotal.regularPriceInCents).toBe(2000)
+    assert.equal(cart.discountCodes, undefined)
+    assert.equal(cart.discountAmount, undefined)
+    assert.equal(cart.grandTotal.regularPriceInCents, 2000)
   })
 })

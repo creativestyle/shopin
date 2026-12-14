@@ -2,6 +2,7 @@
 // `npm run test:contract -w @integrations/commercetools-commerce`, the COMMERCETOOLS_* variables of .env exported. The
 // product and the cart Type are found in the project; the two discount codes are created and deleted (see the README).
 import { randomUUID } from 'node:crypto'
+import { after, before } from 'node:test'
 import { ConfigService } from '@nestjs/config'
 import { I18N_CONFIG } from '@config/constants'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
@@ -11,6 +12,7 @@ import { ServerClientService } from '@integrations/commercetools-core'
 import { CartService, cartFields } from '..'
 import { ownerScopedClient } from '../client/owner-scoped-client'
 import { prepareContractProject } from './cart-port-contract-setup'
+import { fakeStores } from './fake-stores'
 
 // What a developer adds to cart-fields.ts for the field the project's Type holds
 Object.assign(cartFields, { writable: ['giftMessage'] })
@@ -24,14 +26,14 @@ const codes: [string, string] = [
 const server = new ServerClientService(new ConfigService(process.env))
 let project: Awaited<ReturnType<typeof prepareContractProject>> | undefined
 
-beforeAll(async () => {
+before(async () => {
   project = await prepareContractProject(server.getClient(), {
     codes,
     currency: resolveCurrencyFromLanguage(language),
     country: resolveCountryFromLanguage(language),
   })
 })
-afterAll(async () => {
+after(async () => {
   await project?.cleanUp()
 })
 
@@ -41,9 +43,13 @@ describeCartPortContract('commercetools', {
     const client = ownerScopedClient(server.getClient(), {
       anonymousId: randomUUID(),
     })
-    return new CartService({ getClient: async () => client } as never, server, {
-      getCurrentLanguage: () => language,
-    } as never)
+    // A store without a distribution channel: the lines are priced as the product found has them, needing no Store
+    return new CartService(
+      { getClient: async () => client } as never,
+      server,
+      { getCurrentLanguage: () => language } as never,
+      fakeStores()
+    )
   },
   newCart: async (service) => {
     const { id } = await service.createCart()

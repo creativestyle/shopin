@@ -7,6 +7,7 @@
  */
 
 import { expect, type BrowserContext, type Page } from '@playwright/test'
+import type { PaymentReturnResponse } from '@core/contracts/cart/payment-method'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { bffApi, listOrders, signInThroughBff } from './bff-api'
 import type { Account } from './fixtures'
@@ -16,6 +17,7 @@ import {
   atPath,
   cartPage,
   checkoutPages,
+  demoPaymentPage,
   fillAddressForm,
   findProductUrl,
   openRoute,
@@ -155,21 +157,35 @@ export async function prepareCheckout(page: Page) {
   })
 }
 
-/** Pays for the session's prepared cart on the demo payment provider, through the BFF; returns the cart's id. */
-export async function payThroughBff(page: Page): Promise<string> {
-  const api = bffApi(page.context().request)
-  const cart = await api.get<{ id: string }>('cart')
-  await api.post('payment/initiate', { cartId: cart.id })
-  await api.post('payment/demo/authorize', { cartId: cart.id })
-  return cart.id
+/** A prepared checkout placed from the review step: the shopper is on the payment integration's page. */
+export async function placeOrderToPaymentPage(page: Page) {
+  await prepareCheckout(page)
+  await openRoute(page, ROUTES.checkoutStep('review'))
+  await checkoutPages.acceptTerms(page).check()
+  await checkoutPages.buyNow(page).click()
+  await expect(demoPaymentPage.heading(page)).toBeVisible()
 }
 
-/** Places an order of one product through the BFF, paid on the demo payment provider; returns its number. */
+/** Starts the payment of the session's prepared cart on the mock payment provider, through the BFF; returns its id. */
+export async function startPaymentThroughBff(page: Page): Promise<string> {
+  const { paymentLink } = await bffApi(page.context().request).post<{
+    paymentLink: string
+  }>('payment/initiate', {})
+  // The mock provider's page is /demo/payment/<payment id>
+  return new URL(paymentLink).pathname.split('/').pop() ?? ''
+}
+
+/** Places an order of one product through the BFF, paid on the mock payment provider; returns its number. */
 export async function placeOrderThroughBff(page: Page): Promise<string> {
   await prepareCheckout(page)
-  const cartId = await payThroughBff(page)
-  const { orderNumber } = await bffApi(
-    page.context().request
-  ).post<OrderResponse>('order', { cartId })
+  const paymentId = await startPaymentThroughBff(page)
+  const api = bffApi(page.context().request)
+  // The mock provider's pay link returns with result=paid
+  const { status, orderId } = await api.post<PaymentReturnResponse>(
+    'payment/return',
+    { paymentId, params: { result: 'paid' } }
+  )
+  expect(status, 'payment return').toBe('paid')
+  const { orderNumber } = await api.get<OrderResponse>(`order/${orderId}`)
   return orderNumber
 }

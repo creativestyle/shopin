@@ -1,7 +1,7 @@
 {
   "name": "@integrations/mock-psp",
   "version": "1.0.0",
-  "description": "Mock payment: the payment port the BFF serves (the payment link) and the demo payment page it links to (./page)",
+  "description": "Mock payment: the payment port the BFF serves and the pretend provider page it links to (./page)",
   "author": "creativestyle GmbH",
   "private": true,
   "exports": {
@@ -26,17 +26,13 @@
     "@core/contracts": "*",
     "@core/i18n": "*",
     "@core/integration-kit": "*",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "next": "16.4.6",
-    "next-intl": "^4.9.2"
+    "react": "19.2.4"
   },
   "devDependencies": {
     "@core/typescript-config": "*",
     "@core/eslint-config": "*",
     "@core/prettier-config": "*",
     "@types/react": "19.2.7",
-    "@types/react-dom": "19.2.3",
     "eslint": "^9.20.1",
     "typescript": "^5.7.3"
   },

@@ -17,17 +17,26 @@ const MOCK_BROWSE = {
   productName: 'Oriental Cotton Computer',
 }
 
+// The mock names products and slugs alike in every locale
+const MOCK_LOCALIZED_PRODUCT = {
+  path: '/p/e2e-regular-product',
+  name: 'Sleek Wooden Bike',
+}
+
 export const MOCK_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'shirt',
     noMatchTerm: 'zzzqx',
+    // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
+    searchSynonym: { term: 'pants', synonym: 'trousers' },
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
       categoryPaths: ['/c/e2e-category-a', '/c/e2e-category-b'],
@@ -51,12 +60,15 @@ export const MOCK_DATA: IntegrationTestData = {
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'hemd',
     noMatchTerm: 'zzzqx',
+    // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
+    searchSynonym: { term: 'hose', synonym: 'beinkleid' },
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
       categoryPaths: ['/c/e2e-category-a', '/c/e2e-category-b'],
@@ -76,4 +88,13 @@ export const MOCK_DATA: IntegrationTestData = {
     },
     discountCode: MOCK_DISCOUNT_CODE,
   },
+}
+
+/** The mock psp's pretend provider page: an imitation of a foreign page, so the same in every locale. */
+export const MOCK_PSP_PAGE = {
+  heading: 'Demo Payment Provider',
+  payNow: 'Pay now',
+  payConfirmedLater: 'Pay, confirmed later',
+  fail: 'Simulate failed payment',
+  cancel: 'Cancel payment',
 }

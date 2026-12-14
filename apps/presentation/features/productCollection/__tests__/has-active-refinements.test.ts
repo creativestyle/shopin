@@ -1,15 +1,16 @@
 /**
  * @jest-environment node
  */
-import { DEFAULT_SORT_OPTION, VALID_SORT_OPTIONS } from '@config/constants'
+import { SORT_OPTIONS } from '@config/constants'
 import {
   hasActiveRefinements,
+  parsePlpSearchParams,
   type PlpSearchParams,
 } from '../parse-search-params'
 
 const CLEAN: PlpSearchParams = {
   page: 1,
-  sort: DEFAULT_SORT_OPTION,
+  sort: SORT_OPTIONS.NEWEST,
   filters: undefined,
   saleOnly: false,
   priceMin: undefined,
@@ -29,13 +30,27 @@ describe('hasActiveRefinements', () => {
   })
 
   it('is true for any refinement', () => {
-    const otherSort = VALID_SORT_OPTIONS.find((o) => o !== DEFAULT_SORT_OPTION)!
-    expect(hasActiveRefinements({ ...CLEAN, sort: otherSort })).toBe(true)
+    expect(
+      hasActiveRefinements({ ...CLEAN, sort: SORT_OPTIONS.PRICE_ASC })
+    ).toBe(true)
     expect(
       hasActiveRefinements({ ...CLEAN, filters: { color: ['red'] } })
     ).toBe(true)
     expect(hasActiveRefinements({ ...CLEAN, saleOnly: true })).toBe(true)
     expect(hasActiveRefinements({ ...CLEAN, priceMin: 0 })).toBe(true)
     expect(hasActiveRefinements({ ...CLEAN, priceMax: 100 })).toBe(true)
+  })
+})
+
+describe('parsePlpSearchParams sort', () => {
+  it('reads a category without sort as newest, an unrefined URL', () => {
+    expect(parsePlpSearchParams({}).sort).toBe(SORT_OPTIONS.NEWEST)
+    expect(hasActiveRefinements(parsePlpSearchParams({}))).toBe(false)
+  })
+
+  it('reads best match, which a category does not offer, as newest', () => {
+    expect(parsePlpSearchParams({ sort: 'best-match' }).sort).toBe(
+      SORT_OPTIONS.NEWEST
+    )
   })
 })

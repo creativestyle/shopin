@@ -1,7 +1,7 @@
 import {
   ITEMS_PER_PAGE,
   MIN_PAGE,
-  DEFAULT_SORT_OPTION,
+  defaultSort,
   type SortOption,
 } from '@config/constants'
 import {
@@ -37,7 +37,7 @@ export class ProductCollectionService extends BaseService {
     const {
       page = MIN_PAGE,
       limit = ITEMS_PER_PAGE,
-      sort = DEFAULT_SORT_OPTION,
+      sort = defaultSort('category'),
       filters,
       saleOnly = false,
       priceMin,

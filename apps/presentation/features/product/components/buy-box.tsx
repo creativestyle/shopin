@@ -66,7 +66,6 @@ export async function BuyBox({
         deliveryEstimate={product.deliveryEstimate}
         returnsPolicyLabel={t('buyBox.benefits.returnsPolicy')}
         freeReturnLabel={t('buyBox.benefits.freeReturn')}
-        loyaltyBonusLabel={t('buyBox.benefits.loyaltyBonus')}
       />
     </aside>
   )

@@ -4,11 +4,10 @@ import type {
 } from '@commercetools/platform-sdk'
 import type { WishlistResponse } from '@core/contracts/wishlist/wishlist'
 import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
-import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
-import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
 import { getLocalizedString as mapLocalized } from '../helpers/get-localized-string'
 import { fetchProjectionsByIds } from '../helpers/fetch-projections'
 import type { ProductProjectionApiResponse } from '../schemas/product-projection'
+import type { PriceSelection } from '../config/stores'
 import type { ByProjectKeyRequestBuilder } from '@commercetools/platform-sdk'
 
 type ValidLineItem = Omit<ShoppingListLineItem, 'productId' | 'variant'> & {
@@ -18,12 +17,14 @@ type ValidLineItem = Omit<ShoppingListLineItem, 'productId' | 'variant'> & {
 
 /**
  * Maps a Commercetools ShoppingList to WishlistResponse
- * Fetches product projections to get slugs and prices for the current language
+ * Fetches product projections to get slugs, prices and the store's tailoring for the current language
  */
 export async function mapShoppingListToWishlist(
   shoppingList: ShoppingList,
   currentLanguage: string,
-  client: ByProjectKeyRequestBuilder
+  client: ByProjectKeyRequestBuilder,
+  prices: PriceSelection,
+  storeKey: string
 ): Promise<WishlistResponse & { version: number }> {
   // Drop items whose product was deleted/unpublished (no variant). Items without a price in
   // the store currency stay on the list and show no price.
@@ -39,21 +40,25 @@ export async function mapShoppingListToWishlist(
     client,
     productIds,
     currentLanguage,
-    resolveCurrencyFromLanguage(currentLanguage),
-    resolveCountryFromLanguage(currentLanguage)
+    prices,
+    storeKey
   )
   const projectionById = new Map<string, ProductProjectionApiResponse>(
     projections.map((product) => [product.id, product])
   )
 
   const items = lineItems.map((lineItem) => {
-    const productName = mapLocalized(lineItem.name, currentLanguage) ?? ''
     const projection = projectionById.get(lineItem.productId)
-    const variantPrice = projection
+    // The projection carries the store's tailored name and images
+    const productName =
+      (projection && mapLocalized(projection.name, currentLanguage)) ||
+      (mapLocalized(lineItem.name, currentLanguage) ?? '')
+    const variant = projection
       ? [projection.masterVariant, ...(projection.variants ?? [])].find(
-          (variant) => variant.id === lineItem.variant.id
-        )?.price
+          (v) => v.id === lineItem.variant.id
+        )
       : undefined
+    const variantPrice = variant?.price
     const price = variantPrice && {
       regularPriceInCents: variantPrice.value.centAmount,
       discountedPriceInCents: variantPrice.discounted?.value.centAmount,
@@ -70,7 +75,10 @@ export async function mapShoppingListToWishlist(
           ? mapLocalized(projection.slug, currentLanguage) || projection.id
           : '',
         image: {
-          src: lineItem.variant.images?.[0]?.url ?? '/placeholder-product.png',
+          src:
+            variant?.images?.[0]?.url ??
+            lineItem.variant.images?.[0]?.url ??
+            '/placeholder-product.png',
           alt: productName,
         },
         price,

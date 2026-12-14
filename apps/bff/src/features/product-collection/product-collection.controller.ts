@@ -12,7 +12,7 @@ import {
   ProductCollectionSlugSchema,
   PageSchema,
   LimitSchema,
-  SortSchema,
+  sortSchema,
   FiltersSchema,
   SaleOnlySchema,
   PriceMinSchema,
@@ -24,7 +24,7 @@ import {
   MIN_PAGE,
   MIN_ITEMS_PER_PAGE,
   MAX_ITEMS_PER_PAGE,
-  VALID_SORT_OPTIONS,
+  SORT_OPTIONS_BY_LISTING,
   type SortOption,
 } from '@config/constants'
 
@@ -58,7 +58,7 @@ export class ProductCollectionController {
     name: 'sort',
     required: false,
     type: String,
-    description: `Sort option (${VALID_SORT_OPTIONS.join(', ')})`,
+    description: `Sort option (${SORT_OPTIONS_BY_LISTING.category.join(', ')})`,
   })
   @ApiQuery({
     name: 'filters',
@@ -90,7 +90,7 @@ export class ProductCollectionController {
     productCollectionSlug: string,
     @ZodQuery(PageSchema, 'page') page: number,
     @ZodQuery(LimitSchema, 'limit') limit: number,
-    @ZodQuery(SortSchema, 'sort') sort: SortOption,
+    @ZodQuery(sortSchema('category'), 'sort') sort: SortOption,
     @ZodQuery(FiltersSchema, 'filters') filters: Filters,
     @ZodQuery(SaleOnlySchema, 'saleOnly') saleOnly: boolean,
     @ZodQuery(PriceMinSchema, 'priceMin') priceMin: number | undefined,

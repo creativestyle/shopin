@@ -75,13 +75,13 @@ describe('HttpErrorFilter', () => {
     const { host, getStatus, getJson } = createHttpHostMock()
     const filter = new HttpErrorFilter()
 
-    filter.catch(new FrontendSafeException('expired'), host)
+    filter.catch(new FrontendSafeException('outOfPeriod'), host)
 
     expect(getStatus()).toBe(400)
     expect(getJson()).toEqual({
       statusCode: 400,
       message: 'Bad request',
-      reason: 'expired',
+      reason: 'outOfPeriod',
     })
   })
 
@@ -113,16 +113,6 @@ describe('HttpErrorFilter', () => {
       status: 401,
       code: 'UnauthorizedException',
     })
-  })
-
-  it('returns 402 for an unpaid cart', () => {
-    const { host, getStatus, getJson } = createHttpHostMock()
-    const filter = new HttpErrorFilter()
-
-    filter.catch(new HttpException('Cart payment is not authorized', 402), host)
-
-    expect(getStatus()).toBe(402)
-    expect(getJson()).toEqual({ statusCode: 402, message: 'Payment Required' })
   })
 
   it('forwards a machine-readable code from our own exceptions', () => {
@@ -300,5 +290,59 @@ describe('HttpErrorFilter', () => {
       })
       expect(JSON.stringify(request.__nestException)).not.toMatch(/db-7|abc123/)
     })
+  })
+
+  describe('error details behind BFF_ERROR_DETAILS', () => {
+    const errorDetails = process.env.BFF_ERROR_DETAILS
+
+    afterEach(() => {
+      if (errorDetails === undefined) {
+        delete process.env.BFF_ERROR_DETAILS
+      } else {
+        process.env.BFF_ERROR_DETAILS = errorDetails
+      }
+    })
+
+    it('adds the layer and the exception message to a 5xx body when on', () => {
+      process.env.BFF_ERROR_DETAILS = 'true'
+      const { host, getJson } = createHttpHostMock()
+
+      new HttpErrorFilter().catch(new TypeError('price is not a number'), host)
+
+      expect(getJson()).toEqual({
+        statusCode: 500,
+        message: 'Internal server error',
+        layer: 'bff',
+        detail: 'price is not a number',
+      })
+    })
+
+    it('keeps a 4xx body free of details when on', () => {
+      process.env.BFF_ERROR_DETAILS = 'true'
+      const { host, getJson } = createHttpHostMock()
+
+      new HttpErrorFilter().catch(new NotFoundException(), host)
+
+      expect(getJson()).toEqual({ statusCode: 404, message: 'Not Found' })
+    })
+
+    it.each([['false'], ['1'], [''], [undefined]])(
+      'adds no details when BFF_ERROR_DETAILS is %p',
+      (value) => {
+        if (value === undefined) {
+          delete process.env.BFF_ERROR_DETAILS
+        } else {
+          process.env.BFF_ERROR_DETAILS = value
+        }
+        const { host, getJson } = createHttpHostMock()
+
+        new HttpErrorFilter().catch(new Error('boom'), host)
+
+        expect(getJson()).toEqual({
+          statusCode: 500,
+          message: 'Internal server error',
+        })
+      }
+    )
   })
 })

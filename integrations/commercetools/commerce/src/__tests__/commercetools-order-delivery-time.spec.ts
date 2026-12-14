@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { OrderService } from '..'
 
 function order(deliveryTime: unknown) {
@@ -27,7 +29,7 @@ function createService(language: string, body: unknown) {
       orders: () => ({
         withId: () => ({
           get: () => ({
-            execute: jest.fn().mockResolvedValue({ body }),
+            execute: async () => ({ body }),
           }),
         }),
       }),
@@ -35,11 +37,7 @@ function createService(language: string, body: unknown) {
   }
   const userClientService = { getClient: async () => client }
   const languageProvider = { getCurrentLanguage: () => language }
-  return new OrderService(
-    userClientService as never,
-    languageProvider as never,
-    {} as never
-  )
+  return new OrderService(userClientService as never, languageProvider as never)
 }
 
 describe('CommercetoolsOrderService delivery time', () => {
@@ -51,7 +49,7 @@ describe('CommercetoolsOrderService delivery time', () => {
 
     const result = await service.getOrder('order-1')
 
-    expect(result.shippingInfo?.deliveryTime).toBe('2-3 Werktage')
+    assert.equal(result.shippingInfo?.deliveryTime, '2-3 Werktage')
   })
 
   it('still returns the order when the deliveryTime field has another type', async () => {
@@ -59,7 +57,7 @@ describe('CommercetoolsOrderService delivery time', () => {
 
     const result = await service.getOrder('order-1')
 
-    expect(result.id).toBe('order-1')
-    expect(result.shippingInfo?.deliveryTime).toBeUndefined()
+    assert.equal(result.id, 'order-1')
+    assert.equal(result.shippingInfo?.deliveryTime, undefined)
   })
 })

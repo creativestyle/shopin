@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { isConcurrentModificationError } from '../is-concurrent-modification-error'
 
 const ctError = (statusCode: number, code?: string) => ({
@@ -7,12 +9,13 @@ const ctError = (statusCode: number, code?: string) => ({
 
 describe('isConcurrentModificationError', () => {
   it('matches a 409 ConcurrentModification', () => {
-    expect(
-      isConcurrentModificationError(ctError(409, 'ConcurrentModification'))
-    ).toBe(true)
+    assert.equal(
+      isConcurrentModificationError(ctError(409, 'ConcurrentModification')),
+      true
+    )
   })
 
-  it.each([
+  for (const [name, error] of [
     ['a 409 for a taken e-mail', ctError(409, 'DuplicateField')],
     ['a bare 409', ctError(409)],
     [
@@ -21,7 +24,9 @@ describe('isConcurrentModificationError', () => {
     ],
     ['a network error', new Error('ECONNRESET')],
     ['null', null],
-  ])('does not match %s', (_, error) => {
-    expect(isConcurrentModificationError(error)).toBe(false)
-  })
+  ] as const) {
+    it(`does not match ${name}`, () => {
+      assert.equal(isConcurrentModificationError(error), false)
+    })
+  }
 })

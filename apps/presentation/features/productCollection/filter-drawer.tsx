@@ -18,11 +18,7 @@ import {
 } from '@/components/ui/accordion'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-button'
 import { Switch } from '@/components/ui/switch'
-import {
-  VALID_SORT_OPTIONS,
-  FILTER_RESET_PARAMS,
-  type SortOption,
-} from '@config/constants'
+import { FILTER_RESET_PARAMS, type SortOption } from '@config/constants'
 import type { Facet } from '@core/contracts/product-collection/facet'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
@@ -35,6 +31,9 @@ interface FilterDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   currentSort: SortOption
+  /** The sorts this listing offers, labelled, in menu order. */
+  sortOptions: { value: SortOption; label: string }[]
+  currentSortLabel: string
   facets: Facet[]
   currentFilters?: Filters
   saleOnly: boolean
@@ -58,6 +57,8 @@ export function FilterDrawer({
   open,
   onOpenChange,
   currentSort,
+  sortOptions,
+  currentSortLabel,
   facets,
   currentFilters = {},
   saleOnly,
@@ -74,13 +75,6 @@ export function FilterDrawer({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const t = useTranslations('productCollection')
-
-  const sortOptions = VALID_SORT_OPTIONS.map((option) => ({
-    value: option,
-    label: t(`sorting.${option}` as Parameters<typeof t>[0]),
-  }))
-  const currentSortLabel =
-    sortOptions.find((opt) => opt.value === currentSort)?.label ?? ''
 
   const handleResetAll = () => {
     const params = new URLSearchParams(searchParams?.toString() ?? '')

@@ -67,6 +67,7 @@ export const CartLineItemApiResponseSchema = z.object({
   quantity: z.number().int().positive(),
   supplyChannel: z.object({ id: z.string() }).optional(),
   inventoryMode: InventoryModeApiResponseSchema.optional(),
+  lineItemMode: z.string().optional(),
   name: LocalizedStringApiResponseSchema.optional(),
   product: CartLineItemProductApiResponseSchema.optional(),
   variant: CartLineItemVariantApiResponseSchema.optional(),
@@ -168,6 +169,8 @@ const PaymentSchema = z.object({
   obj: z
     .object({
       version: z.number(),
+      // The provider's payment id, set when the payment starts (one Payment per attempt)
+      interfaceId: z.string().optional(),
       transactions: z
         .array(
           z.object({
@@ -175,6 +178,7 @@ const PaymentSchema = z.object({
             type: z.string(),
             amount: TypedMoneyApiResponseSchema,
             state: z.string(),
+            interactionId: z.string().optional(),
           })
         )
         .optional(),

@@ -1,4 +1,5 @@
-import { describe, expect, it } from '@jest/globals'
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import type { CartService } from '../core/data-source-interfaces'
 
 export interface CartPortContractSetup {
@@ -33,7 +34,7 @@ export function describeCartPortContract(
 
       await service.addDiscountCode(cartId, first)
 
-      expect(codesOf(await service.getCart(cartId))).toEqual([
+      assert.deepEqual(codesOf(await service.getCart(cartId)), [
         { code: first, applied: true },
       ])
     })
@@ -44,7 +45,7 @@ export function describeCartPortContract(
 
       await service.removeDiscountCode(cartId, idOf(applied))
 
-      expect(codesOf(await service.getCart(cartId))).toEqual([])
+      assert.deepEqual(codesOf(await service.getCart(cartId)), [])
     })
 
     it('holds one code at a time: a new code replaces the one named', async () => {
@@ -55,7 +56,7 @@ export function describeCartPortContract(
         replaceDiscountCodeIds: [idOf(applied)],
       })
 
-      expect(codesOf(await service.getCart(cartId))).toEqual([
+      assert.deepEqual(codesOf(await service.getCart(cartId)), [
         { code: second, applied: true },
       ])
     })
@@ -66,7 +67,7 @@ export function describeCartPortContract(
 
       await service.addDiscountCode(cartId, second)
 
-      expect(codesOf(await service.getCart(cartId))).toEqual([
+      assert.deepEqual(codesOf(await service.getCart(cartId)), [
         { code: first, applied: true },
         { code: second, applied: true },
       ])
@@ -77,12 +78,13 @@ export function describeCartPortContract(
       const checked = await service.getCart(cartId)
       await service.addDiscountCode(cartId, first)
 
-      await expect(
+      await assert.rejects(
         service.addDiscountCode(cartId, second, {
           expectedVersion: checked.version,
-        })
-      ).rejects.toMatchObject({ name: 'CartVersionConflictError' })
-      expect(codesOf(await service.getCart(cartId))).toEqual([
+        }),
+        { name: 'CartVersionConflictError' }
+      )
+      assert.deepEqual(codesOf(await service.getCart(cartId)), [
         { code: first, applied: true },
       ])
     })
@@ -90,10 +92,11 @@ export function describeCartPortContract(
     it('refuses an unknown code and leaves the cart without it', async () => {
       const { service, cartId } = await start()
 
-      await expect(
-        service.addDiscountCode(cartId, setup.discountCodes.invalid)
-      ).rejects.toMatchObject({ name: 'DiscountCodeError', reason: 'invalid' })
-      expect(codesOf(await service.getCart(cartId))).toEqual([])
+      await assert.rejects(
+        service.addDiscountCode(cartId, setup.discountCodes.invalid),
+        { name: 'DiscountCodeError', reason: 'invalid' }
+      )
+      assert.deepEqual(codesOf(await service.getCart(cartId)), [])
     })
   })
 
@@ -101,7 +104,10 @@ export function describeCartPortContract(
     it('declares the writable field', async () => {
       const service = await setup.service()
 
-      expect(service.writableCartFields).toContain(setup.writableField)
+      assert.ok(
+        service.writableCartFields.includes(setup.writableField),
+        `${setup.writableField} is not declared writable`
+      )
     })
 
     it('saves a field and reads it back with the cart', async () => {
@@ -109,7 +115,7 @@ export function describeCartPortContract(
 
       await service.setCartFields(cartId, { [setup.writableField]: 'Hello' })
 
-      expect((await service.getCart(cartId)).fields).toEqual({
+      assert.deepEqual((await service.getCart(cartId)).fields, {
         [setup.writableField]: 'Hello',
       })
     })
@@ -120,7 +126,7 @@ export function describeCartPortContract(
 
       await service.setCartFields(cartId, { [setup.writableField]: null })
 
-      expect((await service.getCart(cartId)).fields).toBeUndefined()
+      assert.equal((await service.getCart(cartId)).fields, undefined)
     })
   })
 }

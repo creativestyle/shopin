@@ -16,4 +16,4 @@ export {
   createPrettyTransport,
 } from "./helpers";
 
-export { scrubLogMethod } from "./scrub";
+export { scrubLog, scrubLogMethod } from "./scrub";

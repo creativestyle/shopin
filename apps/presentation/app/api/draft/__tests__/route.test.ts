@@ -92,7 +92,7 @@ describe('GET /api/draft', () => {
     draftModeMocks().isSafeDraftRedirectPath.mockReturnValue(true)
     draftModeMocks().createPreviewToken.mockReturnValue('signed-token-abc')
     homepageMock().mockReturnValue('homepage')
-    process.env.FRONTEND_URL = 'https://shop.example.com'
+    process.env.NEXT_DRAFT_MODE_HTTPS = 'true'
     mockCmsPreview = standardPreview
   })
 
@@ -198,7 +198,7 @@ describe('GET /api/draft', () => {
     )
 
     it('keeps the HTTP token on the request origin for a backslash slug (real guard)', () => {
-      delete process.env.FRONTEND_URL
+      delete process.env.NEXT_DRAFT_MODE_HTTPS
       draftModeMocks().isSafeDraftRedirectPath.mockImplementation(
         jest.requireActual('@/lib/draft-mode').isSafeDraftRedirectPath
       )
@@ -260,7 +260,7 @@ describe('GET /api/draft', () => {
 
   describe('success path on HTTP', () => {
     beforeEach(() => {
-      delete process.env.FRONTEND_URL
+      delete process.env.NEXT_DRAFT_MODE_HTTPS
     })
 
     it('puts the token as ?__pt= in the redirect URL', () => {
@@ -287,14 +287,14 @@ describe('GET /api/draft', () => {
     })
   })
 
-  // ─── Delivery is keyed on the redirect base, not request headers ──────
+  // ─── Delivery is keyed on server config, not request headers ──────────
 
-  describe('token delivery is keyed on the https redirect base, not the request host', () => {
-    it('uses cookie (not URL param) when FRONTEND_URL is https:// even if the request is HTTP', () => {
-      // Security invariant: delivery mode is keyed on the redirect base (a server-controlled
-      // config value), not the incoming request's headers (which can be spoofed). A production
+  describe('token delivery is keyed on NEXT_DRAFT_MODE_HTTPS, not the request', () => {
+    it('uses cookie (not URL param) when NEXT_DRAFT_MODE_HTTPS is true even if the request is HTTP', () => {
+      // Security invariant: delivery mode is keyed on a server-controlled config value,
+      // not the incoming request's headers (which can be spoofed). A production
       // deploy reached over an HTTP-only internal ingress must never leak the token into the URL.
-      process.env.FRONTEND_URL = 'https://shop.example.com'
+      process.env.NEXT_DRAFT_MODE_HTTPS = 'true'
       draftModeMocks().createPreviewToken.mockReturnValue('my-signed-token')
       const res = GET(makeRequest(validParams(), 'http://internal-host'))
       expect(res.headers.get('set-cookie')).toContain('my-signed-token')
@@ -303,7 +303,7 @@ describe('GET /api/draft', () => {
 
     it('uses cookie regardless of a non-matching x-forwarded-host (the header is not trusted for delivery mode)', () => {
       // The spoofable x-forwarded-host must not downgrade an HTTPS deploy to URL-param delivery.
-      process.env.FRONTEND_URL = 'https://shop.example.com'
+      process.env.NEXT_DRAFT_MODE_HTTPS = 'true'
       draftModeMocks().createPreviewToken.mockReturnValue('my-signed-token')
       const res = GET(
         makeRequest(validParams(), 'http://internal-host', {
@@ -314,8 +314,16 @@ describe('GET /api/draft', () => {
       expect(res.headers.get('location')).not.toContain('my-signed-token')
     })
 
-    it('uses cookie when request origin host matches https FRONTEND_URL (no proxy headers)', () => {
+    it('puts the token in the URL when only FRONTEND_URL is https (FRONTEND_URL is not read)', () => {
+      delete process.env.NEXT_DRAFT_MODE_HTTPS
       process.env.FRONTEND_URL = 'https://shop.example.com'
+      draftModeMocks().createPreviewToken.mockReturnValue('my-signed-token')
+      const res = GET(makeRequest(validParams(), 'https://shop.example.com'))
+      expect(locationUrl(res).searchParams.get('__pt')).toBe('my-signed-token')
+    })
+
+    it('uses cookie on an https request with no proxy headers', () => {
+      process.env.NEXT_DRAFT_MODE_HTTPS = 'true'
       draftModeMocks().createPreviewToken.mockReturnValue('my-signed-token')
       const res = GET(makeRequest(validParams(), 'https://shop.example.com'))
       expect(res.headers.get('set-cookie')).toContain('my-signed-token')
@@ -331,14 +339,14 @@ describe('GET /api/draft', () => {
       expect(res.headers.get('location')).toBe('/preview/products/shoe')
     })
 
-    it('ignores the FRONTEND_URL domain (multi-domain deployments)', () => {
-      process.env.FRONTEND_URL = 'https://other-domain.example.com'
+    it('is path-only on an https site too (multi-domain deployments)', () => {
+      process.env.NEXT_DRAFT_MODE_HTTPS = 'true'
       const res = GET(makeRequest({ ...validParams(), locale: 'de-DE' }))
       expect(res.headers.get('location')).toBe('/de/preview/products/shoe')
     })
 
     it('keeps the HTTP token param on the path-only redirect', () => {
-      delete process.env.FRONTEND_URL
+      delete process.env.NEXT_DRAFT_MODE_HTTPS
       draftModeMocks().createPreviewToken.mockReturnValue('tok')
       const res = GET(makeRequest(validParams(), 'http://0.0.0.0:3000'))
       expect(res.headers.get('location')).toBe(
@@ -354,7 +362,7 @@ describe('GET /api/draft', () => {
 
   describe('cookie attributes for cross-site CMS preview (3c)', () => {
     it('HTTPS cookie is HttpOnly, Secure, and SameSite=None for cross-site iframe delivery', () => {
-      process.env.FRONTEND_URL = 'https://shop.example.com'
+      process.env.NEXT_DRAFT_MODE_HTTPS = 'true'
       draftModeMocks().createPreviewToken.mockReturnValue('preview-tok-xyz')
       const res = GET(makeRequest(validParams(), 'https://shop.example.com'))
       const setCookie = res.headers.get('set-cookie') ?? ''
@@ -366,7 +374,7 @@ describe('GET /api/draft', () => {
     })
 
     it('HTTPS cookie must be Secure when SameSite=None (browsers reject SameSite=None without Secure)', () => {
-      process.env.FRONTEND_URL = 'https://shop.example.com'
+      process.env.NEXT_DRAFT_MODE_HTTPS = 'true'
       draftModeMocks().createPreviewToken.mockReturnValue('preview-tok-xyz')
       const res = GET(makeRequest(validParams(), 'https://shop.example.com'))
       const setCookie = res.headers.get('set-cookie') ?? ''
@@ -376,7 +384,7 @@ describe('GET /api/draft', () => {
     })
 
     it('HTTP path puts token in both __pt URL param and SameSite=Lax session cookie', () => {
-      delete process.env.FRONTEND_URL
+      delete process.env.NEXT_DRAFT_MODE_HTTPS
       draftModeMocks().createPreviewToken.mockReturnValue('preview-tok-xyz')
       const res = GET(makeRequest(validParams(), 'http://localhost:3000'))
       // Token in URL param (primary entry credential)
@@ -389,7 +397,7 @@ describe('GET /api/draft', () => {
     })
 
     it('HTTP path __pt param is present on the redirect even for non-default locale', () => {
-      delete process.env.FRONTEND_URL
+      delete process.env.NEXT_DRAFT_MODE_HTTPS
       draftModeMocks().createPreviewToken.mockReturnValue('tok-de')
       const res = GET(
         makeRequest(

@@ -45,13 +45,13 @@ function locationParams(res: Response): URLSearchParams {
 }
 
 describe('GET /api/draft/exit', () => {
-  const originalFrontendUrl = process.env.FRONTEND_URL
+  const originalHttps = process.env.NEXT_DRAFT_MODE_HTTPS
 
   afterEach(() => {
-    if (originalFrontendUrl === undefined) {
-      delete process.env.FRONTEND_URL
+    if (originalHttps === undefined) {
+      delete process.env.NEXT_DRAFT_MODE_HTTPS
     } else {
-      process.env.FRONTEND_URL = originalFrontendUrl
+      process.env.NEXT_DRAFT_MODE_HTTPS = originalHttps
     }
   })
 
@@ -66,8 +66,8 @@ describe('GET /api/draft/exit', () => {
     }
   )
 
-  it('clears both cookies with Secure; SameSite=None when FRONTEND_URL is https', () => {
-    process.env.FRONTEND_URL = 'https://shop.example.com'
+  it('clears both cookies with Secure; SameSite=None when NEXT_DRAFT_MODE_HTTPS is true', () => {
+    process.env.NEXT_DRAFT_MODE_HTTPS = 'true'
     const res = GET(makeRequest({ locale: 'de', slug: 'about' }))
     for (const name of ['preview_token', 'preview_active']) {
       const cookie = clearedCookie(res, name)
@@ -76,8 +76,8 @@ describe('GET /api/draft/exit', () => {
     }
   })
 
-  it('clears both cookies with SameSite=Lax and no Secure when FRONTEND_URL is http', () => {
-    process.env.FRONTEND_URL = 'http://localhost:3000'
+  it('clears both cookies with SameSite=Lax and no Secure when NEXT_DRAFT_MODE_HTTPS is not true', () => {
+    process.env.NEXT_DRAFT_MODE_HTTPS = 'false'
     const res = GET(makeRequest({ locale: 'de', slug: 'about' }))
     for (const name of ['preview_token', 'preview_active']) {
       const cookie = clearedCookie(res, name)

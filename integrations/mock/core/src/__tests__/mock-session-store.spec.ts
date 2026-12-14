@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { hashPassword, onSignIn, signedIn, verifyPassword } from '..'
 
 const PASSWORD = 'Secret123!'
@@ -6,9 +8,9 @@ describe('mock password hashing', () => {
   it('salts every hash and verifies only the right password', async () => {
     const first = await hashPassword(PASSWORD)
 
-    expect(await hashPassword(PASSWORD)).not.toBe(first)
-    await expect(verifyPassword(first, PASSWORD)).resolves.toBe(true)
-    await expect(verifyPassword(first, 'wrong')).resolves.toBe(false)
+    assert.notEqual(await hashPassword(PASSWORD), first)
+    assert.equal(await verifyPassword(first, PASSWORD), true)
+    assert.equal(await verifyPassword(first, 'wrong'), false)
   })
 })
 
@@ -20,7 +22,7 @@ describe('mock sign-in hook', () => {
 
     signedIn('session-1', 'customer-1')
 
-    expect(calls).toEqual([
+    assert.deepEqual(calls, [
       'carts session-1 customer-1',
       'orders session-1 customer-1',
     ])

@@ -5,11 +5,11 @@
  * short-lived signed token, and redirects to /<locale>/preview/<slug>. The proxy then
  * establishes a draft session cookie so in-app navigation continues in draft mode.
  *
- * Token delivery:
- * - HTTPS (production): HttpOnly SameSite=None;Secure cookie set by /api/draft. Works in
+ * Token delivery (isSiteHttps: NEXT_DRAFT_MODE_HTTPS, defaulting to HTTPS in production):
+ * - HTTPS: HttpOnly SameSite=None;Secure cookie set by /api/draft. Works in
  *   the CMS's cross-site iframe. The proxy reads the cookie and injects it as ?__pt=
  *   in the internal rewrite URL. The token never appears in the public URL.
- * - HTTP (local dev): URL param ?__pt= appended by /api/draft (SameSite=None;Secure is
+ * - HTTP (dev, or NEXT_DRAFT_MODE_HTTPS=false): URL param ?__pt= appended by /api/draft (SameSite=None;Secure is
  *   unavailable without TLS). The preview page validates it. The proxy also establishes a
  *   SameSite=Lax HttpOnly cookie on the first preview load so subsequent in-app navigation
  *   stays in draft mode. The __pt param is stripped from the address bar by the preview
@@ -39,13 +39,25 @@ import {
 
 export { DRAFT_COOKIE_MAX_AGE_SEC, DRAFT_MODE_HEADER }
 
-/** True when FRONTEND_URL is https; only the protocol is read, so any domain can serve preview. */
+let warnedUnknown = false
+
+/** NEXT_DRAFT_MODE_HTTPS "true"/"false", else true in production; server config only, never the request's host or protocol. */
 export function isSiteHttps(): boolean {
-  try {
-    return new URL(process.env.FRONTEND_URL ?? '').protocol === 'https:'
-  } catch {
+  const value = process.env.NEXT_DRAFT_MODE_HTTPS?.trim().toLowerCase()
+  if (value === 'true') {
+    return true
+  }
+  if (value === 'false') {
     return false
   }
+  const fallback = process.env.NODE_ENV === 'production'
+  if (value && !warnedUnknown) {
+    warnedUnknown = true
+    console.warn(
+      `NEXT_DRAFT_MODE_HTTPS="${value}" is neither true nor false; using ${fallback} (the ${process.env.NODE_ENV} default).`
+    )
+  }
+  return fallback
 }
 
 function getSecret(): string {

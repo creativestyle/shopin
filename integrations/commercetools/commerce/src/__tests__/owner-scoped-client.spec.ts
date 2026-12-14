@@ -1,3 +1,6 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
 import { UserClientService } from '../client/user-client.service'
 import { ownerScopedClient } from '../client/owner-scoped-client'
 
@@ -103,12 +106,17 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     )
 
     const { body } = await (await userClient.getClient()).me().get().execute()
-    expect(body).toMatchObject({ id: ME.customerId, email: 'ada@example.com' })
+    assert.partialDeepStrictEqual(body, {
+      id: ME.customerId,
+      email: 'ada@example.com',
+    })
   })
 
-  it.each([...RESOURCES, ['orders', 'their-order', {}, ME]] as const)(
-    "%s: another owner's id answers 404",
-    async (resource, theirId) => {
+  for (const [resource, theirId] of [
+    ...RESOURCES,
+    ['orders', 'their-order', {}, ME],
+  ] as const) {
+    it(`${resource}: another owner's id answers 404`, async () => {
       const me = ownerScopedClient(
         fakeProject().server,
         ME
@@ -118,15 +126,15 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
           withId(id: { ID: string }): { get(): { execute(): Promise<unknown> } }
         }
       >
-      await expect(
-        me[resource]!().withId({ ID: theirId }).get().execute()
-      ).rejects.toMatchObject({ statusCode: 404 })
-    }
-  )
+      await assert.rejects(
+        me[resource]!().withId({ ID: theirId }).get().execute(),
+        { statusCode: 404 }
+      )
+    })
+  }
 
-  it.each(RESOURCES)(
-    "%s: an update or delete of another owner's id is refused before any write",
-    async (resource, theirId) => {
+  for (const [resource, theirId] of RESOURCES) {
+    it(`${resource}: an update or delete of another owner's id is refused before any write`, async () => {
       const { server, writes } = fakeProject()
       const me = ownerScopedClient(server, ME).me() as never as Record<
         string,
@@ -140,19 +148,19 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
         }
       ).withId({ ID: theirId })
 
-      await expect(
-        api.post!({ body: { version: 1, actions: [] } }).execute()
-      ).rejects.toMatchObject({ statusCode: 404 })
-      await expect(api.delete!().execute()).rejects.toMatchObject({
+      await assert.rejects(
+        api.post!({ body: { version: 1, actions: [] } }).execute(),
+        { statusCode: 404 }
+      )
+      await assert.rejects(api.delete!().execute(), {
         statusCode: 404,
       })
-      expect(writes).toEqual([])
-    }
-  )
+      assert.deepEqual(writes, [])
+    })
+  }
 
-  it.each(RESOURCES)(
-    '%s: created with the session owner, whatever the body names, and no store (as with me())',
-    async (resource, _id, forged, owner) => {
+  for (const [resource, , forged, owner] of RESOURCES) {
+    it(`${resource}: created with the session owner, whatever the body names, and no store (as with me())`, async () => {
       const { server } = fakeProject()
       const me = ownerScopedClient(server, ME).me() as never as Record<
         string,
@@ -163,18 +171,17 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
         .post({ body: { name: 'x', ...forged, anonymousId: 'forged' } })
         .execute()
 
-      expect(body).toEqual({ name: 'x', ...owner })
-    }
-  )
+      assert.deepEqual(body, { name: 'x', ...owner })
+    })
+  }
 
-  it.each([
+  for (const [resource, id, action] of [
     ['carts', 'my-cart', 'setCustomerId'],
     ['carts', 'my-cart', 'setAnonymousId'],
     ['shoppingLists', 'my-list', 'setCustomer'],
     ['payments', 'my-payment', 'setCustomer'],
-  ] as const)(
-    '%s: %s is refused, even on its own resource',
-    async (resource, id, action) => {
+  ] as const) {
+    it(`${resource}: ${id} is refused, even on its own resource`, async () => {
       const { server, writes } = fakeProject()
       const me = ownerScopedClient(server, ME).me() as never as Record<
         string,
@@ -185,15 +192,16 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
         }
       >
 
-      await expect(
+      await assert.rejects(
         me[resource]!()
           .withId({ ID: id })
           .post({ body: { version: 1, actions: [{ action }] } })
-          .execute()
-      ).rejects.toMatchObject({ statusCode: 400 })
-      expect(writes).toEqual([])
-    }
-  )
+          .execute(),
+        { statusCode: 400 }
+      )
+      assert.deepEqual(writes, [])
+    })
+  }
 
   /** me() as a map of resources, for the tables below. */
   const resources = (server: never) =>
@@ -207,64 +215,66 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     >
 
   // Actions the project API takes but me() does not: only what the services send passes
-  it.each([
+  for (const [resource, id, action] of [
     ['carts', 'my-cart', 'setCustomerGroup'],
     ['carts', 'my-cart', 'setLineItemPrice'],
     ['orders', 'my-order', 'changeOrderState'],
     ['shoppingLists', 'my-list', 'setKey'],
     ['payments', 'my-payment', 'addTransaction'],
-  ] as const)(
-    '%s: %s is not an action commerce sends, so it is refused',
-    async (resource, id, action) => {
+  ] as const) {
+    it(`${resource}: ${id} is not an action commerce sends, so it is refused`, async () => {
       const { server, writes } = fakeProject()
 
-      await expect(
+      await assert.rejects(
         resources(server)[resource]!()
           .withId({ ID: id })
           .post({ body: { version: 1, actions: [{ action }] } })
-          .execute()
-      ).rejects.toMatchObject({ statusCode: 400 })
-      expect(writes).toEqual([])
-    }
-  )
+          .execute(),
+        { statusCode: 400 }
+      )
+      assert.deepEqual(writes, [])
+    })
+  }
 
-  it.each([
+  for (const action of [
     'setExternalId',
     'setStores',
     'setAuthenticationMode',
     'setCustomerGroup',
-  ])('the customer: %s is refused', async (action) => {
-    const { server, writes } = fakeProject()
+  ]) {
+    it(`the customer: ${action} is refused`, async () => {
+      const { server, writes } = fakeProject()
 
-    await expect(
-      Promise.resolve().then(() =>
-        ownerScopedClient(server, ME)
-          .me()
-          .post({ body: { version: 3, actions: [{ action } as never] } })
-          .execute()
+      await assert.rejects(
+        Promise.resolve().then(() =>
+          ownerScopedClient(server, ME)
+            .me()
+            .post({ body: { version: 3, actions: [{ action } as never] } })
+            .execute()
+        ),
+        { statusCode: 400 }
       )
-    ).rejects.toMatchObject({ statusCode: 400 })
-    expect(writes).toEqual([])
-  })
+      assert.deepEqual(writes, [])
+    })
+  }
 
-  it.each([
+  for (const [resource, id, action] of [
     ['carts', 'my-cart', 'addLineItem'],
     ['carts', 'my-cart', 'setCustomType'],
     ['carts', 'my-cart', 'setCustomField'],
     ['shoppingLists', 'my-list', 'removeLineItem'],
     ['payments', 'my-payment', 'changeAmountPlanned'],
-  ] as const)(
-    '%s: %s, which commerce sends, goes through',
-    async (resource, id, action) => {
+  ] as const) {
+    it(`${resource}: ${id}, which commerce sends, goes through`, async () => {
       const { server, writes } = fakeProject()
 
       await resources(server)[resource]!()
         .withId({ ID: id })
         .post({ body: { version: 1, actions: [{ action }] } })
         .execute()
-      expect(writes).toEqual([`${resource}/${id}`])
-    }
-  )
+      assert.deepEqual(writes, [`${resource}/${id}`])
+    })
+  }
 
   it('lists only the session owner’s resources', async () => {
     const { server, queries } = fakeProject()
@@ -274,7 +284,7 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
       .get({ queryArgs: { where: 'cartState="Active"' } })
       .execute()
 
-    expect(queries).toEqual([
+    assert.deepEqual(queries, [
       {
         queryArgs: {
           where: ['customerId="stand-in-customer"', 'cartState="Active"'],
@@ -283,12 +293,11 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     ])
   })
 
-  it.each([
+  for (const [resource, noCustomer] of [
     ['carts', 'customerId is not defined'],
     ['shoppingLists', 'customer is not defined'],
-  ] as const)(
-    "a guest's %s are those no customer has, as for a single read",
-    async (resource, noCustomer) => {
+  ] as const) {
+    it(`a guest's ${resource} are those no customer has, as for a single read`, async () => {
       const { server, queries } = fakeProject()
       const me = ownerScopedClient(server, { anonymousId: 'guest-1' }).me()
 
@@ -300,21 +309,22 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
         .get()
         .execute()
 
-      expect(queries).toEqual([
+      assert.deepEqual(queries, [
         { queryArgs: { where: [`anonymousId="guest-1" and ${noCustomer}`] } },
       ])
-    }
-  )
+    })
+  }
 
   it("orders only the session owner's cart", async () => {
     const { server, writes } = fakeProject()
     const orders = ownerScopedClient(server, ME).me().orders()
 
-    await expect(
-      orders.post({ body: { id: 'their-cart', version: 1 } }).execute()
-    ).rejects.toMatchObject({ statusCode: 404 })
+    await assert.rejects(
+      orders.post({ body: { id: 'their-cart', version: 1 } }).execute(),
+      { statusCode: 404 }
+    )
     await orders.post({ body: { id: 'my-cart', version: 1 } }).execute()
-    expect(writes).toEqual(['orders+'])
+    assert.deepEqual(writes, ['orders+'])
   })
 
   it('creates the order with the expansions the order service asks for', async () => {
@@ -329,10 +339,14 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
       } as never)
       .execute()
 
-    expect(queries).toContainEqual([
-      'orders+',
-      { expand: ['lineItems[*].variant'] },
-    ])
+    assert.ok(
+      queries.some((query) =>
+        isDeepStrictEqual(query, [
+          'orders+',
+          { expand: ['lineItems[*].variant'] },
+        ])
+      )
+    )
   })
 
   it('a cart adopted at sign-in, or an order made from it, is not readable with the old anonymous id', async () => {
@@ -349,15 +363,18 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     })
 
     // the guest's own, not yet adopted cart is readable
-    await expect(
-      guest.carts().withId({ ID: 'guest-cart' }).get().execute()
-    ).resolves.toBeDefined()
-    await expect(
-      guest.carts().withId({ ID: 'adopted-cart' }).get().execute()
-    ).rejects.toMatchObject({ statusCode: 404 })
-    await expect(
-      guest.orders().withId({ ID: 'adopted-order' }).get().execute()
-    ).rejects.toMatchObject({ statusCode: 404 })
+    assert.notEqual(
+      await guest.carts().withId({ ID: 'guest-cart' }).get().execute(),
+      undefined
+    )
+    await assert.rejects(
+      guest.carts().withId({ ID: 'adopted-cart' }).get().execute(),
+      { statusCode: 404 }
+    )
+    await assert.rejects(
+      guest.orders().withId({ ID: 'adopted-order' }).get().execute(),
+      { statusCode: 404 }
+    )
   })
 
   it('a guest (anonymous id) has no customer to read or change', async () => {
@@ -365,12 +382,10 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
       anonymousId: 'anon-1',
     }).me()
 
-    expect(() => guest.get()).toThrow(
-      expect.objectContaining({ statusCode: 401 })
-    )
+    assert.throws(() => guest.get(), { statusCode: 401 })
   })
 
-  it('exposes me(), shipping methods and published products only: no other project endpoint is reachable', () => {
+  it('exposes me() and shipping methods only: no other project endpoint is reachable', () => {
     const client = ownerScopedClient(
       fakeProject().server,
       ME
@@ -382,11 +397,12 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
       'customers',
       'payments',
       'shoppingLists',
+      'productProjections',
     ]) {
-      expect(client[endpoint]).toBeUndefined()
+      assert.equal(client[endpoint], undefined)
     }
-    expect(typeof client.me).toBe('function')
-    expect(typeof client.shippingMethods).toBe('function')
+    assert.equal(typeof client.me, 'function')
+    assert.equal(typeof client.shippingMethods, 'function')
   })
 
   it("lists shipping methods only for the session owner's cart: another's answers 404 before the request", async () => {
@@ -394,17 +410,18 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     const shippingMethods = () =>
       ownerScopedClient(server, ME).shippingMethods().matchingCart()
 
-    await expect(
+    await assert.rejects(
       shippingMethods()
         .get({ queryArgs: { cartId: 'their-cart' } })
-        .execute()
-    ).rejects.toMatchObject({ statusCode: 404 })
-    expect(queries).toEqual([])
+        .execute(),
+      { statusCode: 404 }
+    )
+    assert.deepEqual(queries, [])
 
     await shippingMethods()
       .get({ queryArgs: { cartId: 'my-cart' } })
       .execute()
-    expect(queries).toEqual([
+    assert.deepEqual(queries, [
       ['shippingMethods', { queryArgs: { cartId: 'my-cart' } }],
     ])
   })

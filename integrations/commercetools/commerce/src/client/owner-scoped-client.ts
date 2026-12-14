@@ -250,8 +250,7 @@ export function ownerScopedClient(
       ),
   })
 
-  // Only what commerce reaches through the user client: me(), the shipping methods of the owner's own cart, and
-  // published products.
+  // Only what commerce reaches through the user client: me() and the shipping methods of the owner's own cart.
   // No project endpoint is inherited, so anything else fails instead of acting for nobody in particular.
   const shippingMethods = () => ({
     matchingCart: () => ({
@@ -265,8 +264,5 @@ export function ownerScopedClient(
     }),
   })
 
-  // Published products are public: the wishlist reads their slugs and prices
-  const productProjections = () => server.productProjections()
-
-  return { me, shippingMethods, productProjections } as unknown as Client
+  return { me, shippingMethods } as unknown as Client
 }

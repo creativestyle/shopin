@@ -1,3 +1,6 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { fakeStores } from './fake-stores'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
 import { CartService } from '..'
 
@@ -28,7 +31,7 @@ function createService(language: string, results: unknown[]) {
     shippingMethods: () => ({
       matchingCart: () => ({
         get: () => ({
-          execute: jest.fn().mockResolvedValue({ body: { results } }),
+          execute: async () => ({ body: { results } }),
         }),
       }),
     }),
@@ -38,7 +41,8 @@ function createService(language: string, results: unknown[]) {
   return new CartService(
     userClientService as never,
     {} as never,
-    languageProvider as never
+    languageProvider as never,
+    fakeStores()
   )
 }
 
@@ -52,12 +56,12 @@ describe('CommercetoolsCartService shipping methods', () => {
 
     const { shippingMethods } = await service.getShippingMethods('cart-1')
 
-    expect(shippingMethods[0]?.price).toEqual({
+    assert.deepEqual(shippingMethods[0]?.price, {
       regularPriceInCents: 500,
       currency: 'EUR',
       fractionDigits: 2,
     })
-    expect(ShippingMethodsResponseSchema.parse({ shippingMethods })).toEqual({
+    assert.deepEqual(ShippingMethodsResponseSchema.parse({ shippingMethods }), {
       shippingMethods,
     })
   })
@@ -69,7 +73,7 @@ describe('CommercetoolsCartService shipping methods', () => {
 
     const { shippingMethods } = await service.getShippingMethods('cart-1')
 
-    expect(shippingMethods[0]?.price).toEqual({
+    assert.deepEqual(shippingMethods[0]?.price, {
       regularPriceInCents: 700,
       currency: 'EUR',
       fractionDigits: 2,
@@ -84,7 +88,10 @@ describe('CommercetoolsCartService shipping methods', () => {
 
     const { shippingMethods } = await service.getShippingMethods('cart-1')
 
-    expect(shippingMethods.map((method) => method.id)).toEqual(['b'])
+    assert.deepEqual(
+      shippingMethods.map((method) => method.id),
+      ['b']
+    )
   })
 
   it('falls back to the default locale for name, description and delivery time', async () => {
@@ -98,7 +105,7 @@ describe('CommercetoolsCartService shipping methods', () => {
 
     const { shippingMethods } = await service.getShippingMethods('cart-1')
 
-    expect(shippingMethods[0]).toMatchObject({
+    assert.partialDeepStrictEqual(shippingMethods[0], {
       name: 'Standard',
       description: 'Standard delivery',
       deliveryTime: '2-3 business days',
@@ -119,7 +126,7 @@ describe('CommercetoolsCartService shipping methods', () => {
 
     const { shippingMethods } = await service.getShippingMethods('cart-1')
 
-    expect(shippingMethods[0]).toMatchObject({
+    assert.partialDeepStrictEqual(shippingMethods[0], {
       name: 'Standardversand',
       deliveryTime: '1 Werktag',
     })
@@ -134,7 +141,7 @@ describe('CommercetoolsCartService shipping methods', () => {
 
     const { shippingMethods } = await service.getShippingMethods('cart-1')
 
-    expect(shippingMethods).toHaveLength(1)
-    expect(shippingMethods[0]?.deliveryTime).toBeUndefined()
+    assert.equal(shippingMethods.length, 1)
+    assert.equal(shippingMethods[0]?.deliveryTime, undefined)
   })
 })

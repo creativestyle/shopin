@@ -16,6 +16,10 @@ node_modules
 
 # Testing
 coverage
+# compiled vendor tests (node:test runs these)
+.test
+# commercetools contract recordings: data of a real project, never committed
+.recordings
 
 # Turbo
 .turbo

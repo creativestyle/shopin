@@ -1,0 +1,116 @@
+import { act, renderHook } from '@testing-library/react'
+import { useProductSearch } from '../use-product-search'
+
+const searchProducts = jest.fn()
+jest.mock('@/lib/bff/core/bff-fetch-client', () => ({
+  useBffFetchClient: () => ({}),
+}))
+jest.mock('../../lib/product-search-service', () => ({
+  ProductSearchBffService: jest.fn(() => ({ searchProducts })),
+}))
+
+const resultsFor = (query: string) => ({
+  products: [{ id: query }],
+  facets: [],
+  total: 1,
+})
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+/** Lets the debounce run out and the answered request settle. */
+const settle = () =>
+  act(async () => {
+    await jest.advanceTimersByTimeAsync(300)
+  })
+
+const renderSearch = (query: string) =>
+  renderHook(({ query }) => useProductSearch(query), {
+    initialProps: { query },
+  })
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  searchProducts.mockReset().mockResolvedValue(resultsFor('any'))
+})
+afterEach(() => jest.useRealTimers())
+
+it('tags the results with their query and keeps them while the next query loads', async () => {
+  searchProducts.mockResolvedValueOnce(resultsFor('shirt'))
+  const { result, rerender } = renderSearch('shirt')
+  await settle()
+
+  expect(result.current).toMatchObject({
+    results: resultsFor('shirt'),
+    resultsQuery: 'shirt',
+    isLoading: false,
+  })
+
+  const trousers = deferred<ReturnType<typeof resultsFor>>()
+  searchProducts.mockReturnValueOnce(trousers.promise)
+  rerender({ query: 'trousers' })
+  await settle()
+
+  expect(result.current).toMatchObject({
+    results: resultsFor('shirt'),
+    resultsQuery: 'shirt',
+    isLoading: true,
+  })
+
+  await act(async () => trousers.resolve(resultsFor('trousers')))
+
+  expect(result.current).toMatchObject({
+    results: resultsFor('trousers'),
+    resultsQuery: 'trousers',
+    isLoading: false,
+  })
+})
+
+it('reports a failed request for its query only and searches again on retry', async () => {
+  searchProducts.mockRejectedValueOnce(new Error('offline'))
+  const { result, rerender } = renderSearch('shirt')
+  await settle()
+
+  expect(result.current).toMatchObject({ isError: true, isLoading: false })
+
+  act(() => result.current.retry())
+  expect(result.current.isError).toBe(false)
+
+  searchProducts.mockResolvedValueOnce(resultsFor('shirt'))
+  await settle()
+
+  expect(searchProducts).toHaveBeenCalledTimes(2)
+  expect(result.current).toMatchObject({
+    results: resultsFor('shirt'),
+    resultsQuery: 'shirt',
+    isError: false,
+  })
+
+  searchProducts.mockRejectedValueOnce(new Error('offline'))
+  rerender({ query: 'trousers' })
+  await settle()
+  expect(result.current.isError).toBe(true)
+
+  rerender({ query: 'pants' })
+  expect(result.current.isError).toBe(false)
+})
+
+it('does not search a query below the minimum length', async () => {
+  const { result } = renderSearch('ab')
+  await settle()
+
+  expect(searchProducts).not.toHaveBeenCalled()
+  expect(result.current).toMatchObject({
+    results: null,
+    resultsQuery: null,
+    isLoading: false,
+    isError: false,
+  })
+})

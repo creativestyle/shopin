@@ -87,7 +87,10 @@ export function filterProductCards(
   })
 }
 
-/** Orders the cards by price or name; the other sort options keep the generated order. */
+/**
+ * Orders the cards by price or name. The mock has no creation dates: its catalogue is generated newest
+ * first, so `newest` keeps the generated order.
+ */
 export function sortProductCards(
   products: ProductCardWithAttributes[],
   sort: SortOption
@@ -110,7 +113,15 @@ export function sortProductCards(
       return [...products].sort(byPrice(-1))
     case SORT_OPTIONS.NAME_ASC:
       return [...products].sort((a, b) => a.name.localeCompare(b.name))
-    default:
+    case SORT_OPTIONS.NAME_DESC:
+      return [...products].sort((a, b) => b.name.localeCompare(a.name))
+    case SORT_OPTIONS.BEST_MATCH:
+    case SORT_OPTIONS.NEWEST:
       return products
+    default: {
+      // A new sort option fails to compile here until the mock sorts by it
+      const unsupported: never = sort
+      throw new Error(`Unsupported sort option: ${String(unsupported)}`)
+    }
   }
 }

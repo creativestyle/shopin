@@ -4,8 +4,9 @@
  *
  * - Every test runs in a fresh browser context (own cookies, own guest cart).
  * - `@mock-only` tests are skipped with a reason when the run uses another
- *   integration; `@local-only` tests (they need an outside test system) are
- *   skipped with a reason in CI. Both are reported as not run.
+ *   integration, `@mock-psp` tests (they pay on the mock psp's page) when it
+ *   uses another psp; `@local-only` tests (they need an outside test system) are
+ *   skipped with a reason in CI. All three are reported as not run.
  * - On the local mock stack, any browser request to an outside host fails the test.
  * - `faults` drives the fault proxy and resets it after the test.
  * - `mockInbox` reads the mail mock auth keeps; skipped on a deployed stack.
@@ -44,7 +45,14 @@ import { newPassword, uniqueEmail } from './test-data'
 const INTEGRATIONS = resolveIntegrations()
 
 export const MOCK_ONLY_TAG = '@mock-only'
+export const MOCK_PSP_TAG = '@mock-psp'
 export const LOCAL_ONLY_TAG = '@local-only'
+
+/** Why a `@mock-psp` test is skipped on this psp; none on the mock psp. */
+export const mockPspSkip = (tags: string[], psp: string | undefined) =>
+  tags.includes(MOCK_PSP_TAG) && psp !== 'mock'
+    ? `mock-psp: not run on psp ${psp ?? 'none'}, only the mock psp's page pays here`
+    : undefined
 
 const IS_CI = !!process.env.CI
 const CLEANS_UP = !isMockRun(INTEGRATIONS)
@@ -196,6 +204,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           `mock-only: not run on ${INTEGRATIONS.serves.commerce}, only the mock serves this step`
         )
       }
+      const pspSkip = mockPspSkip(testInfo.tags, INTEGRATIONS.serves.psp)
+      testInfo.skip(!!pspSkip, pspSkip)
       if (testInfo.tags.includes(LOCAL_ONLY_TAG) && IS_CI) {
         testInfo.skip(
           true,

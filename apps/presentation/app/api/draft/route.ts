@@ -31,13 +31,13 @@ const localePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
  * The CMS typically sends locale as en-US, de-DE, etc. We redirect to app URL prefix (en, de).
  * The redirect is path-only, so the browser stays on whichever domain the CMS called; the
  * server never needs to know its public host (behind a proxy it only sees e.g. 0.0.0.0:8888).
- * Token delivery strategy depends on the FRONTEND_URL protocol (domain is ignored):
+ * Token delivery strategy depends on NEXT_DRAFT_MODE_HTTPS (server config, never the request):
  *
  * HTTPS (production): HttpOnly cookie with SameSite=None;Secure. Works in
  * the CMS's cross-site iframe. Token never appears in the URL, access logs, or Referer
  * headers. The proxy reads the cookie and injects it into the internal rewrite URL as ?__pt=.
  *
- * HTTP (local dev, e.g. FRONTEND_URL=http://localhost:3000 or unset):
+ * HTTP (dev, or NEXT_DRAFT_MODE_HTTPS=false):
  * URL param ?__pt=. SameSite=None;Secure requires HTTPS so cookies cannot be forwarded
  * cross-site on plain HTTP. The signed, short-lived token rides in the URL; the preview
  * page validates it and renders draft content. The StripPreviewToken client component
@@ -89,7 +89,7 @@ export function GET(request: NextRequest) {
       ? `/preview/${encodedSlug}`
       : `/${locale}/preview/${encodedSlug}`
 
-  // Delivery is keyed on the FRONTEND_URL protocol (server-controlled), not on request headers
+  // Delivery is keyed on NEXT_DRAFT_MODE_HTTPS (server-controlled), not on request headers
   // (x-forwarded-host/proto can be spoofed). On HTTPS we always use the SameSite=None;Secure
   // cookie — never the URL — so the token can't leak to logs/Referer even behind an HTTP ingress.
   if (isSiteHttps()) {

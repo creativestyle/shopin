@@ -1,3 +1,7 @@
+import { describe, it, beforeEach, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { ForbiddenException } from '@nestjs/common'
 import { CommercetoolsErrorMatcher, CommercetoolsLoginService } from '..'
 
@@ -5,10 +9,23 @@ import { CommercetoolsErrorMatcher, CommercetoolsLoginService } from '..'
 const calls = { tokens: [] as (string | undefined)[], merges: 0 }
 let customer = { id: 'ct-1', email: 'ada@example.com', isEmailVerified: true }
 
-jest.mock('@integrations/commercetools-core', () => ({
-  ...jest.requireActual('@integrations/commercetools-core'),
-  // The client for a token: me() is the customer the token belongs to
-  createTokenClient: ({ accessToken }: { accessToken: string | undefined }) => {
+/**
+ * The package's index re-exports createTokenClient as a non-configurable getter; that getter reads the export of the
+ * module that defines it on every call, so the replacement goes there.
+ */
+const tokenClientModule: {
+  createTokenClient: (options: { accessToken: string | undefined }) => unknown
+} = createRequire(__filename)(
+  join(
+    dirname(require.resolve('@integrations/commercetools-core')),
+    'token-client.js'
+  )
+)
+// The client for a token: me() is the customer the token belongs to
+mock.method(
+  tokenClientModule,
+  'createTokenClient',
+  ({ accessToken }: { accessToken: string | undefined }) => {
     calls.tokens.push(accessToken)
     return {
       me: () => ({
@@ -23,8 +40,8 @@ jest.mock('@integrations/commercetools-core', () => ({
         }),
       }),
     }
-  },
-}))
+  }
+)
 
 /** The login, with a guest session (its anonymous token). It has no server client: no customer lookup of its own. */
 function loginService() {
@@ -60,9 +77,9 @@ describe('CommercetoolsLoginService', () => {
       password: 'secret123',
     })
 
-    expect(calls.tokens).toEqual(['customer-token', 'guest-token'])
-    expect(calls.merges).toBe(1)
-    expect(result).toMatchObject({
+    assert.deepEqual(calls.tokens, ['customer-token', 'guest-token'])
+    assert.equal(calls.merges, 1)
+    assert.partialDeepStrictEqual(result, {
       success: true,
       identity: { subject: 'ct-1', email: 'ada@example.com' },
       handover: { customerId: 'ct-1' },
@@ -73,9 +90,10 @@ describe('CommercetoolsLoginService', () => {
     customer = { ...customer, isEmailVerified: false }
     const { service } = loginService()
 
-    await expect(
-      service.login({ email: 'ADA@example.com', password: 'secret123' })
-    ).rejects.toBeInstanceOf(ForbiddenException)
-    expect(calls.merges).toBe(0)
+    await assert.rejects(
+      service.login({ email: 'ADA@example.com', password: 'secret123' }),
+      ForbiddenException
+    )
+    assert.equal(calls.merges, 0)
   })
 })

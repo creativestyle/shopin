@@ -1,4 +1,7 @@
+import { describe, it, afterEach, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import { Logger } from '@nestjs/common'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import { createAlgoliaClient } from '../create-algolia-client'
 import {
   ALGOLIA_CHECK_TIMEOUT_MS,
@@ -7,70 +10,76 @@ import {
 
 type Answer = { status: number; content: string; isTimedOut: boolean }
 
-/** Every host answers the way the test sets `answer`: the shop's client, on a requester the test controls. */
-let answer: Answer
-const send = jest.fn(async (): Promise<Answer> => answer)
-jest.mock('algoliasearch', () => {
-  const actual =
-    jest.requireActual<typeof import('algoliasearch')>('algoliasearch')
-  return {
-    ...actual,
-    algoliasearch: (
-      ...[appId, apiKey, options]: Parameters<typeof actual.algoliasearch>
-    ) =>
-      actual.algoliasearch(appId, apiKey, { ...options, requester: { send } }),
-  }
-})
-
-const check = (next: Answer) => {
-  answer = next
+/** The shop's client, its requester answering every host with `send`. */
+const check = (send: () => Promise<Answer>) => {
   const { client } = createAlgoliaClient({
     appId: 'APP',
     searchApiKey: 'key',
     indexName: 'products',
   })
+  // The transporter calls send() on the requester it holds, read at each request
+  mock.method(client.transporter.requester, 'send', send)
   return new AlgoliaCredentialsCheck(client, 'products').check()
 }
+const answering = (answer: Answer) => async () => answer
 const status = (code: number, body: unknown): Answer => ({
   status: code,
   content: JSON.stringify(body),
   isTimedOut: false,
 })
 
+/** Lets the pending promise work run: setImmediate stays on Node's own timers. */
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+
 describe("Algolia's check at start", () => {
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => {
+    mock.timers.reset()
+    mock.restoreAll()
+  })
 
   it('fails when Algolia rejects the search key (403)', async () => {
-    expect(
+    assert.equal(
       await check(
-        status(403, {
-          message: 'Invalid Application-ID or API key',
-          status: 403,
-        })
-      )
-    ).toBe(false)
+        answering(
+          status(403, {
+            message: 'Invalid Application-ID or API key',
+            status: 403,
+          })
+        )
+      ),
+      false
+    )
   })
 
   it('passes when Algolia answers', async () => {
-    expect(await check(status(200, { hits: [], nbHits: 0 }))).toBe(true)
+    assert.equal(
+      await check(answering(status(200, { hits: [], nbHits: 0 }))),
+      true
+    )
   })
 
   it('passes with a warning when no host answers', async () => {
-    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
-    expect(await check({ status: 0, content: '', isTimedOut: false })).toBe(
+    const warn = mock.method(Logger.prototype, 'warn', () => {})
+    assert.equal(
+      await check(answering({ status: 0, content: '', isTimedOut: false })),
       true
     )
-    expect(warn).toHaveBeenCalledTimes(1)
+    assert.equal(warn.mock.callCount(), 1)
   })
 
   it('passes with a warning when Algolia does not answer within the time limit, so the start goes on', async () => {
-    jest.useFakeTimers()
-    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
-    send.mockImplementationOnce(() => new Promise<Answer>(() => {}))
-    const result = check(status(200, { hits: [] }))
-    await jest.advanceTimersByTimeAsync(ALGOLIA_CHECK_TIMEOUT_MS)
-    expect(await result).toBe(true)
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no answer'))
-    jest.useRealTimers()
+    mock.timers.enable({ apis: ['setTimeout'] })
+    const warn = mock.method(Logger.prototype, 'warn', () => {})
+    const result = check(() => new Promise<Answer>(() => {}))
+    await settle()
+    mock.timers.tick(ALGOLIA_CHECK_TIMEOUT_MS)
+    assert.equal(await result, true)
+    assert.ok(
+      calledWith(
+        warn,
+        (message: unknown) =>
+          typeof message === 'string' && message.includes('no answer')
+      )
+    )
   })
 })

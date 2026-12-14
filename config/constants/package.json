@@ -4,8 +4,8 @@
   "description": "Shared constants and types (data source, auth, i18n) used across apps and integrations.",
   "author": "creativestyle GmbH",
   "private": true,
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "main": "./dist/constants/src/index.js",
+  "types": "./dist/constants/src/index.d.ts",
   "scripts": {
     "setup": "tsc",
     "build": "tsc",

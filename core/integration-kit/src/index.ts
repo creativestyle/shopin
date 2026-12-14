@@ -12,6 +12,10 @@ export type Category = (typeof CATEGORIES)[number]
 export interface IntegrationOption {
   description: string
   default?: string | number | boolean
+  /** The integration cannot start without it: setup refuses a choice that leaves it out. */
+  required?: boolean
+  /** The variable that gives the option when the shop config does not: setup takes a non-empty value as given. */
+  env?: string
 }
 
 /** What an integration package declares about itself: one per package, in `src/descriptor.ts`. A shop's own
@@ -26,11 +30,10 @@ export interface IntegrationDescriptor<C extends string = Category> {
   /** Environment variables it reads when set. */
   optionalEnv?: readonly string[]
   options: Readonly<Record<string, IntegrationOption>>
+  /** The options `npm run use demo` gives it in the shop config, e.g. the demo project's own store keys. */
+  demo?: IntegrationOptions
   /** Integrations it only works with, per category (e.g. a platform's own sign-in needs that platform's commerce). */
   requires?: Readonly<Partial<Record<Category, string>>>
-  /** A psp whose payment page authorizes through the BFF's demo route, with no provider behind it: the BFF then
-   * records an authorization on the shopper's word. Read for the psp only; a real payment provider never sets it. */
-  demoAuthorization?: boolean
 }
 
 export function defineIntegration<C extends string>(
@@ -54,6 +57,7 @@ export interface PortServices {
     | 'customerAddressService'
     | 'customerLinkService'
     | 'orderService'
+    | 'paidOrderService'
     | 'wishlistService'
   >
   search: Pick<AllServices, 'searchService'>
@@ -102,6 +106,11 @@ export interface IntegrationPackage<C extends string = Category> {
   port: string
   /** Reads the platform's failures; the BFF answers each kind with its status. None: errors pass as thrown. */
   classifyError?: ClassifyError
+  /**
+   * psp only: a provider that confirms payments inside the BFF's process (the mock) calls the listener with the
+   * payment id, as a real one calls the shop's notify route.
+   */
+  onPaymentConfirmed?: (listener: (paymentId: string) => void) => void
   /** The `CredentialsCheck` class the module provides and exports (its own token). None: always available. Run for
    * SHOPin's categories only; an integration of a shop's own category is never checked. */
   credentialsCheck?: abstract new (...args: never[]) => CredentialsCheck
@@ -156,5 +165,14 @@ export type CmsPreviewEntry = (
 export type ShopConfig<Own extends string = never> = {
   demo: boolean
   categories?: readonly Own[]
-  commerce: string | string[]
-} & Partial<Record<Exclude<Category, 'commerce'> | Own, string | string[]>>
+  commerce: Choice | Choice[]
+} & Partial<Record<Exclude<Category, 'commerce'> | Own, Choice | Choice[]>>
+
+/** An integration by its folder name, or with options it declares: `{ use: 'platform', options: { storeKeys } }`. */
+export type Choice = string | { use: string; options: IntegrationOptions }
+
+/** The option values a shop config gives one integration, by the names its descriptor declares. The config is committed: no secrets here, those are env variables. */
+export type IntegrationOptions = Readonly<Record<string, unknown>>
+
+/** The token under which the BFF provides an integration its options: its port token, suffixed. */
+export const optionsToken = (port: string) => `${port}:options`

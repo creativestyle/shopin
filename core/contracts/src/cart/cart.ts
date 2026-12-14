@@ -30,6 +30,8 @@ export const LineItemResponseSchema = z.object({
   // Attributes that tell this variant apart from its siblings, with display labels
   variantAttributes: z.array(LineItemVariantAttributeResponseSchema).optional(),
   maxQuantity: z.number().int().nonnegative().optional(),
+  // A line a cart discount added as a gift
+  isGift: z.boolean().optional(),
 })
 
 export type LineItemResponse = z.infer<typeof LineItemResponseSchema>
@@ -71,12 +73,34 @@ export const PaymentInfoResponseSchema = z
 
 export type PaymentInfoResponse = z.infer<typeof PaymentInfoResponseSchema>
 
+/** invalid: unknown code; outOfPeriod: not started yet or ended; notApplicable: does not match the cart. */
+export const DISCOUNT_CODE_ERROR_REASONS = [
+  'invalid',
+  'inactive',
+  'outOfPeriod',
+  'notApplicable',
+  'usedUp',
+  'notCombinable',
+  'alreadyApplied',
+] as const
+
+export const DiscountCodeErrorReasonSchema = z.enum(DISCOUNT_CODE_ERROR_REASONS)
+
+export type DiscountCodeErrorReason = z.infer<
+  typeof DiscountCodeErrorReasonSchema
+>
+
 /** `id` is the reference needed to remove the code; `code` is what the shopper typed. */
 export const DiscountCodeResponseSchema = z.object({
   id: z.string(),
   code: z.string(),
   // False when the code is still on the cart but no longer grants its discount.
   applied: z.boolean(),
+  // Why it does not apply; set only when `applied` is false.
+  reason: DiscountCodeErrorReasonSchema.exclude([
+    'invalid',
+    'alreadyApplied',
+  ]).optional(),
 })
 
 export type DiscountCodeResponse = z.infer<typeof DiscountCodeResponseSchema>
@@ -190,19 +214,6 @@ export type RemoveDiscountCodeRequest = z.infer<
   typeof RemoveDiscountCodeRequestSchema
 >
 
-export const DISCOUNT_CODE_ERROR_REASONS = [
-  'invalid',
-  'expired',
-  'notApplicable',
-  'alreadyApplied',
-] as const
-
-export const DiscountCodeErrorReasonSchema = z.enum(DISCOUNT_CODE_ERROR_REASONS)
-
-export type DiscountCodeErrorReason = z.infer<
-  typeof DiscountCodeErrorReasonSchema
->
-
 /** Thrown by data-source implementations when a code cannot be applied. */
 export class DiscountCodeError extends Error {
   constructor(readonly reason: DiscountCodeErrorReason) {
@@ -220,6 +231,14 @@ export class CartFieldsError extends Error {
   constructor(readonly reason: CartFieldsErrorReason) {
     super(`Cart fields rejected: ${reason}`)
     this.name = 'CartFieldsError'
+  }
+}
+
+/** Thrown by `addToCart` when the platform refuses a product or variant that can no longer be bought. */
+export class LineItemNotSoldError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('Product can no longer be bought', options)
+    this.name = 'LineItemNotSoldError'
   }
 }
 

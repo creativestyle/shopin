@@ -1,25 +1,13 @@
-import {
-  ConflictException,
-  HttpException,
-  HttpStatus,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common'
+import { Injectable, NotFoundException } from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
-import { randomUUID } from 'crypto'
-import {
-  DEFAULT_ORDER_PAGE_SIZE,
-  OrderResponseSchema,
-} from '@core/contracts/order/order'
+import { DEFAULT_ORDER_PAGE_SIZE } from '@core/contracts/order/order'
+import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
 import type {
-  CreateOrderRequest,
   GetOrdersRequest,
   OrderResponse,
   OrdersResponse,
   OrderSummaryResponse,
 } from '@core/contracts/order/order'
-import { cartOwnerStore, cartStore } from './cart.service'
-import { isCartPaymentAuthorized } from './cart-payment.service'
 import {
   MockSessionService,
   customerOwner,
@@ -31,8 +19,16 @@ import {
 export const orderStore = new Map<string, OrderResponse>()
 // Order id -> mock session that placed it, for the customer's order history
 export const orderOwnerStore = new Map<string, string>()
-// Cart id -> order id, so a repeated order answers 409 like commercetools
-export const orderedCartStore = new Map<string, string>()
+// Cart id -> its order and the payment that paid it, so a repeated order answers 409 like commercetools
+export const orderedCartStore = new Map<
+  string,
+  { orderId: string; paymentId: string }
+>()
+// Provider payment id -> its attempt on a cart (startPayment), in the order they started
+export const paymentAttemptStore = new Map<
+  string,
+  { cartId: string; state: PaymentAttempt['state'] }
+>()
 
 /** At sign-in, the guest's orders join the customer's history, as in commercetools. */
 export function moveGuestOrdersToCustomer(
@@ -71,47 +67,6 @@ export class OrderService {
     private readonly sessionService: MockSessionService
   ) {
     this.logger.setContext(OrderService.name)
-  }
-
-  async createOrder(request: CreateOrderRequest): Promise<OrderResponse> {
-    if (orderedCartStore.has(request.cartId)) {
-      throw new ConflictException('Order already exists for this cart')
-    }
-
-    const cart = cartStore.get(request.cartId)
-    if (!cart) {
-      throw new NotFoundException(`Cart not found: ${request.cartId}`)
-    }
-
-    if (!isCartPaymentAuthorized(cart)) {
-      throw new HttpException(
-        'Cart payment is not authorized',
-        HttpStatus.PAYMENT_REQUIRED
-      )
-    }
-
-    const order = OrderResponseSchema.parse({
-      ...cart,
-      id: `mock-order-${randomUUID()}`,
-      version: 1,
-      orderNumber: String(Date.now()),
-      createdAt: new Date().toISOString(),
-      orderState: 'Open',
-      // Same source as the commercetools order mapper
-      email: cart.billingAddress?.email || cart.shippingAddress?.email,
-    })
-
-    const owner = cartOwnerStore.get(request.cartId)
-    if (owner) {
-      orderOwnerStore.set(order.id, owner)
-    }
-    cartOwnerStore.delete(request.cartId)
-    cartStore.delete(request.cartId)
-    orderStore.set(order.id, order)
-    orderedCartStore.set(request.cartId, order.id)
-    this.logger.info({ orderId: order.id }, 'Order created')
-
-    return order
   }
 
   /** Only its owner reads an order; to anyone else it does not exist (commercetools reads it through /me). */

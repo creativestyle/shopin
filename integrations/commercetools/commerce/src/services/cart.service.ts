@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Inject,
   Logger,
@@ -7,6 +8,7 @@ import {
 } from '@nestjs/common'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
+import { CommercetoolsStores } from '../config/stores'
 import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type {
@@ -21,9 +23,11 @@ import {
   CartResponseSchema,
   CartVersionConflictError,
   DiscountCodeError,
+  LineItemNotSoldError,
 } from '@core/contracts/cart/cart'
 import type {
   AddDiscountCodeOptions,
+  CartLineInput,
   GetCartOptions as ContractGetCartOptions,
 } from '@core/contracts/core/data-source-interfaces'
 import type {
@@ -49,6 +53,8 @@ import {
 } from '@config/constants'
 import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
 import { isNotFoundError } from '../helpers/is-not-found-error'
+import { isProductNotSoldError } from '../helpers/is-product-not-sold-error'
+import { offeredVariants } from '../helpers/assortment'
 import {
   CartUpdateActionSchema,
   type CartUpdateAction,
@@ -60,6 +66,11 @@ interface GetCartOptions extends ContractGetCartOptions {
 
 function toStockKey(sku: string, supplyChannelId?: string): string {
   return JSON.stringify([sku, supplyChannelId ?? null])
+}
+
+function toVariantNumber(variantId?: string): number | undefined {
+  const parsed = Number.parseInt(variantId?.trim() ?? '', 10)
+  return Number.isNaN(parsed) ? undefined : parsed
 }
 
 // Never exposes more than the per-line cap, so raw stock levels stay hidden
@@ -82,7 +93,8 @@ export class CartService {
   constructor(
     private readonly userClientService: UserClientService,
     private readonly serverClientService: ServerClientService,
-    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider
+    @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
+    private readonly stores: CommercetoolsStores
   ) {}
 
   get writableCartFields() {
@@ -268,15 +280,18 @@ export class CartService {
     return response.body
   }
 
+  /** `expectedVersion`: the version the caller read, so a cart written to since then is refused (409). */
   async updateCartWithActions(
     cartId: string,
     actionsData: unknown[],
-    withInventory = false
+    withInventory = false,
+    expectedVersion?: number
   ): Promise<CartResponse> {
     const currentLanguage = await this.getCurrentLanguage()
     const responseBody = await this.updateCartWithActionsRaw(
       cartId,
-      actionsData
+      actionsData,
+      expectedVersion
     )
     return this.processCartResponse(
       responseBody,
@@ -290,10 +305,12 @@ export class CartService {
     {
       expand = CartService.CART_EXPAND,
       withInventory = true,
+      recalculate = false,
     }: GetCartOptions = {}
   ): Promise<CartResponse> {
     const currentLanguage = await this.getCurrentLanguage()
     const client = await this.getClient()
+    let body
     try {
       const response = await client
         .me()
@@ -305,17 +322,40 @@ export class CartService {
           },
         })
         .execute()
-
-      return this.processCartResponse(
-        response.body,
-        currentLanguage,
-        withInventory
-      )
+      body = response.body
     } catch (error) {
       if (isNotFoundError(error)) {
         throw new NotFoundException(`Cart not found: ${cartId}`)
       }
       throw error
+    }
+    if (recalculate && body.cartState !== 'Ordered') {
+      body = (await this.recalculate(cartId, body.version)) as typeof body
+    }
+    // An ordered cart stays readable in commercetools; for the shop it is gone, so the next one starts fresh.
+    // Read again after a recalculation: the cart may have been ordered in between.
+    if (body.cartState === 'Ordered') {
+      throw new NotFoundException(`Cart already ordered: ${cartId}`)
+    }
+    return this.processCartResponse(body, currentLanguage, withInventory)
+  }
+
+  /** CT re-evaluates prices and code states only on a write; idempotent, so one retry after a conflict is safe. */
+  private async recalculate(cartId: string, version: number) {
+    const action = [{ action: 'recalculate' }]
+    try {
+      return await this.updateCartWithActionsRaw(cartId, action, version)
+    } catch (error) {
+      if (!isConcurrentModificationError(error)) {
+        throw error
+      }
+    }
+    try {
+      return await this.updateCartWithActionsRaw(cartId, action)
+    } catch (error) {
+      throw isConcurrentModificationError(error)
+        ? new CartVersionConflictError()
+        : error
     }
   }
 
@@ -346,22 +386,89 @@ export class CartService {
     variantId?: string,
     quantity?: number
   ): Promise<CartResponse> {
-    let parsedVariantId: number | undefined = undefined
-    if (variantId && variantId.trim()) {
-      const parsed = Number.parseInt(variantId.trim(), 10)
-      if (!Number.isNaN(parsed)) {
-        parsedVariantId = parsed
+    return this.addLineItems(cartId, [
+      { productId, variantId, quantity: quantity ?? 1 },
+    ])
+  }
+
+  /** One update of an addLineItem per line: commercetools applies all of them or none. */
+  async addLineItems(
+    cartId: string,
+    items: CartLineInput[]
+  ): Promise<CartResponse> {
+    // Priced like the product page: by the store's distribution channel. A line keeps its channel for the
+    // cart's life, so an unreadable store fails the add rather than adding a line without one
+    const language = await this.getCurrentLanguage()
+    const [{ priceChannel }, variantIds] = await Promise.all([
+      this.stores.priceSelection(language, { required: true }),
+      Promise.all(
+        items.map(({ productId, variantId }) =>
+          this.offeredVariantId(language, productId, toVariantNumber(variantId))
+        )
+      ),
+    ])
+    const actions = items.map(
+      ({ productId, quantity }, index): CartUpdateAction => ({
+        action: 'addLineItem',
+        productId,
+        variantId: variantIds[index],
+        quantity,
+        ...(priceChannel && {
+          distributionChannel: { typeId: 'channel', id: priceChannel },
+        }),
+      })
+    )
+
+    return this.updateCartWithActions(cartId, actions, true).catch(
+      (error: unknown) => {
+        throw isProductNotSoldError(error)
+          ? new LineItemNotSoldError({ cause: error })
+          : error
       }
-    }
+    )
+  }
 
-    const actionData: CartUpdateAction = {
-      action: 'addLineItem',
-      productId,
-      variantId: parsedVariantId,
-      quantity: quantity ?? 1,
+  /** The variant to add, the first offered when none is given; one outside the store's assortment is not sold. */
+  private async offeredVariantId(
+    language: string,
+    productId: string,
+    variantId: number | undefined
+  ): Promise<number | undefined> {
+    const assortment = await this.stores.assortment(language)
+    if (assortment.kind === 'all') {
+      return variantId
     }
-
-    return this.updateCartWithAction(cartId, actionData, true)
+    const refused = new BadRequestException(
+      `Product ${productId}${variantId ? ` variant ${variantId}` : ''} is not in the assortment of commercetools Store "${assortment.storeKey}"`
+    )
+    if (assortment.kind === 'none') {
+      throw new LineItemNotSoldError({ cause: refused })
+    }
+    const client = this.serverClientService.getClient()
+    const [offered, product] = await Promise.all([
+      offeredVariants(client, assortment, productId),
+      client
+        .productProjections()
+        .withId({ ID: productId })
+        .get({ queryArgs: { staged: false } })
+        .execute()
+        .then(
+          ({ body }) => body,
+          (err: unknown) => {
+            if (isNotFoundError(err)) {
+              return undefined
+            }
+            throw err
+          }
+        ),
+    ])
+    const variant = [product?.masterVariant, ...(product?.variants ?? [])]
+      .filter((v) => v && offered?.(v.sku))
+      .find((v) => variantId === undefined || v?.id === variantId)
+    if (!variant) {
+      throw new LineItemNotSoldError({ cause: refused })
+    }
+    return variant.id
   }
 
   async updateCartItem(

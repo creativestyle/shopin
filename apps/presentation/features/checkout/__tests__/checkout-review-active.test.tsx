@@ -72,13 +72,14 @@ describe('ReviewActive', () => {
     expect(checkbox).not.toHaveAttribute('aria-describedby')
   })
 
-  it('initiates payment when terms are accepted', async () => {
+  it('initiates payment, for the cart the BFF finds in the session, when terms are accepted', async () => {
     const user = userEvent.setup()
     render(<ReviewActive />)
 
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: BUY_NOW }))
 
-    expect(mockHandleInitiatePayment).toHaveBeenCalledWith('cart-1')
+    expect(mockHandleInitiatePayment).toHaveBeenCalledTimes(1)
+    expect(mockHandleInitiatePayment).toHaveBeenCalledWith()
   })
 })

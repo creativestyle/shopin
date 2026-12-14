@@ -1,5 +1,11 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { NotFoundException } from '@nestjs/common'
 import { ProductService } from '../services'
+import {
+  DISCONTINUED_PRODUCT_ID,
+  LIMITED_STOCK_PRODUCT_ID,
+} from '../generators'
 
 // faker is ESM-only, so the stub stops the service where it would start generating a product
 function createService() {
@@ -17,21 +23,48 @@ function createService() {
 }
 
 describe('mock ProductService', () => {
-  it.each(['zzz-no-such-product', 'ZZZ'])(
-    'finds no product for the reserved slug "%s"',
-    async (slug) => {
-      await expect(createService().getProduct(slug)).rejects.toBeInstanceOf(
-        NotFoundException
-      )
-    }
-  )
+  for (const slug of ['zzz-no-such-product', 'ZZZ']) {
+    it(`finds no product for the reserved slug "${slug}"`, async () => {
+      await assert.rejects(createService().getProduct(slug), NotFoundException)
+    })
+  }
 
-  it.each(['pizzza-oven', 'e2e-regular-product'])(
-    'generates a product for "%s", which does not start with the reserved prefix',
-    async (slug) => {
-      await expect(createService().getProduct(slug)).rejects.toThrow(
-        'generates a product'
-      )
-    }
-  )
+  for (const slug of ['pizzza-oven', 'e2e-regular-product']) {
+    it(`generates a product for "${slug}", which does not start with the reserved prefix`, async () => {
+      await assert.rejects(createService().getProduct(slug), {
+        message: 'generates a product',
+      })
+    })
+  }
+})
+
+describe('mock ProductService.getSaleStatus', () => {
+  it('tells each variant apart, in the order asked', async () => {
+    const statuses = await createService().getSaleStatus([
+      { productId: 'p-1', variantId: '3' },
+      { productId: DISCONTINUED_PRODUCT_ID, variantId: '1' },
+      { productId: LIMITED_STOCK_PRODUCT_ID, variantId: '1' },
+      { productId: LIMITED_STOCK_PRODUCT_ID, variantId: '2' },
+      { productId: LIMITED_STOCK_PRODUCT_ID, variantId: '9' },
+      { productId: 'zzz-no-such-product' },
+    ])
+
+    assert.deepEqual(statuses, [
+      { sold: true },
+      { sold: false },
+      { sold: true, availableQuantity: 5 },
+      { sold: true, availableQuantity: 0 },
+      { sold: false },
+      { sold: false },
+    ])
+  })
+
+  it('takes the master variant when the line names none', async () => {
+    assert.deepEqual(
+      await createService().getSaleStatus([
+        { productId: LIMITED_STOCK_PRODUCT_ID },
+      ]),
+      [{ sold: true, availableQuantity: 5 }]
+    )
+  })
 })

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { integration } from '..'
 import { GraphQLClient } from 'graphql-request'
 import { classifyContentfulError } from '../errors'
@@ -26,22 +28,27 @@ const answer =
     )
 
 describe('classifyContentfulError', () => {
-  it.each([
+  for (const [status, kind] of [
     [500, 'bad-gateway'],
     [502, 'bad-gateway'],
     [503, 'unavailable'],
     [504, 'timeout'],
     [429, 'unavailable'],
-  ])('reads a %i answer as %s', async (status, kind) => {
-    expect(classifyContentfulError(await queryError(answer(status)))).toBe(kind)
-  })
+  ] as const) {
+    it(`reads a ${status} answer as ${kind}`, async () => {
+      assert.equal(
+        classifyContentfulError(await queryError(answer(status))),
+        kind
+      )
+    })
+  }
 
   it('reads an unreachable platform as unavailable', async () => {
     const error = await queryError(() =>
       Promise.reject(new TypeError('fetch failed'))
     )
 
-    expect(classifyContentfulError(error)).toBe('unavailable')
+    assert.equal(classifyContentfulError(error), 'unavailable')
   })
 
   it('reads an aborted call as a timeout', async () => {
@@ -51,7 +58,7 @@ describe('classifyContentfulError', () => {
       )
     )
 
-    expect(classifyContentfulError(error)).toBe('timeout')
+    assert.equal(classifyContentfulError(error), 'timeout')
   })
 
   it('leaves a query our own code got wrong, so it stays a 500', async () => {
@@ -59,7 +66,7 @@ describe('classifyContentfulError', () => {
       answer(200, { errors: [{ message: 'Cannot query field "x"' }] })
     )
 
-    expect(classifyContentfulError(error)).toBeUndefined()
+    assert.equal(classifyContentfulError(error), undefined)
   })
 
   it('reads a 200 answer that is not GraphQL as a bad gateway', async () => {
@@ -72,7 +79,7 @@ describe('classifyContentfulError', () => {
       )
     )
 
-    expect(classifyContentfulError(error)).toBe('bad-gateway')
+    assert.equal(classifyContentfulError(error), 'bad-gateway')
   })
 
   it('reads a JSON answer that does not parse as a bad gateway', async () => {
@@ -85,25 +92,26 @@ describe('classifyContentfulError', () => {
       )
     )
 
-    expect(classifyContentfulError(error)).toBe('bad-gateway')
+    assert.equal(classifyContentfulError(error), 'bad-gateway')
   })
 
-  it.each([400, 401, 404])(
-    'leaves a %i for a call our own code or config got wrong',
-    async (status) => {
-      expect(
-        classifyContentfulError(await queryError(answer(status)))
-      ).toBeUndefined()
-    }
-  )
+  for (const status of [400, 401, 404]) {
+    it(`leaves a ${status} for a call our own code or config got wrong`, async () => {
+      assert.equal(
+        classifyContentfulError(await queryError(answer(status))),
+        undefined
+      )
+    })
+  }
 
   it('leaves our own TypeError alone', () => {
-    expect(
-      classifyContentfulError(new TypeError("Cannot read 'x' of undefined"))
-    ).toBeUndefined()
+    assert.equal(
+      classifyContentfulError(new TypeError("Cannot read 'x' of undefined")),
+      undefined
+    )
   })
 })
 
 it('is the classifier the Contentful integration declares', () => {
-  expect(integration.classifyError).toBe(classifyContentfulError)
+  assert.equal(integration.classifyError, classifyContentfulError)
 })

@@ -6,7 +6,7 @@
 
 import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 import { resolveIntegrations } from '../../../stack/integration-choice'
-import { LOCALE, localePath } from '../i18n'
+import { linkPath, LOCALE, localePath, OTHER_LOCALE } from '../i18n'
 import { RUN_ID, workerLabel } from '../run'
 import { MOCK_DATA } from './mock'
 import { COMMERCETOOLS_DATA } from './commercetools'
@@ -24,6 +24,9 @@ const DATA_BY_COMMERCE: Record<string, IntegrationTestData> = {
 const commerce = resolveIntegrations().serves.commerce
 
 export const TEST_DATA = DATA_BY_COMMERCE[commerce][LOCALE]
+
+/** Test data of `OTHER_LOCALE`, for a test that switches the language. */
+export const OTHER_TEST_DATA = DATA_BY_COMMERCE[commerce][OTHER_LOCALE]
 
 /** An address as the storefront prints it, line by line, without its country. */
 export const addressLines = (address: Address) => [
@@ -90,7 +93,7 @@ const UNKNOWN_PRODUCT_SLUG = 'zzz-e2e-no-such-product'
 export const BFF_ROUTES = {
   all: '',
   productCollection: 'productCollection',
-  order: 'order',
+  paymentReturn: 'payment/return',
   csrfToken: 'csrf/token',
   /** A route the BFF does not have: it answers 404. */
   noSuchRoute: 'e2e-no-such-route',
@@ -116,6 +119,20 @@ export const ROUTES = {
   unknownProduct: localePath(`/p/${UNKNOWN_PRODUCT_SLUG}`),
   soldOutVariant:
     TEST_DATA.soldOutVariantPath && localePath(TEST_DATA.soldOutVariantPath),
+  /** Pages of `OTHER_LOCALE`, where a language switch leads. */
+  otherLocale: {
+    category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),
+    cart: localePath('/cart', OTHER_LOCALE),
+    localizedProduct: localePath(
+      OTHER_TEST_DATA.localizedProduct.path,
+      OTHER_LOCALE
+    ),
+    /** A shared link to that product page; the storefront drops the default language's prefix. */
+    localizedProductLink: linkPath(
+      OTHER_TEST_DATA.localizedProduct.path,
+      OTHER_LOCALE
+    ),
+  },
   regularProduct:
     TEST_DATA.regularProductPath && localePath(TEST_DATA.regularProductPath),
   categoriesOfSharedProduct:
@@ -124,13 +141,12 @@ export const ROUTES = {
     ),
   search: (term: string) =>
     `${localePath('/search')}?q=${encodeURIComponent(term)}`,
-  mockedPaymentStep: (paymentId: string) =>
-    `/demo/mocked-payment-step/${encodeURIComponent(paymentId)}`,
+  /** The mock psp's pretend provider page (routed by setup) */
+  demoPayment: (paymentId: string) =>
+    `/demo/payment/${encodeURIComponent(paymentId)}`,
   checkoutStep: (step: CheckoutStep) => localePath(CHECKOUT_STEP_PATHS[step]),
-  paymentSuccess: (paymentId: string) =>
-    `${localePath('/checkout/payment/success')}?paymentId=${encodeURIComponent(paymentId)}`,
-  paymentFailure: (paymentId: string) =>
-    `${localePath('/checkout/payment/failure')}?paymentId=${encodeURIComponent(paymentId)}`,
+  paymentReturn: (paymentId: string) =>
+    `${localePath('/checkout/payment/return')}?paymentId=${encodeURIComponent(paymentId)}`,
   checkoutComplete: localePath('/checkout/complete'),
   /** The demo's provider switcher (demo config only) */
   setup: localePath('/setup'),
@@ -169,3 +185,20 @@ export const DEMO_INTEGRATIONS = {
   cms: { mock: 'Mock content', contentful: 'Contentful' },
   auth: { mock: 'Mock sign-in', commercetools: 'commercetools' },
 } as const
+
+/**
+ * Copy of features the shop does not have (loyalty bonus, reserve in store, store locator, the loyalty club),
+ * in every storefront language: none of it may show again. Not from core/i18n, whose keys for it are gone.
+ */
+export const MISSING_FEATURE_COPY = {
+  buyBox:
+    /loyalty|treuebonus|reserve in store|im store reservieren|store locator/i,
+  menuLink: /^(stores|shopinclub|store locator)$/i,
+  /** A loyalty bonus or points: no shop can configure a loyalty programme yet. */
+  signIn: {
+    'en-US':
+      /loyalty|\b(?:collect|earn)\s+(?:[\w%-]+\s+){0,2}?(?<!pickup\s)(?:points?|rewards?)\b/i,
+    'de-DE':
+      /treue|(?<!abhol)punkte\s+sammeln|samm(?:le|eln)\s+(?:\S+\s+){0,3}?\S*(?<!abhol)(?:punkte?|prämien?)\b/i,
+  }[LOCALE],
+}

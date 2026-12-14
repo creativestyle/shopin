@@ -19,3 +19,10 @@ test("TypeScript build info is never part of a change, whatever its tsconfig is 
     assert.equal(ignored(path), true, path);
   }
 });
+
+test("a contract recording of a real commercetools project is never part of a change", () => {
+  assert.equal(
+    ignored("integrations/commercetools/commerce/.recordings/contract.json"),
+    true,
+  );
+});

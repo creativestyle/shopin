@@ -474,13 +474,13 @@ describe('active draft cookie: content URLs funnel into preview, app routes do n
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('preview_active marker cookie', () => {
-  const originalFrontendUrl = process.env.FRONTEND_URL
+  const originalHttps = process.env.NEXT_DRAFT_MODE_HTTPS
 
   afterEach(() => {
-    if (originalFrontendUrl === undefined) {
-      delete process.env.FRONTEND_URL
+    if (originalHttps === undefined) {
+      delete process.env.NEXT_DRAFT_MODE_HTTPS
     } else {
-      process.env.FRONTEND_URL = originalFrontendUrl
+      process.env.NEXT_DRAFT_MODE_HTTPS = originalHttps
     }
   })
 
@@ -519,7 +519,7 @@ describe('preview_active marker cookie', () => {
   })
 
   it('clears the marker with Secure; SameSite=None on an https site', () => {
-    process.env.FRONTEND_URL = 'https://shop.example.com'
+    process.env.NEXT_DRAFT_MODE_HTTPS = 'true'
     const res = proxy(
       makeRequest('/en/about-us', { cookie: 'preview_active=1' })
     )

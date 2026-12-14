@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict'
+import { describe, it, mock } from 'node:test'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import {
   PageService,
   PageBySlugQuery,
@@ -92,7 +95,7 @@ function createService(
       ],
     },
   }
-  const request = jest.fn((query: unknown) => {
+  const request = mock.fn((query: unknown) => {
     if (query === PageBySlugQuery) {
       return Promise.resolve(page)
     }
@@ -106,7 +109,7 @@ function createService(
     }
     return Promise.reject(new Error('Unexpected query'))
   })
-  const logger = { setContext: jest.fn(), warn: jest.fn() }
+  const logger = { setContext: mock.fn(), warn: mock.fn() }
   const service = new PageService({ request } as never, logger as never)
   return { service, request, logger }
 }
@@ -131,11 +134,11 @@ describe('ContentfulPageService rich text links', () => {
 
     const [link] = await getInlineNodes(service)
 
-    expect(link).toMatchObject({
+    assert.partialDeepStrictEqual(link, {
       nodeType: 'hyperlink',
       data: { label: 'About us', url: '/about' },
     })
-    expect(link?.data).not.toHaveProperty('target')
+    assert.ok(!('target' in (link?.data as object)))
   })
 
   it('links a Link entry to its url', async () => {
@@ -145,7 +148,7 @@ describe('ContentfulPageService rich text links', () => {
 
     const [link] = await getInlineNodes(service)
 
-    expect(link).toMatchObject({
+    assert.partialDeepStrictEqual(link, {
       nodeType: 'hyperlink',
       data: { label: 'Docs', url: 'https://example.com/docs' },
     })
@@ -158,7 +161,7 @@ describe('ContentfulPageService rich text links', () => {
 
     const [link] = await getInlineNodes(service)
 
-    expect(link).toEqual({
+    assert.deepEqual(link, {
       nodeType: 'hyperlink',
       data: { label: 'Gone' },
       content: [text('Gone')],
@@ -174,29 +177,31 @@ describe('ContentfulPageService rich text links', () => {
 
     const [link] = await getInlineNodes(service)
 
-    expect(link).toEqual({
+    assert.deepEqual(link, {
       nodeType: 'hyperlink',
       data: { label: 'Mail us', url: 'mailto:shop@example.com' },
       content: [text('Mail us')],
     })
   })
 
-  it.each([
+  for (const [name, node] of [
     ['javascript: uri', uriLink('javascript:alert(1)', 'Click')],
     ['data: uri', uriLink('data:text/html,<script>1</script>', 'Click')],
     ['backslash path', uriLink('/\\evil.example', 'Click')],
     ['unsafe Link entry url', entryLink('link-unsafe', 'Click')],
-  ])('drops the url of a %s', async (_, node) => {
-    const { service } = createService([richTextTeaser(doc(paragraph(node)))])
+  ] as const) {
+    it(`drops the url of a ${name}`, async () => {
+      const { service } = createService([richTextTeaser(doc(paragraph(node)))])
 
-    const [link] = await getInlineNodes(service)
+      const [link] = await getInlineNodes(service)
 
-    expect(link).toMatchObject({
-      nodeType: 'hyperlink',
-      data: { label: 'Click' },
+      assert.partialDeepStrictEqual(link, {
+        nodeType: 'hyperlink',
+        data: { label: 'Click' },
+      })
+      assert.ok(!('url' in (link?.data as object)))
     })
-    expect(link?.data).not.toHaveProperty('url')
-  })
+  }
 
   it('resolves an embedded asset and an entry link in an accordion body', async () => {
     const { service } = createService([
@@ -210,16 +215,16 @@ describe('ContentfulPageService rich text links', () => {
 
     const page = await service.getPage('home', 'en-US')
 
-    expect(page.components).toHaveLength(1)
+    assert.equal(page.components.length, 1)
     const accordion = page.components[0] as {
       items: Array<{ body?: { content?: Node[] } }>
     }
     const [asset, para] = accordion.items[0]?.body?.content ?? []
-    expect(asset).toMatchObject({
+    assert.partialDeepStrictEqual(asset, {
       nodeType: 'embedded-asset-block',
       data: { url: ASSETS[0]?.url, alt: 'Photo' },
     })
-    expect((para?.content as Node[])[0]).toMatchObject({
+    assert.partialDeepStrictEqual((para?.content as Node[])[0], {
       nodeType: 'hyperlink',
       data: { label: 'About', url: '/about' },
     })
@@ -242,15 +247,19 @@ describe('ContentfulPageService rich text links', () => {
 
     const teaser = page.components[0] as { richText?: { content?: Node[] } }
     const [asset, para] = teaser.richText?.content ?? []
-    expect(asset).toMatchObject({ data: { url: ASSETS[0]?.url } })
-    expect((para?.content as Node[])[0]).toEqual({
+    assert.partialDeepStrictEqual(asset, { data: { url: ASSETS[0]?.url } })
+    assert.deepEqual((para?.content as Node[])[0], {
       nodeType: 'hyperlink',
       data: { label: 'About' },
       content: [text('About')],
     })
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: 'entryCollection' }),
-      expect.any(String)
+    assert.ok(
+      calledWith(
+        logger.warn,
+        (context?: { collection?: unknown }) =>
+          context?.collection === 'entryCollection',
+        (message: unknown) => typeof message === 'string'
+      )
     )
   })
 
@@ -261,6 +270,6 @@ describe('ContentfulPageService rich text links', () => {
 
     await service.getPage('home', 'en-US')
 
-    expect(request).toHaveBeenCalledTimes(1)
+    assert.equal(request.mock.callCount(), 1)
   })
 })

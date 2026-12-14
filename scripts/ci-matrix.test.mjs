@@ -1,15 +1,17 @@
 // The legs of the integrations workflow: every `npm run use` key, and every integration package removed in turn.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveShop } from "@core/integration-kit/core";
-import { findIntegrations, loadConfig } from "./setup.mjs";
+import { CONFIG_FILE, findIntegrations, loadConfig } from "./setup.mjs";
 import { apply, legs } from "./ci-matrix.mjs";
-import { withShop } from "./test-shop.mjs";
+import { COMMITTED, withShop } from "./test-shop.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
+/** No variable set: a leg's shop config holds on its own, a required option given in it (the workflow sets none) */
+const NO_ENV = new Set();
 const { available } = await findIntegrations(REPO);
 const all = await legs(REPO);
 const names = all.map((leg) => leg.name);
@@ -47,7 +49,7 @@ test("every part and every whole vendor is removed, with and without the demo, o
         (a) => !paths.some((path) => `${a.path}/`.startsWith(`${path}/`)),
       );
       assert.equal(
-        resolveShop({ demo: false, ...leg.config }, left).ok,
+        resolveShop({ demo: false, ...leg.config }, left, NO_ENV).ok,
         true,
         leg.name,
       );
@@ -91,7 +93,81 @@ test(
       const config = await loadConfig(root);
       assert.deepEqual(config, { demo: false, ...leg.config });
       const { available } = await findIntegrations(root, config);
-      assert.equal(resolveShop(config, available).ok, true);
+      assert.equal(resolveShop(config, available, NO_ENV).ok, true);
+    },
+  ),
+);
+
+test(
+  "applying a use leg writes its switch, the demo options as stand-ins, and a config that resolves with no variable set",
+  withShop(
+    "  demo: false,\n  commerce: 'mock',\n  cms: 'mock',",
+    {},
+    async (root) => {
+      await apply(root, "use commerce commercetools auth commercetools");
+      const config = await loadConfig(root);
+      assert.deepEqual(config, {
+        demo: false,
+        commerce: {
+          use: "commercetools",
+          options: { storeKeys: { "en-US": "us-store", "de-DE": "eu-store" } },
+        },
+        auth: "commercetools",
+        cms: "mock",
+      });
+      const { available } = await findIntegrations(root, config);
+      assert.equal(resolveShop(config, available, NO_ENV).ok, true);
+    },
+  ),
+);
+
+test("every use leg applies on the committed config and resolves with no variable set", async () => {
+  const uses = all.filter((leg) => leg.use);
+  assert.ok(uses.length > 0);
+  for (const leg of uses) {
+    await withShop(COMMITTED, {}, async (root) => {
+      await apply(root, leg.name);
+      const config = await loadConfig(root);
+      const { available } = await findIntegrations(root, config);
+      assert.equal(resolveShop(config, available, NO_ENV).ok, true, leg.name);
+    })();
+  }
+});
+
+test(
+  "a choice with options counts as its integration: no use leg to it, and a removal that keeps the category keeps the choice",
+  withShop(
+    "  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'a', 'de-DE': 'b' } } },\n  auth: 'commercetools',",
+    {},
+    async (root) => {
+      const shopLegs = await legs(root);
+      assert.ok(
+        shopLegs
+          .filter((l) => l.use)
+          .every((l) => !l.name.includes("commerce commercetools")),
+        shopLegs.map((l) => l.name).join("\n"),
+      );
+      const leg = shopLegs.find(
+        (l) => l.name === "remove integrations/mock" && !l.demo,
+      );
+      assert.deepEqual(leg.config.commerce, {
+        use: "commercetools",
+        options: { storeKeys: { "en-US": "a", "de-DE": "b" } },
+      });
+      // every use leg applies on the shop's config and keeps its own stores, not the demo's
+      const file = join(root, CONFIG_FILE);
+      const before = readFileSync(file, "utf8");
+      const uses = shopLegs.filter((l) => l.use);
+      assert.ok(uses.length > 0);
+      for (const { name } of uses) {
+        writeFileSync(file, before);
+        await apply(root, name);
+        assert.deepEqual(
+          (await loadConfig(root)).commerce,
+          leg.config.commerce,
+          name,
+        );
+      }
     },
   ),
 );

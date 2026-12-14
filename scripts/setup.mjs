@@ -119,10 +119,10 @@ function shopPackages({ shop, available, support }) {
 }
 
 /** Config + integrations → the resolved shop, or the errors that stop setup before it writes anything. */
-export async function checkShop(root, config) {
+export async function checkShop(root, config, env = process.env) {
   const { resolveShop } = await kitCore();
   const found = await findIntegrations(root, config);
-  const result = resolveShop(config, found.available);
+  const result = resolveShop(config, found.available, setEnv(root, env));
   const errors = [...found.errors, ...(result.ok ? [] : result.errors)];
   if (!errors.length) {
     // A shop package that depends on an integration package the shop will not install (npm would look for it on
@@ -190,11 +190,35 @@ function envNames(root, { shop, available }, env, unset) {
   };
 }
 
+/**
+ * .env.example in blocks: each starts at a `# ---` / title / `# ---` header (the text before the first is a block
+ * too). `vendor` is the folder a title names as integrations/<vendor>, else undefined.
+ */
+export const envBlocks = (text) =>
+  text.split(/^(?=# -+\r?\n# .*\r?\n# -+\r?\n)/m).map((block) => {
+    const title = /^# -+\r?\n(# [^\r\n]*)/.exec(block)?.[1] ?? "";
+    return {
+      text: block,
+      title,
+      vendor: /\bintegrations\/([\w-]+)/.exec(title)?.[1],
+    };
+  });
+
 /** The ids a resolved shop uses for a category, SHOPin's or its own. */
 const inUse = (shop, category) =>
   Object.hasOwn(shop.categories, category)
     ? shop.categories[category]
     : shop.own[category];
+
+/** The variables with a non-empty value as the BFF reads them: .env, where the environment does not set them already. */
+function setEnv(root, env) {
+  const envFile = join(root, ".env");
+  const file = existsSync(envFile)
+    ? parseEnv(readFileSync(envFile, "utf8"))
+    : {};
+  const merged = { ...file, ...env };
+  return new Set(Object.keys(merged).filter((name) => merged[name]));
+}
 
 /** The files setup writes for a resolved shop: { relative path: new content }, only those that change. */
 export async function planFiles(root, { shop, available, support }) {
@@ -233,25 +257,25 @@ export async function planFiles(root, { shop, available, support }) {
     ...rootJson.workspaces.filter((w) => !w.startsWith(`${INTEGRATIONS}/`)),
     ...packages.map((p) => p.path).sort(),
   ];
-  // No root script that runs an integration package deleted from integrations/ (one only switched away from stays,
-  // for a switch back)
-  const onDisk = new Set([...available, ...support].map((p) => p.packageName));
-  const runsDeleted = (command) =>
-    (command.match(/@integrations\/[\w.-]+(?![\w.*-])/g) ?? []).some(
-      // turbo's `--filter=<pkg>...` (the package and its dependencies) is not part of the name
-      (name) => !onDisk.has(name.replace(/\.{3}$/, "")),
-    ) ||
-    [
-      ...command.matchAll(
-        /(?:^|[\s"'=]|\.\/)(integrations\/[\w.-]+\/[\w.-]+)/g,
-      ),
-    ].some(([, path]) => !existsSync(join(root, path)));
-  rootJson.scripts = Object.fromEntries(
-    Object.entries(rootJson.scripts ?? {}).filter(
-      ([, command]) => !runsDeleted(command),
-    ),
-  );
   update("package.json", json(rootJson));
+
+  // No .env.example block of a vendor deleted from integrations/ (its title names the folder; one only switched
+  // away from stays, for a switch back)
+  if (existsSync(join(root, ".env.example"))) {
+    const blocks = envBlocks(readFileSync(join(root, ".env.example"), "utf8"));
+    const kept = blocks.filter(
+      ({ vendor }) => !vendor || existsSync(join(root, INTEGRATIONS, vendor)),
+    );
+    if (kept.length < blocks.length) {
+      update(
+        ".env.example",
+        kept
+          .map(({ text }) => text)
+          .join("")
+          .replace(/(\r?\n)*$/, "\n"),
+      );
+    }
+  }
 
   // Apps: no dependency on an integration that is not configured (npm would look for it on the registry)
   for (const app of dirs(join(root, APPS))) {
@@ -357,10 +381,14 @@ async function formatted(root, path, text) {
 }
 
 const camel = (text) => text.replace(/[-_/]+(\w)/g, (_, c) => c.toUpperCase());
-const quoted = (ids) =>
-  ids.length === 1
-    ? `"${ids[0]}"`
-    : `[${ids.map((id) => `"${id}"`).join(", ")}]`;
+/** A category's ids as the config wrote them: an id, or `{ use, options }` when the config gives it options. */
+const choices = (shop, category, ids) => {
+  const literals = ids.map((id) => {
+    const options = shop.options[category]?.[id];
+    return JSON.stringify(options ? { use: id, options } : id);
+  });
+  return literals.length === 1 ? literals[0] : `[${literals.join(", ")}]`;
+};
 
 /** config/shop/src/config.generated.ts: the resolved config, importing nothing. */
 function generatedConfig(shop) {
@@ -373,7 +401,9 @@ function generatedConfig(shop) {
       : []),
     ...Object.entries({ ...shop.categories, ...shop.own })
       .filter(([, ids]) => ids.length)
-      .map(([category, ids]) => `  ${category}: ${quoted(ids)},`),
+      .map(
+        ([category, ids]) => `  ${category}: ${choices(shop, category, ids)},`,
+      ),
     "};",
     "",
   ].join("\n");
@@ -553,7 +583,7 @@ export async function setup(
   { install = true, exec = run, env = process.env } = {},
 ) {
   const config = await loadConfig(root);
-  const checked = await checkShop(root, config);
+  const checked = await checkShop(root, config, env);
   if (!checked.ok) {
     return checked;
   }

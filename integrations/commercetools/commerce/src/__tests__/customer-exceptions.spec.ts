@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { HttpException, HttpStatus } from '@nestjs/common'
 import {
   EMAIL_IN_USE_CODE,
@@ -13,7 +15,7 @@ import {
 // The BFF tells these errors apart only by the contract `code` in the response body (and the status), so each
 // exception must carry them.
 describe('customer exceptions carry the contract code the BFF reads', () => {
-  it.each([
+  for (const [name, error, status, code] of [
     [
       'InvalidCurrentPasswordException',
       new InvalidCurrentPasswordException(),
@@ -32,8 +34,13 @@ describe('customer exceptions carry the contract code the BFF reads', () => {
       HttpStatus.BAD_REQUEST,
       EMAIL_UNCHANGED_CODE,
     ],
-  ])('%s', (_, error: HttpException, status, code) => {
-    expect(error.getStatus()).toBe(status)
-    expect(error.getResponse()).toMatchObject({ statusCode: status, code })
-  })
+  ] as [string, HttpException, HttpStatus, string][]) {
+    it(name, () => {
+      assert.equal(error.getStatus(), status)
+      assert.partialDeepStrictEqual(error.getResponse(), {
+        statusCode: status,
+        code,
+      })
+    })
+  }
 })

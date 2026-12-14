@@ -1,6 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
+  "globalDependencies": ["config/locales.json"],
   "tasks": {
     "setup": {
       "dependsOn": ["^setup"],
@@ -34,7 +35,7 @@
       "dependsOn": ["^build", "^check-types"]
     },
     "test": {
-      "dependsOn": ["^build", "^test"]
+      "dependsOn": ["^build"]
     },
     "dev": {
       "dependsOn": ["setup"],
@@ -48,7 +49,8 @@
       "cache": false,
       "persistent": true,
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "env": ["NEXT_*"]
+      "env": ["NEXT_*"],
+      "passThroughEnv": ["NODE_ENV"]
     },
     "e2e": {
       "cache": false,

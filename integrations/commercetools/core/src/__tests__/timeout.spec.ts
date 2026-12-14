@@ -1,3 +1,5 @@
+import { describe, it, beforeEach, afterEach, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import { ConfigService } from '@nestjs/config'
 import { classifyCommercetoolsError } from '../errors'
 import { ServerClientService } from '../server-client.service'
@@ -37,6 +39,9 @@ const serverClient = () =>
     getOrThrow: (key: string) => env[key],
   } as unknown as ConfigService).getClient()
 
+/** Lets the pending promise work run: setImmediate stays on Node's own timers. */
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+
 /** What the call has settled to once the timeout has passed: its error, or 'pending'. */
 async function afterTimeout(client: Client): Promise<unknown> {
   const call = client
@@ -44,17 +49,19 @@ async function afterTimeout(client: Client): Promise<unknown> {
     .get()
     .execute()
     .catch((error: unknown) => error)
-  await jest.advanceTimersByTimeAsync(COMMERCETOOLS_TIMEOUT_MS)
+  await settle()
+  mock.timers.tick(COMMERCETOOLS_TIMEOUT_MS)
+  await settle()
   return Promise.race([call, Promise.resolve('pending')])
 }
 
 describe('commercetools request timeout', () => {
   const original = global.fetch
   beforeEach(() => {
-    jest.useFakeTimers()
+    mock.timers.enable({ apis: ['setTimeout'] })
     global.fetch = silentApi as unknown as typeof fetch
     // AbortSignal.timeout runs on Node's own timers: the same timeout on the fake ones
-    jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    mock.method(AbortSignal, 'timeout', (ms: number) => {
       const controller = new AbortController()
       setTimeout(
         () => controller.abort(new DOMException('timed out', 'TimeoutError')),
@@ -65,12 +72,13 @@ describe('commercetools request timeout', () => {
   })
   afterEach(() => {
     global.fetch = original
-    jest.useRealTimers()
-    jest.restoreAllMocks()
+    mock.timers.reset()
+    mock.restoreAll()
   })
 
   it('ends a server call the platform never answers as a timeout', async () => {
-    expect(classifyCommercetoolsError(await afterTimeout(serverClient()))).toBe(
+    assert.equal(
+      classifyCommercetoolsError(await afterTimeout(serverClient())),
       'timeout'
     )
   })
@@ -78,7 +86,8 @@ describe('commercetools request timeout', () => {
   it('ends a server call whose token host never answers as a timeout', async () => {
     global.fetch = silentAuth as unknown as typeof fetch
 
-    expect(classifyCommercetoolsError(await afterTimeout(serverClient()))).toBe(
+    assert.equal(
+      classifyCommercetoolsError(await afterTimeout(serverClient())),
       'timeout'
     )
   })
@@ -90,7 +99,8 @@ describe('commercetools request timeout', () => {
       projectKey: 'project',
     })
 
-    expect(classifyCommercetoolsError(await afterTimeout(client))).toBe(
+    assert.equal(
+      classifyCommercetoolsError(await afterTimeout(client)),
       'timeout'
     )
   })

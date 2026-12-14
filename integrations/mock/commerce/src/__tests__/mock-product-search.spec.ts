@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
 import { ProductSearchService } from '../services'
 
 // faker is ESM-only, so the stub stops the service where it would start generating products
@@ -16,23 +18,21 @@ function createService() {
 }
 
 describe('mock ProductSearchService', () => {
-  it.each(['zzz-no-match', 'ZZZ', '  zzzqx '])(
-    'finds nothing for the reserved term "%s"',
-    async (query) => {
-      await expect(createService().searchProducts({ query })).resolves.toEqual({
+  for (const query of ['zzz-no-match', 'ZZZ', '  zzzqx ']) {
+    it(`finds nothing for the reserved term "${query}"`, async () => {
+      assert.deepEqual(await createService().searchProducts({ query }), {
         products: [],
         facets: [],
         total: 0,
       })
-    }
-  )
+    })
+  }
 
-  it.each(['pizzza', 'shirt'])(
-    'generates products for "%s", which does not start with the reserved prefix',
-    async (query) => {
-      await expect(createService().searchProducts({ query })).rejects.toThrow(
-        'generates products'
-      )
-    }
-  )
+  for (const query of ['pizzza', 'shirt']) {
+    it(`generates products for "${query}", which does not start with the reserved prefix`, async () => {
+      await assert.rejects(createService().searchProducts({ query }), {
+        message: /generates products/,
+      })
+    })
+  }
 })

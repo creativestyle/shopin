@@ -1,3 +1,5 @@
+import { describe, it, mock } from 'node:test'
+import assert from 'node:assert/strict'
 import { integration } from '..'
 import {
   classifyCommercetoolsError,
@@ -26,13 +28,16 @@ async function tokenError(fetch: () => Promise<Response>): Promise<unknown> {
 const answer = (status: number, body: object) => () =>
   Promise.resolve(new Response(JSON.stringify(body), { status }))
 
+/** Lets the pending promise work run: setImmediate stays on Node's own timers. */
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+
 /** What a token call settles to once the timeout has passed, when the auth host never answers. */
 async function afterTimeout(
   call: (service: OAuthTokenService) => Promise<unknown>
 ) {
-  jest.useFakeTimers()
+  mock.timers.enable({ apis: ['setTimeout'] })
   // AbortSignal.timeout runs on Node's own timers: the same timeout on the fake ones
-  jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+  mock.method(AbortSignal, 'timeout', (ms: number) => {
     const controller = new AbortController()
     setTimeout(
       () => controller.abort(new DOMException('timed out', 'TimeoutError')),
@@ -50,12 +55,14 @@ async function afterTimeout(
     const result = call(new OAuthTokenService(config as never)).catch(
       (error: unknown) => error
     )
-    await jest.advanceTimersByTimeAsync(COMMERCETOOLS_TIMEOUT_MS)
+    await settle()
+    mock.timers.tick(COMMERCETOOLS_TIMEOUT_MS)
+    await settle()
     return await Promise.race([result, Promise.resolve('pending')])
   } finally {
     global.fetch = original
-    jest.useRealTimers()
-    jest.restoreAllMocks()
+    mock.timers.reset()
+    mock.restoreAll()
   }
 }
 
@@ -65,7 +72,7 @@ describe('token calls the auth host never answers', () => {
       service.requestToken({ grantType: 'client_credentials', formData: {} })
     )
 
-    expect(classifyCommercetoolsError(error)).toBe('timeout')
+    assert.equal(classifyCommercetoolsError(error), 'timeout')
   })
 
   it('ends a token revocation as a timeout', async () => {
@@ -73,7 +80,7 @@ describe('token calls the auth host never answers', () => {
       service.revokeToken('token', 'access_token')
     )
 
-    expect(classifyCommercetoolsError(error)).toBe('timeout')
+    assert.equal(classifyCommercetoolsError(error), 'timeout')
   })
 })
 
@@ -83,22 +90,22 @@ describe('classifyCommercetoolsError on the token endpoint', () => {
       Promise.reject(new TypeError('fetch failed'))
     )
 
-    expect(classifyCommercetoolsError(error)).toBe('unavailable')
+    assert.equal(classifyCommercetoolsError(error), 'unavailable')
   })
 
   it('reads a 503 from the auth host as unavailable', async () => {
     const error = await tokenError(answer(503, { error: 'unavailable' }))
 
-    expect(classifyCommercetoolsError(error)).toBe('unavailable')
+    assert.equal(classifyCommercetoolsError(error), 'unavailable')
   })
 
   it('leaves rejected credentials to the sign-in flow', async () => {
     const error = await tokenError(answer(400, { error: 'invalid_grant' }))
 
-    expect(classifyCommercetoolsError(error)).toBeUndefined()
+    assert.equal(classifyCommercetoolsError(error), undefined)
   })
 })
 
 it('is the classifier the commercetools sign-in integration declares', () => {
-  expect(integration.classifyError).toBe(classifyCommercetoolsError)
+  assert.equal(integration.classifyError, classifyCommercetoolsError)
 })

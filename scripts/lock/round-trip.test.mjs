@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { loadConfig, setup } from "../setup.mjs";
-import { COMMITTED, REPO, withShop } from "../test-shop.mjs";
+import { COMMITTED, REPO, withShop, writeConfig } from "../test-shop.mjs";
 import { use } from "../use.mjs";
 
 test(
@@ -44,16 +44,25 @@ test(
       }
     };
     const lock = readFileSync(join(root, "package-lock.json"), "utf8");
-    const { commerce, auth } = await loadConfig(root);
-    assert.deepEqual(
-      await use(root, ["commerce", "commercetools", "auth", "commercetools"]),
-      { ok: true },
-    );
+    const config = await loadConfig(root);
+    const { commerce, auth } = config;
+    const write = (changes) =>
+      writeConfig(
+        root,
+        Object.entries({ ...config, ...changes, auth: "commercetools" })
+          .map(([key, value]) => `  ${key}: ${JSON.stringify(value)},`)
+          .join("\n"),
+      );
+    // commercetools commerce needs its storeKeys, which use cannot give: written into the config, as by hand
+    const storeKeys = { "en-US": "us-store", "de-DE": "eu-store" };
+    write({ commerce: { use: "commercetools", options: { storeKeys } } });
     assert.equal((await setup(root, { exec })).ok, true);
     assert.match(
       readFileSync(join(root, "package-lock.json"), "utf8"),
       /"node_modules\/@commercetools\/platform-sdk"/,
     );
+    // use refuses a switch that drops options: moved aside by hand first, as its error says
+    write({ commerce: "commercetools" });
     assert.deepEqual(await use(root, ["commerce", commerce, "auth", auth]), {
       ok: true,
     });

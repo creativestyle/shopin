@@ -1,6 +1,7 @@
 /**
  * Search: the header search's suggestions lead to a product, a submitted term
- * to its results, and a term without matches to an empty state with a way back.
+ * to its results, a synonym to the same results as its term, and a term
+ * without matches to an empty state with a way back.
  */
 
 import { ITEMS_PER_PAGE } from '@config/constants'
@@ -9,9 +10,11 @@ import {
   atPath,
   chooseSearchProduct,
   expectHomePage,
+  expectNamesHoldTermNotSynonym,
   expectPagination,
   expectProductPage,
   expectSearchProducts,
+  expectSearchResults,
   openRoute,
   openSearch,
   pickSearchWord,
@@ -19,8 +22,9 @@ import {
   readOtherSearchWord,
   readPageHeadings,
   readProductHref,
-  readSearchResultCount,
+  readSearchResults,
   readUniqueProductName,
+  searchFromHome,
   searchPage,
   searchPopup,
   submitSearch,
@@ -55,22 +59,35 @@ test.describe('Search', { tag: '@search' }, () => {
     async ({ page }) => {
       const term = TEST_DATA.searchTerm
 
-      await openRoute(page, ROUTES.home)
-      await openSearch(page)
-      await submitSearch(page, term)
-      await expect(page).toHaveURL(atPath(ROUTES.search(term)))
-
-      const count = await readSearchResultCount(page, term)
+      await searchFromHome(page, term)
+      const { count } = await readSearchResults(page, term)
       expect(count).toBeGreaterThan(0)
-      await expect(productList.tiles(page)).toHaveCount(
-        Math.min(count, ITEMS_PER_PAGE)
-      )
       await expectPagination(page, Math.ceil(count / ITEMS_PER_PAGE))
 
       const name = await readUniqueProductName(productList.tiles(page), term)
       const href = await readProductHref(productList.tile(page, name))
       await productList.tile(page, name).click()
       await expectProductPage(page, href)
+    }
+  )
+
+  test(
+    'a synonym finds the same products as its search term',
+    { tag: ['@desktop', '@priority-medium', '@unverified'] },
+    async ({ page }) => {
+      test.skip(
+        !TEST_DATA.searchSynonym,
+        'the test data names no search synonym'
+      )
+      const { term, synonym } = TEST_DATA.searchSynonym!
+
+      await searchFromHome(page, term)
+      const results = await readSearchResults(page, term)
+      expect(results.count).toBeGreaterThan(0)
+      expectNamesHoldTermNotSynonym(results.names, term, synonym)
+
+      await searchFromHome(page, synonym)
+      await expectSearchResults(page, synonym, results)
     }
   )
 

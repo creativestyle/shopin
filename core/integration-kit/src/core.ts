@@ -2,7 +2,12 @@
  * The kit's core: checking a shop config and the demo's selections. For setup, the BFF, the storefront and the demo,
  * never for an integration: its `@core/integration-kit/core` import fails the boundary lint and the type check.
  */
-import { CATEGORIES, type Category, type IntegrationDescriptor } from './index'
+import {
+  CATEGORIES,
+  type Category,
+  type IntegrationDescriptor,
+  type IntegrationOptions,
+} from './index'
 
 export const REQUIRED_CATEGORIES: readonly Category[] = ['commerce']
 
@@ -19,11 +24,22 @@ export interface ResolvedShop {
   categories: Record<Category, string[]>
   /** The shop's own categories, each declared one with the ids in use (none: empty) */
   own: Record<string, string[]>
+  /** Per category (SHOPin's or the shop's own) and integration id, the options the config gives it. */
+  options: Partial<Record<string, Record<string, IntegrationOptions>>>
 }
 
 export type ResolveResult =
   | { ok: true; shop: ResolvedShop }
   | { ok: false; errors: string[] }
+
+const isChoiceWithOptions = (
+  choice: unknown
+): choice is { use: string; options: IntegrationOptions } =>
+  !!choice &&
+  typeof choice === 'object' &&
+  typeof (choice as { use?: unknown }).use === 'string' &&
+  !!(choice as { options?: unknown }).options &&
+  typeof (choice as { options?: unknown }).options === 'object'
 
 const isCategory = (key: string): key is Category =>
   (CATEGORIES as readonly string[]).includes(key)
@@ -116,7 +132,10 @@ const isIntegrationId = (id: string) => /^[a-z0-9-]+$/.test(id) && id !== NONE
 
 export function resolveShop(
   config: unknown,
-  available: readonly AvailableIntegration[]
+  available: readonly AvailableIntegration[],
+  /** The variables set to a non-empty value (.env, the environment): setup passes them. Without them (the BFF at
+   * start, before .env is read) an option a variable can give is left to the integration's own check. */
+  setEnv?: ReadonlySet<string>
 ): ResolveResult {
   const errors: string[] = []
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
@@ -156,6 +175,7 @@ export function resolveShop(
   const own: Record<string, string[]> = Object.fromEntries(
     allowed.filter((c) => !isCategory(c)).map((c) => [c, []])
   )
+  const options: ResolvedShop['options'] = {}
 
   for (const [key, value] of entries) {
     if (key === 'demo' || key === 'categories') {
@@ -167,14 +187,25 @@ export function resolveShop(
       )
       continue
     }
-    const ids = typeof value === 'string' ? [value] : value
+    const choices: unknown[] = Array.isArray(value) ? value : [value]
+    const ids = choices.map((c) => (isChoiceWithOptions(c) ? c.use : c))
     if (
-      !Array.isArray(ids) ||
       ids.length === 0 ||
-      ids.some((id) => typeof id !== 'string')
+      !ids.every((id): id is string => typeof id === 'string')
     ) {
+      // { use, storeKeys } for { use, options: { storeKeys } }: name the shape rather than the integration
+      const unwrapped = choices.find(
+        (c): c is { use: string } =>
+          typeof (c as { use?: unknown })?.use === 'string' &&
+          Object.keys(c as object).some((k) => k !== 'use' && k !== 'options')
+      )
+      const extra =
+        unwrapped &&
+        Object.keys(unwrapped).find((k) => k !== 'use' && k !== 'options')
       errors.push(
-        `${key} must name an integration, e.g. ${key}: '${available.find((a) => a.descriptor.category === key)?.id ?? 'mock'}'.`
+        unwrapped
+          ? `${key}: options go under options, e.g. ${key}: { use: '${unwrapped.use}', options: { ${extra}: … } }.`
+          : `${key} must name an integration, e.g. ${key}: '${available.find((a) => a.descriptor.category === key)?.id ?? 'mock'}'.`
       )
       continue
     }
@@ -197,7 +228,40 @@ export function resolveShop(
         )
       }
     }
-    const used = [...new Set(ids as string[])]
+    for (const choice of choices) {
+      const id = isChoiceWithOptions(choice) ? choice.use : choice
+      const given = isChoiceWithOptions(choice) ? choice.options : {}
+      const required = Object.entries(
+        available.find((a) => a.id === id && a.descriptor.category === key)
+          ?.descriptor.options ?? {}
+      ).filter(
+        ([name, option]) =>
+          option.required &&
+          !(name in given) &&
+          !(option.env && (!setEnv || setEnv.has(option.env)))
+      )
+      for (const [name, { env }] of required) {
+        errors.push(
+          `${key} "${id}" needs the option "${name}"${env ? ` or ${env}` : ''}. Fix: give it in the shop config, e.g. ${key}: { use: '${id}', options: { ${name}: … } }${env ? `, or set ${env} in .env` : ''}.`
+        )
+      }
+    }
+    for (const choice of choices.filter(isChoiceWithOptions)) {
+      const optionNames = Object.keys(
+        available.find(
+          (a) => a.id === choice.use && a.descriptor.category === key
+        )?.descriptor.options ?? {}
+      )
+      for (const name of Object.keys(choice.options)) {
+        if (!optionNames.includes(name)) {
+          errors.push(
+            `${key} "${choice.use}" has no option "${name}". Its options: ${list(optionNames)}.`
+          )
+        }
+      }
+      ;(options[key] ??= {})[choice.use] = choice.options
+    }
+    const used = [...new Set(ids)]
     if (isCategory(key)) {
       categories[key] = used
     } else {
@@ -206,7 +270,8 @@ export function resolveShop(
   }
 
   for (const category of REQUIRED_CATEGORIES) {
-    if (!categories[category].length) {
+    // A category given in a shape not understood already has its error
+    if (!categories[category].length && !(category in config)) {
       const known = available
         .filter((a) => a.descriptor.category === category)
         .map((a) => a.id)
@@ -229,7 +294,7 @@ export function resolveShop(
 
   return errors.length
     ? { ok: false, errors }
-    : { ok: true, shop: { demo, categories, own } }
+    : { ok: true, shop: { demo, categories, own, options } }
 }
 
 /** One integration per category (`undefined`: the category is left out), as a demo visitor picks them. */

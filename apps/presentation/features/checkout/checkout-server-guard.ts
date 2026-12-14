@@ -11,6 +11,7 @@ import {
   createBffFetchWithCookies,
   type RequestCookie,
 } from '@/lib/bff/core/bff-fetch-server-with-cookies'
+import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
 import { logger } from '@/lib/logger'
 import { requestAuthId } from '@/lib/variant/request-auth'
 import { CartService } from '@/features/cart/cart-service'
@@ -95,6 +96,10 @@ async function getCartOrRedirect(): Promise<CartResponse | null> {
     const bffFetch = await createBffFetchWithCookies(requestCookies)
     cart = await new CartService(bffFetch).getCart()
   } catch (error) {
+    // A down BFF is an outage, not an empty cart: let the error boundary show it
+    if (error instanceof BffUnreachableError) {
+      throw error
+    }
     logger.warn(
       { error: error instanceof Error ? error.message : String(error) },
       'Checkout server guard: cart fetch failed'

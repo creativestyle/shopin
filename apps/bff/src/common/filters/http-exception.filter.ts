@@ -8,7 +8,7 @@ import {
 import type { Request } from 'express'
 import type { ZodError } from 'zod'
 import { PUBLIC_ERROR_CODES } from '@core/contracts/core/error-codes'
-import type { NestExceptionForLog } from '../logger/logger.config'
+import { BFF_LAYER, type NestExceptionForLog } from '../logger/logger.config'
 import { FrontendInputValidationException } from '../validation/frontend-input-validation.exception'
 import { FrontendSafeException } from '../errors/frontend-safe.exception'
 
@@ -20,7 +20,6 @@ type ErrorBody = ErrorCode &
     | { statusCode: 400; message: string; issues?: ZodError['issues'] }
     | { statusCode: 400; message: string; reason: string }
     | { statusCode: 401; message: string }
-    | { statusCode: 402; message: string }
     | { statusCode: 403; message: string }
     | { statusCode: 404; message: string }
     | { statusCode: 409; message: string }
@@ -36,10 +35,6 @@ const STATUS_BODY_MAP: Record<number, ErrorBody> = {
   [HttpStatus.UNAUTHORIZED]: {
     statusCode: 401,
     message: 'Unauthorized',
-  },
-  [HttpStatus.PAYMENT_REQUIRED]: {
-    statusCode: 402,
-    message: 'Payment Required',
   },
   [HttpStatus.FORBIDDEN]: {
     statusCode: 403,
@@ -65,6 +60,9 @@ const DEFAULT_ERROR_BODY: ErrorBody = {
   message: 'Internal server error',
 }
 
+/** Set on 5xx bodies only when BFF_ERROR_DETAILS is true; off by default. */
+type DevErrorDetail = { layer?: string; detail?: string }
+
 type RequestWithNestException = Request & {
   __nestException?: NestExceptionForLog
 }
@@ -80,7 +78,26 @@ export class HttpErrorFilter implements ExceptionFilter {
     const body = this.mapExceptionToErrorBody(exception, status)
     this.attachExceptionForLog(exception, request, body.statusCode)
 
-    response.status(body.statusCode).json(body)
+    response
+      .status(body.statusCode)
+      .json({ ...body, ...this.getDevErrorDetail(exception, body.statusCode) })
+  }
+
+  private getDevErrorDetail(
+    exception: unknown,
+    status: number
+  ): DevErrorDetail {
+    if (
+      process.env.BFF_ERROR_DETAILS !== 'true' ||
+      status < HttpStatus.INTERNAL_SERVER_ERROR
+    ) {
+      return {}
+    }
+    return {
+      layer: BFF_LAYER,
+      detail:
+        exception instanceof Error ? exception.message : String(exception),
+    }
   }
 
   private getStatusFromException(exception: unknown): number {
