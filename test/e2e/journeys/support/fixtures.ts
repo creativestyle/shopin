@@ -39,6 +39,7 @@ import {
 } from './bff-api'
 import { journeyStorageState } from './cookies'
 import { faultProxy, type FaultProxy } from './faults'
+import { LOCALE, OTHER_LOCALE } from './i18n'
 import { logCreated } from './run'
 import { newPassword, uniqueEmail } from './test-data'
 
@@ -165,14 +166,15 @@ async function cleanUpSession(context: BrowserContext, testInfo: TestInfo) {
   if (!CLEANS_UP) {
     return
   }
-  // The mock forgets everything with its BFF; other backends keep it
-  const api = bffApi(context.request)
-  for (const [kind, empty] of [
-    ['cart', emptyCart],
-    ['wishlist', emptyWishlist],
+  // The mock forgets everything with its BFF; other backends keep it.
+  // Each store keeps its own cart, so a test that switched stores left one in each
+  for (const [kind, empty, locale] of [
+    ['cart', emptyCart, LOCALE],
+    ['cart', emptyCart, OTHER_LOCALE],
+    ['wishlist', emptyWishlist, LOCALE],
   ] as const) {
     try {
-      const id = await empty(api)
+      const id = await empty(bffApi(context.request, undefined, locale))
       if (id) {
         logCreated({ kind, id, cleaned: true })
       }
