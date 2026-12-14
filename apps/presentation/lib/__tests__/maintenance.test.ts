@@ -40,11 +40,14 @@ describe('maintenance switch', () => {
     )
   })
 
-  it('refuses "ture", naming the variable', () => {
-    expect(() =>
-      createMaintenance({ MAINTENANCE_MODE: 'ture' }, false)
-    ).toThrow(/MAINTENANCE_MODE/)
-  })
+  it.each(['ture', '1', 'on', 'yes'])(
+    'refuses "%s", naming the variable',
+    (value) => {
+      expect(() =>
+        createMaintenance({ MAINTENANCE_MODE: value }, false)
+      ).toThrow(/MAINTENANCE_MODE/)
+    }
+  )
 
   it.each(['1h', '0', '-60'])('refuses a Retry-After of "%s"', (value) => {
     expect(() => on({ MAINTENANCE_RETRY_AFTER: value })).toThrow(
