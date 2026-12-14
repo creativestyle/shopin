@@ -81,6 +81,8 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 | `npm run check-dependencies` | `npm audit --audit-level=critical`.                                                |
 | `npm run start:local`        | Run production builds locally (run `npm run build` first).                         |
 
+**Performance budgets** — CI fails on a client chunk or a page's first-load JavaScript over its budget, and runs Lighthouse on the shop build; see [test/e2e/README.md](test/e2e/README.md#performance-budgets). Per-route bundle breakdown: `npm run analyze -w @apps/presentation`.
+
 **Contentful migrations** — Run from the package: `npm run migrate -w @integrations/contentful-migration --` (from root) or `npm run migrate --` from [integrations/contentful/migration](integrations/contentful/migration/README.md). See that README for subcommands.
 
 ## Vendor and demo tests

@@ -146,6 +146,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - closes a dropped route without answering
   - the storefront server goes through the proxy too
 
+#### smoke/js-budget.spec.ts
+
+- **First-load JS budget**
+  - home
+  - category page
+  - product page
+  - cart with a line
+  - checkout review step
+
 #### smoke/storefront-routes.spec.ts
 
 - **Storefront routes**
@@ -378,6 +387,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `declineOnDemoPaymentPage(page)` — Declines the payment on the demo payment page and waits for the payment step.
 - `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart.
 - `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
+- `expectFirstLoadJsWithinBudget(page, path)` — Opens `path` with the HTTP cache off, checks it stayed there, and checks the scripts that arrived before `load`, gzipped, stay within the route budget.
 - `findProducts(page, count)` — Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses.
 - `findProductUrls(page, count)` — Opens the test-data category and returns the product pages of `count` products it lists, each under a name no other tile uses.
 - `findProductUrl(page)` — Opens the test-data category and returns the URL of a product it lists.

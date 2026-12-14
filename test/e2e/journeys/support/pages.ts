@@ -9,6 +9,7 @@ import {
   type BrowserContext,
   type Locator,
   type Page,
+  type Response,
 } from '@playwright/test'
 import {
   ITEMS_PER_PAGE,
@@ -18,6 +19,11 @@ import {
 } from '@config/constants'
 import { STOREFRONT_URL } from '../../config'
 import { INJECTED_FAULT_MESSAGE } from '../../fault-proxy/server'
+import {
+  gzippedBytes,
+  KB,
+  ROUTE_FIRST_LOAD_JS_KB,
+} from '../../performance/budgets'
 import type { Account } from './fixtures'
 import {
   escapeRegExp,
@@ -1964,6 +1970,45 @@ export async function openRoute(
   if (heading) {
     await expect(layout.pageHeadings(page)).not.toHaveCount(0)
   }
+}
+
+/** Opens `path` with the HTTP cache off, checks it stayed there, and checks the scripts that arrived before `load`, gzipped, stay within the route budget. */
+export async function expectFirstLoadJsWithinBudget(page: Page, path: string) {
+  // Chromium only (both journey projects): earlier steps must not serve scripts from cache
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Network.enable')
+  await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
+
+  // Off the previous page first: its late scripts are neither counted nor read after it is gone,
+  // and the next `load` is the measured page's
+  await page.goto('about:blank')
+
+  const scripts: Promise<{ url: string; bytes: number }>[] = []
+  const onResponse = (response: Response) => {
+    if (response.request().resourceType() === 'script') {
+      scripts.push(
+        response
+          .body()
+          .then((body) => ({ url: response.url(), bytes: gzippedBytes(body) }))
+      )
+    }
+  }
+  page.on('response', onResponse)
+  // Chunks loaded after `load` (next/dynamic) are left to the chunk budget
+  page.once('load', () => page.off('response', onResponse))
+  await openRoute(page, path)
+  // A checkout guard's redirect would measure another page
+  await expect(page).toHaveURL(atPath(path))
+
+  const loaded = (await Promise.all(scripts)).sort((a, b) => b.bytes - a.bytes)
+  const total = loaded.reduce((sum, { bytes }) => sum + bytes, 0)
+  const list = loaded
+    .map(({ url, bytes }) => `${(bytes / KB).toFixed(1)} kB ${url}`)
+    .join('\n')
+  expect(
+    total,
+    `first-load JS of ${path}: ${(total / KB).toFixed(1)} kB, budget ${ROUTE_FIRST_LOAD_JS_KB} kB\n${list}`
+  ).toBeLessThanOrEqual(ROUTE_FIRST_LOAD_JS_KB * KB)
 }
 
 /** Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses. */
