@@ -200,15 +200,6 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `waitForAnimations(page)` _(this file only)_ — Waits until every finite animation and transition has finished: contrast read mid-fade is wrong.
 - `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule; lists each violation with its elements.
 
-#### journeys/support/accessibility.ts
-
-- `CHECKED_PAGES`: `'home'`, `'category page'`, `'product page'`, `'cart with a line'`, `'billing step'`, `'sign-in page'` — The pages the HTML check covers, each opened the way a shopper reaches it.
-- `HTML_RULES_OFF` — Every validator rule the HTML check turns off, with the reason.
-- `HTML_LIMITED_BOT_UA` — The HTML check asks as a bot Next.js serves blocking metadata to. For browsers Next.js streams `generateMetadata`'s tags (a `<title>` too) into `<body>` once they resolve, by design (Next.js docs, generateMetadata: "Streaming metadata"); the rest of the document is the same.
-- `HTML_FROM_BROWSER`: `'cart with a line'` — Pages the HTML check reads from the browser instead of the server, with the reason.
-- `expectValidHtml(page, name)` — Checks the HTML of the page `name` against the HTML standard: as the server sends it for the page's URL, with the page's cookies, or as the browser shows it for the pages in HTML_FROM_BROWSER.
-- `serverHtml(page)` _(this file only)_ — The HTML the server sends for the page's URL, with the page's cookies.
-
 #### journeys/support/bff-api.ts
 
 - `UUID_V4` — A UUID v4, the form of a BFF correlation id.
@@ -476,6 +467,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `MOCK_DATA`: `'en-US'`, `'de-DE'`
 - `MOCK_PSP_PAGE`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page: an imitation of a foreign page, so the same in every locale.
+
+#### journeys/support/valid-html.ts
+
+- `CHECKED_PAGES`: `'home'`, `'category page'`, `'product page'`, `'cart with a line'`, `'billing step'`, `'sign-in page'` — The pages the HTML check covers, each opened the way a shopper reaches it.
+- `HTML_RULES_OFF` — Every validator rule the HTML check turns off, with the reason.
+- `HTML_LIMITED_BOT_UA` — The HTML check asks as a bot Next.js serves blocking metadata to. For browsers Next.js streams `generateMetadata`'s tags (a `<title>` too) into `<body>` once they resolve, by design (Next.js docs, generateMetadata: "Streaming metadata"); the rest of the document is the same.
+- `HTML_FROM_BROWSER`: `'cart with a line'` — Pages the HTML check reads from the browser instead of the server, with the reason.
+- `expectValidHtml(page, name)` — Checks the HTML of the page `name` against the HTML standard: as the server sends it for the page's URL, with the page's cookies, or as the browser shows it for the pages in HTML_FROM_BROWSER.
+- `serverHtml(page)` _(this file only)_ — The HTML the server sends for the page's URL, with the page's cookies.
 
 ## Platform
 

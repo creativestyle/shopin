@@ -4,10 +4,7 @@
  * Validator rules turned off are listed with their reason in HTML_RULES_OFF.
  */
 
-import {
-  CHECKED_PAGES,
-  expectValidHtml,
-} from '../journeys/support/accessibility'
+import { CHECKED_PAGES, expectValidHtml } from '../journeys/support/valid-html'
 import { test } from '../journeys/support/fixtures'
 
 const TAGS = ['@desktop', '@priority-high', '@unverified']
