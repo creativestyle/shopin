@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
+  DEMO_DEPENDENCIES,
   DEMO_GENERATED,
   IMAGES_GENERATED,
   STOREFRONT_GENERATED,
@@ -14,8 +15,20 @@ import {
 } from "./setup.mjs";
 import { REPO } from "./test-shop.mjs";
 
-// demo/ too: setup imports its packages into the storefront (DEMO_GENERATED); a shop may delete it
-const STOREFRONT_ROOTS = ["apps/presentation", "demo"];
+// The storefront and the demo packages setup puts into it (DEMO_DEPENDENCIES), found by package name; a shop may
+// delete demo/
+const demoPackage = (root) => {
+  const file = join(REPO, root, "package.json");
+  return existsSync(file) && JSON.parse(readFileSync(file, "utf8")).name;
+};
+const STOREFRONT_ROOTS = [
+  "apps/presentation",
+  ...(existsSync(join(REPO, "demo")) ? readdirSync(join(REPO, "demo")) : [])
+    .map((dir) => `demo/${dir}`)
+    .filter((root) =>
+      DEMO_DEPENDENCIES.presentation.includes(demoPackage(root)),
+    ),
+];
 
 test("the storefront names no variable an integration declares under its vendor's prefix", async () => {
   const { available } = await findIntegrations(REPO, await loadConfig(REPO));
