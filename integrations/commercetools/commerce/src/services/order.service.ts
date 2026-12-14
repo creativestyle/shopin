@@ -28,10 +28,11 @@ export class OrderService {
     'paymentInfo.payments[*]',
   ] satisfies string[]
 
-  // Order detail resolves the shipping method for its deliveryTime custom field
+  // Order detail resolves the shipping method for its deliveryTime custom field, and the applied codes' text
   private static readonly ORDER_DETAIL_EXPAND = [
     ...OrderService.ORDER_EXPAND,
     'shippingInfo.shippingMethod',
+    'discountCodes[*].discountCode',
   ] satisfies string[]
 
   // Minimal expansion for list view - just need first item image
