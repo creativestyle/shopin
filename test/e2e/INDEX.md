@@ -23,7 +23,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/auth/register-sign-in.spec.ts
 
 - **Register, sign in, guest cart kept**
-  - guest registers and keeps both cart lines
+  - guest registers and keeps both cart lines, before signing in and after
   - customer signs in with a guest line and keeps it beside their earlier line
   - signing out leaves no customer lines in the cart
   - after sign-out the account and orders lead to sign-in without customer data
