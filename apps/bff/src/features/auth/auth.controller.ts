@@ -155,12 +155,10 @@ export class AuthController {
           : statusCode >= 500
             ? 'error'
             : 'unknown',
-      () =>
-        this.handleAuthWithCartSetup(
-          req,
-          'register',
-          () => this.authService.register(registerRequest),
-          RegisterResponseSchema
+      // Sign-up signs nobody in: the guest keeps the cart and wishlist until the first sign-in merges them
+      async () =>
+        RegisterResponseSchema.strip().parse(
+          await this.authService.register(registerRequest)
         )
     )
   }
