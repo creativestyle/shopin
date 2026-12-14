@@ -148,7 +148,8 @@ export const MainNavigation: React.FC<MainNavigationProps> = ({
       {hasActiveDropdown &&
         mounted &&
         createPortal(
-          <div
+          <nav
+            aria-label={activeItem.text}
             className='absolute inset-x-0 z-50 bg-white shadow-lg'
             style={{ top: `${dropdownTop}px` }}
             onMouseEnter={handleDropdownMouseEnter}
@@ -227,7 +228,7 @@ export const MainNavigation: React.FC<MainNavigationProps> = ({
                 )}
               </div>
             </div>
-          </div>,
+          </nav>,
           document.body
         )}
     </div>
