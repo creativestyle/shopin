@@ -45,9 +45,9 @@ export const ThumbnailSelector: React.FC<ThumbnailSelectorProps> = ({
             aria-label={opt.label}
             title={opt.label}
           >
-            <span
+            <div
               className={cn(
-                'relative block size-full cursor-pointer overflow-hidden rounded',
+                'relative size-full cursor-pointer overflow-hidden rounded',
                 layout === 'grid'
                   ? 'aspect-square w-full'
                   : 'size-full max-h-15 min-h-10 max-w-15'
@@ -61,7 +61,7 @@ export const ThumbnailSelector: React.FC<ThumbnailSelectorProps> = ({
                 height={layout === 'grid' ? 200 : 60}
                 className='size-full object-contain'
               />
-            </span>
+            </div>
           </button>
         )
       })}

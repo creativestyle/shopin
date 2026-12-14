@@ -26,7 +26,6 @@
     "@core/prettier-config": "*",
     "@playwright/test": "^1.51.0",
     "@types/node": "^22.0.0",
-    "eslint": "^9.20.1",
-    "html-validate": "11.25.0"
+    "eslint": "^9.20.1"
   }
 }

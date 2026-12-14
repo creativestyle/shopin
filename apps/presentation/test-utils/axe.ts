@@ -6,7 +6,7 @@ import axe from 'axe-core'
  * the pages and overlays it opens: not on the account overview or a form showing its errors. That check runs the WCAG 2.2 A and AA rules only: axe's best-practice rules (landmarks, headings, dialog names)
  * run here, on the components, and on no whole page.
  */
-export const AXE_RULES_OFF: Record<string, string> = {
+const AXE_RULES_OFF: Record<string, string> = {
   'color-contrast': 'needs computed colours; covered by the page-level check',
   'target-size': 'needs layout; covered by the page-level check',
 }

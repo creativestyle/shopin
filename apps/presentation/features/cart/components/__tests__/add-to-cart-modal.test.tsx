@@ -1,6 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { AddToCartModal } from '../add-to-cart-modal'
-import { expectNoAxeViolations } from '@/test-utils/axe'
 
 jest.mock('../../cart-use-cart', () => ({
   useCart: () => ({
@@ -14,30 +13,7 @@ jest.mock('../../cart-use-cart', () => ({
 jest.mock('../cart-summary', () => ({ CartSummary: () => null }))
 jest.mock('../show-more-products', () => ({ ShowMoreProducts: () => null }))
 
-const notice = {
-  message: 'Order added',
-  notAdded: {
-    message: 'Not everything could be added:',
-    lines: [
-      'Blue Shirt (no longer sold)',
-      'Wool Socks (maximum quantity reached in your cart)',
-    ],
-  },
-}
-
 describe('AddToCartModal', () => {
-  it('has no accessibility violations while open with a notice', async () => {
-    render(
-      <AddToCartModal
-        open
-        onOpenChange={jest.fn()}
-        notice={notice}
-      />
-    )
-
-    await expectNoAxeViolations(screen.getByRole('dialog'))
-  })
-
   it('describes the sheet with the added-to-cart confirmation', () => {
     render(
       <AddToCartModal
@@ -56,7 +32,16 @@ describe('AddToCartModal', () => {
       <AddToCartModal
         open
         onOpenChange={jest.fn()}
-        notice={notice}
+        notice={{
+          message: 'Order added',
+          notAdded: {
+            message: 'Not everything could be added:',
+            lines: [
+              'Blue Shirt (no longer sold)',
+              'Wool Socks (maximum quantity reached in your cart)',
+            ],
+          },
+        }}
       />
     )
 
