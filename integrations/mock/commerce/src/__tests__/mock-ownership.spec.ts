@@ -154,6 +154,19 @@ describe('mock customer, cart and order ownership', () => {
     )
   })
 
+  it('copies no empty guest cart at sign-up', async () => {
+    const services = createServices()
+    const guest = guestSession()
+    services.useToken(guest.accessToken)
+    await services.cart.createCart()
+    const customerId = await registerVerified(uniqueEmail())
+
+    signedUp(getSessionId(guest.accessToken)!, customerId)
+
+    services.useToken(signIn(customerId).accessToken)
+    assert.equal(await services.cart.getActiveCart(), null)
+  })
+
   it('merges the guest cart into the customer cart at sign-in, keeping the higher quantity of a shared line', async () => {
     const services = createServices()
     const customerId = await registerVerified(uniqueEmail())

@@ -186,13 +186,17 @@ export function moveGuestCartsToCustomer(
 
 onSignIn(moveGuestCartsToCustomer)
 
-/** At sign-up the account gets a copy of each guest cart's lines, in a cart of its own; the guest keeps theirs. */
+/** At sign-up the account gets a copy of each guest cart with lines, in a cart of its own; the guest keeps theirs. */
 export function copyGuestCartsToCustomer(
   guestSessionId: string,
   customerId: string
 ) {
   for (const guestCartId of ownCartIds(guestOwner(guestSessionId))) {
     const guestCart = cartStore.get(guestCartId)!
+    // as on commercetools: an empty cart is not copied
+    if (guestCart.lineItems.length === 0) {
+      continue
+    }
     const cartId = `mock-cart-${randomUUID()}`
     const empty: CartResponse = {
       id: cartId,
