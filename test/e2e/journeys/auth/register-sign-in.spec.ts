@@ -1,7 +1,8 @@
 /**
- * Register, sign in, guest cart kept: a guest's cart lines survive registering
- * and signing in, on the same device or another one, and join the customer's
- * earlier ones, a line both carts hold counted once; signing out takes the
+ * Register, sign in, guest cart kept: a guest's cart lines survive registering,
+ * stay in the guest's cart until sign-in, and are in the account at its first
+ * sign-in, on the same device or another one; they join the customer's earlier
+ * ones, a line both carts hold counted once; signing out takes the
  * customer's lines with it and closes the account pages.
  */
 
@@ -22,7 +23,7 @@ import { ROUTES } from '../support/test-data'
 
 test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
   test(
-    'guest registers and keeps both cart lines',
+    'guest registers and keeps both cart lines, before signing in and after',
     { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page, signUpAccount }) => {
       for (const href of await findProductUrls(page, 2)) {
@@ -32,6 +33,9 @@ test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
 
       await openRoute(page, ROUTES.signUp)
       await registerAndConfirm(page, signUpAccount)
+      await expectCartLines(page, names)
+
+      await openRoute(page, ROUTES.signIn)
       await signInAs(page, signUpAccount)
 
       await expectCartLines(page, names)
