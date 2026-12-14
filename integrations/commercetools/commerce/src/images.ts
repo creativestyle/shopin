@@ -13,19 +13,14 @@ const SIZES = [
 
 /** Product image hosts (`./images`, pure: client components bundle it) */
 export const images: readonly ImageSource[] = [
-  // The commercetools image CDN
+  // The commercetools image CDN, on every region and cloud: images.<region>.aws… and images.cdn.<region>.gcp…
   {
-    hosts: ['images.eu-central-1.aws.commercetools.com'],
+    hosts: ['commercetools.com'],
     loader: ({ src, width }) => {
       const suffix =
         SIZES.find(({ maxWidth }) => width <= maxWidth)?.suffix ?? '-zoom'
       // Keeps the extension, query and fragment around the suffix; extensionless URLs stay as they are
       return src.replace(/(\.[^./?#]+)(\?[^#]*)?(#.*)?$/, `${suffix}$1$2$3`)
     },
-  },
-  // The sample data's images: plain storage without size variants, so Next's optimizer sizes them; its bucket only
-  {
-    hosts: ['storage.googleapis.com'],
-    pathname: '/merchant-center-europe/sample-data/**',
   },
 ]

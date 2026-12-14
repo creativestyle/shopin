@@ -3,6 +3,18 @@ import type { MockApi } from '../client/client.module'
 
 type Faker = ReturnType<MockApi['getFaker']>
 
+/** The category the e2e journeys browse: its de-DE slug differs, so a language switch must look it up. */
+export const LOCALIZED_CATEGORY = {
+  slugByLocale: { 'en-US': 'e2e-journeys', 'de-DE': 'e2e-reisen' },
+}
+
+/** The slug a category is generated from: one per category, whichever language's slug is asked for. */
+export function canonicalCategorySlug(slug: string): string {
+  return Object.values(LOCALIZED_CATEGORY.slugByLocale).includes(slug)
+    ? LOCALIZED_CATEGORY.slugByLocale['en-US']
+    : slug
+}
+
 export function generateMockCategoryTree(
   faker: Faker,
   currentSlug: string,

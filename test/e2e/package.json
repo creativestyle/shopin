@@ -17,6 +17,7 @@
     "e2e:demo": "ts-node --project tsconfig.json scripts/e2e.ts --demo"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@config/constants": "*",
     "@config/shop": "*",
     "@core/contracts": "*",
