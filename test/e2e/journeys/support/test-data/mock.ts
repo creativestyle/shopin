@@ -23,6 +23,26 @@ const MOCK_LOCALIZED_PRODUCT = {
   name: 'Sleek Wooden Bike',
 }
 
+// The mock's store-specific data (integrations/mock/commerce): the de-DE
+// store's Product Selection leaves out the bike (STORE_ASSORTMENT), the
+// en-US store tailors the chair and each store prices the ball on its own
+// (STORE_PRODUCT_DATA). Names are the same in every locale
+const MOCK_STORE_ASSORTMENT_PRODUCT = {
+  path: '/p/e2e-product-outside-assortment',
+  name: 'Electronic Steel Bike',
+  categoryPath: '/c/e2e-store-assortment',
+  searchTerm: 'steel bike',
+}
+const MOCK_TAILORED_PRODUCT = {
+  path: '/p/e2e-tailored-product',
+  categoryPath: '/c/e2e-store-product-data',
+}
+const MOCK_PRICED_PRODUCT = {
+  name: 'Incredible Steel Ball',
+  categoryPath: '/c/e2e-store-product-data',
+  path: '/p/e2e-store-priced-product',
+}
+
 export const MOCK_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/e2e-journeys',
@@ -55,6 +75,18 @@ export const MOCK_DATA: IntegrationTestData = {
       name: 'DHL Express Delivery',
     },
     discountCode: MOCK_DISCOUNT_CODE,
+    storeAssortmentProduct: { ...MOCK_STORE_ASSORTMENT_PRODUCT, sold: true },
+    storeTailoredProduct: {
+      ...MOCK_TAILORED_PRODUCT,
+      name: 'Commuter Bike US Edition',
+      description:
+        'The US store edition of our commuter bike, with fenders and a rear rack for city rides.',
+      tailoring: {
+        metaTitle: 'Commuter Bike US Edition, only in the US store',
+        imageAlt: 'Commuter Bike US Edition with fenders and rear rack',
+      },
+    },
+    storePricedProduct: { ...MOCK_PRICED_PRODUCT, priceInCents: 12900 },
   },
   'de-DE': {
     categoryPath: '/c/e2e-journeys',
@@ -87,6 +119,14 @@ export const MOCK_DATA: IntegrationTestData = {
       name: 'DHL Expresslieferung',
     },
     discountCode: MOCK_DISCOUNT_CODE,
+    storeAssortmentProduct: { ...MOCK_STORE_ASSORTMENT_PRODUCT, sold: false },
+    storeTailoredProduct: {
+      ...MOCK_TAILORED_PRODUCT,
+      name: 'Soft Steel Chair',
+      description:
+        'Professional-grade Bacon perfect for großartig training and recreational use',
+    },
+    storePricedProduct: { ...MOCK_PRICED_PRODUCT, priceInCents: 9900 },
   },
 }
 

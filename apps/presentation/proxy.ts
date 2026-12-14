@@ -28,8 +28,17 @@ import {
 import { isAppRouteSegment } from '@/lib/app-route-segments'
 import { REQUEST_PATH_HEADER } from '@/lib/request-context/request-path'
 import { cmsPreview } from '@/lib/integrations.generated'
+import { createMaintenance } from '@/lib/maintenance'
 
 const intlMiddleware = createMiddleware(routing)
+// Read once, when the proxy loads; instrumentation.ts reads it at start, so a bad value stops `next start`
+const maintenance = createMaintenance(process.env, isSiteHttps())
+/**
+ * Pages that finish a payment started before maintenance: the shopper's return, the order confirmation it leads to
+ * (the BFF serves an order only to its owner's session) and the psp's own page, if it has one.
+ */
+const PAYMENT_FINISH =
+  /^(checkout\/payment\/return|checkout\/complete|demo\/payment\/[^/]+)$/
 
 const knownLocalePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
 const defaultLocalePrefix = getLocale(I18N_CONFIG.defaultLocale).urlPrefix
@@ -346,6 +355,28 @@ export default function proxy(request: NextRequest) {
   // and the resolved locale via x-middleware-rewrite — all preserved in our rewrites.
   const intlResponse = intlMiddleware(request)
   const ctx = buildRequestContext(request, intlResponse)
+
+  // A verified preview session passes (the CMS's cross-site iframe does not send the Lax bypass cookie), and so does
+  // a payment started before the switch: its return still settles it
+  // A browser intl sends to its language (a German one on `/`) gets the page in that language
+  const intlTarget = intlResponse.headers.get('location')
+  const blocked = maintenance?.(
+    request,
+    // A target without a locale prefix ('' for `/`) gets the default locale's page: urlPrefixToRfc falls back to it
+    intlTarget
+      ? new URL(intlTarget, request.url).pathname.split('/')[1]!
+      : ctx.locale,
+    PAYMENT_FINISH.test(
+      (ctx.firstIsLocale ? ctx.segments.slice(1) : ctx.segments).join('/')
+    ) ||
+      ctx.isDraftActive ||
+      isPreviewTokenValid(
+        request.nextUrl.searchParams.get(PREVIEW_TOKEN_INTERNAL_PARAM)
+      )
+  )
+  if (blocked) {
+    return blocked
+  }
 
   // For non-preview paths, pass intlMiddleware's locale-detection redirects through.
   // Preview skips this — locale-detection redirects would break the preview flow.
