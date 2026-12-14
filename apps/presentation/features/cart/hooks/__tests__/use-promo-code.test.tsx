@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cartKeys } from '../../cart-keys'
-import { PromoCodeError } from '../../lib/promo-code-error'
+import { PromoCodeError } from '../../promo-code-error'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
 import { usePromoCode } from '../use-promo-code'
 
@@ -49,7 +49,15 @@ describe('usePromoCode applyCode', () => {
     })
   })
 
-  it.each(['invalid', 'expired', 'notApplicable', 'alreadyApplied'] as const)(
+  it.each([
+    'invalid',
+    'inactive',
+    'outOfPeriod',
+    'notApplicable',
+    'usedUp',
+    'notCombinable',
+    'alreadyApplied',
+  ] as const)(
     'shows the %s message for a code rejected with that reason',
     async (reason) => {
       applyDiscountCode.mockRejectedValue(new PromoCodeError(reason))
@@ -92,7 +100,7 @@ describe('usePromoCode applyCode', () => {
   })
 
   it('reports errors inline only, without a toast, and keeps the cart query', async () => {
-    applyDiscountCode.mockRejectedValue(new PromoCodeError('expired'))
+    applyDiscountCode.mockRejectedValue(new PromoCodeError('outOfPeriod'))
     const queryClient = new QueryClient()
     const before = { id: 'cart-1' }
     queryClient.setQueryData(cartKeys.all, before)

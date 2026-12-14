@@ -19,7 +19,7 @@ function lineItem(overrides: Partial<LineItem> = {}): LineItem {
 }
 
 describe('mapDiscountCodes', () => {
-  it('marks only MatchesCart codes as applied', () => {
+  it('marks only MatchesCart codes as applied and gives the others their reason', () => {
     assert.deepEqual(
       mapDiscountCodes([
         {
@@ -41,7 +41,7 @@ describe('mapDiscountCodes', () => {
       ]),
       [
         { id: 'dc-1', code: 'SAVE10', applied: true },
-        { id: 'dc-2', code: 'OLD', applied: false },
+        { id: 'dc-2', code: 'OLD', applied: false, reason: 'notApplicable' },
       ]
     )
   })
@@ -349,5 +349,36 @@ describe('mapCartToResponse payment', () => {
     )
 
     assert.equal(response.paymentInfo, undefined)
+  })
+})
+
+describe('mapCartToResponse gift lines', () => {
+  it('marks a line a cart discount added as a gift, and only that one', () => {
+    const cart = {
+      id: 'cart-1',
+      version: 1,
+      totalPrice: money(2000),
+      lineItems: [
+        lineItem({ lineItemMode: 'Standard' }),
+        lineItem({
+          id: 'li-gift',
+          quantity: 1,
+          lineItemMode: 'GiftLineItem',
+          totalPrice: money(0),
+        }),
+      ],
+    } as CartApiResponse
+
+    const mapped = mapCartToResponse(cart, 'en-US')
+    const { lineItems } = mapped
+
+    assert.deepEqual(
+      lineItems.map(({ id, isGift }) => ({ id, isGift })),
+      [
+        { id: 'li-1', isGift: undefined },
+        { id: 'li-gift', isGift: true },
+      ]
+    )
+    assert.equal(CartResponseSchema.safeParse(mapped).success, true)
   })
 })

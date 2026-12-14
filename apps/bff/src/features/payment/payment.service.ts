@@ -14,12 +14,16 @@ import { CartService } from '../cart/cart.service'
 import { OrderService } from '../order/order.service'
 import { CookieService } from '../../common/storage/cookie.service'
 import { PaymentNotifier } from './payment-notifier'
+import { FrontendSafeException } from '../../common/errors/frontend-safe.exception'
 import type {
   PaymentMethodsResponse,
   PaymentReturnResponse,
   SetPaymentMethodRequest,
 } from '@core/contracts/cart/payment-method'
-import type { CartResponse } from '@core/contracts/cart/cart'
+import {
+  CartVersionConflictError,
+  type CartResponse,
+} from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
 import type {
   PaidOrder,
@@ -162,21 +166,51 @@ export class PaymentService {
         throw inProgress
       }
     }
+    // Only now: no earlier payment can still pay, so the total may change. A code that stopped applying would charge
+    // without the discount the shopper expects, or fail the order after payment; it stays on the cart to remove.
+    const current = await this.cartService
+      .getCart({ withInventory: false, recalculate: true })
+      .catch((error: unknown) => {
+        // A write raced the recalculation twice: not "order exists" (409), just try again
+        throw error instanceof CartVersionConflictError
+          ? new HttpException(
+              'The cart changed meanwhile',
+              HttpStatus.SERVICE_UNAVAILABLE
+            )
+          : error
+      })
+    if (!current) {
+      throw new NotFoundException('No cart to pay for')
+    }
+    const stale = current.discountCodes?.find((code) => !code.applied)
+    if (stale) {
+      throw new FrontendSafeException(stale.reason ?? 'notApplicable')
+    }
     const payment = await paymentService.createPayment({
       cartId: cart.id,
-      amount: cart.grandTotal,
+      amount: current.grandTotal,
     })
     try {
       await cartPaymentService.startPayment(cart.id, {
         id: payment.paymentId,
-        amount: cart.grandTotal,
+        amount: current.grandTotal,
         after: attempts.at(-1)?.id,
       })
     } catch (error) {
-      // No attempt records this payment, so nothing else would close it
-      await paymentService.cancelPayment(payment.paymentId).catch(() => false)
-      // Another start of the cart won meanwhile (two tabs): its payment is the one in progress
-      throw error instanceof ConflictException ? inProgress : error
+      // A 5xx or no answer may have recorded the attempt: read, never started twice. Recorded: it goes on
+      const recorded =
+        error instanceof HttpException &&
+        error.getStatus() >= 500 &&
+        (await cartPaymentService
+          .getPaymentAttempts(cart.id)
+          .then((now) => now.some(({ id }) => id === payment.paymentId))
+          .catch(() => false))
+      if (!recorded) {
+        // No attempt records this payment, so nothing else would close it
+        await paymentService.cancelPayment(payment.paymentId).catch(() => false)
+        // Another start of the cart won meanwhile (two tabs): its payment is the one in progress
+        throw error instanceof ConflictException ? inProgress : error
+      }
     }
     this.notifier.remember(
       payment.paymentId,
@@ -281,11 +315,13 @@ export class PaymentService {
     if (existing) {
       return ordered(existing)
     }
-    // Any refusal asks for the order first: another caller may have ordered the cart. A cart written to between check
-    // and order (409) is checked and ordered once more
+    // Any refusal, a 5xx or no answer asks for the order first: another caller, or the lost call itself, may have
+    // ordered the cart. A cart written to between check and order (409), or a first 5xx that made no order, is ordered
+    // once more; a second 5xx is left for the next return or notification
     for (let attempt = 1; ; attempt++) {
       let refused = 'Paid amount differs from the cart total'
       let retry = false
+      let lost: HttpException | undefined
       try {
         const order = await paidOrderService.createOrder(
           result.cartId,
@@ -295,14 +331,25 @@ export class PaymentService {
           return { status: 'paid', order }
         }
       } catch (error) {
-        // A 5xx or no answer is left for the next return or notification
-        if (!(error instanceof HttpException) || error.getStatus() >= 500) {
+        if (!(error instanceof HttpException)) {
           throw error
         }
-        retry = error instanceof ConflictException && attempt === 1
+        if (error.getStatus() >= 500) {
+          if (attempt > 1) {
+            throw error
+          }
+          lost = error
+        }
+        retry =
+          (lost !== undefined || error instanceof ConflictException) &&
+          attempt === 1
         refused = `Order refused: ${error.message}`
       }
-      const found = await paidOrderService.findOrder(result.cartId)
+      const found = await paidOrderService
+        .findOrder(result.cartId)
+        .catch((readError: unknown) => {
+          throw lost ?? readError
+        })
       if (found) {
         return ordered(found)
       }

@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import { addToast } from '@/components/ui/toast'
 import { cartKeys } from '@/features/cart/cart-keys'
+import { PromoCodeError } from '@/features/cart/promo-code-error'
 import { useInitiatePayment } from '../use-initiate-payment'
 
 const mockInitiatePayment = jest.fn()
@@ -25,16 +26,25 @@ function renderInitiatePayment() {
   const getCart = jest
     .fn()
     .mockResolvedValueOnce({ id: 'cart-1' })
-    .mockResolvedValue(null)
+    // Answers a while later, so a view emptied while it waits would render
+    .mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(null), 20))
+    )
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
   const payment = renderHook(() => useInitiatePayment(), { wrapper }).result
+  // Every value the cart view rendered, to tell a refetch (keeps the data) from a reset (empties it first)
+  const seen: unknown[] = []
   const cart = renderHook(
-    () => useQuery({ queryKey: cartKeys.all, queryFn: getCart }).data,
+    () => {
+      const { data } = useQuery({ queryKey: cartKeys.all, queryFn: getCart })
+      seen.push(data)
+      return data
+    },
     { wrapper }
   ).result
-  return { payment, cart }
+  return { payment, cart, seen }
 }
 
 describe('useInitiatePayment', () => {
@@ -67,6 +77,28 @@ describe('useInitiatePayment', () => {
       })
     }
   )
+
+  it('reads the cart again, keeping it on screen, and says the promo code no longer applies when the BFF refuses it', async () => {
+    mockInitiatePayment.mockRejectedValue(new PromoCodeError('outOfPeriod'))
+    const { payment, cart, seen } = renderInitiatePayment()
+    await waitFor(() => expect(cart.current).toEqual({ id: 'cart-1' }))
+
+    let link: unknown
+    await act(async () => {
+      link = await payment.current.handleInitiatePayment()
+    })
+
+    expect(link).toBeNull()
+    // The second read answers null: the cart query was asked again, without going empty (loading) in between
+    await waitFor(() => expect(cart.current).toBeNull())
+    const loaded = seen.findIndex((value) => value !== undefined)
+    expect(seen.slice(loaded)).not.toContain(undefined)
+    expect(addToast).toHaveBeenCalledTimes(1)
+    expect(addToast).toHaveBeenCalledWith({
+      type: 'info',
+      children: 'checkout.promoCodeNoLongerApplies',
+    })
+  })
 
   it('keeps the cart and says a payment is already being processed when the BFF answers 423', async () => {
     mockInitiatePayment.mockRejectedValue(

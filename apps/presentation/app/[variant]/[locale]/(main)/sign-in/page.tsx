@@ -41,9 +41,6 @@ export default async function Page({
           <h1 className='mb-6 w-full text-center text-2xl/[1.1] font-normal text-gray-950 sm:text-left'>
             {t('title')}
           </h1>
-          <p className='mb-6 w-full text-center text-base/[1.6] font-normal text-gray-700 sm:text-left'>
-            {t('description')}
-          </p>
           <div className='w-full'>
             <LoginForm />
           </div>

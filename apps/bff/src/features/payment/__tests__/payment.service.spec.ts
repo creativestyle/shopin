@@ -7,7 +7,15 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common'
 import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
-import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
+import type {
+  GetCartOptions,
+  PaymentAttempt,
+} from '@core/contracts/core/data-source-interfaces'
+import {
+  CartVersionConflictError,
+  type CartResponse,
+} from '@core/contracts/cart/cart'
+import { FrontendSafeException } from '../../../common/errors/frontend-safe.exception'
 import { PaymentService } from '../payment.service'
 
 const amount = { regularPriceInCents: 1000, currency: 'EUR', fractionDigits: 2 }
@@ -53,6 +61,12 @@ function createService() {
   }
   const orderService = { forgetOwnCart: jest.fn() }
   const notifier = { remember: jest.fn() }
+  const cartService = {
+    getCart: jest.fn<Promise<CartResponse | null>, [GetCartOptions?]>(
+      async () => ({ id: 'cart-1', grandTotal: amount }) as CartResponse
+    ),
+    getOrCreateCartId: async () => 'cart-1',
+  }
   const service = new PaymentService(
     {
       getServices: () => ({
@@ -62,10 +76,7 @@ function createService() {
       }),
       getCapabilities: () => ({ selection: 'mock_none_mock_mock_mock' }),
     } as never,
-    {
-      getCart: async () => ({ id: 'cart-1', grandTotal: amount }),
-      getOrCreateCartId: async () => 'cart-1',
-    } as never,
+    cartService as never,
     orderService as never,
     { setCookie: jest.fn(), createCookieOptions: jest.fn() } as never,
     { getOrThrow: () => 'key' } as never,
@@ -77,6 +88,7 @@ function createService() {
     paidOrderService,
     orderService,
     cartPaymentService,
+    cartService,
     notifier,
   }
 }
@@ -281,7 +293,31 @@ describe('PaymentService.settle', () => {
     expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
   })
 
-  it('lets an outage (503) through, unlogged, for the next return or notification', async () => {
+  it('reads after an outage (503): the order it made is paid, and not created again', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockRejectedValue(
+      new ServiceUnavailableException()
+    )
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ order, paymentId: 'pay-1' })
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
+  })
+
+  it('reads after an outage (503): no order, so it is created exactly once more', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockRejectedValueOnce(
+      new ServiceUnavailableException()
+    )
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets a second outage through, unlogged, for the next return or notification', async () => {
     const { service, paidOrderService } = createService()
     const logged = jest.spyOn(Logger.prototype, 'error')
     paidOrderService.createOrder.mockRejectedValue(
@@ -291,9 +327,22 @@ describe('PaymentService.settle', () => {
     await expect(service.settle('pay-1')).rejects.toBeInstanceOf(
       ServiceUnavailableException
     )
-    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
     expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
     expect(logged).not.toHaveBeenCalled()
+  })
+
+  it('lets the outage through, creating nothing more, when the read after it fails', async () => {
+    const { service, paidOrderService } = createService()
+    const outage = new ServiceUnavailableException()
+    paidOrderService.createOrder.mockRejectedValue(outage)
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('read failed'))
+
+    await expect(service.settle('pay-1')).rejects.toBe(outage)
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
+    expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -384,8 +433,113 @@ describe('PaymentService.initiatePayment', () => {
     ).toBeLessThan(cartPaymentService.startPayment.mock.invocationCallOrder[0]!)
   })
 
+  it('refuses a code that stopped applying with its reason, after the attempts check, and starts nothing', async () => {
+    const { service, paymentService, cartPaymentService, cartService } =
+      createService()
+    cartService.getCart.mockImplementation(
+      async (options) =>
+        ({
+          id: 'cart-1',
+          grandTotal: amount,
+          discountCodes: options?.recalculate
+            ? [
+                {
+                  id: 'dc-1',
+                  code: 'OLD',
+                  applied: false,
+                  reason: 'outOfPeriod',
+                },
+              ]
+            : [{ id: 'dc-1', code: 'OLD', applied: true }],
+        }) as CartResponse
+    )
+
+    const error = await service.initiatePayment().catch((caught) => caught)
+
+    expect(error).toBeInstanceOf(FrontendSafeException)
+    expect(error.reason).toBe('outOfPeriod')
+    expect(cartService.getCart).toHaveBeenLastCalledWith({
+      withInventory: false,
+      recalculate: true,
+    })
+    expect(
+      cartPaymentService.getPaymentAttempts.mock.invocationCallOrder[0]
+    ).toBeLessThan(cartService.getCart.mock.invocationCallOrder[1]!)
+    expect(paymentService.createPayment).not.toHaveBeenCalled()
+    expect(cartPaymentService.startPayment).not.toHaveBeenCalled()
+  })
+
+  it('pays the recalculated total when the code still applies', async () => {
+    const { service, paymentService, cartPaymentService, cartService } =
+      createService()
+    const recalculated = { ...amount, regularPriceInCents: 999 }
+    cartService.getCart.mockImplementation(
+      async (options) =>
+        ({
+          id: 'cart-1',
+          grandTotal: options?.recalculate ? recalculated : amount,
+          discountCodes: [{ id: 'dc-1', code: 'SAVE10', applied: true }],
+        }) as CartResponse
+    )
+
+    await service.initiatePayment()
+
+    expect(paymentService.createPayment).toHaveBeenCalledWith({
+      cartId: 'cart-1',
+      amount: recalculated,
+    })
+    expect(cartPaymentService.startPayment).toHaveBeenCalledWith('cart-1', {
+      id: 'pay-9',
+      amount: recalculated,
+      after: undefined,
+    })
+  })
+
+  it('refuses a code with no reason as notApplicable', async () => {
+    const { service, cartService } = createService()
+    cartService.getCart.mockResolvedValue({
+      id: 'cart-1',
+      grandTotal: amount,
+      discountCodes: [{ id: 'dc-1', code: 'OLD', applied: false }],
+    } as CartResponse)
+
+    await expect(service.initiatePayment()).rejects.toMatchObject({
+      reason: 'notApplicable',
+    })
+  })
+
+  it('answers 404 when the cart is gone by the recalculated read, and starts nothing', async () => {
+    const { service, paymentService, cartService } = createService()
+    cartService.getCart.mockImplementation(async (options) =>
+      options?.recalculate
+        ? null
+        : ({ id: 'cart-1', grandTotal: amount } as CartResponse)
+    )
+
+    await expect(service.initiatePayment()).rejects.toBeInstanceOf(
+      NotFoundException
+    )
+    expect(paymentService.createPayment).not.toHaveBeenCalled()
+  })
+
+  it('answers a write racing the recalculation with 503, never 409 (read as "order exists")', async () => {
+    const { service, paymentService, cartService } = createService()
+    cartService.getCart.mockImplementation(async (options) => {
+      if (options?.recalculate) {
+        throw new CartVersionConflictError()
+      }
+      return { id: 'cart-1', grandTotal: amount } as CartResponse
+    })
+
+    await expect(service.initiatePayment()).rejects.toMatchObject({
+      status: 503,
+    })
+    expect(paymentService.createPayment).not.toHaveBeenCalled()
+  })
+
   it('refuses with 423 while the provider has an earlier payment pending, and starts nothing', async () => {
-    const { service, paymentService, cartPaymentService } = createService()
+    const { service, paymentService, cartPaymentService, cartService } =
+      createService()
     cartPaymentService.getPaymentAttempts.mockResolvedValue([
       { id: 'pay-1', state: 'started' },
     ])
@@ -396,6 +550,9 @@ describe('PaymentService.initiatePayment', () => {
     await expect(service.initiatePayment()).rejects.toMatchObject({
       status: 423,
     })
+    expect(cartService.getCart).not.toHaveBeenCalledWith(
+      expect.objectContaining({ recalculate: true })
+    )
     expect(paymentService.createPayment).not.toHaveBeenCalled()
     expect(cartPaymentService.startPayment).not.toHaveBeenCalled()
   })
@@ -581,6 +738,48 @@ describe('PaymentService.initiatePayment', () => {
     await expect(service.initiatePayment()).rejects.toBe(refused)
     expect(paymentService.cancelPayment).toHaveBeenCalledWith('pay-9')
   })
+
+  it('goes on after an outage (503) of the start when the read shows the attempt recorded, and closes nothing', async () => {
+    const { service, paymentService, cartPaymentService, notifier } =
+      createService()
+    cartPaymentService.startPayment.mockRejectedValue(
+      new ServiceUnavailableException()
+    )
+    cartPaymentService.getPaymentAttempts
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 'pay-9', state: 'started' }])
+
+    expect(await service.initiatePayment()).toEqual({
+      paymentLink: 'https://psp.example/pay-9',
+    })
+    expect(cartPaymentService.startPayment).toHaveBeenCalledTimes(1)
+    expect(paymentService.cancelPayment).not.toHaveBeenCalled()
+    expect(notifier.remember).toHaveBeenCalledWith('pay-9', expect.any(String))
+  })
+
+  it.each([
+    ['shows no attempt', async () => []],
+    [
+      'fails',
+      async () => {
+        throw new Error('read failed')
+      },
+    ],
+  ])(
+    'closes the payment and keeps the outage (503) of the start when the read %s',
+    async (_, read) => {
+      const { service, paymentService, cartPaymentService } = createService()
+      const outage = new ServiceUnavailableException()
+      cartPaymentService.startPayment.mockRejectedValue(outage)
+      cartPaymentService.getPaymentAttempts
+        .mockResolvedValueOnce([])
+        .mockImplementationOnce(read)
+
+      await expect(service.initiatePayment()).rejects.toBe(outage)
+      expect(cartPaymentService.startPayment).toHaveBeenCalledTimes(1)
+      expect(paymentService.cancelPayment).toHaveBeenCalledWith('pay-9')
+    }
+  )
 
   it('remembers the selection a payment started under, for its confirmation', async () => {
     const { service, notifier } = createService()

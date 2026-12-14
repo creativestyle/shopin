@@ -21,6 +21,7 @@ import {
   type SetShippingMethodRequest,
 } from '@core/contracts/cart/shipping-method'
 import { BaseService } from '@/lib/bff/services/base-service'
+import { toPromoCodeError } from '@/features/cart/promo-code-error'
 
 /**
  * Service for checkout operations (shipping, addresses, payment).
@@ -99,7 +100,23 @@ export class CheckoutService extends BaseService {
 
   /** Starts payment for the shopper's own cart (the BFF reads it from the session) and gets the provider's link. */
   async initiatePayment(): Promise<{ paymentLink: string }> {
-    return await this.post<{ paymentLink: string }>('/payment/initiate', {})
+    return await this.post<{ paymentLink: string }>(
+      '/payment/initiate',
+      {},
+      {
+        // 400 with a code's reason: the code stopped applying. Any other error takes the default handling.
+        onError: async (response) => {
+          const error =
+            response.status === 400
+              ? await toPromoCodeError(response.clone())
+              : null
+          if (error?.reason) {
+            throw error
+          }
+          return undefined
+        },
+      }
+    )
   }
 
   /** Back from the provider: the payment's state; paid means its order exists. */

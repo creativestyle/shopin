@@ -1,73 +1,21 @@
 // Payment by redirect and return on the built BFF, mock commerce and mock psp: payment starts only for the caller's
 // own cart, and an order exists only once the payment integration says the cart is paid, whether the shopper's
 // return or the provider's notification asks first.
-import { after, before, test } from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { createRequire } from 'node:module'
-import { NestFactory } from '@nestjs/core'
-import cookieParser from 'cookie-parser'
 import request from 'supertest'
-import { onlyTheMock } from './support/mock-shop.mjs'
+import { nestApp } from './support/nest-app.mjs'
+import { browser as sharedBrowser } from './support/browser.mjs'
 
-const key = () => randomBytes(32).toString('base64')
-Object.assign(process.env, {
-  JWT_ENCRYPTION_KEY: key(),
-  JWT_SIGNING_KEY: key(),
-  CSRF_TOKEN_ENCRYPTION_KEY: key(),
-  CSRF_TOKEN_SIGNING_KEY: key(),
-  FRONTEND_URL: 'http://localhost:3000',
-  BFF_RATE_LIMIT_ENABLED: 'false',
-  LOG_LEVEL: 'silent',
-})
-
-const wiring = createRequire(import.meta.url)('@config/shop')
-const CASES = onlyTheMock(wiring, ['commerce', 'psp', 'auth'])
-const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
+const { cases: CASES, server } = await nestApp()
 // The mock psp's pending payment turns paid after 3 s (PENDING_CONFIRMATION_MS)
 const CONFIRMED = 3500
 
-let app
-before(async () => {
-  if (CASES.skip) {
-    return
-  }
-  app = await NestFactory.create(AppModule, { logger: false })
-  app.use(cookieParser())
-  app.setGlobalPrefix('bff')
-  await app.init()
-})
-after(() => app?.close())
-
 /** A browser with its own cookies. */
 function browser() {
-  const jar = new Map()
-  const send = async (method, path, body) => {
-    const cookies = () => [...jar].map(([n, v]) => `${n}=${v}`).join('; ')
-    const keep = (response) => {
-      for (const cookie of response.headers['set-cookie'] ?? []) {
-        const [name, value] = cookie.split(';')[0].split('=')
-        jar.set(name, value)
-      }
-      return response
-    }
-    const csrf =
-      method === 'get'
-        ? ''
-        : keep(
-            await request(app.getHttpServer())
-              .get('/bff/csrf/token')
-              .set('Cookie', cookies())
-          ).body.token
-    return keep(
-      await request(app.getHttpServer())
-        [method](path)
-        .set('Cookie', cookies())
-        .set('X-CSRF-Token', csrf)
-        .send(body)
-    )
-  }
+  const { jar, send } = sharedBrowser(server)
   return {
     jar,
     send,
@@ -117,7 +65,7 @@ async function startPayment(shopper, body) {
 }
 
 const notify = (body) =>
-  request(app.getHttpServer()).post('/bff/payment/notify').send(body)
+  request(server()).post('/bff/payment/notify').send(body)
 
 test(
   "payment starts for the caller's own cart, whatever cart id the request names",
