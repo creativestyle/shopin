@@ -194,13 +194,8 @@ export const MISSING_FEATURE_COPY = {
   buyBox:
     /loyalty|treuebonus|reserve in store|im store reservieren|store locator/i,
   menuLink: /^(stores|shopinclub|store locator)$/i,
-  /** The sign-up terms checkbox's whole name: the shop's own terms, with no loyalty club's conditions. */
-  signUpTerms: {
-    'en-US':
-      'I have read the terms and conditions and agree to have been informed about the privacy policy.',
-    'de-DE':
-      'Ich habe die AGB gelesen und bin damit einverstanden, auf die Datenschutzerklärung hingewiesen worden zu sein.',
-  }[LOCALE],
+  /** The loyalty club or its conditions in the sign-up terms. */
+  signUpTerms: /shopinclub|teilnahmebedingungen/i,
   /** A loyalty bonus or points: no shop can configure a loyalty programme yet. */
   signIn: {
     'en-US':

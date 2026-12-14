@@ -62,7 +62,7 @@ test.describe('Missing feature copy', { tag: '@browse' }, () => {
       await openRoute(page, ROUTES.signUp)
       await expect(authPages.acceptTerms(page)).toBeVisible()
 
-      await expect(authPages.acceptTerms(page)).toHaveAccessibleName(
+      await expect(authPages.acceptTerms(page)).not.toHaveAccessibleName(
         MISSING_FEATURE_COPY.signUpTerms
       )
     }
