@@ -8,6 +8,7 @@ import { useFormatAddressLines } from '@/features/address/use-format-address-lin
 import { ErrorDisplay } from '@/components/ui/error-display'
 import { Divider } from '@/components/ui/divider'
 import CheckmarkIcon from '@/public/icons/checkmark.svg'
+import { ShippingSplitList } from '@/features/address/shipping-split-list'
 
 interface CheckoutCompleteProps {
   orderId?: string
@@ -87,44 +88,64 @@ export function CheckoutComplete({ orderId, token }: CheckoutCompleteProps) {
             <div className='mb-6'>
               <Divider />
             </div>
-            <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>
-              <div>
-                <p className='mb-2 text-sm font-bold text-gray-950'>
-                  {t('delivery')}
-                </p>
-                {shippingAddressLines.length > 0 ? (
-                  <div className='space-y-1'>
-                    {shippingAddressLines.map((line, index) => (
-                      <p key={index}>{line}</p>
-                    ))}
-                  </div>
-                ) : (
-                  <p>
-                    {t('deliveryAddress', {
-                      name: '',
-                      address: '',
-                      city: '',
-                      country: '',
-                    })}
+            {order.shippingSplit?.length ? (
+              <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>
+                <div className='lg:col-span-2'>
+                  <p className='mb-2 text-sm font-bold text-gray-950'>
+                    {t('delivery')}
                   </p>
-                )}
+                  <ShippingSplitList
+                    shippingSplit={order.shippingSplit}
+                    lineItems={order.lineItems}
+                  />
+                </div>
+                <div>
+                  <p className='mb-2 text-sm font-bold text-gray-950'>
+                    {t('payment')}
+                  </p>
+                  <p>{paymentMethodName}</p>
+                </div>
               </div>
-              <div>
-                <p className='mb-2 text-sm font-bold text-gray-950'>
-                  {t('deliveryMethod')}
-                </p>
-                <p>
-                  {order.shippingInfo?.shippingMethodName ||
-                    t('deliveryMethodDetails')}
-                </p>
+            ) : (
+              <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>
+                <div>
+                  <p className='mb-2 text-sm font-bold text-gray-950'>
+                    {t('delivery')}
+                  </p>
+                  {shippingAddressLines.length > 0 ? (
+                    <div className='space-y-1'>
+                      {shippingAddressLines.map((line, index) => (
+                        <p key={index}>{line}</p>
+                      ))}
+                    </div>
+                  ) : (
+                    <p>
+                      {t('deliveryAddress', {
+                        name: '',
+                        address: '',
+                        city: '',
+                        country: '',
+                      })}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <p className='mb-2 text-sm font-bold text-gray-950'>
+                    {t('deliveryMethod')}
+                  </p>
+                  <p>
+                    {order.shippingInfo?.shippingMethodName ||
+                      t('deliveryMethodDetails')}
+                  </p>
+                </div>
+                <div>
+                  <p className='mb-2 text-sm font-bold text-gray-950'>
+                    {t('payment')}
+                  </p>
+                  <p>{paymentMethodName}</p>
+                </div>
               </div>
-              <div>
-                <p className='mb-2 text-sm font-bold text-gray-950'>
-                  {t('payment')}
-                </p>
-                <p>{paymentMethodName}</p>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 

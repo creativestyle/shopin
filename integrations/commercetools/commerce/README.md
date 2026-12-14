@@ -16,18 +16,19 @@ Create the API client in **Merchant Center → Settings → Developer settings �
 
 Every commercetools shop:
 
-| Scopes                                                                                                               | Used for                                                                                                                 |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)                                                 |
-| `create_anonymous_token`                                                                                             | Guest tokens                                                                                                             |
-| `view_categories`                                                                                                    | Categories                                                                                                               |
-| `view_products`                                                                                                      | Product types, inventory, product tailoring                                                                              |
-| `view_stores`                                                                                                        | Stores by key                                                                                                            |
-| `view_product_selections`                                                                                            | The store's Product Selections, a product's assignments to them                                                          |
-| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                                                                           |
-| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in                                                |
-| `view_customers`                                                                                                     | Customer lookup by e-mail                                                                                                |
-| `manage_orders`, `manage_payments`, `view_payments`                                                                  | Each payment the shopper starts (its provider id), and the order and payment that paid it, when the provider confirms it |
+| Scopes                                                                                                               | Used for                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)                                                                                       |
+| `create_anonymous_token`                                                                                             | Guest tokens                                                                                                                                                   |
+| `view_categories`                                                                                                    | Categories                                                                                                                                                     |
+| `view_products`                                                                                                      | Product types, inventory, product tailoring                                                                                                                    |
+| `view_stores`                                                                                                        | Stores by key                                                                                                                                                  |
+| `view_product_selections`                                                                                            | The store's Product Selections, a product's assignments to them                                                                                                |
+| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                                                                                                                 |
+| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in                                                                                      |
+| `view_customers`                                                                                                     | Customer lookup by e-mail                                                                                                                                      |
+| `manage_orders`, `manage_payments`, `view_payments`                                                                  | Each payment the shopper starts (its provider id), and the order and payment that paid it, when the provider confirms it                                       |
+| `manage_orders`                                                                                                      | `Multiple` carts (the default `shippingMode`): adding and removing their shipping methods, see [Shipping to several addresses](#shipping-to-several-addresses) |
 
 Each payment the shopper starts is a commercetools Payment of the cart, by the provider's id (`interfaceId`), and stays there: the one that paid the order has a successful Charge or Authorization, one paid but not ordered a Refund in state `Initial` (refund due). Accepted risk: the shopper's token stays in the BFF's encrypted session, which sends no Payment updates through it; whoever got hold of one could, with `manage_my_payments`, add transactions to or delete that shopper's own Payments, affecting only their own cart, while the shop still orders only what the provider confirms.
 
@@ -89,6 +90,22 @@ Limits:
 npm run tailoring:record -w @integrations/commercetools-commerce
 npm run tailoring:replay -w @integrations/commercetools-commerce
 ```
+
+## Shipping to several addresses
+
+The shop config's `shippingMode` option sets the commercetools shipping mode of new carts. A cart keeps the mode it was created with, so a change applies to carts created after it.
+
+```ts
+// config/shop/shopin.config.ts
+commerce: { use: "commercetools", options: { storeKeys: { … }, shippingMode: "Single" } },
+```
+
+- `Multiple` (the default): a cart can ship to several addresses, each with its own delivery method (`splittable` on the cart, the checkout's "Ship to several addresses"). Every address of a split starts with the default method commercetools matches for it. A cart shipping to one address keeps that address and method as the one entry keyed `_single`.
+- `Single`: one address and one method per cart; checkout offers no split.
+
+The My Carts API that acts for the shopper has no action that adds or removes a shipping method of a `Multiple` cart. Those writes go through the shop's own API client, after the cart was read through the shopper's token, so only the shopper's own cart is written: the client needs `manage_orders` (see [API client scopes](#api-client-scopes)). Without it, choosing a delivery method fails on `Multiple` carts; set `shippingMode: "Single"` for a client that lacks it.
+
+Every item of a `Multiple` cart must be sent to an address with a method before commercetools creates its order; payment does not start until it is (`unassignedQuantity`, `missingShippingMethod`). A quantity raised after the split stays partly unsent until the shopper splits again; a lowered one is taken from the last addresses first.
 
 ## Shipping method delivery time
 

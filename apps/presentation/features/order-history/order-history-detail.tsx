@@ -131,6 +131,8 @@ export const OrderHistoryDetail: FC<OrderHistoryDetailProps> = ({
       <OrderDetailAddresses
         shippingAddress={order.shippingAddress}
         billingAddress={order.billingAddress}
+        shippingSplit={order.shippingSplit}
+        lineItems={order.lineItems}
       />
     </div>
   )

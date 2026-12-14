@@ -23,6 +23,11 @@ export const descriptor = defineIntegration({
       required: true,
       env: 'COMMERCETOOLS_STORE_KEYS',
     },
+    shippingMode: {
+      description:
+        "The shipping mode of new carts: 'Multiple' lets a cart ship to several addresses, each with its own delivery method (it needs the manage_orders scope for every shipping write); 'Single' ships each cart to one address. A cart keeps the mode it was created with.",
+      default: 'Multiple',
+    },
   },
   // The demo project's stores
   demo: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } },

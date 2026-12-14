@@ -15,6 +15,7 @@ import {
   ApiCreatedResponse,
   ApiBadRequestResponse,
   ApiInternalServerErrorResponse,
+  ApiNotFoundResponse,
 } from '@nestjs/swagger'
 import { CartService } from './cart.service'
 import {
@@ -28,6 +29,9 @@ import {
   RemoveDiscountCodeRequestSchema,
   SetCartFieldsRequestSchema,
   LineItemNotSoldError,
+  SetShippingSplitRequestSchema,
+  SetSplitShippingMethodRequestSchema,
+  SplitShippingKeySchema,
 } from '@core/contracts/cart/cart'
 import {
   ShippingMethodsResponseSchema,
@@ -43,12 +47,14 @@ import type {
   ApplyDiscountCodeRequest,
   RemoveDiscountCodeRequest,
   SetCartFieldsRequest,
+  SetShippingSplitRequest,
+  SetSplitShippingMethodRequest,
 } from '@core/contracts/cart/cart'
 import type {
   ShippingMethodsResponse,
   SetShippingMethodRequest,
 } from '@core/contracts/cart/shipping-method'
-import { ZodBody } from '../../common/validation'
+import { ZodBody, ZodQuery } from '../../common/validation'
 import { CartTokenRefreshInterceptor } from './cart-token-refresh.interceptor'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
 import { SecureRateLimit } from '../../common/throttler/secure-rate-limit.decorator'
@@ -243,14 +249,17 @@ export class CartController {
   @Get('shipping-methods')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
-    description: 'Shipping methods retrieved successfully',
+    description:
+      'Shipping methods retrieved successfully; with splitKey, those of that address of a split cart',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
   })
-  async getShippingMethods(): Promise<ShippingMethodsResponse> {
+  async getShippingMethods(
+    @ZodQuery(SplitShippingKeySchema.optional(), 'splitKey') splitKey?: string
+  ): Promise<ShippingMethodsResponse> {
     return ShippingMethodsResponseSchema.parse(
-      await this.cartService.getShippingMethods()
+      await this.cartService.getShippingMethods(splitKey)
     )
   }
 
@@ -271,6 +280,57 @@ export class CartController {
   ): Promise<CartResponse> {
     const cart = await this.cartService.setShippingMethod(request)
     return CartResponseSchema.strip().parse(cart)
+  }
+
+  @Put('shipping-split')
+  @UseCsrfGuard()
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'The cart ships to these addresses, each line quantity as given; earlier delivery methods of a split are dropped',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Invalid request data; reason overAssigned for more of a line than the cart holds, or notSplittable for a cart that cannot ship to several addresses',
+  })
+  async setShippingSplit(
+    @ZodBody(SetShippingSplitRequestSchema) request: SetShippingSplitRequest
+  ): Promise<CartResponse> {
+    return CartResponseSchema.strip().parse(
+      await this.cartService.setShippingSplit(request)
+    )
+  }
+
+  @Put('shipping-split/method')
+  @UseCsrfGuard()
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ description: 'Delivery method set for that address' })
+  @ApiBadRequestResponse({
+    description: 'Invalid request data; reason notSplittable',
+  })
+  @ApiNotFoundResponse({
+    description: 'No such address in the split, or no such method for it',
+  })
+  async setSplitShippingMethod(
+    @ZodBody(SetSplitShippingMethodRequestSchema)
+    request: SetSplitShippingMethodRequest
+  ): Promise<CartResponse> {
+    return CartResponseSchema.strip().parse(
+      await this.cartService.setSplitShippingMethod(request)
+    )
+  }
+
+  @Delete('shipping-split')
+  @UseCsrfGuard()
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description: 'The cart ships to one address again',
+  })
+  @ApiBadRequestResponse({ description: 'Reason notSplittable' })
+  async removeShippingSplit(): Promise<CartResponse> {
+    return CartResponseSchema.strip().parse(
+      await this.cartService.removeShippingSplit()
+    )
   }
 
   @Delete()

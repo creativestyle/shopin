@@ -51,6 +51,14 @@ The storefront offers every sort in `SORT_OPTIONS` (`config/constants/src/sortin
 search query, offered only by search, see `SORT_OPTIONS_BY_LISTING`): implement each one, in
 an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort.
 
+Shipping one cart to several addresses is optional: a cart service that has `setShippingSplit`,
+`setSplitShippingMethod` and `removeShippingSplit` (all three) and answers `splittable: true` on a cart gets the
+checkout's "Ship to several addresses"; `getShippingMethods` with a split key answers that address's methods, and the
+cart and order carry `shippingSplit` (address, delivery method and the quantity of each line per address). One
+without them leaves all three out. The mock's `cart.service.ts` shows the rules: a split replaces the previous one,
+more of a line than the cart holds is a `ShippingSplitError('overAssigned')`, and a lowered line quantity is taken
+from the last addresses first.
+
 The store config lists at least one shipping country, each one also among the project countries: the checkout
 shipping address offers only the shipping countries; billing addresses and the address book offer the project
 countries.

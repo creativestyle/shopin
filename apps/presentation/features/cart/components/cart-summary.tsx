@@ -18,6 +18,21 @@ interface CartSummaryProps {
   showPromoCode?: boolean
 }
 
+/** A split cart's shipping: every address's method once, none while an address has no method yet. */
+function splitShippingPrice(cart: Pick<CartResponse, 'shippingSplit'>) {
+  const prices = (cart.shippingSplit ?? []).map((s) => s.shippingInfo?.price)
+  if (prices.some((price) => !price)) {
+    return undefined
+  }
+  return {
+    ...prices[0]!,
+    regularPriceInCents: prices.reduce(
+      (sum, price) => sum + (price?.regularPriceInCents ?? 0),
+      0
+    ),
+  }
+}
+
 export function CartSummary({
   cart,
   variant = 'default',
@@ -27,7 +42,9 @@ export function CartSummary({
 }: CartSummaryProps) {
   const locale = useLocale()
   const t = useTranslations('cart')
-  const shippingPrice = cart.shippingInfo?.price
+  const shippingPrice = cart.shippingSplit?.length
+    ? splitShippingPrice(cart)
+    : cart.shippingInfo?.price
   const discount = cart.discountAmount
 
   const content = (

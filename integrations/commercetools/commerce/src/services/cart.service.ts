@@ -4,6 +4,7 @@ import {
   Inject,
   Logger,
   NotFoundException,
+  Optional,
   Scope,
 } from '@nestjs/common'
 import { LANGUAGE_TOKEN } from '@core/i18n'
@@ -17,6 +18,7 @@ import type {
   SetCartFieldsRequest,
   SetBillingAddressRequest,
   SetShippingAddressRequest,
+  SplitShippingRequest,
 } from '@core/contracts/cart/cart'
 import {
   CartFieldsError,
@@ -24,7 +26,9 @@ import {
   CartVersionConflictError,
   DiscountCodeError,
   LineItemNotSoldError,
+  ShippingSplitError,
 } from '@core/contracts/cart/cart'
+import { isOverAssigned } from '@core/contracts/cart/shipping-split'
 import type {
   AddDiscountCodeOptions,
   CartLineInput,
@@ -58,8 +62,19 @@ import { isProductNotSoldError } from '../helpers/is-product-not-sold-error'
 import { offeredVariants } from '../helpers/assortment'
 import {
   CartUpdateActionSchema,
+  ShopCartUpdateActionSchema,
   type CartUpdateAction,
+  type ShopCartUpdateAction,
 } from '../schemas/cart-update-action'
+import { CartShippingMode } from '../config/shipping-mode'
+import {
+  currentEntries,
+  rebuildShipping,
+  retargetLines,
+  singleEntry,
+  type ShippingEntry,
+} from '../helpers/multiple-shipping'
+import { SINGLE_SHIPPING_KEY } from '../mappers/cart-shipping'
 
 interface GetCartOptions extends ContractGetCartOptions {
   expand?: string[]
@@ -95,7 +110,9 @@ export class CartService {
     private readonly userClientService: UserClientService,
     private readonly serverClientService: ServerClientService,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
-    private readonly stores: CommercetoolsStores
+    private readonly stores: CommercetoolsStores,
+    // Absent where a test builds the service by hand: carts are then created in `Single` mode
+    @Optional() private readonly shippingMode?: CartShippingMode
   ) {}
 
   get writableCartFields() {
@@ -422,6 +439,7 @@ export class CartService {
           currency,
           country,
           inventoryMode: CART_INVENTORY_MODE,
+          shippingMode: this.shippingMode?.mode ?? 'Single',
         },
       })
       .execute()
@@ -468,13 +486,18 @@ export class CartService {
       })
     )
 
-    return this.updateCartWithActions(cartId, actions, true).catch(
+    const body = await this.updateCartWithActionsRaw(cartId, actions).catch(
       (error: unknown) => {
         throw isProductNotSoldError(error)
           ? new LineItemNotSoldError({ cause: error })
           : error
       }
     )
+    // A `Multiple` cart shipping to one address sends the new items there too
+    const retarget = retargetLines(CartApiResponseSchema.parse(body))
+    return retarget.length > 0
+      ? this.updateCartWithActions(cartId, retarget, true)
+      : this.processCartResponse(body, language, true)
   }
 
   /** The variant to add, the first offered when none is given; one outside the store's assortment is not sold. */
@@ -525,13 +548,29 @@ export class CartService {
     lineItemId: string,
     quantity: number
   ): Promise<CartResponse> {
-    const actionData: CartUpdateAction = {
+    const change: CartUpdateAction = {
       action: 'changeLineItemQuantity',
       lineItemId,
       quantity,
     }
-
-    return this.updateCartWithAction(cartId, actionData, true)
+    const cart = await this.getRawCart(cartId)
+    if (cart.shippingMode !== 'Multiple') {
+      return this.updateCartWithAction(cartId, change, true)
+    }
+    // The line's targets follow its new quantity in the same update: fitted before a lowering, after a raise
+    const line = cart.lineItems?.find(({ id }) => id === lineItemId)
+    const retarget = retargetLines({
+      ...cart,
+      lineItems: cart.lineItems?.map((item) =>
+        item.id === lineItemId ? { ...item, quantity } : item
+      ),
+    })
+    const lowered = (line?.quantity ?? 0) > quantity
+    return this.updateCartWithActions(
+      cartId,
+      lowered ? [...retarget, change] : [change, ...retarget],
+      true
+    )
   }
 
   async removeCartItem(
@@ -562,6 +601,14 @@ export class CartService {
     cartId: string,
     address: SetShippingAddressRequest
   ): Promise<CartResponse> {
+    if ((await this.getRawCart(cartId)).shippingMode === 'Multiple') {
+      // One address again, its method chosen next; a split ends here
+      return this.updateShipping(cartId, (cart) =>
+        rebuildShipping(cart, [
+          { key: SINGLE_SHIPPING_KEY, address, lines: [] },
+        ])
+      )
+    }
     const actionData: CartUpdateAction = {
       action: 'setShippingAddress',
       address,
@@ -599,10 +646,31 @@ export class CartService {
     return errorMessage.includes('does not contain a shipping rate for zone')
   }
 
-  async getShippingMethods(cartId: string): Promise<ShippingMethodsResponse> {
+  async getShippingMethods(
+    cartId: string,
+    splitKey?: string
+  ): Promise<ShippingMethodsResponse> {
     const currentLanguage = await this.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const client = await this.getClient()
+    const cart = await this.getRawCart(cartId)
+    if (cart.shippingMode === 'Multiple' || splitKey !== undefined) {
+      // A `Multiple` cart has no address of its own: the methods for the address asked for
+      const entry =
+        splitKey === undefined
+          ? singleEntry(cart)
+          : currentEntries(cart).find(({ key }) => key === splitKey)
+      if (splitKey !== undefined && !entry) {
+        throw new NotFoundException(
+          `No address ${splitKey} in the cart's split`
+        )
+      }
+      return mapShippingMethodsToResponse(
+        entry ? await this.methodsFor(cartId, entry) : [],
+        currentLanguage,
+        currency
+      )
+    }
 
     // Query shipping methods matching the cart
     const response = await client
@@ -626,6 +694,24 @@ export class CartService {
     cartId: string,
     request: SetShippingMethodRequest
   ): Promise<CartResponse> {
+    if ((await this.getRawCart(cartId)).shippingMode === 'Multiple') {
+      return this.updateShipping(cartId, (cart) => {
+        const single = singleEntry(cart)
+        if (!single) {
+          throw new BadRequestException('The cart has no shipping address')
+        }
+        return rebuildShipping(cart, [
+          {
+            ...single,
+            shippingMethodId: request.shippingMethodId || undefined,
+            lines: (cart.lineItems ?? []).map(({ id, quantity }) => ({
+              lineItemId: id,
+              quantity,
+            })),
+          },
+        ])
+      })
+    }
     const actionData: CartUpdateAction = {
       action: 'setShippingMethod',
       shippingMethod: {
@@ -635,6 +721,123 @@ export class CartService {
     }
 
     return this.updateCartWithAction(cartId, actionData)
+  }
+
+  /** Each address starts with its default delivery method: commercetools sends no quantity to one without. */
+  async setShippingSplit(
+    cartId: string,
+    shipping: SplitShippingRequest[]
+  ): Promise<CartResponse> {
+    const read = await this.getRawCart(cartId)
+    if (read.shippingMode !== 'Multiple') {
+      throw new ShippingSplitError('notSplittable')
+    }
+    if (isOverAssigned(read, shipping)) {
+      throw new ShippingSplitError('overAssigned')
+    }
+    const entries = await Promise.all(
+      shipping.map(async (entry): Promise<ShippingEntry> => {
+        const methods = await this.methodsFor(cartId, entry)
+        const method = methods.find((m) => m.isDefault) ?? methods[0]
+        if (!method) {
+          throw new ShippingSplitError('noShippingMethod')
+        }
+        return { ...entry, shippingMethodId: method.id }
+      })
+    )
+    return this.updateShipping(cartId, (cart) => rebuildShipping(cart, entries))
+  }
+
+  async setSplitShippingMethod(
+    cartId: string,
+    key: string,
+    shippingMethodId: string
+  ): Promise<CartResponse> {
+    return this.updateShipping(cartId, (cart) => {
+      const entries = currentEntries(cart)
+      if (key === SINGLE_SHIPPING_KEY || !entries.some((e) => e.key === key)) {
+        throw new NotFoundException(`No address ${key} in the cart's split`)
+      }
+      return rebuildShipping(
+        cart,
+        entries.map((entry) =>
+          entry.key === key ? { ...entry, shippingMethodId } : entry
+        )
+      )
+    })
+  }
+
+  /** The split's first address becomes the cart's one address, its method chosen again. */
+  async removeShippingSplit(cartId: string): Promise<CartResponse> {
+    return this.updateShipping(cartId, (cart) => {
+      const split = currentEntries(cart).filter(
+        ({ key }) => key !== SINGLE_SHIPPING_KEY
+      )
+      const [first] = split
+      return first
+        ? rebuildShipping(cart, [
+            { key: SINGLE_SHIPPING_KEY, address: first.address, lines: [] },
+          ])
+        : []
+    })
+  }
+
+  /** The methods that can deliver to the entry's address, for this cart. */
+  private async methodsFor(
+    cartId: string,
+    { address }: Pick<ShippingEntry, 'address'>
+  ) {
+    const client = await this.getClient()
+    const response = await client
+      .shippingMethods()
+      .matchingCartLocation()
+      .get({
+        queryArgs: { cartId, country: address.country },
+      })
+      .execute()
+    return response.body.results ?? []
+  }
+
+  /**
+   * A shipping write on a `Multiple` cart, built from the cart as read through the shopper's own API (so only their
+   * cart is written). Sent with the shop's client when it adds or removes a shipping method, which the My Carts API
+   * does not take (needs manage_orders); one more try, built afresh, when the cart changed meanwhile.
+   */
+  private async updateShipping(
+    cartId: string,
+    build: (cart: CartApiResponse) => ShopCartUpdateAction[]
+  ): Promise<CartResponse> {
+    const language = await this.getCurrentLanguage()
+    const send = async (): Promise<unknown> => {
+      const cart = await this.getRawCart(cartId, CartService.CART_EXPAND)
+      const actions = build(cart)
+      if (actions.length === 0) {
+        return cart
+      }
+      if (actions.every((a) => CartUpdateActionSchema.safeParse(a).success)) {
+        return this.updateCartWithActionsRaw(cartId, actions, cart.version)
+      }
+      const response = await this.serverClientService
+        .getClient()
+        .carts()
+        .withId({ ID: cartId })
+        .post({
+          body: {
+            version: cart.version,
+            actions: actions.map((a) => ShopCartUpdateActionSchema.parse(a)),
+          },
+          queryArgs: { expand: CartService.CART_EXPAND },
+        })
+        .execute()
+      return response.body
+    }
+    const body = await send().catch((error: unknown) => {
+      if (isConcurrentModificationError(error)) {
+        return send()
+      }
+      throw error
+    })
+    return this.processCartResponse(body, language, true)
   }
 
   /** A code CT accepts but does not apply is rolled back, so the cart never holds a dud. */

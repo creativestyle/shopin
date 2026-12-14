@@ -6,6 +6,7 @@ import {
   PaymentInfoResponseSchema,
   DiscountCodeResponseSchema,
   CartResponseSchema,
+  SplitShippingResponseSchema,
 } from '../cart/cart'
 import { AddressBaseSchema } from '../address/address-base'
 
@@ -46,6 +47,8 @@ export const OrderResponseSchema = z.object({
   billingAddress: AddressBaseSchema.optional(),
   shippingAddress: AddressBaseSchema.optional(),
   shippingInfo: ShippingInfoResponseSchema,
+  // Set when the order ships to several addresses: which quantity of which line goes where
+  shippingSplit: z.array(SplitShippingResponseSchema).optional(),
   paymentInfo: PaymentInfoResponseSchema,
 })
 

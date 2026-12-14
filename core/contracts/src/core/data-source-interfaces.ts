@@ -48,6 +48,7 @@ import type {
   SetCartFieldsRequest,
   SetBillingAddressRequest,
   SetShippingAddressRequest,
+  SplitShippingRequest,
 } from '@core/contracts/cart/cart'
 import type {
   ShippingMethodsResponse,
@@ -189,11 +190,32 @@ export interface CartService {
     cartId: string,
     address: SetShippingAddressRequest
   ): Promise<CartResponse>
-  getShippingMethods(cartId: string): Promise<ShippingMethodsResponse>
+  /** With `splitKey`: the methods for that address of a split cart. */
+  getShippingMethods(
+    cartId: string,
+    splitKey?: string
+  ): Promise<ShippingMethodsResponse>
   setShippingMethod(
     cartId: string,
     request: SetShippingMethodRequest
   ): Promise<CartResponse>
+  /**
+   * Shipping to several addresses; an integration without it leaves out all three, and its carts are not `splittable`.
+   * The split replaces the previous one and drops its delivery methods; the cart's single shipping method is unset.
+   * ShippingSplitError: `overAssigned` for more of a line than the cart holds, `notSplittable` for a cart that cannot.
+   */
+  setShippingSplit?(
+    cartId: string,
+    shipping: SplitShippingRequest[]
+  ): Promise<CartResponse>
+  /** NotFoundException for a key the split does not have, or a method that address cannot take. */
+  setSplitShippingMethod?(
+    cartId: string,
+    key: string,
+    shippingMethodId: string
+  ): Promise<CartResponse>
+  /** Back to one address: the split's addresses and methods are removed, the cart's own address stays. */
+  removeShippingSplit?(cartId: string): Promise<CartResponse>
   addDiscountCode(
     cartId: string,
     code: string,

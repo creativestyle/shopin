@@ -9,6 +9,7 @@ import {
   CartFieldsError,
   CartVersionConflictError,
   DiscountCodeError,
+  ShippingSplitError,
 } from '@core/contracts/cart/cart'
 import type {
   AddToCartRequest,
@@ -19,6 +20,8 @@ import type {
   ApplyDiscountCodeRequest,
   RemoveDiscountCodeRequest,
   SetCartFieldsRequest,
+  SetShippingSplitRequest,
+  SetSplitShippingMethodRequest,
 } from '@core/contracts/cart/cart'
 import { FrontendSafeException } from '../../common/errors/frontend-safe.exception'
 import type {
@@ -33,6 +36,12 @@ import { CartIdService } from '../cart-id/cart-id.service'
 import { TokenProvider } from '../../common/token-management/token-provider'
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
 import { BaseAuthenticatedService } from '../auth/base-authenticated.service'
+
+function toSplitRefusal(error: unknown): never {
+  throw error instanceof ShippingSplitError
+    ? new FrontendSafeException(error.reason)
+    : error
+}
 
 @Injectable()
 export class CartService extends BaseAuthenticatedService {
@@ -137,13 +146,15 @@ export class CartService extends BaseAuthenticatedService {
     )
   }
 
-  async getShippingMethods(): Promise<ShippingMethodsResponse> {
+  async getShippingMethods(
+    splitKey?: string
+  ): Promise<ShippingMethodsResponse> {
     const cartId = await this.getCartId()
     if (!cartId) {
       return { shippingMethods: [] }
     }
     try {
-      return await this.getCartService().getShippingMethods(cartId)
+      return await this.getCartService().getShippingMethods(cartId, splitKey)
     } catch (error) {
       if (await this.isStaleCartError(error, cartId)) {
         await this.clearCartId()
@@ -159,6 +170,51 @@ export class CartService extends BaseAuthenticatedService {
     return this.withCartId((cartId) =>
       this.getCartService().setShippingMethod(cartId, request)
     )
+  }
+
+  /** The cart to several addresses; refused as `notSplittable` by an integration or a cart that cannot. */
+  async setShippingSplit(
+    request: SetShippingSplitRequest
+  ): Promise<CartResponse> {
+    const { setShippingSplit } = this.splitPort()
+    // Line ids name this cart's lines: a new cart has none of them
+    return this.withCartId(
+      (cartId) => setShippingSplit(cartId, request.shipping),
+      { retry: false }
+    ).catch(toSplitRefusal)
+  }
+
+  async setSplitShippingMethod(
+    request: SetSplitShippingMethodRequest
+  ): Promise<CartResponse> {
+    const { setSplitShippingMethod } = this.splitPort()
+    return this.withCartId(
+      (cartId) =>
+        setSplitShippingMethod(cartId, request.key, request.shippingMethodId),
+      { retry: false }
+    ).catch(toSplitRefusal)
+  }
+
+  async removeShippingSplit(): Promise<CartResponse> {
+    const { removeShippingSplit } = this.splitPort()
+    return this.withCartId((cartId) => removeShippingSplit(cartId), {
+      retry: false,
+    }).catch(toSplitRefusal)
+  }
+
+  /** The port's split methods, bound; all three or none. */
+  private splitPort() {
+    const port = this.getCartService()
+    const { setShippingSplit, setSplitShippingMethod, removeShippingSplit } =
+      port
+    if (!setShippingSplit || !setSplitShippingMethod || !removeShippingSplit) {
+      throw new FrontendSafeException('notSplittable')
+    }
+    return {
+      setShippingSplit: setShippingSplit.bind(port),
+      setSplitShippingMethod: setSplitShippingMethod.bind(port),
+      removeShippingSplit: removeShippingSplit.bind(port),
+    }
   }
 
   /** Single-code rule is enforced here too, since this endpoint is callable directly. */

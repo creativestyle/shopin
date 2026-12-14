@@ -60,6 +60,18 @@ export const InventoryModeApiResponseSchema = z.enum([
   'ReserveOnOrder',
 ])
 
+/** A line's quantities per address key (and, in `Multiple` mode, per shipping key). */
+const ItemShippingDetailsApiResponseSchema = z.object({
+  targets: z.array(
+    z.object({
+      addressKey: z.string(),
+      quantity: z.number().int().nonnegative(),
+      shippingMethodKey: z.string().optional(),
+    })
+  ),
+  valid: z.boolean().optional(),
+})
+
 export const CartLineItemApiResponseSchema = z.object({
   id: z.string(),
   productId: z.string(),
@@ -68,6 +80,7 @@ export const CartLineItemApiResponseSchema = z.object({
   supplyChannel: z.object({ id: z.string() }).optional(),
   inventoryMode: InventoryModeApiResponseSchema.optional(),
   lineItemMode: z.string().optional(),
+  shippingDetails: ItemShippingDetailsApiResponseSchema.optional(),
   name: LocalizedStringApiResponseSchema.optional(),
   product: CartLineItemProductApiResponseSchema.optional(),
   variant: CartLineItemVariantApiResponseSchema.optional(),
@@ -103,6 +116,7 @@ export const CartLineItemApiResponseSchema = z.object({
 })
 
 const AddressApiResponseSchema = z.object({
+  key: z.string().optional(),
   salutation: z.enum([...SALUTATION_OPTIONS, '']).optional(),
   firstName: z.string().optional(),
   lastName: z.string().optional(),
@@ -137,6 +151,15 @@ const ShippingInfoApiResponseSchema = z
       .optional(),
   })
   .optional()
+
+export const ShippingModeApiResponseSchema = z.enum(['Single', 'Multiple'])
+
+/** One shipping method of a `Multiple` cart, with its own address. */
+const ShippingApiResponseSchema = z.object({
+  shippingKey: z.string(),
+  shippingInfo: ShippingInfoApiResponseSchema,
+  shippingAddress: AddressApiResponseSchema,
+})
 
 const CustomLineItemApiResponseSchema = z.object({
   id: z.string(),
@@ -240,11 +263,16 @@ export const CartApiResponseSchema = z.object({
   billingAddress: AddressApiResponseSchema.optional(),
   shippingAddress: AddressApiResponseSchema.optional(),
   shippingInfo: ShippingInfoApiResponseSchema,
+  shippingMode: ShippingModeApiResponseSchema.optional(),
+  // `Multiple` mode: the methods, each with its address, and the addresses lines are sent to
+  shipping: z.array(ShippingApiResponseSchema).optional(),
+  itemShippingAddresses: z.array(AddressApiResponseSchema).optional(),
   paymentInfo: PaymentInfoApiResponseSchema,
   custom: CustomFieldsApiResponseSchema,
 })
 
 export type CartApiResponse = z.infer<typeof CartApiResponseSchema>
+export type AddressApiResponse = z.infer<typeof AddressApiResponseSchema>
 export type CartLineItemApiResponse = z.infer<
   typeof CartLineItemApiResponseSchema
 >

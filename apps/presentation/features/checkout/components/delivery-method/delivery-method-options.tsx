@@ -9,12 +9,15 @@ interface DeliveryMethodOptionsProps {
   shippingMethods: ShippingMethodResponse[]
   selectedMethod: string
   onValueChange: (value: string) => void
+  // The group's name; the step's title by default
+  ariaLabel?: string
 }
 
 export function DeliveryMethodOptions({
   shippingMethods,
   selectedMethod,
   onValueChange,
+  ariaLabel,
 }: DeliveryMethodOptionsProps) {
   const t = useTranslations('checkout.deliveryMethod')
 
@@ -23,7 +26,7 @@ export function DeliveryMethodOptions({
       <RadioGroup
         value={selectedMethod}
         onValueChange={onValueChange}
-        aria-label={t('title')}
+        aria-label={ariaLabel ?? t('title')}
         className='flex flex-col gap-2'
       >
         {shippingMethods.map((method) => (
