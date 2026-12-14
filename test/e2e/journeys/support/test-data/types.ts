@@ -34,6 +34,30 @@ export interface LocaleTestData {
   soldOutVariantPath?: string
   /** A product assigned to two categories, neither inside the other; undefined while the integration's data has none. */
   productInTwoCategories?: { name: string; categoryPaths: [string, string] }
+  /** A product a Product Selection of one store leaves out, as this store shows it: `sold` says whether this store sells it; where it does, `categoryPath` lists it and `searchTerm` finds it. Undefined when the integration's data has none. */
+  storeAssortmentProduct?: {
+    path: string
+    name: string
+    categoryPath: string
+    searchTerm: string
+    sold: boolean
+  }
+  /** A product one store tailors, as this store shows it: its page, a category listing it, its name and description; `tailoring` is set in the store with a published tailoring of it. Undefined when the integration's data has none. */
+  storeTailoredProduct?: {
+    path: string
+    categoryPath: string
+    name: string
+    description: string
+    /** What only the tailoring sets: the page title's meta title, and the alt text of an image it adds. */
+    tailoring?: { metaTitle: string; imageAlt: string }
+  }
+  /** A product the stores price differently: its name, a category listing it, its page and this store's price in minor units of its currency. Undefined when the integration's data has none. */
+  storePricedProduct?: {
+    name: string
+    categoryPath: string
+    path: string
+    priceInCents: number
+  }
   /** A shippable address of the store (its country is offered for delivery). */
   address: {
     firstName: string

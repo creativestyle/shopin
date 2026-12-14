@@ -2,6 +2,7 @@ import { afterEach, describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common'
+import { LineItemNotSoldError } from '@core/contracts/cart/cart'
 import type { ConfigService } from '@nestjs/config'
 import {
   classifyCommercetoolsError,
@@ -156,7 +157,7 @@ const addedVariants = ({ fake }: Shop) =>
         (r.body as { actions: { variantId?: number }[] }).actions[0]?.variantId
     )
 
-/** addToCart on a new cart: the refusal's status, or the variant the line was added with */
+/** addToCart on a new cart: refused as not sold, or the variant the line was added with */
 async function addToCart(shop: Shop, productId: string, variantId?: string) {
   const { id } = await shop.cart.createCart()
   const before = addedVariants(shop).length
@@ -164,9 +165,10 @@ async function addToCart(shop: Shop, productId: string, variantId?: string) {
     () => undefined,
     (err: unknown) => err
   )
-  if (error instanceof BadRequestException) {
+  if (error instanceof LineItemNotSoldError) {
+    assert.ok(error.cause instanceof BadRequestException, 'the store refusal')
     assert.equal(addedVariants(shop).length, before, 'nothing was added')
-    return { refused: error.getStatus() }
+    return { refused: NOT_SOLD }
   }
   if (error) {
     throw error
@@ -174,6 +176,8 @@ async function addToCart(shop: Shop, productId: string, variantId?: string) {
   assert.equal(addedVariants(shop).length, before + 1, 'one line was added')
   return { added: addedVariants(shop).at(-1) }
 }
+
+const NOT_SOLD = 'not sold'
 
 const searchQueries = ({ fake }: Shop) =>
   fake.requests
@@ -220,16 +224,18 @@ describe('a store with an active inclusion selection', () => {
     })
   })
 
-  it('refuses with 400 to add a product outside the selection to the cart, before commercetools is asked', async () => {
+  it('refuses to add a product outside the selection to the cart as not sold, before commercetools is asked', async () => {
     const fake = shop(store({ selection: inclusion, active: true }))
 
-    assert.deepEqual(await addToCart(fake, 'prod-3'), { refused: 400 })
+    assert.deepEqual(await addToCart(fake, 'prod-3'), { refused: NOT_SOLD })
   })
 
-  it('refuses with 400 to add a variant the selection does not include', async () => {
+  it('refuses to add a variant the selection does not include as not sold', async () => {
     const fake = shop(store({ selection: inclusion, active: true }))
 
-    assert.deepEqual(await addToCart(fake, 'prod-1', '3'), { refused: 400 })
+    assert.deepEqual(await addToCart(fake, 'prod-1', '3'), {
+      refused: NOT_SOLD,
+    })
   })
 
   it('adds a product and variant of the selection', async () => {
@@ -254,7 +260,9 @@ describe('a store with an active inclusion selection', () => {
       shown: ['2', '3'],
       selected: '2',
     })
-    assert.deepEqual(await addToCart(fake, 'prod-1', '1'), { refused: 400 })
+    assert.deepEqual(await addToCart(fake, 'prod-1', '1'), {
+      refused: NOT_SOLD,
+    })
   })
 
   it('adds the first offered variant when none is given and the master is not offered, as from a listing card', async () => {
@@ -280,6 +288,33 @@ describe('a store with an active inclusion selection', () => {
   })
 })
 
+describe("an order line's sale status in a store with selections", () => {
+  it('is not sold for a product outside an active inclusion selection', async () => {
+    const { product } = shop(store({ selection: inclusion, active: true }))
+
+    assert.deepEqual(
+      await product.getSaleStatus([
+        { productId: 'prod-3' },
+        { productId: 'prod-2' },
+      ]),
+      [{ sold: false }, { sold: true }]
+    )
+  })
+
+  it('is not sold for a variant an active exclusion selection excludes', async () => {
+    const { product } = shop(store({ selection: exclusion, active: true }))
+
+    assert.deepEqual(
+      await product.getSaleStatus([
+        { productId: 'prod-1', variantId: '3' },
+        { productId: 'prod-1', variantId: '2' },
+        { productId: 'prod-1', sku: 'SKU-1-L' },
+      ]),
+      [{ sold: false }, { sold: true }, { sold: false }]
+    )
+  })
+})
+
 describe('the assortment rules', () => {
   it('a store without selections shows the whole catalog, with no store criterion in the search', async () => {
     const fake = shop(store())
@@ -297,8 +332,10 @@ describe('the assortment rules', () => {
 
     assert.deepEqual(await shown(fake), everywhere(['prod-1', 'prod-3']))
     assert.deepEqual((await variantIds(fake, 'prod-1')).shown, ['1', '2'])
-    assert.deepEqual(await addToCart(fake, 'prod-2'), { refused: 400 })
-    assert.deepEqual(await addToCart(fake, 'prod-1', '3'), { refused: 400 })
+    assert.deepEqual(await addToCart(fake, 'prod-2'), { refused: NOT_SOLD })
+    assert.deepEqual(await addToCart(fake, 'prod-1', '3'), {
+      refused: NOT_SOLD,
+    })
   })
 
   it('a store whose inclusion selections are all inactive shows no products', async () => {
@@ -310,7 +347,7 @@ describe('the assortment rules', () => {
     )
 
     assert.deepEqual(await shown(fake), everywhere([]))
-    assert.deepEqual(await addToCart(fake, 'prod-1'), { refused: 400 })
+    assert.deepEqual(await addToCart(fake, 'prod-1'), { refused: NOT_SOLD })
   })
 
   it('a store whose exclusion selections are all inactive shows the whole catalog', async () => {

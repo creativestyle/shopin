@@ -23,6 +23,8 @@ import {
   withShopinVariantSummary,
   isInMockAssortment,
   STORE_ASSORTMENT,
+  STORE_PRODUCT_DATA,
+  withStoreCardData,
   type ProductCardWithAttributes,
 } from '../generators'
 import {
@@ -70,7 +72,9 @@ export class ProductCollectionService {
     const allProducts = [
       ...this.fixtureProducts(productCollectionSlug),
       ...generatedProducts,
-    ].filter((p) => isInMockAssortment(currentLanguage, p.slug))
+    ]
+      .filter((p) => isInMockAssortment(currentLanguage, p.slug))
+      .map((p) => withStoreCardData(p, currentLanguage))
 
     const priceRange = calculatePriceRange(allProducts)
     const filteredProducts = sortProductCards(
@@ -133,6 +137,12 @@ export class ProductCollectionService {
       return [
         STORE_ASSORTMENT.productOutsideAssortment,
         STORE_ASSORTMENT.productWithExcludedVariant,
+      ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
+    }
+    if (slug === STORE_PRODUCT_DATA.categorySlug) {
+      return [
+        STORE_PRODUCT_DATA.tailoredProduct,
+        STORE_PRODUCT_DATA.storePricedProduct,
       ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
     }
     return []
