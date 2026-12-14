@@ -1,0 +1,60 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { KINDS, loadSnapshot } from '../snapshot'
+
+const snapshot = loadSnapshot()
+
+/** Every `{ typeId, key }` reference inside a draft. */
+function references(value: unknown): { typeId: string; key: string }[] {
+  if (!value || typeof value !== 'object') {
+    return []
+  }
+  const { typeId, key } = value as { typeId?: unknown; key?: unknown }
+  return typeof typeId === 'string' && typeof key === 'string'
+    ? [{ typeId, key }]
+    : Object.values(value).flatMap(references)
+}
+
+/** A reference's typeId → the kind it points to */
+const TYPE_IDS: Record<string, string> = {
+  'channel': 'channels',
+  'type': 'types',
+  'tax-category': 'tax-categories',
+  'zone': 'zones',
+}
+
+describe('snapshot', () => {
+  it('holds the stores us-store and eu-store, and no category or product', () => {
+    assert.deepEqual(
+      snapshot.stores.map((store) => store.key),
+      ['us-store', 'eu-store']
+    )
+    assert.deepEqual([...snapshot.categories, ...snapshot.products], [])
+  })
+
+  it('every key is unique within its kind', () => {
+    for (const kind of KINDS) {
+      const keys = snapshot[kind.path].map((draft) => draft.key)
+      assert.equal(new Set(keys).size, keys.length, kind.path)
+    }
+  })
+
+  it('every reference names a key of a kind created before it', () => {
+    const order = KINDS.map((kind) => kind.path as string)
+    for (const kind of KINDS) {
+      for (const draft of snapshot[kind.path]) {
+        for (const { typeId, key } of references(draft)) {
+          const target = TYPE_IDS[typeId]
+          assert.ok(target, `${draft.key}: unknown typeId ${typeId}`)
+          assert.ok(order.indexOf(target) < order.indexOf(kind.path))
+          assert.ok(
+            snapshot[target as keyof typeof snapshot].some(
+              (other) => other.key === key
+            ),
+            `${kind.path}/${draft.key} → ${typeId} ${key}`
+          )
+        }
+      }
+    }
+  })
+})

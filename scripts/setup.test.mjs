@@ -634,6 +634,7 @@ test(
       assert.equal(result.ok, true);
       assert.deepEqual(integrationWorkspaces(root), [
         "integrations/commercetools/auth",
+        "integrations/commercetools/bootstrap",
         "integrations/commercetools/commerce",
         "integrations/commercetools/core",
       ]);
@@ -1664,6 +1665,7 @@ test(
         envExample,
       );
       assert.deepEqual(integrationWorkspaces(root), [
+        "integrations/commercetools/bootstrap",
         "integrations/commercetools/commerce",
         "integrations/commercetools/core",
       ]);
@@ -1703,6 +1705,7 @@ test(
     assert.equal(result.ok, false);
     assert.deepEqual(result.errors, [
       "@integrations/commercetools-commerce depends on @integrations/commercetools-core, which is not in integrations/. Fix: restore it, or switch away from @integrations/commercetools-commerce.",
+      "@integrations/commercetools-bootstrap depends on @integrations/commercetools-core, which is not in integrations/. Fix: restore it, or switch away from @integrations/commercetools-bootstrap.",
     ]);
     assert.deepEqual(changed(before, snapshot(root)), []);
   }),
