@@ -1,6 +1,7 @@
 /**
  * Error states of a failing backend, forced through the fault proxy: a failed
- * category request, an order the BFF cannot place yet after payment, and a BFF
+ * category request, header and footer content that cannot be loaded, an order
+ * the BFF cannot place yet after payment, and a BFF
  * that closes every connection unanswered. The shopper sees a translated
  * message without technical detail, and the shop works again once the backend
  * answers.
@@ -14,10 +15,12 @@ import {
   errorState,
   expectNoTechnicalDetail,
   expireStorefrontCache,
+  layout,
   openRoute,
   orderCompletePage,
   productList,
   productPage,
+  siteFrame,
   storefrontStatus,
 } from '../support/pages'
 import { BFF_ROUTES, ROUTES } from '../support/test-data'
@@ -100,6 +103,30 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await faults.reset()
       await openRoute(page, ROUTES.discountedProduct)
       await expect(productPage.addToBasket(page)).toBeVisible()
+    }
+  )
+
+  test(
+    'with the header and footer content failing the home page renders its header and the fallback footer, not the error page, and the CMS footer once the content answers',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page, request, faults }) => {
+      // The storefront would serve the header and footer it cached earlier
+      await expireStorefrontCache(request)
+      await faults.fail(BFF_ROUTES.contentHeader, { status: 503 })
+      await faults.fail(BFF_ROUTES.contentFooter, { status: 503 })
+
+      await openRoute(page, ROUTES.home, { heading: false })
+
+      await expect(siteFrame.logo(page)).toBeVisible()
+      await expect(siteFrame.fallbackCopyright(page)).toBeVisible()
+      await expect(errorState.message(page)).toHaveCount(0)
+      await expectNoTechnicalDetail(page, 503)
+
+      await faults.reset()
+      await expireStorefrontCache(request)
+      await page.reload()
+      await expect(layout.footer(page)).toBeVisible()
+      await expect(siteFrame.fallbackCopyright(page)).toHaveCount(0)
     }
   )
 })

@@ -243,13 +243,13 @@ describe('ConfigurableOptions', () => {
     const sizeLabel = screen.getByText('Size')
     expect(sizeLabel.closest('div')?.textContent).toBe('Size: M')
 
-    // Check that the color button is selected (aria-selected="true")
+    // Check that the color button is selected (aria-pressed="true")
     const blackButton = screen.getByTitle('Black')
-    expect(blackButton).toHaveAttribute('aria-selected', 'true')
+    expect(blackButton).toHaveAttribute('aria-pressed', 'true')
 
-    // Check that the size button is selected (aria-selected="true")
+    // Check that the size button is selected (aria-pressed="true")
     const sizeMButton = screen.getByRole('button', { name: 'M' })
-    expect(sizeMButton).toHaveAttribute('aria-selected', 'true')
+    expect(sizeMButton).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('preselects the variant the page renders when the URL holds none', () => {
@@ -278,7 +278,7 @@ describe('ConfigurableOptions', () => {
     )
 
     expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'true'
     )
   })
@@ -298,7 +298,7 @@ describe('ConfigurableOptions', () => {
     )
 
     expect(screen.getByRole('button', { name: 'S' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'true'
     )
   })
@@ -319,9 +319,9 @@ describe('ConfigurableOptions', () => {
     await user.click(blue)
 
     expect(mockUpdateUrl).toHaveBeenCalledWith('2')
-    expect(blue).toHaveAttribute('aria-selected', 'true')
+    expect(blue).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'true'
     )
   })
@@ -340,11 +340,11 @@ describe('ConfigurableOptions', () => {
 
     expect(mockUpdateUrl).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Red' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'true'
     )
     expect(screen.getByRole('button', { name: 'S' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'true'
     )
   })
@@ -385,11 +385,11 @@ describe('ConfigurableOptions', () => {
 
     expect(mockUpdateUrl).toHaveBeenCalledWith('3')
     expect(screen.getByRole('button', { name: 'Red' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'true'
     )
     expect(screen.getByRole('button', { name: 'Slim' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'true'
     )
   })
@@ -422,7 +422,7 @@ describe('ConfigurableOptions', () => {
 
     const { rerender } = render(<ConfigurableOptions options={options} />)
     expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'false'
     )
 
@@ -439,7 +439,7 @@ describe('ConfigurableOptions', () => {
     )
 
     expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'true'
     )
   })
