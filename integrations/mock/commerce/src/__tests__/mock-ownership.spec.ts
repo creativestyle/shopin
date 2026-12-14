@@ -9,6 +9,7 @@ import {
   PaidOrderService,
 } from '..'
 import { CartPaymentService } from '../services/cart-payment.service'
+import { enUsMockApi } from './create-cart-service'
 import {
   MockSessionService,
   endSession,
@@ -33,7 +34,7 @@ function createServices() {
     language as never,
     logger as never,
     sessions,
-    {} as never
+    enUsMockApi
   )
   const paidOrder = new PaidOrderService(logger as never)
 
