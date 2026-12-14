@@ -2,6 +2,7 @@
 
 import { FC } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import { urlPrefixToRfc } from '@config/constants'
 import { FormattedPrice } from '@/components/ui/price/formatted-price'
 import { useOrders } from './hooks/use-orders'
 import { OrderStateBadge } from './components/order-state-badge'
@@ -51,7 +52,9 @@ export const LastOrderSummary: FC = () => {
             dateTime={order.createdAt}
             className='text-sm text-gray-700'
           >
-            {new Date(order.createdAt).toLocaleDateString(locale)}
+            {new Date(order.createdAt).toLocaleDateString(
+              urlPrefixToRfc(locale)
+            )}
           </time>
         </div>
 

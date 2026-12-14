@@ -17,10 +17,14 @@ import {
   createShopinProductCardList,
   PRODUCT_IN_TWO_CATEGORIES,
   generateMockCategoryTree,
+  canonicalCategorySlug,
+  LOCALIZED_CATEGORY,
   buildFacetsFromProducts,
   withShopinVariantSummary,
   isInMockAssortment,
   STORE_ASSORTMENT,
+  STORE_PRODUCT_DATA,
+  withStoreCardData,
   type ProductCardWithAttributes,
 } from '../generators'
 import {
@@ -37,7 +41,7 @@ export class ProductCollectionService {
   ) {}
 
   async getProductCollection(
-    productCollectionSlug: string,
+    requestedSlug: string,
     page: number = MIN_PAGE,
     limit: number = ITEMS_PER_PAGE,
     sort: SortOption = defaultSort('category'),
@@ -46,6 +50,7 @@ export class ProductCollectionService {
     priceMin?: number,
     priceMax?: number
   ): Promise<ProductCollectionResponse> {
+    const productCollectionSlug = canonicalCategorySlug(requestedSlug)
     const faker = this.mockApi.getFaker()
     faker.seed(generateSeed(productCollectionSlug))
     const category = faker.commerce.department()
@@ -67,7 +72,9 @@ export class ProductCollectionService {
     const allProducts = [
       ...this.fixtureProducts(productCollectionSlug),
       ...generatedProducts,
-    ].filter((p) => isInMockAssortment(currentLanguage, p.slug))
+    ]
+      .filter((p) => isInMockAssortment(currentLanguage, p.slug))
+      .map((p) => withStoreCardData(p, currentLanguage))
 
     const priceRange = calculatePriceRange(allProducts)
     const filteredProducts = sortProductCards(
@@ -111,6 +118,10 @@ export class ProductCollectionService {
       priceRange,
       categoryTree,
       currentCategoryId,
+      ...(productCollectionSlug ===
+        LOCALIZED_CATEGORY.slugByLocale['en-US'] && {
+        slugByLocale: LOCALIZED_CATEGORY.slugByLocale,
+      }),
     }
   }
 
@@ -126,6 +137,12 @@ export class ProductCollectionService {
       return [
         STORE_ASSORTMENT.productOutsideAssortment,
         STORE_ASSORTMENT.productWithExcludedVariant,
+      ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
+    }
+    if (slug === STORE_PRODUCT_DATA.categorySlug) {
+      return [
+        STORE_PRODUCT_DATA.tailoredProduct,
+        STORE_PRODUCT_DATA.storePricedProduct,
       ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
     }
     return []

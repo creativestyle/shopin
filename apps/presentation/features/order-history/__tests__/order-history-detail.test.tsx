@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderHistoryDetail } from '../order-history-detail'
 
@@ -60,11 +61,45 @@ const order: OrderResponse = {
   billingAddress: { ...address, firstName: 'Grace' },
 }
 
+let mockOrder: OrderResponse = order
+
 jest.mock('../hooks/use-order-detail', () => ({
-  useOrderDetail: () => ({ order, isLoading: false, error: null }),
+  useOrderDetail: () => ({ order: mockOrder, isLoading: false, error: null }),
 }))
 
+/** The value a description list gives for `term`. */
+function valueOf(container: HTMLElement, term: string) {
+  return within(container).getByText(term, { selector: 'dt' })
+    .nextElementSibling as HTMLElement
+}
+
+const handleReorder = jest.fn()
+let isReorderPending = false
+let isAnyReorderPending = false
+jest.mock('../hooks/use-reorder', () => ({
+  useReorder: () => ({
+    handleReorder,
+    isPending: isReorderPending,
+    isAnyPending: isAnyReorderPending,
+  }),
+}))
+
+const setTrigger = jest.fn()
+jest.mock('@/features/cart/cart-add-to-cart-modal-provider', () => ({
+  useAddToCartModal: () => ({ setTrigger }),
+}))
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  isReorderPending = false
+  isAnyReorderPending = false
+})
+
 describe('OrderHistoryDetail', () => {
+  beforeEach(() => {
+    mockOrder = order
+  })
+
   it('lists the order lines under the items heading', () => {
     render(<OrderHistoryDetail orderId='order-1' />)
 
@@ -89,5 +124,142 @@ describe('OrderHistoryDetail', () => {
         screen.getByRole('region', { name: 'orderHistory.billingAddress' })
       ).getByText('Grace Lovelace')
     ).toBeInTheDocument()
+  })
+
+  it('shows each line with its unit price, quantity and line total', () => {
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const line = within(
+      screen.getByRole('list', { name: 'orderHistory.items' })
+    ).getAllByRole('listitem')[1]
+    expect(valueOf(line, 'orderHistory.unitPrice')).toHaveTextContent('€20.00')
+    expect(valueOf(line, 'orderHistory.quantity')).toHaveTextContent('2')
+    expect(valueOf(line, 'orderHistory.lineTotal')).toHaveTextContent('€40.00')
+  })
+
+  it('shows the regular and the reduced unit price and total of a discounted line', () => {
+    mockOrder = {
+      ...order,
+      lineItems: [
+        {
+          ...order.lineItems[1],
+          price: { ...price, discountedPriceInCents: 1500 },
+        },
+      ],
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const [line] = within(
+      screen.getByRole('list', { name: 'orderHistory.items' })
+    ).getAllByRole('listitem')
+    const total = valueOf(line, 'orderHistory.lineTotal')
+    expect(total.querySelector('del')).toHaveTextContent('€40.00')
+    expect(total.querySelector('ins')).toHaveTextContent('€30.00')
+    const unit = valueOf(line, 'orderHistory.unitPrice')
+    expect(unit.querySelector('del')).toHaveTextContent('€20.00')
+    expect(unit.querySelector('ins')).toHaveTextContent('€15.00')
+  })
+
+  it('shows the discount, and its applied codes apart from the amount', () => {
+    mockOrder = {
+      ...order,
+      discountAmount: { regularPriceInCents: 500, currency: 'EUR' },
+      discountCodes: [
+        { id: 'code-1', code: 'SAVE5', applied: true },
+        { id: 'code-2', code: 'OLD', applied: false, reason: 'inactive' },
+      ],
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(screen.getByText('orderHistory.discount')).toBeInTheDocument()
+    expect(screen.getByText('-€5.00')).toBeInTheDocument()
+    expect(
+      screen.getByText('orderHistory.discountCodes SAVE5')
+    ).toBeInTheDocument()
+  })
+
+  it('shows no discount row without a discount', () => {
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(screen.queryByText(/orderHistory\.discount/)).not.toBeInTheDocument()
+  })
+
+  it('names the current state, also one the progress steps do not show', () => {
+    mockOrder = { ...order, orderState: 'Delivered' }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(
+      within(
+        screen.getByRole('region', { name: 'orderHistory.orderStatus' })
+      ).getByText('orderHistory.orderState.Delivered')
+    ).toBeVisible()
+  })
+
+  it("shows the platform's variant labels as given", () => {
+    mockOrder = {
+      ...order,
+      lineItems: [
+        {
+          ...order.lineItems[0],
+          attributes: { color: 'Blue' },
+          variantAttributes: [
+            { name: 'shoeSize', label: 'Shoe size in cm', value: '27' },
+          ],
+        },
+      ],
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const line = within(
+      screen.getByRole('list', { name: 'orderHistory.items' })
+    ).getByRole('listitem')
+    expect(valueOf(line, 'Shoe size in cm:')).toHaveTextContent('27')
+    expect(within(line).queryByText('Blue')).not.toBeInTheDocument()
+  })
+
+  it('labels attribute keys as the cart does when the platform gives no labels', () => {
+    mockOrder = {
+      ...order,
+      lineItems: [
+        {
+          ...order.lineItems[0],
+          attributes: { Color: 'Blue', fabric: 'Silk' },
+        },
+      ],
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const line = within(
+      screen.getByRole('list', { name: 'orderHistory.items' })
+    ).getByRole('listitem')
+    expect(valueOf(line, 'cart.item.color:')).toHaveTextContent('Blue')
+    expect(valueOf(line, 'fabric:')).toHaveTextContent('Silk')
+  })
+
+  it("puts the order's lines back into the cart", async () => {
+    const user = userEvent.setup()
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const button = screen.getByRole('button', {
+      name: 'orderHistory.orderAgain.button',
+    })
+    await user.click(button)
+
+    expect(handleReorder).toHaveBeenCalledWith('order-1')
+    // The cart sheet returns focus here when it closes
+    expect(setTrigger).toHaveBeenCalledWith(button)
+  })
+
+  it('marks the order-again button disabled and busy while the order is added, keeping it focusable', () => {
+    isReorderPending = true
+    isAnyReorderPending = true
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const button = screen.getByRole('button', {
+      name: 'orderHistory.orderAgain.adding',
+    })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    expect(button).toBeEnabled()
   })
 })
