@@ -105,7 +105,11 @@ export function WishlistToggleButton({
       className={className}
       aria-pressed={isInWishlist}
       aria-label={
-        isInWishlist ? t('wishlistRemoveAria') : t('wishlistSaveAria')
+        showText
+          ? undefined
+          : isInWishlist
+            ? t('wishlistRemoveAria')
+            : t('wishlistSaveAria')
       }
     >
       {isInWishlist ? (

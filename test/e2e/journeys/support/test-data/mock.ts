@@ -45,6 +45,7 @@ const MOCK_PRICED_PRODUCT = {
 
 export const MOCK_DATA: IntegrationTestData = {
   'en-US': {
+    // The mock's LOCALIZED_CATEGORY (integrations/mock/commerce): its slug differs per locale
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'shirt',
     noMatchTerm: 'zzzqx',
@@ -89,7 +90,7 @@ export const MOCK_DATA: IntegrationTestData = {
     storePricedProduct: { ...MOCK_PRICED_PRODUCT, priceInCents: 12900 },
   },
   'de-DE': {
-    categoryPath: '/c/e2e-journeys',
+    categoryPath: '/c/e2e-reisen',
     searchTerm: 'hemd',
     noMatchTerm: 'zzzqx',
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
