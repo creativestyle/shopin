@@ -120,7 +120,7 @@ export async function prepareContractProject(
       .execute()
       .then(({ body }) => body)
       .catch(unless(404, undefined)),
-    createStackingCodes(api, codes, notYetValid, created).then(
+    createStackingCodes(api, codes, notYetValid, currency, created).then(
       () => true,
       unless(403, false)
     ),
@@ -162,11 +162,15 @@ const unless =
     throw error
   }
 
-/** 1% off every line item for each code; `Stacking` lets both apply to one cart. `notYetValid` starts in an hour. */
+/**
+ * A fixed amount off the line items for each code, far above any product price, so the two together exceed the subtotal
+ * and the cart's cap is what shows; `Stacking` lets both apply to one cart. `notYetValid` starts in an hour.
+ */
 async function createStackingCodes(
   api: ByProjectKeyRequestBuilder,
   codes: readonly string[],
   notYetValid: string | undefined,
+  currency: string,
   created: { codeIds: string[]; discountIds: string[] }
 ) {
   // A run that is killed before it deletes them leaves codes that expire by themselves
@@ -183,7 +187,15 @@ async function createStackingCodes(
         body: {
           key,
           name: { en: key },
-          value: { type: 'relative', permyriad: 100 },
+          value: {
+            type: 'absolute',
+            money: [
+              {
+                centAmount: 100_000_000,
+                currencyCode: currency,
+              },
+            ],
+          },
           cartPredicate: '1=1',
           target: { type: 'lineItems', predicate: '1=1' },
           // Unique in the project, and above the project's own discounts (the higher applies first), so a discount

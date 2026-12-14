@@ -5,7 +5,10 @@ import type { CartService } from '../core/data-source-interfaces'
 export interface CartPortContractSetup {
   /** The integration's cart port, as the BFF gets it. */
   service: () => CartService | Promise<CartService>
-  /** A new cart that discount codes can match (e.g. holding an item); returns its id. */
+  /**
+   * A new cart that discount codes can match (e.g. holding an item); returns its id. Its subtotal must be lower than
+   * the two valid codes together, or the cap case proves nothing.
+   */
   newCart: (service: CartService) => Promise<string>
   /**
    * Two codes that apply to that cart together (stackable), exactly as the cart answers them and with a letter in
@@ -108,7 +111,10 @@ export function describeCartPortContract(
 
     it('matches a code only exactly as it was created', async () => {
       const { service, cartId } = await start()
-      const otherCase = first.toLowerCase()
+      const otherCase =
+        first === first.toLowerCase()
+          ? first.toUpperCase()
+          : first.toLowerCase()
       assert.notEqual(otherCase, first, `${first} has no letter to change`)
 
       await assert.rejects(service.addDiscountCode(cartId, otherCase), {
