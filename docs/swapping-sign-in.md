@@ -19,16 +19,15 @@ A handover from a sign-in that does not require the configured commerce is ignor
 
 ## The guest's cart
 
-- **At sign-up**, a platform's own sign-up takes the guest's session over: commercetools signs up with the guest's
-  token (`me().signup()`), the mock hands the guest's carts and orders over as at sign-in. The account's first
-  sign-in, on any device, finds that cart. The sign-up says so (`guestTakenOver` in `RegisterResult`), and only then
-  does the BFF drop the guest's session and cart cookies, the shopper going on as a new guest. A sign-up that took
-  nothing over (commercetools without a live guest token, any other sign-in) keeps the guest: its cart is merged or
-  adopted at the first sign-in on that device.
+- **At sign-up**, a platform's own sign-up gives the new account a copy of the guest's carts, for its first sign-in on
+  any device: commercetools makes it with the new customer's own token, the mock in its store. The guest keeps their
+  cart and wishlist until they sign in. A copy that fails is logged and leaves the sign-up standing. Any other sign-up
+  has no commerce customer yet: the guest's cart is adopted at the first sign-in on that device.
 - **At every sign-in**, the guest's lines join the account's active cart of the same currency by the one rule
   `mergeGuestCart` in `@core/integration-kit`: a line both carts hold keeps the higher of its two quantities, never
-  their sum. commercetools' own sign-in asks for the same rule (`MergeWithExistingCustomerCart`); `adoptGuest`
-  and the mock apply the function. The commerce contract (`@core/integration-kit/testing`) checks it.
+  their sum, so the copy made at sign-up and the guest's own cart make one line. commercetools' own sign-in asks for the
+  same rule (`MergeWithExistingCustomerCart`); `adoptGuest` and the mock apply the function. The commerce contract
+  (`@core/integration-kit/testing`) checks it.
 
 ## Switching
 

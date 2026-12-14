@@ -10,7 +10,7 @@ import type { LoginRequest } from '@core/contracts/auth/login'
 import type { Identity, SignInResult } from '@core/contracts/auth/identity'
 import type {
   RegisterRequest,
-  RegisterResult,
+  RegisterResponse,
 } from '@core/contracts/auth/register'
 import type { LogoutRequest } from '@core/contracts/auth/logout'
 import type {
@@ -289,9 +289,12 @@ export interface LoginService {
   login(loginRequest: LoginRequest): Promise<SignInResult>
 }
 
-/** A platform's own sign-up may take the guest's session over (`guestTakenOver`): the guest's cart is the new account's. */
+/**
+ * A platform's own sign-up gives the new account a copy of the guest's cart, for its first sign-in on any device; the
+ * guest keeps theirs, merged into the copy at sign-in by `mergeGuestCart` (`@core/integration-kit`).
+ */
 export interface RegisterService {
-  register(registerRequest: RegisterRequest): Promise<RegisterResult>
+  register(registerRequest: RegisterRequest): Promise<RegisterResponse>
 }
 
 export interface LogoutService {

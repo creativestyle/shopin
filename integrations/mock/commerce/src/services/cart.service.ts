@@ -56,6 +56,7 @@ import {
   customerOwner,
   guestOwner,
   onSignIn,
+  onSignUp,
 } from '@integrations/mock-core'
 import { mergeGuestCart } from '@core/integration-kit'
 
@@ -184,6 +185,38 @@ export function moveGuestCartsToCustomer(
 }
 
 onSignIn(moveGuestCartsToCustomer)
+
+/** At sign-up the account gets a copy of each guest cart's lines, in a cart of its own; the guest keeps theirs. */
+export function copyGuestCartsToCustomer(
+  guestSessionId: string,
+  customerId: string
+) {
+  for (const guestCartId of ownCartIds(guestOwner(guestSessionId))) {
+    const guestCart = cartStore.get(guestCartId)!
+    const cartId = `mock-cart-${randomUUID()}`
+    const empty: CartResponse = {
+      id: cartId,
+      version: 0,
+      lineItems: [],
+      subtotal: createShopinPrice(0, guestCart.currency),
+      grandTotal: createShopinPrice(0, guestCart.currency),
+      currency: guestCart.currency,
+      itemCount: 0,
+    }
+    saveCart(
+      mergeLineItems(empty, {
+        ...guestCart,
+        lineItems: guestCart.lineItems.map((line) => ({
+          ...line,
+          id: `line-item-${randomUUID()}`,
+        })),
+      })
+    )
+    cartOwnerStore.set(cartId, customerOwner(customerId))
+  }
+}
+
+onSignUp(copyGuestCartsToCustomer)
 
 @Injectable()
 export class CartService {

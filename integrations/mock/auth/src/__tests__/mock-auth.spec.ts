@@ -23,6 +23,7 @@ import {
   getSessionCustomerId,
   getSessionId,
   onSignIn,
+  onSignUp,
 } from '@integrations/mock-core'
 
 const PASSWORD = 'Secret123!'
@@ -304,11 +305,11 @@ describe('loading the package', () => {
 })
 
 describe('mock sessions at sign-in and sign-out', () => {
-  it('hands what the guest owns over to the new account at sign-up, and ends the guest session', async () => {
+  it("gives the new account a copy of the guest's carts at sign-up, and keeps the guest signed in as a guest", async () => {
     const services = createServices()
-    const handedOver: [string, string][] = []
-    onSignIn((guestSessionId, customerId) =>
-      handedOver.push([guestSessionId, customerId])
+    const copied: [string, string][] = []
+    onSignUp((guestSessionId, customerId) =>
+      copied.push([guestSessionId, customerId])
     )
     const guest = await services.anonymous.createAnonymousSession()
     const guestSessionId = getSessionId(guest.accessToken)
@@ -323,23 +324,22 @@ describe('mock sessions at sign-in and sign-out', () => {
       acceptTerms: true,
     })
 
-    assert.deepEqual(handedOver, [
-      [guestSessionId, findCustomerByEmail(email)?.id],
-    ])
-    assert.deepEqual(result, { success: true, guestTakenOver: true })
-    assert.equal(getSessionId(guest.accessToken), undefined)
+    assert.deepEqual(result, { success: true })
+    assert.deepEqual(copied, [[guestSessionId, findCustomerByEmail(email)?.id]])
+    assert.equal(getSessionId(guest.accessToken), guestSessionId)
+    assert.equal(customerOf(guest.accessToken), undefined)
   })
 
-  it("hands nothing over at sign-up from a customer's session", async () => {
+  it("copies nothing at sign-up from a customer's session", async () => {
     const services = createServices()
     const email = uniqueEmail()
     await registerVerified(services, email)
     const signedIn = await services.login.login({ email, password: PASSWORD })
     services.useToken(signedIn.accessToken)
-    const handedOver: unknown[] = []
-    onSignIn((...args) => handedOver.push(args))
+    const copied: unknown[] = []
+    onSignUp((...args) => copied.push(args))
 
-    const result = await services.register.register({
+    await services.register.register({
       firstName: 'Ada',
       lastName: 'Lovelace',
       email: uniqueEmail(),
@@ -347,8 +347,7 @@ describe('mock sessions at sign-in and sign-out', () => {
       acceptTerms: true,
     })
 
-    assert.deepEqual(result, { success: true })
-    assert.deepEqual(handedOver, [])
+    assert.deepEqual(copied, [])
     assert.equal(
       customerOf(signedIn.accessToken),
       findCustomerByEmail(email)?.id

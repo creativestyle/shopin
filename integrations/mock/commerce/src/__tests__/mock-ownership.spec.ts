@@ -18,6 +18,7 @@ import {
   openSession,
   saveCustomer,
   signedIn,
+  signedUp,
 } from '@integrations/mock-core'
 
 const PASSWORD = 'Secret123!'
@@ -119,6 +120,38 @@ describe('mock customer, cart and order ownership', () => {
     assert.partialDeepStrictEqual(await services.cart.getActiveCart(), {
       id: guestCart.id,
     })
+  })
+
+  it("copies the guest cart to the account at sign-up, and the guest's own joins it at sign-in counted once", async () => {
+    const services = createServices()
+    const guest = guestSession()
+    services.useToken(guest.accessToken)
+    const guestCart = await services.cart.createCart()
+    await services.cart.addToCart(guestCart.id, 'p-1', 'v-1', 2)
+    const customerId = await registerVerified(uniqueEmail())
+
+    signedUp(getSessionId(guest.accessToken)!, customerId)
+
+    // the guest keeps their cart
+    assert.partialDeepStrictEqual(await services.cart.getCart(guestCart.id), {
+      lineItems: [{ productId: 'p-1', quantity: 2 }],
+    })
+    // another device: the account's first sign-in finds the copy
+    services.useToken(signIn(customerId).accessToken)
+    const copy = await services.cart.getActiveCart()
+    assert.notEqual(copy?.id, guestCart.id)
+    assert.partialDeepStrictEqual(copy, {
+      lineItems: [{ productId: 'p-1', quantity: 2 }],
+      itemCount: 2,
+    })
+    // this device: the guest cart joins the copy, its line not counted twice
+    services.useToken(signIn(customerId, guest.accessToken).accessToken)
+    const active = await services.cart.getActiveCart()
+    assert.equal(active?.id, copy?.id)
+    assert.deepEqual(
+      active?.lineItems.map(({ productId, quantity }) => [productId, quantity]),
+      [['p-1', 2]]
+    )
   })
 
   it('merges the guest cart into the customer cart at sign-in, keeping the higher quantity of a shared line', async () => {

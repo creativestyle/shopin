@@ -1,4 +1,4 @@
-import { AuthService } from '../auth.service'
+import { AuthController } from '../auth.controller'
 
 const REQUEST = {
   email: 'a@example.com',
@@ -8,70 +8,45 @@ const REQUEST = {
   acceptTerms: true,
 }
 
-function createService({
-  success = true,
-  guestTakenOver = true,
-  platformSignIn = true,
-}: {
-  success?: boolean
-  guestTakenOver?: boolean
-  platformSignIn?: boolean
-} = {}) {
-  const tokenStorageService = { clearTokens: jest.fn() }
-  const cartIdService = { deleteAllCartIds: jest.fn() }
-  const dataSourceFactory = {
-    getAuthServices: () => ({
-      registerService: {
-        register: async () => ({
-          success,
-          ...(guestTakenOver && { guestTakenOver: true }),
-        }),
+/** A service that records every call made on it, by name. */
+function recorder(name: string, calls: string[]) {
+  return new Proxy(
+    {},
+    {
+      get: (_, method) => async () => {
+        calls.push(`${name}.${String(method)}`)
       },
-      generateEmailTokenService: {
-        generateEmailToken: async () => ({ emailToken: 'token' }),
-      },
-    }),
-    isPlatformSignIn: () => platformSignIn,
-  }
-  const service = new AuthService(
-    dataSourceFactory as never,
-    tokenStorageService as never,
-    cartIdService as never,
-    {} as never,
-    {} as never
+    }
   )
-  return { service, tokenStorageService, cartIdService }
 }
 
-describe('AuthService.register', () => {
-  it("drops the guest's session and carts after a platform's own sign-up took them over, and does not answer with it", async () => {
-    const { service, tokenStorageService, cartIdService } = createService()
+function createController(result: object) {
+  const calls: string[] = []
+  const authService = { register: jest.fn(async () => result) }
+  const controller = new AuthController(
+    authService as never,
+    recorder('cartService', calls) as never,
+    recorder('cartIdService', calls) as never,
+    recorder('wishlistService', calls) as never,
+    recorder('wishlistIdService', calls) as never,
+    { log: jest.fn() } as never
+  )
+  return { controller, calls }
+}
 
-    await expect(service.register(REQUEST)).resolves.toEqual({
-      success: true,
-      emailToken: 'token',
-    })
-    expect(tokenStorageService.clearTokens).toHaveBeenCalled()
-    expect(cartIdService.deleteAllCartIds).toHaveBeenCalled()
-  })
-
+describe('AuthController.register', () => {
   it.each([
-    [
-      'a sign-up that took nothing over (no live guest token)',
-      { guestTakenOver: false },
-    ],
-    ['a sign-up that did not succeed', { success: false }],
-    [
-      'an outside sign-in, whose guest is adopted at sign-in',
-      { platformSignIn: false },
-    ],
-  ])('keeps the session after %s', async (_, options) => {
-    const { service, tokenStorageService, cartIdService } =
-      createService(options)
+    ['a sign-up', { success: true, emailToken: 'token' }],
+    ['a refused sign-up', { success: false, statusCode: 409 }],
+  ])(
+    'touches no cart or wishlist id after %s: the guest keeps theirs, no signed-in one is set',
+    async (_, result) => {
+      const { controller, calls } = createController(result)
 
-    await service.register(REQUEST)
-
-    expect(tokenStorageService.clearTokens).not.toHaveBeenCalled()
-    expect(cartIdService.deleteAllCartIds).not.toHaveBeenCalled()
-  })
+      await expect(
+        controller.register({ headers: {} } as never, REQUEST)
+      ).resolves.toEqual(result)
+      expect(calls).toEqual([])
+    }
+  )
 })
