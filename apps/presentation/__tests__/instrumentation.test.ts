@@ -1,41 +1,31 @@
 /**
  * @jest-environment node
  */
-import { logger } from '@/lib/logger'
 import { register } from '../instrumentation'
-
-jest.mock('@/lib/logger', () => ({ logger: { fatal: jest.fn() } }))
 
 const original = { ...process.env }
 
-describe('instrumentation register', () => {
-  let exit: jest.SpyInstance
+beforeEach(() => {
+  process.env.NEXT_RUNTIME = 'nodejs'
+})
 
-  beforeEach(() => {
-    exit = jest
-      .spyOn(process, 'exit')
-      .mockImplementation(() => undefined as never)
-    process.env.NEXT_RUNTIME = 'nodejs'
-  })
+afterEach(() => {
+  process.env = { ...original }
+})
 
-  afterEach(() => {
-    exit.mockRestore()
-    jest.mocked(logger.fatal).mockClear()
-    process.env = { ...original }
-  })
+it('stops the server on an invalid SITE_URLS, naming the entry', async () => {
+  process.env.SITE_URLS = 'not a url'
+  await expect(register()).rejects.toThrow(
+    'SITE_URLS entry "not a url" is not an absolute URL'
+  )
+})
 
-  it('exits with 1 on an invalid SITE_URLS, naming the entry', async () => {
-    process.env.SITE_URLS = 'not a url'
-    await register()
-    expect(logger.fatal).toHaveBeenCalledWith(
-      'SITE_URLS entry "not a url" is not an absolute URL'
-    )
-    expect(exit).toHaveBeenCalledWith(1)
-  })
+it('stops the server on a maintenance value it cannot read, naming the variable', async () => {
+  process.env.MAINTENANCE_MODE = 'yes'
+  await expect(register()).rejects.toThrow('MAINTENANCE_MODE')
+})
 
-  it('does not exit on a valid SITE_URLS', async () => {
-    process.env.SITE_URLS = 'https://shop.example'
-    await register()
-    expect(exit).not.toHaveBeenCalled()
-  })
+it('starts on valid settings', async () => {
+  process.env.SITE_URLS = 'https://shop.example'
+  await expect(register()).resolves.toBeUndefined()
 })

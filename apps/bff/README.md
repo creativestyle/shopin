@@ -50,6 +50,7 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 - **`BFF_INTERNAL_SECRET`** – Shared secret for the presentation server's per-shopper calls (checkout guard, and the session check on every account, sign-in and sign-up page view); requests carrying it skip rate limiting. Set the same value for **both** the presentation and BFF apps; when unset, those calls are rate-limited by the Next.js server's IP and share one bucket, and once it runs out the account and auth pages fall back to the client-side guard
 - **`JWT_ENCRYPTION_KEY`**, **`JWT_SIGNING_KEY`** – Token encryption/signing
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling
+- **`MAINTENANCE_MODE`** – `true`: `POST /bff/payment/initiate` answers 503; return and notify still settle payments started before. Read at start; another value than true, false or empty stops the BFF
 - **`NEXT_DRAFT_MODE_SECRET`** – CMS draft/preview (only when the configured CMS has a preview)
 
 Each integration declares the variables it reads in its `src/descriptor.ts`; `npm run setup` lists the names missing from

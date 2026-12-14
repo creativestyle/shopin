@@ -20,8 +20,11 @@ In the copy:
   missing from `.env`), its `options`. Its variables go into `.env.example` in a block whose title names
   `integrations/<vendor>`, so setup can drop the block when the vendor is removed and the setup test checks it.
 - `src/index.ts`: export `integration` with your module, its port token and a `classifyError` that reads your
-  platform's errors (`not-found`, `conflict`, `bad-request`, `bad-gateway`, `unavailable`, `timeout`;
-  `PortErrorKind`). The commercetools one is in `integrations/commercetools/commerce/src/index.ts`.
+  platform's errors (`not-found`, `conflict`, `bad-request`, `bad-gateway`, `unavailable`, `timeout`,
+  `rate-limited`: a 429, which the shopper gets as a 503 and the circuit breaker does not count; `PortErrorKind`).
+  The commercetools one is in `integrations/commercetools/commerce/src/index.ts`. Send your platform's reads through
+  `retryingFetch` from `@core/integration-kit`, which retries a network error, 502, 503 and a short 429; pass the
+  name of the header that carries a 429's wait when it is not `Retry-After`.
 - `src/generators/` and `src/helpers/generateSeed.ts` build the mock's invented data: delete them once nothing
   uses them.
 - `src/__tests__/`: delete `mock-*.spec.ts`, which test the mock's own data. Keep `contract.spec.ts`, with its

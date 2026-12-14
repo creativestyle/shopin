@@ -81,7 +81,8 @@ export interface CredentialsCheck {
 }
 
 /**
- * A platform failure, as the shop answers it. `bad-request` is an upstream error the shopper's request caused
+ * A platform failure, as the shop answers it. `rate-limited` answers 503 like `unavailable`, but is a refusal, not a
+ * failure: a circuit breaker does not count it. `bad-request` is an upstream error the shopper's request caused
  * (e.g. a page beyond the searchable range). A platform rejecting a call our own code got wrong has no kind: it
  * stays a 500, since a valid upstream answer is not a 502 (RFC 9110 §15.6.3).
  */
@@ -91,6 +92,7 @@ export type PortErrorKind =
   | 'bad-request'
   | 'bad-gateway'
   | 'unavailable'
+  | 'rate-limited'
   | 'timeout'
 
 /** An integration's reading of its platform's errors; `undefined` leaves the error as it is. */
@@ -128,12 +130,17 @@ export type ImageLoader = (params: {
  * a list of them as `images`. Pure (no Nest, no SDK, no secret): client components bundle it.
  */
 export interface ImageSource {
-  /** Host names; a subdomain of one matches too. */
+  /** Host names; a subdomain of one matches too (`matchesImageHost`). A bare domain (`example.com`) is not preconnected. */
   hosts: readonly string[]
-  /** None: the host has no image service of its own, and Next's optimizer sizes its images. */
-  loader?: ImageLoader
-  /** Without a loader: the paths Next's optimizer may fetch, in its `remotePatterns` glob syntax. Default `/**`. */
-  pathname?: string
+  loader: ImageLoader
+}
+
+/** Whether an `ImageSource` with these `hosts` serves `host`: one of them, or a subdomain of one. */
+export function matchesImageHost(
+  hosts: readonly string[],
+  host: string
+): boolean {
+  return hosts.some((h) => host === h || host.endsWith(`.${h}`))
 }
 
 /**
@@ -176,3 +183,5 @@ export type IntegrationOptions = Readonly<Record<string, unknown>>
 
 /** The token under which the BFF provides an integration its options: its port token, suffixed. */
 export const optionsToken = (port: string) => `${port}:options`
+
+export * from './retry'
