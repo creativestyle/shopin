@@ -8,7 +8,10 @@ import type { ClassifyError } from '@core/integration-kit'
 export const classifyContentfulError: ClassifyError = (error) => {
   if (error instanceof ClientError) {
     const { status } = error.response
-    if (status === 429 || status === 503) {
+    if (status === 429) {
+      return 'rate-limited'
+    }
+    if (status === 503) {
       return 'unavailable'
     }
     if (status === 504) {

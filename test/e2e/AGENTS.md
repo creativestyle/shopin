@@ -189,6 +189,7 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 | `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, a demo selection, language), and BFF reads that check an outcome (`listOrders()`, the guest cart cookie, a correlation id)                                                                            |
 | `faults.ts`   | The fault proxy's control: `fail()`, `hang()`, `drop()`, `delay()`, `list()`, `reset()`                                                                                                                                                                                         |
 | `cookies.ts`  | The cookies every context starts with (consent, demo notice, data source)                                                                                                                                                                                                       |
+| `a11y.ts`     | `expectNoAccessibilityViolations()` (axe, WCAG 2.2 A and AA); `EXCLUDED_RULES`, `EXCLUDED_ELEMENTS`: the one list of what the check leaves out, each with its reason                                                                                                            |
 
 Platform shared code is `helpers/`, `fixtures.ts` and `mock-bff/fixtures.ts`.
 
