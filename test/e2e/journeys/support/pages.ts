@@ -185,8 +185,9 @@ export const mainNavigation = {
   /** Links of the phone menu whose name matches `name`. */
   links: (page: Page, name: RegExp) =>
     mainNavigation.menu(page).getByRole('link', { name }),
-  /** The desktop mega menu: subcategories of the hovered entry. A test id, as the panel has no role or name. */
-  megaMenu: (page: Page) => page.getByTestId('mega-menu'),
+  /** The desktop mega menu: subcategories of the hovered entry, a navigation named after it. */
+  megaMenu: (page: Page, name: string) =>
+    page.getByRole('navigation', { name, exact: true }),
 }
 
 /** Opens the phone menu. */
@@ -208,12 +209,14 @@ async function clickUntilVisible(opener: Locator, opened: Locator) {
 }
 
 /** Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it. */
-export async function openMegaMenu(page: Page, name: string) {
+async function openMegaMenu(page: Page, name: string) {
   await expect(async () => {
     // A hover before hydration does nothing; the pointer leaves and comes back to retry
     await mainNavigation.logo(page).hover()
     await mainNavigation.link(page, name).hover()
-    await expect(mainNavigation.megaMenu(page)).toBeVisible({ timeout: 1_000 })
+    await expect(mainNavigation.megaMenu(page, name)).toBeVisible({
+      timeout: 1_000,
+    })
   }).toPass()
 }
 

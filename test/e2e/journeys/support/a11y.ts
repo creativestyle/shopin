@@ -10,10 +10,10 @@ import { expect, type Page } from '@playwright/test'
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 /** Rules the check leaves out, by axe rule id, each with its reason. The one place for them. */
-export const EXCLUDED_RULES: Record<string, string> = {}
+const EXCLUDED_RULES: Record<string, string> = {}
 
 /** Elements the check leaves out, by CSS selector, each with its reason. The one place for them. */
-export const EXCLUDED_ELEMENTS: Record<string, string> = {}
+const EXCLUDED_ELEMENTS: Record<string, string> = {}
 
 /** Waits until every finite animation and transition has finished: contrast read mid-fade is wrong. */
 async function waitForAnimations(page: Page) {

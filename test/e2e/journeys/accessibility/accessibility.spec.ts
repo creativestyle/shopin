@@ -15,6 +15,7 @@ import {
   openMainMenu,
   openRoute,
   openSearch,
+  productList,
   productPage,
   searchPopup,
   typeInSearch,
@@ -31,7 +32,8 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
   })
 
   test('a category page breaks no rule', { tag: TAGS }, async ({ page }) => {
-    await findProductUrl(page)
+    await openRoute(page, ROUTES.category)
+    await expect(productList.tiles(page)).not.toHaveCount(0)
 
     await expectNoAccessibilityViolations(page)
   })

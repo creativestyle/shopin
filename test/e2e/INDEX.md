@@ -190,8 +190,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/a11y.ts
 
-- `EXCLUDED_RULES` — Rules the check leaves out, by axe rule id, each with its reason. The one place for them.
-- `EXCLUDED_ELEMENTS` — Elements the check leaves out, by CSS selector, each with its reason. The one place for them.
+- `EXCLUDED_RULES` _(this file only)_ — Rules the check leaves out, by axe rule id, each with its reason. The one place for them.
+- `EXCLUDED_ELEMENTS` _(this file only)_ — Elements the check leaves out, by CSS selector, each with its reason. The one place for them.
 - `waitForAnimations(page)` _(this file only)_ — Waits until every finite animation and transition has finished: contrast read mid-fade is wrong.
 - `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule; lists each violation with its elements.
 
@@ -290,7 +290,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links`, `megaMenu` — The main navigation: links in the header on desktop, a menu sheet on the phone.
 - `openPhoneMenu(page)` — Opens the phone menu.
 - `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
-- `openMegaMenu(page, name)` — Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it.
+- `openMegaMenu(page, name)` _(this file only)_ — Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it.
 - `openMainMenu(page, isMobile)` — Opens the main menu: the test-data entry's mega menu on desktop, the menu sheet on the phone.
 - `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
 - `languageName(locale)` _(this file only)_ — A language as the switcher names it, in its own language: English, Deutsch.
