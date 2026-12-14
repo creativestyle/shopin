@@ -166,7 +166,20 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - sign-up success sends a visitor who did not register home
   - verify e-mail asks for its token
 
+#### smoke/valid-html.spec.ts
+
+- **Valid HTML**
+
 ### Helpers
+
+#### journeys/support/accessibility.ts
+
+- `CHECKED_PAGES`: `'home'`, `'category page'`, `'product page'`, `'cart with a line'`, `'billing step'`, `'sign-in page'` — The pages the HTML check covers, each opened the way a shopper reaches it.
+- `HTML_RULES_OFF` — Every validator rule the HTML check turns off, with the reason.
+- `HTML_LIMITED_BOT_UA` — The HTML check asks as a bot Next.js serves blocking metadata to. For browsers Next.js streams `generateMetadata`'s tags (a `<title>` too) into `<body>` once they resolve, by design (Next.js docs, generateMetadata: "Streaming metadata"); the rest of the document is the same.
+- `HTML_FROM_BROWSER`: `'cart with a line'` — Pages the HTML check reads from the browser instead of the server, with the reason.
+- `expectValidHtml(page, name)` — Checks the HTML of the page `name` against the HTML standard: as the server sends it for the page's URL, with the page's cookies, or as the browser shows it for the pages in HTML_FROM_BROWSER.
+- `serverHtml(page)` _(this file only)_ — The HTML the server sends for the page's URL, with the page's cookies.
 
 #### journeys/support/bff-api.ts
 
@@ -191,6 +204,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `addProductToCart(page, href)` — Adds a product from its product page: the one at `href`, or one of the test-data category.
 - `openCheckoutFromCart(page)` — Opens the cart from the add-to-cart sheet and goes on to checkout.
 - `addCartLineIn(context, href)` — Adds the product at `href` in another session's browser and returns its cart line's name.
+- `openBillingStepAsGuest(page)` — Adds a product and goes from the cart to the billing step as a guest.
 - `walkGuestCheckoutToReview(page, { email, paymentMethod })` — Walks a guest from an empty cart to the review step with the test data and `paymentMethod`.
 - `shipToBillingAddressAndReview(page, paymentMethod)` — On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step.
 - `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.

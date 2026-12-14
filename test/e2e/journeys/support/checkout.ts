@@ -51,15 +51,20 @@ export async function addCartLineIn(
   return name
 }
 
+/** Adds a product and goes from the cart to the billing step as a guest. */
+export async function openBillingStepAsGuest(page: Page) {
+  await addProductToCart(page)
+  await openCheckoutFromCart(page)
+  await checkoutPages.orderAsGuest(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('billing')))
+}
+
 /** Walks a guest from an empty cart to the review step with the test data and `paymentMethod`. */
 export async function walkGuestCheckoutToReview(
   page: Page,
   { email, paymentMethod }: { email: string; paymentMethod: string }
 ) {
-  await addProductToCart(page)
-  await openCheckoutFromCart(page)
-  await checkoutPages.orderAsGuest(page).click()
-  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('billing')))
+  await openBillingStepAsGuest(page)
 
   await fillAddressForm(checkoutPages.activeStep(page, 'billing'), email)
   await checkoutPages.continueTo(page, 'billing', 'shipping').click()
