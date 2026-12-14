@@ -23,8 +23,9 @@ const REQUEST = {
 /** An execute() that rejects with `error`, as the platform call would. */
 const rejecting = (error: unknown) => () => Promise.reject(error)
 
-/** Sign-ups made with a token (me().signup()): whose token, and the draft. */
+/** Sign-ups made with a token (me().signup()): whose token, and the draft; and the error the next one rejects with. */
 const signups: { token: string | undefined; body: unknown }[] = []
+let signupError: unknown
 
 // The package's index re-exports createTokenClient as a getter that reads the defining module on every call
 const tokenClientModule: {
@@ -44,6 +45,9 @@ mock.method(
         post: ({ body }: { body: unknown }) => ({
           execute: async () => {
             signups.push({ token: accessToken, body })
+            if (signupError) {
+              throw signupError
+            }
             return { body: {} }
           },
         }),
@@ -133,6 +137,23 @@ describe('CommercetoolsRegisterService.register', () => {
     )
 
     await assert.rejects(service.register(REQUEST), ConflictException)
+  })
+
+  it("maps DuplicateField on email to ConflictException when signing up with the guest's token too", async () => {
+    signupError = {
+      statusCode: 400,
+      body: { errors: [{ code: 'DuplicateField', field: 'email' }] },
+    }
+    const { service } = createService(created, {
+      token: 'guest-token',
+      signedIn: false,
+    })
+
+    try {
+      await assert.rejects(service.register(REQUEST), ConflictException)
+    } finally {
+      signupError = undefined
+    }
   })
 
   it('rethrows a bare 409 unchanged', async () => {
