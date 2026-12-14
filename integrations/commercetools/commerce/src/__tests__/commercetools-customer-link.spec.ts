@@ -25,6 +25,9 @@ const cart = (
     variant: { id: 1 },
     quantity,
     lineItemMode: mode ?? 'Standard',
+    // the store's channels, as its lines carry them
+    distributionChannel: { typeId: 'channel', id: 'store-prices' },
+    supplyChannel: { typeId: 'channel', id: 'store-stock' },
   })),
 })
 
@@ -159,7 +162,7 @@ describe('commercetools customer link (project API)', () => {
     ])
   })
 
-  it("merges a guest cart into the customer's active cart, a shared line at its higher quantity, gifts left out, then deletes it", async () => {
+  it("merges a guest cart into the customer's active cart, a shared line at its higher quantity, a new one with its channels, gifts left out, then deletes it", async () => {
     const { service, calls } = fakeClient([], {
       carts: [
         cart('guest-cart', 4, [
@@ -185,6 +188,8 @@ describe('commercetools customer link (project API)', () => {
             productId: 'cap',
             variantId: 1,
             quantity: 1,
+            distributionChannel: { typeId: 'channel', id: 'store-prices' },
+            supplyChannel: { typeId: 'channel', id: 'store-stock' },
           },
         ],
       },

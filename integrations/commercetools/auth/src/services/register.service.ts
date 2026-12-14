@@ -10,7 +10,7 @@ import {
 } from '@integrations/commercetools-core'
 import type {
   RegisterRequest,
-  RegisterResponse,
+  RegisterResult,
 } from '@core/contracts/auth/register'
 import type { TokenProvider } from '@core/contracts/core/request-providers'
 import { OAuthTokenService } from './oauth-token.service'
@@ -26,7 +26,7 @@ export class CommercetoolsRegisterService {
     private readonly accessTokenProvider?: TokenProvider
   ) {}
 
-  async register(registerRequest: RegisterRequest): Promise<RegisterResponse> {
+  async register(registerRequest: RegisterRequest): Promise<RegisterResult> {
     const customerDraft: MyCustomerDraft = {
       email: registerRequest.email,
       password: registerRequest.password,
@@ -55,10 +55,10 @@ export class CommercetoolsRegisterService {
           .signup()
           .post({ body: customerDraft })
           .execute()
-      } else {
-        await this.client.customers().post({ body: customerDraft }).execute()
+        return { success: true, guestTakenOver: true }
       }
-
+      // No live guest token (none, or expired): nothing is handed over, the guest keeps its session
+      await this.client.customers().post({ body: customerDraft }).execute()
       return { success: true }
     } catch (error: unknown) {
       if (isDuplicateEmailError(error)) {

@@ -315,7 +315,7 @@ describe('mock sessions at sign-in and sign-out', () => {
     services.useToken(guest.accessToken)
     const email = uniqueEmail()
 
-    await services.register.register({
+    const result = await services.register.register({
       firstName: 'Ada',
       lastName: 'Lovelace',
       email,
@@ -326,6 +326,7 @@ describe('mock sessions at sign-in and sign-out', () => {
     assert.deepEqual(handedOver, [
       [guestSessionId, findCustomerByEmail(email)?.id],
     ])
+    assert.deepEqual(result, { success: true, guestTakenOver: true })
     assert.equal(getSessionId(guest.accessToken), undefined)
   })
 
@@ -338,7 +339,7 @@ describe('mock sessions at sign-in and sign-out', () => {
     const handedOver: unknown[] = []
     onSignIn((...args) => handedOver.push(args))
 
-    await services.register.register({
+    const result = await services.register.register({
       firstName: 'Ada',
       lastName: 'Lovelace',
       email: uniqueEmail(),
@@ -346,6 +347,7 @@ describe('mock sessions at sign-in and sign-out', () => {
       acceptTerms: true,
     })
 
+    assert.deepEqual(result, { success: true })
     assert.deepEqual(handedOver, [])
     assert.equal(
       customerOf(signedIn.accessToken),

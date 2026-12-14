@@ -73,14 +73,14 @@ export class AuthService {
 
   async register(registerRequest: RegisterRequest): Promise<RegisterResponse> {
     const { registerService } = this.dataSourceFactory.getAuthServices()
-    const wasGuest = (await this.tokenStorageService.getAuthStatus()) !== true
-    const registerResult = await registerService.register(registerRequest)
+    const { guestTakenOver, ...registerResult } =
+      await registerService.register(registerRequest)
 
-    // A platform's own sign-up took the guest's session over (its cart is the account's now): the shopper goes on as
-    // a new guest. Any other sign-up keeps the guest, whose cart is adopted at the first sign-in.
+    // A platform's own sign-up that took the guest's session over (its cart is the account's now): the shopper goes on
+    // as a new guest. Otherwise the guest stays, and its cart is adopted or merged at the first sign-in.
     if (
       registerResult.success &&
-      wasGuest &&
+      guestTakenOver &&
       this.dataSourceFactory.isPlatformSignIn()
     ) {
       await this.tokenStorageService.clearTokens()

@@ -292,7 +292,7 @@ export function onSignIn(listener: SignInListener) {
   signInListeners.add(listener)
 }
 
-/** Mock auth calls this once a guest signs in as a customer. */
+/** Mock auth calls this once a guest signs in as a customer, or signs up for an account. */
 export function signedIn(guestSessionId: string, customerId: string) {
   for (const listener of signInListeners) {
     listener(guestSessionId, customerId)

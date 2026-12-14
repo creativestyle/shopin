@@ -5,16 +5,29 @@ import type { Cart, CartUpdateAction } from '@commercetools/platform-sdk'
 import { mergeGuestCart } from '@core/integration-kit'
 import { ServerClientService } from '@integrations/commercetools-core'
 
-/** A cart's own lines (not gifts a discount adds), as the guest-cart rule compares them. */
+/** A cart's own lines (not gifts a discount adds), as the guest-cart rule compares them, with their channels. */
 const mergeableLines = (cart: Cart) =>
   cart.lineItems
     .filter(({ lineItemMode }) => lineItemMode !== 'GiftLineItem')
-    .map(({ id, productId, variant, quantity }) => ({
-      id,
-      productId,
-      variantId: String(variant.id),
-      quantity,
-    }))
+    .map(
+      ({
+        id,
+        productId,
+        variant,
+        quantity,
+        distributionChannel,
+        supplyChannel,
+      }) => ({
+        id,
+        productId,
+        variantId: String(variant.id),
+        quantity,
+        distributionChannel,
+        supplyChannel,
+      })
+    )
+
+const channel = ({ id }: { id: string }) => ({ typeId: 'channel' as const, id })
 
 /**
  * commercetools customers for identities from an outside identity provider, through the project API (the server
@@ -113,12 +126,25 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
           lineItemId: line.id,
           quantity,
         })),
-        ...add.map(({ productId, variantId, quantity }) => ({
-          action: 'addLineItem' as const,
-          productId,
-          variantId: Number(variantId),
-          quantity,
-        })),
+        // the guest line's channels: a store prices (and stocks) its lines by them
+        ...add.map(
+          ({
+            productId,
+            variantId,
+            quantity,
+            distributionChannel,
+            supplyChannel,
+          }) => ({
+            action: 'addLineItem' as const,
+            productId,
+            variantId: Number(variantId),
+            quantity,
+            ...(distributionChannel && {
+              distributionChannel: channel(distributionChannel),
+            }),
+            ...(supplyChannel && { supplyChannel: channel(supplyChannel) }),
+          })
+        ),
       ]
       if (actions.length > 0) {
         await client

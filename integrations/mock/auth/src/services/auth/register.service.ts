@@ -2,7 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common'
 import { randomUUID } from 'crypto'
 import type {
   RegisterRequest,
-  RegisterResponse,
+  RegisterResult,
 } from '@core/contracts/auth/register'
 import {
   MockSessionService,
@@ -18,7 +18,7 @@ import {
 export class MockRegisterService {
   constructor(private readonly sessionService: MockSessionService) {}
 
-  async register(registerRequest: RegisterRequest): Promise<RegisterResponse> {
+  async register(registerRequest: RegisterRequest): Promise<RegisterResult> {
     const passwordHash = await hashPassword(registerRequest.password)
     // No await between the check and the save, so two sign-ups cannot both pass it
     if (findCustomerByEmail(registerRequest.email)) {
@@ -43,6 +43,7 @@ export class MockRegisterService {
     if (guestSessionId && !getSessionCustomerId(guestSessionId)) {
       signedIn(guestSessionId, id)
       endSession(guestSessionId)
+      return { success: true, guestTakenOver: true }
     }
     return { success: true }
   }

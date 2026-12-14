@@ -10,17 +10,23 @@ const REQUEST = {
 
 function createService({
   success = true,
+  guestTakenOver = true,
   platformSignIn = true,
-  signedIn = false,
+}: {
+  success?: boolean
+  guestTakenOver?: boolean
+  platformSignIn?: boolean
 } = {}) {
-  const tokenStorageService = {
-    getAuthStatus: jest.fn(async () => signedIn),
-    clearTokens: jest.fn(),
-  }
+  const tokenStorageService = { clearTokens: jest.fn() }
   const cartIdService = { deleteAllCartIds: jest.fn() }
   const dataSourceFactory = {
     getAuthServices: () => ({
-      registerService: { register: async () => ({ success }) },
+      registerService: {
+        register: async () => ({
+          success,
+          ...(guestTakenOver && { guestTakenOver: true }),
+        }),
+      },
       generateEmailTokenService: {
         generateEmailToken: async () => ({ emailToken: 'token' }),
       },
@@ -38,7 +44,7 @@ function createService({
 }
 
 describe('AuthService.register', () => {
-  it("drops the guest's session and carts after a platform's own sign-up took them over", async () => {
+  it("drops the guest's session and carts after a platform's own sign-up took them over, and does not answer with it", async () => {
     const { service, tokenStorageService, cartIdService } = createService()
 
     await expect(service.register(REQUEST)).resolves.toEqual({
@@ -50,13 +56,16 @@ describe('AuthService.register', () => {
   })
 
   it.each([
+    [
+      'a sign-up that took nothing over (no live guest token)',
+      { guestTakenOver: false },
+    ],
     ['a sign-up that did not succeed', { success: false }],
     [
-      'an outside sign-in, which adopts the guest at sign-in',
+      'an outside sign-in, whose guest is adopted at sign-in',
       { platformSignIn: false },
     ],
-    ['a signed-in customer', { signedIn: true }],
-  ])('keeps the session for %s', async (_, options) => {
+  ])('keeps the session after %s', async (_, options) => {
     const { service, tokenStorageService, cartIdService } =
       createService(options)
 

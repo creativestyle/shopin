@@ -33,3 +33,9 @@ export const RegisterResponseSchema = z.object({
 })
 
 export type RegisterResponse = z.infer<typeof RegisterResponseSchema>
+
+/**
+ * What an auth integration's sign-up returns. `guestTakenOver`: a platform's own sign-up took the guest's session over
+ * (what the guest owned is the account's), so the BFF drops that session. Never sent to the storefront.
+ */
+export type RegisterResult = RegisterResponse & { guestTakenOver?: true }

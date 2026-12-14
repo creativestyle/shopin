@@ -87,8 +87,9 @@ describe('CommercetoolsRegisterService.register', () => {
       signedIn: false,
     })
 
-    await service.register({ ...REQUEST, dateOfBirth: '' })
+    const result = await service.register({ ...REQUEST, dateOfBirth: '' })
 
+    assert.deepEqual(result, { success: true, guestTakenOver: true })
     assert.deepEqual(signups, [
       {
         token: 'guest-token',
@@ -111,9 +112,13 @@ describe('CommercetoolsRegisterService.register', () => {
       signedIn: true,
     })
 
-    await guestless.service.register(REQUEST)
-    await customer.service.register(REQUEST)
-
+    // the BFF keeps the session: nothing was taken over
+    assert.deepEqual(await guestless.service.register(REQUEST), {
+      success: true,
+    })
+    assert.deepEqual(await customer.service.register(REQUEST), {
+      success: true,
+    })
     assert.deepEqual(signups, [])
     assert.equal(guestless.posted.length, 1)
     assert.equal(customer.posted.length, 1)
