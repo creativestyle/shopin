@@ -1,9 +1,11 @@
 // A shopper's browser against an app started in the test: its own cookies, a CSRF token on every write.
 import request from 'supertest'
 
-/** `server()` is read on each call, so a browser can be made before the app starts. */
-export function browser(server) {
-  const jar = new Map()
+/**
+ * `server()` is read on each call, so a browser can be made before the app starts. `jar` shares another browser's
+ * cookies: the same shopper on another app.
+ */
+export function browser(server, jar = new Map()) {
   const send = async (method, path, body) => {
     const cookies = () => [...jar].map(([n, v]) => `${n}=${v}`).join('; ')
     const keep = (response) => {

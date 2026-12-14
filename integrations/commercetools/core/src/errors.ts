@@ -23,7 +23,7 @@ const isBeyondSearchWindow = (body: ClientError['body']) =>
  */
 const STATUS_KINDS: Partial<Record<number, PortErrorKind>> = {
   409: 'conflict',
-  429: 'unavailable',
+  429: 'rate-limited',
   503: 'unavailable',
   504: 'timeout',
 }
@@ -78,4 +78,19 @@ export const classifyCommercetoolsError: ClassifyError = (error) => {
   return statusCode === 400 && isBeyondSearchWindow(body)
     ? 'bad-request'
     : undefined
+}
+
+/**
+ * A failed call that may still have landed: no answer, a timeout or a 5xx. Never a refusal (4xx, a 429 included),
+ * and never an API Extension's failure, which fails the whole call whatever its status.
+ */
+export const mayHaveLanded = (error: unknown): boolean => {
+  const kind = classifyCommercetoolsError(error)
+  const extension = (error as ClientError | null)?.body?.errors?.some((e) =>
+    String(e.code).startsWith('Extension')
+  )
+  return (
+    (kind === 'unavailable' || kind === 'timeout' || kind === 'bad-gateway') &&
+    !extension
+  )
 }
