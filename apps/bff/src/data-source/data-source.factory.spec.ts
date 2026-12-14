@@ -6,8 +6,10 @@ import {
   selectionFor,
   serves,
   type InstalledIntegration,
+  type ResolvedIntegrations,
 } from '../shop/shop'
-import { DataSourceFactory } from './data-source.factory'
+import { DataSourceFactory, factoryFor } from './data-source.factory'
+import { BREAKER_FAILURES, CircuitBreaker } from './circuit-breaker'
 
 function stubPackage(id: string, category: string): InstalledIntegration {
   return {
@@ -244,7 +246,7 @@ describe('DataSourceFactory platform failures', () => {
   const platformError = Object.assign(new Error('upstream down'), {
     statusCode: 503,
   })
-  const failing = { fail: async () => Promise.reject(platformError) }
+  const failing = { fail: jest.fn(async () => Promise.reject(platformError)) }
   const failingPorts: Record<string, unknown> = {
     commerce: {
       getServices: () => ({
@@ -264,7 +266,7 @@ describe('DataSourceFactory platform failures', () => {
       ? ('unavailable' as const)
       : undefined
 
-  function factoryWith(withClassifier: boolean) {
+  function integrationsWith(withClassifier: boolean) {
     const packages = (
       ['commerce', 'cms', 'psp', 'search', 'auth'] as const
     ).map((category) => {
@@ -273,7 +275,7 @@ describe('DataSourceFactory platform failures', () => {
         ? { ...stub, integration: { ...stub.integration, classifyError } }
         : stub
     })
-    const integrations = resolveIntegrations(
+    return resolveIntegrations(
       {
         demo: false,
         commerce: 'vendor',
@@ -284,6 +286,15 @@ describe('DataSourceFactory platform failures', () => {
       },
       packages
     )
+  }
+  const portsOf = (integrations: ResolvedIntegrations) =>
+    integrations.all.map((i) => failingPorts[i.integration.descriptor.category])
+
+  function factoryWith(
+    withClassifier: boolean,
+    breaker?: (installed: InstalledIntegration) => CircuitBreaker
+  ) {
+    const integrations = integrationsWith(withClassifier)
     return new DataSourceFactory(
       integrations,
       new Map(
@@ -292,7 +303,9 @@ describe('DataSourceFactory platform failures', () => {
           failingPorts[i.integration.descriptor.category],
         ])
       ),
-      selectionFor(integrations, undefined)
+      selectionFor(integrations, undefined),
+      new Set(),
+      new Map(breaker ? integrations.all.map((i) => [i, breaker(i)]) : [])
     )
   }
 
@@ -324,6 +337,38 @@ describe('DataSourceFactory platform failures', () => {
       await expect(port.fail()).rejects.toBe(platformError)
     }
   )
+
+  it("counts a classified integration's failures on its breaker: once open, the platform is not reached", async () => {
+    const port = factoryWith(
+      true,
+      () => new CircuitBreaker('cms "vendor"')
+    ).getServices().pageService as unknown as typeof failing
+    failing.fail.mockClear()
+
+    for (let i = 0; i < BREAKER_FAILURES + 1; i++) {
+      await expect(port.fail()).rejects.toMatchObject({ status: 503 })
+    }
+
+    expect(failing.fail).toHaveBeenCalledTimes(BREAKER_FAILURES)
+  })
+
+  it("factoryFor (the module's useFactory) keeps a classified integration's breaker across requests: once open, the platform is not reached", async () => {
+    const integrations = integrationsWith(true)
+    const forRequest = factoryFor(integrations)
+    const page = () =>
+      forRequest(
+        selectionFor(integrations, undefined),
+        new Set(),
+        ...portsOf(integrations)
+      ).getServices().pageService as unknown as typeof failing
+    failing.fail.mockClear()
+
+    for (let i = 0; i < BREAKER_FAILURES + 1; i++) {
+      await expect(page().fail()).rejects.toMatchObject({ status: 503 })
+    }
+
+    expect(failing.fail).toHaveBeenCalledTimes(BREAKER_FAILURES)
+  })
 })
 
 describe('a category whose platform rejected the credentials at start', () => {
