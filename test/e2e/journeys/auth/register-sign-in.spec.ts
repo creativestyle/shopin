@@ -1,6 +1,7 @@
 /**
  * Register, sign in, guest cart kept: a guest's cart lines survive registering
- * and signing in and join the customer's earlier ones; signing out takes the
+ * and signing in, on the same device or another one, and join the customer's
+ * earlier ones, a line both carts hold counted once; signing out takes the
  * customer's lines with it and closes the account pages.
  */
 
@@ -38,7 +39,26 @@ test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
   )
 
   test(
-    'customer signs in with a guest line and keeps it beside their earlier line',
+    'guest registers and finds both cart lines at the first sign-in on another device',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page, signUpAccount, otherDeviceContext }) => {
+      for (const href of await findProductUrls(page, 2)) {
+        await addProductToCart(page, href)
+      }
+      const names = await readCartLineNames(page, 2)
+
+      await openRoute(page, ROUTES.signUp)
+      await registerAndConfirm(page, signUpAccount)
+      const otherDevice = await otherDeviceContext.newPage()
+      await openRoute(otherDevice, ROUTES.signIn)
+      await signInAs(otherDevice, signUpAccount)
+
+      await expectCartLines(otherDevice, names)
+    }
+  )
+
+  test(
+    'customer signs in with a guest line and keeps it beside their earlier line, a line both hold counted once',
     { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page, newAccount, newAccountContext }) => {
       const [earlierHref, guestHref] = await findProductUrls(page, 2)
@@ -46,6 +66,7 @@ test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
 
       await addProductToCart(page, guestHref)
       const [guest] = await readCartLineNames(page, 1)
+      await addProductToCart(page, earlierHref)
 
       await openRoute(page, ROUTES.signIn)
       await signInAs(page, newAccount)

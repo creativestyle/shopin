@@ -73,7 +73,19 @@ export class AuthService {
 
   async register(registerRequest: RegisterRequest): Promise<RegisterResponse> {
     const { registerService } = this.dataSourceFactory.getAuthServices()
+    const wasGuest = (await this.tokenStorageService.getAuthStatus()) !== true
     const registerResult = await registerService.register(registerRequest)
+
+    // A platform's own sign-up took the guest's session over (its cart is the account's now): the shopper goes on as
+    // a new guest. Any other sign-up keeps the guest, whose cart is adopted at the first sign-in.
+    if (
+      registerResult.success &&
+      wasGuest &&
+      this.dataSourceFactory.isPlatformSignIn()
+    ) {
+      await this.tokenStorageService.clearTokens()
+      await this.cartIdService.deleteAllCartIds()
+    }
 
     // TODO: temporary solution to return email token to frontend, it should send email.
     if (registerResult.success) {

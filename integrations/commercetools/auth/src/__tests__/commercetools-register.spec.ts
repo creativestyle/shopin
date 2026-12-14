@@ -1,5 +1,7 @@
 import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { ConflictException } from '@nestjs/common'
 import {
   CommercetoolsConfirmEmailService,
@@ -21,15 +23,104 @@ const REQUEST = {
 /** An execute() that rejects with `error`, as the platform call would. */
 const rejecting = (error: unknown) => () => Promise.reject(error)
 
-function createService(execute: () => Promise<unknown>) {
-  const post = () => ({ execute })
+/** Sign-ups made with a token (me().signup()): whose token, and the draft. */
+const signups: { token: string | undefined; body: unknown }[] = []
+
+// The package's index re-exports createTokenClient as a getter that reads the defining module on every call
+const tokenClientModule: {
+  createTokenClient: (options: { accessToken: string | undefined }) => unknown
+} = createRequire(__filename)(
+  join(
+    dirname(require.resolve('@integrations/commercetools-core')),
+    'token-client.js'
+  )
+)
+mock.method(
+  tokenClientModule,
+  'createTokenClient',
+  ({ accessToken }: { accessToken: string | undefined }) => ({
+    me: () => ({
+      signup: () => ({
+        post: ({ body }: { body: unknown }) => ({
+          execute: async () => {
+            signups.push({ token: accessToken, body })
+            return { body: {} }
+          },
+        }),
+      }),
+    }),
+  })
+)
+
+/** The service and its project-API sign-ups, with a session: a guest's, a customer's, or none. */
+function createService(
+  execute: () => Promise<unknown>,
+  session?: { token: string; signedIn: boolean }
+) {
+  const posted: unknown[] = []
+  const post = ({ body }: { body: unknown }) => ({
+    execute: () => {
+      posted.push(body)
+      return execute()
+    },
+  })
   const client = { customers: () => ({ post }) }
-  return new CommercetoolsRegisterService(client as never)
+  const service = new CommercetoolsRegisterService(
+    client as never,
+    { getProjectKey: () => 'shop' } as never,
+    { getOrThrow: () => 'https://api.example' } as never,
+    {
+      getAccessToken: async () => session?.token,
+      getAuthStatus: async () => session?.signedIn,
+    } as never
+  )
+  return { service, posted }
 }
 
+const created = async () => ({ body: {} })
+
 describe('CommercetoolsRegisterService.register', () => {
+  it("signs a guest up with the guest's own token, so what the guest owns becomes the account's", async () => {
+    signups.length = 0
+    const { service, posted } = createService(created, {
+      token: 'guest-token',
+      signedIn: false,
+    })
+
+    await service.register({ ...REQUEST, dateOfBirth: '' })
+
+    assert.deepEqual(signups, [
+      {
+        token: 'guest-token',
+        body: {
+          email: REQUEST.email,
+          password: REQUEST.password,
+          firstName: REQUEST.firstName,
+          lastName: REQUEST.lastName,
+        },
+      },
+    ])
+    assert.deepEqual(posted, [])
+  })
+
+  it("signs up through the project API without a session, or from a customer's", async () => {
+    signups.length = 0
+    const guestless = createService(created)
+    const customer = createService(created, {
+      token: 'customer-token',
+      signedIn: true,
+    })
+
+    await guestless.service.register(REQUEST)
+    await customer.service.register(REQUEST)
+
+    assert.deepEqual(signups, [])
+    assert.equal(guestless.posted.length, 1)
+    assert.equal(customer.posted.length, 1)
+  })
+
   it('maps DuplicateField on email to ConflictException', async () => {
-    const service = createService(
+    const { service } = createService(
       rejecting({
         statusCode: 400,
         body: { errors: [{ code: 'DuplicateField', field: 'email' }] },
@@ -41,7 +132,7 @@ describe('CommercetoolsRegisterService.register', () => {
 
   it('rethrows a bare 409 unchanged', async () => {
     const error = { statusCode: 409 }
-    const service = createService(rejecting(error))
+    const { service } = createService(rejecting(error))
 
     await assert.rejects(service.register(REQUEST), (thrown) => {
       assert.equal(thrown, error)

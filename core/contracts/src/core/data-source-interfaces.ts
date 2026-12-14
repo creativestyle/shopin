@@ -278,7 +278,10 @@ export interface CustomerLinkService {
   ): Promise<{ id: string; emailVerified: boolean } | null>
   create(identity: Identity, externalId: string): Promise<{ id: string }>
   attachExternalId(customerId: string, externalId: string): Promise<void>
-  /** At sign-in: what the guest (by its anonymous id) owns becomes the customer's, the guest cart included. */
+  /**
+   * At sign-in: what the guest (by its anonymous id) owns becomes the customer's, the guest cart included, joined to
+   * the customer's active cart by `mergeGuestCart` (`@core/integration-kit`).
+   */
   adoptGuest(anonymousId: string, customerId: string): Promise<void>
 }
 
@@ -286,6 +289,7 @@ export interface LoginService {
   login(loginRequest: LoginRequest): Promise<SignInResult>
 }
 
+/** A platform's own sign-up takes the guest's session over: the guest's cart is the new account's. */
 export interface RegisterService {
   register(registerRequest: RegisterRequest): Promise<RegisterResponse>
 }

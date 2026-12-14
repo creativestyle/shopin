@@ -2,13 +2,31 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { CommercetoolsCustomerLinkService } from '../services/customer-link.service'
 
-/** A guest's resources by kind, for adoptGuest: carts, payments, shopping lists. */
+/** A guest's resources by kind, for adoptGuest: carts, payments, shopping lists; and the customer's own carts. */
 type Owned = Partial<
   Record<
-    'carts' | 'payments' | 'shoppingLists',
+    'carts' | 'payments' | 'shoppingLists' | 'customerCarts',
     { id: string; version: number }[]
   >
 >
+
+/** A cart as the merge reads it: USD, no store, these lines. */
+const cart = (
+  id: string,
+  version: number,
+  lines: [string, string, number, string?][] = []
+) => ({
+  id,
+  version,
+  totalPrice: { currencyCode: 'USD' },
+  lineItems: lines.map(([lineId, productId, quantity, mode]) => ({
+    id: lineId,
+    productId,
+    variant: { id: 1 },
+    quantity,
+    lineItemMode: mode ?? 'Standard',
+  })),
+})
 
 function fakeClient(
   results: { id: string; version?: number }[] = [],
@@ -18,17 +36,26 @@ function fakeClient(
     get: [] as unknown[],
     post: [] as unknown[],
     updates: [] as unknown[],
+    deletes: [] as unknown[],
   }
   const execute = <T>(body: T) => ({ execute: async () => ({ body }) })
   // what a guest can own: queried and updated by kind
   const guestResource = (resource: keyof Owned) => ({
-    get: (args: object) => {
+    get: (args: { queryArgs: { where: string[] } }) => {
       calls.get.push({ resource, ...args })
-      return execute({ results: owned[resource] ?? [] })
+      // a query by customer id is for the customer's own cart
+      const kind = args.queryArgs.where[0].startsWith('customerId=')
+        ? 'customerCarts'
+        : resource
+      return execute({ results: owned[kind] ?? [] })
     },
     withId: ({ ID }: { ID: string }) => ({
       post: (args: { body: object }) => {
         calls.updates.push({ resource, ID, ...args.body })
+        return execute({})
+      },
+      delete: (args: object) => {
+        calls.deletes.push({ resource, ID, ...args })
         return execute({})
       },
     }),
@@ -62,12 +89,9 @@ function fakeClient(
 }
 
 describe('commercetools customer link (project API)', () => {
-  it("adopts the guest's active carts, payments and shopping lists, found by the quoted anonymous id, each at its own version", async () => {
+  it("adopts the guest's active carts (the customer has none), payments and shopping lists, found by the quoted anonymous id, each at its own version", async () => {
     const { service, calls } = fakeClient([], {
-      carts: [
-        { id: 'cart-1', version: 3 },
-        { id: 'cart-2', version: 8 },
-      ],
+      carts: [cart('cart-1', 3), cart('cart-2', 8)],
       payments: [{ id: 'payment-1', version: 2 }],
       shoppingLists: [{ id: 'list-1', version: 5 }],
     })
@@ -75,11 +99,28 @@ describe('commercetools customer link (project API)', () => {
     await service.adoptGuest('guest" or customerId="x', 'ct-1')
 
     const guest = 'anonymousId="guest\\" or customerId=\\"x"'
+    const customerCartQuery = {
+      resource: 'carts',
+      queryArgs: {
+        where: [
+          'customerId="ct-1"',
+          'cartState="Active"',
+          'totalPrice(currencyCode="USD")',
+          'store is not defined',
+        ],
+        sort: 'lastModifiedAt desc',
+        limit: 1,
+      },
+    }
     assert.deepEqual(calls.get, [
       {
         resource: 'carts',
-        queryArgs: { where: [guest, 'cartState="Active"'] },
+        queryArgs: {
+          where: [guest, 'cartState="Active"', 'customerId is not defined'],
+        },
       },
+      customerCartQuery,
+      customerCartQuery,
       {
         resource: 'payments',
         queryArgs: { where: [guest, 'customer is not defined'] },
@@ -115,6 +156,41 @@ describe('commercetools customer link (project API)', () => {
         version: 5,
         actions: [{ action: 'setCustomer', customer }],
       },
+    ])
+  })
+
+  it("merges a guest cart into the customer's active cart, a shared line at its higher quantity, gifts left out, then deletes it", async () => {
+    const { service, calls } = fakeClient([], {
+      carts: [
+        cart('guest-cart', 4, [
+          ['g-1', 'shirt', 3],
+          ['g-2', 'cap', 1],
+          ['g-3', 'socks', 1, 'GiftLineItem'],
+        ]),
+      ],
+      customerCarts: [cart('customer-cart', 9, [['c-1', 'shirt', 1]])],
+    })
+
+    await service.adoptGuest('guest', 'ct-1')
+
+    assert.deepEqual(calls.updates, [
+      {
+        resource: 'carts',
+        ID: 'customer-cart',
+        version: 9,
+        actions: [
+          { action: 'changeLineItemQuantity', lineItemId: 'c-1', quantity: 3 },
+          {
+            action: 'addLineItem',
+            productId: 'cap',
+            variantId: 1,
+            quantity: 1,
+          },
+        ],
+      },
+    ])
+    assert.deepEqual(calls.deletes, [
+      { resource: 'carts', ID: 'guest-cart', queryArgs: { version: 4 } },
     ])
   })
 

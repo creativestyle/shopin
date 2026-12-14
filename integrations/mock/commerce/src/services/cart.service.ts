@@ -57,6 +57,7 @@ import {
   guestOwner,
   onSignIn,
 } from '@integrations/mock-core'
+import { mergeGuestCart } from '@core/integration-kit'
 
 // Mirrors the commercetools `deliveryTime` custom field; pickup methods have none
 const MOCK_DELIVERY_TIMES: Record<string, Record<string, string>> = {
@@ -132,49 +133,48 @@ const ownCartIds = (owner: string) =>
     .map(([cartId]) => cartId)
 
 function mergeLineItems(target: CartResponse, source: CartResponse) {
-  let merged = target
-  for (const item of source.lineItems) {
-    const index = merged.lineItems.findIndex(
-      (existing) =>
-        existing.productId === item.productId &&
-        existing.variantId === item.variantId
-    )
-    const lineItems = [...merged.lineItems]
-    if (index === -1) {
-      lineItems.push(item)
-    } else {
-      lineItems[index] = {
-        ...lineItems[index],
-        quantity: lineItems[index].quantity + item.quantity,
-      }
-    }
+  const { add, raise } = mergeGuestCart(target.lineItems, source.lineItems)
+  let merged: CartResponse = {
+    ...target,
+    lineItems: target.lineItems.map((item) => {
+      const quantity = raise.find(({ line }) => line === item)?.quantity
+      return quantity ? { ...item, quantity } : item
+    }),
+  }
+  const changes = [
+    ...raise.map(({ line, quantity }) => ({
+      line,
+      more: quantity - line.quantity,
+    })),
+    ...add.map((line) => ({ line, more: line.quantity })),
+  ]
+  for (const { line, more } of changes) {
     merged = {
       ...merged,
-      lineItems,
       ...recalculateCartTotals(
         merged,
-        item.price.regularPriceInCents * item.quantity,
-        item.quantity
+        line.price.regularPriceInCents * more,
+        more
       ),
     }
   }
-  return merged
+  return { ...merged, lineItems: [...merged.lineItems, ...add] }
 }
 
-/**
- * At sign-in, like commercetools' merge mode: the guest's line items join the
- * customer's active cart, or the guest cart becomes theirs when they have none.
- */
+/** The guest's carts join the customer's by the project's rule (`mergeGuestCart`); a cart in a new currency becomes theirs. */
 export function moveGuestCartsToCustomer(
   guestSessionId: string,
   customerId: string
 ) {
-  const customerCartId = ownCartIds(customerOwner(customerId)).at(-1)
+  const owner = customerOwner(customerId)
   for (const guestCartId of ownCartIds(guestOwner(guestSessionId))) {
     const guestCart = cartStore.get(guestCartId)!
-    const customerCart = customerCartId && cartStore.get(customerCartId)
-    if (!customerCart || customerCart.currency !== guestCart.currency) {
-      cartOwnerStore.set(guestCartId, customerOwner(customerId))
+    const customerCart = ownCartIds(owner)
+      .map((cartId) => cartStore.get(cartId)!)
+      .filter(({ currency }) => currency === guestCart.currency)
+      .at(-1)
+    if (!customerCart) {
+      cartOwnerStore.set(guestCartId, owner)
       continue
     }
     saveCart(mergeLineItems(customerCart, guestCart))

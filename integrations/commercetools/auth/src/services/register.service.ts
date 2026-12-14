@@ -1,43 +1,63 @@
-import { Injectable, Inject, ConflictException } from '@nestjs/common'
+import { Injectable, Inject, ConflictException, Optional } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
+import { ACCESS_TOKEN_TOKEN } from '@config/constants'
+import type { MyCustomerDraft } from '@commercetools/platform-sdk'
 import { COMMERCETOOLS_AUTH_CLIENT } from '../client/client.module'
 import type { Client } from '@integrations/commercetools-core'
-import { isDuplicateEmailError } from '@integrations/commercetools-core'
+import {
+  createTokenClient,
+  isDuplicateEmailError,
+} from '@integrations/commercetools-core'
 import type {
   RegisterRequest,
   RegisterResponse,
 } from '@core/contracts/auth/register'
+import type { TokenProvider } from '@core/contracts/core/request-providers'
+import { OAuthTokenService } from './oauth-token.service'
 
 @Injectable()
 export class CommercetoolsRegisterService {
   constructor(
-    @Inject(COMMERCETOOLS_AUTH_CLIENT) private readonly client: Client
+    @Inject(COMMERCETOOLS_AUTH_CLIENT) private readonly client: Client,
+    private readonly oauthTokenService: OAuthTokenService,
+    private readonly configService: ConfigService,
+    @Optional()
+    @Inject(ACCESS_TOKEN_TOKEN)
+    private readonly accessTokenProvider?: TokenProvider
   ) {}
 
   async register(registerRequest: RegisterRequest): Promise<RegisterResponse> {
-    const customerDraft: {
-      email: string
-      password: string
-      firstName: string
-      lastName: string
-      salutation?: string
-      dateOfBirth?: string
-    } = {
+    const customerDraft: MyCustomerDraft = {
       email: registerRequest.email,
       password: registerRequest.password,
       firstName: registerRequest.firstName,
       lastName: registerRequest.lastName,
-    }
-
-    if (registerRequest.salutation) {
-      customerDraft.salutation = registerRequest.salutation
-    }
-
-    if (registerRequest.dateOfBirth && registerRequest.dateOfBirth !== '') {
-      customerDraft.dateOfBirth = registerRequest.dateOfBirth
+      ...(registerRequest.salutation && {
+        salutation: registerRequest.salutation,
+      }),
+      ...(registerRequest.dateOfBirth && {
+        dateOfBirth: registerRequest.dateOfBirth,
+      }),
     }
 
     try {
-      await this.client.customers().post({ body: customerDraft }).execute()
+      const guestToken = await this.getGuestToken()
+      if (guestToken) {
+        // Signed up with the guest's token: its carts and shopping lists become the account's, and the token ends
+        await createTokenClient({
+          accessToken: guestToken,
+          apiUrl: this.configService.getOrThrow<string>(
+            'COMMERCETOOLS_API_URL'
+          ),
+          projectKey: this.oauthTokenService.getProjectKey(),
+        })
+          .me()
+          .signup()
+          .post({ body: customerDraft })
+          .execute()
+      } else {
+        await this.client.customers().post({ body: customerDraft }).execute()
+      }
 
       return { success: true }
     } catch (error: unknown) {
@@ -46,5 +66,16 @@ export class CommercetoolsRegisterService {
       }
       throw error
     }
+  }
+
+  /** The session's token while it is a guest's; a signed-in customer's hands nothing over. */
+  private async getGuestToken(): Promise<string | undefined> {
+    if (!this.accessTokenProvider) {
+      return undefined
+    }
+    if ((await this.accessTokenProvider.getAuthStatus()) === true) {
+      return undefined
+    }
+    return this.accessTokenProvider.getAccessToken()
   }
 }

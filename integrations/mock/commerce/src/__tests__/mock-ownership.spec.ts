@@ -121,7 +121,7 @@ describe('mock customer, cart and order ownership', () => {
     })
   })
 
-  it('merges the guest cart into the customer cart at sign-in', async () => {
+  it('merges the guest cart into the customer cart at sign-in, keeping the higher quantity of a shared line', async () => {
     const services = createServices()
     const customerId = await registerVerified(uniqueEmail())
     services.useToken(signIn(customerId).accessToken)
@@ -135,7 +135,7 @@ describe('mock customer, cart and order ownership', () => {
     const guest = guestSession()
     services.useToken(guest.accessToken)
     const guestCart = await services.cart.createCart()
-    await services.cart.addToCart(guestCart.id, 'p-1', 'v-1')
+    await services.cart.addToCart(guestCart.id, 'p-1', 'v-1', 2)
     await services.cart.addToCart(guestCart.id, 'p-2', 'v-2')
 
     services.useToken(signIn(customerId, guest.accessToken).accessToken)

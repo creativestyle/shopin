@@ -38,7 +38,7 @@ function createServices() {
       accessToken = token
     },
     anonymous: new MockAnonymousSessionService(),
-    register: new MockRegisterService(),
+    register: new MockRegisterService(sessions),
     emailToken: new MockGenerateEmailTokenService(),
     confirm: new MockConfirmEmailService(),
     login: new MockLoginService(sessions),
@@ -304,6 +304,55 @@ describe('loading the package', () => {
 })
 
 describe('mock sessions at sign-in and sign-out', () => {
+  it('hands what the guest owns over to the new account at sign-up, and ends the guest session', async () => {
+    const services = createServices()
+    const handedOver: [string, string][] = []
+    onSignIn((guestSessionId, customerId) =>
+      handedOver.push([guestSessionId, customerId])
+    )
+    const guest = await services.anonymous.createAnonymousSession()
+    const guestSessionId = getSessionId(guest.accessToken)
+    services.useToken(guest.accessToken)
+    const email = uniqueEmail()
+
+    await services.register.register({
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email,
+      password: PASSWORD,
+      acceptTerms: true,
+    })
+
+    assert.deepEqual(handedOver, [
+      [guestSessionId, findCustomerByEmail(email)?.id],
+    ])
+    assert.equal(getSessionId(guest.accessToken), undefined)
+  })
+
+  it("hands nothing over at sign-up from a customer's session", async () => {
+    const services = createServices()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+    const signedIn = await services.login.login({ email, password: PASSWORD })
+    services.useToken(signedIn.accessToken)
+    const handedOver: unknown[] = []
+    onSignIn((...args) => handedOver.push(args))
+
+    await services.register.register({
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email: uniqueEmail(),
+      password: PASSWORD,
+      acceptTerms: true,
+    })
+
+    assert.deepEqual(handedOver, [])
+    assert.equal(
+      customerOf(signedIn.accessToken),
+      findCustomerByEmail(email)?.id
+    )
+  })
+
   it('hands what the guest owns over to the customer at sign-in', async () => {
     const services = createServices()
     const email = uniqueEmail()

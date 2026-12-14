@@ -17,6 +17,17 @@ whether that e-mail is verified. Which commerce customer that person is, the BFF
 
 A handover from a sign-in that does not require the configured commerce is ignored and logged.
 
+## The guest's cart
+
+- **At sign-up**, a platform's own sign-up takes the guest's session over: commercetools signs up with the guest's
+  token (`me().signup()`), the mock hands the guest's carts and orders over as at sign-in. The account's first
+  sign-in, on any device, finds that cart. The BFF then drops the guest's session and cart cookies, and the shopper
+  goes on as a new guest. Any other sign-up keeps the guest: its cart is adopted at the first sign-in on that device.
+- **At every sign-in**, the guest's lines join the account's active cart of the same currency by the one rule
+  `mergeGuestCart` in `@core/integration-kit`: a line both carts hold keeps the higher of its two quantities, never
+  their sum. commercetools' own sign-in asks for the same rule (`MergeWithExistingCustomerCart`); `adoptGuest`
+  and the mock apply the function. The commerce contract (`@core/integration-kit/testing`) checks it.
+
 ## Switching
 
 ```bash

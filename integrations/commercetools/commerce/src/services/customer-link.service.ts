@@ -1,7 +1,20 @@
 import { Injectable } from '@nestjs/common'
 import type { Identity } from '@core/contracts/auth/identity'
 import type { CustomerLinkService as CustomerLinkPort } from '@core/contracts/core/data-source-interfaces'
+import type { Cart, CartUpdateAction } from '@commercetools/platform-sdk'
+import { mergeGuestCart } from '@core/integration-kit'
 import { ServerClientService } from '@integrations/commercetools-core'
+
+/** A cart's own lines (not gifts a discount adds), as the guest-cart rule compares them. */
+const mergeableLines = (cart: Cart) =>
+  cart.lineItems
+    .filter(({ lineItemMode }) => lineItemMode !== 'GiftLineItem')
+    .map(({ id, productId, variant, quantity }) => ({
+      id,
+      productId,
+      variantId: String(variant.id),
+      quantity,
+    }))
 
 /**
  * commercetools customers for identities from an outside identity provider, through the project API (the server
@@ -59,23 +72,65 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
   }
 
   /**
-   * What the guest owns becomes the customer's: the one owner change, made at sign-in only (not via me()). Active
-   * carts by `setCustomerId`; payments and shopping lists by `setCustomer`, while no customer has them.
+   * What the guest owns becomes the customer's: the one owner change, made at sign-in only (not via me()). Each active
+   * guest cart joins the customer's newest active cart of its currency and store by the project's rule
+   * (`mergeGuestCart`) and is deleted, or becomes theirs by `setCustomerId` when they have none; payments and shopping
+   * lists by `setCustomer`, while no customer has them.
    */
   async adoptGuest(anonymousId: string, customerId: string) {
     const client = this.serverClientService.getClient()
     const guest = `anonymousId=${JSON.stringify(anonymousId)}`
     const carts = await client
       .carts()
-      .get({ queryArgs: { where: [guest, 'cartState="Active"'] } })
+      .get({
+        queryArgs: {
+          where: [guest, 'cartState="Active"', 'customerId is not defined'],
+        },
+      })
       .execute()
-    for (const { id, version } of carts.body.results) {
+    for (const cart of carts.body.results) {
+      const target = await this.activeCustomerCart(customerId, cart)
+      if (!target) {
+        await client
+          .carts()
+          .withId({ ID: cart.id })
+          .post({
+            body: {
+              version: cart.version,
+              actions: [{ action: 'setCustomerId', customerId }],
+            },
+          })
+          .execute()
+        continue
+      }
+      const { add, raise } = mergeGuestCart(
+        mergeableLines(target),
+        mergeableLines(cart)
+      )
+      const actions: CartUpdateAction[] = [
+        ...raise.map(({ line, quantity }) => ({
+          action: 'changeLineItemQuantity' as const,
+          lineItemId: line.id,
+          quantity,
+        })),
+        ...add.map(({ productId, variantId, quantity }) => ({
+          action: 'addLineItem' as const,
+          productId,
+          variantId: Number(variantId),
+          quantity,
+        })),
+      ]
+      if (actions.length > 0) {
+        await client
+          .carts()
+          .withId({ ID: target.id })
+          .post({ body: { version: target.version, actions } })
+          .execute()
+      }
       await client
         .carts()
-        .withId({ ID: id })
-        .post({
-          body: { version, actions: [{ action: 'setCustomerId', customerId }] },
-        })
+        .withId({ ID: cart.id })
+        .delete({ queryArgs: { version: cart.version } })
         .execute()
     }
     const customer = { typeId: 'customer' as const, id: customerId }
@@ -100,6 +155,30 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
         })
         .execute()
     }
+  }
+
+  /** The customer's newest active cart a guest cart can join: same currency and store. */
+  private async activeCustomerCart(customerId: string, guestCart: Cart) {
+    const store = guestCart.store
+      ? `store(key=${JSON.stringify(guestCart.store.key)})`
+      : 'store is not defined'
+    const { body } = await this.serverClientService
+      .getClient()
+      .carts()
+      .get({
+        queryArgs: {
+          where: [
+            `customerId=${JSON.stringify(customerId)}`,
+            'cartState="Active"',
+            `totalPrice(currencyCode=${JSON.stringify(guestCart.totalPrice.currencyCode)})`,
+            store,
+          ],
+          sort: 'lastModifiedAt desc',
+          limit: 1,
+        },
+      })
+      .execute()
+    return body.results[0]
   }
 
   /**

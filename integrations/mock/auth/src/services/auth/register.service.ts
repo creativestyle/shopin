@@ -5,21 +5,28 @@ import type {
   RegisterResponse,
 } from '@core/contracts/auth/register'
 import {
+  MockSessionService,
   findCustomerByEmail,
+  getSessionCustomerId,
   hashPassword,
   saveCustomer,
+  endSession,
+  signedIn,
 } from '@integrations/mock-core'
 
 @Injectable()
 export class MockRegisterService {
+  constructor(private readonly sessionService: MockSessionService) {}
+
   async register(registerRequest: RegisterRequest): Promise<RegisterResponse> {
     const passwordHash = await hashPassword(registerRequest.password)
     // No await between the check and the save, so two sign-ups cannot both pass it
     if (findCustomerByEmail(registerRequest.email)) {
       throw new ConflictException('Email is already in use')
     }
+    const id = `mock-customer-${randomUUID()}`
     saveCustomer({
-      id: `mock-customer-${randomUUID()}`,
+      id,
       email: registerRequest.email.trim(),
       firstName: registerRequest.firstName,
       lastName: registerRequest.lastName,
@@ -30,6 +37,13 @@ export class MockRegisterService {
       isEmailVerified: false,
       addresses: [],
     })
+    // As commercetools' sign-up with the guest's token: what the guest owns becomes the account's, for its first
+    // sign-in on any device, and the guest session ends
+    const guestSessionId = await this.sessionService.getSessionId()
+    if (guestSessionId && !getSessionCustomerId(guestSessionId)) {
+      signedIn(guestSessionId, id)
+      endSession(guestSessionId)
+    }
     return { success: true }
   }
 }
