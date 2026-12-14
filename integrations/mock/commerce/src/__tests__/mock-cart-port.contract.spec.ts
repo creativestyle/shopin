@@ -4,6 +4,10 @@ import { createCartService } from './create-cart-service'
 describeCartPortContract('mock', {
   service: createCartService,
   newCart: async (service) => (await service.createCart()).id,
-  discountCodes: { valid: ['SAVE10', 'SAVE5'], invalid: 'NOPE' },
+  discountCodes: {
+    valid: ['SAVE10', 'SAVE5'],
+    invalid: 'NOPE',
+    notYetValid: 'NOTYET',
+  },
   writableField: 'giftMessage',
 })

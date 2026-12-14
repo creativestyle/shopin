@@ -73,7 +73,12 @@ export function saveCart(cart: CartResponse) {
 // Cart id -> owner: the customer once known, the guest session before
 export const cartOwnerStore = new Map<string, string>()
 
-/** Fixture codes covering each outcome. Anything unlisted is treated as invalid. */
+/**
+ * Fixture codes covering each outcome. Anything unlisted is treated as invalid. As on commercetools, a code matches
+ * only exactly as written: the cart takes "`code` of a DiscountCode", a "User-defined unique identifier", with no case
+ * folding described (api-specs/api/types/cart/updates/CartAddDiscountCodeAction.raml and
+ * api-specs/api/types/discount-code/DiscountCodeDraft.raml in github.com/commercetools/commercetools-api-reference).
+ */
 export const MOCK_DISCOUNT_CODES: Record<
   string,
   | { discountInCents: number; minSubtotalInCents?: number }
@@ -85,18 +90,26 @@ export const MOCK_DISCOUNT_CODES: Record<
   OVER100: { discountInCents: 1000, minSubtotalInCents: 10000 },
   INACTIVE: { reason: 'inactive' },
   EXPIRED: { reason: 'outOfPeriod' },
+  // commercetools refuses a code before its validFrom with reason "TimeRangeNonApplicable", and holds it as "NotValid"
+  // (api-specs/api/types/error/DiscountCodeNonApplicableError.raml, api-specs/api/types/cart/DiscountCodeState.raml)
   NOTYET: { reason: 'outOfPeriod' },
   USEDUP: { reason: 'usedUp' },
 }
 
-/** The cart with these codes, each applied or not with its reason; the discount sums the applied ones. */
+/** The fixture for this code; only the fixtures' own names, so `constructor` or `__proto__` is no code. */
+const mockDiscountCode = (code: string) =>
+  Object.hasOwn(MOCK_DISCOUNT_CODES, code)
+    ? MOCK_DISCOUNT_CODES[code]
+    : undefined
+
+/** The cart with these codes, each applied or not with its reason; the discount sums the applied ones, up to the subtotal. */
 function withDiscountCodes(
   cart: CartResponse,
   codes: Pick<DiscountCodeResponse, 'id' | 'code'>[]
 ): CartResponse {
   let discountInCents = 0
   const evaluated = codes.map(({ id, code }): DiscountCodeResponse => {
-    const fixture = MOCK_DISCOUNT_CODES[code]
+    const fixture = mockDiscountCode(code)
     if (fixture && 'reason' in fixture) {
       return { id, code, applied: false, reason: fixture.reason }
     }
@@ -107,6 +120,8 @@ function withDiscountCodes(
     discountInCents += fixture.discountInCents
     return { id, code, applied: true }
   })
+  // As on commercetools, where "negative values are rounded to zero" (https://docs.commercetools.com/api/projects/cartDiscounts)
+  discountInCents = Math.min(discountInCents, cart.subtotal.regularPriceInCents)
   const discountAmount =
     discountInCents > 0
       ? createShopinPrice(discountInCents, cart.currency)
@@ -373,20 +388,19 @@ export class CartService {
     if (expectedVersion !== undefined && expectedVersion !== cart.version) {
       throw new CartVersionConflictError()
     }
-    const normalizedCode = code.trim().toUpperCase()
     const kept = (cart.discountCodes ?? []).filter(
       (entry) => !replaceDiscountCodeIds.includes(entry.id)
     )
-    if (kept.some((entry) => entry.code === normalizedCode)) {
+    if (kept.some((entry) => entry.code === code)) {
       throw new DiscountCodeError('alreadyApplied')
     }
 
-    if (!MOCK_DISCOUNT_CODES[normalizedCode]) {
+    if (!mockDiscountCode(code)) {
       throw new DiscountCodeError('invalid')
     }
     const next = withDiscountCodes(cart, [
       ...kept,
-      { id: `mock-discount-${normalizedCode}`, code: normalizedCode },
+      { id: `mock-discount-${code}`, code },
     ])
     const added = next.discountCodes?.at(-1)
     if (added?.reason) {

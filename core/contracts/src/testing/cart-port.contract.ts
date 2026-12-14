@@ -7,8 +7,15 @@ export interface CartPortContractSetup {
   service: () => CartService | Promise<CartService>
   /** A new cart that discount codes can match (e.g. holding an item); returns its id. */
   newCart: (service: CartService) => Promise<string>
-  /** Two codes that apply to that cart together (stackable), exactly as the cart answers them, and one the platform does not know. */
-  discountCodes: { valid: [string, string]; invalid: string }
+  /**
+   * Two codes that apply to that cart together (stackable), exactly as the cart answers them and with a letter in
+   * them, one the platform does not know, and one whose validity period has not started yet.
+   */
+  discountCodes: {
+    valid: [string, string]
+    invalid: string
+    notYetValid: string
+  }
   /** A field the integration declares writable, taking a string. */
   writableField: string
 }
@@ -97,6 +104,44 @@ export function describeCartPortContract(
         { name: 'DiscountCodeError', reason: 'invalid' }
       )
       assert.deepEqual(codesOf(await service.getCart(cartId)), [])
+    })
+
+    it('matches a code only exactly as it was created', async () => {
+      const { service, cartId } = await start()
+      const otherCase = first.toLowerCase()
+      assert.notEqual(otherCase, first, `${first} has no letter to change`)
+
+      await assert.rejects(service.addDiscountCode(cartId, otherCase), {
+        name: 'DiscountCodeError',
+        reason: 'invalid',
+      })
+      assert.deepEqual(codesOf(await service.getCart(cartId)), [])
+    })
+
+    it('refuses a code not valid yet as outside its validity period', async () => {
+      const { service, cartId } = await start()
+
+      await assert.rejects(
+        service.addDiscountCode(cartId, setup.discountCodes.notYetValid),
+        { name: 'DiscountCodeError', reason: 'outOfPeriod' }
+      )
+      assert.deepEqual(codesOf(await service.getCart(cartId)), [])
+    })
+
+    it('shows only the reduction applied, never more than the subtotal', async () => {
+      const { service, cartId } = await start()
+      await service.addDiscountCode(cartId, first)
+
+      const { subtotal, discountAmount } = await service.addDiscountCode(
+        cartId,
+        second
+      )
+
+      const discount = discountAmount?.regularPriceInCents ?? 0
+      assert.ok(
+        discount <= subtotal.regularPriceInCents,
+        `discount ${discount} exceeds subtotal ${subtotal.regularPriceInCents}`
+      )
     })
   })
 

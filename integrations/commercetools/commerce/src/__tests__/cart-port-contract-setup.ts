@@ -49,16 +49,23 @@ export function missingContractPrerequisites(
 }
 
 /**
- * Finds the product and the cart Type and creates two discount codes that stack, as `codes` names them. Throws one
- * error naming everything missing; `cleanUp` deletes what was created.
+ * Finds the product and the cart Type and creates two discount codes that stack, as `codes` names them, and the
+ * `notYetValid` code, valid from an hour on. Throws one error naming everything missing; `cleanUp` deletes what was
+ * created.
  */
 export async function prepareContractProject(
   api: ByProjectKeyRequestBuilder,
   {
     codes,
+    notYetValid,
     currency,
     country,
-  }: { codes: readonly string[]; currency: string; country: string }
+  }: {
+    codes: readonly string[]
+    notYetValid?: string
+    currency: string
+    country: string
+  }
 ): Promise<{ productId: string; cleanUp: () => Promise<void> }> {
   const created: { codeIds: string[]; discountIds: string[] } = {
     codeIds: [],
@@ -113,7 +120,7 @@ export async function prepareContractProject(
       .execute()
       .then(({ body }) => body)
       .catch(unless(404, undefined)),
-    createStackingCodes(api, codes, created).then(
+    createStackingCodes(api, codes, notYetValid, created).then(
       () => true,
       unless(403, false)
     ),
@@ -155,15 +162,20 @@ const unless =
     throw error
   }
 
-/** 1% off every line item for each code; `Stacking` lets both apply to one cart. */
+/** 1% off every line item for each code; `Stacking` lets both apply to one cart. `notYetValid` starts in an hour. */
 async function createStackingCodes(
   api: ByProjectKeyRequestBuilder,
   codes: readonly string[],
+  notYetValid: string | undefined,
   created: { codeIds: string[]; discountIds: string[] }
 ) {
   // A run that is killed before it deletes them leaves codes that expire by themselves
-  const validUntil = new Date(Date.now() + 60 * 60 * 1000).toISOString()
-  for (const [index, code] of codes.entries()) {
+  const inAnHour = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+  const inTwoHours = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
+  const all = notYetValid ? [...codes, notYetValid] : codes
+  for (const [index, code] of all.entries()) {
+    const later = code === notYetValid
+    const validUntil = later ? inTwoHours : inAnHour
     const key = `${CONTRACT_KEY_PREFIX}${code.toLowerCase()}`
     const { body: discount } = await api
       .cartDiscounts()
@@ -193,6 +205,7 @@ async function createStackingCodes(
           code,
           cartDiscounts: [{ typeId: 'cart-discount', id: discount.id }],
           isActive: true,
+          validFrom: later ? inAnHour : undefined,
           validUntil,
         },
       })
