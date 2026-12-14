@@ -41,10 +41,13 @@ describe('mock ProductService', () => {
 })
 
 describe('mock product details', () => {
-  const details = async (variantId?: string) => {
+  const details = async (
+    variantId?: string,
+    keep?: (variantId: string) => boolean
+  ) => {
     const { faker } = await import('@faker-js/faker')
     faker.seed(generateSeed('e2e-regular-product'))
-    return createShopinProductDetails(faker, variantId)
+    return createShopinProductDetails(faker, variantId, keep)
   }
 
   it('shows the first variant when none is asked for', async () => {
@@ -55,6 +58,18 @@ describe('mock product details', () => {
   it('shows the variant asked for when the product has it', async () => {
     const asked = (await details()).variants?.at(-1)?.id
     assert.equal((await details(asked)).variantId, asked)
+  })
+
+  it('shows the first variant the store sells for an unknown variant id', async () => {
+    const product = await details('no-such-variant')
+    assert.equal(product.variantId, product.variants?.[0]?.id)
+  })
+
+  it('skips a first variant the store does not sell', async () => {
+    const [first, second] = (await details()).variants ?? []
+    assert.ok(first && second)
+    const product = await details(undefined, (id) => id !== first.id)
+    assert.equal(product.variantId, second.id)
   })
 })
 

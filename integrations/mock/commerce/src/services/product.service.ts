@@ -43,7 +43,8 @@ export class ProductService {
     // A variant the store does not sell opens the product's default variant
     const productBase = createShopinProductDetails(
       faker,
-      variantId && inAssortment(variantId) ? variantId : undefined
+      variantId && inAssortment(variantId) ? variantId : undefined,
+      inAssortment
     )
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const product = {

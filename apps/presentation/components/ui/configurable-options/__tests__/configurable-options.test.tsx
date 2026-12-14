@@ -326,6 +326,74 @@ describe('ConfigurableOptions', () => {
     )
   })
 
+  it('keeps the picks and the URL when the selected value is clicked again', async () => {
+    const user = userEvent.setup()
+    render(
+      <ConfigurableOptions
+        options={sparseOptions}
+        variants={sparseVariants}
+        renderedVariantId='1'
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'S' }))
+
+    expect(mockUpdateUrl).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Red' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(screen.getByRole('button', { name: 'S' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+  })
+
+  it('falls back to the variant with the clicked value that keeps the most current picks', async () => {
+    const user = userEvent.setup()
+    const option = (key: string, labels: string[]) => ({
+      key,
+      label: key,
+      type: 'string' as const,
+      options: labels.map((label) => ({ label })),
+    })
+    const variant = (id: string, color: string, size: string, fit: string) => ({
+      id,
+      attributes: [
+        { name: 'color', label: 'color', value: color },
+        { name: 'size', label: 'size', value: size },
+        { name: 'fit', label: 'fit', value: fit },
+      ],
+    })
+    render(
+      <ConfigurableOptions
+        options={[
+          option('color', ['Red', 'Blue']),
+          option('size', ['M', 'L']),
+          option('fit', ['Classic', 'Slim']),
+        ]}
+        variants={[
+          variant('1', 'Red', 'M', 'Classic'),
+          variant('2', 'Blue', 'L', 'Slim'),
+          variant('3', 'Red', 'L', 'Slim'),
+        ]}
+        renderedVariantId='1'
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'L' }))
+
+    expect(mockUpdateUrl).toHaveBeenCalledWith('3')
+    expect(screen.getByRole('button', { name: 'Red' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(screen.getByRole('button', { name: 'Slim' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+  })
+
   it('disables a value that makes no variant with the picks a parent controls', () => {
     render(
       <ConfigurableOptions

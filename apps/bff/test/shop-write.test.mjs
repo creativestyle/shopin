@@ -187,8 +187,25 @@ test(
   }
 )
 
-test('quantity 0 removes the line', CASES, async () => {
+// A second line stays, so a removed line differs from a brand-new cart
+async function shopperWithTwoLines() {
   const { shopper, lineItemId } = await shopperWithLine(2)
+  const added = await shopper.post('/bff/cart/items', {
+    productId: 'line-b',
+    variantId: '2',
+    quantity: 1,
+  })
+  assert.equal(added.status, 201)
+  return { shopper, lineItemId }
+}
+const lineBOnly = {
+  lines: [{ productId: 'line-b', quantity: 1 }],
+  itemCount: 1,
+  subtotal: 1000,
+}
+
+test('quantity 0 removes the line', CASES, async () => {
+  const { shopper, lineItemId } = await shopperWithTwoLines()
 
   const changed = await shopper.put('/bff/cart/items', {
     lineItemId,
@@ -196,23 +213,19 @@ test('quantity 0 removes the line', CASES, async () => {
   })
 
   assert.equal(changed.status, 200)
-  assert.deepEqual(totalsOf(changed), { lines: [], itemCount: 0, subtotal: 0 })
+  assert.deepEqual(totalsOf(changed), lineBOnly)
 })
 
 test(
   'removing a line answers the cart with its totals recalculated',
   CASES,
   async () => {
-    const { shopper, lineItemId } = await shopperWithLine(2)
+    const { shopper, lineItemId } = await shopperWithTwoLines()
 
     const removed = await shopper.delete('/bff/cart/items', { lineItemId })
 
     assert.equal(removed.status, 200)
-    assert.deepEqual(totalsOf(removed), {
-      lines: [],
-      itemCount: 0,
-      subtotal: 0,
-    })
+    assert.deepEqual(totalsOf(removed), lineBOnly)
   }
 )
 

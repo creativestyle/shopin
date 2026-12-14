@@ -116,6 +116,68 @@ export function describeCartPortContract(
         quantity,
       }))
 
+    const current = async (service: CartService, cartId: string) => ({
+      expectedVersion: (await service.getCart(cartId)).version,
+    })
+    const quantityOf = async (
+      service: CartService,
+      cartId: string,
+      productId: string
+    ) =>
+      (await service.getCart(cartId)).lineItems
+        .filter((item) => item.productId === productId)
+        .reduce((sum, { quantity }) => sum + quantity, 0)
+
+    it('adds when checked against the current cart version', async () => {
+      const { service, cartId } = await start()
+      const { productId, variantId } = setup.product()
+      const before = await quantityOf(service, cartId, productId)
+
+      await service.addToCart(
+        cartId,
+        productId,
+        variantId,
+        1,
+        await current(service, cartId)
+      )
+
+      assert.equal(await quantityOf(service, cartId, productId), before + 1)
+    })
+
+    it('changes a quantity when checked against the current cart version', async () => {
+      const { service, cartId } = await start()
+      const { lineItemId } = await lineOf(service, cartId)
+
+      await service.updateCartItem(
+        cartId,
+        lineItemId,
+        3,
+        await current(service, cartId)
+      )
+
+      assert.equal(
+        (await linesOf(service, cartId)).find(({ id }) => id === lineItemId)
+          ?.quantity,
+        3
+      )
+    })
+
+    it('removes a line when checked against the current cart version', async () => {
+      const { service, cartId } = await start()
+      const { lineItemId } = await lineOf(service, cartId)
+
+      await service.removeCartItem(
+        cartId,
+        lineItemId,
+        await current(service, cartId)
+      )
+
+      assert.ok(
+        !(await linesOf(service, cartId)).some(({ id }) => id === lineItemId),
+        'the line is gone'
+      )
+    })
+
     it('refuses an add checked against an older cart version', async () => {
       const { service, cartId } = await start()
       const { checked } = await lineOf(service, cartId)

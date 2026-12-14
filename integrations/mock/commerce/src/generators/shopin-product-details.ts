@@ -34,12 +34,15 @@ export function getShopinProductVariantSummary(
   return { variantId: variants[0]?.id ?? '1', variantCount: variants.length }
 }
 
+/** The shown variant is the one asked for, else the first variant `keep` keeps (the store sells). */
 export function createShopinProductDetails(
   faker: Faker,
-  variantId?: string
+  variantId?: string,
+  keep: (variantId: string) => boolean = () => true
 ): ProductDetailsResponse {
   const { name, colors, sizes, styles, variants } =
     createShopinVariantSet(faker)
+  const sold = variants.filter((v) => keep(v.id))
   const gallery = createShopinProductGallery(faker, name, variantId)
   const price = createShopinBasicPrice(faker)
 
@@ -48,7 +51,9 @@ export function createShopinProductDetails(
     slug: faker.helpers.slugify(name).toLocaleLowerCase(),
     name,
     variantId:
-      variants.find(({ id }) => id === variantId)?.id ?? variants[0].id,
+      sold.find(({ id }) => id === variantId)?.id ??
+      sold[0]?.id ??
+      variants[0].id,
     description: faker.commerce.productDescription(),
     seoText: faker.lorem.paragraphs(2),
     price,
