@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { NotFoundException } from '@nestjs/common'
 import { ProductService } from '../services'
-import { createShopinProductDetails } from '../generators'
+import {
+  createShopinProductDetails,
+  DISCONTINUED_PRODUCT_ID,
+  LIMITED_STOCK_PRODUCT_ID,
+} from '../generators'
 import { generateSeed } from '../helpers/generateSeed'
 
 // faker is ESM-only, so the stub stops the service where it would start generating a product
@@ -51,5 +55,36 @@ describe('mock product details', () => {
   it('shows the variant asked for when the product has it', async () => {
     const asked = (await details()).variants?.at(-1)?.id
     assert.equal((await details(asked)).variantId, asked)
+  })
+})
+
+describe('mock ProductService.getSaleStatus', () => {
+  it('tells each variant apart, in the order asked', async () => {
+    const statuses = await createService().getSaleStatus([
+      { productId: 'p-1', variantId: '3' },
+      { productId: DISCONTINUED_PRODUCT_ID, variantId: '1' },
+      { productId: LIMITED_STOCK_PRODUCT_ID, variantId: '1' },
+      { productId: LIMITED_STOCK_PRODUCT_ID, variantId: '2' },
+      { productId: LIMITED_STOCK_PRODUCT_ID, variantId: '9' },
+      { productId: 'zzz-no-such-product' },
+    ])
+
+    assert.deepEqual(statuses, [
+      { sold: true },
+      { sold: false },
+      { sold: true, availableQuantity: 5 },
+      { sold: true, availableQuantity: 0 },
+      { sold: false },
+      { sold: false },
+    ])
+  })
+
+  it('takes the master variant when the line names none', async () => {
+    assert.deepEqual(
+      await createService().getSaleStatus([
+        { productId: LIMITED_STOCK_PRODUCT_ID },
+      ]),
+      [{ sold: true, availableQuantity: 5 }]
+    )
   })
 })

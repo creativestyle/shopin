@@ -25,7 +25,10 @@ import type {
   ShippingMethodsResponse,
   SetShippingMethodRequest,
 } from '@core/contracts/cart/shipping-method'
-import type { GetCartOptions } from '@core/contracts/core/data-source-interfaces'
+import type {
+  CartLineInput,
+  GetCartOptions,
+} from '@core/contracts/core/data-source-interfaces'
 import { CartIdService } from '../cart-id/cart-id.service'
 import { TokenProvider } from '../../common/token-management/token-provider'
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
@@ -89,6 +92,13 @@ export class CartService extends BaseAuthenticatedService {
         request.quantity,
         { expectedVersion: request.version }
       )
+    )
+  }
+
+  /** All lines in one cart update, or none of them. */
+  async addLineItems(items: CartLineInput[]): Promise<CartResponse> {
+    return this.withCartId((cartId) =>
+      this.getCartService().addLineItems(cartId, items)
     )
   }
 

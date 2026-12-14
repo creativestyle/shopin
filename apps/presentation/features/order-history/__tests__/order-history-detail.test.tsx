@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderHistoryDetail } from '../order-history-detail'
 
@@ -64,6 +65,28 @@ jest.mock('../hooks/use-order-detail', () => ({
   useOrderDetail: () => ({ order, isLoading: false, error: null }),
 }))
 
+const handleReorder = jest.fn()
+let isReorderPending = false
+let isAnyReorderPending = false
+jest.mock('../hooks/use-reorder', () => ({
+  useReorder: () => ({
+    handleReorder,
+    isPending: isReorderPending,
+    isAnyPending: isAnyReorderPending,
+  }),
+}))
+
+const setTrigger = jest.fn()
+jest.mock('@/features/cart/cart-add-to-cart-modal-provider', () => ({
+  useAddToCartModal: () => ({ setTrigger }),
+}))
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  isReorderPending = false
+  isAnyReorderPending = false
+})
+
 describe('OrderHistoryDetail', () => {
   it('lists the order lines under the items heading', () => {
     render(<OrderHistoryDetail orderId='order-1' />)
@@ -89,5 +112,32 @@ describe('OrderHistoryDetail', () => {
         screen.getByRole('region', { name: 'orderHistory.billingAddress' })
       ).getByText('Grace Lovelace')
     ).toBeInTheDocument()
+  })
+
+  it("puts the order's lines back into the cart", async () => {
+    const user = userEvent.setup()
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const button = screen.getByRole('button', {
+      name: 'orderHistory.orderAgain.button',
+    })
+    await user.click(button)
+
+    expect(handleReorder).toHaveBeenCalledWith('order-1')
+    // The cart sheet returns focus here when it closes
+    expect(setTrigger).toHaveBeenCalledWith(button)
+  })
+
+  it('marks the order-again button disabled and busy while the order is added, keeping it focusable', () => {
+    isReorderPending = true
+    isAnyReorderPending = true
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const button = screen.getByRole('button', {
+      name: 'orderHistory.orderAgain.adding',
+    })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    expect(button).toBeEnabled()
   })
 })

@@ -66,3 +66,27 @@ describe('mapOrderToResponse status', () => {
     )
   })
 })
+
+describe('mapOrderToResponse gift lines', () => {
+  it("marks the order's gift line, so a reorder can leave it to the discount", () => {
+    const response = mapOrderToResponse(
+      {
+        ...order({ orderState: 'Open' }),
+        lineItems: [
+          {
+            id: 'li-gift',
+            productId: 'p-1',
+            quantity: 1,
+            lineItemMode: 'GiftLineItem',
+            price: { value: { centAmount: 1000, currencyCode: 'EUR' } },
+            totalPrice: { centAmount: 0, currencyCode: 'EUR' },
+          },
+        ],
+      },
+      'en-US'
+    )
+
+    assert.equal(response.lineItems[0]?.isGift, true)
+    assert.equal(OrderResponseSchema.safeParse(response).success, true)
+  })
+})
