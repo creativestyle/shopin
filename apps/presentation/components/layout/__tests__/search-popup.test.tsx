@@ -26,8 +26,15 @@ jest.mock('@/components/ui/product-card', () => ({
     />
   ),
 }))
-// The hook keeps the previous answer after a failure: only `isError` says the shown query failed
+// The hook keeps its last answer, tagged with its term, until a new one lands
+let mockAnswerQuery: string | null = null // null: the answer is for the field
 let mockSearchFailed = false
+const mockRetry = jest.fn()
+afterEach(() => {
+  mockAnswerQuery = null
+  mockSearchFailed = false
+  mockRetry.mockClear()
+})
 jest.mock('@/features/searchResults/use-product-search', () => ({
   useProductSearch: (query: string) => ({
     results:
@@ -42,8 +49,10 @@ jest.mock('@/features/searchResults/use-product-search', () => ({
             total: 2,
           }
         : null,
+    resultsQuery: mockAnswerQuery ?? query,
     isLoading: false,
     isError: mockSearchFailed,
+    retry: mockRetry,
   }),
 }))
 
@@ -182,11 +191,7 @@ describe('SearchPopup keyboard navigation', () => {
   })
 })
 
-describe('SearchPopup when the search fails', () => {
-  afterEach(() => {
-    mockSearchFailed = false
-  })
-
+describe('SearchPopup when the answer is for another term', () => {
   it("says search is not available instead of the previous query's products", async () => {
     mockSearchFailed = true
     await openWithQuery()
@@ -198,5 +203,41 @@ describe('SearchPopup when the search fails', () => {
       screen.queryByRole('link', { name: 'Blue Shirt' })
     ).not.toBeInTheDocument()
     expect(screen.queryByText('common.suggestions')).not.toBeInTheDocument()
+  })
+
+  it("does not show the first term's results while the second term's answer is slower", async () => {
+    mockAnswerQuery = 'shi'
+    const { user } = await openWithQuery()
+    expect(screen.getByRole('link', { name: 'Blue Shirt' })).toBeInTheDocument()
+    await user.keyboard('r')
+
+    expect(
+      screen.queryByRole('link', { name: 'Blue Shirt' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('common.suggestions')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('common.loading')
+    expect(
+      screen.queryByRole('button', { name: 'searchResults.retry' })
+    ).not.toBeInTheDocument()
+  })
+
+  it("offers a retry when the second term's request fails", async () => {
+    mockAnswerQuery = 'shi'
+    const { user, input } = await openWithQuery()
+    expect(screen.getByRole('link', { name: 'Blue Shirt' })).toBeInTheDocument()
+    mockSearchFailed = true
+    await user.keyboard('r')
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'common.searchUnavailable'
+    )
+    expect(
+      screen.queryByRole('link', { name: 'Blue Shirt' })
+    ).not.toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: 'searchResults.retry' })
+    )
+    expect(mockRetry).toHaveBeenCalledTimes(1)
+    expect(input).toHaveFocus()
   })
 })

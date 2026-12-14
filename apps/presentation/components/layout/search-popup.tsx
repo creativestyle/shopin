@@ -115,6 +115,7 @@ function typeIntoInput(
 
 export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
   const t = useTranslations('common')
+  const tResults = useTranslations('searchResults')
   const locale = useLocale()
   const router = useRouter()
   const [query, setQuery] = React.useState('')
@@ -123,9 +124,11 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
   const resultsId = React.useId()
   const hintId = React.useId()
   const search = useProductSearch(query)
-  // After a failure the hook still holds the previous query's answer: never show it
-  const results = search.isError ? null : search.results
-  const { isLoading } = search
+  const { isError } = search
+  // The hook keeps its last answer until a new one lands: show it only for the term in the field
+  const results =
+    !isError && search.resultsQuery === query ? search.results : null
+  const isWaiting = search.isLoading || (!results && !isError)
 
   const suggestions = results?.suggestions ?? []
   const hasResults =
@@ -244,26 +247,35 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
               ref={resultsRef}
               className='border-t border-gray-100 px-5 py-6 lg:px-[30px]'
             >
-              {isLoading && (
-                <div className='flex min-h-[400px] items-center justify-center'>
-                  <span className='text-sm text-gray-500'>{t('loading')}</span>
-                </div>
-              )}
-
-              {/* Always mounted, so a screen reader announces the failure */}
-              <p
-                role='status'
+              <div
                 className={cn(
-                  'text-center text-sm text-gray-500',
-                  !isLoading &&
-                    search.isError &&
-                    'flex min-h-[400px] items-center justify-center'
+                  (isWaiting || isError) &&
+                    'flex min-h-[400px] flex-col items-center justify-center gap-6'
                 )}
               >
-                {!isLoading && search.isError && t('searchUnavailable')}
-              </p>
+                {/* Always mounted, so a screen reader announces loading and a failure */}
+                <p
+                  role='status'
+                  className='text-center text-sm text-gray-500'
+                >
+                  {isWaiting ? t('loading') : isError && t('searchUnavailable')}
+                </p>
+                {!isWaiting && isError && (
+                  <Button
+                    variant='secondary'
+                    scheme='black'
+                    onClick={() => {
+                      search.retry()
+                      // The button goes away while the retry loads: keep focus in the field
+                      inputRef.current?.focus()
+                    }}
+                  >
+                    {tResults('retry')}
+                  </Button>
+                )}
+              </div>
 
-              {!isLoading && results && !hasResults && (
+              {!isWaiting && results && !hasResults && (
                 <div className='mx-auto flex min-h-[400px] w-full max-w-[1640px] items-center justify-center'>
                   <p className='text-sm text-gray-500'>
                     {t.rich('noSearchProducts', {
@@ -274,7 +286,7 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                 </div>
               )}
 
-              {!isLoading && hasResults && (
+              {!isWaiting && hasResults && (
                 <div className='relative'>
                   <div className='mx-auto flex w-full max-w-[1640px] flex-col gap-4 lg:flex-row lg:justify-center lg:gap-12'>
                     {/* Suggestions */}
@@ -339,7 +351,7 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                 </div>
               )}
 
-              {!isLoading && hasResults && (
+              {!isWaiting && hasResults && (
                 <div className='mt-8 flex justify-center'>
                   <Button
                     variant='secondary'
