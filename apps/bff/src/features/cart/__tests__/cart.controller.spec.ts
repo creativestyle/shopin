@@ -1,4 +1,6 @@
+import { BadRequestException } from '@nestjs/common'
 import { GUARDS_METADATA } from '@nestjs/common/constants'
+import { LineItemNotSoldError } from '@core/contracts/cart/cart'
 import { CsrfGuard } from '../../csrf/csrf.guard'
 import { CartController } from '../cart.controller'
 
@@ -67,5 +69,41 @@ describe('CartController discount codes', () => {
     const handler = CartController.prototype.removeDiscountCode
 
     expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(CsrfGuard)
+  })
+})
+
+describe('CartController.addToCart', () => {
+  const request = { productId: 'p-1', variantId: '2', quantity: 1 }
+
+  it('answers 400 for a product the shop no longer sells, keeping the refusal as its cause', async () => {
+    const notSold = new LineItemNotSoldError()
+    const controller = new CartController({
+      addToCart: jest.fn().mockRejectedValue(notSold),
+    } as never)
+
+    const error = await controller.addToCart(request).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(BadRequestException)
+    expect((error as BadRequestException).getStatus()).toBe(400)
+    expect((error as BadRequestException).cause).toBe(notSold)
+  })
+
+  it('passes any other error on unchanged', async () => {
+    const failure = new Error('down')
+    const controller = new CartController({
+      addToCart: jest.fn().mockRejectedValue(failure),
+    } as never)
+
+    await expect(controller.addToCart(request)).rejects.toBe(failure)
+  })
+
+  it('answers the cart in the contract shape', async () => {
+    const addToCart = jest
+      .fn()
+      .mockResolvedValue({ ...CART, platformOnly: 'x' })
+    const controller = new CartController({ addToCart } as never)
+
+    await expect(controller.addToCart(request)).resolves.toEqual(CART)
+    expect(addToCart).toHaveBeenCalledWith(request)
   })
 })
