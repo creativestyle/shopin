@@ -28,10 +28,12 @@ jest.mock('@/components/ui/product-card', () => ({
 }))
 // The hook keeps its last answer, tagged with its term, until a new one lands
 let mockAnswerQuery: string | null = null // null: the answer is for the field
+let mockSearchLoading = false
 let mockSearchFailed = false
 const mockRetry = jest.fn()
 afterEach(() => {
   mockAnswerQuery = null
+  mockSearchLoading = false
   mockSearchFailed = false
   mockRetry.mockClear()
 })
@@ -50,7 +52,7 @@ jest.mock('@/features/searchResults/use-product-search', () => ({
           }
         : null,
     resultsQuery: mockAnswerQuery ?? query,
-    isLoading: false,
+    isLoading: mockSearchLoading,
     isError: mockSearchFailed,
     retry: mockRetry,
   }),
@@ -215,6 +217,17 @@ describe('SearchPopup when the answer is for another term', () => {
       screen.queryByRole('link', { name: 'Blue Shirt' })
     ).not.toBeInTheDocument()
     expect(screen.queryByText('common.suggestions')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('common.loading')
+    expect(
+      screen.queryByRole('button', { name: 'searchResults.retry' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows loading without a retry while a failed term is asked again', async () => {
+    mockSearchFailed = true
+    mockSearchLoading = true
+    await openWithQuery()
+
     expect(screen.getByRole('status')).toHaveTextContent('common.loading')
     expect(
       screen.queryByRole('button', { name: 'searchResults.retry' })

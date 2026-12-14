@@ -253,7 +253,7 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                     'flex min-h-[400px] flex-col items-center justify-center gap-6'
                 )}
               >
-                {/* Always mounted, so a screen reader announces loading and a failure */}
+                {/* Mounted with the results area: later changes (loading after results, a failure) are announced */}
                 <p
                   role='status'
                   className='text-center text-sm text-gray-500'
