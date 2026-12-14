@@ -154,6 +154,7 @@ test(
         use: "commercetools",
         options: { storeKeys: { "en-US": "a", "de-DE": "b" } },
       });
+      assert.equal(leg.config.auth, "commercetools");
       // every use leg applies on the shop's config and keeps its own stores, not the demo's
       const file = join(root, CONFIG_FILE);
       const before = readFileSync(file, "utf8");
