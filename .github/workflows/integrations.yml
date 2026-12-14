@@ -32,13 +32,14 @@ jobs:
       - id: changes
         env:
           EVENT: ${{ github.event_name }}
-        # The files whose change alone runs no leg; every other change runs them. A failing diff fails the step, never
-        # skips the legs; --no-renames lists a moved file's old path too
+        # The files whose change alone runs no leg; every other change runs them, apps/presentation too: setup writes
+        # each leg's wiring into it. A failing diff fails the step, never skips the legs; --no-renames lists a moved
+        # file's old path too
         run: |
           run=true
           if [ "$EVENT" = pull_request ]; then
             files=$(git diff --no-renames --name-only HEAD^1 HEAD)
-            printf '%s\n' "$files" | grep -qvE '^(apps/presentation|docs|test/e2e)/|\.md$' || run=false
+            printf '%s\n' "$files" | grep -qvE '^(docs|test/e2e)/|\.md$' || run=false
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 

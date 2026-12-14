@@ -33,7 +33,7 @@ platform and map the answers to the contracts' types; nothing outside `integrati
 - **Contracts first** — a new or changed shape goes into `core/contracts` before an integration or the storefront
   uses it. See [Extension points](extension-points.md) for what counts as a breaking change.
 - **CI runs every config** — every pull request runs the shop config, the demo config and a tree without the demo;
-  pushes to `main`, and every pull request that changes a file outside `apps/presentation/`, `docs/`, `test/e2e/`
-  and the `*.md` files, also switch to every integration and remove every package and vendor in turn
+  pushes to `main`, and every pull request that changes a file outside `docs/`, `test/e2e/` and the `*.md` files,
+  also switch to every integration and remove every package and vendor in turn
   (`.github/workflows/integrations.yml`, legs from `scripts/ci-matrix.mjs`). Its final check, `Integrations result`,
-  is the one `main` requires: it fails when a leg failed or was cancelled, and passes when none had to run.
+  is the check to require on `main`: it fails when a leg failed or was cancelled, and passes when none had to run.
