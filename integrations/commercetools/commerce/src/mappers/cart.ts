@@ -145,6 +145,7 @@ export function mapLineItems(
         variantAttributes: variantAttributes?.length
           ? variantAttributes
           : undefined,
+        ...(item.lineItemMode === 'GiftLineItem' && { isGift: true }),
       }
     }) || []
   )
