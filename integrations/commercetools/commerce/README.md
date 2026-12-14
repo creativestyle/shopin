@@ -140,6 +140,14 @@ npm run search-keywords:replay -w @integrations/commercetools-commerce
 
 It needs a published product with a search keyword that neither its names nor its keywords in the other languages match. Record again after the requests change: a request that is not in the recording (also one whose failure the services only log, such as a tailoring read), or a recorded one the test no longer makes, fails the replay.
 
+## Customer search for service staff
+
+SHOPin has no service tool of its own: service staff find a customer in the commercetools **Merchant Center**, under **Customers > Customer list**, by email, first or last name, or customer number. Their Team needs the **View all: Customers** permission, or **View and edit all: Customers** to change the customer ([user permissions](https://docs.commercetools.com/merchant-center/user-permissions)).
+
+The improved [Customer Search](https://docs.commercetools.com/api/customers-overview) is off by default. Turn it on in the customer list with **Index my customers now**, or through the Project API with the [Change Customer Search Status](https://docs.commercetools.com/api/projects/project) update action, which needs the `manage_project_settings` scope: use an API client of its own for it, never the client the BFF uses. Indexing runs in the background; searches fail until it is done. It switches itself off after 30 days without a customer search; turn it on again the same way. Check its status with [Get indexing status of Customer Search](https://docs.commercetools.com/api/projects/customer-search) (`GET /{projectKey}/customers/search/indexing-status`).
+
+commercetools meant Customer Search for the back office, not for the storefront, so SHOPin offers shoppers no customer search and the BFF never calls it.
+
 ## Service Provider
 
 The module includes `CommercetoolsServiceProvider` that implements the `DataSourceServiceProvider` interface, providing access to all Commercetools services through a unified interface.
