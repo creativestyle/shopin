@@ -92,6 +92,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a category whose data request fails shows a message without technical detail, and lists its products once it answers
   - a paid payment whose order the BFF cannot place yet shows only the translated message, and is placed once it answers
   - with every BFF connection dropped a product page shows a message instead of failing, and the storefront serves it once the BFF is back
+  - with the header and footer content failing the home page renders its header and the fallback footer, not the error page, and the CMS footer once the content answers
 
 #### journeys/errors/error-states.spec.ts
 
@@ -276,7 +277,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/pages.ts
 
-- `layout`: `header`, `main`, `cartLink`, `pageHeadings`
+- `layout`: `header`, `main`, `footer`, `cartLink`, `pageHeadings`
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
 - `productLinks(scope, locale)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
 - `productLink(scope, name, locale)` _(this file only)_
@@ -289,6 +290,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `outsideInert(page)` _(this file only)_
 - `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links`, `megaMenu` — The main navigation: links in the header on desktop, a menu sheet on the phone.
 - `openPhoneMenu(page)` — Opens the phone menu.
+- `siteFrame`: `logo`, `fallbackCopyright` — The frame around every page: the header's logo, and the copyright the footer shows without CMS data.
 - `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
 - `openMegaMenu(page, name)` _(this file only)_ — Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it.
 - `openMainMenu(page, isMobile)` — Opens the main menu: the test-data entry's mega menu on desktop, the menu sheet on the phone.
@@ -449,7 +451,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
+- `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
 - `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `soldOutVariant`, `otherLocale`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
@@ -519,6 +521,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - draft product BFF calls carry x-next-draft-mode header
   - draft collection BFF calls carry x-next-draft-mode header
   - draft product renders DRAFT: prefixed title (fixture divergence visible)
+
+#### specs/maintenance/maintenance.spec.ts
+
+- **Maintenance mode**
+  - a page answers 503 with Retry-After and the maintenance page
+  - a German page shows the maintenance page in German
+  - the bypass secret opens the shop and leaves the address bar
+  - a wrong bypass secret gets the maintenance page
 
 #### specs/routing/fallback-shell.spec.ts
 
@@ -601,6 +611,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `buildDraftApiUrl(secret, slug, locale, baseUrl)` — Builds the URL the test should navigate to for a preview page, using the HTTP path (i.e. \_\_pt URL param — always on localhost which is HTTP).
 - `buildDirectPreviewUrl(slug, locale, token, baseUrl)` — Builds a direct /preview/... URL with ?\_\_pt= for tests that don't go through /api/draft (e.g. the iframe test, or when manually minting a token).
 - `framingPolicyOf(request, url)` — Who may frame the page at `url`, which must render (2xx): its Content-Security-Policy header (undefined without one).
+
+#### helpers/maintenance.ts
+
+- `MAINTENANCE_PAGES`: `en`, `de`, `other` — Pages of the maintenance storefront's mock BFF that render when the shop is open. `en` is the default locale, whose prefix next-intl redirects away (`localePrefix: 'as-needed'`), so its page has none.
+- `maintenanceHeading(page, locale)` — The maintenance page's headline in `locale`.
+- `pageLanguage(page)` — The page's language tag: `<html lang>`, the one element that carries it.
+- `withBypass(path, secret)` — `path` with the bypass secret, as an operator opens it once.
 
 #### fixtures.ts
 
