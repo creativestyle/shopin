@@ -18,6 +18,7 @@
     "test": "rm -rf .test && tsc -p tsconfig.json --outDir .test --incremental false && node --test --test-timeout=10000 \".test/**/*.{spec,test}.js\""
   },
   "dependencies": {
+    "@algolia/requester-node-http": "^5.59.0",
     "@config/constants": "*",
     "@core/contracts": "*",
     "@core/i18n": "*",

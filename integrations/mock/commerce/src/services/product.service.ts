@@ -3,16 +3,21 @@ import { MOCK_API, MockApi } from '../client/client.module'
 import { LANGUAGE_TOKEN, resolveCurrencyFromLanguage } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductResponse } from '@core/contracts/product/product'
+import type {
+  VariantReference,
+  VariantSaleStatus,
+} from '@core/contracts/product/variant-sale-status'
 import { generateSeed } from '../helpers/generateSeed'
+import { isNoProduct } from '../helpers/no-product'
 import {
   createShopinProductDetails,
   getSearchCatalogueName,
+  getShopinSaleStatus,
   isInMockAssortment,
+  withStoreProductData,
 } from '../generators'
+import { isProductIdInMockAssortment } from '../helpers/product-in-assortment'
 import { buildCategoryPath, buildProductPath } from '@config/constants'
-
-// A slug starting with this finds no product, so the not-found page can be shown
-const NO_PRODUCT_PREFIX = 'zzz'
 
 @Injectable()
 export class ProductService {
@@ -27,7 +32,7 @@ export class ProductService {
   ): Promise<ProductResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
     if (
-      productSlug.toLocaleLowerCase().startsWith(NO_PRODUCT_PREFIX) ||
+      isNoProduct(productSlug) ||
       !isInMockAssortment(currentLanguage, productSlug)
     ) {
       throw new NotFoundException(`Product not found for slug: ${productSlug}`)
@@ -42,16 +47,22 @@ export class ProductService {
       variantId && inAssortment(variantId) ? variantId : undefined
     )
     const currency = resolveCurrencyFromLanguage(currentLanguage)
+    const { product: storeProduct, seo } = withStoreProductData(
+      productBase,
+      productSlug,
+      currentLanguage
+    )
     const product = {
-      ...productBase,
+      ...storeProduct,
       name:
         getSearchCatalogueName(productSlug, currentLanguage) ??
-        productBase.name,
-      price: productBase.price && { ...productBase.price, currency },
-      variants: productBase.variants?.filter((v) => inAssortment(v.id)),
+        storeProduct.name,
+      price: storeProduct.price && { ...storeProduct.price, currency },
+      variants: storeProduct.variants?.filter((v) => inAssortment(v.id)),
     }
     return {
       product,
+      ...(seo && { seo }),
       breadcrumb: [
         {
           label: faker.commerce.department(),
@@ -64,5 +75,23 @@ export class ProductService {
         { label: product.name, path: buildProductPath(product.slug) },
       ],
     }
+  }
+
+  async getSaleStatus(
+    variants: VariantReference[]
+  ): Promise<VariantSaleStatus[]> {
+    const language = this.languageProvider.getCurrentLanguage()
+    const getFaker = () => this.mockApi.getFaker()
+    return variants.map((variant) =>
+      isNoProduct(variant.productId) ||
+      !isProductIdInMockAssortment(
+        getFaker,
+        language,
+        variant.productId,
+        variant.variantId
+      )
+        ? { sold: false }
+        : getShopinSaleStatus(variant)
+    )
   }
 }
