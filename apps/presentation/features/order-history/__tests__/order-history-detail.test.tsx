@@ -137,7 +137,7 @@ describe('OrderHistoryDetail', () => {
     expect(valueOf(line, 'orderHistory.lineTotal')).toHaveTextContent('€40.00')
   })
 
-  it('shows the regular and the reduced price of a discounted line', () => {
+  it('shows the regular and the reduced unit price and total of a discounted line', () => {
     mockOrder = {
       ...order,
       lineItems: [
@@ -155,6 +155,9 @@ describe('OrderHistoryDetail', () => {
     const total = valueOf(line, 'orderHistory.lineTotal')
     expect(total.querySelector('del')).toHaveTextContent('€40.00')
     expect(total.querySelector('ins')).toHaveTextContent('€30.00')
+    const unit = valueOf(line, 'orderHistory.unitPrice')
+    expect(unit.querySelector('del')).toHaveTextContent('€20.00')
+    expect(unit.querySelector('ins')).toHaveTextContent('€15.00')
   })
 
   it('shows the discount, and its applied codes apart from the amount', () => {

@@ -13,17 +13,23 @@ async function customer() {
   const shopper = browser(server)
   const email = `order-${randomBytes(4).toString('hex')}@example.com`
   const password = 'Secret123!'
-  const { body } = await shopper.send('post', '/bff/auth/register', {
+  const registered = await shopper.send('post', '/bff/auth/register', {
     firstName: 'Ada',
     lastName: 'Lovelace',
     email,
     password,
     acceptTerms: true,
   })
-  await shopper.send('post', '/bff/auth/confirm-email', {
-    tokenValue: body.emailToken,
+  assert.equal(registered.status, 200, JSON.stringify(registered.body))
+  const confirmed = await shopper.send('post', '/bff/auth/confirm-email', {
+    tokenValue: registered.body.emailToken,
   })
-  await shopper.send('post', '/bff/auth/login', { email, password })
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body))
+  const login = await shopper.send('post', '/bff/auth/login', {
+    email,
+    password,
+  })
+  assert.equal(login.status, 200, JSON.stringify(login.body))
   return shopper
 }
 

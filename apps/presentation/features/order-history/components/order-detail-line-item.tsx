@@ -64,7 +64,7 @@ export const OrderDetailLineItem: FC<OrderDetailLineItemProps> = ({
             alt={item.name}
             fill
             className='object-contain'
-            sizes='(max-width: 640px) 80px, 112px'
+            sizes='(max-width: 639px) 80px, 112px'
           />
         </div>
       ) : (
