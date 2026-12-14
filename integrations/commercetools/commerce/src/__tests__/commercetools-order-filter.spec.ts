@@ -10,7 +10,7 @@ import {
   type OrderStateCondition,
 } from '..'
 
-function createService() {
+function createService(total = 0) {
   const calls: Record<string, unknown>[] = []
   const client = {
     me: () => ({
@@ -21,7 +21,7 @@ function createService() {
             return {
               body: {
                 results: [],
-                total: 0,
+                total,
                 offset: queryArgs.offset,
                 limit: queryArgs.limit,
               },
@@ -72,6 +72,26 @@ const SHIPMENT_STATES = [
 ]
 
 describe('CommercetoolsOrderService order filters', () => {
+  it('answers an offset commercetools cannot query with an empty page and the filtered total', async () => {
+    const { calls, getOrders } = createService(23)
+
+    const page = await getOrders({ limit: 20, offset: 10_020, status: 'Open' })
+
+    assert.deepEqual(page, { orders: [], total: 23, offset: 10_020, limit: 20 })
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0]?.offset, undefined)
+    assert.equal(calls[0]?.limit, 1)
+    assert.match(String(calls[0]?.where), /orderState in \("Open"\)/)
+  })
+
+  it('still queries the page at the highest offset commercetools takes', async () => {
+    const { calls, getOrders } = createService()
+
+    await getOrders({ limit: 20, offset: 10_000 })
+
+    assert.equal(calls[0]?.offset, 10_000)
+  })
+
   it('sends no where without a filter, and keeps sort, page and expand', async () => {
     const { calls, getOrders } = createService()
 

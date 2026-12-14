@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 // Radix Select items need a non-empty value
 const ALL_STATUSES = 'all'
 
-/** Stays on screen in every list state, so it takes focus when Clear unmounts. */
+/** Takes focus when Clear unmounts; after a clear the list keeps it on screen unless the account has no orders. */
 export const ORDER_NUMBER_INPUT_ID = 'order-history-order-number'
 
 interface OrderHistoryFiltersProps {

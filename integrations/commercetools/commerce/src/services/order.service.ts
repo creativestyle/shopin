@@ -46,6 +46,8 @@ export class OrderService {
 
   // Default pagination limit for order list
   private static readonly ORDER_LIST_DEFAULT_LIMIT = DEFAULT_ORDER_PAGE_SIZE
+  // commercetools queries take no offset above this
+  private static readonly ORDER_LIST_MAX_OFFSET = 10_000
 
   constructor(
     private readonly userClientService: UserClientService,
@@ -104,6 +106,19 @@ export class OrderService {
 
     const currentLanguage = this.getCurrentLanguage()
     const client = await this.getClient()
+
+    // Past the reachable range, an empty page with the real total, as past the end, so the list moves to its last page
+    if (offset > OrderService.ORDER_LIST_MAX_OFFSET) {
+      const { body } = await client
+        .me()
+        .orders()
+        .get({ queryArgs: { limit: 1, ...(where && { where }) } })
+        .execute()
+      const { total } = OrdersListApiResponseSchema.pick({ total: true }).parse(
+        body
+      )
+      return { orders: [], total, offset, limit }
+    }
 
     const ordersResponse = await client
       .me()

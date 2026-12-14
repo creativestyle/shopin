@@ -237,6 +237,27 @@ describe('OrderHistoryList', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps the order-number field and its focus when the list fails to load after a clear', async () => {
+    const user = userEvent.setup()
+    searchParams = new URLSearchParams('status=Open')
+    const { rerender } = render(<OrderHistoryList />)
+    const field = screen.getByLabelText('orderHistory.filters.orderNumber')
+    await user.click(
+      within(filterForm()!).getByRole('button', {
+        name: 'orderHistory.filters.clear',
+      })
+    )
+
+    searchParams = new URLSearchParams()
+    listed = []
+    answer = { error: new Error('500') }
+    rerender(<OrderHistoryList />)
+
+    expect(screen.getByText('orderHistory.loadError')).toBeInTheDocument()
+    expect(field).toBeInTheDocument()
+    expect(field).toHaveFocus()
+  })
+
   it('goes to the last page there is from a page past it, without a history entry', () => {
     searchParams = new URLSearchParams('status=Open&page=9')
     listed = []

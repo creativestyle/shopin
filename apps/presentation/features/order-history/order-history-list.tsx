@@ -91,9 +91,9 @@ export const OrderHistoryList: FC = () => {
   const totalPages = Math.ceil(total / limit)
   const hasPrevious = currentPage > 1
   const hasNext = currentPage < totalPages
-  // The bar stays where the shopper used it while a filter loads or fails
+  // The bar stays where the shopper used it while a filter loads or fails, also after a clear
   const showFilterBar =
-    hasResults || hasFilters || (isWaiting && isPlaceholderData)
+    hasResults || hasFilters || isError || (isWaiting && isPlaceholderData)
 
   // One tree for every state, so the bar keeps its focus and the status region is mounted before its text changes
   return (
