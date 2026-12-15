@@ -36,7 +36,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/auth/register-sign-in.spec.ts
 
 - **Register, sign in, guest cart kept**
-  - guest registers and keeps both cart lines
+  - guest registers and keeps both cart lines, before signing in and after
   - customer signs in with a guest line and keeps it beside their earlier line
   - signing out leaves no customer lines in the cart
   - after sign-out the account and orders lead to sign-in without customer data
@@ -168,6 +168,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - closes a dropped route without answering
   - the storefront server goes through the proxy too
 
+#### smoke/site-urls.spec.ts
+
+- **Site URLs per host**
+  - the second listed host gets canonical URLs of its own
+  - a forged x-forwarded-host keeps the default site and sends no Link header
+
 #### smoke/storefront-routes.spec.ts
 
 - **Storefront routes**
@@ -278,7 +284,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/pages.ts
 
-- `layout`: `header`, `main`, `footer`, `cartLink`, `pageHeadings`
+- `layout`: `header`, `main`, `footer`, `cartLink`, `pageHeadings`, `canonical`
+- `openForwardedFor(page, path, host)` — Opens a route with `x-forwarded-host` set to `host` on every request, as openRoute does, and returns the page response's headers.
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
 - `productLinks(scope, locale)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
 - `productLink(scope, name, locale)` _(this file only)_
@@ -414,7 +421,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `declineOnDemoPaymentPage(page)` — Declines the payment on the demo payment page and waits for the payment step.
 - `pageTitle(title)` — Matches a document title of this page title: the layout's template ends it with the site name.
 - `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart.
-- `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
+- `onOrigin(origin)` — Matches a URL on this origin (scheme, host and port), at any path; Next writes the root as the bare origin.
+- `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`. Returns the response's headers.
 - `findProducts(page, count)` — Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses.
 - `findProductUrls(page, count)` — Opens the test-data category and returns the product pages of `count` products it lists, each under a name no other tile uses.
 - `findProductUrl(page)` — Opens the test-data category and returns the URL of a product it lists.
@@ -450,6 +458,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `PAYMENT_METHOD` — Non-default payment method, as the mock psp (the only payment integration) labels it.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
 - `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
+- `FORGED_HOST` — A host no site lists, sent as x-forwarded-host the way a client could forge it.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
@@ -457,6 +466,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
+- `DEMO_DEFAULTS` — Per category, the first integration the demo config names, as the BFF's capabilities report it. It configures no search.
 - `MISSING_FEATURE_COPY`: `buyBox`, `menuLink`, `signUpTerms`, `signIn` — Copy of features the shop does not have (loyalty bonus, reserve in store, store locator, the loyalty club), in every storefront language: none of it may show again. Not from core/i18n, whose keys for it are gone.
 
 #### journeys/support/test-data/mock.ts

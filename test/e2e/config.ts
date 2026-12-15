@@ -19,6 +19,8 @@ export const STOREFRONT_URL =
   process.env.E2E_STOREFRONT_URL ?? `http://localhost:${JOURNEY_APP_PORT}`
 export const BFF_URL =
   process.env.E2E_BFF_URL ?? `http://localhost:${FAULT_PROXY_PORT}/bff`
+/** The journey storefront answers on this host too, as the second site of its SITE_URLS (stack/start-stack.ts). */
+export const SECOND_SITE_URL = `http://127.0.0.1:${JOURNEY_APP_PORT}`
 export const USES_EXTERNAL_STACK = Boolean(
   process.env.E2E_STOREFRONT_URL && process.env.E2E_BFF_URL
 )
