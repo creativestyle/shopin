@@ -159,16 +159,45 @@ export async function cartProductIds(api: ReturnType<typeof bffApi>) {
   return (cart?.lineItems ?? []).map(({ productId }) => productId)
 }
 
+/** The session's cart lines by product, variant and quantity, sorted so carts filled in another order compare equal. */
+export async function cartLineItems(api: ReturnType<typeof bffApi>) {
+  const cart = await api.get<{
+    lineItems: { productId: string; variantId?: string; quantity: number }[]
+  } | null>('cart')
+  return (cart?.lineItems ?? [])
+    .map(({ productId, variantId, quantity }) => ({
+      productId,
+      variantId,
+      quantity,
+    }))
+    .sort((a, b) =>
+      `${a.productId}/${a.variantId}`.localeCompare(
+        `${b.productId}/${b.variantId}`
+      )
+    )
+}
+
 /** The id of the product at a product page path (`/p/<slug>`, without the locale prefix), in the api's store. */
 export async function readProductId(
   api: ReturnType<typeof bffApi>,
   path: string
 ) {
+  return (await readProduct(api, path)).id
+}
+
+/** The id and variant ids of the product at a product page path (`/p/<slug>`, without the locale prefix), in the api's store. */
+export async function readProduct(
+  api: ReturnType<typeof bffApi>,
+  path: string
+) {
   const slug = path.replace(/^\/p\//, '')
-  const { product } = await api.get<{ product: { id: string } }>(
-    `product/slug/${encodeURIComponent(slug)}/page`
-  )
-  return product.id
+  const { product } = await api.get<{
+    product: { id: string; variants?: { id: string }[] }
+  }>(`product/slug/${encodeURIComponent(slug)}/page`)
+  return {
+    id: product.id,
+    variantIds: (product.variants ?? []).map(({ id }) => id),
+  }
 }
 
 /** Status of adding one piece of a product to the session's cart, as a product card does: no variant, the store's first. */

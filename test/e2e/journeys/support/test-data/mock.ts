@@ -57,6 +57,7 @@ export const MOCK_DATA: IntegrationTestData = {
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    variantsProductPath: '/p/e2e-regular-product',
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
@@ -101,6 +102,7 @@ export const MOCK_DATA: IntegrationTestData = {
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    variantsProductPath: '/p/e2e-regular-product',
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',

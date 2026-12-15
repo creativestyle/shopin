@@ -34,6 +34,8 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
+    // The browse journey's product, which has several variants
+    variantsProductPath: '/p/shopin-xlr-microphone-cable',
     localizedProduct: {
       path: '/p/shopin-xlr-microphone-cable',
       name: 'SHOPin XLR Microphone Cable',
@@ -69,6 +71,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
+    variantsProductPath: '/p/shopin-xlr-microphone-cable',
     localizedProduct: {
       path: '/p/shopin-xlr-microphone-cable',
       name: 'SHOPin XLR Mikrofonkabel',

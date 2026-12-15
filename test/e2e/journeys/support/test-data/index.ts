@@ -161,6 +161,9 @@ export const ROUTES = {
   cmsPage: TEST_DATA.cmsPagePath && localePath(TEST_DATA.cmsPagePath),
   browseCategory: localePath(TEST_DATA.browse.categoryPath),
   discountedProduct: localePath(TEST_DATA.discountedProductPath),
+  /** The test-data product with variants, at one of them. */
+  variantsProduct: (variantId: string) =>
+    `${localePath(TEST_DATA.variantsProductPath)}?variantId=${encodeURIComponent(variantId)}`,
   unknownProduct: localePath(`/p/${UNKNOWN_PRODUCT_SLUG}`),
   soldOutVariant:
     TEST_DATA.soldOutVariantPath && localePath(TEST_DATA.soldOutVariantPath),

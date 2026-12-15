@@ -1,0 +1,51 @@
+/**
+ * Find and reorder a past order: a customer with two orders finds the earlier
+ * one by its number and orders it again, which puts every line back in the
+ * cart at its variant and quantity.
+ */
+
+import { bffApi, cartLineItems } from '../support/bff-api'
+import {
+  fillCartWithVariantAndQuantity,
+  placeOrderThroughBff,
+} from '../support/checkout'
+import { expect, freshAccountTest as test } from '../support/fixtures'
+import {
+  expectOrderList,
+  expectReorderedSheet,
+  filterOrdersByNumber,
+  openRoute,
+  orderHistoryPage,
+} from '../support/pages'
+import { ROUTES } from '../support/test-data'
+
+test.describe(
+  'Find and reorder a past order',
+  { tag: ['@account', '@mock-psp'] },
+  () => {
+    test(
+      'customer finds an earlier order by its number and orders every line again',
+      { tag: ['@desktop', '@priority-high', '@unverified'] },
+      async ({ page }) => {
+        const api = bffApi(page.context().request)
+        const lines = await fillCartWithVariantAndQuantity(page)
+        const orderedLines = await cartLineItems(api)
+        const orderNumber = await placeOrderThroughBff(page, {
+          keepCart: true,
+        })
+        const laterOrderNumber = await placeOrderThroughBff(page)
+
+        await openRoute(page, ROUTES.accountOrders)
+        await expectOrderList(page, [laterOrderNumber, orderNumber])
+        await filterOrdersByNumber(page, orderNumber)
+        await expectOrderList(page, [orderNumber])
+
+        await orderHistoryPage.orderAgain(page, orderNumber).click()
+        await expectReorderedSheet(page, lines)
+        expect(await cartLineItems(api), 'reordered cart lines').toEqual(
+          orderedLines
+        )
+      }
+    )
+  }
+)
