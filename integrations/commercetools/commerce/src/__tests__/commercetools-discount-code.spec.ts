@@ -291,7 +291,7 @@ describe('CartService line writes checked against a version', () => {
   })
 
   it('passes a conflict on a version it read itself through unchanged', async () => {
-    const { service } = createService(conflict)
+    const { service, post } = createService(conflict, conflict)
 
     const error = await service
       .removeCartItem('cart-1', 'line-1')
@@ -299,6 +299,7 @@ describe('CartService line writes checked against a version', () => {
 
     assert.equal((error as { statusCode?: number }).statusCode, 409)
     assert.ok(!(error instanceof CartVersionConflictError))
+    assert.equal(post.mock.callCount(), 2)
   })
 })
 

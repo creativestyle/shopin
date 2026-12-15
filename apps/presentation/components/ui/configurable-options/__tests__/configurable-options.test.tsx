@@ -24,6 +24,12 @@ const mockUseVariantUrl: jest.Mock<UseVariantUrlReturn, []> = jest
     variantId: null,
   })
 
+// Values show in the text, so a test can read what the live region announces
+jest.mock('next-intl', () => ({
+  useTranslations: () => (key: string, values?: Record<string, string>) =>
+    [key, ...Object.values(values ?? {})].join(' '),
+}))
+
 jest.mock('../use-variant-url', () => ({
   useVariantUrl: () => mockUseVariantUrl(),
 }))
@@ -391,6 +397,9 @@ describe('ConfigurableOptions', () => {
     expect(screen.getByRole('button', { name: 'Slim' })).toHaveAttribute(
       'aria-pressed',
       'true'
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^optionChanged fit Slim$/
     )
   })
 

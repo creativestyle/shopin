@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { useTranslations } from 'next-intl'
 import type { BaseOptionItemResponse } from '@core/contracts/product/option-item'
 import type { ConfigurableOptionResponse } from '@core/contracts/product/configurable-option'
 import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
@@ -32,7 +33,8 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
 }) => {
   const resolvedOptions = options ?? []
   const labelIdPrefix = React.useId()
-  const { selection, handleChange, isCandidateAvailable } =
+  const t = useTranslations('product')
+  const { selection, changedPicks, handleChange, isCandidateAvailable } =
     useConfigurableSelection(resolvedOptions, variants, renderedVariantId)
 
   if (options.length === 0) {
@@ -111,6 +113,19 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
           </div>
         )
       })}
+      <p
+        role='status'
+        className='sr-only'
+      >
+        {changedPicks
+          .map(([key, value]) =>
+            t('optionChanged', {
+              option: resolvedOptions.find((o) => o.key === key)?.label ?? key,
+              value,
+            })
+          )
+          .join(' ')}
+      </p>
     </div>
   )
 }

@@ -160,7 +160,8 @@
     "seo": {
       "about": "About this product"
     },
-    "details": "Details"
+    "details": "Details",
+    "optionChanged": "{option} changed to {value}"
   },
   "productCollection": {
     "sorting": {

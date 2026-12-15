@@ -54,6 +54,8 @@ export function useConfigurableSelection(
     )
   }
 
+  // Picks a fallback replaced besides the clicked one, for the live region
+  const [changedPicks, setChangedPicks] = React.useState<[string, string][]>([])
   const [internalSelected, setInternalSelected] = React.useState<
     Record<string, string>
   >(() =>
@@ -98,12 +100,21 @@ export function useConfigurableSelection(
             NonNullable<typeof variants>[number] | undefined
           >((best, v) => (!best || keptPicks(v, nextSelection) > keptPicks(best, nextSelection) ? v : best), undefined)
     if (fallback) {
-      setInternalSelected(
-        buildSelectionFromVariantId(fallback.id, variants, resolvedOptions)
+      const fallbackSelection = buildSelectionFromVariantId(
+        fallback.id,
+        variants,
+        resolvedOptions
       )
+      setChangedPicks(
+        Object.entries(fallbackSelection).filter(
+          ([k, v]) => k !== key && internalSelected[k] !== v
+        )
+      )
+      setInternalSelected(fallbackSelection)
       updateUrl(fallback.id)
       return
     }
+    setChangedPicks([])
     setInternalSelected(nextSelection)
 
     const allSelected =
@@ -128,6 +139,7 @@ export function useConfigurableSelection(
 
   return {
     selection: internalSelected,
+    changedPicks,
     setSelection: setInternalSelected,
     handleChange,
     isCandidateAvailable,
