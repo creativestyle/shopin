@@ -8,6 +8,10 @@ describeCartPortContract('mock', {
     await service.addToCart(id, 'p-1')
     return id
   },
-  discountCodes: { valid: ['SAVE10', 'SAVE5'], invalid: 'NOPE' },
+  discountCodes: {
+    valid: ['SAVE10', 'SAVE5'],
+    invalid: 'NOPE',
+    notYetValid: 'NOTYET',
+  },
   writableField: 'giftMessage',
 })

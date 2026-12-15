@@ -108,6 +108,9 @@ export const OTHER_PAYMENT_METHOD = {
 /** A promo code no integration knows: the shopper's typo. */
 export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
 
+/** A host no site lists, sent as x-forwarded-host the way a client could forge it. */
+export const FORGED_HOST = 'evil.example'
+
 /** Checkout steps by their core/i18n id (`checkout.steps.<id>.title`). */
 export const CHECKOUT_STEP_PATHS = {
   billing: '/checkout/billing',
@@ -230,6 +233,18 @@ export const DEMO_INTEGRATIONS = {
 } as const
 
 /**
+ * Per category, the first integration the demo config names, as the BFF's capabilities report it. It configures no
+ * search.
+ */
+export const DEMO_DEFAULTS = {
+  commerce: 'mock',
+  search: null,
+  cms: 'mock',
+  psp: 'mock',
+  auth: 'mock',
+} as const
+
+/**
  * Copy of features the shop does not have (loyalty bonus, reserve in store, store locator, the loyalty club),
  * in every storefront language: none of it may show again. Not from core/i18n, whose keys for it are gone.
  */
@@ -237,6 +252,8 @@ export const MISSING_FEATURE_COPY = {
   buyBox:
     /loyalty|treuebonus|reserve in store|im store reservieren|store locator/i,
   menuLink: /^(stores|shopinclub|store locator)$/i,
+  /** The loyalty club or its conditions in the sign-up terms. */
+  signUpTerms: /shopinclub|teilnahmebedingungen/i,
   /** A loyalty bonus or points: no shop can configure a loyalty programme yet. */
   signIn: {
     'en-US':

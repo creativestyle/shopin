@@ -38,6 +38,7 @@ function renderWith(paymentInfo: OrderResponse['paymentInfo']) {
     currency: 'EUR',
     itemCount: 0,
     paymentInfo,
+    deliveries: [],
   }
   render(<CheckoutComplete />)
 }
@@ -82,6 +83,7 @@ describe('CheckoutComplete shipped to several addresses', () => {
       currency: 'EUR',
       itemCount: 3,
       paymentInfo: payment,
+      deliveries: [],
       shippingSplit: [
         {
           key: 'home',
