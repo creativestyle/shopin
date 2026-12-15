@@ -33,6 +33,7 @@ function createService(total = 0) {
   }
   const service = new OrderService(
     { getClient: async () => client } as never,
+    {} as never,
     { getCurrentLanguage: () => 'en-US' } as never
   )
   return {
