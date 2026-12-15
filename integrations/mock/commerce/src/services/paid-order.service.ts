@@ -65,6 +65,8 @@ export class PaidOrderService implements PaidOrderPort {
       orderNumber: nextOrderNumber(),
       createdAt: new Date().toISOString(),
       orderState: 'Open',
+      // Shipped only by the test hook (shipOrder)
+      deliveries: [],
       // Same source as the commercetools order mapper
       email: cart.billingAddress?.email || cart.shippingAddress?.email,
     })
