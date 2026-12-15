@@ -51,7 +51,8 @@ const platform = {
   guestCarts: [] as unknown[],
   reads: [] as { token: string; where: unknown }[],
   made: [] as { token: string; store?: string; body: unknown }[],
-  failMaking: undefined as unknown,
+  /** The errors the next copies reject with, in turn; none left, a copy is made. */
+  failMaking: [] as unknown[],
 }
 
 // The package's index re-exports createTokenClient as a getter that reads the defining module on every call
@@ -77,8 +78,9 @@ mock.method(
         }),
         post: ({ body }: { body: unknown }) => ({
           execute: async () => {
-            if (platform.failMaking) {
-              throw platform.failMaking
+            const refusal = platform.failMaking.shift()
+            if (refusal) {
+              throw refusal
             }
             platform.made.push({ token, ...(store && { store }), body })
             return { body: {} }
@@ -137,7 +139,7 @@ describe('CommercetoolsRegisterService.register', () => {
     platform.guestCarts = []
     platform.reads = []
     platform.made = []
-    platform.failMaking = undefined
+    platform.failMaking = []
   })
 
   it("signs up through the project API, then gives the new account a copy of each guest cart, made with its own token in the cart's store: its own lines, with their channels", async () => {
@@ -204,31 +206,48 @@ describe('CommercetoolsRegisterService.register', () => {
     ])
   })
 
-  it("copies nothing without a guest session, from a customer's session, or from carts without lines of their own", async () => {
-    platform.guestCarts = [
-      guestCart('USD', undefined, [['gift', 1, 'GiftLineItem']]),
-    ]
+  it("reads no carts and asks for no token without a guest session, or from a customer's session", async () => {
+    platform.guestCarts = [guestCart('USD', undefined, [['shirt', 1]])]
 
     for (const session of [
       undefined,
       { token: 'customer-token', signedIn: true },
-      guest,
     ]) {
       const { service, posted, tokenRequests } = createService(created, session)
       assert.deepEqual(await service.register(REQUEST), { success: true })
       assert.equal(posted.length, 1)
       assert.deepEqual(tokenRequests, [])
     }
+    assert.deepEqual(platform.reads, [])
     assert.deepEqual(platform.made, [])
   })
 
-  it('keeps the sign-up when the copy fails, and logs it', async () => {
-    platform.guestCarts = [guestCart('USD', undefined, [['shirt', 1]])]
-    platform.failMaking = { statusCode: 400 }
+  it('copies nothing from guest carts without lines of their own', async () => {
+    platform.guestCarts = [
+      guestCart('USD', undefined, [['gift', 1, 'GiftLineItem']]),
+    ]
+    const { service, tokenRequests } = createService(created, guest)
+
+    assert.deepEqual(await service.register(REQUEST), { success: true })
+    assert.equal(platform.reads.length, 1)
+    assert.deepEqual(tokenRequests, [])
+    assert.deepEqual(platform.made, [])
+  })
+
+  it("keeps the sign-up when a copy fails, logs it, and still copies the guest's other carts", async () => {
+    platform.guestCarts = [
+      guestCart('USD', 'b2c-retail-store', [['shirt', 1]]),
+      guestCart('EUR', undefined, [['cap', 1]]),
+    ]
+    platform.failMaking = [{ statusCode: 400 }]
     const { service, logger } = createService(created, guest)
 
     assert.deepEqual(await service.register(REQUEST), { success: true })
     assert.equal(logger.warn.mock.callCount(), 1)
+    assert.deepEqual(
+      platform.made.map(({ body }) => (body as { currency: string }).currency),
+      ['EUR']
+    )
   })
 
   it('maps DuplicateField on email to ConflictException, and copies nothing', async () => {

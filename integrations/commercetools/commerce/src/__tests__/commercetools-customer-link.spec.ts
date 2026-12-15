@@ -10,15 +10,17 @@ type Owned = Partial<
   >
 >
 
-/** A cart as the merge reads it: USD, no store, these lines. */
+/** A cart as the merge reads it: USD, in `store` or none, these lines. */
 const cart = (
   id: string,
   version: number,
-  lines: [string, string, number, string?][] = []
+  lines: [string, string, number, string?][] = [],
+  store?: string
 ) => ({
   id,
   version,
   totalPrice: { currencyCode: 'USD' },
+  ...(store && { store: { typeId: 'store', key: store } }),
   lineItems: lines.map(([lineId, productId, quantity, mode]) => ({
     id: lineId,
     productId,
@@ -31,9 +33,11 @@ const cart = (
   })),
 })
 
+/** `refused`: the error an update of each cart id rejects with, as commercetools refuses one. */
 function fakeClient(
   results: { id: string; version?: number }[] = [],
-  owned: Owned = {}
+  owned: Owned = {},
+  refused: Record<string, unknown> = {}
 ) {
   const calls = {
     get: [] as unknown[],
@@ -54,6 +58,9 @@ function fakeClient(
     },
     withId: ({ ID }: { ID: string }) => ({
       post: (args: { body: object }) => {
+        if (ID in refused) {
+          return { execute: () => Promise.reject(refused[ID]) }
+        }
         calls.updates.push({ resource, ID, ...args.body })
         return execute({})
       },
@@ -196,6 +203,57 @@ describe('commercetools customer link (project API)', () => {
     ])
     assert.deepEqual(calls.deletes, [
       { resource: 'carts', ID: 'guest-cart', queryArgs: { version: 4 } },
+    ])
+  })
+
+  it('moves a guest cart commercetools refuses to merge to the customer as it is, and keeps it: the sign-in goes on', async () => {
+    const { service, calls } = fakeClient(
+      [],
+      {
+        carts: [cart('guest-cart', 4, [['g-1', 'unpublished', 1]])],
+        customerCarts: [cart('customer-cart', 9, [['c-1', 'shirt', 1]])],
+      },
+      {
+        'customer-cart': {
+          statusCode: 400,
+          body: { errors: [{ code: 'MatchingPriceNotFound' }] },
+        },
+      }
+    )
+
+    await service.adoptGuest('guest', 'ct-1')
+
+    assert.deepEqual(calls.updates, [
+      {
+        resource: 'carts',
+        ID: 'guest-cart',
+        version: 4,
+        actions: [{ action: 'setCustomerId', customerId: 'ct-1' }],
+      },
+    ])
+    assert.deepEqual(calls.deletes, [])
+  })
+
+  it("looks for the customer's cart in the guest cart's store", async () => {
+    const { service, calls } = fakeClient([], {
+      carts: [cart('guest-cart', 4, [['g-1', 'shirt', 1]], 'b2c-retail-store')],
+    })
+
+    await service.adoptGuest('guest', 'ct-1')
+
+    assert.partialDeepStrictEqual(calls.get, [
+      {},
+      {
+        resource: 'carts',
+        queryArgs: {
+          where: [
+            'customerId="ct-1"',
+            'cartState="Active"',
+            'totalPrice(currencyCode="USD")',
+            'store(key="b2c-retail-store")',
+          ],
+        },
+      },
     ])
   })
 

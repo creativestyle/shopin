@@ -154,6 +154,27 @@ describe('mock customer, cart and order ownership', () => {
     )
   })
 
+  it('keeps every piece of a product the guest added twice, in the copy and after the sign-in that joins them', async () => {
+    const services = createServices()
+    const guest = guestSession()
+    services.useToken(guest.accessToken)
+    const guestCart = await services.cart.createCart()
+    await services.cart.addToCart(guestCart.id, 'p-1', 'v-1')
+    await services.cart.addToCart(guestCart.id, 'p-1', 'v-1')
+    const customerId = await registerVerified(uniqueEmail())
+
+    signedUp(getSessionId(guest.accessToken)!, customerId)
+
+    services.useToken(signIn(customerId).accessToken)
+    const pieces = async () =>
+      (await services.cart.getActiveCart())?.lineItems.map(
+        ({ productId, quantity }) => [productId, quantity]
+      )
+    assert.deepEqual(await pieces(), [['p-1', 2]])
+    services.useToken(signIn(customerId, guest.accessToken).accessToken)
+    assert.deepEqual(await pieces(), [['p-1', 2]])
+  })
+
   it('copies no empty guest cart at sign-up', async () => {
     const services = createServices()
     const guest = guestSession()

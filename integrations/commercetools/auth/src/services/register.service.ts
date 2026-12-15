@@ -83,14 +83,16 @@ export class CommercetoolsRegisterService {
 
   /**
    * The new account gets a copy of each of the guest's carts, made with its own token, for its first sign-in on any
-   * device; the guest keeps theirs, merged into the copy at a sign-in on this device. A copy that fails leaves the
-   * account without it: the sign-up stands.
+   * device; the guest keeps theirs, merged into the copy at a sign-in on this device. Each copy stands or fails on its
+   * own, and one that fails is logged: the sign-up stands.
    */
   private async copyGuestCarts({ email, password }: RegisterRequest) {
     const guestToken = await this.getGuestToken()
     if (!guestToken) {
       return
     }
+    let carts: Cart[]
+    let customer: ReturnType<CommercetoolsRegisterService['tokenClient']>
     try {
       const { body } = await this.tokenClient(guestToken)
         .me()
@@ -101,7 +103,7 @@ export class CommercetoolsRegisterService {
           },
         })
         .execute()
-      const carts = body.results.filter((cart) => lineDrafts(cart).length > 0)
+      carts = body.results.filter((cart) => lineDrafts(cart).length > 0)
       if (carts.length === 0) {
         return
       }
@@ -115,13 +117,21 @@ export class CommercetoolsRegisterService {
           scope: createCustomerScope(projectKey),
         },
       })
-      const customer = this.tokenClient(accessToken)
-      for (const cart of carts) {
-        const me = cart.store
-          ? customer
-              .inStoreKeyWithStoreKeyValue({ storeKey: cart.store.key })
-              .me()
-          : customer.me()
+      customer = this.tokenClient(accessToken)
+    } catch (error) {
+      this.logger.warn(
+        { err: error },
+        "The new account did not get a copy of the guest's carts; they join at the first sign-in on this device"
+      )
+      return
+    }
+    for (const cart of carts) {
+      const me = cart.store
+        ? customer
+            .inStoreKeyWithStoreKeyValue({ storeKey: cart.store.key })
+            .me()
+        : customer.me()
+      try {
         await me
           .carts()
           .post({
@@ -133,12 +143,12 @@ export class CommercetoolsRegisterService {
             },
           })
           .execute()
+      } catch (error) {
+        this.logger.warn(
+          { err: error, cartId: cart.id },
+          'The new account did not get a copy of this guest cart; it joins at the first sign-in on this device'
+        )
       }
-    } catch (error) {
-      this.logger.warn(
-        { err: error },
-        "The new account did not get a copy of the guest's cart; it joins at the first sign-in on this device"
-      )
     }
   }
 
