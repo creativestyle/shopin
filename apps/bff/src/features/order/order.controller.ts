@@ -46,6 +46,10 @@ import { UseCsrfGuard } from '../csrf/csrf.decorator'
 const GetOrdersQuerySchema = GetOrdersRequestSchema.extend({
   limit: z.coerce.number().int().positive().optional(),
   offset: z.coerce.number().int().nonnegative().optional(),
+  withReturns: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
 })
 
 @Controller('order')
@@ -63,6 +67,7 @@ export class OrderController {
   @ApiQuery({ name: 'offset', required: false, type: Number })
   @ApiQuery({ name: 'orderNumber', required: false, type: String })
   @ApiQuery({ name: 'status', required: false, enum: OrderStateSchema.options })
+  @ApiQuery({ name: 'withReturns', required: false, type: Boolean })
   @ApiOkResponse({
     description: 'Orders retrieved successfully',
   })

@@ -61,11 +61,12 @@ export function nextOrderNumber(): string {
 /** The number the list shows: the order's own, or its id when it has none (as commercetools). */
 function matchesFilters(
   order: OrderResponse,
-  { orderNumber, status }: GetOrdersRequest = {}
+  { orderNumber, status, withReturns }: GetOrdersRequest = {}
 ): boolean {
   return (
     (!orderNumber || (order.orderNumber || order.id) === orderNumber) &&
-    (!status || order.orderState === status)
+    (!status || order.orderState === status) &&
+    (!withReturns || order.returnItems.length > 0)
   )
 }
 

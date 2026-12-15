@@ -457,6 +457,8 @@
       "ordersLabel": "Meine Bestellungen",
       "orderDetailLabel": "Bestelldetails",
       "ordersDescription": "Sendung nachverfolgen, Artikel zurückgeben oder Rechnungen anzeigen",
+      "returnsLabel": "Meine Retouren",
+      "returnsDescription": "Verfolgen Sie Ihre zurückgesendeten Artikel und deren Erstattung",
       "myDataLabel": "Meine Daten",
       "myDataDescription": "Kundendaten und Passwort ändern, Lieblingsstore und Größenprofil festlegen",
       "backButtonLabel": "Zurück zur Übersicht",
@@ -726,7 +728,9 @@
       "status": "Status",
       "allStatuses": "Alle Status",
       "clear": "Filter zurücksetzen",
-      "noMatches": "Keine Bestellungen entsprechen Ihren Filtern."
+      "withReturns": "Nur mit Retouren",
+      "noMatches": "Keine Bestellungen entsprechen Ihren Filtern.",
+      "noReturns": "Sie haben noch keine Artikel zurückgesendet."
     }
   },
   "carousel": {

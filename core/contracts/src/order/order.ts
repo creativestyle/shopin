@@ -125,6 +125,8 @@ export const GetOrdersRequestSchema = z.object({
     .regex(/^[^\p{Cc}\p{Cs}]+$/u)
     .optional(),
   status: OrderStateSchema.optional(),
+  // Only orders with at least one returned item
+  withReturns: z.boolean().optional(),
 })
 
 export type GetOrdersRequest = z.infer<typeof GetOrdersRequestSchema>

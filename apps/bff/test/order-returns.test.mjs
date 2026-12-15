@@ -1,5 +1,6 @@
 // The return route on the built BFF with mock commerce, psp and auth: a delivered order's items go back as requested;
-// more than delivered, an item not delivered, a return past the window and another customer's order are refused.
+// more than delivered, an item not delivered, a return past the window and another customer's order are refused; the
+// order list filtered by returns lists only the orders with one.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -122,6 +123,31 @@ test(
       again.body.returnOptions.lines.find((l) => l.lineItemId === line.id)
         .returnableQuantity,
       1
+    )
+  }
+)
+
+test(
+  'the order list filtered by returns lists only the orders with a return',
+  CASES,
+  async () => {
+    const shopper = await customer()
+    const kept = await orderOf(shopper)
+    const order = await orderOf(shopper)
+    await returnOf(shopper, order, [
+      { lineItemId: lineOf(order, 'p-2').id, quantity: 1 },
+    ])
+
+    const listed = await shopper.send('get', '/bff/order?withReturns=true')
+    assert.equal(listed.status, 200, JSON.stringify(listed.body))
+    assert.deepEqual(
+      [listed.body.orders.map(({ id }) => id), listed.body.total],
+      [[order.id], 1]
+    )
+    const all = await shopper.send('get', '/bff/order?withReturns=false')
+    assert.deepEqual(
+      all.body.orders.map(({ id }) => id),
+      [order.id, kept.id]
     )
   }
 )

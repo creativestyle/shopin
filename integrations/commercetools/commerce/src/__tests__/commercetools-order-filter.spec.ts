@@ -136,6 +136,23 @@ describe('CommercetoolsOrderService order filters', () => {
     assert.doesNotMatch(String(calls[0]?.where), /createdAt/)
   })
 
+  it('lists only orders with a return, with the other filters or alone', async () => {
+    const { calls, getOrders } = createService()
+
+    await getOrders({ withReturns: true })
+    await getOrders({ orderNumber: '1001', withReturns: true })
+    await getOrders({ withReturns: false })
+
+    assert.deepEqual(
+      calls.map((call) => call.where),
+      [
+        'returnInfo is not empty',
+        'orderNumber = "1001" and returnInfo is not empty',
+        undefined,
+      ]
+    )
+  })
+
   it('escapes the order number', async () => {
     const { calls, getOrders } = createService()
 

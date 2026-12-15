@@ -30,6 +30,9 @@ export function useCreateReturn(orderId: string) {
     },
     onSuccess: (order) => {
       queryClient.setQueryData(orderHistoryKeys.detail(orderId), order)
+      void queryClient.invalidateQueries({
+        queryKey: [...orderHistoryKeys.all, 'list'],
+      })
       addToast({ type: 'success', children: t('success') })
     },
   })

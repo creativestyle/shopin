@@ -115,10 +115,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  * The `where` for the shopper's order list: undefined without a filter, null when nothing can match. The order
  * number matches the id of an order without a number, which the list shows in its place.
  */
-export function ordersWhere({ orderNumber, status }: GetOrdersRequest = {}):
-  | string
-  | undefined
-  | null {
+export function ordersWhere({
+  orderNumber,
+  status,
+  withReturns,
+}: GetOrdersRequest = {}): string | undefined | null {
   const parts: string[] = []
   if (orderNumber) {
     const value = JSON.stringify(orderNumber)
@@ -136,6 +137,9 @@ export function ordersWhere({ orderNumber, status }: GetOrdersRequest = {}):
       return null
     }
     parts.push(`(${orderStatePredicate(condition)})`)
+  }
+  if (withReturns) {
+    parts.push('returnInfo is not empty')
   }
   return parts.length ? parts.join(' and ') : undefined
 }

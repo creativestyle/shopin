@@ -314,6 +314,14 @@ async function returns(
     )
     return read
   })
+  await check('getOrders', OrdersResponseSchema, async () => {
+    const orders = await s.orderService.getOrders({ withReturns: true })
+    expect(
+      orders.orders.some((o) => o.id === orderId),
+      'the returns filter did not list the order with a return'
+    )
+    return orders
+  })
 }
 
 export async function commerceContract({
@@ -670,6 +678,14 @@ export async function commerceContract({
       expect(
         !orders.orders.some((o) => o.id === order.id),
         'the status filter listed an order in another state'
+      )
+      return orders
+    })
+    await check('getOrders', OrdersResponseSchema, async () => {
+      const orders = await s.orderService.getOrders({ withReturns: true })
+      expect(
+        !orders.orders.some((o) => o.id === order.id),
+        'the returns filter listed an order without a return'
       )
       return orders
     })

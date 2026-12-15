@@ -231,6 +231,15 @@ const sabotages: [string, (services: Services) => void, string?][] = [
       })),
   ],
   [
+    'getOrders',
+    (s) => {
+      const getOrders = s.orderService.getOrders.bind(s.orderService)
+      s.orderService.getOrders = (request) =>
+        getOrders({ ...request, withReturns: undefined })
+    },
+    'ignores the returns filter',
+  ],
+  [
     'addDiscountCode',
     (s) => (s.cartService.addDiscountCode = (id) => s.cartService.getCart(id)),
   ],

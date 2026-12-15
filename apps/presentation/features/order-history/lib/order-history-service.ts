@@ -42,6 +42,9 @@ export class OrderHistoryService extends BaseService {
     if (params?.status) {
       searchParams.set('status', params.status)
     }
+    if (params?.withReturns) {
+      searchParams.set('withReturns', 'true')
+    }
     const query = searchParams.toString()
     const url = query ? `/order?${query}` : '/order'
 

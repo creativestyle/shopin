@@ -457,6 +457,8 @@
       "ordersLabel": "My Orders",
       "orderDetailLabel": "Order Detail",
       "ordersDescription": "Track shipments, return items, or view invoices",
+      "returnsLabel": "My Returns",
+      "returnsDescription": "Follow the items you sent back and their refunds",
       "myDataLabel": "My Data",
       "myDataDescription": "Change customer data and password, set favorite store and size profile",
       "backButtonLabel": "Back to Account Overview",
@@ -726,7 +728,9 @@
       "status": "Status",
       "allStatuses": "All statuses",
       "clear": "Clear filters",
-      "noMatches": "No orders match your filters."
+      "withReturns": "With returns only",
+      "noMatches": "No orders match your filters.",
+      "noReturns": "You have not returned any items yet."
     }
   },
   "carousel": {
