@@ -1,6 +1,6 @@
 /**
  * No copy for features the shop does not have: no loyalty bonus or reserve in store on the product page, no
- * store locator or loyalty club link in the phone menu, and no points at sign-in.
+ * store locator or loyalty club link in the phone menu, no points at sign-in and no loyalty club in the sign-up terms.
  */
 
 import { expect, test } from '../support/fixtures'
@@ -51,6 +51,19 @@ test.describe('Missing feature copy', { tag: '@browse' }, () => {
 
       await expect(layout.main(page)).not.toContainText(
         MISSING_FEATURE_COPY.signIn
+      )
+    }
+  )
+
+  test(
+    'the sign-up terms name no loyalty club',
+    { tag: ['@desktop', '@mobile', '@priority-low', '@unverified'] },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.signUp)
+      await expect(authPages.acceptTerms(page)).toBeVisible()
+
+      await expect(authPages.acceptTerms(page)).not.toHaveAccessibleName(
+        MISSING_FEATURE_COPY.signUpTerms
       )
     }
   )
