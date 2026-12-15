@@ -1,10 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { matchesImageHost } from '@core/integration-kit'
 import { images } from '../images'
 
 const CT_HOST = 'https://images.eu-central-1.aws.commercetools.com/project'
 
-const [cdn, sampleData] = images
+const [cdn] = images
 
 function load(src: string, width: number): string {
   if (!cdn?.loader) {
@@ -14,16 +15,33 @@ function load(src: string, width: number): string {
 }
 
 describe('commercetools images', () => {
-  it('serves the commercetools image CDN with its loader', () => {
-    assert.deepEqual(cdn?.hosts, ['images.eu-central-1.aws.commercetools.com'])
+  it('declares only the commercetools image CDN, with its loader', () => {
+    assert.equal(images.length, 1)
+    assert.equal(typeof cdn?.loader, 'function')
   })
 
-  it("leaves the sample data's buckets to Next's optimizer", () => {
-    assert.equal(images.length, 2)
-    assert.deepEqual(sampleData, {
-      hosts: ['storage.googleapis.com'],
-      pathname: '/merchant-center-europe/sample-data/**',
+  // Every region and cloud the API documents, in both host forms seen on real projects
+  for (const host of [
+    'images.eu-central-1.aws.commercetools.com',
+    'images.us-east-2.aws.commercetools.com',
+    'images.cdn.europe-west1.gcp.commercetools.com',
+    'images.cdn.us-central1.gcp.commercetools.com',
+    'images.cdn.australia-southeast1.gcp.commercetools.com',
+  ]) {
+    it(`sizes the images of ${host}`, () => {
+      assert.ok(matchesImageHost(cdn?.hosts ?? [], host))
+      assert.equal(
+        load(`https://${host}/project/image.jpg`, 400),
+        `https://${host}/project/image-medium.jpg`
+      )
     })
+  }
+
+  it('does not size the images of a look-alike host', () => {
+    assert.ok(
+      !matchesImageHost(cdn?.hosts ?? [], 'commercetools.com.evil.example')
+    )
+    assert.ok(!matchesImageHost(cdn?.hosts ?? [], 'evilcommercetools.com'))
   })
 
   describe('size suffix breakpoints', () => {
