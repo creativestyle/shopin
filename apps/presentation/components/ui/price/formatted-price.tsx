@@ -13,11 +13,13 @@ type UnitModeProps = BaseProps & {
   unit?: string
   value?: never
   prefix?: never
+  prefixClassName?: never
 }
 
 type ValueModeProps = BaseProps & {
   value: number
   prefix?: string
+  prefixClassName?: string
   regularUnitPrice?: never
   unit?: never
 }
@@ -45,7 +47,16 @@ function FormattedPrice(props: Props) {
   if (isValueMode) {
     return (
       <p className={cn('leading-[1.5] text-gray-500', className)}>
-        {props.prefix ? `${props.prefix} ${formattedPrice}` : formattedPrice}
+        {props.prefix && props.prefixClassName ? (
+          <>
+            <span className={props.prefixClassName}>{props.prefix}</span>{' '}
+            {formattedPrice}
+          </>
+        ) : props.prefix ? (
+          `${props.prefix} ${formattedPrice}`
+        ) : (
+          formattedPrice
+        )}
       </p>
     )
   }

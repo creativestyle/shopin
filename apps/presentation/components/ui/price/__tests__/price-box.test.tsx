@@ -232,7 +232,7 @@ describe('PriceBox', () => {
       )
     })
 
-    it('renders in a wrapping price row when inline', () => {
+    it('stacks with the prices below lg and joins their row from lg when inline', () => {
       render(
         <PriceBox
           price={omnibusPrice}
@@ -243,9 +243,14 @@ describe('PriceBox', () => {
       )
 
       const row = screen.getByTestId('decorated-price').parentElement
-      expect(row).toContainElement(screen.getByTestId('formatted-price'))
-      expect(row).toHaveClass('flex-wrap', 'whitespace-normal')
+      const omnibus = screen.getByTestId('formatted-price')
+      expect(row).toContainElement(omnibus)
+      expect(row).toHaveClass('flex-col', 'lg:flex-row', 'whitespace-normal')
       expect(row).not.toHaveClass('whitespace-nowrap')
+      expect(omnibus).toHaveAttribute(
+        'data-props',
+        expect.stringContaining('"prefixClassName":"block lg:inline"')
+      )
     })
 
     it('is not rendered without a discount, even inline', () => {
