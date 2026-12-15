@@ -193,13 +193,32 @@ describe('SearchPopup keyboard navigation', () => {
   })
 })
 
+describe('SearchPopup status region', () => {
+  it('exists empty before the first term and then holds the loading text', async () => {
+    mockSearchLoading = true
+    const user = userEvent.setup()
+    render(
+      <SearchPopup
+        open
+        onOpenChange={jest.fn()}
+      />
+    )
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+
+    await user.type(screen.getByRole('textbox'), 'shi')
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status).toHaveTextContent('common.loading')
+  })
+})
+
 describe('SearchPopup when the answer is for another term', () => {
-  it("says search is not available instead of the previous query's products", async () => {
+  it("says the results could not be loaded instead of the previous query's products", async () => {
     mockSearchFailed = true
     await openWithQuery()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'common.searchUnavailable'
+      'searchResults.loadError'
     )
     expect(
       screen.queryByRole('link', { name: 'Blue Shirt' })
@@ -242,7 +261,7 @@ describe('SearchPopup when the answer is for another term', () => {
     await user.keyboard('r')
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'common.searchUnavailable'
+      'searchResults.loadError'
     )
     expect(
       screen.queryByRole('link', { name: 'Blue Shirt' })
