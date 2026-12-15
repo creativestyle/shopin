@@ -614,8 +614,12 @@
     "shipping": "Versand",
     "items": "Artikel",
     "artNrLabel": "Art.-Nr.: {sku}",
-    "qtyLabel": "Menge:",
+    "unitPrice": "Stückpreis",
+    "quantity": "Menge",
+    "lineTotal": "Summe",
     "subtotal": "Zwischensumme",
+    "discount": "Rabatt",
+    "discountCodes": "Rabattcodes: {codes}",
     "shippingWithMethod": "Versand ({method})",
     "tax": "MwSt.",
     "total": "Gesamt",
@@ -672,6 +676,15 @@
       "Complete": "Abgeschlossen",
       "Delivered": "Zugestellt",
       "Cancelled": "Storniert"
+    },
+    "filters": {
+      "label": "Bestellungen filtern",
+      "orderNumber": "Bestellnummer",
+      "search": "Suchen",
+      "status": "Status",
+      "allStatuses": "Alle Status",
+      "clear": "Filter zurücksetzen",
+      "noMatches": "Keine Bestellungen entsprechen Ihren Filtern."
     }
   },
   "carousel": {

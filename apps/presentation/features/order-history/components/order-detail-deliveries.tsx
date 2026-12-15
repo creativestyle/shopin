@@ -95,7 +95,7 @@ const OrderDetailDelivery: FC<{
                 >
                   <span>{line.name}</span>
                   <span className='shrink-0 text-gray-500'>
-                    {t('qtyLabel')} {item.quantity}
+                    {t('quantity')}: {item.quantity}
                   </span>
                 </li>
               )

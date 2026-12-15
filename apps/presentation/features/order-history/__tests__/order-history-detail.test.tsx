@@ -65,15 +65,17 @@ const order: OrderResponse = {
   deliveries: [],
 }
 
-let deliveries: DeliveryResponse[] | undefined = []
+let mockOrder: OrderResponse = order
 
 jest.mock('../hooks/use-order-detail', () => ({
-  useOrderDetail: () => ({
-    order: { ...order, deliveries },
-    isLoading: false,
-    error: null,
-  }),
+  useOrderDetail: () => ({ order: mockOrder, isLoading: false, error: null }),
 }))
+
+/** The value a description list gives for `term`. */
+function valueOf(container: HTMLElement, term: string) {
+  return within(container).getByText(term, { selector: 'dt' })
+    .nextElementSibling as HTMLElement
+}
 
 const handleReorder = jest.fn()
 let isReorderPending = false
@@ -93,12 +95,15 @@ jest.mock('@/features/cart/cart-add-to-cart-modal-provider', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks()
-  deliveries = []
   isReorderPending = false
   isAnyReorderPending = false
 })
 
 describe('OrderHistoryDetail', () => {
+  beforeEach(() => {
+    mockOrder = order
+  })
+
   it('lists the order lines under the items heading', () => {
     render(<OrderHistoryDetail orderId='order-1' />)
 
@@ -125,11 +130,122 @@ describe('OrderHistoryDetail', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows each line with its unit price, quantity and line total', () => {
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const line = within(
+      screen.getByRole('list', { name: 'orderHistory.items' })
+    ).getAllByRole('listitem')[1]
+    expect(valueOf(line, 'orderHistory.unitPrice')).toHaveTextContent('€20.00')
+    expect(valueOf(line, 'orderHistory.quantity')).toHaveTextContent('2')
+    expect(valueOf(line, 'orderHistory.lineTotal')).toHaveTextContent('€40.00')
+  })
+
+  it('shows the regular and the reduced unit price and total of a discounted line', () => {
+    mockOrder = {
+      ...order,
+      lineItems: [
+        {
+          ...order.lineItems[1],
+          price: { ...price, discountedPriceInCents: 1500 },
+        },
+      ],
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const [line] = within(
+      screen.getByRole('list', { name: 'orderHistory.items' })
+    ).getAllByRole('listitem')
+    const total = valueOf(line, 'orderHistory.lineTotal')
+    expect(total.querySelector('del')).toHaveTextContent('€40.00')
+    expect(total.querySelector('ins')).toHaveTextContent('€30.00')
+    const unit = valueOf(line, 'orderHistory.unitPrice')
+    expect(unit.querySelector('del')).toHaveTextContent('€20.00')
+    expect(unit.querySelector('ins')).toHaveTextContent('€15.00')
+  })
+
+  it('shows the discount, and its applied codes apart from the amount', () => {
+    mockOrder = {
+      ...order,
+      discountAmount: { regularPriceInCents: 500, currency: 'EUR' },
+      discountCodes: [
+        { id: 'code-1', code: 'SAVE5', applied: true },
+        { id: 'code-2', code: 'OLD', applied: false, reason: 'inactive' },
+      ],
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(screen.getByText('orderHistory.discount')).toBeInTheDocument()
+    expect(screen.getByText('-€5.00')).toBeInTheDocument()
+    expect(
+      screen.getByText('orderHistory.discountCodes SAVE5')
+    ).toBeInTheDocument()
+  })
+
+  it('shows no discount row without a discount', () => {
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(screen.queryByText(/orderHistory\.discount/)).not.toBeInTheDocument()
+  })
+
+  it('names the current state, also one the progress steps do not show', () => {
+    mockOrder = { ...order, orderState: 'Delivered' }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(
+      within(
+        screen.getByRole('region', { name: 'orderHistory.orderStatus' })
+      ).getByText('orderHistory.orderState.Delivered')
+    ).toBeVisible()
+  })
+
+  it("shows the platform's variant labels as given", () => {
+    mockOrder = {
+      ...order,
+      lineItems: [
+        {
+          ...order.lineItems[0],
+          attributes: { color: 'Blue' },
+          variantAttributes: [
+            { name: 'shoeSize', label: 'Shoe size in cm', value: '27' },
+          ],
+        },
+      ],
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const line = within(
+      screen.getByRole('list', { name: 'orderHistory.items' })
+    ).getByRole('listitem')
+    expect(valueOf(line, 'Shoe size in cm:')).toHaveTextContent('27')
+    expect(within(line).queryByText('Blue')).not.toBeInTheDocument()
+  })
+
+  it('labels attribute keys as the cart does when the platform gives no labels', () => {
+    mockOrder = {
+      ...order,
+      lineItems: [
+        {
+          ...order.lineItems[0],
+          attributes: { Color: 'Blue', fabric: 'Silk' },
+        },
+      ],
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const line = within(
+      screen.getByRole('list', { name: 'orderHistory.items' })
+    ).getByRole('listitem')
+    expect(valueOf(line, 'cart.item.color:')).toHaveTextContent('Blue')
+    expect(valueOf(line, 'fabric:')).toHaveTextContent('Silk')
+  })
+
   it.each([
     ['before the first', []],
     ['from a BFF that sends none', undefined],
   ])('shows no deliveries %s', (_, none) => {
-    deliveries = none
+    // An older BFF's order has no `deliveries` at all
+    mockOrder = { ...order, deliveries: none } as OrderResponse
     render(<OrderHistoryDetail orderId='order-1' />)
 
     expect(
@@ -138,7 +254,7 @@ describe('OrderHistoryDetail', () => {
   })
 
   it('lists each delivery with its items and every parcel', () => {
-    deliveries = [
+    const deliveries: DeliveryResponse[] = [
       {
         id: 'delivery-1',
         createdAt: '2026-01-02T00:00:00.000Z',
@@ -165,6 +281,7 @@ describe('OrderHistoryDetail', () => {
         ],
       },
     ]
+    mockOrder = { ...order, deliveries }
     render(<OrderHistoryDetail orderId='order-1' />)
 
     const first = screen.getByRole('region', {
