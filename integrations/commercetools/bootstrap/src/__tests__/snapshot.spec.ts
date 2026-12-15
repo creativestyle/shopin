@@ -74,4 +74,11 @@ describe('snapshot', () => {
       ['us-store', 'us-distribution']
     )
   })
+
+  it('a language no store holds names snapshot/stores.json as the fix', () => {
+    assert.throws(
+      () => forShop(snapshot, { 'fr-FR': 'eu-store' }),
+      /maps fr-FR to the store eu-store, whose languages are de-DE\. Fix: no store of the bootstrap has fr-FR; add a store holding it to snapshot\/stores\.json\.$/
+    )
+  })
 })

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { Logger } from '@nestjs/common'
 import { CartFieldsError } from '@core/contracts/cart/cart'
 import { calledWith } from '@core/contracts/testing/mock-calls'
+import { CART_WRITABLE_FIELDS } from '@integrations/commercetools-core'
 import {
   CartService,
   cartFields,
@@ -26,18 +27,28 @@ const typed = (fields: Record<string, unknown>, id = 'shopin-cart-id') => ({
 })
 
 describe('commercetools cart fields', () => {
-  const declared = { ...cartFields }
+  const { read } = cartFields
+  const writable = CART_WRITABLE_FIELDS as string[]
   let warn: ReturnType<typeof mock.method>
   let staticWarn: ReturnType<typeof mock.method>
 
   beforeEach(() => {
-    Object.assign(cartFields, { writable: ['giftMessage'] })
+    writable.push('giftMessage')
     warn = mock.method(Logger.prototype, 'warn', () => {})
     staticWarn = mock.method(Logger, 'warn', () => {})
   })
   afterEach(() => {
-    Object.assign(cartFields, declared)
+    writable.length = 0
+    Object.assign(cartFields, { read })
     mock.restoreAll()
+  })
+
+  it('declares exactly CART_WRITABLE_FIELDS, the list the client scopes are asked for, even when reassigned', () => {
+    assert.throws(
+      () => Object.assign(cartFields, { writable: ['other'] }),
+      TypeError
+    )
+    assert.equal(cartFields.writable, CART_WRITABLE_FIELDS)
   })
 
   describe('mapper', () => {

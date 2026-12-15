@@ -61,7 +61,7 @@ export function forShop(
         languagesOf(store.key).includes(language)
       )
       throw new Error(
-        `The shop config maps ${language} to the store ${key}, whose languages are ${languagesOf(key).join(', ')}. Fix: ${fit ? `map ${language} to ${fit.key}` : `no store of the bootstrap has ${language}`} in storeKeys or COMMERCETOOLS_STORE_KEYS.`
+        `The shop config maps ${language} to the store ${key}, whose languages are ${languagesOf(key).join(', ')}. Fix: ${fit ? `map ${language} to ${fit.key} in storeKeys or COMMERCETOOLS_STORE_KEYS` : `no store of the bootstrap has ${language}; add a store holding it to snapshot/stores.json`}.`
       )
     }
   }

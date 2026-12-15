@@ -14,7 +14,10 @@ export const CART_TYPE_KEY = 'shopin-cart'
  * commercetools cart.
  */
 export const cartFields: CartFieldHooks<CartApiResponse> = {
-  writable: CART_WRITABLE_FIELDS,
+  // A getter, so the field list the BFF accepts and the one the client's scopes are asked for cannot drift apart
+  get writable() {
+    return CART_WRITABLE_FIELDS
+  },
   read: (cart) =>
     Object.fromEntries(
       cartFields.writable.flatMap((name) => {

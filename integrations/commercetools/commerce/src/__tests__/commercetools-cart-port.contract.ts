@@ -8,14 +8,18 @@ import { I18N_CONFIG } from '@config/constants'
 import { resolveCurrencyFromLanguage } from '@core/i18n/currency-utils'
 import { resolveCountryFromLanguage } from '@core/i18n/language-tag-utils'
 import { describeCartPortContract } from '@core/contracts/testing/cart-port.contract'
-import { ServerClientService } from '@integrations/commercetools-core'
-import { CartService, cartFields } from '..'
+import {
+  CART_WRITABLE_FIELDS,
+  ServerClientService,
+} from '@integrations/commercetools-core'
+import { CartService } from '..'
 import { ownerScopedClient } from '../client/owner-scoped-client'
 import { prepareContractProject } from './cart-port-contract-setup'
 import { fakeStores } from './fake-stores'
 
-// What a developer adds to cart-fields.ts for the field the project's Type holds
-Object.assign(cartFields, { writable: ['giftMessage'] })
+// What a developer adds to CART_WRITABLE_FIELDS for the field the project's Type holds
+const writable = CART_WRITABLE_FIELDS as string[]
+writable.push('giftMessage')
 
 const language = I18N_CONFIG.defaultLocale
 const run = randomUUID().slice(0, 8).toUpperCase()
@@ -34,6 +38,7 @@ before(async () => {
   })
 })
 after(async () => {
+  writable.length = 0
   await project?.cleanUp()
 })
 
