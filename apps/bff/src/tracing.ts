@@ -5,6 +5,8 @@ import { HttpInstrumentation } from '@opentelemetry/instrumentation-http'
 import { startTracing } from '@core/logger-config/tracing'
 
 // One server span per request, only when an OTLP endpoint is configured; startTracing marks a marked request's spans
-if (startTracing('shopin-bff')) {
+/** Exports the spans still queued; AppModule calls it on shutdown. Undefined when tracing is off. */
+export const shutdownTracing = startTracing('shopin-bff')
+if (shutdownTracing) {
   new HttpInstrumentation()
 }

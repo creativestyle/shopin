@@ -827,6 +827,7 @@ describe('synthetic-traffic marker', () => {
     const cookie = res.cookies.get('synthetic_traffic')
     expect(cookie?.value).toBe('1')
     expect(cookie?.maxAge).toBeUndefined()
+    expect(res.headers.get('cache-control')).toBe('private, no-store')
   })
 
   it('marks a request the proxy redirects too', () => {
@@ -834,6 +835,7 @@ describe('synthetic-traffic marker', () => {
 
     expect(res.status).toBe(308)
     expect(res.cookies.get('synthetic_traffic')?.value).toBe('1')
+    expect(res.headers.get('cache-control')).toBe('private, no-store')
   })
 
   it.each([
@@ -843,13 +845,33 @@ describe('synthetic-traffic marker', () => {
     const res = proxy(request)
 
     expect(res.cookies.get('synthetic_traffic')).toBeUndefined()
+    expect(res.headers.get('cache-control')).toBeNull()
   })
 
-  it('clears the cookie on a later unmarked request', () => {
-    const res = proxy(
-      makeRequest('/en/cart', { cookie: 'synthetic_traffic=1' })
-    )
+  function unmarkedWithCookie(headers: Record<string, string>) {
+    return new NextRequest(`${BASE}/en/cart`, {
+      headers: { cookie: 'synthetic_traffic=1', ...headers },
+    })
+  }
+
+  it('clears the cookie on a later unmarked page load', () => {
+    const res = proxy(unmarkedWithCookie({ 'sec-fetch-dest': 'document' }))
 
     expect(res.cookies.get('synthetic_traffic')?.value).toBe('')
+    expect(res.headers.get('cache-control')).toBe('private, no-store')
+  })
+
+  // Next strips `rsc` and `next-router-prefetch` before the proxy; what reaches it is the Fetch Metadata
+  it.each([
+    ['a client navigation', { 'sec-fetch-dest': 'empty', 'rsc': '1' }],
+    [
+      'a <Link> prefetch',
+      { 'sec-fetch-dest': 'empty', 'next-router-prefetch': '1' },
+    ],
+  ])('keeps the cookie on %s', (_name, headers) => {
+    const res = proxy(unmarkedWithCookie(headers))
+
+    expect(res.cookies.get('synthetic_traffic')).toBeUndefined()
+    expect(res.headers.get('cache-control')).toBeNull()
   })
 })

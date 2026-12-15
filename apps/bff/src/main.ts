@@ -24,6 +24,8 @@ async function bootstrap() {
   })
 
   app.useLogger(app.get(Logger))
+  // SIGTERM closes the server, then AppModule's shutdown hook flushes the spans
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT'])
   app.useGlobalFilters(new HttpErrorFilter())
 
   // Enable cookie parser middleware - required to parse cookies from requests

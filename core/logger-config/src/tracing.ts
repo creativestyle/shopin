@@ -2,8 +2,8 @@ import {
   context,
   createContextKey,
   diag,
-  DiagConsoleLogger,
   DiagLogLevel,
+  type DiagLogger,
   propagation,
   trace,
   type TextMapPropagator,
@@ -21,10 +21,12 @@ import {
   TracerProvider,
   type SpanProcessor,
 } from "@opentelemetry/sdk-trace";
+import pino, { type DestinationStream } from "pino";
 import {
   SYNTHETIC_TRAFFIC_HEADER,
   SYNTHETIC_TRAFFIC_VALUE,
 } from "@config/constants";
+import { createGcpFormatters, createTimestamp, getLogLevel } from "./helpers";
 
 // Like the request log (path only): no query string, which can carry tokens and secrets, and no client data
 const URL_ATTRIBUTES = [
@@ -97,17 +99,44 @@ export function isTracingConfigured(env = process.env): boolean {
   );
 }
 
+/** OpenTelemetry's warnings and errors as JSON log lines like the apps' own, within LOG_LEVEL; the lower levels are dropped. */
+export function diagLogger(
+  serviceName: string,
+  destination?: DestinationStream,
+): DiagLogger {
+  const log = pino(
+    {
+      name: serviceName,
+      level: getLogLevel(),
+      formatters: createGcpFormatters(serviceName),
+      timestamp: createTimestamp,
+    },
+    destination,
+  );
+  const ignore = () => {};
+  return {
+    error: (message, ...args) => log.error({ args: args.map(String) }, message),
+    warn: (message, ...args) => log.warn({ args: args.map(String) }, message),
+    info: ignore,
+    debug: ignore,
+    verbose: ignore,
+  };
+}
+
 /**
  * Registers a tracer provider that exports spans over OTLP/HTTP (endpoint, headers and timeout from the standard
  * `OTEL_EXPORTER_OTLP_*` variables), only when an endpoint is configured. Otherwise it registers nothing: the
- * OpenTelemetry API stays a no-op and nothing leaves the process. Returns whether tracing started.
+ * OpenTelemetry API stays a no-op and nothing leaves the process. Returns the provider's shutdown, which exports
+ * the spans still queued (undefined when tracing is off).
  */
-export function startTracing(serviceName: string): boolean {
+export function startTracing(
+  serviceName: string,
+): (() => Promise<void>) | undefined {
   if (!isTracingConfigured()) {
-    return false;
+    return undefined;
   }
   // A wrong endpoint or a refused export shows as a warning instead of nothing
-  diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.WARN);
+  diag.setLogger(diagLogger(serviceName), DiagLogLevel.WARN);
   context.setGlobalContextManager(
     new AsyncLocalStorageContextManager().enable(),
   );
@@ -120,19 +149,24 @@ export function startTracing(serviceName: string): boolean {
       ],
     }),
   );
-  trace.setGlobalTracerProvider(
-    new TracerProvider({
-      // An incoming traceparent links the trace but never switches recording off
-      sampler: new AlwaysOnSampler(),
-      resource: resourceFromAttributes({
-        "service.name": process.env.OTEL_SERVICE_NAME?.trim() || serviceName,
-      }),
-      spanProcessors: [
-        markSyntheticSpans,
-        redactSpans,
-        new BatchSpanProcessor({ exporter: new OTLPTraceExporter() }),
-      ],
+  const provider = new TracerProvider({
+    // An incoming traceparent links the trace but never switches recording off
+    sampler: new AlwaysOnSampler(),
+    resource: resourceFromAttributes({
+      "service.name": process.env.OTEL_SERVICE_NAME?.trim() || serviceName,
     }),
-  );
-  return true;
+    spanProcessors: [
+      markSyntheticSpans,
+      redactSpans,
+      new BatchSpanProcessor({ exporter: new OTLPTraceExporter() }),
+    ],
+  });
+  trace.setGlobalTracerProvider(provider);
+  // A collector that is down at shutdown costs the queued spans, not the process's normal exit
+  return () =>
+    provider
+      .shutdown()
+      .catch((error) =>
+        diag.warn("exporting the queued spans at shutdown failed", error),
+      );
 }

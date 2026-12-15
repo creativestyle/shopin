@@ -406,10 +406,19 @@ export default function proxy(request: NextRequest) {
       secure: isSiteHttps(),
       sameSite: 'lax',
     })
-  } else if (request.cookies.has(SYNTHETIC_TRAFFIC_COOKIE)) {
+  } else if (
+    request.cookies.has(SYNTHETIC_TRAFFIC_COOKIE) &&
+    // Only a page load: Next strips the RSC and prefetch headers before the proxy, so a client navigation or a
+    // <Link> prefetch of the marked session is told apart by Fetch Metadata (they send `empty`)
+    request.headers.get('sec-fetch-dest') === 'document'
+  ) {
     // Marked once, not now: the browser's tags run again
     response.cookies.delete(SYNTHETIC_TRAFFIC_COOKIE)
+  } else {
+    return response
   }
+  // A shared cache must never hand this Set-Cookie to another visitor
+  response.headers.set('Cache-Control', 'private, no-store')
   return response
 }
 

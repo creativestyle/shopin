@@ -11,6 +11,11 @@ export async function register() {
     const { isSiteHttps } = await import('@/lib/draft-mode')
     createMaintenance(process.env, isSiteHttps())
     const { startTracing } = await import('@core/logger-config/tracing')
-    startTracing('shopin-storefront')
+    const shutdownTracing = startTracing('shopin-storefront')
+    if (shutdownTracing) {
+      // Best effort: `next start`'s own SIGTERM handler exits once the server closed, so the flush races that exit
+      // and spans of requests still running then are lost
+      process.once('SIGTERM', () => void shutdownTracing())
+    }
   }
 }

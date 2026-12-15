@@ -2,66 +2,11 @@
 // marker and gets no privilege from it (still rate-limited). Run after `nest build`.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { randomBytes, randomUUID } from 'node:crypto'
-import { createServer as createHttpServer } from 'node:http'
-import { createServer } from 'node:net'
-import { createRequire } from 'node:module'
+import { randomUUID } from 'node:crypto'
+import { createServer } from 'node:http'
+import { skip, startBff } from './support/start-bff.mjs'
 
-const LISTENING = 'Nest application successfully started'
 const MARKED = { 'x-synthetic-traffic': '1' }
-const wiring = createRequire(import.meta.url)('@config/shop')
-const skip = wiring.installed.every(({ id }) => id === 'mock')
-  ? false
-  : 'needs the all-mock config: a vendor would reach its platform'
-
-const freePort = () =>
-  new Promise((resolve) => {
-    const server = createServer().listen(0, () => {
-      const { port } = server.address()
-      server.close(() => resolve(port))
-    })
-  })
-
-/** Starts the built BFF with `env` on top of the keys it needs; resolves once it listens. */
-async function startBff(t, env) {
-  const port = await freePort()
-  const key = () => randomBytes(32).toString('base64')
-  const bff = spawn(process.execPath, ['dist/main.js'], {
-    cwd: new URL('..', import.meta.url),
-    env: {
-      ...process.env,
-      JWT_ENCRYPTION_KEY: key(),
-      JWT_SIGNING_KEY: key(),
-      CSRF_TOKEN_ENCRYPTION_KEY: key(),
-      CSRF_TOKEN_SIGNING_KEY: key(),
-      FRONTEND_URL: 'http://localhost:3000',
-      PORT: String(port),
-      LOG_LEVEL: 'info',
-      LOG_PRETTY_PRINT: 'false',
-      ...env,
-    },
-  })
-  t.after(() => bff.kill())
-  const lines = []
-  await new Promise((resolve, reject) => {
-    let rest = ''
-    const read = (chunk) => {
-      const complete = (rest + chunk).split('\n')
-      rest = complete.pop()
-      lines.push(...complete.filter(Boolean))
-      if (lines.some((line) => line.includes(LISTENING))) {
-        resolve()
-      }
-    }
-    bff.stdout.setEncoding('utf8').on('data', read)
-    bff.stderr.setEncoding('utf8').on('data', read)
-    bff.on('exit', (code) =>
-      reject(new Error(`the BFF exited (${code}):\n${lines.join('\n')}`))
-    )
-  })
-  return { url: `http://127.0.0.1:${port}/bff`, lines }
-}
 
 /** The BFF's request log line for `correlationId`, once written. */
 async function requestLine(lines, correlationId) {
@@ -86,11 +31,12 @@ test(
   'a marked request is logged with the marker and still rate-limited',
   { skip },
   async (t) => {
-    const { url, lines } = await startBff(t, {
+    const { url, lines, stop } = await startBff({
       BFF_RATE_LIMIT_ENABLED: 'true',
       BFF_RATE_LIMIT_LIMIT: '1',
       BFF_RATE_LIMIT_TTL: '60000',
     })
+    t.after(stop)
 
     const [firstId, secondId] = [randomUUID(), randomUUID()]
     const first = await get(url, firstId, MARKED)
@@ -104,7 +50,8 @@ test(
 )
 
 test('only the exact marker value marks a request', { skip }, async (t) => {
-  const { url, lines } = await startBff(t, {})
+  const { url, lines, stop } = await startBff()
+  t.after(stop)
 
   const [unmarkedId, otherValueId] = [randomUUID(), randomUUID()]
   await get(url, unmarkedId)
@@ -117,7 +64,7 @@ test('only the exact marker value marks a request', { skip }, async (t) => {
 /** An OTLP/HTTP collector on a free port: the spans it received, flattened with their attributes. */
 async function startCollector(t) {
   const spans = []
-  const server = createHttpServer((req, res) => {
+  const server = createServer((req, res) => {
     let body = ''
     req.setEncoding('utf8').on('data', (chunk) => (body += chunk))
     req.on('end', () => {
@@ -158,9 +105,10 @@ test(
   { skip },
   async (t) => {
     const collector = await startCollector(t)
-    const { url } = await startBff(t, {
+    const { url, stop } = await startBff({
       OTEL_EXPORTER_OTLP_ENDPOINT: collector.url,
     })
+    t.after(stop)
 
     await fetch(`${url}/store-config?token=secret`, { headers: MARKED })
     await fetch(`${url}/navigation`)
@@ -177,3 +125,18 @@ test(
     )
   }
 )
+
+test('a stopped BFF exports the spans still queued', { skip }, async (t) => {
+  const collector = await startCollector(t)
+  const { url, stop } = await startBff({
+    OTEL_EXPORTER_OTLP_ENDPOINT: collector.url,
+  })
+  t.after(stop)
+
+  await fetch(`${url}/navigation`)
+  // SIGTERM well before the batch's 5 s timer: only the shutdown can send the span
+  stop()
+
+  // spanOf fails when it never arrives
+  await spanOf(collector.spans, '/bff/navigation')
+})
