@@ -115,7 +115,11 @@ describe('CommercetoolsOrderService order filters', () => {
       sort: ['createdAt desc'],
       limit: 5,
       offset: 10,
-      expand: ['lineItems[*].variant', 'shippingInfo.shippingMethod'],
+      expand: [
+        'lineItems[*].variant',
+        'shippingInfo.shippingMethod',
+        'shipping[*].shippingInfo.shippingMethod',
+      ],
     })
   })
 
@@ -125,7 +129,11 @@ describe('CommercetoolsOrderService order filters', () => {
     await getOrders({ orderNumber: '1001', status: 'Shipped', limit: 5 })
 
     assert.deepEqual(calls[0], {
-      expand: ['lineItems[*].variant', 'shippingInfo.shippingMethod'],
+      expand: [
+        'lineItems[*].variant',
+        'shippingInfo.shippingMethod',
+        'shipping[*].shippingInfo.shippingMethod',
+      ],
       sort: ['createdAt desc'],
       limit: 5,
       offset: 0,
