@@ -19,6 +19,7 @@ import {
 import { STOREFRONT_URL } from '../../config'
 import { INJECTED_FAULT_MESSAGE } from '../../fault-proxy/server'
 import type { Account } from './fixtures'
+import type { FaultProxy } from './faults'
 import {
   escapeRegExp,
   LOCALE,
@@ -943,8 +944,14 @@ export const errorState = {
       .getByRole('button', { name: tPattern('common.retrying') }),
 }
 
-/** Presses the error state's retry (again until it takes: a press before hydration does nothing) while the data request is delayed, checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. */
-export async function retryWithoutReload(page: Page, rendered: Locator) {
+/** Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. */
+export async function retryWithoutReload(
+  page: Page,
+  faults: FaultProxy,
+  route: string,
+  rendered: Locator
+) {
+  await faults.delay(route, 1000)
   await page.evaluate(() => {
     document.documentElement.dataset.beforeRetry = 'kept'
   })

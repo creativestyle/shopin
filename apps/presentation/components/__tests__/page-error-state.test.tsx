@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useTransition } from 'react'
 import { PageErrorState } from '../page-error-state'
@@ -42,7 +42,7 @@ describe('PageErrorState', () => {
     expect(mockRefresh).not.toHaveBeenCalled()
     // the attempt count moves with the refresh, not at the press
     expect(screen.getByRole('alert')).toBe(alert)
-    startTransition.mock.calls[0][0]()
+    act(() => startTransition.mock.calls[0][0]())
 
     expect(startTransition).toHaveBeenCalledTimes(1)
     expect(mockRefresh).toHaveBeenCalledTimes(1)

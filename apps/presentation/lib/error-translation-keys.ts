@@ -63,7 +63,7 @@ type PageErrorTranslationKey = CommonErrorTranslationKey | 'errors.loadFailed'
 /**
  * Server components with a retry: decides the message and whether a retry can help, in one place.
  * Retryable (no status: BFF unreachable; 429 or 5xx) → the common message, else errors.internalServerError.
- * Not retryable (4xx, a ZodError) → the common message, else errors.loadFailed, which does not ask to try again.
+ * Not retryable (4xx, a ZodError) → errors.loadFailed whatever the status, which does not ask to try again.
  */
 export async function getPageError(
   error: unknown,
@@ -75,9 +75,13 @@ export async function getPageError(
     (statusCode === null || statusCode === 429 || statusCode >= 500)
   const commonKey =
     statusCode !== null ? getCommonErrorTranslationKey(statusCode) : undefined
-  const fallback = retryable
-    ? 'errors.internalServerError'
-    : 'errors.loadFailed'
   const tCommon = await getTCommon()
-  return { message: tCommon(commonKey ?? fallback), retryable }
+  return {
+    message: tCommon(
+      retryable
+        ? (commonKey ?? 'errors.internalServerError')
+        : 'errors.loadFailed'
+    ),
+    retryable,
+  }
 }

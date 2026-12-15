@@ -39,11 +39,7 @@ describe('getPageError', () => {
   })
 
   it.each([
-    [
-      '400',
-      new Error('400 Bad Request (BFF GET /x)'),
-      'errors.validationFailed',
-    ],
+    ['400', new Error('400 Bad Request (BFF GET /x)'), 'errors.loadFailed'],
     ['403', new Error('403 Forbidden (BFF GET /x)'), 'errors.loadFailed'],
     ['404', new Error('404 Not Found (BFF GET /x)'), 'errors.loadFailed'],
     [

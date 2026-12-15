@@ -42,8 +42,12 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await expectNoTechnicalDetail(page, 500)
 
       await faults.reset()
-      await faults.delay(BFF_ROUTES.productCollection, 1000)
-      await retryWithoutReload(page, productList.tiles(page))
+      await retryWithoutReload(
+        page,
+        faults,
+        BFF_ROUTES.productCollection,
+        productList.tiles(page)
+      )
       await expect(errorState.message(page)).toHaveCount(0)
     }
   )
@@ -96,8 +100,12 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await expectNoTechnicalDetail(page)
 
       await faults.reset()
-      await faults.delay(BFF_ROUTES.all, 1000)
-      await retryWithoutReload(page, productPage.addToBasket(page))
+      await retryWithoutReload(
+        page,
+        faults,
+        BFF_ROUTES.all,
+        productPage.addToBasket(page)
+      )
       await expect(errorState.message(page)).toHaveCount(0)
     }
   )
