@@ -281,7 +281,7 @@
       "updateItem": "Fehler beim Aktualisieren des Artikels",
       "removeItem": "Fehler beim Entfernen des Artikels",
       "fetchCart": "Fehler beim Laden des Warenkorbs",
-      "insufficientStock": "{count, plural, =0 {Dieser Artikel ist nicht vorrätig.} other {Nur noch # verfügbar. Mehr können Sie nicht in den Warenkorb legen.}}"
+      "insufficientStock": "{count, plural, =0 {Nicht vorrätig. Bitte wählen Sie eine andere Option.} other {Nur noch # verfügbar. Mehr können Sie nicht in den Warenkorb legen.}}"
     },
     "moreProductsCount": "Mehr ({count}+)",
     "addToCartModal": {

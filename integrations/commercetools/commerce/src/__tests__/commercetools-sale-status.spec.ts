@@ -324,7 +324,8 @@ describe('CommercetoolsCartService.addToCart stock', () => {
     lines: Line[],
     variantId: string | undefined,
     quantity: number,
-    stores = fakeStores()
+    stores = fakeStores(),
+    expectedVersion?: number
   ) {
     const get = mock.fn<(request: { queryArgs: object }) => unknown>(() => ({
       execute: async () => {
@@ -363,6 +364,7 @@ describe('CommercetoolsCartService.addToCart stock', () => {
       CartService.prototype as unknown as { getRawCart: () => unknown },
       'getRawCart',
       async () => ({
+        version: 7,
         lineItems: lines.map(({ productId, variantId, quantity }) => ({
           productId,
           variant: { id: variantId },
@@ -384,11 +386,13 @@ describe('CommercetoolsCartService.addToCart stock', () => {
       stores
     )
     const result = await service
-      .addToCart('cart-1', 'prod-1', variantId, quantity)
+      .addToCart('cart-1', 'prod-1', variantId, quantity, { expectedVersion })
       .catch((error: unknown) => error)
     return {
       result,
       addedVariantIds: sent.mock.calls[0]?.arguments[3],
+      /** The caller's version (pinned) and the one the stock check read, as the add was sent */
+      sentVersions: sent.mock.calls[0]?.arguments.slice(4),
       cartRead: cartRead.mock.callCount() > 0,
       productReads: withId.mock.callCount(),
       asked: { withId, get },
@@ -491,5 +495,30 @@ describe('CommercetoolsCartService.addToCart stock', () => {
   it('leaves an unknown product or variant for the add to refuse', async () => {
     assert.equal((await addToCart(undefined, lines, '2', 1)).result, 'added')
     assert.equal((await addToCart(stocked, lines, '9', 1)).result, 'added')
+  })
+
+  it('sends the add at the cart version the stock check read, so the cart is read once', async () => {
+    const { sentVersions } = await addToCart(stocked, lines, '2', 1)
+
+    assert.deepEqual(sentVersions, [undefined, 7])
+  })
+
+  it('sends the add pinned to the caller’s version', async () => {
+    const { sentVersions } = await addToCart(
+      stocked,
+      lines,
+      '2',
+      1,
+      fakeStores(),
+      2
+    )
+
+    assert.deepEqual(sentVersions, [2, 7])
+  })
+
+  it('leaves the version to the write when the stock check read no cart', async () => {
+    const { sentVersions } = await addToCart(stocked, lines, '3', 1)
+
+    assert.deepEqual(sentVersions, [undefined, undefined])
   })
 })

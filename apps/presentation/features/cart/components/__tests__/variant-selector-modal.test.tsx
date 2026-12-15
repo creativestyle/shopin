@@ -2,13 +2,16 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ProductPageResponse } from '@core/contracts/product/product-page'
 import { VariantSelectorModal } from '../variant-selector-modal'
+import type { AddToCartOutcome } from '../../hooks/use-add-to-cart'
 
-const mockHandleAddToCart = jest.fn<Promise<boolean>, [unknown]>()
+const mockHandleAddToCart = jest.fn<Promise<AddToCartOutcome>, [unknown]>()
+let mockIsPending = false
+const mockUseAddToCart = jest.fn()
 jest.mock('../../hooks/use-add-to-cart', () => ({
-  useAddToCart: () => ({
-    handleAddToCart: mockHandleAddToCart,
-    isPending: false,
-  }),
+  useAddToCart: (options: unknown) => {
+    mockUseAddToCart(options)
+    return { handleAddToCart: mockHandleAddToCart, isPending: mockIsPending }
+  },
 }))
 
 let mockProductPage: ProductPageResponse
@@ -79,24 +82,37 @@ function productPage(stocks: (number | undefined)[]): ProductPageResponse {
 async function renderModal(page: ProductPageResponse) {
   mockProductPage = page
   const onOpenChange = jest.fn()
-  render(
+  const sheet = (open: boolean) => (
     <VariantSelectorModal
-      open
+      open={open}
       onOpenChange={onOpenChange}
       productId='product-1'
       productSlug='shirt'
       productName='Shirt'
     />
   )
+  const { rerender } = render(sheet(true))
   await screen.findByRole('group', { name: 'Color' })
   return {
     onOpenChange,
+    /** Closes the sheet with its close button, as the shopper does, and opens it again. */
+    reopen: async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'close' }))
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      rerender(sheet(false))
+      rerender(sheet(true))
+      await screen.findByRole('group', { name: 'Color' })
+    },
     addButton: () => screen.getByRole('button', { name: 'buyBox.addToBasket' }),
   }
 }
 
 describe('VariantSelectorModal stock', () => {
-  beforeEach(() => mockHandleAddToCart.mockReset())
+  beforeEach(() => {
+    mockHandleAddToCart.mockReset()
+    mockFetch.mockClear()
+    mockIsPending = false
+  })
 
   it('says nothing about stock before every option is picked', async () => {
     const user = userEvent.setup()
@@ -139,9 +155,13 @@ describe('VariantSelectorModal stock', () => {
     expect(addButton()).toHaveAccessibleDescription('buyBox.productOutOfStock')
   })
 
-  it('keeps the sheet open with its picks when the add is refused', async () => {
+  it('says in the sheet why an add was refused, keeps its picks and reads the stock afresh', async () => {
     const user = userEvent.setup()
-    mockHandleAddToCart.mockResolvedValue(false)
+    mockHandleAddToCart.mockResolvedValue({
+      added: false,
+      message: 'Only 2 available',
+      stockChanged: true,
+    })
     const { addButton, onOpenChange } = await renderModal(
       productPage([3, 0, 3, 3])
     )
@@ -150,11 +170,14 @@ describe('VariantSelectorModal stock', () => {
     await user.click(screen.getByRole('button', { name: 'S' }))
     await user.click(addButton())
 
+    expect(mockUseAddToCart).toHaveBeenCalledWith({ showError: false })
     expect(mockHandleAddToCart).toHaveBeenCalledWith({
       productId: 'product-1',
       variantId: '1',
       quantity: 1,
     })
+    expect(addButton()).toHaveAccessibleDescription('Only 2 available')
+    expect(mockFetch).toHaveBeenCalledTimes(2)
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Red' })).toHaveAttribute(
       'aria-pressed',
@@ -164,11 +187,62 @@ describe('VariantSelectorModal stock', () => {
       'aria-pressed',
       'true'
     )
+
+    await user.click(screen.getByRole('button', { name: 'Blue' }))
+    expect(addButton()).toHaveAccessibleDescription('')
+  })
+
+  it('keeps the stock it read after a refusal that is not about stock', async () => {
+    const user = userEvent.setup()
+    mockHandleAddToCart.mockResolvedValue({
+      added: false,
+      message: 'Failed',
+      stockChanged: false,
+    })
+    const { addButton } = await renderModal(productPage([3, 0, 3, 3]))
+
+    await user.click(screen.getByRole('button', { name: 'Red' }))
+    await user.click(screen.getByRole('button', { name: 'S' }))
+    await user.click(addButton())
+
+    expect(addButton()).toHaveAccessibleDescription('Failed')
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the Add button focusable while adding, and adds nothing more meanwhile', async () => {
+    const user = userEvent.setup()
+    await renderModal(productPage([3, 0, 3, 3]))
+    await user.click(screen.getByRole('button', { name: 'Red' }))
+    await user.click(screen.getByRole('button', { name: 'S' }))
+    mockIsPending = true
+    await user.click(screen.getByRole('button', { name: 'S' }))
+
+    const adding = screen.getByRole('button', { name: /buyBox\.adding/ })
+    expect(adding).toBeEnabled()
+    expect(adding).toHaveAttribute('aria-disabled', 'true')
+    expect(adding).toHaveAttribute('aria-busy', 'true')
+    adding.focus()
+    await user.keyboard('{Enter}')
+    expect(mockHandleAddToCart).not.toHaveBeenCalled()
+  })
+
+  it('reads the product afresh and forgets its picks when closed without an add', async () => {
+    const user = userEvent.setup()
+    const { reopen } = await renderModal(productPage([3, 0, 3, 3]))
+    await user.click(screen.getByRole('button', { name: 'Red' }))
+
+    await reopen()
+
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button', { name: 'Red' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    )
   })
 
   it('closes the sheet once the line is added', async () => {
     const user = userEvent.setup()
-    mockHandleAddToCart.mockResolvedValue(true)
+    mockHandleAddToCart.mockResolvedValue({ added: true })
     const { addButton, onOpenChange } = await renderModal(
       productPage([3, 0, 3, 3])
     )

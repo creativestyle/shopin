@@ -72,7 +72,8 @@ function createService({
   /** What the last read expanded: the read cart goes back as the write's answer, so it expands as the write does. */
   const readExpand = () => get.mock.calls.at(-1)?.arguments[0]?.queryArgs.expand
   const writeExpand = () => post.mock.calls[0]?.arguments[0].queryArgs?.expand
-  return { service, versionsSent, readExpand, writeExpand }
+  const readCount = () => get.mock.callCount()
+  return { service, versionsSent, readExpand, writeExpand, readCount }
 }
 
 /** An unpinned cart write: the service reads the version itself. */
@@ -223,5 +224,39 @@ describe('a cart write that failed without an answer', () => {
     })
     assert.equal(cart.version, 5)
     assert.deepEqual(versionsSent(), [3, 3, 4])
+  })
+})
+
+describe('a cart write at a version the shop already read', () => {
+  const writeAt = (service: CartService, knownVersion: number) =>
+    service.updateCartWithActions(
+      'cart-1',
+      [{ action: 'addDiscountCode', code: 'X' }],
+      false,
+      undefined,
+      knownVersion
+    )
+
+  it('is sent at that version without reading the cart again', async () => {
+    const { service, versionsSent, readCount } = createService({
+      posts: ['ok'],
+      reads: [],
+    })
+
+    await writeAt(service, 5)
+
+    assert.deepEqual(versionsSent(), [5])
+    assert.equal(readCount(), 0)
+  })
+
+  it('is sent once more at the current version when the cart moved on, as an unpinned write', async () => {
+    const { service, versionsSent } = createService({
+      posts: [conflict, 'ok'],
+      reads: [8],
+    })
+
+    await writeAt(service, 5)
+
+    assert.deepEqual(versionsSent(), [5, 8])
   })
 })

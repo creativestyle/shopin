@@ -26,8 +26,11 @@ jest.mock('next-intl', () => ({
       [`${namespace}.${key}`, ...Object.values(values ?? {})].join(' '),
 }))
 
-function renderWithCart(queryClient: QueryClient) {
-  return renderHook(() => useAddToCart(), {
+function renderWithCart(
+  queryClient: QueryClient,
+  options?: Parameters<typeof useAddToCart>[0]
+) {
+  return renderHook(() => useAddToCart(options), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     ),
@@ -47,7 +50,11 @@ it('tells how many are available when the add is refused for stock, and adds not
     result.current.handleAddToCart({ productId: 'p-1', variantId: '1' })
   )
 
-  expect(added).toBe(false)
+  expect(added).toEqual({
+    added: false,
+    message: 'cart.errors.insufficientStock 2',
+    stockChanged: true,
+  })
   expect(addToast).toHaveBeenCalledWith({
     type: 'error',
     children: 'cart.errors.insufficientStock 2',
@@ -60,14 +67,35 @@ it('keeps the generic message for any other failure', async () => {
   addItem.mockRejectedValue(new Error('down'))
   const { result } = renderWithCart(new QueryClient())
 
-  await act(() =>
+  const added = await act(() =>
     result.current.handleAddToCart({ productId: 'p-1', variantId: '1' })
   )
 
+  expect(added).toEqual({
+    added: false,
+    message: 'cart.errors.addToCart',
+    stockChanged: false,
+  })
   expect(addToast).toHaveBeenCalledWith({
     type: 'error',
     children: 'cart.errors.addToCart',
   })
+})
+
+it('leaves telling the shopper to the caller when asked to show no error', async () => {
+  addItem.mockRejectedValue(new InsufficientStockError(0))
+  const { result } = renderWithCart(new QueryClient(), { showError: false })
+
+  const added = await act(() =>
+    result.current.handleAddToCart({ productId: 'p-1', variantId: '1' })
+  )
+
+  expect(added).toEqual({
+    added: false,
+    message: 'cart.errors.insufficientStock 0',
+    stockChanged: true,
+  })
+  expect(addToast).not.toHaveBeenCalled()
 })
 
 it('answers that the line was added', async () => {
@@ -78,6 +106,6 @@ it('answers that the line was added', async () => {
     result.current.handleAddToCart({ productId: 'p-1', variantId: '1' })
   )
 
-  expect(added).toBe(true)
+  expect(added).toEqual({ added: true })
   expect(setOpen).toHaveBeenCalledWith(true)
 })

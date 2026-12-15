@@ -274,11 +274,13 @@ export class CartService {
   private async updateCartWithActionsRaw(
     cartId: string,
     actionsData: unknown[],
-    expectedVersion?: number
+    expectedVersion?: number,
+    knownVersion?: number
   ): Promise<unknown> {
     const client = await this.getClient()
 
-    const cartVersion = expectedVersion ?? (await this.getCartVersion(cartId))
+    const cartVersion =
+      expectedVersion ?? knownVersion ?? (await this.getCartVersion(cartId))
 
     const validatedActions = actionsData.map((actionData) =>
       CartUpdateActionSchema.parse(actionData)
@@ -334,18 +336,23 @@ export class CartService {
     }
   }
 
-  /** `expectedVersion`: the version the caller read, so a cart written to since then is refused (409). */
+  /**
+   * `expectedVersion`: the version the caller read, so a cart written to since then is refused (409). `knownVersion`:
+   * one the shop read itself, sent first without pinning (a conflict is sent once more), to spare a read.
+   */
   async updateCartWithActions(
     cartId: string,
     actionsData: unknown[],
     withInventory = false,
-    expectedVersion?: number
+    expectedVersion?: number,
+    knownVersion?: number
   ): Promise<CartResponse> {
     const currentLanguage = await this.getCurrentLanguage()
     const responseBody = await this.updateCartWithActionsRaw(
       cartId,
       actionsData,
-      expectedVersion
+      expectedVersion,
+      knownVersion
     )
     return this.processCartResponse(
       responseBody,
@@ -460,13 +467,19 @@ export class CartService {
       toVariantNumber(variantId),
       readProduct
     )
-    await this.checkStock(cartId, readProduct, offeredId, line.quantity)
+    const readVersion = await this.checkStock(
+      cartId,
+      readProduct,
+      offeredId,
+      line.quantity
+    )
     return this.sendLineItems(
       cartId,
       language,
       [line],
       [offeredId],
-      expectedVersion
+      expectedVersion,
+      readVersion
     )
   }
 
@@ -491,13 +504,16 @@ export class CartService {
       )
   }
 
-  /** InsufficientStockError past the variant's stock (no id: the master), cart lines counted: commercetools does not refuse it in TrackOnly mode, so the shop does. */
+  /**
+   * InsufficientStockError past the variant's stock (no id: the master), cart lines counted: commercetools does not
+   * refuse it in TrackOnly mode, so the shop does. Answers the cart version it read, if it read the cart.
+   */
   private async checkStock(
     cartId: string,
     readProduct: () => Promise<ProductProjection | undefined>,
     variantId: number | undefined,
     added: number
-  ) {
+  ): Promise<number | undefined> {
     const product = await readProduct()
     // An unknown product or variant is left for the add to refuse
     const variant =
@@ -510,15 +526,21 @@ export class CartService {
     if (!product || !variant || available === undefined) {
       return
     }
-    const inCart = async () =>
-      ((await this.getRawCart(cartId)).lineItems ?? [])
-        .filter((line) => line.productId === product.id)
-        .filter((line) => line.variant?.id === variant.id)
-        .reduce((sum, line) => sum + line.quantity, 0)
+    const refused = new InsufficientStockError(toMaxQuantity(available))
     // Past the stock on its own: refused without reading the cart
-    if (added > available || (await inCart()) + added > available) {
-      throw new InsufficientStockError(toMaxQuantity(available))
+    if (added > available) {
+      throw refused
     }
+    const cart = await this.getRawCart(cartId)
+    const inCart = (cart.lineItems ?? [])
+      .filter((line) => line.productId === product.id)
+      .filter((line) => line.variant?.id === variant.id)
+      .reduce((sum, line) => sum + line.quantity, 0)
+    if (inCart + added > available) {
+      throw refused
+    }
+    // The version the add is sent at first, so the cart is not read again
+    return cart.version
   }
 
   /** One update of an addLineItem per line: commercetools applies all of them or none. */
@@ -547,7 +569,8 @@ export class CartService {
     language: string,
     items: CartLineInput[],
     variantIds: (number | undefined)[] | Promise<(number | undefined)[]>,
-    expectedVersion: number | undefined
+    expectedVersion: number | undefined,
+    knownVersion?: number
   ): Promise<CartResponse> {
     // Priced like the product page: by the store's distribution channel. A line keeps its channel for the
     // cart's life, so an unreadable store fails the add rather than adding a line without one
@@ -571,7 +594,8 @@ export class CartService {
       cartId,
       actions,
       true,
-      expectedVersion
+      expectedVersion,
+      knownVersion
     ).catch((error: unknown) => {
       if (isProductNotSoldError(error)) {
         throw new LineItemNotSoldError({ cause: error })

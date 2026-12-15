@@ -10,24 +10,37 @@ import {
 import { useTranslations } from 'next-intl'
 import { cartKeys } from '../cart-keys'
 import { InsufficientStockError } from '@core/contracts/cart/cart'
+import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
 
-export function useAddToCart() {
+/** A refused add: the message the shopper is told, and whether it was refused for stock (the shown stock is stale). */
+export type AddToCartOutcome =
+  | { added: true }
+  | { added: false; message: string; stockChanged: boolean }
+
+/** `showError: false` leaves telling the shopper to the caller, e.g. inside a dialog that hides the toasts. */
+export function useAddToCart({ showError = true } = {}) {
   const { cartService } = useCartService()
   const queryClient = useQueryClient()
   const { setOpen } = useAddToCartModal()
   const tCart = useTranslations('cart.errors')
+  const tCommon = useTranslations('common')
   const handleError = useMutationErrorHandler()
+
+  const messageFor = (error: unknown) =>
+    error instanceof InsufficientStockError
+      ? tCart('insufficientStock', { count: error.availableQuantity })
+      : error instanceof RateLimitError
+        ? tCommon('errors.tooManyRequests')
+        : tCart('addToCart')
 
   const mutation = useBffClientMutation({
     mutationKey: cartKeys.mutations.add(),
     errorMessage: null,
-    onError: (error) =>
-      handleError(
-        error,
-        error instanceof InsufficientStockError
-          ? tCart('insufficientStock', { count: error.availableQuantity })
-          : tCart('addToCart')
-      ),
+    onError: (error) => {
+      if (showError) {
+        handleError(error, messageFor(error))
+      }
+    },
     mutationFn: async ({
       productId,
       variantId,
@@ -50,17 +63,22 @@ export function useAddToCart() {
     },
   })
 
-  /** Whether the line was added; a refusal was already shown to the shopper. */
   const handleAddToCart = async (params: {
     productId: string
     quantity?: number
     variantId?: string
-  }): Promise<boolean> => {
-    const { success } = await mutation.mutateAsync({
+  }): Promise<AddToCartOutcome> => {
+    const result = await mutation.mutateAsync({
       ...params,
       quantity: params.quantity ?? 1,
     })
-    return success
+    return result.success
+      ? { added: true }
+      : {
+          added: false,
+          message: messageFor(result.error),
+          stockChanged: result.error instanceof InsufficientStockError,
+        }
   }
 
   return {

@@ -676,6 +676,32 @@ async function sendsToBff(
   return request
 }
 
+/** Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS. */
+export async function sendsNoBffRequest(
+  page: Page,
+  method: 'POST' | 'DELETE',
+  route: string,
+  act: () => Promise<void>
+) {
+  const sent = page
+    .waitForRequest(
+      (request) =>
+        request.method() === method &&
+        new URL(request.url()).pathname.endsWith(route),
+      // A fixed wait: no request has no state to wait for; the token read and the write take far less on the stack
+      { timeout: NO_REQUEST_WINDOW_MS }
+    )
+    .then(
+      (request) => request.url(),
+      () => undefined
+    )
+  await act()
+  expect(await sent, `a ${method} ${route} request`).toBeUndefined()
+}
+
+/** How long sendsNoBffRequest() watches for a request that should not come. */
+const NO_REQUEST_WINDOW_MS = 1000
+
 /** Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant. */
 export async function addToBasket(
   page: Page,

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useState, type RefObject } from 'react'
 import {
   Sheet,
   SheetBody,
@@ -44,12 +44,16 @@ export function VariantSelectorModal({
   const [selectedOptions, setSelectedOptions] = useState<
     Record<string, string>
   >({})
-  const { handleAddToCart, isPending: isAdding } = useAddToCart()
+  // The open sheet hides the page's toasts from screen readers: a refusal is told in the sheet
+  const { handleAddToCart, isPending: isAdding } = useAddToCart({
+    showError: false,
+  })
+  const [refusal, setRefusal] = useState<string>()
   const { fetch } = useBffFetchClient()
   const stockStatusId = useId()
 
-  useEffect(() => {
-    if (open && !productData) {
+  const loadProduct = useCallback(
+    () =>
       fetch(`/product/slug/${productSlug}/page`)
         .then((response) => response.json())
         .then((data: ProductPageResponse) => {
@@ -57,13 +61,30 @@ export function VariantSelectorModal({
         })
         .catch((error) => {
           console.error('Failed to fetch product data:', error)
-        })
+        }),
+    [fetch, productSlug]
+  )
+
+  useEffect(() => {
+    if (open && !productData) {
+      void loadProduct()
     }
-  }, [open, productSlug, productData, fetch])
+  }, [open, productData, loadProduct])
 
   const isLoading = open && !productData
 
+  // Closed, with or without an add: the next opening reads the product afresh
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      setProductData(null)
+      setSelectedOptions({})
+      setRefusal(undefined)
+    }
+    onOpenChange(next)
+  }
+
   const handleOptionChange = (key: string, value: string) => {
+    setRefusal(undefined)
     setSelectedOptions((prev) => ({ ...prev, [key]: value }))
   }
 
@@ -101,23 +122,27 @@ export function VariantSelectorModal({
         ? t('buyBox.variantOutOfStock')
         : undefined
 
+  const message = refusal ?? stockMessage
+
   const handleAddToBasket = async () => {
     const variantId = getSelectedVariantId()
-    if (!variantId || outOfStock) {
+    if (!variantId || outOfStock || isAdding) {
       return
     }
 
-    // A refused add keeps the sheet and its picks, so the shopper can choose again
-    if (!(await handleAddToCart({ productId, variantId, quantity: 1 }))) {
+    const outcome = await handleAddToCart({ productId, variantId, quantity: 1 })
+    if (outcome.added) {
+      handleOpenChange(false)
       return
     }
-    onOpenChange(false)
-    setProductData(null)
-    setSelectedOptions({})
+    // Refused: the sheet keeps its picks and says why; refused for stock, it shows the stock now
+    setRefusal(outcome.message)
+    if (outcome.stockChanged) {
+      await loadProduct()
+    }
   }
 
   const isAddDisabled =
-    isAdding ||
     isLoading ||
     (productData?.product.configurableOptions &&
       productData.product.configurableOptions.length > 0 &&
@@ -127,7 +152,7 @@ export function VariantSelectorModal({
   return (
     <Sheet
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
     >
       <SheetContent
         className='md:max-w-md'
@@ -164,22 +189,22 @@ export function VariantSelectorModal({
         </SheetBody>
 
         <SheetFooter className='border-t border-gray-200'>
-          {/* Always mounted while open, so picking a sold-out variant announces the message */}
+          {/* Always mounted while open, so a sold-out pick or a refused add is announced */}
           <p
             id={stockStatusId}
             role='status'
             className={cn(
               'text-sm/[1.6] font-bold text-gray-950',
-              stockMessage && 'mb-2'
+              message && 'mb-2'
             )}
           >
-            {stockMessage}
+            {message}
           </p>
           <Button
             onClick={handleAddToBasket}
             disabled={isAddDisabled}
-            // aria-disabled, not disabled: it keeps focus, so the reason it describes is read
-            aria-disabled={outOfStock || undefined}
+            // aria-disabled, not disabled: it keeps focus while adding and when sold out, so its reason is read
+            aria-disabled={outOfStock || isAdding || undefined}
             aria-describedby={stockStatusId}
             className='w-full aria-disabled:pointer-events-none aria-disabled:bg-gray-50 aria-disabled:text-gray-400'
             aria-busy={isAdding}

@@ -24,6 +24,7 @@ import {
   openRoute,
   pickOtherVariant,
   productPage,
+  sendsNoBffRequest,
   readCartLineNames,
 } from '../support/pages'
 import { t } from '../support/i18n'
@@ -63,7 +64,9 @@ test.describe('Error states', { tag: '@errors' }, () => {
 
       // Still focusable, so a keyboard shopper can try it
       await productPage.addToBasket(page).focus()
-      await page.keyboard.press('Enter')
+      await sendsNoBffRequest(page, 'POST', '/cart/items', () =>
+        page.keyboard.press('Enter')
+      )
 
       await expect(productPage.addToBasket(page)).toBeFocused()
       await expect(addToCartDialog.dialog(page)).toHaveCount(0)

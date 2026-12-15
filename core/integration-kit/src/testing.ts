@@ -39,7 +39,10 @@ export interface CommerceContractTarget {
   actAs(owner: CommerceOwner): void
   /** A code the platform accepts; without one, the discount methods are not called */
   discountCode?: string
-  /** A product whose shown variant tracks stock with some left; without one, the stock checks are not run */
+  /**
+   * A product whose shown variant tracks stock with some left, fewer than CART_LINE_ITEM_MAX_QUANTITY (the page shows
+   * no more); without one, the stock checks are not run
+   */
   limitedStockSlug?: string
 }
 
