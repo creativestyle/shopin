@@ -12,7 +12,7 @@ Env are set in the **repo root `.env`**. See [root `.env.example`](../../../.env
 
 ## API client scopes
 
-Create the API client in **Merchant Center → Settings → Developer settings → API clients** (its key becomes `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET`). At start the BFF asks commercetools for the client's token: a rejected client makes commerce (and commercetools sign-in) unavailable, an accepted one has its scopes checked, and any it lacks are logged; `manage_project` covers all of them.
+Create the API client in **Merchant Center → Settings → Developer settings → API clients** (its key becomes `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET`), or let `npm run bootstrap -w @integrations/commercetools-bootstrap` create it with exactly these scopes. At start the BFF asks commercetools for the client's token: a rejected client makes commerce (and commercetools sign-in) unavailable, an accepted one has its scopes checked, and any it lacks are logged; `manage_project` covers all of them.
 
 Every commercetools shop:
 
@@ -38,7 +38,7 @@ Only when the shop can serve a request without commercetools' own sign-in (an ou
 | `manage_shopping_lists`                  | Wishlists                   |
 | `view_shipping_methods` or `view_orders` | Shipping methods for a cart |
 
-Only when `cartFields.writable` names a field (see [Cart fields](#cart-fields)):
+Only when `CART_WRITABLE_FIELDS` names a field (see [Cart fields](#cart-fields)):
 
 | Scopes       | Used for                                         |
 | ------------ | ------------------------------------------------ |
@@ -61,7 +61,7 @@ A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,d
 
 **Assortment** follows the store's Product Selections, read with the store (so a change shows within 5 minutes, in search once commercetools has indexed it). A store without selections, or with only inactive exclusion ones, offers the whole catalog; one whose selections are all inactive, an inclusion one among them, offers nothing. Otherwise category listings, search and suggestions ask Product Search for the store's products only (the `stores` field), a product the store does not offer answers 404 on its page and shows only the variants its selections offer, and adding it (or a variant the store does not offer) to the cart is refused as no longer sold (400 on the cart route); added without a variant, a product gets its first offered one. Listing and search cards do not read variant selections: under a variant-level selection a card still shows the master variant's price and counts every variant. A store that cannot be read keeps its assortment from the read before; until it was read once, listings, search, suggestions, the product page and add to cart fail with a 5xx (502, 503 or 504 depending on the commercetools answer, or 500 when the store key names no store) rather than show the whole catalog or a 404.
 
-**When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `storeKeys` or `COMMERCETOOLS_STORE_KEYS`.
+**When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `storeKeys` or `COMMERCETOOLS_STORE_KEYS`. In an empty project, `npm run bootstrap -w @integrations/commercetools-bootstrap` creates `us-store` (en-US) and `eu-store` (de-DE).
 
 **Shipping-country dropdown** — the address form in checkout reads the store's `countries` list directly from the commercetools Store resource. To control which countries appear in the dropdown:
 
@@ -100,13 +100,13 @@ The delivery estimate shown next to each option in the checkout delivery step, o
 | Field name       | `deliveryTime` (`SHIPPING_METHOD_DELIVERY_TIME_FIELD`) |
 | Field type       | `LocalizedString`                                      |
 
-Create the Type in **Merchant Center → Settings → Project settings → Custom Types** (or through the API), then set a value per language on each shipping method under **Settings → Project settings → Shipping methods**, e.g. `en-US: "2-3 business days"`, `de-DE: "2-3 Werktage"`. The storefront puts the value after a label ("Delivery in {time}" in English, "Lieferzeit: {time}" in German), so enter only the time span.
+Create the Type in **Merchant Center → Settings → Project settings → Custom Types** (or through the API; in an empty project `npm run bootstrap -w @integrations/commercetools-bootstrap` creates it as `shopin-shipping-method`), then set a value per language on each shipping method under **Settings → Project settings → Shipping methods**, e.g. `en-US: "2-3 business days"`, `de-DE: "2-3 Werktage"`. The storefront puts the value after a label ("Delivery in {time}" in English, "Lieferzeit: {time}" in German), so enter only the time span.
 
 Without the Type, or for a method without a value, no delivery time is shown and everything else works as before. A field with a different type (e.g. a plain `String`) is ignored rather than failing the cart or order request.
 
 ## Cart fields
 
-Fields of your own on the cart live in a custom Type with key `shopin-cart` (`CART_TYPE_KEY` in `src/cart-fields.ts`), resource type id `order` (carts and orders share it). Name a field of that Type in `cartFields.writable` to let the shopper set it through `PUT /bff/cart/fields`; the BFF refuses any other name. Add fields the shopper only reads in `cartFields.read`, from any part of the commercetools cart. Values are strings (up to 500 characters), numbers or booleans. The first field set on a cart without a custom Type sets `shopin-cart` on it; a cart that already carries another Type (e.g. an extension's) is refused rather than overwritten. Names follow `^[a-z][A-Za-z0-9]{0,39}$`, at most 20 fields; a field `read` returns outside these limits is left out of the cart.
+Fields of your own on the cart live in a custom Type with key `shopin-cart` (`CART_TYPE_KEY` in `src/cart-fields.ts`), resource type id `order` (carts and orders share it). Name a field of that Type in `CART_WRITABLE_FIELDS` (`integrations/commercetools/core/src/shop-scopes.ts`) to let the shopper set it through `PUT /bff/cart/fields`; the BFF refuses any other name. Add fields the shopper only reads in `cartFields.read`, from any part of the commercetools cart. Values are strings (up to 500 characters), numbers or booleans. The first field set on a cart without a custom Type sets `shopin-cart` on it; a cart that already carries another Type (e.g. an extension's) is refused rather than overwritten. Names follow `^[a-z][A-Za-z0-9]{0,39}$`, at most 20 fields; a field `read` returns outside these limits is left out of the cart.
 
 A writable name must not also be a field of another Type a cart can carry: the cart is read by field name, not by Type (shopper tokens cannot expand it), so that Type's value would show as the shopper's.
 

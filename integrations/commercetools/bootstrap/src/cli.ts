@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { Writable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
-import { bootstrap, type Ask } from './bootstrap'
+import { bootstrap, canType, type Ask } from './bootstrap'
 
 const root = resolve(__dirname, '..', '..', '..', '..')
 const envFile = join(root, '.env')
@@ -47,14 +47,14 @@ async function main() {
   const shop = (
     await import(pathToFileURL(join(root, 'config/shop/shopin.config.ts')).href)
   ).default
-  const canType =
-    process.stdin.isTTY && !process.env.CI && !process.argv.includes('--yes')
   process.exitCode = await bootstrap({
     shop,
     env: process.env,
     envFile,
     fetch,
-    ask: canType ? terminalAsk() : undefined,
+    ask: canType(process.stdin.isTTY, process.env, process.argv)
+      ? terminalAsk()
+      : undefined,
     log: (line) => console.log(line),
   })
 }

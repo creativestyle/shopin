@@ -17,7 +17,7 @@ const choices = (category: Choice | Choice[] | undefined) =>
 export function readShop(
   shop: ShopConfig,
   storeKeysEnv: string | undefined
-): { storeKeys: string[]; outsideSignIn: boolean } {
+): { storeKeys: Record<string, string>; outsideSignIn: boolean } {
   const commerce = choices(shop.commerce).find(
     ({ use }) => use === 'commercetools'
   )
@@ -28,13 +28,7 @@ export function readShop(
   }
   const auth = choices(shop.auth)
   return {
-    storeKeys: [
-      ...new Set(
-        Object.values(
-          resolveStoreKeys(commerce.options.storeKeys, storeKeysEnv)
-        )
-      ),
-    ],
+    storeKeys: resolveStoreKeys(commerce.options.storeKeys, storeKeysEnv),
     outsideSignIn:
       !auth.length || auth.some(({ use }) => use !== 'commercetools'),
   }

@@ -4,7 +4,7 @@ import type { Need } from '@integrations/commercetools-core'
 import type { Call, Credentials } from './commercetools'
 
 /** The name the shop's API client gets in the Merchant Center. */
-export const CLIENT_NAME = 'shopin-storefront'
+const CLIENT_NAME = 'shopin-storefront'
 
 /** A new API client with exactly the given scopes (of a choice, the first); commercetools shows its secret once. */
 export async function createShopClient(

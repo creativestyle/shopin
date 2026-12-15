@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { KINDS, loadSnapshot } from '../snapshot'
+import { forShop, KINDS, loadSnapshot } from '../snapshot'
 
 const snapshot = loadSnapshot()
 
@@ -56,5 +56,22 @@ describe('snapshot', () => {
         }
       }
     }
+  })
+
+  it('the shop part holds only the stores the shop uses, and their channels', () => {
+    // a us-store with both languages: the shipped one has only en-US
+    const both = {
+      ...snapshot,
+      stores: snapshot.stores.map((store) =>
+        store.key === 'us-store'
+          ? { ...store, languages: ['en-US', 'de-DE'] }
+          : store
+      ),
+    }
+    const part = forShop(both, { 'en-US': 'us-store', 'de-DE': 'us-store' })
+    assert.deepEqual(
+      [...part.stores, ...part.channels].map((draft) => draft.key),
+      ['us-store', 'us-distribution']
+    )
   })
 })

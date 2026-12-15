@@ -25,8 +25,15 @@ export type Deps = {
   wait?: Wait
 }
 
+/** Somebody can answer a prompt: a terminal, no `CI`, no `--yes`. */
+export const canType = (
+  isTTY: boolean | undefined,
+  env: Deps['env'],
+  argv: readonly string[]
+): boolean => !!isTTY && !env.CI && !argv.includes('--yes')
+
 /** What the writing client needs (commercetools scopes reference, docs.commercetools.com/api/scopes). */
-const WRITE_SCOPES = [
+export const WRITE_SCOPES = [
   'manage_channels',
   'manage_types',
   'manage_product_types',
@@ -167,7 +174,7 @@ async function run(deps: Deps, used: { admin: boolean }): Promise<void> {
     const client = await createShopClient(
       call,
       project.projectKey,
-      shopScopes(outsideSignIn, false)
+      shopScopes(outsideSignIn)
     )
     try {
       writeEnv(deps.envFile, client)

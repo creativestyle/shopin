@@ -56,7 +56,8 @@ export function fakeProject({
     readsLeft: indexing === 'Indexing' ? pollsUntilActivated + 1 : 0,
   }
   const requests: Request[] = []
-  const tokens = new Map<string, string>()
+  /** access token → its scope names */
+  const tokens = new Map<string, string[]>()
 
   const answer = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status })
@@ -75,7 +76,7 @@ export function fakeProject({
       if (client?.secret !== secret) {
         return answer(401, { error: 'invalid_client' })
       }
-      tokens.set(`token-${id}`, id!)
+      tokens.set(`token-${id}`, client.scopes)
       return answer(200, {
         access_token: `token-${id}`,
         scope: client.scopes.map((s) => `${s}:${KEY}`).join(' '),
@@ -89,8 +90,24 @@ export function fakeProject({
       body,
     })
     const bearer = String(new Headers(init?.headers).get('Authorization'))
-    if (url.origin !== API || !tokens.has(bearer.slice(7))) {
+    const scopes = tokens.get(bearer.slice(7))
+    if (url.origin !== API || !scopes) {
       throw new Error(`unexpected request ${method} ${url}`)
+    }
+    // the resource's scope: manage_<name> for a write, view_ or manage_ for a read; manage_project grants all but
+    // API clients
+    const name =
+      path === '' ? 'project_settings' : path.slice(1).replace(/-/g, '_')
+    const allowed =
+      (name !== 'api_clients' && scopes.includes('manage_project')) ||
+      scopes.includes(`manage_${name}`) ||
+      (method === 'GET' && scopes.includes(`view_${name}`))
+    if (!allowed) {
+      return answer(403, {
+        statusCode: 403,
+        message: `Insufficient scope. One of the following scopes is missing: manage_${name}`,
+        errors: [{ code: 'insufficient_scope' }],
+      })
     }
     if (path === '' && method === 'GET') {
       if (project.status === 'Indexing' && --project.readsLeft <= 0) {

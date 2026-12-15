@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ShopConfig } from '@core/integration-kit'
 import { shopScopes } from '@integrations/commercetools-core'
-import { bootstrap, type Ask } from '../bootstrap'
+import { bootstrap, canType, WRITE_SCOPES, type Ask } from '../bootstrap'
 import { KINDS, loadSnapshot } from '../snapshot'
 import { API, AUTH, fakeProject, KEY } from './fake-project'
 
@@ -73,7 +73,7 @@ const clientScopes = (project: ReturnType<typeof fakeProject>) =>
   ).scope.split(' ')
 
 const scopesOf = (outsideSignIn: boolean) =>
-  shopScopes(outsideSignIn, false).map((need) => `${[need].flat()[0]}:${KEY}`)
+  shopScopes(outsideSignIn).map((need) => `${[need].flat()[0]}:${KEY}`)
 
 const created = (project: ReturnType<typeof fakeProject>) =>
   project
@@ -178,20 +178,35 @@ describe('commercetools bootstrap', () => {
     })
   }
 
-  it('sets up only the stores the shop uses, and their channels', async () => {
+  it('stops before any request when a language is mapped to a store without it, naming the fix', async () => {
     const project = fakeProject({ clients: ADMIN })
-    const shop: ShopConfig = {
-      ...SHOP,
-      commerce: {
-        use: 'commercetools',
-        options: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'us-store' } },
+    const { code, out } = await run(project, {
+      env: {
+        ...ADMIN_ENV,
+        COMMERCETOOLS_STORE_KEYS: 'en-US:us-store,de-DE:us-store',
       },
-    }
-    assert.equal((await run(project, { env: ADMIN_ENV, shop })).code, 0)
-    assert.deepEqual(
-      created(project).filter((key) => /^(stores|channels)\//.test(key)),
-      ['channels/us-distribution', 'stores/us-store']
+      shop: { ...SHOP, commerce: 'commercetools' },
+    })
+    assert.equal(code, 1)
+    assert.match(
+      out,
+      /maps de-DE to the store us-store, whose languages are en-US\. Fix: map de-DE to eu-store/
     )
+    assert.deepEqual(project.requests, [])
+  })
+
+  it('with a client holding exactly the write scopes (no manage_project), sets up the project', async () => {
+    const project = fakeProject({
+      clients: { shop: { secret: 's', scopes: [...WRITE_SCOPES] } },
+    })
+    const { code, out } = await run(project, {
+      env: {
+        COMMERCETOOLS_CLIENT_ID: 'shop',
+        COMMERCETOOLS_CLIENT_SECRET: 's',
+      },
+    })
+    assert.equal(code, 0, out)
+    assert.deepEqual(created(project), snapshotKeys)
   })
 
   it('stops before any request to the project when an admin client cannot create API clients', async () => {
@@ -360,6 +375,39 @@ describe('commercetools bootstrap', () => {
     assert.deepEqual(project.writes(), [])
   })
 
+  for (const [path, name] of [
+    ['stores', 'store'],
+    ['types', 'type'],
+    ['product-types', 'product type'],
+    ['tax-categories', 'tax category'],
+    ['shipping-methods', 'shipping method'],
+    ['categories', 'category'],
+  ] as const) {
+    it(`refuses a ${name} the snapshot does not hold, naming it, and writes nothing`, async () => {
+      const project = fakeProject({
+        clients: ADMIN,
+        resources: { [path]: [{ key: 'foreign-1' }] },
+      })
+      const { code, out } = await run(project, { env: ADMIN_ENV })
+      assert.equal(code, 1)
+      assert.match(out, new RegExp(`\\n  ${name} foreign-1\\n`))
+      assert.deepEqual(project.writes(), [])
+    })
+  }
+
+  it('counts what one page does not show of a refused kind', async () => {
+    const project = fakeProject({
+      clients: ADMIN,
+      resources: {
+        channels: Array.from({ length: 502 }, (_, i) => ({ key: `c-${i}` })),
+      },
+    })
+    const { code, out } = await run(project, { env: ADMIN_ENV })
+    assert.equal(code, 1)
+    assert.match(out, /channel c-0, .*c-499 and 2 more\n/)
+    assert.deepEqual(project.writes(), [])
+  })
+
   it('after a run stopped halfway, creates only what is missing', async () => {
     const project = fakeProject({
       clients: ADMIN,
@@ -420,6 +468,24 @@ describe('commercetools bootstrap', () => {
     assert.equal(code, 1)
     assert.match(out, /names the store de-store/)
     assert.deepEqual(project.requests, [])
+  })
+})
+
+describe('canType', () => {
+  it('at a terminal, without CI or --yes: somebody can type', () => {
+    assert.equal(canType(true, {}, ['node', 'cli.js']), true)
+  })
+
+  it('no terminal: nobody can type', () => {
+    assert.equal(canType(undefined, {}, []), false)
+  })
+
+  it('CI set: nobody can type', () => {
+    assert.equal(canType(true, { CI: 'true' }, []), false)
+  })
+
+  it('--yes: nobody can type', () => {
+    assert.equal(canType(true, {}, ['node', 'cli.js', '--yes']), false)
   })
 })
 

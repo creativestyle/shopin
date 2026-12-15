@@ -20,8 +20,6 @@ It reads the repo-root `.env`: `COMMERCETOOLS_PROJECT_KEY`, `COMMERCETOOLS_API_U
 
 Exit code 0 when done (also when indexing is still running), 1 when it stopped; the reason is printed.
 
-A shop that adds a writable cart field (`cartFields.writable` in the commerce package) needs `view_types` on its API client too: add it in the Merchant Center.
-
 ## Snapshot
 
 One JSON file per kind, commercetools drafts that reference each other by key. The command reads each kind with one paged query and creates with plain `POST`s through `fetch` (types from `@commercetools/platform-sdk`); it needs no SDK client builder for that, and its tests fake the project at the `fetch` level.

@@ -7,19 +7,13 @@ import {
   lackingScopes,
   shopScopes,
 } from '@integrations/commercetools-core'
-import { cartFields } from './cart-fields'
 
 /** The required scopes a granted scope string lacks (`manage_project` covers them all). */
 export const missingScopes = (
   granted: string,
   projectKey: string,
   outsideSignIn: boolean
-): string[] =>
-  lackingScopes(
-    granted,
-    projectKey,
-    shopScopes(outsideSignIn, cartFields.writable.length > 0)
-  )
+): string[] => lackingScopes(granted, projectKey, shopScopes(outsideSignIn))
 
 /**
  * Commerce's check at start: `false` when commercetools rejected the API client; otherwise names any scope it lacks,

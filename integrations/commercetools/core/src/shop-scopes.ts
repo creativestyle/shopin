@@ -29,16 +29,19 @@ const OUTSIDE_SIGN_IN: readonly Need[] = [
   ['view_shipping_methods', 'view_orders'],
 ]
 
-/** The scopes the running shop's API client needs. `cartType`: the shop writes a field of the cart Type. */
-export function shopScopes(
-  outsideSignIn: boolean,
-  cartType: boolean
-): readonly Need[] {
+/**
+ * The cart fields the shopper may set: names of fields of the cart Type (`shopin-cart`). Commerce's `cartFields`
+ * reads them; any name here also gives the shop's API client `view_types`.
+ */
+export const CART_WRITABLE_FIELDS: readonly string[] = []
+
+/** The scopes the running shop's API client needs. */
+export function shopScopes(outsideSignIn: boolean): readonly Need[] {
   return [
     ...ALWAYS,
     ...(outsideSignIn ? OUTSIDE_SIGN_IN : []),
     // The cart Type's id, to tell it from another Type on a cart
-    ...(cartType ? ['view_types'] : []),
+    ...(CART_WRITABLE_FIELDS.length ? ['view_types'] : []),
   ]
 }
 

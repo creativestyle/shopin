@@ -24,7 +24,7 @@ export const KINDS = [
 export type Kind = (typeof KINDS)[number]['path']
 export type Snapshot = Record<Kind, Draft[]>
 
-export const SNAPSHOT_DIR = join(__dirname, '..', 'snapshot')
+const SNAPSHOT_DIR = join(__dirname, '..', 'snapshot')
 
 /** Every resource in the snapshot files. */
 export const loadSnapshot = (dir = SNAPSHOT_DIR): Snapshot =>
@@ -39,12 +39,13 @@ export const loadSnapshot = (dir = SNAPSHOT_DIR): Snapshot =>
     ])
   ) as Snapshot
 
-/** What the shop needs created: only the stores it uses, and their channels. */
+/** What the shop needs created: only the stores it uses, and their channels. `storeKeys`: language → store key. */
 export function forShop(
   snapshot: Snapshot,
-  storeKeys: readonly string[]
+  storeKeys: Readonly<Record<string, string>>
 ): Snapshot {
-  const unknown = storeKeys.filter(
+  const keys = Object.values(storeKeys)
+  const unknown = keys.filter(
     (key) => !snapshot.stores.some((store) => store.key === key)
   )
   if (unknown.length) {
@@ -52,9 +53,19 @@ export function forShop(
       `The shop config names the store ${unknown.join(', ')}; the bootstrap sets up only ${snapshot.stores.map((store) => store.key).join(', ')}. Use those keys in storeKeys or COMMERCETOOLS_STORE_KEYS.`
     )
   }
-  const stores = snapshot.stores.filter((store) =>
-    storeKeys.includes(store.key)
-  )
+  const languagesOf = (key: string) =>
+    snapshot.stores.find((store) => store.key === key)!.languages as string[]
+  for (const [language, key] of Object.entries(storeKeys)) {
+    if (!languagesOf(key).includes(language)) {
+      const fit = snapshot.stores.find((store) =>
+        languagesOf(store.key).includes(language)
+      )
+      throw new Error(
+        `The shop config maps ${language} to the store ${key}, whose languages are ${languagesOf(key).join(', ')}. Fix: ${fit ? `map ${language} to ${fit.key}` : `no store of the bootstrap has ${language}`} in storeKeys or COMMERCETOOLS_STORE_KEYS.`
+      )
+    }
+  }
+  const stores = snapshot.stores.filter((store) => keys.includes(store.key))
   const channels = new Set(
     stores
       .flatMap(
