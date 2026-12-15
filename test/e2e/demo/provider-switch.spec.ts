@@ -14,7 +14,7 @@ import {
   setupPage,
   visitorSelection,
 } from '../journeys/support/pages'
-import { DEMO_INTEGRATIONS } from '../journeys/support/test-data'
+import { DEMO_DEFAULTS, DEMO_INTEGRATIONS } from '../journeys/support/test-data'
 
 const TAGS = ['@desktop', '@priority-high', '@unverified']
 
@@ -30,6 +30,18 @@ test.describe('Demo provider switch', { tag: '@demo' }, () => {
           await expect(setupPage.option(page, category, name)).toBeVisible()
         }
       }
+    }
+  )
+
+  test(
+    "on the defaults, the BFF serves each category with the demo config's first integration",
+    { tag: TAGS },
+    async ({ context }) => {
+      const capabilities = await bffApi(context.request).get<{
+        integrations: Record<string, string | null>
+      }>('capabilities')
+
+      expect(capabilities.integrations).toEqual(DEMO_DEFAULTS)
     }
   )
 

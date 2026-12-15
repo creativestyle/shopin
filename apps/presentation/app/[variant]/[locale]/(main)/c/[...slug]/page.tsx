@@ -9,7 +9,7 @@ import {
 } from '@/features/productCollection/parse-search-params'
 import { getProductCollectionPage } from '@/features/productCollection/get-product-collection-page'
 import { buildProductCollectionPageMetadata } from '@/features/productCollection/build-product-collection-page-metadata'
-import { tryGetSiteBaseUrl } from '@/lib/site-url'
+import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
 import { SITE_NAME } from '@/features/seo/site-metadata'
 import { logger } from '@/lib/logger'
 
