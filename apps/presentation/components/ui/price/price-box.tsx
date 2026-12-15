@@ -34,6 +34,8 @@ function PriceBox({
   recommendedRetailPriceLabel,
   omnibusPriceLabel,
   omnibusInline = false,
+  priceClassName,
+  originalPriceClassName,
   locale,
   ...props
 }: React.ComponentProps<'div'> &
@@ -46,6 +48,8 @@ function PriceBox({
     omnibusPriceLabel?: string
     /** Show the omnibus price in the price row, wrapping when it does not fit. */
     omnibusInline?: boolean
+    priceClassName?: string
+    originalPriceClassName?: string
     locale: string
   }) {
   // A discount to 0 (free) is still a discount: compare with undefined, not truthiness.
@@ -106,7 +110,9 @@ function PriceBox({
             originalPrice: price.regularPriceInCents,
           })}
           taxNote={footer}
-          {...(omnibusInline && { wrapperClassName: 'justify-center' })}
+          className={priceClassName}
+          originalPriceClassName={originalPriceClassName}
+          {...(omnibusInline && { wrapperClassName: 'justify-center gap-x-2' })}
         />
 
         {footer && <span className='sr-only text-gray-900'>{footer}</span>}

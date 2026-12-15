@@ -100,6 +100,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 size='small'
                 omnibusPriceLabel={t('omnibusPrice')}
                 omnibusInline
+                priceClassName='text-base/[1.6] font-bold'
+                originalPriceClassName='text-sm/[1.6] font-normal text-gray-500'
                 className='min-h-px min-w-px shrink-0 grow basis-0 text-center text-base/[1.6] font-bold text-gray-950'
               />
             </div>

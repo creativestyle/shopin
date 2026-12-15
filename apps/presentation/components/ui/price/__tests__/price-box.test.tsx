@@ -7,6 +7,8 @@ interface MockDecoratedPriceProps {
   price: number
   variant?: 'regular' | 'discount' | 'disabled'
   size?: 'small' | 'medium' | 'large'
+  className?: string
+  originalPriceClassName?: string
 }
 
 interface MockFormattedPriceProps extends Omit<
@@ -18,12 +20,20 @@ interface MockFormattedPriceProps extends Omit<
 
 // Mock the child components to focus on PriceBox logic
 jest.mock('../decorated-price', () => ({
-  DecoratedPrice: ({ price, variant, size }: MockDecoratedPriceProps) => (
+  DecoratedPrice: ({
+    price,
+    variant,
+    size,
+    className,
+    originalPriceClassName,
+  }: MockDecoratedPriceProps) => (
     <div
       data-testid='decorated-price'
       data-price={price}
       data-variant={variant}
       data-size={size}
+      data-price-class={className}
+      data-original-price-class={originalPriceClassName}
     >
       DecoratedPrice
     </div>
@@ -250,6 +260,24 @@ describe('PriceBox', () => {
 
       expect(screen.queryByTestId('formatted-price')).not.toBeInTheDocument()
     })
+  })
+
+  it('passes the price and original price classes to the decorated price', () => {
+    render(
+      <PriceBox
+        price={mockPrice}
+        priceClassName='font-bold'
+        originalPriceClassName='text-xs'
+        locale='de'
+      />
+    )
+
+    const decoratedPrice = screen.getByTestId('decorated-price')
+    expect(decoratedPrice).toHaveAttribute('data-price-class', 'font-bold')
+    expect(decoratedPrice).toHaveAttribute(
+      'data-original-price-class',
+      'text-xs'
+    )
   })
 
   it('applies custom className', () => {
