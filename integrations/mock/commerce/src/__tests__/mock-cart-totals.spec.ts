@@ -73,13 +73,14 @@ describe('mock CartService discount across line edits', () => {
     assert.equal(removed.grandTotal.regularPriceInCents, 2000)
   })
 
-  it('never takes the grand total below zero', async () => {
+  it('shows the discount up to the subtotal, never the grand total below zero', async () => {
     const service = createCartService()
     const { id } = await service.createCart()
     const withItem = await service.addToCart(id, 'p-1', undefined, 1)
     await service.addDiscountCode(id, 'SAVE10')
 
     const both = await service.addDiscountCode(id, 'SAVE5')
+    assert.equal(both.discountAmount?.regularPriceInCents, 1000)
     assert.equal(both.grandTotal.regularPriceInCents, 0)
 
     const empty = await service.removeCartItem(
