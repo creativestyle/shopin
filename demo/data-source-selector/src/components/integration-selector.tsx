@@ -112,7 +112,7 @@ export function IntegrationSelector({
                       aria-describedby={descriptionId}
                       // not `disabled`: an unavailable option stays reachable by keyboard, so its reason is read out
                       aria-disabled={!option.selection || undefined}
-                      className={`inline-flex items-center justify-center transition-all duration-200 box-border cursor-pointer px-6 py-3 text-sm font-bold leading-tight rounded-full aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${
+                      className={`inline-flex items-center justify-center transition-all duration-200 box-border cursor-pointer px-6 py-3 text-sm font-bold leading-tight rounded-full aria-disabled:cursor-not-allowed aria-disabled:bg-gray-300 aria-disabled:text-gray-700 ${
                         option.selected
                           ? 'bg-gray-200 text-gray-900 border-2 border-gray-700'
                           : `bg-primary text-white shadow-sm ${option.selection ? 'hover:bg-secondary active:bg-primary' : ''}`

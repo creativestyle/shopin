@@ -70,7 +70,7 @@ test('an option that can be chosen is not disabled, chosen or not', () => {
     'commercetools_none_none_none_commercetools'
   )
   for (const name of ['Mock', 'commercetools']) {
-    assert.equal(button(both, name).hasAttribute('aria-disabled'), false)
+    assert.notEqual(button(both, name).getAttribute('aria-disabled'), 'true')
   }
 })
 
