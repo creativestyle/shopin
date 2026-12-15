@@ -1405,6 +1405,8 @@ test(
 
       const switcher = readFileSync(join(root, DEMO_GENERATED), "utf8");
       assert.match(switcher, /Mock sign-in/);
+      // the descriptor's description too, for the switcher to show
+      assert.match(switcher, /accounts kept in BFF memory/);
       // each sign-in requires its own commerce: the two coupled selections, never a mixed one
       const selections = [
         ...switcher.matchAll(/"([a-z-]+(?:_[a-z-]+){4})"/g),

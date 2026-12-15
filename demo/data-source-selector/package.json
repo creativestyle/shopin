@@ -13,7 +13,7 @@
     "format": "prettier --write ./src",
     "format:check": "prettier --check --ignore-unknown ./src",
     "check-types": "tsc --noEmit",
-    "test": "tsc && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.mjs"
+    "test": "rm -rf .test && tsc -p tsconfig.json --outDir .test --incremental false && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.mjs"
   },
   "dependencies": {
     "@config/constants": "*",
@@ -25,9 +25,11 @@
     "@core/typescript-config": "*",
     "@core/eslint-config": "*",
     "@core/prettier-config": "*",
+    "@testing-library/dom": "10.4.2",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "eslint": "^9.20.1",
+    "jsdom": "26.1.0",
     "typescript": "^5.7.3"
   }
 }
