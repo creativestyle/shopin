@@ -42,9 +42,9 @@ test.describe(
 
         await orderHistoryPage.orderAgain(page, orderNumber).click()
         await expectReorderedSheet(page, lines)
-        expect(await cartLineItems(api), 'reordered cart lines').toEqual(
-          orderedLines
-        )
+        await expect
+          .poll(() => cartLineItems(api), { message: 'reordered cart lines' })
+          .toEqual(orderedLines)
       }
     )
   }

@@ -219,6 +219,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `plainGet(request, route, options)` _(this file only)_ — A plain GET to a BFF route, without a session's CSRF token; `headers` are sent too.
 - `bffStatus(request, route, options)` — Status of a plain GET to a BFF route, e.g. bffStatus(request, 'csrf/token').
 - `bffResponse(request, route, headers)` — Status and headers (lower-case names) of a plain GET to a BFF route sent with `headers`, such as an Origin.
+- `readCartLines(api)` _(this file only)_ — The session's cart lines by product, variant and quantity, in order (none without a cart).
 - `cartProductIds(api)` — The product ids in the session's cart, in order (none without a cart).
 - `cartLineItems(api)` — The session's cart lines by product, variant and quantity, sorted so carts filled in another order compare equal.
 - `readProductId(api, path)` — The id of the product at a product page path (`/p/<slug>`, without the locale prefix), in the api's store.

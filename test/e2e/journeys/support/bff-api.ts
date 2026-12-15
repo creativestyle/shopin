@@ -151,30 +151,30 @@ export async function bffResponse(
   return { status: res.status(), headers: res.headers() }
 }
 
+/** The session's cart lines by product, variant and quantity, in order (none without a cart). */
+async function readCartLines(api: ReturnType<typeof bffApi>) {
+  const cart = await api.get<{
+    lineItems: { productId: string; variantId?: string; quantity: number }[]
+  } | null>('cart')
+  return (cart?.lineItems ?? []).map(({ productId, variantId, quantity }) => ({
+    productId,
+    variantId,
+    quantity,
+  }))
+}
+
 /** The product ids in the session's cart, in order (none without a cart). */
 export async function cartProductIds(api: ReturnType<typeof bffApi>) {
-  const cart = await api.get<{ lineItems: { productId: string }[] } | null>(
-    'cart'
-  )
-  return (cart?.lineItems ?? []).map(({ productId }) => productId)
+  return (await readCartLines(api)).map(({ productId }) => productId)
 }
 
 /** The session's cart lines by product, variant and quantity, sorted so carts filled in another order compare equal. */
 export async function cartLineItems(api: ReturnType<typeof bffApi>) {
-  const cart = await api.get<{
-    lineItems: { productId: string; variantId?: string; quantity: number }[]
-  } | null>('cart')
-  return (cart?.lineItems ?? [])
-    .map(({ productId, variantId, quantity }) => ({
-      productId,
-      variantId,
-      quantity,
-    }))
-    .sort((a, b) =>
-      `${a.productId}/${a.variantId}`.localeCompare(
-        `${b.productId}/${b.variantId}`
-      )
+  return (await readCartLines(api)).sort((a, b) =>
+    `${a.productId}/${a.variantId}`.localeCompare(
+      `${b.productId}/${b.variantId}`
     )
+  )
 }
 
 /** The id of the product at a product page path (`/p/<slug>`, without the locale prefix), in the api's store. */
