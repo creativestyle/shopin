@@ -20,7 +20,7 @@ import { HttpError } from '@/lib/error-utils'
 import { JsonLd } from '@/features/seo/json-ld'
 import { buildProductJsonLd } from '@/features/seo/build-product-json-ld'
 import { buildBreadcrumbJsonLd } from '@/features/seo/build-breadcrumb-json-ld'
-import { tryGetSiteBaseUrl } from '@/lib/site-url'
+import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
 import { resolveProductCanonicalUrl } from './build-product-page-metadata'
 
 interface ProductPageProps {
