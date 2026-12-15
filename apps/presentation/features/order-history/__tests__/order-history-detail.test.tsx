@@ -253,11 +253,15 @@ describe('OrderHistoryDetail', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('lists each delivery with its items and every parcel', () => {
+  /** The delivery card under the heading `name`. */
+  const deliveryCard = (name: string) =>
+    screen.getByRole('heading', { name }).closest('li') as HTMLElement
+
+  it('lists each delivery with the items and quantities it sent and every parcel', () => {
     const deliveries: DeliveryResponse[] = [
       {
         id: 'delivery-1',
-        createdAt: '2026-01-02T00:00:00.000Z',
+        createdAt: '2026-01-02T12:00:00.000Z',
         items: [{ lineItemId: 'line-1', quantity: 1 }],
         parcels: [
           {
@@ -270,38 +274,44 @@ describe('OrderHistoryDetail', () => {
       },
       {
         id: 'delivery-2',
-        createdAt: '2026-01-03T00:00:00.000Z',
+        createdAt: '2026-01-03T12:00:00.000Z',
+        // line-2 is ordered twice and sent once here
         items: [
-          { lineItemId: 'line-2', quantity: 2 },
+          { lineItemId: 'line-2', quantity: 1 },
           { lineItemId: 'not-an-order-line', quantity: 1 },
         ],
         parcels: [
           { id: 'parcel-2', trackingNumber: 'MC456', carrier: 'Courier' },
           { id: 'parcel-3', carrier: 'Courier' },
+          { id: 'parcel-4', trackingUrl: 'https://carrier.example/p4' },
         ],
       },
     ]
     mockOrder = { ...order, deliveries }
     render(<OrderHistoryDetail orderId='order-1' />)
 
-    const first = screen.getByRole('region', {
-      name: 'orderHistory.deliveryNumber 1',
-    })
+    expect(
+      within(
+        screen.getByRole('region', { name: 'orderHistory.deliveries' })
+      ).getAllByRole('heading', { level: 4 })
+    ).toHaveLength(2)
+
+    const first = deliveryCard('orderHistory.deliveryNumber 1')
     expect(first).toHaveTextContent('Blue Shirt')
     expect(first).not.toHaveTextContent('Red Shoes')
+    expect(first).toHaveTextContent('orderHistory.deliveryShippedOn 01/02/2026')
     expect(
       within(first).getByRole('link', {
         name: 'orderHistory.trackParcelLabel DHL123',
       })
     ).toHaveAttribute('href', 'https://carrier.example/track?id=DHL123')
 
-    const second = screen.getByRole('region', {
-      name: 'orderHistory.deliveryNumber 2',
-    })
+    const second = deliveryCard('orderHistory.deliveryNumber 2')
     const [items] = within(second).getAllByRole('list')
     const itemLines = within(items).getAllByRole('listitem')
     expect(itemLines).toHaveLength(1)
     expect(itemLines[0]).toHaveTextContent('Red Shoes')
+    expect(itemLines[0]).toHaveTextContent('orderHistory.quantity: 1')
     const parcels = within(
       within(second).getByRole('list', { name: 'orderHistory.parcels' })
     ).getAllByRole('listitem')
@@ -312,6 +322,31 @@ describe('OrderHistoryDetail', () => {
     expect(parcels[1]).toHaveTextContent(
       'Courier · orderHistory.trackingPending'
     )
+    expect(parcels[2]).not.toHaveTextContent('orderHistory.trackingPending')
+    expect(
+      within(parcels[2]).getByRole('link', {
+        name: 'orderHistory.trackParcelNewTab',
+      })
+    ).toHaveAttribute('href', 'https://carrier.example/p4')
+  })
+
+  it('shows no empty item or parcel list in a delivery', () => {
+    mockOrder = {
+      ...order,
+      deliveries: [
+        {
+          id: 'delivery-1',
+          createdAt: '2026-01-02T12:00:00.000Z',
+          items: [{ lineItemId: 'not-an-order-line', quantity: 1 }],
+          parcels: [],
+        },
+      ],
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(
+      within(deliveryCard('orderHistory.deliveryNumber 1')).queryByRole('list')
+    ).not.toBeInTheDocument()
   })
 
   it("puts the order's lines back into the cart", async () => {

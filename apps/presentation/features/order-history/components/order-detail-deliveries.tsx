@@ -20,7 +20,9 @@ const OrderDetailParcel: FC<{ parcel: ParcelResponse }> = ({ parcel }) => {
 
   const carrier = parcel.carrier && `${parcel.carrier} · `
 
-  if (!parcel.trackingNumber) {
+  const { trackingNumber, trackingUrl } = parcel
+
+  if (!trackingNumber && !trackingUrl) {
     return (
       <li className='text-gray-500'>
         {carrier}
@@ -33,16 +35,18 @@ const OrderDetailParcel: FC<{ parcel: ParcelResponse }> = ({ parcel }) => {
     <li className='flex flex-wrap items-baseline gap-x-2'>
       <span>
         {carrier}
-        {t('trackingNumber', { trackingNumber: parcel.trackingNumber })}
+        {trackingNumber && t('trackingNumber', { trackingNumber })}
       </span>
-      {parcel.trackingUrl && (
+      {trackingUrl && (
         <a
-          href={parcel.trackingUrl}
+          href={trackingUrl}
           target='_blank'
           rel='noopener noreferrer'
-          aria-label={t('trackParcelLabel', {
-            trackingNumber: parcel.trackingNumber,
-          })}
+          aria-label={
+            trackingNumber
+              ? t('trackParcelLabel', { trackingNumber })
+              : t('trackParcelNewTab')
+          }
           className='font-medium underline'
         >
           {t('trackParcel')}
@@ -59,50 +63,46 @@ const OrderDetailDelivery: FC<{
   locale: string
 }> = ({ delivery, number, lines, locale }) => {
   const t = useTranslations('orderHistory')
-  const headingId = useId()
+  const items = delivery.items.flatMap((item) => {
+    const line = lines.get(item.lineItemId)
+    return line ? [{ ...item, name: line.name }] : []
+  })
 
   return (
-    <li>
-      <section
-        aria-labelledby={headingId}
-        className='rounded-lg border border-gray-200 p-4'
-      >
-        <div className='mb-2 flex flex-wrap items-baseline justify-between gap-x-4'>
-          <h4
-            id={headingId}
-            className='font-medium'
-          >
-            {t('deliveryNumber', { number })}
-          </h4>
-          <span className='text-xs text-gray-500'>
-            {t('deliveryShippedOn', {
-              date: new Date(delivery.createdAt).toLocaleDateString(locale, {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-              }),
-            })}
-          </span>
-        </div>
-        <ul className='mb-3 space-y-1 text-sm'>
-          {delivery.items.map((item) => {
-            const line = lines.get(item.lineItemId)
-            return (
-              line && (
-                <li
-                  key={item.lineItemId}
-                  className='flex justify-between gap-4'
-                >
-                  <span>{line.name}</span>
-                  <span className='shrink-0 text-gray-500'>
-                    {t('quantity')}: {item.quantity}
-                  </span>
-                </li>
-              )
-            )
+    <li className='rounded-lg border border-gray-200 p-4'>
+      <div className='mb-2 flex flex-wrap items-baseline justify-between gap-x-4'>
+        <h4 className='font-medium'>{t('deliveryNumber', { number })}</h4>
+        <span className='text-xs text-gray-500'>
+          {t('deliveryShippedOn', {
+            date: new Date(delivery.createdAt).toLocaleDateString(locale, {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+            }),
           })}
-        </ul>
+        </span>
+      </div>
+      {items.length > 0 && (
         <ul
+          role='list'
+          className='mb-3 space-y-1 text-sm'
+        >
+          {items.map((item) => (
+            <li
+              key={item.lineItemId}
+              className='flex justify-between gap-4'
+            >
+              <span>{item.name}</span>
+              <span className='shrink-0 text-gray-500'>
+                {t('quantity')}: {item.quantity}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {delivery.parcels.length > 0 && (
+        <ul
+          role='list'
           aria-label={t('parcels')}
           className='space-y-1 border-t border-gray-200 pt-3 text-sm'
         >
@@ -113,7 +113,7 @@ const OrderDetailDelivery: FC<{
             />
           ))}
         </ul>
-      </section>
+      )}
     </li>
   )
 }
@@ -144,7 +144,10 @@ export const OrderDetailDeliveries: FC<OrderDetailDeliveriesProps> = ({
       >
         {t('deliveries')}
       </h3>
-      <ul className='space-y-4'>
+      <ul
+        role='list'
+        className='space-y-4'
+      >
         {deliveries.map((delivery, index) => (
           <OrderDetailDelivery
             key={delivery.id}

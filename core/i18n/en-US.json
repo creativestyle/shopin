@@ -633,6 +633,7 @@
     "trackParcel": "Track parcel",
     "trackingPending": "Parcel not tracked yet",
     "trackParcelLabel": "Track parcel {trackingNumber} (opens in a new tab)",
+    "trackParcelNewTab": "Track parcel (opens in a new tab)",
     "columns": {
       "products": "Products",
       "date": "Date",

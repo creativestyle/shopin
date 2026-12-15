@@ -632,7 +632,8 @@
     "trackingNumber": "Sendungsnummer: {trackingNumber}",
     "trackParcel": "Sendung verfolgen",
     "trackingPending": "Paket noch ohne Sendungsverfolgung",
-    "trackParcelLabel": "Sendung {trackingNumber} verfolgen (öffnet in einem neuen Tab)",
+    "trackParcelLabel": "Sendung verfolgen {trackingNumber} (öffnet in einem neuen Tab)",
+    "trackParcelNewTab": "Sendung verfolgen (öffnet in einem neuen Tab)",
     "columns": {
       "products": "Produkte",
       "date": "Datum",
