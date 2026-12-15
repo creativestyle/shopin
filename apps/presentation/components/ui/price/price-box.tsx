@@ -33,6 +33,7 @@ function PriceBox({
   footer,
   recommendedRetailPriceLabel,
   omnibusPriceLabel,
+  omnibusInline = false,
   locale,
   ...props
 }: React.ComponentProps<'div'> &
@@ -43,18 +44,35 @@ function PriceBox({
     footer?: string
     recommendedRetailPriceLabel?: string
     omnibusPriceLabel?: string
+    /** Show the omnibus price in the price row, wrapping when it does not fit. */
+    omnibusInline?: boolean
     locale: string
   }) {
   // A discount to 0 (free) is still a discount: compare with undefined, not truthiness.
   const hasDiscount = price.discountedPriceInCents !== undefined
   const variant = disabled ? 'disabled' : hasDiscount ? 'discount' : 'regular'
+  const omnibusPrice =
+    hasDiscount &&
+    price.omnibusPriceInCents !== undefined &&
+    omnibusPriceLabel ? (
+      <FormattedPrice
+        value={price.omnibusPriceInCents}
+        currency={price.currency}
+        fractionDigits={price.fractionDigits}
+        prefix={omnibusPriceLabel}
+        locale={locale}
+        className={cn('text-xs/[1.6]', omnibusInline ? 'font-normal' : 'mt-1')}
+      />
+    ) : null
 
   return (
     <div>
       <div
         className={cn(
           priceBoxVariants({ size, variant, className }),
-          'flex items-center gap-2'
+          'flex items-center gap-2',
+          omnibusInline &&
+            'flex-wrap items-baseline justify-center gap-x-2 gap-y-0 whitespace-normal'
         )}
         {...props}
       >
@@ -88,23 +106,15 @@ function PriceBox({
             originalPrice: price.regularPriceInCents,
           })}
           taxNote={footer}
+          {...(omnibusInline && { wrapperClassName: 'justify-center' })}
         />
 
         {footer && <span className='sr-only text-gray-900'>{footer}</span>}
+
+        {omnibusInline && omnibusPrice}
       </div>
 
-      {price.discountedPriceInCents !== undefined &&
-        price.omnibusPriceInCents !== undefined &&
-        omnibusPriceLabel && (
-          <FormattedPrice
-            value={price.omnibusPriceInCents}
-            currency={price.currency}
-            fractionDigits={price.fractionDigits}
-            prefix={omnibusPriceLabel}
-            locale={locale}
-            className='mt-1 text-xs/[1.6]'
-          />
-        )}
+      {!omnibusInline && omnibusPrice}
 
       {price.recommendedRetailPriceInCents !== undefined &&
         recommendedRetailPriceLabel && (

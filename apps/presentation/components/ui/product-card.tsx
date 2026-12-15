@@ -81,7 +81,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </div>
       </div>
 
-      <div className='pointer-events-none relative flex w-full shrink-0 flex-col items-center gap-2 bg-white px-4 py-3 lg:gap-4 lg:p-4'>
+      <div className='pointer-events-none relative flex w-full shrink-0 grow flex-col items-center gap-2 bg-white px-4 py-3 lg:grow-0 lg:gap-4 lg:p-4'>
         <div className='relative flex w-full shrink-0 flex-col items-center gap-2'>
           <div className='relative flex w-full shrink-0 flex-col items-center gap-1'>
             <p
@@ -99,13 +99,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 locale={locale}
                 size='small'
                 omnibusPriceLabel={t('omnibusPrice')}
+                omnibusInline
                 className='min-h-px min-w-px shrink-0 grow basis-0 text-center text-base/[1.6] font-bold text-gray-950'
               />
             </div>
           )}
         </div>
         {actions && (
-          <div className='pointer-events-auto relative z-2 flex w-full shrink-0 flex-col gap-2'>
+          <div className='pointer-events-auto relative z-2 mt-auto flex w-full shrink-0 flex-col gap-2'>
             {actions}
           </div>
         )}

@@ -196,6 +196,62 @@ describe('PriceBox', () => {
     expect(screen.queryByTestId('formatted-price')).not.toBeInTheDocument()
   })
 
+  describe('omnibus price', () => {
+    const omnibusPrice: DetailedPriceResponse = {
+      regularPriceInCents: 1000,
+      discountedPriceInCents: 800,
+      omnibusPriceInCents: 900,
+      currency: 'EUR',
+    }
+
+    it('renders below the price row by default', () => {
+      render(
+        <PriceBox
+          price={omnibusPrice}
+          omnibusPriceLabel='30-day best price:'
+          locale='de'
+        />
+      )
+
+      const row = screen.getByTestId('decorated-price').parentElement
+      const omnibus = screen.getByTestId('formatted-price')
+      expect(row).not.toContainElement(omnibus)
+      expect(omnibus).toHaveAttribute(
+        'data-props',
+        expect.stringContaining('"value":900')
+      )
+    })
+
+    it('renders in a wrapping price row when inline', () => {
+      render(
+        <PriceBox
+          price={omnibusPrice}
+          omnibusPriceLabel='30-day best price:'
+          omnibusInline
+          locale='de'
+        />
+      )
+
+      const row = screen.getByTestId('decorated-price').parentElement
+      expect(row).toContainElement(screen.getByTestId('formatted-price'))
+      expect(row).toHaveClass('flex-wrap', 'whitespace-normal')
+      expect(row).not.toHaveClass('whitespace-nowrap')
+    })
+
+    it('is not rendered without a discount, even inline', () => {
+      render(
+        <PriceBox
+          price={{ ...omnibusPrice, discountedPriceInCents: undefined }}
+          omnibusPriceLabel='30-day best price:'
+          omnibusInline
+          locale='de'
+        />
+      )
+
+      expect(screen.queryByTestId('formatted-price')).not.toBeInTheDocument()
+    })
+  })
+
   it('applies custom className', () => {
     render(
       <PriceBox
