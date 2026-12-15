@@ -25,24 +25,24 @@ jest.mock('../hooks/use-register', () => ({
   useRegister: () => ({ registerMutation: { mutateAsync: jest.fn() } }),
 }))
 
+// The loyalty club or its conditions: no shop can configure a loyalty programme yet.
+const CLUB_WORDS = /shopinclub|teilnahmebedingungen/i
+
 describe('RegisterForm terms', () => {
   it.each([
-    [
-      'en-US',
-      enUS,
-      'I have read the terms and conditions and agree to have been informed about the privacy policy.',
-    ],
-    [
-      'de-DE',
-      deDE,
-      'Ich habe die AGB gelesen und bin damit einverstanden, auf die Datenschutzerklärung hingewiesen worden zu sein.',
-    ],
-  ])('%s names the shop terms and no club', (_locale, messages, sentence) => {
+    ['en-US', enUS],
+    ['de-DE', deDE],
+  ])('%s links the shop terms and names no club', (_locale, messages) => {
     mockMessages = messages
     render(<RegisterForm />)
-    // The checkbox is named by its label element. Its exact text is checked here because jsdom's name algorithm
-    // puts a space before the closing "." that browsers don't add.
+    // The checkbox is named by its label element.
     const labelId = screen.getByRole('checkbox').getAttribute('aria-labelledby')
-    expect(document.getElementById(labelId ?? '')?.textContent).toBe(sentence)
+    const label = document.getElementById(labelId ?? '')
+    expect(
+      Array.from(label?.querySelectorAll('a') ?? [], (a) =>
+        a.getAttribute('href')
+      )
+    ).toEqual(['/terms', '/privacy'])
+    expect(label?.textContent).not.toMatch(CLUB_WORDS)
   })
 })
