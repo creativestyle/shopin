@@ -9,6 +9,7 @@ import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
 import { commerceContract } from '@core/integration-kit/testing'
 import { MockApiModule, integration } from '..'
+import { STOCK_PRODUCTS } from '../generators'
 
 let owner: CommerceOwner | undefined
 const silent = () => undefined
@@ -53,6 +54,7 @@ async function contract(sabotage?: (services: Services) => void) {
     services,
     actAs: (next) => (owner = next),
     discountCode: 'SAVE10',
+    limitedStockSlug: STOCK_PRODUCTS.partlySoldOut,
   })
 }
 
@@ -170,14 +172,13 @@ const sabotages: [string, (services: Services) => void, string?][] = [
   ],
   [
     'addLineItems',
-    (s) =>
-      (s.cartService.addLineItems = (id, [first]) =>
-        s.cartService.addToCart(
-          id,
-          first!.productId,
-          first!.variantId,
-          first!.quantity
-        )),
+    (s) => {
+      // Not through addToCart: the mock's addToCart adds through addLineItems
+      const carts = s.cartService
+      const { addLineItems } = carts
+      carts.addLineItems = (id, [first], ...rest) =>
+        addLineItems.call(carts, id, [first!], ...rest)
+    },
     'adds only the first line',
   ],
   [
@@ -193,6 +194,33 @@ const sabotages: [string, (services: Services) => void, string?][] = [
       }
     },
     'adds the lines before the refused one',
+  ],
+  [
+    'getProduct',
+    (s) => {
+      const products = s.productService
+      const { getProduct } = products
+      products.getProduct = async (slug) => {
+        const found = await getProduct.call(products, slug)
+        const variants = found.product.variants?.map(({ id, attributes }) => ({
+          id,
+          attributes,
+        }))
+        return { ...found, product: { ...found.product, variants } }
+      }
+    },
+    'no stock on the variants',
+  ],
+  [
+    'addToCart',
+    (s) => {
+      const carts = s.cartService
+      carts.addToCart = (id, productId, variantId, quantity) =>
+        carts.addLineItems(id, [
+          { productId, variantId, quantity: quantity ?? 1 },
+        ])
+    },
+    'adds past the stock',
   ],
   [
     'getStoreConfig',

@@ -170,7 +170,10 @@ export interface CartService {
   /** NotFoundException also for a cart that already has its order: for the shop it is gone (no second payment). */
   getCart(cartId: string, options?: GetCartOptions): Promise<CartResponse>
   createCart(): Promise<CartResponse>
-  /** LineItemNotSoldError for a product or variant no longer sold, or one outside the store's assortment. */
+  /**
+   * LineItemNotSoldError for a product or variant no longer sold, or one outside the store's assortment;
+   * InsufficientStockError when the cart would then hold more of a stock-tracked variant than its stock.
+   */
   addToCart(
     cartId: string,
     productId: string,

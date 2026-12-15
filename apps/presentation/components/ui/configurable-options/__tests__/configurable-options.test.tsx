@@ -415,6 +415,24 @@ describe('ConfigurableOptions', () => {
     expect(screen.getByRole('button', { name: 'Blue' })).toBeDisabled()
   })
 
+  it('does not name a value out of stock that the picks a parent controls disable', () => {
+    render(
+      <ConfigurableOptions
+        options={sparseOptions}
+        variants={[
+          sparseVariants[0],
+          { ...sparseVariants[1], availableQuantity: 0 },
+        ]}
+        selected={{ color: 'Red', size: 'S' }}
+      />
+    )
+
+    // No Blue in S: a click would fall back to the sold-out Blue M, but it cannot be clicked
+    const blue = screen.getByRole('button', { name: 'Blue' })
+    expect(blue).toBeDisabled()
+    expect(blue).not.toHaveClass('line-through')
+  })
+
   it('preselects options when variants load after the URL already holds a variant ID', () => {
     mockUseVariantUrl.mockReturnValue({
       updateUrl: mockUpdateUrl,
@@ -451,5 +469,98 @@ describe('ConfigurableOptions', () => {
       'aria-pressed',
       'true'
     )
+  })
+
+  it('names a value whose variants are sold out as out of stock, and keeps it selectable', async () => {
+    const user = userEvent.setup()
+    render(
+      <ConfigurableOptions
+        options={[
+          {
+            key: 'size',
+            label: 'Size',
+            type: 'string',
+            options: [{ label: 'S' }, { label: 'M' }],
+          },
+        ]}
+        variants={[
+          {
+            id: '1',
+            attributes: [{ name: 'size', label: 'Size', value: 'S' }],
+          },
+          {
+            id: '2',
+            availableQuantity: 0,
+            attributes: [{ name: 'size', label: 'Size', value: 'M' }],
+          },
+        ]}
+        renderedVariantId='1'
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'S' })).toBeEnabled()
+    const soldOut = screen.getByRole('button', { name: 'optionOutOfStock M' })
+    expect(soldOut).toBeEnabled()
+    expect(soldOut).not.toHaveAttribute('aria-disabled')
+    expect(soldOut).toHaveClass('line-through')
+
+    await user.click(soldOut)
+
+    expect(mockUpdateUrl).toHaveBeenCalledWith('2')
+  })
+
+  it('names a swatch out of stock when the variant a click lands on is sold out', () => {
+    render(
+      <ConfigurableOptions
+        options={[
+          {
+            key: 'color',
+            label: 'Color',
+            type: 'color',
+            options: [
+              { label: 'Red', swatch: '#ff0000' },
+              { label: 'Blue', swatch: '#0000ff' },
+            ],
+          },
+          {
+            key: 'size',
+            label: 'Size',
+            type: 'string',
+            options: [{ label: 'S' }, { label: 'M' }],
+          },
+        ]}
+        variants={[
+          sparseVariants[0],
+          { ...sparseVariants[1], availableQuantity: 0 },
+        ]}
+        renderedVariantId='1'
+      />
+    )
+
+    // No Blue in S: a click falls back to the sold-out Blue M
+    expect(
+      screen.getByRole('button', { name: 'optionOutOfStock Blue' })
+    ).toHaveAttribute('title', 'optionOutOfStock Blue')
+    expect(screen.getByRole('button', { name: 'Red' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'optionOutOfStock M' })
+    ).toBeInTheDocument()
+  })
+
+  it('does not mark a value while one of its variants has stock or tracks none', () => {
+    render(
+      <ConfigurableOptions
+        options={sparseOptions}
+        variants={[
+          { ...sparseVariants[0], availableQuantity: 3 },
+          sparseVariants[1],
+        ]}
+        renderedVariantId='1'
+      />
+    )
+
+    for (const name of ['Red', 'Blue', 'S', 'M']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
   })
 })

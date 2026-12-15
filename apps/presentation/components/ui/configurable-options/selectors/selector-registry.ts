@@ -5,8 +5,11 @@ import { ColorSelector } from './color-selector'
 import { ThumbnailSelector } from './thumbnail-selector'
 import { ValueSelector } from './value-selector'
 
+/** An option as a selector shows it: `outOfStock` when every variant a click on it lands on is sold out. */
+export type SelectorOption = BaseOptionItemResponse & { outOfStock?: boolean }
+
 export type SelectorComponentProps = {
-  options: BaseOptionItemResponse[]
+  options: SelectorOption[]
   value?: string
   onChange?: (value: string) => void
   className?: string

@@ -54,6 +54,36 @@ export function useConfigurableSelection(
     )
   }
 
+  // No variant has these picks: the variant with the clicked value that keeps the most current picks
+  const fallbackFor = (
+    key: string,
+    value: string,
+    nextSelection: Record<string, string>
+  ) =>
+    variants?.some((v) => variantMatchesSelection(v, nextSelection))
+      ? undefined
+      : variants
+          ?.filter((v) => variantMatchesSelection(v, { [key]: value }))
+          .reduce<
+            NonNullable<typeof variants>[number] | undefined
+          >((best, v) => (!best || keptPicks(v, nextSelection) > keptPicks(best, nextSelection) ? v : best), undefined)
+
+  // Sold out: every variant a click on the value can land on has a tracked stock of 0
+  const isCandidateSoldOut = (
+    optionKey: string,
+    candidateValue: string,
+    currentSelection: Record<string, string>
+  ) => {
+    const nextSelection = { ...currentSelection, [optionKey]: candidateValue }
+    const fallback = fallbackFor(optionKey, candidateValue, nextSelection)
+    const reached = fallback
+      ? [fallback]
+      : (variants ?? []).filter((v) =>
+          variantMatchesSelection(v, nextSelection)
+        )
+    return reached.length > 0 && reached.every((v) => v.availableQuantity === 0)
+  }
+
   // Picks a fallback replaced besides the clicked one, for the live region
   const [changedPicks, setChangedPicks] = React.useState<[string, string][]>([])
   const [internalSelected, setInternalSelected] = React.useState<
@@ -88,17 +118,8 @@ export function useConfigurableSelection(
       return
     }
     const nextSelection = { ...internalSelected, [key]: value }
-    // No variant has these picks: keep the click, take the rest from the
-    // variant with it that keeps the most current picks
-    const fallback = variants?.some((v) =>
-      variantMatchesSelection(v, nextSelection)
-    )
-      ? undefined
-      : variants
-          ?.filter((v) => variantMatchesSelection(v, { [key]: value }))
-          .reduce<
-            NonNullable<typeof variants>[number] | undefined
-          >((best, v) => (!best || keptPicks(v, nextSelection) > keptPicks(best, nextSelection) ? v : best), undefined)
+    // No variant has these picks: keep the click, take the rest from the fallback
+    const fallback = fallbackFor(key, value, nextSelection)
     if (fallback) {
       const fallbackSelection = buildSelectionFromVariantId(
         fallback.id,
@@ -143,5 +164,6 @@ export function useConfigurableSelection(
     setSelection: setInternalSelected,
     handleChange,
     isCandidateAvailable,
+    isCandidateSoldOut,
   }
 }

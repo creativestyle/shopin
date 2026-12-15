@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useId, useState, type RefObject } from 'react'
 import {
   Sheet,
   SheetBody,
@@ -17,6 +17,8 @@ import { useTranslations } from 'next-intl'
 import { useBffFetchClient } from '@/lib/bff/core/bff-fetch-client'
 import type { ProductPageResponse } from '@core/contracts/product/product-page'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
+import { cn } from '@/lib/utils'
+import { getProductStock } from '@/features/product/product-stock'
 
 interface VariantSelectorModalProps {
   open: boolean
@@ -44,6 +46,7 @@ export function VariantSelectorModal({
   >({})
   const { handleAddToCart, isPending: isAdding } = useAddToCart()
   const { fetch } = useBffFetchClient()
+  const stockStatusId = useId()
 
   useEffect(() => {
     if (open && !productData) {
@@ -82,13 +85,32 @@ export function VariantSelectorModal({
     return selectedVariant?.id || productData.product.variantId
   }
 
+  const optionCount = productData?.product.configurableOptions?.length ?? 0
+  const allPicked = Object.keys(selectedOptions).length >= optionCount
+  const stock = productData
+    ? getProductStock(
+        productData.product,
+        allPicked ? (getSelectedVariantId() ?? null) : null
+      )
+    : 'inStock'
+  const outOfStock = stock !== 'inStock'
+  const stockMessage =
+    stock === 'outOfStock'
+      ? t('buyBox.productOutOfStock')
+      : stock === 'variantOutOfStock'
+        ? t('buyBox.variantOutOfStock')
+        : undefined
+
   const handleAddToBasket = async () => {
     const variantId = getSelectedVariantId()
-    if (!variantId) {
+    if (!variantId || outOfStock) {
       return
     }
 
-    await handleAddToCart({ productId, variantId, quantity: 1 })
+    // A refused add keeps the sheet and its picks, so the shopper can choose again
+    if (!(await handleAddToCart({ productId, variantId, quantity: 1 }))) {
+      return
+    }
     onOpenChange(false)
     setProductData(null)
     setSelectedOptions({})
@@ -142,10 +164,24 @@ export function VariantSelectorModal({
         </SheetBody>
 
         <SheetFooter className='border-t border-gray-200'>
+          {/* Always mounted while open, so picking a sold-out variant announces the message */}
+          <p
+            id={stockStatusId}
+            role='status'
+            className={cn(
+              'text-sm/[1.6] font-bold text-gray-950',
+              stockMessage && 'mb-2'
+            )}
+          >
+            {stockMessage}
+          </p>
           <Button
             onClick={handleAddToBasket}
             disabled={isAddDisabled}
-            className='w-full'
+            // aria-disabled, not disabled: it keeps focus, so the reason it describes is read
+            aria-disabled={outOfStock || undefined}
+            aria-describedby={stockStatusId}
+            className='w-full aria-disabled:pointer-events-none aria-disabled:bg-gray-50 aria-disabled:text-gray-400'
             aria-busy={isAdding}
           >
             {isAdding ? (

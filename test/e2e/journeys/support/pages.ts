@@ -528,6 +528,12 @@ export const productPage = {
       .buyBox(page)
       .getByRole('group', { name: group, exact: true })
       .getByRole('button', { name: option, exact: true }),
+  /** The buy box's message that the shown variant is out of stock: what Add to cart names as its reason. */
+  soldOutMessage: (page: Page) =>
+    productPage
+      .buyBox(page)
+      .getByRole('status')
+      .filter({ hasText: t('product.buyBox.variantOutOfStock') }),
   // Every integration words its discount badge as the percentage off, e.g. -10%
   discountBadge: (page: Page) => productPage.buyBox(page).getByText(/^-\d+%$/),
   earlierPrice: (page: Page) => productPage.buyBox(page).getByRole('deletion'),

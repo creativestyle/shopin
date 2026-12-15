@@ -4,6 +4,7 @@
 import { ZodError } from 'zod'
 import { CartService } from '../cart-bff-service'
 import { PromoCodeError } from '../../promo-code-error'
+import { InsufficientStockError } from '@core/contracts/cart/cart'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
 import type { BffFetchClient } from '@/lib/bff/types'
 
@@ -106,6 +107,39 @@ describe('CartService.applyDiscountCode', () => {
     await expect(service.applyDiscountCode({ code: 'SAVE10' })).rejects.toThrow(
       RateLimitError
     )
+  })
+})
+
+describe('CartService.addItem', () => {
+  it('throws InsufficientStockError carrying the available quantity from a 400', async () => {
+    const { service } = createService(
+      jsonResponse(400, {
+        statusCode: 400,
+        message: 'Bad request',
+        reason: 'insufficientStock',
+        availableQuantity: 2,
+      })
+    )
+
+    const error = await service
+      .addItem({ productId: 'p-1', variantId: '1', quantity: 3 })
+      .catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(InsufficientStockError)
+    expect(error).toMatchObject({ availableQuantity: 2 })
+  })
+
+  it('keeps the generic error for any other 400', async () => {
+    const { service } = createService(
+      jsonResponse(400, { statusCode: 400, message: 'Bad request' })
+    )
+
+    const error = await service
+      .addItem({ productId: 'p-1', variantId: '1', quantity: 1 })
+      .catch((caught: unknown) => caught)
+
+    expect(error).not.toBeInstanceOf(InsufficientStockError)
+    expect(String(error)).toMatch(/^Error: 400/)
   })
 })
 

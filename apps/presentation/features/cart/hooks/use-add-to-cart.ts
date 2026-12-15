@@ -3,19 +3,31 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCartService } from './use-cart-service'
 import { useAddToCartModal } from '../cart-add-to-cart-modal-provider'
-import { useBffClientMutation } from '@/lib/bff/utils/mutations'
+import {
+  useBffClientMutation,
+  useMutationErrorHandler,
+} from '@/lib/bff/utils/mutations'
 import { useTranslations } from 'next-intl'
 import { cartKeys } from '../cart-keys'
+import { InsufficientStockError } from '@core/contracts/cart/cart'
 
 export function useAddToCart() {
   const { cartService } = useCartService()
   const queryClient = useQueryClient()
   const { setOpen } = useAddToCartModal()
   const tCart = useTranslations('cart.errors')
+  const handleError = useMutationErrorHandler()
 
   const mutation = useBffClientMutation({
     mutationKey: cartKeys.mutations.add(),
-    errorMessage: tCart('addToCart'),
+    errorMessage: null,
+    onError: (error) =>
+      handleError(
+        error,
+        error instanceof InsufficientStockError
+          ? tCart('insufficientStock', { count: error.availableQuantity })
+          : tCart('addToCart')
+      ),
     mutationFn: async ({
       productId,
       variantId,
@@ -38,12 +50,17 @@ export function useAddToCart() {
     },
   })
 
+  /** Whether the line was added; a refusal was already shown to the shopper. */
   const handleAddToCart = async (params: {
     productId: string
     quantity?: number
     variantId?: string
-  }) => {
-    await mutation.mutateAsync({ ...params, quantity: params.quantity ?? 1 })
+  }): Promise<boolean> => {
+    const { success } = await mutation.mutateAsync({
+      ...params,
+      quantity: params.quantity ?? 1,
+    })
+    return success
   }
 
   return {

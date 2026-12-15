@@ -4,10 +4,13 @@ import React, { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from 'next-intl'
 import type { ValueOptionItemResponse } from '@core/contracts/product/option-item'
-import type { SelectorComponentProps } from './selector-registry'
+import type {
+  SelectorComponentProps,
+  SelectorOption,
+} from './selector-registry'
 import { getSelectorLayoutClass } from './selector-utils'
 
-export type SizeOption = ValueOptionItemResponse
+export type SizeOption = SelectorOption & ValueOptionItemResponse
 
 export interface ValueSelectorProps extends SelectorComponentProps {
   options: SizeOption[]
@@ -45,10 +48,16 @@ export const ValueSelector: React.FC<ValueSelectorProps> = ({
                 isSelected
                   ? 'border-2 border-gray-950 bg-white text-gray-950'
                   : 'border-gray-100 text-gray-700 hover:scale-[1.02] hover:border-gray-950 hover:shadow-sm',
+                opt.outOfStock && 'text-gray-500 line-through',
                 opt.disabled &&
                   'cursor-not-allowed border-gray-100 bg-gray-100 text-gray-500'
               )}
               aria-pressed={isSelected}
+              aria-label={
+                opt.outOfStock
+                  ? t('optionOutOfStock', { value: opt.label })
+                  : undefined
+              }
             >
               {opt.label}
             </button>

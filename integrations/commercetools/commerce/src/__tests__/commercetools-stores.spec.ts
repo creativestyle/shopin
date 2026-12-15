@@ -433,6 +433,12 @@ describe('a line added to the cart', () => {
     const client = {
       me: () => ({ carts: () => ({ withId: () => ({ post }) }) }),
     }
+    // The stock check has tests of its own
+    mock.method(
+      CartService.prototype as unknown as { checkStock: () => unknown },
+      'checkStock',
+      async () => undefined
+    )
     mock.method(
       CartService.prototype as unknown as { getCartVersion: () => unknown },
       'getCartVersion',
@@ -465,6 +471,12 @@ describe('a line added to the cart', () => {
     silenceWarnings()
     const { stores } = fakeStoreClient(error)
     const post = mock.fn()
+    // The stock check has tests of its own
+    mock.method(
+      CartService.prototype as unknown as { checkStock: () => unknown },
+      'checkStock',
+      async () => undefined
+    )
     const service = new CartService(
       {
         getClient: () => ({

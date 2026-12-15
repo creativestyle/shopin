@@ -12,6 +12,7 @@ import {
   CartResponseSchema,
   CartVersionConflictError,
   DiscountCodeError,
+  InsufficientStockError,
   LineItemNotSoldError,
 } from '@core/contracts/cart/cart'
 import type {
@@ -52,6 +53,7 @@ import {
   storePriceInCents,
 } from '../generators/shopin-store-product-data'
 import { isProductIdInMockAssortment } from '../helpers/product-in-assortment'
+import { getMockStock } from '../helpers/product-stock'
 import { MOCK_API, type MockApi } from '../client/client.module'
 import {
   MockSessionService,
@@ -296,6 +298,24 @@ export class CartService {
     quantity?: number,
     { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
+    const stock = getMockStock(
+      () => this.mockApi.getFaker(),
+      productId,
+      variantId
+    )
+    if (stock) {
+      // Lines are never merged: the variant's quantity is all its lines', a line without a variant the default one's
+      const inCart = (await this.getCartAt(cartId, expectedVersion)).lineItems
+        .filter((line) => line.productId === productId)
+        .filter(
+          (line) =>
+            (line.variantId ?? stock.defaultVariantId) === stock.variantId
+        )
+        .reduce((sum, line) => sum + line.quantity, 0)
+      if (inCart + (quantity ?? 1) > stock.availableQuantity) {
+        throw new InsufficientStockError(stock.availableQuantity)
+      }
+    }
     return this.addLineItems(
       cartId,
       [{ productId, variantId, quantity: quantity ?? 1 }],

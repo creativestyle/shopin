@@ -9,7 +9,10 @@ import {
 import { ProductSearchResponseSchema } from '@core/contracts/product-search/product-search'
 import { MainNavigationResponseSchema } from '@core/contracts/navigation/main-navigation'
 import { StoreConfigResponseSchema } from '@core/contracts/store-config/store-config'
-import { CartResponseSchema } from '@core/contracts/cart/cart'
+import {
+  CartResponseSchema,
+  InsufficientStockError,
+} from '@core/contracts/cart/cart'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
 import { CustomerResponseSchema } from '@core/contracts/customer/customer'
 import {
@@ -36,6 +39,8 @@ export interface CommerceContractTarget {
   actAs(owner: CommerceOwner): void
   /** A code the platform accepts; without one, the discount methods are not called */
   discountCode?: string
+  /** A product whose shown variant tracks stock with some left; without one, the stock checks are not run */
+  limitedStockSlug?: string
 }
 
 const REFUSED = Symbol('refused')
@@ -235,6 +240,7 @@ export async function commerceContract({
   services: s,
   actAs,
   discountCode,
+  limitedStockSlug,
 }: CommerceContractTarget): Promise<string[]> {
   const problems: string[] = []
   const check = checker(problems)
@@ -273,6 +279,43 @@ export async function commerceContract({
     )
     return cart
   })
+  if (limitedStockSlug) {
+    // The page shows the variant's stock; the cart takes all of it and refuses one more, naming the stock
+    const page = await check('getProduct', ProductResponseSchema, async () => {
+      const found = await s.productService.getProduct(limitedStockSlug)
+      const shown = found.product.variants?.find(
+        (v) => v.id === found.product.variantId
+      )
+      expect(
+        (shown?.availableQuantity ?? 0) > 0,
+        'the stock product’s shown variant has no stock left, or tracks none'
+      )
+      return found
+    })
+    const { id: productId, variantId, variants } = page?.product ?? {}
+    const stock = variants?.find((v) => v.id === variantId)?.availableQuantity
+    if (productId && stock) {
+      const held = async () =>
+        (await carts.getCart(id)).lineItems
+          .filter((l) => l.productId === productId && l.variantId === variantId)
+          .reduce((sum, l) => sum + l.quantity, 0)
+      await check('addToCart', CartResponseSchema, () =>
+        carts.addToCart(id, productId, variantId, stock)
+      )
+      await check('addToCart', undefined, async () => {
+        const refusal = await carts.addToCart(id, productId, variantId, 1).then(
+          () => undefined,
+          (error: unknown) => error
+        )
+        expect(
+          refusal instanceof InsufficientStockError &&
+            refusal.availableQuantity === stock,
+          `one more than the stock (${stock}) is not refused with InsufficientStockError naming it`
+        )
+        expect((await held()) === stock, 'the refused add changed the cart')
+      })
+    }
+  }
   await check('getCart', CartResponseSchema, () => carts.getCart(id))
   await check('getCart recalculate', CartResponseSchema, () =>
     carts.getCart(id, { recalculate: true, withInventory: false })

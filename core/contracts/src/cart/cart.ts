@@ -249,6 +249,24 @@ export class LineItemNotSoldError extends Error {
   }
 }
 
+/** The BFF's 400 body for an add refused for stock: how many of the variant there are in all, at most CART_LINE_ITEM_MAX_QUANTITY. */
+export const InsufficientStockResponseSchema = z.object({
+  reason: z.literal('insufficientStock'),
+  availableQuantity: z.number().int().nonnegative(),
+})
+
+export type InsufficientStockResponse = z.infer<
+  typeof InsufficientStockResponseSchema
+>
+
+/** Thrown by `addToCart` when the cart's quantity of the variant plus the added one exceeds its stock; nothing is added. `availableQuantity` is the stock, at most CART_LINE_ITEM_MAX_QUANTITY. */
+export class InsufficientStockError extends Error {
+  constructor(readonly availableQuantity: number) {
+    super(`Only ${availableQuantity} in stock`)
+    this.name = 'InsufficientStockError'
+  }
+}
+
 /** Thrown when the cart changed after the version the caller checked. */
 export class CartVersionConflictError extends Error {
   constructor() {
