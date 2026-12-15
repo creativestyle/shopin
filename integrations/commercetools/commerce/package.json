@@ -40,7 +40,8 @@
   "devDependencies": {
     "@core/eslint-config": "*",
     "@core/prettier-config": "*",
-    "@core/typescript-config": "*"
+    "@core/typescript-config": "*",
+    "markdown-it": "^14.3.3"
   },
   "peerDependencies": {
     "@nestjs/common": "^11.1.3",

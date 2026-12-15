@@ -1,45 +1,57 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
 /**
- * The README's guide for service staff: offline, reads the file only. A link is the target of an inline link
- * (`](target "title")`), a reference definition (`[ref]: target`) or an HTML `href`, and any bare http(s) URL.
+ * The README's guide for service staff: offline, reads the file only. markdown-it parses the whole README, so a
+ * reference defined anywhere in it resolves, and every link in the section (inline, reference, autolink, linkified
+ * bare URL) is a `link_open` token; code, images and footnotes are not.
  */
-const HEADING = '## Customer search for service staff'
+const HEADING = 'Customer search for service staff'
 const DOCS_PAGE = /^https:\/\/docs\.commercetools\.com\/[^\s/]/
 
-function section(): string | undefined {
-  const readme = readFileSync(
-    join(__dirname, '../../README.md'),
-    'utf8'
-  ).replace(/\r\n/g, '\n')
-  const start = readme.indexOf(`\n${HEADING}\n`)
+// markdown-it ships no types; this is the part of its token the test reads.
+type Token = {
+  type: string
+  tag: string
+  content: string
+  children: Token[] | null
+  attrGet(name: string): string | null
+}
+const MarkdownIt = createRequire(__filename)('markdown-it') as new (options: {
+  linkify: boolean
+}) => { parse(src: string, env: object): Token[] }
+
+function sectionLinks(): string[] | undefined {
+  const tokens = new MarkdownIt({ linkify: true }).parse(
+    readFileSync(join(__dirname, '../../README.md'), 'utf8'),
+    {}
+  )
+  const start = tokens.findIndex(
+    (t, i) => t.type === 'heading_open' && tokens[i + 1]?.content === HEADING
+  )
   if (start === -1) {
     return undefined
   }
-  const end = readme.indexOf('\n## ', start + 1)
-  return readme.slice(start, end === -1 ? undefined : end)
-}
-
-function links(text: string): string[] {
-  const targets =
-    /(?:\]\(\s*<?|^\s*\[[^\]]+\]:\s*<?|href\s*=\s*["']?)([^\s)>"']+)/gim
-  const bare = /\bhttps?:\/\/[^\s)>"']+/gi
-  return [
-    ...[...text.matchAll(targets)].map((m) => m[1]),
-    ...[...text.matchAll(bare)].map((m) => m[0]),
-  ]
+  const end = tokens.findIndex(
+    (t, i) => i > start && t.type === 'heading_open' && t.tag === 'h2'
+  )
+  return tokens
+    .slice(start, end === -1 ? undefined : end)
+    .flatMap((t) => t.children ?? [])
+    .filter((t) => t.type === 'link_open')
+    .map((t) => t.attrGet('href') ?? '')
 }
 
 describe('README: customer search for service staff', () => {
   it('has the section', () => {
-    assert.ok(section(), `README.md has no "${HEADING}" section`)
+    assert.ok(sectionLinks(), `README.md has no "## ${HEADING}" section`)
   })
 
   it('links only to full https pages on docs.commercetools.com', () => {
-    const targets = links(section() ?? '')
+    const targets = sectionLinks() ?? []
     assert.ok(targets.length > 0, 'the section links to no commercetools docs')
     for (const target of targets) {
       assert.match(
