@@ -17,6 +17,8 @@ import {
   createShopinProductCardList,
   PRODUCT_IN_TWO_CATEGORIES,
   generateMockCategoryTree,
+  canonicalCategorySlug,
+  LOCALIZED_CATEGORY,
   buildFacetsFromProducts,
   withShopinVariantSummary,
   isInMockAssortment,
@@ -39,7 +41,7 @@ export class ProductCollectionService {
   ) {}
 
   async getProductCollection(
-    productCollectionSlug: string,
+    requestedSlug: string,
     page: number = MIN_PAGE,
     limit: number = ITEMS_PER_PAGE,
     sort: SortOption = defaultSort('category'),
@@ -48,6 +50,7 @@ export class ProductCollectionService {
     priceMin?: number,
     priceMax?: number
   ): Promise<ProductCollectionResponse> {
+    const productCollectionSlug = canonicalCategorySlug(requestedSlug)
     const faker = this.mockApi.getFaker()
     faker.seed(generateSeed(productCollectionSlug))
     const category = faker.commerce.department()
@@ -115,6 +118,10 @@ export class ProductCollectionService {
       priceRange,
       categoryTree,
       currentCategoryId,
+      ...(productCollectionSlug ===
+        LOCALIZED_CATEGORY.slugByLocale['en-US'] && {
+        slugByLocale: LOCALIZED_CATEGORY.slugByLocale,
+      }),
     }
   }
 

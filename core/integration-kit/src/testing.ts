@@ -523,6 +523,18 @@ export async function commerceContract({
       const read = await s.orderService.getOrder(order?.id ?? '').catch(refused)
       expect(read === REFUSED, 'another owner read the order')
     })
+    // without an order (createOrder failed) an empty number would filter nothing
+    if (order) {
+      await check('getOrders', undefined, async () => {
+        const found = await s.orderService.getOrders({
+          orderNumber: order.orderNumber,
+        })
+        expect(
+          found.total === 0,
+          "another owner's order number listed an order"
+        )
+      })
+    }
   }
   actAs({ customerId: customer.id })
   await check('getOrders', OrdersResponseSchema, async () => {
@@ -533,6 +545,46 @@ export async function commerceContract({
     )
     return orders
   })
+  // filters match what the list shows: the number and the state
+  if (order) {
+    await check('getOrders', OrdersResponseSchema, async () => {
+      const orders = await s.orderService.getOrders({
+        orderNumber: order.orderNumber,
+      })
+      expect(
+        orders.total === 1 && orders.orders[0]?.id === order.id,
+        'the order number did not list exactly its order'
+      )
+      return orders
+    })
+    await check('getOrders', OrdersResponseSchema, async () => {
+      const state = order.orderState
+      const orders = await s.orderService.getOrders({ status: state })
+      expect(
+        orders.orders.some((o) => o.id === order.id) &&
+          orders.orders.every((o) => o.orderState === state),
+        'the status filter did not list only orders in that state'
+      )
+      return orders
+    })
+    // the customer's only order would pass the checks above for filters that do nothing
+    await check('getOrders', OrdersResponseSchema, async () => {
+      const orders = await s.orderService.getOrders({
+        orderNumber: `${order.orderNumber}-none`,
+      })
+      expect(orders.total === 0, 'an order number no order has listed orders')
+      return orders
+    })
+    await check('getOrders', OrdersResponseSchema, async () => {
+      const other = order.orderState === 'Cancelled' ? 'Open' : 'Cancelled'
+      const orders = await s.orderService.getOrders({ status: other })
+      expect(
+        !orders.orders.some((o) => o.id === order.id),
+        'the status filter listed an order in another state'
+      )
+      return orders
+    })
+  }
   await check('addLineItems', CartResponseSchema, async () => {
     const next = await carts.createCart()
     const cart = await carts.addLineItems(next.id, [

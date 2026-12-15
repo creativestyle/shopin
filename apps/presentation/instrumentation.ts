@@ -1,15 +1,24 @@
 /**
- * Runs once before the server takes requests: a throw here stops `next start` (exit 1), so a maintenance value
- * the proxy cannot read fails the start, naming the variable, instead of every page.
+ * Runs once before the server takes requests. Under `next start` Next only logs an error thrown here and keeps
+ * serving, so an invalid SITE_URLS or a maintenance value the proxy cannot read exits the process itself, naming the
+ * variable, instead of failing every page.
  *
  * Next.js emits its own spans once a tracer provider is registered; this registers one only when an OTLP endpoint
  * is configured (OTEL_EXPORTER_OTLP_ENDPOINT), so by default nothing leaves the process.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { getSiteUrls } = await import('@/lib/site-url')
     const { createMaintenance } = await import('@/lib/maintenance')
     const { isSiteHttps } = await import('@/lib/draft-mode')
-    createMaintenance(process.env, isSiteHttps())
+    try {
+      getSiteUrls()
+      createMaintenance(process.env, isSiteHttps())
+    } catch (error) {
+      const { logger } = await import('@/lib/logger')
+      logger.fatal(error instanceof Error ? error.message : String(error))
+      process.exit(1)
+    }
     const { startTracing } = await import('@core/logger-config/tracing')
     const shutdownTracing = startTracing('shopin-storefront')
     if (shutdownTracing) {

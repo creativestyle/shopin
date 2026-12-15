@@ -614,8 +614,12 @@
     "shipping": "Shipping",
     "items": "Items",
     "artNrLabel": "Art.-Nr.: {sku}",
-    "qtyLabel": "Qty:",
+    "unitPrice": "Unit price",
+    "quantity": "Quantity",
+    "lineTotal": "Item total",
     "subtotal": "Subtotal",
+    "discount": "Discount",
+    "discountCodes": "Discount codes: {codes}",
     "shippingWithMethod": "Shipping ({method})",
     "tax": "Tax",
     "total": "Total",
@@ -664,6 +668,15 @@
       "Complete": "Complete",
       "Delivered": "Delivered",
       "Cancelled": "Cancelled"
+    },
+    "filters": {
+      "label": "Filter orders",
+      "orderNumber": "Order number",
+      "search": "Search",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "clear": "Clear filters",
+      "noMatches": "No orders match your filters."
     }
   },
   "carousel": {

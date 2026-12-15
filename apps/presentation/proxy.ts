@@ -22,7 +22,9 @@ import {
   DEFAULT_VARIANT_SEGMENT,
   resolveVariant,
   encodeVariant,
+  withSiteIndex,
 } from '@/lib/variant/variant-key'
+import { resolveSiteIndex } from '@/lib/site-url'
 import {
   isSiteHttps,
   DRAFT_COOKIE_MAX_AGE_SEC,
@@ -109,9 +111,16 @@ function buildRequestContext(
   const isPreview = isPathPreview || (isDraftActive && !isAppRoute)
 
   // Preview always uses the default variant — no A/B testing in editorial preview sessions.
-  const variantKey = isPreview
-    ? DEFAULT_VARIANT_SEGMENT
-    : encodeVariant(resolveVariant((n) => request.cookies.get(n)?.value))
+  // The site index rides on the same segment; an unlisted host adds nothing, so its path is today's.
+  const variantKey = withSiteIndex(
+    isPreview
+      ? DEFAULT_VARIANT_SEGMENT
+      : encodeVariant(resolveVariant((n) => request.cookies.get(n)?.value)),
+    resolveSiteIndex(
+      request.headers.get('host'),
+      request.headers.get('x-forwarded-host')
+    )
+  )
 
   return {
     segments,
@@ -338,6 +347,15 @@ function handleStandardPath(
 
 // ─── Middleware entry point ───────────────────────────────────────────────────
 
+/** A first segment as the router reads it, so `%7E` counts as `~`; undecodable counts as internal too. */
+function decodedFirstSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return '~'
+  }
+}
+
 function route(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl
 
@@ -346,7 +364,7 @@ function route(request: NextRequest): NextResponse {
   // to the clean path. Next.js middleware never re-runs on its own rewrite targets,
   // so our internal ~-prefixed rewrites do NOT trigger this guard.
   const firstSegment = pathname.split('/').filter(Boolean)[0] ?? ''
-  if (hasVariantPrefix(firstSegment)) {
+  if (hasVariantPrefix(decodedFirstSegment(firstSegment))) {
     const stripped = pathname.slice(1 + firstSegment.length) || '/'
     const url = request.nextUrl.clone()
     url.pathname = stripped
