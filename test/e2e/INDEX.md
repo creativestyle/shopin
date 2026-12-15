@@ -8,6 +8,19 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 ### Tests
 
+#### journeys/accessibility/accessibility.spec.ts
+
+- **Accessibility**
+  - the home page breaks no rule
+  - a category page breaks no rule
+  - a product page breaks no rule
+  - the cart with a line breaks no rule
+  - the billing step of checkout breaks no rule
+  - the sign-in page breaks no rule
+  - the open main menu breaks no rule
+  - the open search with suggestions breaks no rule
+  - the open add-to-cart sheet breaks no rule
+
 #### journeys/account/profile.spec.ts
 
 - **Account: profile, addresses, password**
@@ -23,7 +36,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/auth/register-sign-in.spec.ts
 
 - **Register, sign in, guest cart kept**
-  - guest registers and keeps both cart lines
+  - guest registers and keeps both cart lines, before signing in and after
   - customer signs in with a guest line and keeps it beside their earlier line
   - signing out leaves no customer lines in the cart
   - after sign-out the account and orders lead to sign-in without customer data
@@ -42,6 +55,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - the product page shows no loyalty bonus or reserve in store
   - the phone menu links to no store locator or loyalty club
   - the sign-in page promises no points
+  - the sign-up terms name no loyalty club
 
 #### journeys/browse/sorting.spec.ts
 
@@ -154,6 +168,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - closes a dropped route without answering
   - the storefront server goes through the proxy too
 
+#### smoke/site-urls.spec.ts
+
+- **Site URLs per host**
+  - the second listed host gets canonical URLs of its own
+  - a forged x-forwarded-host keeps the default site and sends no Link header
+
 #### smoke/storefront-routes.spec.ts
 
 - **Storefront routes**
@@ -175,6 +195,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - verify e-mail asks for its token
 
 ### Helpers
+
+#### journeys/support/a11y.ts
+
+- `EXCLUDED_RULES` _(this file only)_ — Rules the check leaves out, by axe rule id, each with its reason. The one place for them.
+- `EXCLUDED_ELEMENTS` _(this file only)_ — Elements the check leaves out, by CSS selector, each with its reason. The one place for them.
+- `waitForAnimations(page)` _(this file only)_ — Waits until every finite animation and transition has finished: contrast read mid-fade is wrong.
+- `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule; lists each violation with its elements.
 
 #### journeys/support/bff-api.ts
 
@@ -257,7 +284,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/pages.ts
 
-- `layout`: `header`, `main`, `footer`, `cartLink`, `pageHeadings`
+- `layout`: `header`, `main`, `footer`, `cartLink`, `pageHeadings`, `canonical`
+- `openForwardedFor(page, path, host)` — Opens a route with `x-forwarded-host` set to `host` on every request, as openRoute does, and returns the page response's headers.
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
 - `productLinks(scope, locale)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
 - `productLink(scope, name, locale)` _(this file only)_
@@ -268,10 +296,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
 - `readProductHref(link)` — The product page a product link leads to.
 - `outsideInert(page)` _(this file only)_
-- `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links` — The main navigation: links in the header on desktop, a menu sheet on the phone.
+- `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links`, `megaMenu` — The main navigation: links in the header on desktop, a menu sheet on the phone.
 - `openPhoneMenu(page)` — Opens the phone menu.
 - `siteFrame`: `logo`, `fallbackCopyright` — The frame around every page: the header's logo, and the copyright the footer shows without CMS data.
 - `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
+- `openMegaMenu(page, name)` _(this file only)_ — Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it.
+- `openMainMenu(page, isMobile)` — Opens the main menu: the test-data entry's mega menu on desktop, the menu sheet on the phone.
 - `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
 - `languageName(locale)` _(this file only)_ — A language as the switcher names it, in its own language: English, Deutsch.
 - `languageSwitcher`: `headerOpener`, `blockOpener`, `list`, `option` — The language switcher of the header (desktop) and of the Region & Language block (phone menu, footer).
@@ -382,8 +412,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
 - `orderHistoryPage`: `list`, `orders`, `order`, `viewOrder` — The account's order list, newest first; each order is named by its number.
 - `expectOrderList(page, orderNumbers)` — Checks the order list shows exactly these orders, in this order.
-- `orderDetailPage`: `heading`, `orderNumber`, `lines`, `line`, `address`, `total`
-- `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its one line, the test-data address for shipping and billing, and its total.
+- `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `address`, `total`
+- `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing, and its total.
 - `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
 - `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.
@@ -391,7 +421,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `declineOnDemoPaymentPage(page)` — Declines the payment on the demo payment page and waits for the payment step.
 - `pageTitle(title)` — Matches a document title of this page title: the layout's template ends it with the site name.
 - `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart.
-- `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`.
+- `onOrigin(origin)` — Matches a URL on this origin (scheme, host and port), at any path; Next writes the root as the bare origin.
+- `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`. Returns the response's headers.
 - `findProducts(page, count)` — Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses.
 - `findProductUrls(page, count)` — Opens the test-data category and returns the product pages of `count` products it lists, each under a name no other tile uses.
 - `findProductUrl(page)` — Opens the test-data category and returns the URL of a product it lists.
@@ -427,6 +458,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `PAYMENT_METHOD` — Non-default payment method, as the mock psp (the only payment integration) labels it.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
 - `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
+- `FORGED_HOST` — A host no site lists, sent as x-forwarded-host the way a client could forge it.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
@@ -434,7 +466,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
-- `MISSING_FEATURE_COPY`: `buyBox`, `menuLink`, `signIn` — Copy of features the shop does not have (loyalty bonus, reserve in store, store locator, the loyalty club), in every storefront language: none of it may show again. Not from core/i18n, whose keys for it are gone.
+- `DEMO_DEFAULTS` — Per category, the first integration the demo config names, as the BFF's capabilities report it. It configures no search.
+- `MISSING_FEATURE_COPY`: `buyBox`, `menuLink`, `signUpTerms`, `signIn` — Copy of features the shop does not have (loyalty bonus, reserve in store, store locator, the loyalty club), in every storefront language: none of it may show again. Not from core/i18n, whose keys for it are gone.
 
 #### journeys/support/test-data/mock.ts
 

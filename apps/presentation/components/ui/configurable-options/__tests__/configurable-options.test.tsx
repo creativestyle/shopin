@@ -211,13 +211,13 @@ describe('ConfigurableOptions', () => {
     const sizeLabel = screen.getByText('Size')
     expect(sizeLabel.closest('div')?.textContent).toBe('Size: M')
 
-    // Check that the color button is selected (aria-selected="true")
+    // Check that the color button is selected (aria-pressed="true")
     const blackButton = screen.getByTitle('Black')
-    expect(blackButton).toHaveAttribute('aria-selected', 'true')
+    expect(blackButton).toHaveAttribute('aria-pressed', 'true')
 
-    // Check that the size button is selected (aria-selected="true")
+    // Check that the size button is selected (aria-pressed="true")
     const sizeMButton = screen.getByRole('button', { name: 'M' })
-    expect(sizeMButton).toHaveAttribute('aria-selected', 'true')
+    expect(sizeMButton).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('preselects options when variants load after the URL already holds a variant ID', () => {
@@ -236,7 +236,7 @@ describe('ConfigurableOptions', () => {
 
     const { rerender } = render(<ConfigurableOptions options={options} />)
     expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'false'
     )
 
@@ -253,7 +253,7 @@ describe('ConfigurableOptions', () => {
     )
 
     expect(screen.getByRole('button', { name: 'M' })).toHaveAttribute(
-      'aria-selected',
+      'aria-pressed',
       'true'
     )
   })

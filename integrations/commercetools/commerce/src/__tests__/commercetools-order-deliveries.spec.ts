@@ -1,6 +1,9 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { OrderResponseSchema } from '@core/contracts/order/order'
+import {
+  OrderResponseSchema,
+  ParcelResponseSchema,
+} from '@core/contracts/order/order'
 import { mapOrderToResponse } from '../mappers/order'
 import { OrderApiResponseSchema } from '../schemas/order'
 
@@ -181,5 +184,19 @@ describe('mapOrderToResponse deliveries', () => {
       deliveries[0].parcels.map((p) => p.id),
       ['p-1']
     )
+  })
+})
+
+describe('ParcelResponseSchema trackingUrl', () => {
+  const parcelWith = (trackingUrl: string) =>
+    ParcelResponseSchema.safeParse({ id: 'p-1', trackingUrl }).success
+
+  it('takes a web link', () => {
+    assert.equal(parcelWith('https://carrier.example/track?id=1'), true)
+  })
+
+  it('refuses a script or data link', () => {
+    assert.equal(parcelWith('javascript:alert(1)'), false)
+    assert.equal(parcelWith('data:text/html,<script>alert(1)</script>'), false)
   })
 })

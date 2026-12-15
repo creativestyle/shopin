@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages } from 'next-intl/server'
@@ -16,8 +17,15 @@ import { DemoTrackingTagsWrapper } from './demo-tracking-tags-wrapper'
 import { listLocales, urlPrefixToRfc } from '@config/constants'
 import { imageHosts } from '@/lib/image-loader'
 import { initRouteContext } from '@/lib/request-context/route-context'
-import { isVariantSegment } from '@/lib/variant/variant-key'
+import { isVariantSegment, siteIndexOf } from '@/lib/variant/variant-key'
+import { getSiteUrls } from '@/lib/site-url'
 import { DRAFT_SESSION_SCRIPT } from '@/lib/draft-session-marker'
+import {
+  DEFAULT_OG_IMAGE,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+} from '@/features/seo/site-metadata'
 
 const dmSans = DM_Sans({
   subsets: ['latin'],
@@ -26,6 +34,33 @@ const dmSans = DM_Sans({
 })
 
 export const revalidate = 3600
+
+/** Here, not in the root layout: relative Open Graph and Twitter URLs resolve against this request's site. */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ variant: string }>
+}): Promise<Metadata> {
+  const { variant } = await params
+  return {
+    metadataBase: new URL(
+      getSiteUrls()[siteIndexOf(variant)] ?? 'https://localhost:3000'
+    ),
+    openGraph: {
+      type: 'website',
+      siteName: SITE_NAME,
+      title: SITE_TITLE,
+      description: SITE_DESCRIPTION,
+      images: [DEFAULT_OG_IMAGE],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: SITE_TITLE,
+      description: SITE_DESCRIPTION,
+      images: [DEFAULT_OG_IMAGE.url],
+    },
+  }
+}
 
 export default async function LocaleLayout({
   params,
@@ -36,9 +71,11 @@ export default async function LocaleLayout({
 }) {
   const { variant, locale } = await params
 
+  const siteIndex = siteIndexOf(variant)
   if (
     !isVariantSegment(variant) ||
-    !listLocales().some((l) => l.urlPrefix === locale)
+    !listLocales().some((l) => l.urlPrefix === locale) ||
+    (siteIndex > 0 && siteIndex >= getSiteUrls().length)
   ) {
     notFound()
   }

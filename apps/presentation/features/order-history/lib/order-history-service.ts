@@ -25,7 +25,7 @@ const isReturnErrorCode = (code: unknown): code is ReturnErrorCode =>
  */
 export class OrderHistoryService extends BaseService {
   /**
-   * Get customer's order history with pagination
+   * Get customer's order history with pagination and filters
    * Returns empty orders array if not authenticated
    */
   async getOrders(params?: GetOrdersRequest): Promise<OrdersResponse> {
@@ -35,6 +35,12 @@ export class OrderHistoryService extends BaseService {
     }
     if (params?.offset !== undefined) {
       searchParams.set('offset', params.offset.toString())
+    }
+    if (params?.orderNumber) {
+      searchParams.set('orderNumber', params.orderNumber)
+    }
+    if (params?.status) {
+      searchParams.set('status', params.status)
     }
     const query = searchParams.toString()
     const url = query ? `/order?${query}` : '/order'

@@ -348,7 +348,7 @@
       "confirmPasswordLabel": "Confirm Password",
       "termsTextPrefix": "I have read the ",
       "termsLink": "terms and conditions",
-      "termsTextMiddle": " of this shop and agree to have been informed about the ",
+      "termsTextMiddle": " and agree to have been informed about the ",
       "privacyLink": "privacy policy",
       "termsTextSuffix": ".",
       "submitButton": "register for free",
@@ -615,8 +615,12 @@
     "shipping": "Shipping",
     "items": "Items",
     "artNrLabel": "Art.-Nr.: {sku}",
-    "qtyLabel": "Qty:",
+    "unitPrice": "Unit price",
+    "quantity": "Quantity",
+    "lineTotal": "Item total",
     "subtotal": "Subtotal",
+    "discount": "Discount",
+    "discountCodes": "Discount codes: {codes}",
     "shippingWithMethod": "Shipping ({method})",
     "tax": "Tax",
     "total": "Total",
@@ -630,6 +634,7 @@
     "trackParcel": "Track parcel",
     "trackingPending": "Parcel not tracked yet",
     "trackParcelLabel": "Track parcel {trackingNumber} (opens in a new tab)",
+    "trackParcelNewTab": "Track parcel (opens in a new tab)",
     "columns": {
       "products": "Products",
       "date": "Date",
@@ -713,6 +718,15 @@
         "refunded": "Refunded",
         "notRefunded": "Not refunded"
       }
+    },
+    "filters": {
+      "label": "Filter orders",
+      "orderNumber": "Order number",
+      "search": "Search",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "clear": "Clear filters",
+      "noMatches": "No orders match your filters."
     }
   },
   "carousel": {

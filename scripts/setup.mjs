@@ -35,7 +35,7 @@ const HEADER =
   "// Written by npm run setup from config/shop/shopin.config.ts. Change the config and run setup instead.";
 const DEMO_SCOPE = "@demo/";
 /** The demo packages each app gets with the demo on, and only then */
-const DEMO_DEPENDENCIES = {
+export const DEMO_DEPENDENCIES = {
   presentation: [
     "@demo/data-source-selector",
     "@demo/demo-disclaimer",

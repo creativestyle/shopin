@@ -69,3 +69,17 @@ describe('OrderDetailStatusCard payment method', () => {
     ).not.toBeInTheDocument()
   })
 })
+
+describe('OrderDetailStatusCard order date', () => {
+  it('shows the order date in the active locale', () => {
+    render(
+      <OrderDetailStatusCard
+        // Midday, so no time zone moves the date to another day
+        order={{ ...order(undefined), createdAt: '2026-01-15T12:00:00.000Z' }}
+        locale='de'
+      />
+    )
+
+    expect(screen.getByText('15.01.2026')).toBeInTheDocument()
+  })
+})
