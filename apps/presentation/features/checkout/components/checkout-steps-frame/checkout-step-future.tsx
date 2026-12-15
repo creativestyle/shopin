@@ -100,7 +100,6 @@ export function CheckoutStepFuture({ step }: CheckoutStepFutureProps) {
       <Link
         href={step.route}
         scroll={false}
-        aria-label={stepTitle}
       >
         {content}
       </Link>
