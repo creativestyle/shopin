@@ -20,21 +20,6 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
   const appliedCodes = (order.discountCodes ?? [])
     .filter(({ applied }) => applied)
     .map(({ code }) => code)
-  // Apart from the amounts, which can include automatic promotions; under the last discount row
-  const codesLine = appliedCodes.length > 0 && (
-    <p className='text-xs wrap-anywhere text-gray-500'>
-      {t('discountCodes', { codes: appliedCodes.join(', ') })}
-    </p>
-  )
-  const codesAfter =
-    discounts.onTotal > 0
-      ? 'onTotal'
-      : discounts.shipping?.originalPrice !== undefined
-        ? 'shipping'
-        : discounts.items > 0
-          ? 'items'
-          : undefined
-
   return (
     <div className='space-y-2 border-t border-gray-200 pt-4'>
       <div className='flex justify-between text-sm'>
@@ -47,65 +32,57 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
         />
       </div>
       {discounts.items > 0 && (
-        <div className='text-sm'>
-          <div className='flex justify-between gap-4'>
-            <span>{t('discount')}</span>
-            <FormattedPrice
-              value={-discounts.items}
-              currency={order.currency}
-              fractionDigits={discountFractionDigits}
-              locale={locale}
-              className='shrink-0'
-            />
-          </div>
-          {codesAfter === 'items' && codesLine}
+        <div className='flex justify-between gap-4 text-sm'>
+          <span>{t('discount')}</span>
+          <FormattedPrice
+            value={-discounts.items}
+            currency={order.currency}
+            fractionDigits={discountFractionDigits}
+            locale={locale}
+            className='shrink-0'
+          />
         </div>
       )}
       {order.shippingInfo && discounts.shipping && (
-        <div className='text-sm'>
-          <div className='flex justify-between gap-4'>
-            <span className='min-w-0 break-words'>
-              {t('shippingWithMethod', {
-                method: order.shippingInfo.shippingMethodName,
-              })}
-            </span>
-            {discounts.shipping.originalPrice === undefined ? (
-              <FormattedPrice
-                value={discounts.shipping.price}
-                currency={order.currency}
-                fractionDigits={order.shippingInfo.price.fractionDigits}
-                locale={locale}
-                className='shrink-0'
-              />
-            ) : (
-              <DecoratedPrice
-                price={discounts.shipping.price}
-                originalPrice={discounts.shipping.originalPrice}
-                currency={order.currency}
-                fractionDigits={order.shippingInfo.price.fractionDigits}
-                locale={locale}
-                wrapperClassName='shrink-0'
-                className='text-sm/[1.5] text-gray-500'
-              />
-            )}
-          </div>
-          {codesAfter === 'shipping' && codesLine}
+        <div className='flex justify-between gap-4 text-sm'>
+          <span className='min-w-0 break-words'>
+            {t('shippingWithMethod', {
+              method: order.shippingInfo.shippingMethodName,
+            })}
+          </span>
+          {discounts.shipping.originalPrice === undefined ? (
+            <FormattedPrice
+              value={discounts.shipping.price}
+              currency={order.currency}
+              fractionDigits={order.shippingInfo.price.fractionDigits}
+              locale={locale}
+              className='shrink-0'
+            />
+          ) : (
+            <DecoratedPrice
+              price={discounts.shipping.price}
+              originalPrice={discounts.shipping.originalPrice}
+              currency={order.currency}
+              fractionDigits={order.shippingInfo.price.fractionDigits}
+              locale={locale}
+              wrapperClassName='shrink-0'
+              className='text-sm/[1.5]'
+              originalPriceClassName='text-xs/[1.6] text-gray-500'
+            />
+          )}
         </div>
       )}
       {/* After shipping: it comes off items and shipping together */}
       {discounts.onTotal > 0 && (
-        <div className='text-sm'>
-          <div className='flex justify-between gap-4'>
-            <span>{t('orderDiscount')}</span>
-            <FormattedPrice
-              value={-discounts.onTotal}
-              currency={order.currency}
-              fractionDigits={discountFractionDigits}
-              locale={locale}
-              className='shrink-0'
-            />
-          </div>
-          {codesAfter === 'onTotal' && codesLine}
+        <div className='flex justify-between gap-4 text-sm'>
+          <span>{t('orderDiscount')}</span>
+          <FormattedPrice
+            value={-discounts.onTotal}
+            currency={order.currency}
+            fractionDigits={discountFractionDigits}
+            locale={locale}
+            className='shrink-0'
+          />
         </div>
       )}
       {order.tax && (
@@ -129,6 +106,12 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
           className='font-semibold text-inherit'
         />
       </div>
+      {/* After the total, apart from the rows: amounts can include automatic promotions */}
+      {appliedCodes.length > 0 && (
+        <p className='text-xs wrap-anywhere text-gray-500'>
+          {t('discountCodes', { codes: appliedCodes.join(', ') })}
+        </p>
+      )}
     </div>
   )
 }

@@ -623,7 +623,7 @@
     "subtotal": "Zwischensumme",
     "discount": "Rabatt",
     "orderDiscount": "Bestellrabatt",
-    "discountCodes": "Rabattcodes: {codes}",
+    "discountCodes": "Gutscheincodes: {codes}",
     "shippingWithMethod": "Versand ({method})",
     "tax": "MwSt.",
     "total": "Gesamt",

@@ -44,7 +44,8 @@ export function PriceRow({
             currency={currency}
             fractionDigits={fractionDigits}
             locale={locale}
-            className='text-base/[1.5] text-gray-500'
+            className='text-base/[1.5]'
+            originalPriceClassName='text-sm/[1.6] text-gray-500'
           />
         ) : (
           <FormattedPrice

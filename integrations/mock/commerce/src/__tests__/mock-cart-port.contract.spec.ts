@@ -10,4 +10,14 @@ describeCartPortContract('mock', {
     notYetValid: 'NOTYET',
   },
   writableField: 'giftMessage',
+  shippingAddress: {
+    email: 'ada@example.com',
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    streetName: 'Main Street',
+    streetNumber: '1',
+    postalCode: '10001',
+    city: 'New York',
+    country: 'US',
+  },
 })

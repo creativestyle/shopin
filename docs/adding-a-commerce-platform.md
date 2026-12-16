@@ -51,6 +51,17 @@ The storefront offers every sort in `SORT_OPTIONS` (`config/constants/src/sortin
 search query, offered only by search, see `SORT_OPTIONS_BY_LISTING`): implement each one, in
 an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort.
 
+The cart and order summary shows the money fields as rows that add up to `grandTotal`, all amounts tax-inclusive
+(gross): `subtotal` (the items at their price before cart discounts; sale prices are already in it) minus
+`discountAmount` (every cart discount: on items, on shipping and on the cart total) plus
+`shippingInfo.price.regularPriceInCents` (full shipping). It splits the discount by what it reduces: a shipping
+discount goes into `shippingInfo.price.discountedPriceInCents` (the shipping to pay, at most the full price) and
+shows on the shipping row, `discountOnTotal` (a part of `discountAmount`) gets its own row, and the rest stays on
+the items. Leave both out and the whole discount shows on the items. The cart port contract
+(`core/contracts/src/testing/cart-port.contract.ts`) checks these: the parts fit inside `discountAmount`, the
+discount is at most `subtotal` plus full shipping, and the rows add up to `grandTotal`. Give its setup a
+`shippingAddress` your platform ships to, so shipping is in the sum.
+
 The store config lists at least one shipping country, each one also among the project countries: the checkout
 shipping address offers only the shipping countries; billing addresses and the address book offer the project
 countries.

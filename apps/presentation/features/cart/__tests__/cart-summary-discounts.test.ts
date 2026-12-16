@@ -6,12 +6,10 @@ const eur = (regularPriceInCents: number) => ({
   fractionDigits: 2,
 })
 
-const shipping = (price: number, discountedPrice?: number) => ({
+const shipping = (price: number, discountedPriceInCents?: number) => ({
   shippingMethodId: 'standard',
   shippingMethodName: 'Standard',
-  price: eur(price),
-  discountedPrice:
-    discountedPrice === undefined ? undefined : eur(discountedPrice),
+  price: { ...eur(price), discountedPriceInCents },
 })
 
 describe('summaryDiscounts', () => {
@@ -59,6 +57,38 @@ describe('summaryDiscounts', () => {
       onTotal: 300,
       shipping: { price: 300, originalPrice: 500 },
     })
+  })
+
+  it('never shows a negative item discount when the split exceeds the total', () => {
+    expect(
+      summaryDiscounts({
+        discountAmount: eur(100),
+        discountOnTotal: eur(300),
+        shippingInfo: shipping(500),
+      })
+    ).toEqual({ items: 0, onTotal: 300, shipping: { price: 500 } })
+  })
+
+  it('never shows a negative item discount when the shipping saving exceeds the total', () => {
+    expect(
+      summaryDiscounts({
+        discountAmount: eur(100),
+        shippingInfo: shipping(500, 0),
+      })
+    ).toEqual({
+      items: 0,
+      onTotal: 0,
+      shipping: { price: 0, originalPrice: 500 },
+    })
+  })
+
+  it('ignores a negative discount on the total, without adding it to the items', () => {
+    expect(
+      summaryDiscounts({
+        discountAmount: eur(100),
+        discountOnTotal: eur(-50),
+      })
+    ).toEqual({ items: 100, onTotal: 0, shipping: undefined })
   })
 
   it('shows no shipping until a method is chosen', () => {
