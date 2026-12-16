@@ -27,6 +27,17 @@ The store assortment (store = language) is `STORE_ASSORTMENT` in `src/generators
 
 Store-specific product data is `STORE_PRODUCT_DATA` in `src/generators/shopin-store-product-data.ts`; both products are listed first on `e2e-store-product-data`. The en-US store has a published tailoring of `e2e-tailored-product` (Commuter Bike US Edition): its product page shows the tailored name, description, gallery and meta title, and its card the tailored name and image; the de-DE store shows the product's own data. `e2e-store-priced-product` (Incredible Steel Ball) costs 129.00 USD in the en-US store and 99.00 EUR in the de-DE store, without a discount, on its product page, its card and its cart line. Every other cart line costs 10.00.
 
+The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.service.ts`, matched exactly as written; any other code is refused as invalid. Each kind of discount comes off only what it names, at most all of it, as a commercetools cart discount's target does:
+
+| Code                                      | Discount                                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `SAVE10`                                  | 10.00 off the items                                                                              |
+| `SAVE5`                                   | 5.00 off the items                                                                               |
+| `OVER100`                                 | 10.00 off the items while they sum to 100.00 or more; fewer items make it stop applying          |
+| `ORDER5`                                  | 5.00 off the total, items and shipping together (`discountOnTotal`)                              |
+| `SHIP2`                                   | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
+| `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
+
 Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
 
 Orders are placed `Open` with no delivery. Shipping is a back-office step: with `MOCK_COMMERCE_TEST_HOOKS=true`,

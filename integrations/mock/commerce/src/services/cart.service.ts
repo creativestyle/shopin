@@ -148,10 +148,11 @@ function withDiscountCodes(
   const discountAmount = priced(items + shipping + total)
   const shippingInfo = cart.shippingInfo && {
     ...cart.shippingInfo,
-    discountedPrice:
-      shipping > 0
-        ? createShopinPrice(shippingPrice - shipping, cart.currency)
-        : undefined,
+    price: {
+      ...cart.shippingInfo.price,
+      discountedPriceInCents:
+        shipping > 0 ? shippingPrice - shipping : undefined,
+    },
   }
   return {
     ...cart,

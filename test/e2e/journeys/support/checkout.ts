@@ -56,12 +56,15 @@ export async function walkGuestCheckoutToReview(
   page: Page,
   { email, paymentMethod }: { email: string; paymentMethod: string }
 ) {
-  await walkGuestCheckoutToPayment(page, email)
+  await walkGuestCheckoutToPayment(page, { email })
   await choosePaymentMethodAndReview(page, paymentMethod)
 }
 
 /** Walks a guest from an empty cart to the payment step with the test data, the delivery method chosen. */
-export async function walkGuestCheckoutToPayment(page: Page, email: string) {
+export async function walkGuestCheckoutToPayment(
+  page: Page,
+  { email }: { email: string }
+) {
   await addProductToCart(page)
   await openCheckoutFromCart(page)
   await checkoutPages.orderAsGuest(page).click()
@@ -71,7 +74,7 @@ export async function walkGuestCheckoutToPayment(page: Page, email: string) {
   await checkoutPages.continueTo(page, 'billing', 'shipping').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('shipping')))
 
-  await shipToBillingAddressToPayment(page)
+  await shipToBillingAddressAndContinueToPayment(page)
 }
 
 /** On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step. */
@@ -79,12 +82,12 @@ export async function shipToBillingAddressAndReview(
   page: Page,
   paymentMethod: string
 ) {
-  await shipToBillingAddressToPayment(page)
+  await shipToBillingAddressAndContinueToPayment(page)
   await choosePaymentMethodAndReview(page, paymentMethod)
 }
 
 /** On the shipping step: keeps "same as billing", then the test-data delivery method, on to the payment step. */
-export async function shipToBillingAddressToPayment(page: Page) {
+export async function shipToBillingAddressAndContinueToPayment(page: Page) {
   await expect(checkoutPages.sameAsBilling(page)).toBeChecked()
   await checkoutPages.continueTo(page, 'shipping', 'deliveryMethod').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('deliveryMethod')))

@@ -11,9 +11,9 @@ const CT_DISCOUNT_CODE = {
   },
 }
 
-// Codes of the project, any cart, no end date: 5.00 off the cart total (cart discount target totalPrice) and 2.00 off
-// shipping (target shipping), each in USD and EUR
+// Project codes, any cart: 5.00 off the total (totalPrice), 2.00 off shipping
 const CT_ORDER_DISCOUNT_CODE = { code: 'ORDER5', discount: () => 500 }
+// Needs paid shipping: US Delivery is free above $1,000
 const CT_SHIPPING_DISCOUNT_CODE = {
   code: 'SHIP2',
   shippingPrice: (price: number) => Math.max(0, price - 200),

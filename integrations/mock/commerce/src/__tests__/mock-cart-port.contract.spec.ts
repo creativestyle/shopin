@@ -1,7 +1,10 @@
-import { describeCartPortContract } from '@core/contracts/testing/cart-port.contract'
+import {
+  describeCartPortContract,
+  type CartPortContractSetup,
+} from '@core/contracts/testing/cart-port.contract'
 import { createCartService } from './create-cart-service'
 
-describeCartPortContract('mock', {
+const setup: CartPortContractSetup = {
   service: createCartService,
   newCart: async (service) => (await service.createCart()).id,
   discountCodes: {
@@ -20,4 +23,12 @@ describeCartPortContract('mock', {
     city: 'New York',
     country: 'US',
   },
+}
+
+describeCartPortContract('mock', setup)
+
+// Codes off shipping and the total; only the shipping money-fields case has a delivery method for SHIP2 to reduce
+describeCartPortContract('mock, shipping and total codes', {
+  ...setup,
+  discountCodes: { ...setup.discountCodes, valid: ['SHIP2', 'ORDER5'] },
 })
