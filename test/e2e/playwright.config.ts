@@ -171,8 +171,7 @@ export default defineConfig({
       dependencies: ['platform-crossorigin'],
       use: {
         ...devices['Desktop Chrome'],
-        ...journeyUse,
-        // The specs choose each page's language by its URL, not by the run's E2E_LOCALE
+        // Unprefixed pages follow the browser language; the specs expect English
         locale: 'en-US',
         baseURL: MAINTENANCE_APP_BASE,
         storageState: journeyStorageState(MAINTENANCE_APP_BASE),

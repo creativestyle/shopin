@@ -4,10 +4,10 @@ Test code here follows the rules in [AGENTS.md](AGENTS.md): read them before add
 
 Playwright tests against real production builds (not `next dev`), so ISR and cache behaviour is authentic. Two kinds of specs live here:
 
-| Specs                                       | Run against                                                                | Covers                                                                       |
-| ------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Platform (`specs/`)                         | Storefront `:3100` → recording mock BFF `:3001`                            | Variant routing, draft preview, ISR, locales: asserts the exact BFF requests |
-| Journeys (`journeys/`) and smoke (`smoke/`) | Journey stack: storefront `:3200` → fault proxy `:4100` → real BFF `:4101` | Shopper journeys, one route check per route group, the fault proxy           |
+| Specs                                       | Run against                                                                  | Covers                                                                       |
+| ------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Platform (`specs/`)                         | Storefront `:3100` (maintenance specs: `:3300`) → recording mock BFF `:3001` | Variant routing, draft preview, ISR, locales: asserts the exact BFF requests |
+| Journeys (`journeys/`) and smoke (`smoke/`) | Journey stack: storefront `:3200` → fault proxy `:4100` → real BFF `:4101`   | Shopper journeys, one route check per route group, the fault proxy           |
 
 ## Setup
 
@@ -34,7 +34,7 @@ npm run report                                 # open the last HTML report
 npm run test-index                             # rewrite INDEX.md after changing any test or helper
 ```
 
-Playwright starts everything it needs (recording mock BFF, both storefronts, the journey stack) and reuses servers that already run locally. In CI it always starts them fresh. These ports must be free (or hold a server from an earlier run): 3001 (recording mock BFF), 3002 (fake CMS), 3100 (platform storefront), 3200 (journey storefront), 4100 (fault proxy), 4101 (BFF).
+Playwright starts everything it needs (recording mock BFF, the three storefronts, the journey stack) and reuses servers that already run locally. In CI it always starts them fresh. These ports must be free (or hold a server from an earlier run): 3001 (recording mock BFF), 3002 (fake CMS), 3100 (platform storefront), 3200 (journey storefront), 4100 (fault proxy), 4101 (BFF). 3300 (maintenance storefront) must be free whenever the `maintenance` project runs: that storefront always starts fresh, so a leftover server there fails the run.
 
 `npm run e2e` runs in two passes with one run id: every project except `faults`, then the fault specs alone (`E2E_FAULT_RUN=1`), and fails if either pass fails. A filtered run (a file, line, `--grep`, `--last-failed`) skips a pass it leaves without tests, and fails when neither pass has any. A plain `npx playwright test` skips the fault specs; run them with `E2E_FAULT_RUN=1 npx playwright test --project faults`.
 
@@ -46,14 +46,15 @@ Playwright starts everything it needs (recording mock BFF, both storefronts, the
 
 ### Projects
 
-| Project                            | Specs                 | Notes                                                                                            |
-| ---------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
-| `platform`, `platform-crossorigin` | `specs/`              | One worker: the mock BFF has a single shared request log                                         |
-| `desktop`                          | `journeys/`, `smoke/` | Desktop Chrome; runs tests tagged `@desktop`                                                     |
-| `phone`                            | `journeys/`, `smoke/` | Pixel 7 on Chromium; runs tests tagged `@mobile`                                                 |
-| `faults`                           | `**/*.fault.spec.ts`  | One worker, in the second pass of `npm run e2e`: fault rules and cache expiry reach every server |
+| Project                            | Specs                 | Notes                                                                                                                   |
+| ---------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `platform`, `platform-crossorigin` | `specs/`              | One worker: the mock BFF has a single shared request log                                                                |
+| `maintenance`                      | `specs/maintenance/`  | Desktop Chrome in English: unprefixed pages follow the browser language. Its own storefront `:3300` in maintenance mode |
+| `desktop`                          | `journeys/`, `smoke/` | Desktop Chrome; runs tests tagged `@desktop`                                                                            |
+| `phone`                            | `journeys/`, `smoke/` | Pixel 7 on Chromium; runs tests tagged `@mobile`                                                                        |
+| `faults`                           | `**/*.fault.spec.ts`  | One worker, in the second pass of `npm run e2e`: fault rules and cache expiry reach every server                        |
 
-Both storefronts run from the same `build:e2e` output and share its on-disk cache. The browser's BFF URL is baked into that build and points at the journey fault proxy, so browser-side BFF calls from the platform storefront (`:3100`) never reach the recording mock BFF (the real BFF also refuses them by CORS). Platform specs therefore assert only the BFF calls the storefront server makes.
+All three storefronts run from the same `build:e2e` output and share its on-disk cache. The browser's BFF URL is baked into that build and points at the journey fault proxy, so browser-side BFF calls from the platform storefront (`:3100`) never reach the recording mock BFF (the real BFF also refuses them by CORS). Platform specs therefore assert only the BFF calls the storefront server makes.
 
 ### Integrations
 
