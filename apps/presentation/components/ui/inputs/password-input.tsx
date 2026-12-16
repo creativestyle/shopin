@@ -31,8 +31,11 @@ function PasswordInput({ value, ref, ...props }: TextInputProps) {
   // React mirrors a controlled value into the value attribute, so set the DOM property instead
   useLayoutEffect(() => {
     const node = inputRef.current
-    if (node && value !== undefined && node.value !== String(value)) {
-      node.value = String(value)
+    if (node && value !== undefined) {
+      const next = value === null ? '' : String(value)
+      if (node.value !== next) {
+        node.value = next
+      }
     }
   }, [value])
 

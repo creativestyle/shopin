@@ -125,10 +125,14 @@ describe('PasswordInput', () => {
 describe('PasswordInput in a react-hook-form field', () => {
   let resetForm: () => void
   let focusPassword: () => void
+  let resetToNull: () => void
 
   function PasswordForm() {
-    const form = useForm({ defaultValues: { password: '' } })
+    const form = useForm<{ password: string | null }>({
+      defaultValues: { password: '' },
+    })
     resetForm = () => form.reset()
+    resetToNull = () => form.reset({ password: null })
     focusPassword = () => form.setFocus('password')
     return (
       <FormField
@@ -137,6 +141,7 @@ describe('PasswordInput in a react-hook-form field', () => {
         render={({ field }) => (
           <PasswordInput
             {...field}
+            value={field.value as string}
             id='pwd'
             label='Passwort'
           />
@@ -169,6 +174,17 @@ describe('PasswordInput in a react-hook-form field', () => {
     await user.type(input, 'secret')
 
     act(() => resetForm())
+
+    expect(input.value).toBe('')
+  })
+
+  it('clears the input when the field value becomes null', async () => {
+    const user = userEvent.setup()
+    render(<PasswordForm />)
+    const input = screen.getByLabelText('Passwort') as HTMLInputElement
+    await user.type(input, 'secret')
+
+    act(() => resetToNull())
 
     expect(input.value).toBe('')
   })
