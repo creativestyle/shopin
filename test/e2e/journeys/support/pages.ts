@@ -1399,7 +1399,7 @@ export async function requestPasswordReset(page: Page, email: string) {
   await authPages.field(page, 'account.forgotPassword.emailLabel').fill(email)
   await authPages.sendResetLinkButton(page).click()
   await expect(page).toHaveURL(
-    new RegExp(`^[a-z]+://[^/]+${escapeRegExp(ROUTES.forgotPasswordSuccess)}$`)
+    atPath(ROUTES.forgotPasswordSuccess, { query: false })
   )
 }
 
@@ -2056,9 +2056,12 @@ export async function declineOnDemoPaymentPage(page: Page) {
 export const pageTitle = (title: string) =>
   new RegExp(`^${escapeRegExp(title)}( \\| .+)?$`)
 
-/** Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart. */
-export const atPath = (path: string) =>
-  new RegExp(`^[a-z]+://[^/]+${escapeRegExp(path)}(\\?.*)?$`)
+/** Matches the page URL once it is at this storefront path (query string allowed unless `query: false`); /de/cart is not at /cart. */
+export const atPath = (
+  path: string,
+  { query = true }: { query?: boolean } = {}
+) =>
+  new RegExp(`^[a-z]+://[^/]+${escapeRegExp(path)}${query ? '(\\?.*)?' : ''}$`)
 
 /** Matches a URL on this origin (scheme, host and port), at any path; Next writes the root as the bare origin. */
 export const onOrigin = (origin: string) =>
