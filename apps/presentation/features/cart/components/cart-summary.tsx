@@ -37,6 +37,7 @@ export function CartSummary({
           <PromoCodeSection
             label={t('summary.promoCode')}
             appliedCodes={cart.discountCodes}
+            cartVersion={cart.version}
           />
           <Divider />
         </>

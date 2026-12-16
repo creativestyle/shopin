@@ -11,7 +11,8 @@ import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
 import type { CartResponse } from '@core/contracts/cart/cart'
 
 type PromoCodeFeedback =
-  | { type: 'success'; message: string }
+  // cartVersion: the cart the message describes; a later cart change makes it stale.
+  | { type: 'success'; message: string; cartVersion?: number }
   | { type: 'error'; message: string }
   | null
 
@@ -35,7 +36,11 @@ export function usePromoCode() {
     },
     onSuccess: async (data) => {
       await updateCart(data)
-      setFeedback({ type: 'success', message: t('success') })
+      setFeedback({
+        type: 'success',
+        message: t('success'),
+        cartVersion: data.version,
+      })
     },
     onError: (error: unknown) => {
       if (error instanceof RateLimitError) {
@@ -58,7 +63,11 @@ export function usePromoCode() {
     },
     onSuccess: async (data) => {
       await updateCart(data)
-      setFeedback({ type: 'success', message: t('removed') })
+      setFeedback({
+        type: 'success',
+        message: t('removed'),
+        cartVersion: data.version,
+      })
     },
     onError: () => {
       setFeedback({ type: 'error', message: t('errors.generic') })

@@ -248,7 +248,7 @@
       "total": "Gesamtpreis",
       "totalInclTax": "Gesamt inkl. MwSt.",
       "taxNote": "inkl. MwSt.",
-      "promoCode": "Haben Sie einen Aktionscode?"
+      "promoCode": "Haben Sie einen Gutscheincode?"
     },
     "promoCode": {
       "label": "Gutscheincode",

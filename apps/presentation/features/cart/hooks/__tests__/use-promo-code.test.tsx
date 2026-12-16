@@ -32,7 +32,11 @@ beforeEach(() => jest.clearAllMocks())
 
 describe('usePromoCode applyCode', () => {
   it('puts the discounted cart into the cart query and reports success', async () => {
-    const cart = { id: 'cart-1', discountCodes: [{ code: 'SAVE10' }] }
+    const cart = {
+      id: 'cart-1',
+      version: 7,
+      discountCodes: [{ code: 'SAVE10' }],
+    }
     applyDiscountCode.mockResolvedValue(cart)
     const { result, queryClient } = renderWithCart()
 
@@ -43,9 +47,10 @@ describe('usePromoCode applyCode', () => {
     expect(outcome).toMatchObject({ success: true })
     expect(applyDiscountCode).toHaveBeenCalledWith({ code: 'SAVE10' })
     expect(queryClient.getQueryData(cartKeys.all)).toEqual(cart)
-    expect(result.current.feedback).toEqual({
+    expect(result.current.feedback).toStrictEqual({
       type: 'success',
       message: 'cart.promoCode.success',
+      cartVersion: 7,
     })
   })
 
@@ -116,7 +121,7 @@ describe('usePromoCode applyCode', () => {
 
 describe('usePromoCode removeCode', () => {
   it('puts the cart without the code into the cart query and reports it', async () => {
-    const cart = { id: 'cart-1' }
+    const cart = { id: 'cart-1', version: 8 }
     removeDiscountCode.mockResolvedValue(cart)
     const { result, queryClient } = renderWithCart()
 
@@ -127,6 +132,7 @@ describe('usePromoCode removeCode', () => {
     expect(result.current.feedback).toEqual({
       type: 'success',
       message: 'cart.promoCode.removed',
+      cartVersion: 8,
     })
   })
 

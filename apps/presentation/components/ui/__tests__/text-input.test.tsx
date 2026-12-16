@@ -90,6 +90,22 @@ describe('TextInput', () => {
       const icon = input.parentElement?.querySelector('svg[aria-hidden="true"]')
       expect(icon).toBeInTheDocument()
     })
+
+    it('hideStatusIcon leaves out the error icon but keeps the input invalid', () => {
+      render(
+        <TextInput
+          id='code'
+          label='Code'
+          validationState='error'
+          hideStatusIcon
+        />
+      )
+
+      const input = screen.getByRole('textbox', { name: 'Code' })
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(input).not.toHaveClass('pr-12')
+      expect(input.parentElement?.querySelector('svg')).not.toBeInTheDocument()
+    })
   })
 })
 

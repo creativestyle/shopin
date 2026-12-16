@@ -5,7 +5,11 @@ import { PromoCodeSection } from '../promo-code-section'
 const mockApplyCode = jest.fn()
 const mockRemoveCode = jest.fn()
 const mockClearFeedback = jest.fn()
-let mockFeedback: { type: 'success' | 'error'; message: string } | null = null
+let mockFeedback: {
+  type: 'success' | 'error'
+  message: string
+  cartVersion?: number
+} | null = null
 let mockIsApplying = false
 
 jest.mock('next-intl', () => ({
@@ -176,6 +180,43 @@ describe('PromoCodeSection', () => {
     await openSection(user)
 
     expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+  })
+
+  it('drops the success message once the cart changes again', async () => {
+    mockFeedback = {
+      type: 'success',
+      message: 'Promo code applied.',
+      cartVersion: 3,
+    }
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <PromoCodeSection
+        label='Promo code'
+        cartVersion={3}
+      />
+    )
+    await openSection(user)
+    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+
+    rerender(
+      <PromoCodeSection
+        label='Promo code'
+        cartVersion={4}
+      />
+    )
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('shows no status icon on a rejected code, only the red border and message', async () => {
+    mockFeedback = { type: 'error', message: 'This code is not valid.' }
+    const user = userEvent.setup()
+    render(<PromoCodeSection label='Promo code' />)
+    await openSection(user)
+
+    const input = screen.getByRole('textbox', { name: 'cart.promoCode.label' })
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input.parentElement?.querySelector('svg')).not.toBeInTheDocument()
   })
 
   it('links the error message to the input', async () => {

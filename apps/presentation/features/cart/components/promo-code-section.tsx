@@ -17,11 +17,13 @@ import type { DiscountCodeResponse } from '@core/contracts/cart/cart'
 interface PromoCodeSectionProps {
   label: string
   appliedCodes?: DiscountCodeResponse[]
+  cartVersion?: number
 }
 
 export function PromoCodeSection({
   label,
   appliedCodes,
+  cartVersion,
 }: PromoCodeSectionProps) {
   const t = useTranslations('cart.promoCode')
   const inputId = useId()
@@ -36,6 +38,12 @@ export function PromoCodeSection({
     feedback,
     clearFeedback,
   } = usePromoCode()
+
+  // Dropped once the cart changes again (quantity, removal), so it never describes an older total.
+  const successMessage =
+    feedback?.type === 'success' && feedback.cartVersion === cartVersion
+      ? feedback.message
+      : ''
 
   // Prefer a working code; otherwise surface a stale one so it can be removed.
   const appliedCode =
@@ -136,6 +144,8 @@ export function PromoCodeSection({
                   placeholder={t('placeholder')}
                   value={code}
                   autoComplete='off'
+                  // The icon reads as a clear button next to Apply; the border and message show the error.
+                  hideStatusIcon
                   validationState={
                     feedback?.type === 'error' ? 'error' : 'none'
                   }
@@ -172,7 +182,7 @@ export function PromoCodeSection({
             aria-live='polite'
             className='mt-2 text-sm text-green-700 empty:mt-0'
           >
-            {feedback?.type === 'success' ? feedback.message : ''}
+            {successMessage}
           </p>
           <p
             id={errorId}
