@@ -72,8 +72,12 @@ describe('CartSummary', () => {
     )
 
     const shipping = rowOf('cart.summary.shipping')
-    expect(shipping?.querySelector('del')).toHaveTextContent('€5.00')
-    expect(shipping?.querySelector('ins')).toHaveTextContent('€0.00')
+    expect(shipping?.querySelector('del')).toHaveTextContent(
+      'common.originalPrice €5.00'
+    )
+    expect(shipping?.querySelector('ins')).toHaveTextContent(
+      'common.reducedPrice €0.00'
+    )
     expect(screen.queryByText('cart.summary.discount')).not.toBeInTheDocument()
   })
 

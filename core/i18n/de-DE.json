@@ -90,6 +90,8 @@
     },
     "loading": "Lädt...",
     "loadingAriaLabel": "Lädt...",
+    "originalPrice": "Ursprünglicher Preis",
+    "reducedPrice": "Reduzierter Preis",
     "contentFallbackTitle": "Willkommen in unserem Shop",
     "contentFallbackText": "Unsere Produkte finden Sie im Menü oben oder über die Suche.",
     "errors": {
