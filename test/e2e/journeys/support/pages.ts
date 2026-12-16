@@ -1393,12 +1393,14 @@ export async function expectSignInRequired(
   await expect(page.getByText(account.email)).toHaveCount(0)
 }
 
-/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way. */
+/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address. */
 export async function requestPasswordReset(page: Page, email: string) {
   await openRoute(page, ROUTES.forgotPassword)
   await authPages.field(page, 'account.forgotPassword.emailLabel').fill(email)
   await authPages.sendResetLinkButton(page).click()
-  await expect(page).toHaveURL(atPath(ROUTES.forgotPasswordSuccess))
+  await expect(page).toHaveURL(
+    new RegExp(`^[a-z]+://[^/]+${escapeRegExp(ROUTES.forgotPasswordSuccess)}$`)
+  )
 }
 
 /** Checks the forgot-password success page: the same words whether or not the address has an account. */
@@ -2004,7 +2006,7 @@ export const authSubpages = {
   resetPasswordTokenRequired: (page: Page) =>
     page.getByText(t('account.resetPassword.errors.tokenRequired')),
   forgotPasswordSuccess: (page: Page) =>
-    page.getByText(t('account.forgotPassword.successTitle')),
+    h1(page, t('account.forgotPassword.successTitle')),
   forgotPasswordSuccessDescription: (page: Page) =>
     page.getByText(t('account.forgotPassword.successDescription')),
   verifyEmailTokenRequired: (page: Page) =>

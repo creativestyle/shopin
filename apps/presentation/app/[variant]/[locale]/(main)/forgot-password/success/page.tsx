@@ -1,10 +1,8 @@
 import { getTranslations } from 'next-intl/server'
 import { initRouteContext } from '@/lib/request-context/route-context'
 import { Link } from '@/lib/navigation'
-import { Suspense } from 'react'
-import { ForgotPasswordSuccessWithHref } from './forgot-password-success-with-href'
+import { ForgotPasswordSuccess } from '@/features/auth/auth-forgot-password-success'
 import { AuthPageGuard } from '../../auth-page-guard'
-import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import ChevronLeftIcon from '@/public/icons/chevron-left.svg'
 import { StandardContainer } from '@/components/ui/standard-container'
 
@@ -33,9 +31,7 @@ export default async function Page({
         </div>
         <div className='h-px w-full border-t border-gray-200' />
         <div className='mx-auto mt-12 flex w-full max-w-md flex-col items-start px-3 sm:px-6'>
-          <Suspense fallback={<LoadingSpinner className='size-8' />}>
-            <ForgotPasswordSuccessWithHref />
-          </Suspense>
+          <ForgotPasswordSuccess />
         </div>
       </StandardContainer>
     </AuthPageGuard>

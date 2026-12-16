@@ -16,6 +16,7 @@ import {
   MockRefreshTokenService,
   MockRegisterService,
   MockResetPasswordService,
+  readPasswordResetMail,
 } from '..'
 import {
   MockSessionService,
@@ -182,11 +183,9 @@ describe('mock auth services', () => {
     const email = uniqueEmail()
     await registerVerified(services, email)
 
-    const { passwordResetToken } = await services.forgot.forgotPassword({
-      email,
-    })
+    await services.forgot.forgotPassword({ email })
     await services.reset.resetPassword({
-      tokenValue: passwordResetToken ?? '',
+      tokenValue: readPasswordResetMail(email) ?? '',
       newPassword: 'NewSecret456!',
     })
 
@@ -230,14 +229,15 @@ describe('the test inbox, as Nest wires MockAuthModule', () => {
     const email = uniqueEmail()
     await registerVerified(services, email)
     await services.forgot.forgotPassword({ email })
-    const { passwordResetToken } = await services.forgot.forgotPassword({
-      email,
-    })
+    const firstToken = readPasswordResetMail(email)
+    await services.forgot.forgotPassword({ email })
+    const latestToken = readPasswordResetMail(email)
+    assert.notEqual(latestToken, firstToken)
 
     assert.deepEqual(await (await inbox('true'))(email.toUpperCase()), {
       status: 200,
       cacheControl: 'no-store',
-      body: { token: passwordResetToken },
+      body: { token: latestToken },
     })
   })
 

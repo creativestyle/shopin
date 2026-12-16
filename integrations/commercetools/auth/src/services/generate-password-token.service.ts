@@ -19,7 +19,7 @@ export class CommercetoolsGeneratePasswordTokenService {
   /**
    * Generates a password reset token for a customer by email.
    * @param request - ForgotPasswordRequest containing customer email
-   * @returns Password reset token if successful
+   * @returns Success result; the token never leaves the server
    */
   async forgotPassword(
     request: ForgotPasswordRequest
@@ -27,7 +27,8 @@ export class CommercetoolsGeneratePasswordTokenService {
     const serverClient = this.serverClientService.getClient()
 
     try {
-      const tokenResponse = await serverClient
+      // TODO: mail the token to the customer once there is an email service
+      await serverClient
         .customers()
         .passwordToken()
         .post({
@@ -38,7 +39,7 @@ export class CommercetoolsGeneratePasswordTokenService {
         })
         .execute()
 
-      return { success: true, passwordResetToken: tokenResponse.body.value }
+      return { success: true }
     } catch (error) {
       const statusCode = (error as { statusCode?: number }).statusCode
       if (statusCode === 404) {

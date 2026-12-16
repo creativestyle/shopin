@@ -376,7 +376,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `signInAs(page, account)` — Fills and sends the sign-in form and waits for the account overview it leads to.
 - `signOut(page)` — Signs out from the account overview and waits for the sign-in page it leads to.
 - `expectSignInRequired(page, path, account)` — Opens a signed-in route and checks it sends a guest to sign-in without showing the account.
-- `requestPasswordReset(page, email)` — Sends the forgot-password form for `email` and waits for the page saying a link is on its way.
+- `requestPasswordReset(page, email)` — Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address.
 - `expectResetLinkMessage(page)` — Checks the forgot-password success page: the same words whether or not the address has an account.
 - `resetPasswordThroughLink(page, token, password)` — Opens a password reset link, sets `password` and waits for sign-in to confirm the reset.
 - `accountPages`: `overviewHeading`, `ordersHeading`, `logout`, `myDataHeading`, `changePassword`, `myDataTab`
