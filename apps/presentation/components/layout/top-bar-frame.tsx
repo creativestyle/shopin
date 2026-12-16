@@ -17,6 +17,12 @@ const NO_KEYBOARD_INPUT_TYPES = new Set([
   'submit',
 ])
 
+// Share of the layout height an on-screen keyboard leaves visible, at most
+const MAX_VISIBLE_SHARE_WITH_KEYBOARD = 0.75
+
+// Read by scroll-padding-top and sticky offsets
+const TOP_BAR_HEIGHT_PROPERTY = '--top-bar-height'
+
 /** Whether focusing this element opens the on-screen keyboard. */
 function opensKeyboard(target: EventTarget | null) {
   if (target instanceof HTMLInputElement) {
@@ -25,6 +31,15 @@ function opensKeyboard(target: EventTarget | null) {
   return (
     target instanceof HTMLTextAreaElement ||
     (target instanceof HTMLElement && target.isContentEditable)
+  )
+}
+
+/** Whether an on-screen keyboard covers the bottom of the layout viewport. */
+function keyboardIsOpen(viewport: VisualViewport) {
+  const layoutHeight = document.documentElement.clientHeight
+  return (
+    viewport.height * viewport.scale <=
+    layoutHeight * MAX_VISIBLE_SHARE_WITH_KEYBOARD
   )
 }
 
@@ -41,6 +56,28 @@ export function TopBarFrame({
 }: TopBarFrameProps) {
   const ref = useRef<HTMLElement>(null)
 
+  // Focus scrolled into view stays clear of the bar (WCAG 2.4.11)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) {
+      return
+    }
+    const root = document.documentElement
+    const setHeight = () =>
+      root.style.setProperty(
+        TOP_BAR_HEIGHT_PROPERTY,
+        `${element.offsetHeight}px`
+      )
+
+    setHeight()
+    const observer = new ResizeObserver(setHeight)
+    observer.observe(element, { box: 'border-box' })
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty(TOP_BAR_HEIGHT_PROPERTY)
+    }
+  }, [])
+
   useEffect(() => {
     const viewport = window.visualViewport
     const element = ref.current
@@ -48,29 +85,29 @@ export function TopBarFrame({
       return
     }
 
-    // Only under the keyboard: iOS Safari also reports an offset while scrolling, where sticky already holds the bar
-    const update = (focused: EventTarget | null = document.activeElement) => {
-      const offset = opensKeyboard(focused)
-        ? Math.max(0, viewport.offsetTop)
-        : 0
+    // iOS reports an offset while scrolling too, so follow it only under the keyboard
+    const update = () => {
+      const offset =
+        opensKeyboard(document.activeElement) && keyboardIsOpen(viewport)
+          ? Math.max(0, viewport.offsetTop)
+          : 0
       element.style.transform = offset > 0 ? `translateY(${offset}px)` : ''
     }
-    const onViewportChange = () => update()
-    const onFocusIn = (event: FocusEvent) => update(event.target)
-    // While focusout runs, activeElement is not yet the element that takes focus
-    const onFocusOut = (event: FocusEvent) => update(event.relatedTarget)
+    const reset = () => {
+      element.style.transform = ''
+    }
 
     update()
-    viewport.addEventListener('resize', onViewportChange)
-    viewport.addEventListener('scroll', onViewportChange)
-    document.addEventListener('focusin', onFocusIn)
-    document.addEventListener('focusout', onFocusOut)
+    viewport.addEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+    document.addEventListener('focusin', update)
+    document.addEventListener('focusout', reset)
     return () => {
-      viewport.removeEventListener('resize', onViewportChange)
-      viewport.removeEventListener('scroll', onViewportChange)
-      document.removeEventListener('focusin', onFocusIn)
-      document.removeEventListener('focusout', onFocusOut)
-      element.style.transform = ''
+      viewport.removeEventListener('resize', update)
+      viewport.removeEventListener('scroll', update)
+      document.removeEventListener('focusin', update)
+      document.removeEventListener('focusout', reset)
+      reset()
     }
   }, [])
 

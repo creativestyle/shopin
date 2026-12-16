@@ -131,7 +131,7 @@ export function CheckoutComplete({ orderId, token }: CheckoutCompleteProps) {
         {/* Right Column - Order Summary */}
         <section
           aria-labelledby={summaryHeadingId}
-          className='lg:sticky lg:top-8 lg:h-fit'
+          className='lg:sticky lg:top-[calc(var(--top-bar-height,0px)+2rem)] lg:h-fit'
         >
           <div className='w-full rounded-lg border border-gray-200 bg-white p-6 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto'>
             <h2
