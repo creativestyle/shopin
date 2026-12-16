@@ -12,12 +12,12 @@ export function summaryDiscounts({
   shippingInfo,
 }: Discounted) {
   const shippingPrice = shippingInfo?.price.regularPriceInCents
-  const discountedShipping = shippingInfo?.discountedPrice?.regularPriceInCents
+  const discountedShipping = shippingInfo?.price.discountedPriceInCents
   const shippingReduced =
     shippingPrice !== undefined &&
     discountedShipping !== undefined &&
     discountedShipping < shippingPrice
-  const onTotal = discountOnTotal?.regularPriceInCents ?? 0
+  const onTotal = Math.max(0, discountOnTotal?.regularPriceInCents ?? 0)
   const items =
     (discountAmount?.regularPriceInCents ?? 0) -
     onTotal -
@@ -25,7 +25,7 @@ export function summaryDiscounts({
 
   return {
     items: Math.max(0, items),
-    onTotal: Math.max(0, onTotal),
+    onTotal,
     shipping: shippingReduced
       ? { price: discountedShipping, originalPrice: shippingPrice }
       : shippingPrice === undefined

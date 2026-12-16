@@ -64,4 +64,14 @@ describeCartPortContract('commercetools', {
     notYetValid,
   },
   writableField: 'giftMessage',
+  shippingAddress: {
+    email: 'contract@example.com',
+    firstName: 'Contract',
+    lastName: 'Test',
+    streetName: 'Main Street',
+    streetNumber: '1',
+    postalCode: '10115',
+    city: 'Berlin',
+    country: resolveCountryFromLanguage(language),
+  },
 })

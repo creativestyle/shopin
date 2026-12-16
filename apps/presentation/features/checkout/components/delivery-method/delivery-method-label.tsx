@@ -10,6 +10,8 @@ interface DeliveryMethodLabelProps {
   name: string
   deliveryTime?: string
   priceInCents: number
+  // Full price before a shipping discount, shown struck through
+  originalPriceInCents?: number
   currency: string
   fractionDigits?: number
   freeAboveInCents?: number
@@ -23,6 +25,7 @@ export function DeliveryMethodLabel({
   name,
   deliveryTime,
   priceInCents,
+  originalPriceInCents,
   currency,
   fractionDigits,
   freeAboveInCents,
@@ -33,20 +36,22 @@ export function DeliveryMethodLabel({
 }: DeliveryMethodLabelProps) {
   const locale = useLocale()
   const t = useTranslations('checkout.deliveryMethod')
+  const tCommon = useTranslations('common')
 
   const { isFree, hasFreeShippingThreshold } = useFreeShippingThreshold({
     priceInCents,
     freeAboveInCents,
   })
 
-  const priceText = isFree
-    ? t('free')
-    : `+${formatPriceWithPrefix(priceInCents, locale, {
-        currency,
-        fractionDigits,
-      })}`
+  const formatPrice = (amount: number) =>
+    `+${formatPriceWithPrefix(amount, locale, { currency, fractionDigits })}`
+  const priceText = isFree ? t('free') : formatPrice(priceInCents)
+  const isReduced =
+    originalPriceInCents !== undefined && originalPriceInCents > priceInCents
 
   const isPreview = variant === 'preview'
+  // The preview card is at 75% opacity on gray-50, where gray-500 falls to 3:1
+  const secondaryText = isPreview ? 'text-gray-700' : 'text-gray-500'
 
   return (
     <div
@@ -71,11 +76,24 @@ export function DeliveryMethodLabel({
               !isPreview,
           })}
         >
-          {priceText}
+          {isReduced ? (
+            <>
+              <del className={cn('mr-1 font-normal', secondaryText)}>
+                <span className='sr-only'>{`${tCommon('originalPrice')} `}</span>
+                {formatPrice(originalPriceInCents)}
+              </del>
+              <ins className='no-underline'>
+                <span className='sr-only'>{`${tCommon('reducedPrice')} `}</span>
+                {priceText}
+              </ins>
+            </>
+          ) : (
+            priceText
+          )}
         </span>
       </div>
       {deliveryTime && (
-        <span className='text-xs/[1.6] text-gray-500'>
+        <span className={cn('text-xs/[1.6]', secondaryText)}>
           {t('deliveryTime', { time: deliveryTime })}
         </span>
       )}
@@ -84,6 +102,7 @@ export function DeliveryMethodLabel({
           amountInCents={freeAboveInCents}
           currency={freeAboveCurrency}
           fractionDigits={freeAboveFractionDigits}
+          className={cn('text-xs/[1.6]', secondaryText)}
         />
       )}
     </div>

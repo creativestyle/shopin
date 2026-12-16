@@ -11,8 +11,8 @@ import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
 import type { CartResponse } from '@core/contracts/cart/cart'
 
 type PromoCodeFeedback =
-  // cartVersion: the cart the message describes; a later cart change makes it stale.
-  | { type: 'success'; message: string; cartVersion?: number }
+  // cart: the cached cart the message describes; a later cart makes it stale
+  | { type: 'success'; message: string; cart?: CartResponse }
   | { type: 'error'; message: string }
   | null
 
@@ -25,6 +25,8 @@ export function usePromoCode() {
   const updateCart = async (data: CartResponse) => {
     await queryClient.cancelQueries({ queryKey: cartKeys.all, exact: true })
     queryClient.setQueryData(cartKeys.all, data)
+    // The cached object, the one useCart hands out
+    return queryClient.getQueryData<CartResponse>(cartKeys.all) ?? data
   }
 
   // errorMessage: null — the message is shown inline and announced, not in a toast.
@@ -35,12 +37,8 @@ export function usePromoCode() {
       return await cartService.applyDiscountCode(request)
     },
     onSuccess: async (data) => {
-      await updateCart(data)
-      setFeedback({
-        type: 'success',
-        message: t('success'),
-        cartVersion: data.version,
-      })
+      const cart = await updateCart(data)
+      setFeedback({ type: 'success', message: t('success'), cart })
     },
     onError: (error: unknown) => {
       if (error instanceof RateLimitError) {
@@ -62,12 +60,8 @@ export function usePromoCode() {
       return await cartService.removeDiscountCode(request)
     },
     onSuccess: async (data) => {
-      await updateCart(data)
-      setFeedback({
-        type: 'success',
-        message: t('removed'),
-        cartVersion: data.version,
-      })
+      const cart = await updateCart(data)
+      setFeedback({ type: 'success', message: t('removed'), cart })
     },
     onError: () => {
       setFeedback({ type: 'error', message: t('errors.generic') })

@@ -623,7 +623,7 @@
     "subtotal": "Subtotal",
     "discount": "Discount",
     "orderDiscount": "Order discount",
-    "discountCodes": "Discount codes: {codes}",
+    "discountCodes": "Promo codes: {codes}",
     "shippingWithMethod": "Shipping ({method})",
     "tax": "Tax",
     "total": "Total",

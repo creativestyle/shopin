@@ -64,8 +64,7 @@ describe('CartSummary', () => {
           shippingInfo: {
             shippingMethodId: 'express',
             shippingMethodName: 'Express',
-            price: eur(500),
-            discountedPrice: eur(0),
+            price: { ...eur(500), discountedPriceInCents: 0 },
           },
         })}
       />
@@ -77,6 +76,11 @@ describe('CartSummary', () => {
     )
     expect(shipping?.querySelector('ins')).toHaveTextContent(
       'common.reducedPrice €0.00'
+    )
+    // The price to pay reads as the main value, the struck one as secondary
+    expect(shipping?.querySelector('del')).toHaveClass('text-gray-500')
+    expect(shipping?.querySelector('ins')?.parentElement).toHaveClass(
+      'text-gray-900'
     )
     expect(screen.queryByText('cart.summary.discount')).not.toBeInTheDocument()
   })
@@ -139,6 +143,15 @@ describe('CartSummary', () => {
     expect(mockPromoCodeSection).toHaveBeenCalledWith(
       expect.objectContaining({ appliedCodes: discountCodes })
     )
+  })
+
+  it('hands the cart, with its version, to the promo code section', () => {
+    const cart = createCart({ version: 5 })
+    render(<CartSummary cart={cart} />)
+
+    const props = mockPromoCodeSection.mock.lastCall?.[0]
+    expect(props.cart).toBe(cart)
+    expect(props.cart.version).toBe(5)
   })
 
   it('leaves the promo code section out when showPromoCode is false', () => {

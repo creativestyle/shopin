@@ -12,24 +12,30 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { TextInput } from '@/components/ui/inputs/text-input'
 import { usePromoCode } from '../hooks/use-promo-code'
-import type { DiscountCodeResponse } from '@core/contracts/cart/cart'
+import type {
+  CartResponse,
+  DiscountCodeResponse,
+} from '@core/contracts/cart/cart'
+import type { OrderResponse } from '@core/contracts/order/order'
 
 interface PromoCodeSectionProps {
   label: string
   appliedCodes?: DiscountCodeResponse[]
-  cartVersion?: number
+  cart?: CartResponse | OrderResponse
 }
 
 export function PromoCodeSection({
   label,
   appliedCodes,
-  cartVersion,
+  cart,
 }: PromoCodeSectionProps) {
   const t = useTranslations('cart.promoCode')
   const inputId = useId()
   const errorId = `${inputId}-error`
   const [code, setCode] = useState('')
   const focusInputAfterRemove = useRef(false)
+  const focusCodeAfterApply = useRef(false)
+  const appliedCodeRef = useRef<HTMLSpanElement>(null)
   const {
     applyCode,
     removeCode,
@@ -39,11 +45,13 @@ export function PromoCodeSection({
     clearFeedback,
   } = usePromoCode()
 
-  // Dropped once the cart changes again (quantity, removal), so it never describes an older total.
-  const successMessage =
-    feedback?.type === 'success' && feedback.cartVersion === cartVersion
-      ? feedback.message
-      : ''
+  // Only for the cart it describes: same id and version, or without versions the same cart object
+  const describesCart =
+    feedback?.type === 'success' &&
+    (feedback.cart?.version !== undefined && cart?.version !== undefined
+      ? feedback.cart.id === cart.id && feedback.cart.version === cart.version
+      : feedback.cart === cart)
+  const successMessage = describesCart ? feedback.message : ''
 
   // Prefer a working code; otherwise surface a stale one so it can be removed.
   const appliedCode =
@@ -69,6 +77,14 @@ export function PromoCodeSection({
     }
   }, [appliedCode, inputId])
 
+  // The form unmounts once a code applies, so hand focus to the code that replaces it.
+  useEffect(() => {
+    if (appliedCode && focusCodeAfterApply.current) {
+      focusCodeAfterApply.current = false
+      appliedCodeRef.current?.focus()
+    }
+  }, [appliedCode])
+
   const handleRemove = async (discountCodeId: string) => {
     focusInputAfterRemove.current = true
     const result = await removeCode({ discountCodeId })
@@ -84,9 +100,12 @@ export function PromoCodeSection({
       return
     }
 
+    focusCodeAfterApply.current = true
     const result = await applyCode({ code: trimmed })
     if (result.success) {
       setCode('')
+    } else {
+      focusCodeAfterApply.current = false
     }
   }
 
@@ -107,7 +126,11 @@ export function PromoCodeSection({
         <AccordionContent className='pt-2 pb-0'>
           {appliedCode ? (
             <div className='flex items-center justify-between gap-4'>
-              <span className='text-sm text-gray-950'>
+              <span
+                ref={appliedCodeRef}
+                tabIndex={-1}
+                className='text-sm text-gray-950 outline-none'
+              >
                 {!appliedCode.applied &&
                   appliedCode.reason &&
                   `${t(`errors.${appliedCode.reason}`)} `}

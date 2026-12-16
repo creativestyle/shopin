@@ -51,9 +51,8 @@ export const ShippingInfoResponseSchema = z
     shippingMethodId: z.string(),
     shippingMethodName: z.string().min(1),
     deliveryTime: z.string().optional(),
+    // regularPriceInCents: full price; discountedPriceInCents: after a shipping discount
     price: BasicPriceResponseSchema,
-    // Shipping after a discount on shipping; `price` stays the full price
-    discountedPrice: BasicPriceResponseSchema.optional(),
     freeAbove: BasicPriceResponseSchema.optional(),
   })
   .optional()

@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { CartResponse } from '@core/contracts/cart/cart'
 import { PromoCodeSection } from '../promo-code-section'
 
 const mockApplyCode = jest.fn()
@@ -8,7 +9,7 @@ const mockClearFeedback = jest.fn()
 let mockFeedback: {
   type: 'success' | 'error'
   message: string
-  cartVersion?: number
+  cart?: CartResponse
 } | null = null
 let mockIsApplying = false
 
@@ -30,6 +31,19 @@ jest.mock('../../hooks/use-promo-code', () => ({
     clearFeedback: mockClearFeedback,
   }),
 }))
+
+function cartOf(overrides: Partial<CartResponse> = {}): CartResponse {
+  const eur = { regularPriceInCents: 1000, currency: 'EUR' }
+  return {
+    id: 'cart-1',
+    lineItems: [],
+    subtotal: eur,
+    grandTotal: eur,
+    currency: 'EUR',
+    itemCount: 1,
+    ...overrides,
+  }
+}
 
 async function openSection(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Promo code' }))
@@ -182,17 +196,18 @@ describe('PromoCodeSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
   })
 
-  it('drops the success message once the cart changes again', async () => {
+  it('drops the success message once the cart version changes', async () => {
+    const applied = cartOf({ version: 3 })
     mockFeedback = {
       type: 'success',
       message: 'Promo code applied.',
-      cartVersion: 3,
+      cart: applied,
     }
     const user = userEvent.setup()
     const { rerender } = render(
       <PromoCodeSection
         label='Promo code'
-        cartVersion={3}
+        cart={applied}
       />
     )
     await openSection(user)
@@ -201,9 +216,94 @@ describe('PromoCodeSection', () => {
     rerender(
       <PromoCodeSection
         label='Promo code'
-        cartVersion={4}
+        cart={{ ...applied }}
       />
     )
+    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+
+    rerender(
+      <PromoCodeSection
+        label='Promo code'
+        cart={cartOf({ version: 4 })}
+      />
+    )
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('drops the success message for another cart with the same version, as after a login', async () => {
+    const applied = cartOf({ version: 3 })
+    mockFeedback = {
+      type: 'success',
+      message: 'Promo code applied.',
+      cart: applied,
+    }
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <PromoCodeSection
+        label='Promo code'
+        cart={applied}
+      />
+    )
+    await openSection(user)
+    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+
+    rerender(
+      <PromoCodeSection
+        label='Promo code'
+        cart={cartOf({ id: 'cart-2', version: 3 })}
+      />
+    )
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('drops the success message once the cart changes, for a cart without versions', async () => {
+    const applied = cartOf()
+    mockFeedback = {
+      type: 'success',
+      message: 'Promo code applied.',
+      cart: applied,
+    }
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <PromoCodeSection
+        label='Promo code'
+        cart={applied}
+      />
+    )
+    await openSection(user)
+    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+
+    rerender(
+      <PromoCodeSection
+        label='Promo code'
+        cart={applied}
+      />
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+
+    rerender(
+      <PromoCodeSection
+        label='Promo code'
+        cart={cartOf({ itemCount: 2 })}
+      />
+    )
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('waits for the cart the success message describes', async () => {
+    mockFeedback = {
+      type: 'success',
+      message: 'Promo code applied.',
+      cart: cartOf(),
+    }
+    const user = userEvent.setup()
+    render(
+      <PromoCodeSection
+        label='Promo code'
+        cart={cartOf()}
+      />
+    )
+    await openSection(user)
 
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
@@ -363,6 +463,48 @@ describe('PromoCodeSection', () => {
     expect(
       screen.getByText('cart.promoCode.applied:SAVE10')
     ).toBeInTheDocument()
+  })
+
+  it('moves focus to the applied code after a code is applied, keeping the status region', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<PromoCodeSection label='Promo code' />)
+    await openSection(user)
+    const status = screen.getByRole('status')
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'cart.promoCode.label' }),
+      'SAVE10{Enter}'
+    )
+    rerender(
+      <PromoCodeSection
+        label='Promo code'
+        appliedCodes={[{ id: 'dc-1', code: 'SAVE10', applied: true }]}
+      />
+    )
+
+    await waitFor(() =>
+      expect(screen.getByText('cart.promoCode.applied:SAVE10')).toHaveFocus()
+    )
+    expect(screen.getByRole('status')).toBe(status)
+  })
+
+  it('keeps focus in the field after a rejected code', async () => {
+    mockApplyCode.mockResolvedValue({ success: false, error: new Error() })
+    const user = userEvent.setup()
+    const { rerender } = render(<PromoCodeSection label='Promo code' />)
+    await openSection(user)
+    const input = screen.getByRole('textbox', { name: 'cart.promoCode.label' })
+
+    await user.type(input, 'NOPE{Enter}')
+    expect(input).toHaveFocus()
+
+    rerender(
+      <PromoCodeSection
+        label='Promo code'
+        appliedCodes={[{ id: 'dc-1', code: 'OTHER', applied: true }]}
+      />
+    )
+    expect(screen.getByText('cart.promoCode.applied:OTHER')).not.toHaveFocus()
   })
 
   it('moves focus to the input after the code is removed', async () => {
