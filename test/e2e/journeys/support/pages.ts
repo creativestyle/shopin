@@ -1132,9 +1132,19 @@ export async function expectCartLines(page: Page, names: string[]) {
   }
 }
 
-/** Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign). */
+/** An amount as a price summary prints it: digits, no letters, any currency sign. */
+const SUMMARY_AMOUNT = '[^\\p{L}]*\\d[^\\p{L}]*'
+
+/** Text of a price summary row: its label, then an amount (captured). */
 const summaryRowText = (labelKey: string) =>
-  new RegExp(`^${escapeRegExp(t(labelKey))}\\s*([^\\p{L}]*\\d[^\\p{L}]*)$`, 'u')
+  new RegExp(`^${escapeRegExp(t(labelKey))}\\s*(${SUMMARY_AMOUNT})$`, 'u')
+
+/** Text of the shipping row with a shipping discount: the label, the named full price, then the named reduced one (both captured). */
+const discountedShippingRowText = () =>
+  new RegExp(
+    `^${escapeRegExp(t('cart.summary.shipping'))}\\s*${escapeRegExp(t('common.originalPrice'))}\\s*(${SUMMARY_AMOUNT})\\s*${escapeRegExp(t('common.reducedPrice'))}\\s*(${SUMMARY_AMOUNT})$`,
+    'u'
+  )
 
 /** The promo code field in the cart summary: an accordion, open while a code is applied. */
 export const promoCodeSection = {
@@ -1186,17 +1196,18 @@ export async function applyPromoCode(page: Page, code: string) {
   await promoCodeSection.apply(page).click()
 }
 
-/** Amounts of the cart page's price summary, in cents. */
+/** Amounts of the cart page's price summary, in cents; a discount without its row is 0. */
 export interface CartAmounts {
   subtotal: number
   discount: number
+  orderDiscount: number
   total: number
 }
 
 /** An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents. */
 const toCents = (amount: string) => Number(amount.replace(/\D/g, ''))
 
-/** Reads the cart page's subtotal, discount (0 without its row) and total. */
+/** Reads the cart page's subtotal, discount and order discount (0 without their rows) and total. */
 export async function readCartAmounts(page: Page): Promise<CartAmounts> {
   const rowAmount = async (labelKey: string) =>
     toCents(
@@ -1206,11 +1217,14 @@ export async function readCartAmounts(page: Page): Promise<CartAmounts> {
         labelKey
       )
     )
-  const hasDiscount =
-    (await cartPage.summaryRow(page, 'cart.summary.discount').count()) > 0
+  const optionalRowAmount = async (labelKey: string) =>
+    (await cartPage.summaryRow(page, labelKey).count()) > 0
+      ? rowAmount(labelKey)
+      : 0
   return {
     subtotal: await rowAmount('cart.summary.subtotal'),
-    discount: hasDiscount ? await rowAmount('cart.summary.discount') : 0,
+    discount: await optionalRowAmount('cart.summary.discount'),
+    orderDiscount: await optionalRowAmount('cart.summary.orderDiscount'),
     total: toCents(await readTotal(layout.main(page))),
   }
 }
@@ -1738,6 +1752,51 @@ export const checkoutPages = {
   /** The product links of the summary, one per cart line. */
   orderSummaryItems: (page: Page) =>
     checkoutPages.orderSummary(page).getByRole('link'),
+  /** The summary's shipping row at the full price, without a shipping discount. */
+  summaryShipping: (page: Page) =>
+    checkoutPages
+      .orderSummary(page)
+      .getByText(summaryRowText('cart.summary.shipping')),
+  /** The summary's shipping row with a shipping discount: the full price struck through, then the reduced one. */
+  summaryDiscountedShipping: (page: Page) =>
+    checkoutPages.orderSummary(page).getByText(discountedShippingRowText()),
+}
+
+/** Reads the checkout summary's shipping price, in cents, before any shipping discount. */
+export async function readCheckoutShipping(page: Page): Promise<number> {
+  return toCents(
+    await readMatch(
+      checkoutPages.summaryShipping(page),
+      summaryRowText('cart.summary.shipping'),
+      'shipping'
+    )
+  )
+}
+
+/** Checks, retrying, that the checkout summary strikes through `price` and charges `reducedPrice` for shipping (cents). */
+export async function expectDiscountedCheckoutShipping(
+  page: Page,
+  { price, reducedPrice }: { price: number; reducedPrice: number }
+) {
+  await expect
+    .poll(
+      async () => {
+        const row = checkoutPages.summaryDiscountedShipping(page)
+        if ((await row.count()) === 0) {
+          return 'no discounted shipping row'
+        }
+        const [, full, reduced] =
+          discountedShippingRowText().exec(
+            ((await row.textContent()) ?? '').trim()
+          ) ?? []
+        return {
+          price: toCents(full ?? ''),
+          reducedPrice: toCents(reduced ?? ''),
+        }
+      },
+      { message: 'checkout summary shipping' }
+    )
+    .toEqual({ price, reducedPrice })
 }
 
 export const orderCompletePage = {

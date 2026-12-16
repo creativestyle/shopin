@@ -1,24 +1,35 @@
 /**
  * Cart edit and promo code: a guest changes a line's quantity, removes the
  * last line and lands on the empty cart, and applies, mistypes and removes a
- * promo code, each time checking what the cart's summary charges.
+ * promo code, each time checking what the cart's summary charges. Codes on the
+ * order total and on shipping show on their own rows.
  */
 
 import { applyDiscountCode, bffApi } from '../support/bff-api'
-import { addProductToCart } from '../support/checkout'
+import {
+  addProductToCart,
+  walkGuestCheckoutToPayment,
+} from '../support/checkout'
 import { expect, test } from '../support/fixtures'
 import {
   applyPromoCode,
   cartPage,
+  checkoutPages,
   expectCartAmounts,
+  expectDiscountedCheckoutShipping,
   expectHomePage,
   promoCodeSection,
   readCartAmounts,
   readCartLineNames,
+  readCheckoutShipping,
   removeCartLine,
 } from '../support/pages'
 import { t } from '../support/i18n'
-import { INVALID_DISCOUNT_CODE, TEST_DATA } from '../support/test-data'
+import {
+  INVALID_DISCOUNT_CODE,
+  TEST_DATA,
+  uniqueEmail,
+} from '../support/test-data'
 
 test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
   test(
@@ -36,6 +47,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
       await expectCartAmounts(page, {
         subtotal: 2 * subtotal,
         discount: 0,
+        orderDiscount: 0,
         total: 2 * subtotal,
       })
     }
@@ -77,8 +89,54 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
       await expectCartAmounts(page, {
         subtotal,
         discount: discount(subtotal),
+        orderDiscount: 0,
         total: subtotal - discount(subtotal),
       })
+    }
+  )
+
+  test(
+    'a promo code on the order total shows an order discount and lowers the total',
+    { tag: ['@desktop', '@priority-medium', '@unverified'] },
+    async ({ page }) => {
+      const { code, discount } = TEST_DATA.orderDiscountCode
+      await addProductToCart(page)
+      await readCartLineNames(page, 1)
+      const { subtotal } = await readCartAmounts(page)
+
+      await applyPromoCode(page, code)
+
+      await expect(promoCodeSection.applied(page, code)).toBeVisible()
+      await expectCartAmounts(page, {
+        subtotal,
+        discount: 0,
+        orderDiscount: discount(subtotal),
+        total: subtotal - discount(subtotal),
+      })
+    }
+  )
+
+  test(
+    'a promo code on shipping strikes through the shipping price in the checkout summary',
+    { tag: ['@desktop', '@priority-medium', '@unverified'] },
+    async ({ page }) => {
+      const { code, shippingPrice } = TEST_DATA.shippingDiscountCode
+      await walkGuestCheckoutToPayment(page, uniqueEmail('shipping-code'))
+      const price = await readCheckoutShipping(page)
+
+      await applyPromoCode(page, code)
+
+      await expect(promoCodeSection.applied(page, code)).toBeVisible()
+      await expectDiscountedCheckoutShipping(page, {
+        price,
+        reducedPrice: shippingPrice(price),
+      })
+      await expect(
+        checkoutPages.summaryDiscountedShipping(page).getByRole('deletion')
+      ).toBeVisible()
+      await expect(
+        checkoutPages.summaryDiscountedShipping(page).getByRole('insertion')
+      ).toBeVisible()
     }
   )
 
@@ -125,7 +183,12 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
       await expect(
         cartPage.summaryRow(page, 'cart.summary.discount')
       ).toBeHidden()
-      await expectCartAmounts(page, { subtotal, discount: 0, total: subtotal })
+      await expectCartAmounts(page, {
+        subtotal,
+        discount: 0,
+        orderDiscount: 0,
+        total: subtotal,
+      })
     }
   )
 })

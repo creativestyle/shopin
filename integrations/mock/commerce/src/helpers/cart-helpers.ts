@@ -20,7 +20,7 @@ export function recalculateCartTotals(
   }
 }
 
-/** Subtotal minus discount (at most the subtotal), plus shipping. */
+/** Subtotal plus shipping, minus every discount (on the items, on shipping and on the total). */
 export function computeGrandTotal(
   cart: Pick<
     CartResponse,

@@ -69,6 +69,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - changing a line quantity updates the totals
   - removing the last line shows the empty cart with a way back
   - a valid promo code adds a discount line and lowers the total
+  - a promo code on the order total shows an order discount and lowers the total
+  - a promo code on shipping strikes through the shipping price in the checkout summary
   - an invalid promo code shows an error and keeps the total
   - removing a promo code takes its discount off the total
 
@@ -229,7 +231,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `openCheckoutFromCart(page)` — Opens the cart from the add-to-cart sheet and goes on to checkout.
 - `addCartLineIn(context, href)` — Adds the product at `href` in another session's browser and returns its cart line's name.
 - `walkGuestCheckoutToReview(page, { email, paymentMethod })` — Walks a guest from an empty cart to the review step with the test data and `paymentMethod`.
+- `walkGuestCheckoutToPayment(page, email)` — Walks a guest from an empty cart to the payment step with the test data, the delivery method chosen.
 - `shipToBillingAddressAndReview(page, paymentMethod)` — On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step.
+- `shipToBillingAddressToPayment(page)` — On the shipping step: keeps "same as billing", then the test-data delivery method, on to the payment step.
 - `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.
 - `ordersAfterSignIn(page, account)` — Signs the page's guest session in as `account` and lists its orders, the guest's included.
 - `testDataAddress(email)` _(this file only)_ — The test-data address with `email`, as the BFF takes it.
@@ -357,12 +361,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `cartPage`: `heading`, `emptyMessage`, `loadError`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `prices`, `unitPrice`, `summaryRow`
 - `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
 - `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
-- `summaryRowText(labelKey)` _(this file only)_ — Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign).
+- `summaryRowText(labelKey)` _(this file only)_ — Text of a price summary row: its label, then an amount (captured).
+- `discountedShippingRowText()` _(this file only)_ — Text of the shipping row with a shipping discount: the label, the named full price, then the named reduced one (both captured).
 - `promoCodeSection`: `opener`, `section`, `input`, `apply`, `applied`, `remove`, `status`, `error` — The promo code field in the cart summary: an accordion, open while a code is applied.
 - `removeCartLine(page, name)` — Removes the line through its confirmation.
 - `applyPromoCode(page, code)` — On a cart without a code (the field starts closed): opens it and applies `code`; the outcome is left to the test.
 - `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
-- `readCartAmounts(page)` — Reads the cart page's subtotal, discount (0 without its row) and total.
+- `readCartAmounts(page)` — Reads the cart page's subtotal, discount and order discount (0 without their rows) and total.
 - `expectCartAmounts(page, amounts)` — Checks, retrying, that the cart page's summary shows these amounts.
 - `wishlistPage`: `heading`, `items`, `item` — The wishlist: a product card per item, titled with the item count.
 - `waitForWishlistQuery(page)` _(this file only)_ — Waits until React runs on the page: the wishlist hearts and badge ask the BFF for the wishlist once they mount.
@@ -392,7 +397,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
 - `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
 - `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in.
-- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
+- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`, `summaryShipping`, `summaryDiscountedShipping`
+- `readCheckoutShipping(page)` — Reads the checkout summary's shipping price, in cents, before any shipping discount.
+- `expectDiscountedCheckoutShipping(page, { price, reducedPrice })` — Checks, retrying, that the checkout summary strikes through `price` and charges `reducedPrice` for shipping (cents).
 - `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
 - `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.
 - `placeOrder(page)` — Accepts the terms on the review step and buys, which opens the payment page.

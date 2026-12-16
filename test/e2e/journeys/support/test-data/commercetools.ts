@@ -11,6 +11,14 @@ const CT_DISCOUNT_CODE = {
   },
 }
 
+// Codes of the project, any cart, no end date: 5.00 off the cart total (cart discount target totalPrice) and 2.00 off
+// shipping (target shipping), each in USD and EUR
+const CT_ORDER_DISCOUNT_CODE = { code: 'ORDER5', discount: () => 500 }
+const CT_SHIPPING_DISCOUNT_CODE = {
+  code: 'SHIP2',
+  shippingPrice: (price: number) => Math.max(0, price - 200),
+}
+
 // Catalog of the commercetools project in the root .env; update if it changes.
 // Every product there is discounted, and only the V-Plugin Starter Bundle has a
 // 30-day lowest price. Only Microphones has a de-DE slug of its own
@@ -53,6 +61,8 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
       name: 'US Delivery',
     },
     discountCode: CT_DISCOUNT_CODE,
+    orderDiscountCode: CT_ORDER_DISCOUNT_CODE,
+    shippingDiscountCode: CT_SHIPPING_DISCOUNT_CODE,
   },
   'de-DE': {
     categoryPath: '/c/mikrofone',
@@ -87,5 +97,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
       name: 'Express Delivery',
     },
     discountCode: CT_DISCOUNT_CODE,
+    orderDiscountCode: CT_ORDER_DISCOUNT_CODE,
+    shippingDiscountCode: CT_SHIPPING_DISCOUNT_CODE,
   },
 }
