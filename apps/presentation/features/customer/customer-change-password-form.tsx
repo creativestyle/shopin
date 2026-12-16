@@ -76,6 +76,7 @@ export const ChangePasswordForm: FC = () => {
         {t('changePasswordDescription')}
       </p>
       <form
+        method='post'
         onSubmit={form.handleSubmit(onSubmit)}
         className='space-y-4'
       >

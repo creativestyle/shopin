@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import PasswordOnIcon from '@/public/icons/password-on.svg'
 import PasswordOffIcon from '@/public/icons/password-off.svg'
@@ -10,14 +10,36 @@ import { TextInput, TextInputProps } from './text-input'
  * Client wrapper only for toggling password visibility
  * Kept separate to preserve SSR for TextInput
  */
-function PasswordInput({ ...props }: TextInputProps) {
+function PasswordInput({ value, ref, ...props }: TextInputProps) {
   const [isVisible, setIsVisible] = useState(false)
   const t = useTranslations('common')
   const toggleAriaLabel = isVisible ? t('hidePassword') : t('showPassword')
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  const setRefs = useCallback(
+    (node: HTMLInputElement | null) => {
+      inputRef.current = node
+      if (typeof ref === 'function') {
+        ref(node)
+      } else if (ref) {
+        ref.current = node
+      }
+    },
+    [ref]
+  )
+
+  // React mirrors a controlled value into the value attribute, so set the DOM property instead
+  useLayoutEffect(() => {
+    const node = inputRef.current
+    if (node && value !== undefined && node.value !== String(value)) {
+      node.value = String(value)
+    }
+  }, [value])
 
   return (
     <TextInput
       {...props}
+      ref={setRefs}
       type={isVisible ? 'text' : 'password'}
       endAdornment={
         <button
