@@ -182,6 +182,48 @@ describe('OrderHistoryDetail', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows a discount on the order total after shipping, with the codes under it', () => {
+    mockOrder = {
+      ...order,
+      discountAmount: { regularPriceInCents: 650, currency: 'EUR' },
+      discountOnTotal: { regularPriceInCents: 650, currency: 'EUR' },
+      discountCodes: [{ id: 'code-1', code: 'SAVE10', applied: true }],
+      shippingInfo: {
+        shippingMethodId: 'standard',
+        shippingMethodName: 'Standard',
+        price: { regularPriceInCents: 500, currency: 'EUR' },
+      },
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(screen.queryByText('orderHistory.discount')).not.toBeInTheDocument()
+    const row = screen
+      .getByText('orderHistory.orderDiscount')
+      .closest('div.text-sm') as HTMLElement
+    expect(row).toHaveTextContent('-€6.50')
+    expect(row).toHaveTextContent('orderHistory.discountCodes SAVE10')
+  })
+
+  it('shows a shipping saving as the struck full price and the reduced one', () => {
+    mockOrder = {
+      ...order,
+      discountAmount: { regularPriceInCents: 500, currency: 'EUR' },
+      shippingInfo: {
+        shippingMethodId: 'standard',
+        shippingMethodName: 'Standard',
+        price: { regularPriceInCents: 500, currency: 'EUR' },
+        discountedPrice: { regularPriceInCents: 0, currency: 'EUR' },
+      },
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(screen.queryByText('orderHistory.discount')).not.toBeInTheDocument()
+    const row = screen.getByText(/orderHistory\.shippingWithMethod/)
+      .parentElement as HTMLElement
+    expect(row.querySelector('del')).toHaveTextContent('€5.00')
+    expect(row.querySelector('ins')).toHaveTextContent('€0.00')
+  })
+
   it('shows no discount row without a discount', () => {
     render(<OrderHistoryDetail orderId='order-1' />)
 

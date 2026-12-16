@@ -56,6 +56,58 @@ describe('CartSummary', () => {
     ).toHaveTextContent('€25.00')
   })
 
+  it('shows a shipping saving as the struck full price and the reduced one, not as a discount', () => {
+    render(
+      <CartSummary
+        cart={createCart({
+          discountAmount: eur(500),
+          shippingInfo: {
+            shippingMethodId: 'express',
+            shippingMethodName: 'Express',
+            price: eur(500),
+            discountedPrice: eur(0),
+          },
+        })}
+      />
+    )
+
+    const shipping = rowOf('cart.summary.shipping')
+    expect(shipping?.querySelector('del')).toHaveTextContent('€5.00')
+    expect(shipping?.querySelector('ins')).toHaveTextContent('€0.00')
+    expect(screen.queryByText('cart.summary.discount')).not.toBeInTheDocument()
+  })
+
+  it('shows a discount on the cart total after shipping, apart from the item discount', () => {
+    render(
+      <CartSummary
+        cart={createCart({
+          discountAmount: eur(1000 + 350),
+          discountOnTotal: eur(350),
+          shippingInfo: {
+            shippingMethodId: 'express',
+            shippingMethodName: 'Express',
+            price: eur(500),
+          },
+          grandTotal: eur(3150),
+        })}
+      />
+    )
+
+    expect(rowOf('cart.summary.discount')).toHaveTextContent('-€10.00')
+    expect(rowOf('cart.summary.orderDiscount')).toHaveTextContent('-€3.50')
+    const labels = screen
+      .getAllByText(
+        /^cart\.summary\.(subtotal|discount|shipping|orderDiscount)$/
+      )
+      .map((label) => label.textContent)
+    expect(labels).toEqual([
+      'cart.summary.subtotal',
+      'cart.summary.discount',
+      'cart.summary.shipping',
+      'cart.summary.orderDiscount',
+    ])
+  })
+
   it('hides the discount row without a discount', () => {
     render(<CartSummary cart={createCart()} />)
 

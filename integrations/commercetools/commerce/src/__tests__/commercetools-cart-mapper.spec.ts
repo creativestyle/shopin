@@ -72,6 +72,7 @@ describe('mapCartToResponse discounts', () => {
 
     assert.equal(result.subtotal.regularPriceInCents, 2000)
     assert.equal(result.discountAmount?.regularPriceInCents, 200)
+    assert.equal(result.discountOnTotal, undefined)
     assert.equal(result.grandTotal.regularPriceInCents, 1800)
   })
 
@@ -100,9 +101,10 @@ describe('mapCartToResponse discounts', () => {
 
     assert.equal(result.subtotal.regularPriceInCents, 2000)
     assert.equal(result.discountAmount?.regularPriceInCents, 700)
+    assert.equal(result.discountOnTotal?.regularPriceInCents, 500)
   })
 
-  it('counts a shipping discount and keeps the full shipping price', () => {
+  it('counts a shipping discount and reports the full and the reduced shipping price', () => {
     const cart = {
       id: 'cart-1',
       version: 1,
@@ -120,6 +122,8 @@ describe('mapCartToResponse discounts', () => {
 
     assert.equal(result.discountAmount?.regularPriceInCents, 500)
     assert.equal(result.shippingInfo?.price.regularPriceInCents, 500)
+    assert.equal(result.shippingInfo?.discountedPrice?.regularPriceInCents, 0)
+    assert.equal(result.discountOnTotal, undefined)
     assert.equal(
       result.subtotal.regularPriceInCents -
         (result.discountAmount?.regularPriceInCents ?? 0) +
@@ -136,7 +140,10 @@ describe('mapCartToResponse discounts', () => {
       lineItems: [lineItem()],
     } as CartApiResponse
 
-    assert.equal(mapCartToResponse(cart, 'en-US').discountAmount, undefined)
+    const result = mapCartToResponse(cart, 'en-US')
+
+    assert.equal(result.discountAmount, undefined)
+    assert.equal(result.discountOnTotal, undefined)
   })
 })
 

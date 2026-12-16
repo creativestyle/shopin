@@ -52,6 +52,8 @@ export const ShippingInfoResponseSchema = z
     shippingMethodName: z.string().min(1),
     deliveryTime: z.string().optional(),
     price: BasicPriceResponseSchema,
+    // Shipping after a discount on shipping; `price` stays the full price
+    discountedPrice: BasicPriceResponseSchema.optional(),
     freeAbove: BasicPriceResponseSchema.optional(),
   })
   .optional()
@@ -149,7 +151,10 @@ export const CartResponseSchema = z.object({
   lineItems: z.array(LineItemResponseSchema),
   subtotal: BasicPriceResponseSchema,
   tax: BasicPriceResponseSchema.optional(),
+  // Every discount: on the items, on shipping and on the cart total
   discountAmount: BasicPriceResponseSchema.optional(),
+  // The part of discountAmount taken off the cart total, items and shipping together
+  discountOnTotal: BasicPriceResponseSchema.optional(),
   // Array even though only one code may be active, so relaxing that is not a breaking change.
   discountCodes: z.array(DiscountCodeResponseSchema).optional(),
   grandTotal: BasicPriceResponseSchema,
