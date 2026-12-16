@@ -69,8 +69,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - changing a line quantity updates the totals
   - removing the last line shows the empty cart with a way back
   - a valid promo code adds a discount line and lowers the total
+  - a promo code on the order total shows an order discount and lowers the total
   - an invalid promo code shows an error and keeps the total
   - removing a promo code takes its discount off the total
+
+#### journeys/checkout/checkout-promo-code.spec.ts
+
+- **Checkout promo code**
+  - a promo code on shipping strikes through the shipping price in the checkout summary and lowers the total
 
 #### journeys/checkout/guest-checkout.spec.ts
 
@@ -229,7 +235,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `openCheckoutFromCart(page)` — Opens the cart from the add-to-cart sheet and goes on to checkout.
 - `addCartLineIn(context, href)` — Adds the product at `href` in another session's browser and returns its cart line's name.
 - `walkGuestCheckoutToReview(page, { email, paymentMethod })` — Walks a guest from an empty cart to the review step with the test data and `paymentMethod`.
+- `walkGuestCheckoutToPayment(page, { email })` — Walks a guest from an empty cart to the payment step with the test data, the delivery method chosen.
 - `shipToBillingAddressAndReview(page, paymentMethod)` — On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step.
+- `shipToBillingAddressAndContinueToPayment(page)` — On the shipping step: keeps "same as billing", then the test-data delivery method, on to the payment step.
 - `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.
 - `ordersAfterSignIn(page, account)` — Signs the page's guest session in as `account` and lists its orders, the guest's included.
 - `testDataAddress(email)` _(this file only)_ — The test-data address with `email`, as the BFF takes it.
@@ -320,7 +328,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
 - `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `optionGroups`, `option`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
-- `amountOf(price)` _(this file only)_ — The amount of a price text in minor units, to compare two prices of one currency.
+- `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
+- `amountOf(price)` _(this file only)_ — The amount of a price element's text, in cents.
 - `formatPrice(priceInCents, locale)` _(this file only)_ — A price in minor units as the storefront prints it in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectPricesIn(prices, locale)` — Checks every price inside `prices` reads in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectPrice(prices, priceInCents, locale)` — Checks `prices` shows one price, of this amount in minor units, in `locale` and its store's currency.
@@ -354,16 +363,22 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readSearchResults(page, term)` — Reads the open search page's result count and first-page product names: test data, not a check.
 - `expectNamesHoldTermNotSynonym(names, term, synonym)` — Checks every product name holds `term` and none holds `synonym` (any case), so only a product's search keywords can match the synonym.
 - `expectSearchResults(page, term, { count, names })` — Checks the search page for `term` found `count` results and shows exactly these products on its first page.
-- `cartPage`: `heading`, `emptyMessage`, `loadError`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `prices`, `unitPrice`, `summaryRow`
+- `cartPage`: `heading`, `emptyMessage`, `loadError`, `continueShopping`, `checkout`, `lines`, `line`, `lineQuantity`, `increaseLineQuantity`, `removeLine`, `removeLineDialog`, `confirmRemoveLine`, `prices`, `unitPrice`
 - `readCartLineNames(page, count)` — Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them.
 - `expectCartLines(page, names)` — Opens the cart and checks it holds exactly these products, one line of one piece each.
-- `summaryRowText(labelKey)` _(this file only)_ — Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign).
+- `summaryRowText(labelKey)` _(this file only)_ — Text of a price summary row: its label, then an amount (captured).
+- `discountedShippingRowText()` _(this file only)_ — Text of the shipping row with a shipping discount: the label, the named full price, then the named reduced one.
+- `summaryRow(scope, labelKey)` — A row of the price summary inside `scope` by its label key, e.g. `cart.summary.discount`.
+- `amountPattern(amount)` _(this file only)_ — Pattern source of a price as the storefront prints it; without an amount, any amount (captured).
+- `totalRowText(amount)` _(this file only)_ — Text of a price summary's total row; without an amount, any amount (captured).
+- `summaryTotal(scope, amount)` — The total row of the price summary inside `scope`.
+- `readTotal(scope)` — Reads the total of the price summary inside `scope`, to compare it with another summary's.
+- `readSummaryRow(scope, labelKey)` — Reads the amount of the price summary row `labelKey` inside `scope`, in cents.
+- `readSummaryAmounts(scope)` — Reads the subtotal, discount and order discount (0 without their rows) and total of the price summary inside `scope`.
+- `expectSummaryAmounts(scope, amounts)` — Checks, retrying, that the price summary inside `scope` shows these amounts.
 - `promoCodeSection`: `opener`, `section`, `input`, `apply`, `applied`, `remove`, `status`, `error` — The promo code field in the cart summary: an accordion, open while a code is applied.
 - `removeCartLine(page, name)` — Removes the line through its confirmation.
 - `applyPromoCode(page, code)` — On a cart without a code (the field starts closed): opens it and applies `code`; the outcome is left to the test.
-- `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
-- `readCartAmounts(page)` — Reads the cart page's subtotal, discount (0 without its row) and total.
-- `expectCartAmounts(page, amounts)` — Checks, retrying, that the cart page's summary shows these amounts.
 - `wishlistPage`: `heading`, `items`, `item` — The wishlist: a product card per item, titled with the item count.
 - `waitForWishlistQuery(page)` _(this file only)_ — Waits until React runs on the page: the wishlist hearts and badge ask the BFF for the wishlist once they mount.
 - `saveToWishlist(page, name)` — Taps the heart of a product the page lists and waits until the wishlist holds it.
@@ -392,7 +407,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
 - `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
 - `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in.
-- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`
+- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`, `summaryDiscountedShipping`, `summaryEarlierShipping`, `summaryReducedShipping`
+- `expectDiscountedCheckoutShipping(page, { price, reducedPrice })` — Checks, retrying, that the checkout summary strikes through `price` and charges `reducedPrice` for shipping (cents).
 - `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
 - `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.
 - `placeOrder(page)` — Accepts the terms on the review step and buys, which opens the payment page.
@@ -405,10 +421,6 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `addressForm`: `field`, `country`, `countryOption` _(this file only)_
 - `fillAddressFields(scope, fields)` — Fills these text fields of the address form inside `scope`, by their keys under `address.form.fields`.
 - `fillAddressForm(scope, email)` — Fills the address form inside `scope` with the test-data address and the e-mail.
-- `amountPattern(amount)` _(this file only)_ — Pattern source of a price as the storefront prints it; without an amount, any amount (captured).
-- `totalRowText(amount)` _(this file only)_ — Text of a price summary's total row; without an amount, any amount (captured).
-- `summaryTotal(scope, amount)` — The total row of the price summary inside `scope`.
-- `readTotal(scope)` — Reads the total of the price summary inside `scope`, to compare it with another summary's.
 - `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
 - `orderHistoryPage`: `list`, `orders`, `order`, `viewOrder` — The account's order list, newest first; each order is named by its number.
 - `expectOrderList(page, orderNumbers)` — Checks the order list shows exactly these orders, in this order.
