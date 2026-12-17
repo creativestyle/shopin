@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, useId } from 'react'
+import { type FC, useId, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { ReturnTerms } from './return-terms'
@@ -19,6 +19,7 @@ export const OrderDetailReturns: FC<OrderDetailReturnsProps> = ({
   const t = useTranslations('orderHistory.returns')
   const headingId = useId()
   const returnedHeadingId = useId()
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const { returnOptions } = order
   // Optional: a BFF older than the storefront answers without it
   const returnItems = order.returnItems ?? []
@@ -39,7 +40,9 @@ export const OrderDetailReturns: FC<OrderDetailReturnsProps> = ({
     >
       <h3
         id={headingId}
-        className='mb-2 font-medium'
+        ref={headingRef}
+        tabIndex={-1}
+        className='mb-2 font-medium outline-none'
       >
         {t('title')}
       </h3>
@@ -49,13 +52,14 @@ export const OrderDetailReturns: FC<OrderDetailReturnsProps> = ({
             returnOptions={returnOptions}
             locale={locale}
           />
-          {canReturn && (
-            <OrderReturnDialog
-              order={order}
-              returnOptions={returnOptions}
-              locale={locale}
-            />
-          )}
+          {/* Mounted while nothing can go back too, so an open dialog keeps a refusal's message after the reload */}
+          <OrderReturnDialog
+            order={order}
+            returnOptions={returnOptions}
+            locale={locale}
+            canReturn={Boolean(canReturn)}
+            closeFocusRef={headingRef}
+          />
         </div>
       )}
       {returnItems.length > 0 && (

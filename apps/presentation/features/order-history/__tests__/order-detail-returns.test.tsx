@@ -315,4 +315,151 @@ describe('the return dialog', () => {
       'orderHistory.returns.errors.RETURN_WINDOW_CLOSED'
     )
   })
+
+  it('keeps the refusal on screen when the reloaded order has nothing left to return, then focuses the section', async () => {
+    createReturn.mockResolvedValue({
+      success: false,
+      error: new ReturnRefusedError('RETURN_WINDOW_CLOSED'),
+    })
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <OrderDetailReturns
+        order={order({ returnOptions })}
+        locale='en'
+      />
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'orderHistory.returns.start' })
+    )
+    const dialog = screen.getByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('checkbox', {
+        name: 'orderHistory.returns.selectItem Blue Shirt',
+      })
+    )
+    await user.selectOptions(
+      within(dialog).getByRole('combobox', {
+        name: 'orderHistory.returns.reason',
+      }),
+      'damaged'
+    )
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'orderHistory.returns.submit',
+      })
+    )
+
+    // The reload after the refusal: the window closed meanwhile
+    rerender(
+      <OrderDetailReturns
+        order={order({
+          returnOptions: {
+            ...returnOptions,
+            lines: returnOptions.lines.map((l) => ({
+              ...l,
+              returnableQuantity: 0,
+              windowOpen: false,
+            })),
+          },
+        })}
+        locale='en'
+      />
+    )
+
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'orderHistory.returns.errors.RETURN_WINDOW_CLOSED'
+    )
+    expect(
+      within(dialog).getByRole('checkbox', {
+        name: 'orderHistory.returns.selectItem Blue Shirt',
+      })
+    ).not.toBeChecked()
+    expect(
+      within(dialog).getByRole('button', {
+        name: 'orderHistory.returns.submit',
+      })
+    ).toBeDisabled()
+
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'orderHistory.returns.cancel',
+      })
+    )
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'orderHistory.returns.start' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'orderHistory.returns.title' })
+    ).toHaveFocus()
+  })
+
+  it('lowers a picked quantity to what the reloaded order still allows', async () => {
+    createReturn.mockResolvedValue({
+      success: false,
+      error: new ReturnRefusedError('RETURN_QUANTITY_EXCEEDED'),
+    })
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <OrderDetailReturns
+        order={order({ returnOptions })}
+        locale='en'
+      />
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'orderHistory.returns.start' })
+    )
+    const dialog = screen.getByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('checkbox', {
+        name: 'orderHistory.returns.selectItem Blue Shirt',
+      })
+    )
+    await user.click(
+      within(
+        within(dialog).getByRole('group', {
+          name: 'orderHistory.returns.quantity Blue Shirt',
+        })
+      ).getByRole('button', { name: /increaseTo/ })
+    )
+    await user.selectOptions(
+      within(dialog).getByRole('combobox', {
+        name: 'orderHistory.returns.reason',
+      }),
+      'damaged'
+    )
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'orderHistory.returns.submit',
+      })
+    )
+
+    // Another tab returned one meanwhile
+    rerender(
+      <OrderDetailReturns
+        order={order({
+          returnOptions: {
+            ...returnOptions,
+            lines: returnOptions.lines.map((l) =>
+              l.lineItemId === 'line-1' ? { ...l, returnableQuantity: 1 } : l
+            ),
+          },
+        })}
+        locale='en'
+      />
+    )
+    createReturn.mockResolvedValue({ success: true, data: order() })
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: 'orderHistory.returns.submit',
+      })
+    )
+
+    expect(createReturn).toHaveBeenLastCalledWith({
+      items: [{ lineItemId: 'line-1', quantity: 1 }],
+      reason: 'damaged',
+    })
+  })
 })

@@ -204,15 +204,18 @@ describe('returnable quantity per line', () => {
     ).toBe('RETURN_QUANTITY_EXCEEDED')
   })
 
-  it('takes a return made before a delivery arrived from the others', () => {
+  it('never takes a return from a delivery recorded after it, even one whose window has closed since', () => {
+    // Windows: d-1 closed 11 days ago, d-2 closed 4 days ago, d-3 open
     const o = order(
       [
-        delivery('d-1', daysAgo(5), [['line-1', 1]]),
-        delivery('d-2', daysAgo(2), [['line-1', 1]]),
+        delivery('d-1', daysAgo(25), [['line-1', 1]]),
+        delivery('d-2', daysAgo(18), [['line-1', 1]]),
+        delivery('d-3', daysAgo(2), [['line-1', 1]]),
       ],
-      [returned('line-1', 1, daysAgo(4))]
+      [returned('line-1', 1, daysAgo(24)), returned('line-1', 1, daysAgo(20))]
     )
-    expect(lines(o)).toEqual({ 'line-1': 1 })
+    // The second return predates d-2, so it cannot have come from it: it used up d-3
+    expect(lines(o)).toEqual({ 'line-1': 0 })
   })
 
   it('names the window end of the line’s latest delivery', () => {

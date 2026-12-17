@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, type FormEvent, useId, useState } from 'react'
+import { type FC, type FormEvent, type RefObject, useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import type { OrderResponse } from '@core/contracts/order/order'
 import {
@@ -35,6 +35,10 @@ interface OrderReturnDialogProps {
   order: OrderResponse
   returnOptions: ReturnOptionsResponse
   locale: string
+  /** Without it the trigger is gone; an open dialog stays, so a refusal keeps its message */
+  canReturn: boolean
+  /** Takes focus on close when the trigger is gone */
+  closeFocusRef: RefObject<HTMLElement | null>
 }
 
 // A calendar day (YYYY-MM-DD) as that day in any zone
@@ -51,6 +55,8 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
   order,
   returnOptions,
   locale,
+  canReturn,
+  closeFocusRef,
 }) => {
   const t = useTranslations('orderHistory.returns')
   const baseId = useId()
@@ -65,10 +71,21 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
   const lines = new Map<string, OrderLine>(
     order.lineItems.map((line) => [line.id, line])
   )
-  const items = Object.entries(picked).map(([lineItemId, quantity]) => ({
-    lineItemId,
-    quantity,
-  }))
+  // What can still go back of each line; a reload after a refusal may lower it
+  const returnable = new Map(
+    returnOptions.lines.map((l) => [l.lineItemId, l.returnableQuantity])
+  )
+  const pickedQuantity = (lineItemId: string) => {
+    const max = returnable.get(lineItemId) ?? 0
+    const quantity = picked[lineItemId]
+    return quantity === undefined || max === 0
+      ? undefined
+      : Math.min(quantity, max)
+  }
+  const items = Object.keys(picked).flatMap((lineItemId) => {
+    const quantity = pickedQuantity(lineItemId)
+    return quantity === undefined ? [] : [{ lineItemId, quantity }]
+  })
 
   const reset = () => {
     setPicked({})
@@ -101,16 +118,25 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
         }
       }}
     >
-      <DialogTrigger asChild>
-        <Button
-          variant='secondary'
-          scheme='black'
-        >
-          {t('start')}
-        </Button>
-      </DialogTrigger>
+      {canReturn && (
+        <DialogTrigger asChild>
+          <Button
+            variant='secondary'
+            scheme='black'
+          >
+            {t('start')}
+          </Button>
+        </DialogTrigger>
+      )}
       {/* Header, body and footer stay the dialog's own children: its layout scrolls the body between them */}
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          if (!canReturn && closeFocusRef.current) {
+            event.preventDefault()
+            closeFocusRef.current.focus()
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('dialogTitle')}</DialogTitle>
         </DialogHeader>
@@ -135,7 +161,7 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
                   return null
                 }
                 const id = `${baseId}-${line.id}`
-                const quantity = picked[line.id]
+                const quantity = pickedQuantity(line.id)
                 const returnable = option.returnableQuantity > 0
                 const setQuantity = (value: number) =>
                   setPicked((prev) => ({ ...prev, [line.id]: value }))
