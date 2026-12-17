@@ -1,4 +1,5 @@
 import type { ReadonlyURLSearchParams } from 'next/navigation'
+import { listLocales } from '@config/constants'
 import { isSafeRelativePath } from './safe-relative-path'
 
 type ClientSearchParams = ReadonlyURLSearchParams | URLSearchParams
@@ -6,11 +7,25 @@ type ServerSearchParams = Record<string, string | string[] | undefined>
 
 const RETURN_TO_PARAM = 'returnTo'
 
+// Locale-less like every caller builds it: redirects add the current locale
+function stripLocale(path: string): string {
+  const segment = /^\/([^/?#]+)/.exec(path)?.[1]
+  if (!segment || !listLocales().some((l) => l.urlPrefix === segment)) {
+    return path
+  }
+  const rest = path.slice(segment.length + 1)
+  return rest.startsWith('/') ? rest : `/${rest}`
+}
+
 // Same-site paths only — anything else here is an open redirect.
 export function sanitizeReturnTo(
   value: string | null | undefined
 ): string | null {
-  return value && isSafeRelativePath(value) ? value : null
+  if (!value) {
+    return null
+  }
+  const path = stripLocale(value)
+  return isSafeRelativePath(path) ? path : null
 }
 
 export function getReturnTo(
