@@ -63,6 +63,7 @@ export async function BuyBox({
             <ConfigurableOptions
               options={product.configurableOptions}
               variants={product.variants}
+              renderedVariantId={product.variantId}
             />
           </>
         )}

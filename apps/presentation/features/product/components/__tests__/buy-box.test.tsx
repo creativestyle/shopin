@@ -24,6 +24,7 @@ jest.mock('@/features/store-config/get-store-config-server', () => ({
 
 const baseProduct: ProductDetailsResponse = {
   id: 'product-1',
+  variantId: '1',
   name: 'Shirt',
   slug: 'shirt',
   description: '',

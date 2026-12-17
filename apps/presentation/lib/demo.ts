@@ -17,6 +17,7 @@ export interface DemoSelectorLabels {
   alsoSwitches: string
   notAvailable: string
   requires: string
+  notConfigured: string
   categories: Record<string, string>
 }
 
@@ -35,6 +36,8 @@ export interface DemoBuild {
     Selector: ComponentType<{
       build: DemoBuild
       current: string
+      /** Per category, the integrations the BFF left out of this demo (their variables unset) */
+      leftOut?: Partial<Record<string, string[]>>
       labels: DemoSelectorLabels
     }>
   }
