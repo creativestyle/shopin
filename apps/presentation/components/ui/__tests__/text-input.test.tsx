@@ -106,6 +106,21 @@ describe('TextInput', () => {
       expect(input).not.toHaveClass('pr-12')
       expect(input.parentElement?.querySelector('svg')).not.toBeInTheDocument()
     })
+
+    it('hideStatusIcon leaves out the valid icon and its padding', () => {
+      render(
+        <TextInput
+          id='code'
+          label='Code'
+          validationState='valid'
+          hideStatusIcon
+        />
+      )
+
+      const input = screen.getByRole('textbox', { name: 'Code' })
+      expect(input).not.toHaveClass('pr-12')
+      expect(input.parentElement?.querySelector('svg')).not.toBeInTheDocument()
+    })
   })
 })
 

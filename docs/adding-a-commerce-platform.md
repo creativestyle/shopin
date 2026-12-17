@@ -57,7 +57,9 @@ The cart and order summary shows the money fields as rows that add up to `grandT
 `shippingInfo.price.regularPriceInCents` (full shipping). It splits the discount by what it reduces: a shipping
 discount goes into `shippingInfo.price.discountedPriceInCents` (the shipping to pay, at most the full price) and
 shows on the shipping row, `discountOnTotal` (a part of `discountAmount`) gets its own row, and the rest stays on
-the items. Leave both out and the whole discount shows on the items. The cart port contract
+the items. Leave both out and the whole discount shows on the items. commercetools: tax rates must be included in
+the price, since its rows come from the cart's prices and `grandTotal` from `taxedPrice.totalGross`; with net prices
+the rows do not add up to the total. The cart port contract
 (`core/contracts/src/testing/cart-port.contract.ts`) checks these: the parts fit inside `discountAmount`, the
 discount is at most `subtotal` plus full shipping, and the rows add up to `grandTotal`. Give its setup a
 `shippingAddress` your platform ships to, so shipping is in the sum.

@@ -3,7 +3,12 @@ import { createCartService } from './create-cart-service'
 
 describeCartPortContract('mock', {
   service: createCartService,
-  newCart: async (service) => (await service.createCart()).id,
+  // One item at 10.00, below the two codes together
+  newCart: async (service) => {
+    const { id } = await service.createCart()
+    await service.addToCart(id, 'p-1')
+    return id
+  },
   discountCodes: {
     valid: ['SAVE10', 'SAVE5'],
     invalid: 'NOPE',

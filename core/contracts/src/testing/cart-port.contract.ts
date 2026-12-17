@@ -7,8 +7,8 @@ export interface CartPortContractSetup {
   /** The integration's cart port, as the BFF gets it. */
   service: () => CartService | Promise<CartService>
   /**
-   * A new cart that discount codes can match (e.g. holding an item); returns its id. Its subtotal must be lower than
-   * the two valid codes together, or the cap case proves nothing.
+   * A new cart that discount codes can match and reduce (e.g. holding an item); returns its id. Its subtotal must be
+   * lower than the two valid codes together, or the cap case proves nothing.
    */
   newCart: (service: CartService) => Promise<string>
   /**
@@ -40,7 +40,7 @@ export function describeCartPortContract(
     (cart.discountCodes ?? []).map(({ code, applied }) => ({ code, applied }))
   const idOf = (cart: Awaited<ReturnType<CartService['getCart']>>) =>
     cart.discountCodes?.[0]?.id ?? 'no code on the cart'
-  // The storefront's summary rows (gross amounts): the subtotal, the discount, full shipping, the total
+  // The storefront's summary rows, all gross (tax included): the subtotal, the discount, full shipping, the total
   const assertSummaryAddsUp = (cart: CartResponse) => {
     const subtotal = cart.subtotal.regularPriceInCents
     const discount = cart.discountAmount?.regularPriceInCents ?? 0
@@ -184,11 +184,15 @@ export function describeCartPortContract(
   })
 
   describe(`${name} cart port: money fields`, () => {
-    it('keeps the discount parts within the discount and the summary adding up to the total', async () => {
+    it('shows the discount the codes give, its parts within it and the summary adding up to the total', async () => {
       const { service, cartId } = await start()
       await service.addDiscountCode(cartId, first)
 
-      assertSummaryAddsUp(await service.addDiscountCode(cartId, second))
+      const cart = await service.addDiscountCode(cartId, second)
+
+      const discount = cart.discountAmount?.regularPriceInCents ?? 0
+      assert.ok(discount > 0, `the valid codes gave no discount (${discount})`)
+      assertSummaryAddsUp(cart)
     })
 
     it(
