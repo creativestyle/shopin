@@ -17,13 +17,13 @@ const OrderDetailAddress: FC<{ title: string; address: OrderAddress }> = ({
 
   return (
     <section aria-labelledby={headingId}>
-      <h3
+      <h4
         id={headingId}
-        className='mb-2 font-medium'
+        className='mb-1 text-sm font-bold text-gray-950'
       >
         {title}
-      </h3>
-      <div className='text-sm text-gray-600'>
+      </h4>
+      <div className='text-sm break-words text-gray-700'>
         <p>
           {address.firstName} {address.lastName}
         </p>
@@ -50,7 +50,7 @@ export const OrderDetailAddresses: FC<OrderDetailAddressesProps> = ({
   }
 
   return (
-    <div className='mt-6 grid grid-cols-1 gap-4 border-t border-gray-200 pt-4 md:grid-cols-2'>
+    <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
       {shippingAddress && (
         <OrderDetailAddress
           title={t('shippingAddress')}

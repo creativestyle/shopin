@@ -34,15 +34,12 @@ export const OrderDetailReturns: FC<OrderDetailReturnsProps> = ({
   )
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className='mb-6'
-    >
+    <section aria-labelledby={headingId}>
       <h3
         id={headingId}
         ref={headingRef}
         tabIndex={-1}
-        className='mb-2 font-medium outline-none'
+        className='mb-4 font-bold uppercase outline-none'
       >
         {t('title')}
       </h3>
@@ -66,14 +63,14 @@ export const OrderDetailReturns: FC<OrderDetailReturnsProps> = ({
         <>
           <h4
             id={returnedHeadingId}
-            className='mb-2 text-sm font-medium'
+            className='mb-2 text-sm font-bold'
           >
             {t('returnedItems')}
           </h4>
           <ul
             role='list'
             aria-labelledby={returnedHeadingId}
-            className='space-y-2 rounded-lg border border-gray-200 p-4 text-sm'
+            className='space-y-2 border border-gray-100 p-4 text-sm md:px-8 md:py-6'
           >
             {returnItems.map((item) => (
               <li
@@ -86,14 +83,14 @@ export const OrderDetailReturns: FC<OrderDetailReturnsProps> = ({
                     name: names.get(item.lineItemId) ?? item.lineItemId,
                   })}
                   {item.reason && (
-                    <span className='text-gray-500'>
+                    <span className='text-gray-600'>
                       {' · '}
                       {t(`reasons.${item.reason}`)}
                     </span>
                   )}
                 </span>
                 <span className='flex gap-3'>
-                  <span className='text-xs text-gray-500'>
+                  <span className='text-xs text-gray-600'>
                     {t('requestedOn', {
                       date: new Date(item.createdAt).toLocaleDateString(
                         locale,

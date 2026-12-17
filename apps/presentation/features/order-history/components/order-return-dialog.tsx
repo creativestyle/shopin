@@ -198,7 +198,7 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
                         </span>
                         <span
                           id={`${id}-status`}
-                          className='text-gray-500'
+                          className='text-gray-600'
                         >
                           {returnable
                             ? t('returnUntil', {
