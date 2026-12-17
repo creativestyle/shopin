@@ -21,11 +21,13 @@ type Token = {
   attrGet(name: string): string | null
 }
 const MarkdownIt = createRequire(__filename)('markdown-it') as new (options: {
+  html: boolean
   linkify: boolean
 }) => { parse(src: string, env: object): Token[] }
 
-function sectionLinks(): string[] | undefined {
-  const tokens = new MarkdownIt({ linkify: true }).parse(
+// The section's block tokens and their inline children, in order.
+function sectionTokens(): Token[] | undefined {
+  const tokens = new MarkdownIt({ html: true, linkify: true }).parse(
     readFileSync(join(__dirname, '../../README.md'), 'utf8'),
     {}
   )
@@ -40,18 +42,29 @@ function sectionLinks(): string[] | undefined {
   )
   return tokens
     .slice(start, end === -1 ? undefined : end)
-    .flatMap((t) => t.children ?? [])
-    .filter((t) => t.type === 'link_open')
-    .map((t) => t.attrGet('href') ?? '')
+    .flatMap((t) => [t, ...(t.children ?? [])])
 }
 
 describe('README: customer search for service staff', () => {
   it('has the section', () => {
-    assert.ok(sectionLinks(), `README.md has no "## ${HEADING}" section`)
+    assert.ok(sectionTokens(), `README.md has no "## ${HEADING}" section`)
+  })
+
+  it('holds no raw HTML', () => {
+    const html = (sectionTokens() ?? []).filter((t) =>
+      t.type.startsWith('html_')
+    )
+    assert.deepEqual(
+      html.map((t) => t.content),
+      [],
+      'raw HTML is not allowed in the section'
+    )
   })
 
   it('links only to full https pages on docs.commercetools.com', () => {
-    const targets = sectionLinks() ?? []
+    const targets = (sectionTokens() ?? [])
+      .filter((t) => t.type === 'link_open')
+      .map((t) => t.attrGet('href') ?? '')
     assert.ok(targets.length > 0, 'the section links to no commercetools docs')
     for (const target of targets) {
       assert.match(
