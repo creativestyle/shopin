@@ -14,7 +14,7 @@ interface ShippingSplitListProps {
   // Each address's method; off where the method is shown on its own
   showMethods?: boolean
   // One level below the heading the list sits under
-  headingLevel?: 'h3' | 'h4'
+  headingLevel?: 'h3' | 'h4' | 'h5'
 }
 
 function lineLabel(item: LineItemResponse | undefined, fallback: string) {
@@ -36,7 +36,7 @@ function SplitEntry({
   number: number
   lineItems: readonly LineItemResponse[]
   showMethods: boolean
-  headingLevel: 'h3' | 'h4'
+  headingLevel: 'h3' | 'h4' | 'h5'
 }) {
   const t = useTranslations('shippingSplit')
   const headingId = useId()

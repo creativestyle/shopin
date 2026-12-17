@@ -14,7 +14,7 @@ export function CheckoutOrderSummary() {
   return (
     <section
       aria-labelledby={headingId}
-      className='lg:sticky lg:top-8 lg:h-fit'
+      className='lg:sticky lg:top-[calc(var(--top-bar-height,0px)+2rem)] lg:h-fit'
     >
       <div className='flex h-full w-full flex-col rounded-lg border border-gray-200 bg-white lg:max-h-[calc(100vh-6rem-2rem)]'>
         <div className='shrink-0 p-6 pb-0'>

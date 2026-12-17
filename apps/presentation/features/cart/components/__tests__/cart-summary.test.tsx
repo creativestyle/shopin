@@ -56,6 +56,66 @@ describe('CartSummary', () => {
     ).toHaveTextContent('€25.00')
   })
 
+  it('shows a shipping saving as the struck full price and the reduced one, not as a discount', () => {
+    render(
+      <CartSummary
+        cart={createCart({
+          discountAmount: eur(500),
+          shippingInfo: {
+            shippingMethodId: 'express',
+            shippingMethodName: 'Express',
+            price: { ...eur(500), discountedPriceInCents: 0 },
+          },
+        })}
+      />
+    )
+
+    const shipping = rowOf('cart.summary.shipping')
+    expect(shipping?.querySelector('del')).toHaveTextContent(
+      'common.originalPrice €5.00'
+    )
+    expect(shipping?.querySelector('ins')).toHaveTextContent(
+      'common.reducedPrice €0.00'
+    )
+    // The price to pay reads as the main value, the struck one as secondary
+    expect(shipping?.querySelector('del')).toHaveClass('text-gray-500')
+    expect(shipping?.querySelector('ins')?.parentElement).toHaveClass(
+      'text-gray-900'
+    )
+    expect(screen.queryByText('cart.summary.discount')).not.toBeInTheDocument()
+  })
+
+  it('shows a discount on the cart total after shipping, apart from the item discount', () => {
+    render(
+      <CartSummary
+        cart={createCart({
+          discountAmount: eur(1000 + 350),
+          discountOnTotal: eur(350),
+          shippingInfo: {
+            shippingMethodId: 'express',
+            shippingMethodName: 'Express',
+            price: eur(500),
+          },
+          grandTotal: eur(3150),
+        })}
+      />
+    )
+
+    expect(rowOf('cart.summary.discount')).toHaveTextContent('-€10.00')
+    expect(rowOf('cart.summary.orderDiscount')).toHaveTextContent('-€3.50')
+    const labels = screen
+      .getAllByText(
+        /^cart\.summary\.(subtotal|discount|shipping|orderDiscount)$/
+      )
+      .map((label) => label.textContent)
+    expect(labels).toEqual([
+      'cart.summary.subtotal',
+      'cart.summary.discount',
+      'cart.summary.shipping',
+      'cart.summary.orderDiscount',
+    ])
+  })
+
   it('hides the discount row without a discount', () => {
     render(<CartSummary cart={createCart()} />)
 
@@ -129,6 +189,15 @@ describe('CartSummary', () => {
     expect(mockPromoCodeSection).toHaveBeenCalledWith(
       expect.objectContaining({ appliedCodes: discountCodes })
     )
+  })
+
+  it('hands the cart, with its version, to the promo code section', () => {
+    const cart = createCart({ version: 5 })
+    render(<CartSummary cart={cart} />)
+
+    const props = mockPromoCodeSection.mock.lastCall?.[0]
+    expect(props.cart).toBe(cart)
+    expect(props.cart.version).toBe(5)
   })
 
   it('leaves the promo code section out when showPromoCode is false', () => {

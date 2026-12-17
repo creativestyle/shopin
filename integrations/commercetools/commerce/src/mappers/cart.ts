@@ -321,10 +321,13 @@ export function mapCartToResponse(
     customLineItemsSubtotalCents
 
   const taxCents = calculateTaxFromCart(cart)
+  // commercetools reports it as one amount, without its share of items and shipping
+  const discountOnTotalCents =
+    cart.discountOnTotalPrice?.discountedAmount.centAmount ?? 0
   const totalDiscountCents =
     lineItemsDiscountCents +
     calculateShippingDiscount(cart) +
-    (cart.discountOnTotalPrice?.discountedAmount.centAmount ?? 0)
+    discountOnTotalCents
   const discountCents = totalDiscountCents > 0 ? totalDiscountCents : undefined
   const grandTotalCents =
     cart.taxedPrice?.totalGross.centAmount ?? cart.totalPrice.centAmount
@@ -349,6 +352,10 @@ export function mapCartToResponse(
     subtotal: createBasicPrice(subtotalCents, { currency })!,
     tax: createBasicPrice(taxCents, { currency }),
     discountAmount: createBasicPrice(discountCents, { currency }),
+    discountOnTotal: createBasicPrice(
+      discountOnTotalCents > 0 ? discountOnTotalCents : undefined,
+      { currency }
+    ),
     discountCodes: mapDiscountCodes(cart.discountCodes),
     grandTotal,
     currency,

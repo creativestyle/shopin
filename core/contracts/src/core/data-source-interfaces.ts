@@ -66,12 +66,13 @@ import {
   AddressResponse,
   UpdateAddressRequest,
 } from '@core/contracts/customer/address'
-import type { StoreConfigResponse } from '@core/contracts/store-config/store-config'
+import type { PlatformStoreConfig } from '@core/contracts/store-config/store-config'
 import type {
   GetOrdersRequest,
   OrderResponse,
   OrdersResponse,
 } from '@core/contracts/order/order'
+import type { CreateReturnRequest } from '@core/contracts/order/return'
 import type { SortOption } from '@config/constants'
 import type {
   WishlistResponse,
@@ -346,7 +347,7 @@ export interface AnonymousSessionService {
 }
 
 export interface StoreConfigService {
-  getStoreConfig(): Promise<StoreConfigResponse>
+  getStoreConfig(): Promise<PlatformStoreConfig>
 }
 
 export interface PageService {
@@ -419,8 +420,17 @@ export interface PaidOrderService {
 
 export interface OrderService {
   getOrder(orderId: string): Promise<OrderResponse>
-  /** Filters match the shown `orderNumber` and `orderState`; `total` counts the filtered orders. */
+  /** Filters match the shown `orderNumber` and `orderState`, and `withReturns` an order with `returnItems`; `total` counts the filtered orders. */
   getOrders(request?: GetOrdersRequest): Promise<OrdersResponse>
+  /**
+   * Records the items as requested on the customer's own order (else NotFoundException), at `version` (else
+   * ConflictException, which the BFF retries once after checking again); the BFF checks the items first.
+   */
+  createReturn(
+    orderId: string,
+    version: number,
+    request: CreateReturnRequest
+  ): Promise<OrderResponse>
 }
 
 export interface WishlistService {

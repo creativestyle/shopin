@@ -10,6 +10,7 @@ import { Divider } from '@/components/ui/divider'
 import { useTranslations, useLocale } from 'next-intl'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { summaryDiscounts } from '../cart-summary-discounts'
 
 interface CartSummaryProps {
   cart: CartResponse | OrderResponse
@@ -31,7 +32,8 @@ export function CartSummary({
   const shippingPrice = cart.shippingSplit?.length
     ? splitShippingPrice(cart)
     : cart.shippingInfo?.price
-  const discount = cart.discountAmount
+  const discounts = summaryDiscounts(cart)
+  const discountFractionDigits = cart.discountAmount?.fractionDigits ?? 2
 
   const content = (
     <>
@@ -40,6 +42,7 @@ export function CartSummary({
           <PromoCodeSection
             label={t('summary.promoCode')}
             appliedCodes={cart.discountCodes}
+            cart={cart}
           />
           <Divider />
         </>
@@ -57,23 +60,34 @@ export function CartSummary({
             fractionDigits={cart.subtotal.fractionDigits ?? 2}
             locale={locale}
           />
-          {discount && discount.regularPriceInCents > 0 && (
+          {discounts.items > 0 && (
             <PriceRow
               label={t('summary.discount')}
-              value={-discount.regularPriceInCents}
-              currency={discount.currency ?? cart.currency}
-              fractionDigits={discount.fractionDigits ?? 2}
+              value={-discounts.items}
+              currency={cart.currency}
+              fractionDigits={discountFractionDigits}
               locale={locale}
             />
           )}
           <PriceRow
             label={t('summary.shipping')}
-            value={shippingPrice?.regularPriceInCents}
+            value={discounts.shipping?.price}
+            originalValue={discounts.shipping?.originalPrice}
             currency={shippingPrice?.currency ?? cart.currency}
             fractionDigits={shippingPrice?.fractionDigits ?? 2}
             locale={locale}
             placeholder={t('summary.shippingAtCheckout')}
           />
+          {/* After shipping: it comes off items and shipping together */}
+          {discounts.onTotal > 0 && (
+            <PriceRow
+              label={t('summary.orderDiscount')}
+              value={-discounts.onTotal}
+              currency={cart.currency}
+              fractionDigits={discountFractionDigits}
+              locale={locale}
+            />
+          )}
         </div>
         <Divider />
         <CartTotalDisplay

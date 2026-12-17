@@ -417,8 +417,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
 - `orderHistoryPage`: `list`, `orders`, `order`, `viewOrder` — The account's order list, newest first; each order is named by its number.
 - `expectOrderList(page, orderNumbers)` — Checks the order list shows exactly these orders, in this order.
-- `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `address`, `total`
-- `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing, and its total.
+- `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `moreDetails`, `address`, `total`
+- `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing under more details, and its total.
 - `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
 - `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.
@@ -630,7 +630,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### helpers/maintenance.ts
 
-- `MAINTENANCE_PAGES`: `en`, `de`, `other` — Pages of the maintenance storefront's mock BFF that render when the shop is open. `en` is the default locale, whose prefix next-intl redirects away (`localePrefix: 'as-needed'`), so its page has none.
+- `MAINTENANCE_PAGES`: `en`, `de`, `other` — Pages of the maintenance storefront's mock BFF that render when the shop is open. `en` is the default locale, whose prefix next-intl redirects away (`localePrefix: 'as-needed'`), so its page has none and opens in English unless the browser prefers another shop language (`localeDetection: true`).
 - `maintenanceHeading(page, locale)` — The maintenance page's headline in `locale`.
 - `pageLanguage(page)` — The page's language tag: `<html lang>`, the one element that carries it.
 - `withBypass(path, secret)` — `path` with the bypass secret, as an operator opens it once.

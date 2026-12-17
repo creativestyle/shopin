@@ -45,7 +45,7 @@ export function addressesWithoutItems(cart: SplitCart): string[] {
     .map(({ key }) => key)
 }
 
-/** A split cart's shipping: each address's method once; none while an address has no method yet. */
+/** A split cart's shipping: each address's method once, its discounted share too; none while an address has no method. */
 export function splitShippingPrice(
   cart: Pick<CartResponse, 'shippingSplit'>
 ): NonNullable<CartResponse['shippingInfo']>['price'] | undefined {
@@ -54,12 +54,22 @@ export function splitShippingPrice(
   if (!first || prices.some((price) => !price)) {
     return undefined
   }
+  const sum = (cents: (price: (typeof prices)[number]) => number) =>
+    prices.reduce((total, price) => total + cents(price), 0)
+  const rest = { ...first }
+  delete rest.discountedPriceInCents
+  const discounted = prices.some(
+    (price) => price?.discountedPriceInCents !== undefined
+  )
   return {
-    ...first,
-    regularPriceInCents: prices.reduce(
-      (sum, price) => sum + (price?.regularPriceInCents ?? 0),
-      0
-    ),
+    ...rest,
+    regularPriceInCents: sum((price) => price?.regularPriceInCents ?? 0),
+    ...(discounted && {
+      discountedPriceInCents: sum(
+        (price) =>
+          price?.discountedPriceInCents ?? price?.regularPriceInCents ?? 0
+      ),
+    }),
   }
 }
 
