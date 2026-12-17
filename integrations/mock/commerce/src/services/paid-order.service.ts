@@ -16,6 +16,7 @@ import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderResponseSchema } from '@core/contracts/order/order'
 import { cartOwnerStore, cartStore } from './cart.service'
 import {
+  nextOrderNumber,
   orderedCartStore,
   orderOwnerStore,
   orderStore,
@@ -61,9 +62,11 @@ export class PaidOrderService implements PaidOrderPort {
       ...cart,
       id: `mock-order-${randomUUID()}`,
       version: 1,
-      orderNumber: String(Date.now()),
+      orderNumber: nextOrderNumber(),
       createdAt: new Date().toISOString(),
       orderState: 'Open',
+      // Shipped only by the test hook (shipOrder)
+      deliveries: [],
       // Same source as the commercetools order mapper
       email: cart.billingAddress?.email || cart.shippingAddress?.email,
     })

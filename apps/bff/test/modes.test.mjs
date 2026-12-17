@@ -110,6 +110,7 @@ test("capabilities report the config's default for every category", async () => 
     demo: config.demo,
     selection: 'shop',
     integrations: DEFAULTS,
+    leftOut: {},
   })
   // Only a vendor without a URL variable may be: its stand-ins reach its real host, which may reject them. A URL
   // variable's stand-in is a dead URL (no answer, never a rejection), and an integration without variables checks nothing
