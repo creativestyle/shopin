@@ -6,10 +6,13 @@ import { useVariantUrl } from './use-variant-url'
 
 export function useConfigurableSelection(
   options: ConfigurableOptionResponse[] | undefined,
-  variants: ProductDetailsResponse['variants'] | undefined
+  variants: ProductDetailsResponse['variants'] | undefined,
+  renderedVariantId?: string
 ) {
   const resolvedOptions = options ?? []
-  const { updateUrl, variantId } = useVariantUrl()
+  const { updateUrl, variantId: urlVariantId } = useVariantUrl()
+  // The variant the page renders (and adds); an unknown ?variantId renders the default
+  const variantId = renderedVariantId ?? urlVariantId
 
   const optionKeys = resolvedOptions.map((o) => o.key)
   const currentSelectionFromVariant = buildSelectionFromVariantId(
@@ -29,6 +32,14 @@ export function useConfigurableSelection(
     )
   }
 
+  const keptPicks = (
+    variant: NonNullable<typeof variants>[number],
+    selection: Record<string, string>
+  ) =>
+    Object.entries(selection).filter(([k, v]) =>
+      variantMatchesSelection(variant, { [k]: v })
+    ).length
+
   const isCandidateAvailable = (
     optionKey: string,
     candidateValue: string,
@@ -43,6 +54,8 @@ export function useConfigurableSelection(
     )
   }
 
+  // Picks a fallback replaced besides the clicked one, for the live region
+  const [changedPicks, setChangedPicks] = React.useState<[string, string][]>([])
   const [internalSelected, setInternalSelected] = React.useState<
     Record<string, string>
   >(() =>
@@ -70,19 +83,39 @@ export function useConfigurableSelection(
   }
 
   const handleChange = (key: string, value: string) => {
-    const nextSelection = { ...internalSelected }
-    const isDeselecting = internalSelected[key] === value
-    if (isDeselecting) {
-      delete nextSelection[key]
-    } else {
-      nextSelection[key] = value
-    }
-    setInternalSelected(nextSelection)
-
-    if (isDeselecting) {
-      updateUrl()
+    // The shown value stays picked: un-picking would drop to the default variant
+    if (internalSelected[key] === value) {
       return
     }
+    const nextSelection = { ...internalSelected, [key]: value }
+    // No variant has these picks: keep the click, take the rest from the
+    // variant with it that keeps the most current picks
+    const fallback = variants?.some((v) =>
+      variantMatchesSelection(v, nextSelection)
+    )
+      ? undefined
+      : variants
+          ?.filter((v) => variantMatchesSelection(v, { [key]: value }))
+          .reduce<
+            NonNullable<typeof variants>[number] | undefined
+          >((best, v) => (!best || keptPicks(v, nextSelection) > keptPicks(best, nextSelection) ? v : best), undefined)
+    if (fallback) {
+      const fallbackSelection = buildSelectionFromVariantId(
+        fallback.id,
+        variants,
+        resolvedOptions
+      )
+      setChangedPicks(
+        Object.entries(fallbackSelection).filter(
+          ([k, v]) => k !== key && internalSelected[k] !== v
+        )
+      )
+      setInternalSelected(fallbackSelection)
+      updateUrl(fallback.id)
+      return
+    }
+    setChangedPicks([])
+    setInternalSelected(nextSelection)
 
     const allSelected =
       optionKeys.length > 0 && optionKeys.every((k) => !!nextSelection[k])
@@ -106,6 +139,7 @@ export function useConfigurableSelection(
 
   return {
     selection: internalSelected,
+    changedPicks,
     setSelection: setInternalSelected,
     handleChange,
     isCandidateAvailable,
