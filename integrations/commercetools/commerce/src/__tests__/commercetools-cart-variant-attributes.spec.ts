@@ -32,7 +32,7 @@ function variant(id: number, color: string, size: string) {
 
 type Variant = ReturnType<typeof variant>
 
-function lineItem(lineVariant: Variant) {
+function lineItem(lineVariant: Variant, line: Record<string, unknown> = {}) {
   return {
     id: 'line-1',
     productId: 'product-1',
@@ -41,6 +41,7 @@ function lineItem(lineVariant: Variant) {
     quantity: 1,
     variant: lineVariant,
     price: { value: { centAmount: 1000, currencyCode: 'EUR' } },
+    ...line,
   }
 }
 
@@ -62,7 +63,8 @@ function productOf(variants: Variant[]) {
 function createService(
   language: string,
   lineItems: unknown[],
-  products: () => Promise<unknown[]> = async () => []
+  products: () => Promise<unknown[]> = async () => [],
+  stock: unknown[] = []
 ) {
   const cart = {
     id: 'cart-1',
@@ -84,15 +86,21 @@ function createService(
   const productQuery = mock.fn<(args: unknown) => unknown>(() => ({
     execute: async () => ({ body: { results: await products() } }),
   }))
+  const inventoryQuery = mock.fn<(args: unknown) => unknown>(() => ({
+    execute: async () => ({ body: { results: stock } }),
+  }))
   const service = new CartService(
     { getClient: async () => client } as never,
     {
-      getClient: () => ({ productProjections: () => ({ get: productQuery }) }),
+      getClient: () => ({
+        productProjections: () => ({ get: productQuery }),
+        inventory: () => ({ get: inventoryQuery }),
+      }),
     } as never,
     { getCurrentLanguage: () => language } as never,
     fakeStores()
   )
-  return { service, productQuery }
+  return { service, productQuery, inventoryQuery }
 }
 
 describe('CommercetoolsCartService line item variant attributes', () => {
@@ -179,5 +187,42 @@ describe('CommercetoolsCartService line item variant attributes', () => {
     })
     assert.equal(cart.lineItems[0]?.variantAttributes, undefined)
     assert.equal(cart.lineItems[0]?.productSlug, 'shirt')
+  })
+
+  it('caps only the line with stock, and keeps both lines’ variant labels', async () => {
+    const red = variant(1, 'Red', 'M')
+    const blue = variant(2, 'Blue', 'M')
+    const { service, inventoryQuery } = createService(
+      'en-US',
+      [
+        lineItem(blue, { inventoryMode: 'TrackOnly' }),
+        lineItem(red, { id: 'line-2', inventoryMode: 'TrackOnly' }),
+      ],
+      async () => [productOf([red, blue])],
+      [{ sku: 'sku-2', availableQuantity: 3 }]
+    )
+
+    const cart = await service.getCart('cart-1')
+
+    assert.deepEqual(
+      cart.lineItems.map(({ id, maxQuantity, variantAttributes }) => ({
+        id,
+        maxQuantity,
+        variantAttributes,
+      })),
+      [
+        {
+          id: 'line-1',
+          maxQuantity: 3,
+          variantAttributes: [{ name: 'color', label: 'Color', value: 'Blue' }],
+        },
+        {
+          id: 'line-2',
+          maxQuantity: undefined,
+          variantAttributes: [{ name: 'color', label: 'Color', value: 'Red' }],
+        },
+      ]
+    )
+    assert.equal(inventoryQuery.mock.callCount(), 1)
   })
 })
