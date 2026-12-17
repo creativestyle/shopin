@@ -2,6 +2,7 @@
  * Link/asset ref types and entry field helpers (get link ids, localized values).
  */
 import type { EntryProps } from 'contentful-management'
+import { DEFAULT_LOCALE, LOCALES } from './constants'
 
 export interface EntryLinkRef {
   sys: { type: 'Link'; linkType: 'Entry'; id: string }
@@ -49,6 +50,22 @@ export function getEntryLinkIds(
 
 export function getLocalizedString(value: unknown): string {
   return typeof value === 'string' ? value : ''
+}
+
+/** A text field's value in each locale: the default locale's where one is empty, else the fallback. */
+export function getLocalizedStrings(
+  entry: EntryProps,
+  fieldId: string,
+  fallback: string
+): Record<string, string> {
+  const field = entry.fields?.[fieldId]
+  const defaultValue = getLocalizedString(field?.[DEFAULT_LOCALE]) || fallback
+  return Object.fromEntries(
+    LOCALES.map((loc) => [
+      loc,
+      getLocalizedString(field?.[loc]) || defaultValue,
+    ])
+  )
 }
 
 export function getLocalizedArrayLength(
