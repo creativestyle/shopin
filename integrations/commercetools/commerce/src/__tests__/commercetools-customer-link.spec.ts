@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test'
+import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { CommercetoolsCustomerLinkService } from '../services/customer-link.service'
 
@@ -33,7 +33,7 @@ const cart = (
   })),
 })
 
-/** `refused`: the error an update of each cart id rejects with, as commercetools refuses one. */
+/** `refused`: the error an update or delete of each id rejects with, as commercetools refuses one. */
 function fakeClient(
   results: { id: string; version?: number }[] = [],
   owned: Owned = {},
@@ -65,6 +65,9 @@ function fakeClient(
         return execute({})
       },
       delete: (args: object) => {
+        if (ID in refused) {
+          return { execute: () => Promise.reject(refused[ID]) }
+        }
         calls.deletes.push({ resource, ID, ...args })
         return execute({})
       },
@@ -232,6 +235,38 @@ describe('commercetools customer link (project API)', () => {
       },
     ])
     assert.deepEqual(calls.deletes, [])
+  })
+
+  it('goes on when a merged guest cart cannot be deleted: logs it, and still hands payments and shopping lists over', async () => {
+    const { service, calls } = fakeClient(
+      [],
+      {
+        carts: [cart('guest-cart', 4, [['g-1', 'cap', 1]])],
+        customerCarts: [cart('customer-cart', 9, [['c-1', 'shirt', 1]])],
+        payments: [{ id: 'payment-1', version: 2 }],
+        shoppingLists: [{ id: 'list-1', version: 5 }],
+      },
+      { 'guest-cart': { statusCode: 409 } }
+    )
+    const warn = mock.method(
+      (service as unknown as { logger: { warn: () => void } }).logger,
+      'warn',
+      () => {}
+    )
+
+    await service.adoptGuest('guest', 'ct-1')
+
+    assert.equal(warn.mock.callCount(), 1)
+    assert.deepEqual(
+      (calls.updates as { resource: string; ID: string }[]).map(
+        ({ resource, ID }) => [resource, ID]
+      ),
+      [
+        ['carts', 'customer-cart'],
+        ['payments', 'payment-1'],
+        ['shoppingLists', 'list-1'],
+      ]
+    )
   })
 
   it("looks for the customer's cart in the guest cart's store", async () => {

@@ -98,10 +98,11 @@ mock.method(
 )
 
 /** The service, its project-API sign-ups, customer token requests and warnings, with a session: a guest's, a
- * customer's, or none. */
+ * customer's, or none; `tokenRefusal`, the error the new customer's token request rejects with. */
 function createService(
   execute: () => Promise<unknown>,
-  session?: { token: string; signedIn: boolean }
+  session?: { token: string; signedIn: boolean },
+  tokenRefusal?: unknown
 ) {
   const posted: unknown[] = []
   const post = ({ body }: { body: unknown }) => ({
@@ -118,6 +119,9 @@ function createService(
       getProjectKey: () => 'shop',
       requestToken: async (options: unknown) => {
         tokenRequests.push(options)
+        if (tokenRefusal) {
+          throw tokenRefusal
+        }
         return { accessToken: 'customer-token' }
       },
     } as never,
@@ -231,6 +235,20 @@ describe('CommercetoolsRegisterService.register', () => {
     assert.deepEqual(await service.register(REQUEST), { success: true })
     assert.equal(platform.reads.length, 1)
     assert.deepEqual(tokenRequests, [])
+    assert.deepEqual(platform.made, [])
+  })
+
+  it('keeps the sign-up when the new customer gets no token, logs it, and copies nothing', async () => {
+    platform.guestCarts = [guestCart('USD', undefined, [['shirt', 1]])]
+    const { service, tokenRequests, logger } = createService(
+      created,
+      guest,
+      new Error('400 CT OAuth error at oauth/shop/customers/token')
+    )
+
+    assert.deepEqual(await service.register(REQUEST), { success: true })
+    assert.equal(tokenRequests.length, 1)
+    assert.equal(logger.warn.mock.callCount(), 1)
     assert.deepEqual(platform.made, [])
   })
 
