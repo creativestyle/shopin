@@ -50,14 +50,16 @@ describe('ResendVerificationEmailForm', () => {
     expect(screen.getByRole('status')).toBe(status)
   })
 
-  it('announces a failure as an alert', async () => {
+  it('announces a failure in an alert region that was mounted before submit', async () => {
     mockResend.mockRejectedValue(new Error('500'))
     const user = renderForm()
+    const alert = screen
+      .getAllByRole('alert')
+      .find((region) => !region.closest('[data-slot="field"]'))
+    expect(alert).toBeEmptyDOMElement()
 
     await submit(user)
 
-    expect(
-      await screen.findByText(`${NS}.errors.resendFailed`)
-    ).toHaveAttribute('role', 'alert')
+    expect(await screen.findByText(`${NS}.errors.resendFailed`)).toBe(alert)
   })
 })

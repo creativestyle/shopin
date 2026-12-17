@@ -81,14 +81,12 @@ export function ResendVerificationEmailForm() {
               />
             )}
           />
-          {error && (
-            <p
-              role='alert'
-              className='text-sm text-red-600'
-            >
-              {t('errors.resendFailed')}
-            </p>
-          )}
+          <p
+            role='alert'
+            className='text-sm text-red-600 empty:-mt-2'
+          >
+            {error ? t('errors.resendFailed') : null}
+          </p>
           <Button
             type='submit'
             variant='primary'
