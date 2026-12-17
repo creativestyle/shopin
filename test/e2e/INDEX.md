@@ -37,7 +37,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Register, sign in, guest cart kept**
   - guest registers and keeps both cart lines, before signing in and after
-  - customer signs in with a guest line and keeps it beside their earlier line
+  - guest registers and finds both cart lines at the first sign-in on another device
+  - customer signs in with a guest line and keeps it beside their earlier line, a line both hold counted once
   - signing out leaves no customer lines in the cart
   - after sign-out the account and orders lead to sign-in without customer data
 
@@ -269,6 +270,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `blockOutsideRequests(context)` _(this file only)_ — On the local mock stack, aborts browser requests to outside hosts; the returned check fails if any were made.
 - `cleanUpSession(context, testInfo)` _(this file only)_ — Empties the session's cart and wishlist on integrations that keep them, logging what it could not.
 - `emptyCustomerCartFixture({ context }, use)` _(this file only)_
+- `useDeviceContext(browser, device, storageState, use, testInfo)` _(this file only)_ — A second browser on the project's device, as the test's own context has it, cleaned up like the test's own.
 - `test`
 - `signedInTest` — Signs in (per test) as the worker's account, with an empty cart. A test that signs out ends only its own session; one that changes the account (its name, addresses, password, e-mail or order history) uses `freshAccountTest` instead.
 - `freshAccountTest` — Signs in as an account of its own: for tests that change the account (name, password, e-mail, addresses, orders) or end its access.

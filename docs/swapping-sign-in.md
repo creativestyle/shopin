@@ -17,6 +17,23 @@ whether that e-mail is verified. Which commerce customer that person is, the BFF
 
 A handover from a sign-in that does not require the configured commerce is ignored and logged.
 
+## The guest's cart
+
+- **At sign-up**, a platform's own sign-up gives the new account a copy of the guest's carts, for its first sign-in on
+  any device: commercetools makes it with the new customer's own token, the mock in its store. The guest keeps their
+  cart and wishlist until they sign in. A copy that fails is logged and leaves the sign-up standing. Any other sign-up
+  has no commerce customer yet: the guest's cart is adopted at the first sign-in on that device.
+- **Between sign-up and sign-in**, the copy stays as it was made: a line the guest removes or lowers meanwhile is back
+  at the first sign-in on that device, at the copy's quantity, as the rule below keeps the higher one.
+- **At every sign-in**, the guest's lines join the account's active cart of the same currency by the one rule
+  `mergeGuestCart` in `@core/integration-kit`: each cart's lines of a product and variant are added up, and the higher
+  of the two totals is kept, never the two carts added together, so the copy made at sign-up and the guest's own cart
+  make one line. commercetools' own sign-in asks for the same rule (`MergeWithExistingCustomerCart`); `adoptGuest` and
+  the mock apply the function. The commerce contract (`@core/integration-kit/testing`) checks it.
+- **Only lines join** an account cart that already exists: the guest cart's discount codes, cart fields and addresses
+  stay behind, as in commercetools' own merge. A guest cart the platform refuses to merge (a line no longer sold, say)
+  becomes the customer's as it is, beside their cart, so it never blocks the sign-in.
+
 ## Switching
 
 ```bash

@@ -189,3 +189,4 @@ export type IntegrationOptions = Readonly<Record<string, unknown>>
 export const optionsToken = (port: string) => `${port}:options`
 
 export * from './retry'
+export * from './guest-cart'
