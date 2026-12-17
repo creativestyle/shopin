@@ -187,6 +187,28 @@ describe('TopBarFrame', () => {
     }
   )
 
+  it.each([
+    ['moves for a contenteditable element', true, 'translateY(40px)'],
+    ['keeps still for a focusable non-editable element', false, ''],
+  ])('%s', (_, editable, transform) => {
+    stubViewport(40)
+    const { bar } = renderFrame()
+    render(
+      <div
+        tabIndex={0}
+        aria-label='Editor'
+      />
+    )
+    const editor = screen.getByLabelText('Editor')
+    // jsdom does not implement isContentEditable
+    Object.defineProperty(editor, 'isContentEditable', { value: editable })
+
+    focus(editor)
+
+    expect(document.activeElement).toBe(editor)
+    expect(bar.style.transform).toBe(transform)
+  })
+
   it('follows viewport scroll and resize events while a text field has focus', () => {
     const viewport = stubViewport(0)
     const { bar } = renderFrame()
@@ -210,6 +232,28 @@ describe('TopBarFrame', () => {
 
     focus(screen.getByRole('checkbox', { name: 'Remember me' }))
     moveViewport(viewport, 80, 'scroll')
+    expect(bar.style.transform).toBe('')
+  })
+
+  // A hidden input never takes focus, so it is left out
+  it.each([
+    'button',
+    'checkbox',
+    'color',
+    'file',
+    'image',
+    'radio',
+    'range',
+    'reset',
+    'submit',
+  ])('keeps the bar in place when a %s input takes focus', (type) => {
+    stubViewport(40)
+    const { bar } = renderFrame()
+    const field = renderOutsideField(type)
+
+    focus(field)
+
+    expect(document.activeElement).toBe(field)
     expect(bar.style.transform).toBe('')
   })
 
