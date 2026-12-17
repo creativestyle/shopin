@@ -60,4 +60,10 @@ describe('ResendVerificationEmailForm', () => {
       `${NS}.errors.resendFailed`
     )
   })
+
+  it('posts natively, so a submit before hydration keeps the email out of the URL', () => {
+    renderForm()
+
+    expect(document.querySelector('form')).toHaveAttribute('method', 'post')
+  })
 })

@@ -133,6 +133,14 @@ describe('Sign-in page', () => {
     ).rejects.toThrow('NEXT_REDIRECT:/account/orders?page=3')
   })
 
+  it('drops a locale prefix from returnTo in the server redirect', async () => {
+    mockSession = 'signed-in'
+
+    await expect(renderServerPage('?returnTo=%2Fde%2Fcart')).rejects.toThrow(
+      'NEXT_REDIRECT:/cart'
+    )
+  })
+
   it('ignores an unsafe returnTo in the server redirect', async () => {
     mockSession = 'signed-in'
 
