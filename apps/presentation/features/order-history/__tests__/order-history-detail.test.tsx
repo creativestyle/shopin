@@ -63,6 +63,7 @@ const order: OrderResponse = {
   shippingAddress: address,
   billingAddress: { ...address, firstName: 'Grace' },
   deliveries: [],
+  returnItems: [],
 }
 
 let mockOrder: OrderResponse = order

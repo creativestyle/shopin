@@ -42,7 +42,11 @@ function createService(
   }
   const userClientService = { getClient: async () => client }
   const languageProvider = { getCurrentLanguage: () => language }
-  return new OrderService(userClientService as never, languageProvider as never)
+  return new OrderService(
+    userClientService as never,
+    {} as never,
+    languageProvider as never
+  )
 }
 
 describe('CommercetoolsOrderService delivery time', () => {

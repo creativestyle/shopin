@@ -8,6 +8,7 @@ import {
   CartResponseSchema,
 } from '../cart/cart'
 import { AddressBaseSchema } from '../address/address-base'
+import { ReturnItemResponseSchema, ReturnOptionsResponseSchema } from './return'
 
 export const DEFAULT_ORDER_PAGE_SIZE = 20
 export const ORDER_NUMBER_FILTER_MAX_LENGTH = 100
@@ -79,6 +80,10 @@ export const OrderResponseSchema = z.object({
   paymentInfo: PaymentInfoResponseSchema,
   // Empty until the first delivery is created
   deliveries: z.array(DeliveryResponseSchema),
+  // Empty until the customer returns something
+  returnItems: z.array(ReturnItemResponseSchema),
+  // Set by the BFF on a delivered order while returns are on; never by an integration
+  returnOptions: ReturnOptionsResponseSchema.optional(),
 })
 
 export type OrderResponse = z.infer<typeof OrderResponseSchema>
@@ -120,6 +125,8 @@ export const GetOrdersRequestSchema = z.object({
     .regex(/^[^\p{Cc}\p{Cs}]+$/u)
     .optional(),
   status: OrderStateSchema.optional(),
+  // Only orders with at least one returned item
+  withReturns: z.boolean().optional(),
 })
 
 export type GetOrdersRequest = z.infer<typeof GetOrdersRequestSchema>

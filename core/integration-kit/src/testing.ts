@@ -8,7 +8,7 @@ import {
 } from '@core/contracts/product-collection/product-collection'
 import { ProductSearchResponseSchema } from '@core/contracts/product-search/product-search'
 import { MainNavigationResponseSchema } from '@core/contracts/navigation/main-navigation'
-import { StoreConfigResponseSchema } from '@core/contracts/store-config/store-config'
+import { PlatformStoreConfigSchema } from '@core/contracts/store-config/store-config'
 import { CartResponseSchema } from '@core/contracts/cart/cart'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
 import { CustomerResponseSchema } from '@core/contracts/customer/customer'
@@ -19,6 +19,7 @@ import {
 import {
   OrderResponseSchema,
   OrdersResponseSchema,
+  type OrderResponse,
 } from '@core/contracts/order/order'
 import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
 import type { PortServices } from './index'
@@ -36,6 +37,8 @@ export interface CommerceContractTarget {
   actAs(owner: CommerceOwner): void
   /** A code the platform accepts; without one, the discount methods are not called */
   discountCode?: string
+  /** Ships and delivers an order, as the back office does; without it, createReturn is not called */
+  deliverOrder?(orderId: string): Promise<void>
 }
 
 const REFUSED = Symbol('refused')
@@ -65,6 +68,12 @@ function refused(error: unknown): typeof REFUSED {
   }
   throw error
 }
+
+/** One of the order's first line, for a reason */
+const returnOf = (order: OrderResponse | null | undefined) => ({
+  items: [{ lineItemId: order?.lineItems[0]?.id ?? '', quantity: 1 }],
+  reason: 'damaged' as const,
+})
 
 /** Fails the call it is in: a write that answered a valid shape but did not take effect */
 function expect(holds: boolean | undefined, what: string): void {
@@ -123,11 +132,11 @@ const NO_SUCH_PRODUCT = 'zzz-contract-no-such-product'
 
 /** The catalog reads: a collection from the navigation, its first product, a search for it. Answers that product */
 async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
-  await check('getStoreConfig', StoreConfigResponseSchema, async () => {
+  await check('getStoreConfig', PlatformStoreConfigSchema, async () => {
     const answer = await s.storeConfigService.getStoreConfig()
     // the schema names a missing list; the checkout shipping address offers only the shipping countries, billing
     // addresses and the address book the project countries
-    if (StoreConfigResponseSchema.safeParse(answer).success) {
+    if (PlatformStoreConfigSchema.safeParse(answer).success) {
       const { shippingCountries, projectCountries } = answer
       expect(
         shippingCountries.length > 0 &&
@@ -227,6 +236,102 @@ export async function commerceCatalogContract(
 }
 
 /**
+ * Returns on a delivered order: a platform may itself refuse a return of an undelivered one, which the BFF never asks
+ * for. The BFF checks what may go back; the port records it, at the version the BFF checked.
+ */
+async function returns(
+  check: ReturnType<typeof checker>,
+  s: PortServices['commerce'],
+  orderId: string,
+  {
+    deliverOrder,
+    actAs,
+    owner,
+    others,
+  }: Required<Pick<CommerceContractTarget, 'deliverOrder' | 'actAs'>> & {
+    owner: CommerceOwner
+    others: CommerceOwner[]
+  }
+): Promise<void> {
+  await deliverOrder(orderId)
+  const delivered = await check('getOrder', OrderResponseSchema, () =>
+    s.orderService.getOrder(orderId)
+  )
+  if (!delivered) {
+    return
+  }
+  // The BFF writes a return at the version it read, and cannot without one
+  const version = await check('getOrder', undefined, async () => {
+    expect(
+      delivered.version !== undefined,
+      'a delivered order has no version for a return to be written at'
+    )
+    return delivered.version ?? 0
+  })
+  if (version === undefined) {
+    return
+  }
+  for (const owner of others) {
+    actAs(owner)
+    await check('createReturn', undefined, async () => {
+      const returned = await s.orderService
+        .createReturn(orderId, version, returnOf(delivered))
+        .catch(refused)
+      expect(returned === REFUSED, 'another owner returned items of the order')
+    })
+  }
+  actAs(owner)
+  const returned = await check(
+    'createReturn',
+    OrderResponseSchema,
+    async () => {
+      const after = await s.orderService.createReturn(
+        orderId,
+        version,
+        returnOf(delivered)
+      )
+      const [item] = after.returnItems
+      expect(
+        after.returnItems.length === 1 &&
+          item?.lineItemId === delivered.lineItems[0]?.id &&
+          item?.quantity === 1 &&
+          item?.reason === 'damaged' &&
+          item?.status === 'requested',
+        'not one requested item of the line, with its reason'
+      )
+      return after
+    }
+  )
+  await check('createReturn', undefined, async () => {
+    const stale = await s.orderService
+      .createReturn(orderId, version, returnOf(delivered))
+      .catch((error: unknown) => error)
+    // The BFF retries a ConflictException once; any other error ends the return
+    const conflict = stale as { name?: string; getStatus?: () => number }
+    expect(
+      conflict?.name === 'ConflictException' && conflict.getStatus?.() === 409,
+      'a return at a version the order has left is not a ConflictException'
+    )
+  })
+  await check('getOrder', OrderResponseSchema, async () => {
+    const read = await s.orderService.getOrder(orderId)
+    expect(
+      read.returnItems.length === (returned?.returnItems.length ?? 1),
+      'the return is not on the order'
+    )
+    return read
+  })
+  await check('getOrders', OrdersResponseSchema, async () => {
+    const orders = await s.orderService.getOrders({ withReturns: true })
+    expect(
+      orders.orders.some((o) => o.id === orderId),
+      'the returns filter did not list the order with a return'
+    )
+    return orders
+  })
+}
+
+/**
  * The commerce contract: a shopper's path through every method of the port (catalog, a guest cart, a customer
  * linked from an outside sign-in with addresses, wishlist and an order), each answer parsed with its contract
  * schema. Returns the problems; none when the port holds.
@@ -235,6 +340,7 @@ export async function commerceContract({
   services: s,
   actAs,
   discountCode,
+  deliverOrder,
 }: CommerceContractTarget): Promise<string[]> {
   const problems: string[] = []
   const check = checker(problems)
@@ -502,6 +608,7 @@ export async function commerceContract({
     const read = await s.orderService.getOrder(order?.id ?? '')
     expect(read.id === order?.id, 'not the order asked for')
     expect(!read.deliveries?.length, 'a new order has a delivery')
+    expect(!read.returnItems?.length, 'a new order has a return')
     return read
   })
   // an order is read only by its owner: not by a guest, not by another customer
@@ -515,10 +622,11 @@ export async function commerceContract({
       `contract|${run}-other`
     )
   )
-  for (const owner of [
+  const others: CommerceOwner[] = [
     { anonymousId: 'contract-other' },
     ...(other ? [{ customerId: other.id }] : []),
-  ]) {
+  ]
+  for (const owner of others) {
     actAs(owner)
     await check('getOrder', undefined, async () => {
       const read = await s.orderService.getOrder(order?.id ?? '').catch(refused)
@@ -584,6 +692,23 @@ export async function commerceContract({
         'the status filter listed an order in another state'
       )
       return orders
+    })
+    await check('getOrders', OrdersResponseSchema, async () => {
+      const orders = await s.orderService.getOrders({ withReturns: true })
+      expect(
+        !orders.orders.some((o) => o.id === order.id),
+        'the returns filter listed an order without a return'
+      )
+      return orders
+    })
+  }
+  // last: delivering changes the order's state the filters above check
+  if (deliverOrder && order) {
+    await returns(check, s, order.id, {
+      deliverOrder,
+      actAs,
+      owner: { customerId: customer.id },
+      others,
     })
   }
   await check('addLineItems', CartResponseSchema, async () => {
