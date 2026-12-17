@@ -870,6 +870,7 @@
     "alsoSwitches": "Also switches:",
     "notAvailable": "Not available",
     "requires": "requires",
+    "notConfigured": "Not available: not configured in this demo",
     "categories": {
       "commerce": "Commerce",
       "search": "Search",

@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom'
 import { getByRole } from '@testing-library/dom'
 // Node strips types, not JSX: the package's test script compiles into .test first
 import { IntegrationSelector } from '../.test/components/integration-selector.js'
-import { build } from './build.mjs'
+import { build, withoutCommercetools } from './build.mjs'
 
 const labels = {
   title: 'Integrations',
@@ -17,6 +17,7 @@ const labels = {
   alsoSwitches: 'Also switches:',
   notAvailable: 'Not available',
   requires: 'requires',
+  notConfigured: 'Not configured here',
   categories: {
     commerce: 'Commerce',
     search: 'Search',
@@ -27,10 +28,10 @@ const labels = {
 }
 
 /** The rendered switcher, as a document to query the way assistive tech reads it */
-const render = (build, current) =>
+const render = (build, current, leftOut) =>
   new JSDOM(
     renderToStaticMarkup(
-      createElement(IntegrationSelector, { build, current, labels })
+      createElement(IntegrationSelector, { build, current, leftOut, labels })
     )
   ).window.document.body
 
@@ -76,4 +77,11 @@ test('an option that can be chosen is not disabled, chosen or not', () => {
 
 test("an option shows its integration's description", () => {
   assert.ok(description(button(page, 'Mock')).includes('Sample catalog'))
+})
+
+test('an option the demo started without is marked disabled, not configured as its description', () => {
+  const { build, current, leftOut } = withoutCommercetools
+  const commercetools = button(render(build, current, leftOut), 'commercetools')
+  assert.equal(commercetools.getAttribute('aria-disabled'), 'true')
+  assert.ok(description(commercetools).includes(labels.notConfigured))
 })
