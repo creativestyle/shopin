@@ -32,6 +32,7 @@ import {
 import type {
   AddDiscountCodeOptions,
   CartLineInput,
+  CartWriteOptions,
 } from '@core/contracts/core/data-source-interfaces'
 import { randomUUID } from 'crypto'
 import {
@@ -44,6 +45,7 @@ import {
   createShopinPrice,
   createShopinLineItem,
 } from '../generators/shopin-cart'
+import { isMockVariantId } from '../generators/shopin-product-variants'
 import { createShopinProductCardForSlug } from '../generators/shopin-product-cards'
 import {
   STORE_PRODUCT_DATA,
@@ -248,6 +250,15 @@ export class CartService {
     return CartResponseSchema.parse(cart)
   }
 
+  /** The cart, refused when it is no longer at the version the caller checked. */
+  private async getCartAt(cartId: string, expectedVersion?: number) {
+    const cart = await this.getCart(cartId)
+    if (expectedVersion !== undefined && expectedVersion !== cart.version) {
+      throw new CartVersionConflictError()
+    }
+    return cart
+  }
+
   private async save(cart: CartResponse): Promise<CartResponse> {
     saveCart(cart)
     return this.getCart(cart.id)
@@ -297,25 +308,32 @@ export class CartService {
     cartId: string,
     productId: string,
     variantId?: string,
-    quantity?: number
+    quantity?: number,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
-    return this.addLineItems(cartId, [
-      { productId, variantId, quantity: quantity ?? 1 },
-    ])
+    return this.addLineItems(
+      cartId,
+      [{ productId, variantId, quantity: quantity ?? 1 }],
+      { expectedVersion }
+    )
   }
 
   /** Every line checked before the cart changes, so a refused one adds none. */
   async addLineItems(
     cartId: string,
-    items: CartLineInput[]
+    items: CartLineInput[],
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
-    const cart = await this.getCart(cartId)
+    const cart = await this.getCartAt(cartId, expectedVersion)
     if (items.some(({ productId }) => isNoProduct(productId))) {
       throw new LineItemNotSoldError()
     }
-    items.forEach(({ productId, variantId }) =>
+    items.forEach(({ productId, variantId }) => {
       this.checkAssortment(productId, variantId)
-    )
+      if (variantId !== undefined && !isMockVariantId(variantId)) {
+        throw new BadRequestException('unknownVariant')
+      }
+    })
     const updatedCart = items.reduce<CartResponse>(
       (current, { productId, variantId, quantity }) => {
         const itemPriceInCents = this.linePriceInCents(productId)
@@ -347,9 +365,10 @@ export class CartService {
   async updateCartItem(
     cartId: string,
     lineItemId: string,
-    quantity: number
+    quantity: number,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
-    const cart = await this.getCart(cartId)
+    const cart = await this.getCartAt(cartId, expectedVersion)
     const { lineItem, index } = findLineItem(cart, lineItemId)
 
     const quantityDiff = quantity - lineItem.quantity
@@ -372,9 +391,10 @@ export class CartService {
 
   async removeCartItem(
     cartId: string,
-    lineItemId: string
+    lineItemId: string,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
-    const cart = await this.getCart(cartId)
+    const cart = await this.getCartAt(cartId, expectedVersion)
     const { lineItem } = findLineItem(cart, lineItemId)
 
     const priceDiff = -lineItem.price.regularPriceInCents * lineItem.quantity
@@ -401,10 +421,7 @@ export class CartService {
       expectedVersion,
     }: AddDiscountCodeOptions = {}
   ): Promise<CartResponse> {
-    const cart = await this.getCart(cartId)
-    if (expectedVersion !== undefined && expectedVersion !== cart.version) {
-      throw new CartVersionConflictError()
-    }
+    const cart = await this.getCartAt(cartId, expectedVersion)
     const kept = (cart.discountCodes ?? []).filter(
       (entry) => !replaceDiscountCodeIds.includes(entry.id)
     )

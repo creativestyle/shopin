@@ -24,7 +24,7 @@ describePaidOrderPortContract('mock', {
     const { id } = await carts.addToCart(
       (await carts.createCart()).id,
       'p-1',
-      'v-1'
+      '1'
     )
     const cart = await cartPayment.setPaymentMethod(id, {
       paymentMethodId: 'invoice',
@@ -34,7 +34,7 @@ describePaidOrderPortContract('mock', {
     return { cartId: id, total: cart.grandTotal }
   },
   addItem: async (cartId) =>
-    (await carts.addToCart(cartId, 'p-2', 'v-1')).grandTotal,
+    (await carts.addToCart(cartId, 'p-2', '1')).grandTotal,
   removeCart: async (cartId) => void cartStore.delete(cartId),
   attemptState: async (paymentId) => paymentAttemptStore.get(paymentId)?.state,
 })

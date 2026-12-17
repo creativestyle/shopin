@@ -13,6 +13,7 @@ function makeProduct(
 ): ProductDetailsResponse {
   return {
     id: 'prod-1',
+    variantId: '1',
     name: 'Red Shoes',
     slug: 'red-shoes',
     description: '<p>Comfy &amp; red</p>',
