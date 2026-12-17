@@ -1,6 +1,9 @@
 import type { Config } from 'jest'
 import nextJest from 'next/jest.js'
 
+// West of UTC, so a date shown without its time zone is off by a day here, as for shoppers there
+process.env.TZ = 'America/New_York'
+
 const createJestConfig = nextJest({
   dir: './',
 })

@@ -73,6 +73,8 @@
 @layer base {
   html {
     line-height: 1.5;
+    /* Set by TopBarFrame: keeps focused elements clear of the sticky top bar */
+    scroll-padding-top: var(--top-bar-height, 0px);
   }
 
   body {

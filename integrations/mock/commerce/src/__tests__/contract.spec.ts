@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { Global, Module } from '@nestjs/common'
+import { ConflictException, Global, Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { PinoLogger } from 'nestjs-pino'
 import { COMMERCE_SESSION_TOKEN } from '@config/constants'
@@ -8,7 +8,8 @@ import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
 import { commerceContract } from '@core/integration-kit/testing'
-import { MockApiModule, integration } from '..'
+import { MockApiModule, deliverOrder, integration, shipOrder } from '..'
+import { orderStore } from '../services/order.service'
 
 let owner: CommerceOwner | undefined
 const silent = () => undefined
@@ -53,6 +54,10 @@ async function contract(sabotage?: (services: Services) => void) {
     services,
     actAs: (next) => (owner = next),
     discountCode: 'SAVE10',
+    deliverOrder: async (orderId) => {
+      shipOrder(orderId, 1)
+      deliverOrder(orderId)
+    },
   })
 }
 
@@ -227,6 +232,15 @@ const sabotages: [string, (services: Services) => void, string?][] = [
       })),
   ],
   [
+    'getOrders',
+    (s) => {
+      const getOrders = s.orderService.getOrders.bind(s.orderService)
+      s.orderService.getOrders = (request) =>
+        getOrders({ ...request, withReturns: undefined })
+    },
+    'ignores the returns filter',
+  ],
+  [
     'addDiscountCode',
     (s) => (s.cartService.addDiscountCode = (id) => s.cartService.getCart(id)),
   ],
@@ -271,6 +285,27 @@ const sabotages: [string, (services: Services) => void, string?][] = [
     },
     'hands any signed-in customer the order last created',
   ],
+  [
+    'createReturn',
+    (s) => (s.orderService.createReturn = (id) => s.orderService.getOrder(id)),
+    'records nothing',
+  ],
+  [
+    'createReturn',
+    (s) => {
+      const orders = s.orderService
+      const { createReturn, getOrder } = orders
+      // the order's version now, whatever the BFF checked
+      orders.createReturn = async (id, ...rest) =>
+        createReturn.call(
+          orders,
+          id,
+          (await getOrder.call(orders, id)).version ?? 0,
+          rest[1]
+        )
+    },
+    'writes at any version',
+  ],
 ]
 for (const [method, sabotage, label] of sabotages) {
   it(`names a ${method} that does nothing or the wrong thing${label ? `: ${label}` : ''}`, async () => {
@@ -283,6 +318,41 @@ for (const [method, sabotage, label] of sabotages) {
     )
   })
 }
+
+it('names a createReturn that returns items of another owner', async () => {
+  const problems = await contract((s) => {
+    const orders = s.orderService
+    // straight to the store at the order's version, whoever asks
+    orders.createReturn = async (id, version, request) => {
+      const order = orderStore.get(id)!
+      if ((order.version ?? 0) !== version) {
+        throw new ConflictException('The order changed')
+      }
+      const returned = {
+        ...order,
+        version: version + 1,
+        returnItems: [
+          ...order.returnItems,
+          ...request.items.map((item, index) => ({
+            id: `sabotage-${version}-${index}`,
+            lineItemId: item.lineItemId,
+            quantity: item.quantity,
+            status: 'requested' as const,
+            createdAt: new Date().toISOString(),
+          })),
+        ],
+      }
+      orderStore.set(id, returned)
+      return returned
+    }
+  })
+  assert.ok(
+    problems.includes(
+      'createReturn threw: another owner returned items of the order'
+    ),
+    problems.join('\n')
+  )
+})
 
 it('names a store config without shipping countries by its schema', async () => {
   const problems = await contract(

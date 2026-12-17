@@ -39,6 +39,7 @@ function renderWith(paymentInfo: OrderResponse['paymentInfo']) {
     itemCount: 0,
     paymentInfo,
     deliveries: [],
+    returnItems: [],
   }
   render(<CheckoutComplete />)
 }

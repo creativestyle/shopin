@@ -142,6 +142,7 @@ export const ResetPasswordForm: FC<ResetPasswordFormProps> = ({
         </Toast>
       )}
       <form
+        method='post'
         onSubmit={form.handleSubmit(onSubmit)}
         className='flex w-full flex-col content-stretch gap-6'
         noValidate
