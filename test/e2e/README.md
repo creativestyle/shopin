@@ -34,7 +34,7 @@ npm run report                                 # open the last HTML report
 npm run test-index                             # rewrite INDEX.md after changing any test or helper
 ```
 
-Playwright starts everything it needs (recording mock BFF, the three storefronts, the journey stack) and reuses servers that already run locally. In CI it always starts them fresh. These ports must be free (or hold a server from an earlier run): 3001 (recording mock BFF), 3002 (fake CMS), 3100 (platform storefront), 3200 (journey storefront), 4100 (fault proxy), 4101 (BFF). 3300 (maintenance storefront) must be free whenever the `maintenance` project runs: that storefront always starts fresh, so a leftover server there fails the run.
+Playwright starts everything it needs (recording mock BFF, the three storefronts, the journey stack). Locally it reuses the platform storefront and the journey stack when they already run; in CI it always starts them fresh. These ports may hold a server from an earlier run: 3100 (platform storefront), 3200 (journey storefront), 4100 (fault proxy), 4101 (BFF). These must be free, or the run fails: 3001 (recording mock BFF, always started fresh so its request log is empty), 3002 (fake CMS, opened by the global setup), and 3300 (maintenance storefront, always started fresh) whenever the `maintenance` project runs.
 
 `npm run e2e` runs in two passes with one run id: every project except `faults`, then the fault specs alone (`E2E_FAULT_RUN=1`), and fails if either pass fails. A filtered run (a file, line, `--grep`, `--last-failed`) skips a pass it leaves without tests, and fails when neither pass has any. A plain `npx playwright test` skips the fault specs; run them with `E2E_FAULT_RUN=1 npx playwright test --project faults`.
 
