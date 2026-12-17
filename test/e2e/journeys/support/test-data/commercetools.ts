@@ -1,6 +1,6 @@
 import type { IntegrationTestData } from './types'
 
-// A code of the project: 10% off the cart total, any cart, no end date
+// A code of the project: 10% off the line items (not shipping), any cart, no end date
 const CT_DISCOUNT_CODE = {
   code: 'SAVE10',
   // commercetools rounds half to even by default (Cart priceRoundingMode)

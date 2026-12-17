@@ -180,7 +180,7 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 
 | File          | Holds                                                                                                                                                                                                                                                                           |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fixtures.ts` | `test`, `signedInTest`, `freshAccountTest`, `expect`; `faults`, `mockInbox`, `account`, `newAccount`, `newAccountContext`, `signUpAccount` fixtures; tag, outside-request, cleanup guards                                                                                       |
+| `fixtures.ts` | `test`, `signedInTest`, `freshAccountTest`, `expect`; `faults`, `mockInbox`, `account`, `newAccount`, `newAccountContext`, `otherDeviceContext`, `signUpAccount` fixtures; tag, outside-request, cleanup guards                                                                 |
 | `pages.ts`    | Named locators grouped by page area (`layout`, `productList`, …) and page steps such as `openRoute()`, `placeOrder()`, `expectOrderConfirmation()`                                                                                                                              |
 | `i18n.ts`     | `t()` / `tPattern()` / `tCapture()` over `core/i18n`, `LOCALE` (from `E2E_LOCALE`), `OTHER_LOCALE` (where a language switch goes), `localePath()`, `linkPath()`; `t()` and `localePath()` take another locale                                                                   |
 | `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES` (`ROUTES.otherLocale`: pages of `OTHER_LOCALE`), `OTHER_TEST_DATA`, `BFF_ROUTES`, `ADDRESS_LINES`, `PAYMENT_METHOD`, `OTHER_PAYMENT_METHOD`, `uniqueEmail()`                                            |
@@ -228,6 +228,8 @@ The storefront runs in English and German, so a selector never contains English 
 - When that account needs state of its own first (a cart line), `newAccountContext` is a second
   browser signed in as `newAccount`, cleaned up like the test's own. A test that registers through
   the storefront takes the details from `signUpAccount`.
+- A step on another device (signing in elsewhere) uses `otherDeviceContext`: a second browser on
+  the project's device with a fresh guest session, cleaned up like the test's own.
 - A test builds any other state itself, through page steps or `bff-api.ts`.
 
 ### Test data

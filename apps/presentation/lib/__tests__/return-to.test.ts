@@ -31,6 +31,23 @@ describe('getReturnTo', () => {
     expect(getReturnTo(null)).toBeNull()
     expect(getReturnTo(undefined)).toBeNull()
   })
+
+  it.each([
+    ['/de/cart', '/cart'],
+    ['/en/account/orders?page=2', '/account/orders?page=2'],
+    ['/de', '/'],
+    ['/de?step=2', '/?step=2'],
+    ['/design', '/design'],
+  ])('drops the locale prefix of %s', (value, expected) => {
+    expect(getReturnTo(new URLSearchParams({ returnTo: value }))).toBe(expected)
+  })
+
+  it.each(['/de//evil.com', '/de/\\evil.com'])(
+    'returns null when %s is unsafe without its locale',
+    (value) => {
+      expect(getReturnTo(new URLSearchParams({ returnTo: value }))).toBeNull()
+    }
+  )
 })
 
 describe('getReturnToServer', () => {

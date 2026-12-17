@@ -7,6 +7,8 @@ import { Badges } from '@/components/ui/badge/badges'
 import { ConfigurableOptions } from '@/components/ui/configurable-options/configurable-options'
 import { BuyBoxInfo } from './buy-box-info'
 import { getProductStock, PRODUCT_STOCK_STATUS_ID } from '../product-stock'
+import { getStoreConfig } from '@/features/store-config/get-store-config-server'
+import { formatPriceWithPrefix } from '@/lib/price-formatter'
 
 export interface BuyBoxProps {
   product: ProductDetailsResponse
@@ -32,6 +34,11 @@ export async function BuyBox({
       : stock === 'variantOutOfStock'
         ? t('buyBox.variantOutOfStock')
         : undefined
+  // The terms the return flow checks against; none while returns are off
+  const { returns } = await getStoreConfig()
+  const returnCost =
+    returns &&
+    (returns.cost.discountedPriceInCents ?? returns.cost.regularPriceInCents)
 
   return (
     <aside
@@ -88,8 +95,23 @@ export async function BuyBox({
 
       <BuyBoxInfo
         deliveryEstimate={product.deliveryEstimate}
-        returnsPolicyLabel={t('buyBox.benefits.returnsPolicy')}
-        freeReturnLabel={t('buyBox.benefits.freeReturn')}
+        returnsPolicyLabel={
+          returns
+            ? t('buyBox.benefits.returnsPolicy', { days: returns.windowDays })
+            : undefined
+        }
+        returnCostLabel={
+          returns
+            ? returnCost
+              ? t('buyBox.benefits.returnCost', {
+                  cost: formatPriceWithPrefix(returnCost, locale, {
+                    currency: returns.cost.currency,
+                    fractionDigits: returns.cost.fractionDigits,
+                  }),
+                })
+              : t('buyBox.benefits.freeReturn')
+            : undefined
+        }
       />
     </aside>
   )

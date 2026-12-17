@@ -90,6 +90,8 @@
     },
     "loading": "Lädt...",
     "loadingAriaLabel": "Lädt...",
+    "originalPrice": "Ursprünglicher Preis",
+    "reducedPrice": "Reduzierter Preis",
     "contentFallbackTitle": "Willkommen in unserem Shop",
     "contentFallbackText": "Unsere Produkte finden Sie im Menü oben oder über die Suche.",
     "errors": {
@@ -151,8 +153,9 @@
       "showMoreSizesButton": "+{count} mehr",
       "showMoreSizesAria": "Zeige {count} weitere Größen",
       "benefits": {
-        "returnsPolicy": "14 Tage Rückgaberecht",
-        "freeReturn": "Kostenlose Retoure"
+        "returnsPolicy": "{days} Tage Rückgaberecht",
+        "freeReturn": "Kostenlose Retoure",
+        "returnCost": "Retoure für {cost}"
       },
       "recommendedRetailPrice": "UVP",
       "omnibusPrice": "30-Tage Bestpreis:",
@@ -249,10 +252,11 @@
       "shippingAtCheckout": "Wird an der Kasse berechnet",
       "tax": "MwSt.",
       "discount": "Rabatt",
+      "orderDiscount": "Bestellrabatt",
       "total": "Gesamtpreis",
       "totalInclTax": "Gesamt inkl. MwSt.",
       "taxNote": "inkl. MwSt.",
-      "promoCode": "Haben Sie einen Aktionscode?"
+      "promoCode": "Haben Sie einen Gutscheincode?"
     },
     "promoCode": {
       "label": "Gutscheincode",
@@ -461,6 +465,8 @@
       "ordersLabel": "Meine Bestellungen",
       "orderDetailLabel": "Bestelldetails",
       "ordersDescription": "Sendung nachverfolgen, Artikel zurückgeben oder Rechnungen anzeigen",
+      "returnsLabel": "Meine Retouren",
+      "returnsDescription": "Verfolgen Sie Ihre zurückgesendeten Artikel und deren Erstattung",
       "myDataLabel": "Meine Daten",
       "myDataDescription": "Kundendaten und Passwort ändern, Lieblingsstore und Größenprofil festlegen",
       "backButtonLabel": "Zurück zur Übersicht",
@@ -612,22 +618,36 @@
     "backToOrders": "Zurück zu Bestellungen",
     "orderNotFound": "Bestellung nicht gefunden oder konnte nicht geladen werden",
     "orderNumber": "Bestellung #{orderNumber}",
+    "orderTitle": "Bestellung: {orderNumber}",
     "orderStatus": "Bestellstatus",
     "orderStatusAria": "Bestellstatus: {state}",
     "orderDate": "Bestelldatum",
-    "paymentMethod": "Zahlungsart",
+    "paymentStatus": "Zahlungsstatus",
+    "paymentStatusValue": "{status} ({method})",
+    "paymentStates": {
+      "pending": "Ausstehend",
+      "paid": "Bezahlt",
+      "failed": "Fehlgeschlagen"
+    },
+    "moreDetails": "Weitere Details",
+    "trackShipment": "Sendung verfolgen",
+    "trackShipmentNewTab": "Sendung verfolgen (öffnet in einem neuen Tab)",
     "shipping": "Versand",
     "items": "Artikel",
     "artNrLabel": "Art.-Nr.: {sku}",
     "unitPrice": "Stückpreis",
     "quantity": "Menge",
     "lineTotal": "Summe",
+    "perUnit": "{price} pro Stück",
     "subtotal": "Zwischensumme",
+    "shippingCost": "Versandkosten",
     "discount": "Rabatt",
-    "discountCodes": "Rabattcodes: {codes}",
-    "shippingWithMethod": "Versand ({method})",
+    "orderDiscount": "Bestellrabatt",
+    "discountCodes": "Gutscheincodes: {codes}",
     "tax": "MwSt.",
-    "total": "Gesamt",
+    "total": "Gesamtpreis",
+    "taxNote": "inkl. MwSt.",
+    "orderSummary": "Bestellübersicht",
     "shippingAddress": "Versandadresse",
     "billingAddress": "Rechnungsadresse",
     "deliveries": "Lieferungen",
@@ -683,6 +703,46 @@
       "Delivered": "Zugestellt",
       "Cancelled": "Storniert"
     },
+    "returns": {
+      "title": "Retouren",
+      "start": "Artikel zurücksenden",
+      "dialogTitle": "Artikel zurücksenden",
+      "dialogDescription": "Wählen Sie die Artikel und die Anzahl, die Sie zurücksenden möchten, und nennen Sie uns den Grund.",
+      "window": "{days} Tage Rückgabefrist",
+      "cost": "Retourenkosten: {cost}",
+      "free": "Kostenlos",
+      "returnUntil": "Rückgabe bis {date}",
+      "windowClosed": "Rückgabefrist abgelaufen",
+      "allReturned": "Bereits zurückgesendet",
+      "selectItem": "{name} zurücksenden",
+      "quantity": "Anzahl von {name} zur Rücksendung",
+      "reason": "Grund",
+      "reasons": {
+        "doesNotFit": "Passt nicht",
+        "notAsExpected": "Entspricht nicht den Erwartungen",
+        "damaged": "Beschädigt angekommen",
+        "wrongItem": "Falscher Artikel geliefert",
+        "changedMind": "Nicht mehr gewünscht"
+      },
+      "submit": "Retoure anmelden",
+      "cancel": "Abbrechen",
+      "success": "Ihre Retoure wurde angemeldet.",
+      "error": "Die Retoure konnte nicht angemeldet werden. Bitte versuchen Sie es erneut.",
+      "errors": {
+        "RETURN_NOT_DELIVERED": "Einer der Artikel wurde noch nicht geliefert und kann daher nicht zurückgesendet werden.",
+        "RETURN_QUANTITY_EXCEEDED": "Sie haben von einem Artikel mehr gewählt, als geliefert und noch nicht zurückgesendet wurde.",
+        "RETURN_WINDOW_CLOSED": "Die Rückgabefrist für einen der Artikel ist abgelaufen."
+      },
+      "returnedItems": "Zurückgesendete Artikel",
+      "itemLine": "{quantity} × {name}",
+      "requestedOn": "Angemeldet am {date}",
+      "status": {
+        "requested": "Retoure angemeldet",
+        "received": "Retoure eingegangen",
+        "refunded": "Erstattet",
+        "notRefunded": "Nicht erstattet"
+      }
+    },
     "filters": {
       "label": "Bestellungen filtern",
       "orderNumber": "Bestellnummer",
@@ -690,7 +750,9 @@
       "status": "Status",
       "allStatuses": "Alle Status",
       "clear": "Filter zurücksetzen",
-      "noMatches": "Keine Bestellungen entsprechen Ihren Filtern."
+      "withReturns": "Nur mit Retouren",
+      "noMatches": "Keine Bestellungen entsprechen Ihren Filtern.",
+      "noReturns": "Sie haben noch keine Artikel zurückgesendet."
     }
   },
   "carousel": {

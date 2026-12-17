@@ -1990,7 +1990,7 @@ export const orderDetailPage = {
   heading: (page: Page) => h1(page, t('account.myAccount.orderDetailLabel')),
   orderNumber: (page: Page, orderNumber: string) =>
     layout.main(page).getByRole('heading', {
-      name: t('orderHistory.orderNumber', { orderNumber }),
+      name: t('orderHistory.orderTitle', { orderNumber }),
       exact: true,
     }),
   // The status as screen readers hear it: the progress names the order's state
@@ -2010,6 +2010,11 @@ export const orderDetailPage = {
     orderDetailPage
       .lines(page)
       .filter({ has: page.getByText(name, { exact: true }) }),
+  moreDetails: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('orderHistory.moreDetails'),
+      exact: true,
+    }),
   address: (page: Page, kind: 'shippingAddress' | 'billingAddress') =>
     layout
       .main(page)
@@ -2019,12 +2024,14 @@ export const orderDetailPage = {
       .main(page)
       .getByText(
         new RegExp(
-          `^${escapeRegExp(t('orderHistory.total'))}\\s*${amountPattern(amount)}$`
+          `^${escapeRegExp(t('orderHistory.total'))}\\s*\\(${escapeRegExp(
+            t('orderHistory.taxNote')
+          )}\\)\\s*${amountPattern(amount)}$`
         )
       ),
 }
 
-/** Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing, and its total. */
+/** Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing under more details, and its total. */
 export async function expectOneLineOrderDetail(
   page: Page,
   order: { orderNumber: string; itemName: string; total: string }
@@ -2035,6 +2042,7 @@ export async function expectOneLineOrderDetail(
   await expect(orderDetailPage.status(page, 'Open')).toBeVisible()
   await expect(orderDetailPage.lines(page)).toHaveCount(1)
   await expect(orderDetailPage.line(page, order.itemName)).toBeVisible()
+  await orderDetailPage.moreDetails(page).click()
   for (const kind of ['shippingAddress', 'billingAddress'] as const) {
     for (const line of ADDRESS_LINES) {
       await expect(

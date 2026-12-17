@@ -5,16 +5,21 @@ import DeliveryTruckIcon from '@/public/icons/delivery-truck.svg'
 export interface BuyBoxInfoProps {
   deliveryEstimate?: string
   className?: string
-  returnsPolicyLabel: string
-  freeReturnLabel: string
+  // Both left out while returns are off
+  returnsPolicyLabel?: string
+  returnCostLabel?: string
 }
 
 export const BuyBoxInfo: React.FC<BuyBoxInfoProps> = ({
   deliveryEstimate,
   className,
   returnsPolicyLabel,
-  freeReturnLabel,
+  returnCostLabel,
 }) => {
+  if (!deliveryEstimate && !returnsPolicyLabel && !returnCostLabel) {
+    return null
+  }
+
   return (
     <div className={className}>
       {/* Availability */}
@@ -32,30 +37,38 @@ export const BuyBoxInfo: React.FC<BuyBoxInfoProps> = ({
         )}
       </div>
 
-      {/* Separator between availability and benefits */}
-      <div className='my-3 h-px bg-gray-200' />
+      {(returnsPolicyLabel || returnCostLabel) && (
+        <>
+          {/* Separator between availability and benefits */}
+          <div className='my-3 h-px bg-gray-200' />
 
-      {/* Benefits */}
-      <div className='flex flex-col gap-3 text-sm/[1.6] text-gray-950'>
-        <div className='flex items-center gap-3'>
-          <span
-            className='flex size-6 shrink-0 items-center justify-center text-gray-950'
-            aria-hidden
-          >
-            <ReturnsIcon className='size-full' />
-          </span>
-          <span>{returnsPolicyLabel}</span>
-        </div>
-        <div className='flex items-center gap-3'>
-          <span
-            className='flex size-6 shrink-0 items-center justify-center text-gray-950'
-            aria-hidden
-          >
-            <DeliveryTruckIcon className='size-full' />
-          </span>
-          <span>{freeReturnLabel}</span>
-        </div>
-      </div>
+          {/* Benefits */}
+          <div className='flex flex-col gap-3 text-sm/[1.6] text-gray-950'>
+            {returnsPolicyLabel && (
+              <div className='flex items-center gap-3'>
+                <span
+                  className='flex size-6 shrink-0 items-center justify-center text-gray-950'
+                  aria-hidden
+                >
+                  <ReturnsIcon className='size-full' />
+                </span>
+                <span>{returnsPolicyLabel}</span>
+              </div>
+            )}
+            {returnCostLabel && (
+              <div className='flex items-center gap-3'>
+                <span
+                  className='flex size-6 shrink-0 items-center justify-center text-gray-950'
+                  aria-hidden
+                >
+                  <DeliveryTruckIcon className='size-full' />
+                </span>
+                <span>{returnCostLabel}</span>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </div>
   )
 }
