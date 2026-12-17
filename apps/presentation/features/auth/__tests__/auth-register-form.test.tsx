@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import enUS from '@core/i18n/en-US.json'
 import deDE from '@core/i18n/de-DE.json'
 import { RegisterForm } from '../auth-register-form'
@@ -7,8 +8,8 @@ import { RegisterForm } from '../auth-register-form'
 // arguments, so a plain lookup renders them as next-intl does.
 let mockMessages: object = enUS
 jest.mock('next-intl', () => ({
-  useTranslations: (ns: string) => (key: string) =>
-    `${ns}.${key}`
+  useTranslations: (ns?: string) => (key: string) =>
+    (ns ? `${ns}.${key}` : key)
       .split('.')
       .reduce<unknown>(
         (node, part) => (node as Record<string, unknown>)[part],
@@ -44,5 +45,26 @@ describe('RegisterForm terms', () => {
       )
     ).toEqual(['/terms', '/privacy'])
     expect(label?.textContent).not.toMatch(CLUB_WORDS)
+  })
+
+  it('announces the terms error through an alert region that was already mounted', async () => {
+    mockMessages = enUS
+    const user = userEvent.setup()
+    render(<RegisterForm />)
+    const checkbox = screen.getByRole('checkbox')
+    const region = checkbox
+      .closest('[data-slot="field"]')
+      ?.querySelector('[role="alert"]')
+    expect(region).toBeEmptyDOMElement()
+
+    await user.click(
+      screen.getByRole('button', { name: enUS.account.signUp.submitButton })
+    )
+
+    const error = await screen.findByText(
+      enUS.account.signUp.errors.acceptTermsRequired
+    )
+    expect(error.closest('[role="alert"]')).toBe(region)
+    expect(checkbox).toHaveAttribute('aria-describedby', error.id)
   })
 })

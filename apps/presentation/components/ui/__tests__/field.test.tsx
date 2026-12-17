@@ -377,8 +377,8 @@ describe('FieldLegend', () => {
     )
 
     const legend = container.querySelector('legend')
-    // Check if the after pseudo-element class is applied
-    expect(legend?.className).toMatch(/after:content-\["\*"_\/_""\]/)
+    expect(legend).toHaveTextContent('Required Field*')
+    expect(screen.getByText('*')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('does not render required indicator when required prop is false', () => {
@@ -389,8 +389,7 @@ describe('FieldLegend', () => {
     )
 
     const legend = container.querySelector('legend')
-    // The className should not include the after content
-    expect(legend?.className).not.toMatch(/after:content-/)
+    expect(legend).toHaveTextContent(/^Optional Field$/)
   })
 
   it('renders with custom className', () => {

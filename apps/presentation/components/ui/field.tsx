@@ -65,6 +65,7 @@ function FieldLegend({
   className,
   variant = 'legend',
   required,
+  children,
   ...props
 }: React.ComponentProps<'legend'> & {
   variant?: 'legend' | 'label'
@@ -74,17 +75,12 @@ function FieldLegend({
     <legend
       data-slot='field-legend'
       data-variant={variant}
-      className={cn(
-        'text-base/[1.5]',
-        'text-gray-500',
-        'pb-2',
-        {
-          'after:content-["*"_/_""]': required,
-        },
-        className
-      )}
+      className={cn('text-base/[1.5]', 'text-gray-500', 'pb-2', className)}
       {...props}
-    />
+    >
+      {children}
+      {required && <span aria-hidden='true'>*</span>}
+    </legend>
   )
 }
 

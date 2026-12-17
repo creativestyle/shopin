@@ -417,6 +417,8 @@ describe('Select', () => {
 
       const trigger = screen.getByRole('combobox')
       expect(trigger).toHaveAttribute('aria-required', 'true')
+      expect(screen.getByText('*')).toHaveAttribute('aria-hidden', 'true')
+      expect(trigger).toHaveAccessibleName('Required select')
     })
 
     it('renders with invalid state', () => {

@@ -59,6 +59,32 @@ describe('TextInput', () => {
       expect(input).toHaveAttribute('aria-required', 'true')
     })
 
+    it('shows the required asterisk without adding it to the name', () => {
+      render(
+        <TextInput
+          id='email'
+          label='E-Mail'
+          required
+        />
+      )
+
+      expect(screen.getByText('*')).toHaveAttribute('aria-hidden', 'true')
+      expect(
+        screen.getByRole('textbox', { name: 'E-Mail' })
+      ).toBeInTheDocument()
+    })
+
+    it('shows no asterisk when not required', () => {
+      render(
+        <TextInput
+          id='email'
+          label='E-Mail'
+        />
+      )
+
+      expect(screen.queryByText('*')).not.toBeInTheDocument()
+    })
+
     it('renders disabled state', () => {
       render(
         <TextInput
