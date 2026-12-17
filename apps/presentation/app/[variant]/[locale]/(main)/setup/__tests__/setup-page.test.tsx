@@ -17,6 +17,27 @@ jest.mock('next-intl/server', () => ({
 
 const DEFAULT = 'mock_none_mock_mock_mock'
 const OTHER = 'acme_none_mock_mock_acme'
+/** What the BFF's /capabilities answers for this request's selection */
+let capabilities: unknown
+const bffFetch = jest.fn(async () => ({
+  ok: true,
+  json: async () => capabilities,
+}))
+jest.mock('@/lib/bff/core/bff-fetch-server', () => ({
+  createBffFetchServer: jest.fn(async () => ({ fetch: bffFetch })),
+}))
+const served = (
+  selection: string,
+  commerce: string,
+  auth: string,
+  leftOut = {}
+) => ({
+  demo: true,
+  selection,
+  integrations: { commerce, search: null, cms: 'mock', psp: 'mock', auth },
+  unavailable: {},
+  leftOut,
+})
 const paramsFor = (variant: string) =>
   Promise.resolve({ variant: `~${variant}`, locale: 'en' })
 
@@ -39,7 +60,8 @@ describe('/setup', () => {
     expect(notFound).toHaveBeenCalled()
   })
 
-  it('renders the switcher from the demo build, on the visitor’s selection (not the default)', async () => {
+  it('renders the switcher from the demo build, on the selection the BFF serves', async () => {
+    capabilities = served(OTHER, 'acme', 'acme')
     const Selector = jest.fn(() => null)
     const build = {
       components: { Selector },
@@ -54,11 +76,36 @@ describe('/setup', () => {
     }>
 
     expect(notFound).not.toHaveBeenCalled()
+    expect(bffFetch).toHaveBeenCalledWith(
+      '/capabilities',
+      expect.objectContaining({ cache: 'no-store' })
+    )
     const switcher = page.props.children
     expect(switcher.type).toBe(Selector)
     expect(switcher.props).toMatchObject({
       build,
       current: OTHER,
+    })
+  })
+
+  it('marks as selected what the BFF serves, not a choice it refused, and passes what it left out', async () => {
+    const leftOut = { commerce: ['acme'], auth: ['acme'] }
+    capabilities = served('shop', 'mock', 'mock', leftOut)
+    const Selector = jest.fn(() => null)
+    const { Page } = await pageWith({
+      components: { Selector },
+      integrations: {},
+      selections: [DEFAULT, OTHER],
+      defaultSelection: DEFAULT,
+    })
+
+    const page = (await Page({ params: paramsFor(OTHER) })) as ReactElement<{
+      children: ReactElement<{ current: string; leftOut: unknown }>
+    }>
+
+    expect(page.props.children.props).toMatchObject({
+      current: DEFAULT,
+      leftOut,
     })
   })
 })

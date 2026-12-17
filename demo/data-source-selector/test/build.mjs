@@ -37,3 +37,30 @@ export const build = {
   },
   selections: ['commercetools_algolia_none_none_commercetools'],
 }
+
+// The same demo with a second, mock search, started without commercetools' variables: the BFF leaves out the
+// commercetools commerce and sign-in (their own variables unset), and Algolia only because it requires commercetools.
+// The visitor is on the selection without search, so the mock search leads to another choosable selection
+export const withoutCommercetools = {
+  build: {
+    integrations: {
+      ...build.integrations,
+      search: [
+        ...build.integrations.search,
+        {
+          id: 'mock',
+          name: 'Mock search',
+          description: 'Searches the catalog',
+        },
+      ],
+    },
+    selections: [
+      ...build.selections,
+      'commercetools_mock_none_none_commercetools',
+      'mock_mock_none_none_mock',
+      'mock_none_none_none_mock',
+    ],
+  },
+  current: 'mock_none_none_none_mock',
+  leftOut: { commerce: ['commercetools'], auth: ['commercetools'] },
+}

@@ -3,7 +3,7 @@
 import { useId } from 'react'
 import { INTEGRATIONS_COOKIE } from '@config/constants'
 import type { Category } from '@core/integration-kit'
-import { buildRows, type SwitcherBuild } from '../rows'
+import { buildRows, type LeftOut, type SwitcherBuild } from '../rows'
 
 export interface IntegrationSelectorLabels {
   title: string
@@ -16,6 +16,8 @@ export interface IntegrationSelectorLabels {
   /** e.g. "Not available: Algolia (Search) requires commercetools (Commerce)" */
   notAvailable: string
   requires: string
+  /** e.g. "Not available: not configured in this demo" */
+  notConfigured: string
   categories: Record<Category, string>
 }
 
@@ -23,6 +25,8 @@ export interface IntegrationSelectorProps {
   build: SwitcherBuild
   /** The visitor's selection, encoded */
   current: string
+  /** What the BFF left out of this demo */
+  leftOut?: LeftOut
   labels: IntegrationSelectorLabels
 }
 
@@ -37,10 +41,11 @@ function choose(selection: string) {
 export function IntegrationSelector({
   build,
   current,
+  leftOut,
   labels,
 }: IntegrationSelectorProps) {
   const id = useId()
-  const rows = buildRows(build, current)
+  const rows = buildRows(build, current, leftOut)
 
   return (
     <div className='bg-white rounded-lg shadow p-6'>
@@ -78,9 +83,11 @@ export function IntegrationSelector({
                 }) => `${name} (${labels.categories[c]})`
                 const { unavailable } = option
                 const note = !option.selection
-                  ? unavailable
-                    ? `${labels.notAvailable}: ${named(unavailable)} ${labels.requires} ${named(unavailable.requires)}`
-                    : labels.notAvailable
+                  ? unavailable === 'not-configured'
+                    ? labels.notConfigured
+                    : unavailable
+                      ? `${labels.notAvailable}: ${named(unavailable)} ${labels.requires} ${named(unavailable.requires)}`
+                      : labels.notAvailable
                   : option.alsoSwitches.length
                     ? `${labels.alsoSwitches} ${option.alsoSwitches.map((c) => labels.categories[c]).join(', ')}`
                     : undefined
