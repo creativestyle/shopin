@@ -51,6 +51,7 @@ export const ShippingInfoResponseSchema = z
     shippingMethodId: z.string(),
     shippingMethodName: z.string().min(1),
     deliveryTime: z.string().optional(),
+    // regularPriceInCents: full price; discountedPriceInCents: after a shipping discount
     price: BasicPriceResponseSchema,
     freeAbove: BasicPriceResponseSchema.optional(),
   })
@@ -149,7 +150,10 @@ export const CartResponseSchema = z.object({
   lineItems: z.array(LineItemResponseSchema),
   subtotal: BasicPriceResponseSchema,
   tax: BasicPriceResponseSchema.optional(),
+  // Every discount: on the items, on shipping and on the cart total
   discountAmount: BasicPriceResponseSchema.optional(),
+  // The part of discountAmount taken off the cart total, items and shipping together
+  discountOnTotal: BasicPriceResponseSchema.optional(),
   // Array even though only one code may be active, so relaxing that is not a breaking change.
   discountCodes: z.array(DiscountCodeResponseSchema).optional(),
   grandTotal: BasicPriceResponseSchema,
@@ -172,6 +176,9 @@ export type ShippingAddressResponse = z.infer<
 
 export type CartResponse = z.infer<typeof CartResponseSchema>
 
+// The cart version the caller read; a cart written to since then is refused (409)
+const CartVersionSchema = z.number().int().nonnegative().optional()
+
 export const AddToCartRequestSchema = z.object({
   productId: z.string(),
   variantId: z.string().optional(),
@@ -181,19 +188,23 @@ export const AddToCartRequestSchema = z.object({
     .positive()
     .max(CART_LINE_ITEM_MAX_QUANTITY)
     .default(1),
+  version: CartVersionSchema,
 })
 
 export type AddToCartRequest = z.infer<typeof AddToCartRequestSchema>
 
 export const UpdateCartItemRequestSchema = z.object({
   lineItemId: z.string(),
-  quantity: z.number().int().positive().max(CART_LINE_ITEM_MAX_QUANTITY),
+  // 0 removes the line
+  quantity: z.number().int().nonnegative().max(CART_LINE_ITEM_MAX_QUANTITY),
+  version: CartVersionSchema,
 })
 
 export type UpdateCartItemRequest = z.infer<typeof UpdateCartItemRequestSchema>
 
 export const RemoveCartItemRequestSchema = z.object({
   lineItemId: z.string(),
+  version: CartVersionSchema,
 })
 
 export type RemoveCartItemRequest = z.infer<typeof RemoveCartItemRequestSchema>

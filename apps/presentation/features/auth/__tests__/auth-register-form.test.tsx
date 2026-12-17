@@ -46,3 +46,12 @@ describe('RegisterForm terms', () => {
     expect(label?.textContent).not.toMatch(CLUB_WORDS)
   })
 })
+
+describe('RegisterForm', () => {
+  it('posts natively, so a submit before hydration keeps the password out of the URL', () => {
+    mockMessages = enUS
+    render(<RegisterForm />)
+
+    expect(document.querySelector('form')).toHaveAttribute('method', 'post')
+  })
+})

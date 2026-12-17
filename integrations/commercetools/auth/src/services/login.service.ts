@@ -104,6 +104,8 @@ export class CommercetoolsLoginService {
         body: {
           email: loginRequest.email,
           password: loginRequest.password,
+          // the project's guest-cart rule (`mergeGuestCart` in @core/integration-kit): a shared line keeps the higher quantity
+          activeCartSignInMode: 'MergeWithExistingCustomerCart',
         },
       })
       .execute()

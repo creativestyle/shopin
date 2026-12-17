@@ -4,7 +4,7 @@
 import type { PlainClientAPI } from 'contentful-management'
 import type { EntryProps } from 'contentful-management'
 import { LOCALES, DEFAULT_LOCALE } from '../../lib/constants'
-import { getEntryLinkIds } from '../../lib/links'
+import { getEntryLinkIds, getLocalizedStrings } from '../../lib/links'
 import { attachImageToEntry } from '../../lib/page-teasers'
 
 function getContentTypeId(entry: EntryProps): string | undefined {
@@ -38,30 +38,26 @@ export async function attachImagesToMainTeasers(
         'backgroundImage',
         [...LOCALES],
         {
-          title: String(entry.fields?.headline?.[DEFAULT_LOCALE] ?? 'Hero'),
+          title: getLocalizedStrings(entry, 'headline', 'Hero'),
           url: nextUrl(),
           fileName: `teaser-${entry.sys.id}.jpg`,
         }
       )
     } else if (ct === 'teaserImage') {
       await attachImageToEntry(client, entry.sys.id, 'image', [...LOCALES], {
-        title: String(entry.fields?.title?.[DEFAULT_LOCALE] ?? 'Teaser image'),
+        title: getLocalizedStrings(entry, 'title', 'Teaser image'),
         url: nextUrl(),
         fileName: `teaser-${entry.sys.id}.jpg`,
       })
     } else if (ct === 'teaserSection') {
       await attachImageToEntry(client, entry.sys.id, 'image', [...LOCALES], {
-        title: String(
-          entry.fields?.headline?.[DEFAULT_LOCALE] ?? 'Section image'
-        ),
+        title: getLocalizedStrings(entry, 'headline', 'Section image'),
         url: nextUrl(),
         fileName: `teaser-${entry.sys.id}.jpg`,
       })
     } else if (ct === 'teaserRegular') {
       await attachImageToEntry(client, entry.sys.id, 'image', [...LOCALES], {
-        title: String(
-          entry.fields?.headline?.[DEFAULT_LOCALE] ?? 'Regular teaser'
-        ),
+        title: getLocalizedStrings(entry, 'headline', 'Regular teaser'),
         url: nextUrl(),
         fileName: `teaser-${entry.sys.id}.jpg`,
       })
@@ -91,7 +87,7 @@ export async function attachImagesToCarouselAndSliderItems(
   })
   for (const item of res.items ?? []) {
     await attachImageToEntry(client, item.sys.id, 'image', [...LOCALES], {
-      title: String(item.fields?.caption?.[DEFAULT_LOCALE] ?? 'Carousel image'),
+      title: getLocalizedStrings(item, 'caption', 'Carousel image'),
       url: nextUrl(),
       fileName: `teaser-${item.sys.id}.jpg`,
     })

@@ -150,6 +150,7 @@ describe('DataSourceFactory', () => {
         auth: 'mock',
       },
       unavailable: {},
+      leftOut: {},
     })
     expect(
       createFactory({ demo: false, commerce: 'mock' }).getCapabilities()

@@ -32,7 +32,11 @@ beforeEach(() => jest.clearAllMocks())
 
 describe('usePromoCode applyCode', () => {
   it('puts the discounted cart into the cart query and reports success', async () => {
-    const cart = { id: 'cart-1', discountCodes: [{ code: 'SAVE10' }] }
+    const cart = {
+      id: 'cart-1',
+      version: 7,
+      discountCodes: [{ code: 'SAVE10' }],
+    }
     applyDiscountCode.mockResolvedValue(cart)
     const { result, queryClient } = renderWithCart()
 
@@ -43,10 +47,27 @@ describe('usePromoCode applyCode', () => {
     expect(outcome).toMatchObject({ success: true })
     expect(applyDiscountCode).toHaveBeenCalledWith({ code: 'SAVE10' })
     expect(queryClient.getQueryData(cartKeys.all)).toEqual(cart)
-    expect(result.current.feedback).toEqual({
+    expect(result.current.feedback).toStrictEqual({
       type: 'success',
       message: 'cart.promoCode.success',
+      cart: queryClient.getQueryData(cartKeys.all),
     })
+  })
+
+  it('ties the success message to the cached cart object, which useCart hands out', async () => {
+    const before = { id: 'cart-1', discountCodes: [] }
+    const after = { id: 'cart-1', discountCodes: [{ code: 'SAVE10' }] }
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(cartKeys.all, before)
+    applyDiscountCode.mockResolvedValue(after)
+    const { result } = renderWithCart(queryClient)
+
+    await act(() => result.current.applyCode({ code: 'SAVE10' }))
+
+    const feedback = result.current.feedback
+    expect(feedback?.type === 'success' && feedback.cart).toBe(
+      queryClient.getQueryData(cartKeys.all)
+    )
   })
 
   it.each([
@@ -116,7 +137,7 @@ describe('usePromoCode applyCode', () => {
 
 describe('usePromoCode removeCode', () => {
   it('puts the cart without the code into the cart query and reports it', async () => {
-    const cart = { id: 'cart-1' }
+    const cart = { id: 'cart-1', version: 8 }
     removeDiscountCode.mockResolvedValue(cart)
     const { result, queryClient } = renderWithCart()
 
@@ -124,9 +145,10 @@ describe('usePromoCode removeCode', () => {
 
     expect(removeDiscountCode).toHaveBeenCalledWith({ discountCodeId: 'dc-1' })
     expect(queryClient.getQueryData(cartKeys.all)).toEqual(cart)
-    expect(result.current.feedback).toEqual({
+    expect(result.current.feedback).toStrictEqual({
       type: 'success',
       message: 'cart.promoCode.removed',
+      cart: queryClient.getQueryData(cartKeys.all),
     })
   })
 
