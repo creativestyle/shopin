@@ -27,7 +27,7 @@ export class CommercetoolsGeneratePasswordTokenService {
     const serverClient = this.serverClientService.getClient()
 
     try {
-      // TODO: mail the token to the customer once there is an email service
+      // TODO(#418): mail the token; until then a reset can't be finished on commercetools
       await serverClient
         .customers()
         .passwordToken()
