@@ -83,6 +83,15 @@ test('an integration the demo started without is not configured and cannot be ch
   assert.equal(option('mock').selection, current)
 })
 
+test('leaving an integration out removes only the selections that name it', () => {
+  const { build, current, leftOut } = withoutCommercetools
+  const [, search] = buildRows(build, current, leftOut)
+  const mock = search.options.find((o) => o.id === 'mock')
+
+  // the visitor is not on it, and it names no left-out integration
+  assert.equal(mock.selection, 'mock_mock_none_none_mock')
+})
+
 test('an integration left out only because it requires one left out keeps the requires reason', () => {
   const { build, current, leftOut } = withoutCommercetools
   const [, search] = buildRows(build, current, leftOut)

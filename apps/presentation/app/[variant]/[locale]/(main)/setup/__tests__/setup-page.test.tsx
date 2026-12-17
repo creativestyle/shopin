@@ -19,10 +19,12 @@ const DEFAULT = 'mock_none_mock_mock_mock'
 const OTHER = 'acme_none_mock_mock_acme'
 /** What the BFF's /capabilities answers for this request's selection */
 let capabilities: unknown
+const bffFetch = jest.fn(async () => ({
+  ok: true,
+  json: async () => capabilities,
+}))
 jest.mock('@/lib/bff/core/bff-fetch-server', () => ({
-  createBffFetchServer: jest.fn(async () => ({
-    fetch: jest.fn(async () => ({ ok: true, json: async () => capabilities })),
-  })),
+  createBffFetchServer: jest.fn(async () => ({ fetch: bffFetch })),
 }))
 const served = (
   selection: string,
@@ -58,7 +60,7 @@ describe('/setup', () => {
     expect(notFound).toHaveBeenCalled()
   })
 
-  it('renders the switcher from the demo build, on the visitor’s selection (not the default)', async () => {
+  it('renders the switcher from the demo build, on the selection the BFF serves', async () => {
     capabilities = served(OTHER, 'acme', 'acme')
     const Selector = jest.fn(() => null)
     const build = {
@@ -74,6 +76,10 @@ describe('/setup', () => {
     }>
 
     expect(notFound).not.toHaveBeenCalled()
+    expect(bffFetch).toHaveBeenCalledWith(
+      '/capabilities',
+      expect.objectContaining({ cache: 'no-store' })
+    )
     const switcher = page.props.children
     expect(switcher.type).toBe(Selector)
     expect(switcher.props).toMatchObject({
