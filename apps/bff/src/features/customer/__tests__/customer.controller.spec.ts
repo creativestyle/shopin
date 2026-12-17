@@ -223,3 +223,48 @@ describe('CustomerController.changeCustomerEmail', () => {
     expect(Reflect.getMetadataKeys(handler)).toContain('THROTTLER:LIMITsecure')
   })
 })
+
+describe('CustomerController.updateAddress', () => {
+  const ADDRESS = {
+    id: 'address-a',
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'ada@example.com',
+    country: 'DE',
+    streetName: 'Hauptstraße',
+    postalCode: '10115',
+    city: 'Berlin',
+  }
+
+  function createAddressController() {
+    const updateAddress = jest
+      .fn()
+      .mockImplementation(async (request) => request)
+    const controller = new CustomerController(
+      { updateAddress } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never
+    )
+    return { controller, updateAddress }
+  }
+
+  it('updates the address named in the path', async () => {
+    const { controller, updateAddress } = createAddressController()
+
+    await controller.updateAddress('address-a', ADDRESS)
+
+    expect(updateAddress).toHaveBeenCalledWith(ADDRESS)
+  })
+
+  it('refuses a body id other than the path id with 400', async () => {
+    const { controller, updateAddress } = createAddressController()
+
+    await expect(
+      controller.updateAddress('address-a', { ...ADDRESS, id: 'address-b' })
+    ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST })
+    expect(updateAddress).not.toHaveBeenCalled()
+  })
+})
