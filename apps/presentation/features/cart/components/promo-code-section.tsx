@@ -12,22 +12,30 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { TextInput } from '@/components/ui/inputs/text-input'
 import { usePromoCode } from '../hooks/use-promo-code'
-import type { DiscountCodeResponse } from '@core/contracts/cart/cart'
+import type {
+  CartResponse,
+  DiscountCodeResponse,
+} from '@core/contracts/cart/cart'
+import type { OrderResponse } from '@core/contracts/order/order'
 
 interface PromoCodeSectionProps {
   label: string
   appliedCodes?: DiscountCodeResponse[]
+  cart: CartResponse | OrderResponse
 }
 
 export function PromoCodeSection({
   label,
   appliedCodes,
+  cart,
 }: PromoCodeSectionProps) {
   const t = useTranslations('cart.promoCode')
   const inputId = useId()
   const errorId = `${inputId}-error`
   const [code, setCode] = useState('')
   const focusInputAfterRemove = useRef(false)
+  const focusCodeAfterApply = useRef(false)
+  const appliedCodeRef = useRef<HTMLSpanElement>(null)
   const {
     applyCode,
     removeCode,
@@ -36,6 +44,14 @@ export function PromoCodeSection({
     feedback,
     clearFeedback,
   } = usePromoCode()
+
+  // Only for the cart it describes: same id and version, or without versions the same cart object
+  const describesCart =
+    feedback?.type === 'success' &&
+    (feedback.cart?.version !== undefined && cart.version !== undefined
+      ? feedback.cart.id === cart.id && feedback.cart.version === cart.version
+      : feedback.cart === cart)
+  const successMessage = describesCart ? feedback.message : ''
 
   // Prefer a working code; otherwise surface a stale one so it can be removed.
   const appliedCode =
@@ -57,9 +73,21 @@ export function PromoCodeSection({
   useEffect(() => {
     if (!appliedCode && focusInputAfterRemove.current) {
       focusInputAfterRemove.current = false
-      document.getElementById(inputId)?.focus()
+      if (focusFellToPage()) {
+        document.getElementById(inputId)?.focus()
+      }
     }
   }, [appliedCode, inputId])
+
+  // The form unmounts once a code applies, so hand focus to the code that replaces it.
+  useEffect(() => {
+    if (appliedCode && focusCodeAfterApply.current) {
+      focusCodeAfterApply.current = false
+      if (focusFellToPage()) {
+        appliedCodeRef.current?.focus()
+      }
+    }
+  }, [appliedCode])
 
   const handleRemove = async (discountCodeId: string) => {
     focusInputAfterRemove.current = true
@@ -76,9 +104,12 @@ export function PromoCodeSection({
       return
     }
 
+    focusCodeAfterApply.current = true
     const result = await applyCode({ code: trimmed })
     if (result.success) {
       setCode('')
+    } else {
+      focusCodeAfterApply.current = false
     }
   }
 
@@ -99,7 +130,11 @@ export function PromoCodeSection({
         <AccordionContent className='pt-2 pb-0'>
           {appliedCode ? (
             <div className='flex items-center justify-between gap-4'>
-              <span className='text-sm text-gray-950'>
+              <span
+                ref={appliedCodeRef}
+                tabIndex={-1}
+                className='text-sm text-gray-950 outline-none'
+              >
                 {!appliedCode.applied &&
                   appliedCode.reason &&
                   `${t(`errors.${appliedCode.reason}`)} `}
@@ -136,6 +171,8 @@ export function PromoCodeSection({
                   placeholder={t('placeholder')}
                   value={code}
                   autoComplete='off'
+                  // The icon reads as a clear button next to Apply; the border and message show the error.
+                  hideStatusIcon
                   validationState={
                     feedback?.type === 'error' ? 'error' : 'none'
                   }
@@ -172,7 +209,7 @@ export function PromoCodeSection({
             aria-live='polite'
             className='mt-2 text-sm text-green-700 empty:mt-0'
           >
-            {feedback?.type === 'success' ? feedback.message : ''}
+            {successMessage}
           </p>
           <p
             id={errorId}
@@ -185,4 +222,10 @@ export function PromoCodeSection({
       </AccordionItem>
     </Accordion>
   )
+}
+
+// Rescue focus only when it was lost, not when the shopper moved on.
+function focusFellToPage() {
+  const active = document.activeElement
+  return !active || active === document.body
 }

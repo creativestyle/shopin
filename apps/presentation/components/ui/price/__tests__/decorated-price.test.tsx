@@ -42,6 +42,36 @@ describe('DecoratedPrice', () => {
     expect(screen.getByRole('insertion')).toHaveTextContent(/12,50 €/)
   })
 
+  it('names the original and the reduced price for screen readers', () => {
+    render(
+      <DecoratedPrice
+        price={1250}
+        originalPrice={2000}
+        currency='EUR'
+        locale='de'
+      />
+    )
+
+    expect(screen.getByRole('deletion')).toHaveTextContent(
+      /^common\.originalPrice 20,00\s€$/
+    )
+    expect(screen.getByRole('insertion')).toHaveTextContent(
+      /^common\.reducedPrice 12,50\s€$/
+    )
+  })
+
+  it('adds no price labels without a discount', () => {
+    render(
+      <DecoratedPrice
+        price={1250}
+        currency='EUR'
+        locale='de'
+      />
+    )
+
+    expect(screen.queryByText(/common\./)).not.toBeInTheDocument()
+  })
+
   it('marks no price as deleted or inserted without a discount', () => {
     render(
       <DecoratedPrice

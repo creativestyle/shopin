@@ -68,7 +68,10 @@ export const OrderResponseSchema = z.object({
   lineItems: z.array(LineItemResponseSchema),
   subtotal: BasicPriceResponseSchema,
   tax: BasicPriceResponseSchema.optional(),
+  // Every discount: on the items, on shipping and on the cart total
   discountAmount: BasicPriceResponseSchema.optional(),
+  // The part of discountAmount taken off the cart total, items and shipping together
+  discountOnTotal: BasicPriceResponseSchema.optional(),
   discountCodes: z.array(DiscountCodeResponseSchema).optional(),
   grandTotal: BasicPriceResponseSchema,
   currency: z.string(),

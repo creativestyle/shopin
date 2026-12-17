@@ -109,6 +109,7 @@ describe('mapCartToResponse discounts', () => {
 
     assert.equal(result.subtotal.regularPriceInCents, 2000)
     assert.equal(result.discountAmount?.regularPriceInCents, 200)
+    assert.equal(result.discountOnTotal, undefined)
     assert.equal(result.grandTotal.regularPriceInCents, 1800)
   })
 
@@ -137,9 +138,10 @@ describe('mapCartToResponse discounts', () => {
 
     assert.equal(result.subtotal.regularPriceInCents, 2000)
     assert.equal(result.discountAmount?.regularPriceInCents, 700)
+    assert.equal(result.discountOnTotal?.regularPriceInCents, 500)
   })
 
-  it('counts a shipping discount and keeps the full shipping price', () => {
+  it('counts a shipping discount and reports the full and the reduced shipping price', () => {
     const cart = {
       id: 'cart-1',
       version: 1,
@@ -157,10 +159,63 @@ describe('mapCartToResponse discounts', () => {
 
     assert.equal(result.discountAmount?.regularPriceInCents, 500)
     assert.equal(result.shippingInfo?.price.regularPriceInCents, 500)
+    assert.equal(result.shippingInfo?.price.discountedPriceInCents, 0)
+    assert.equal(result.discountOnTotal, undefined)
     assert.equal(
       result.subtotal.regularPriceInCents -
         (result.discountAmount?.regularPriceInCents ?? 0) +
         (result.shippingInfo?.price.regularPriceInCents ?? 0),
+      result.grandTotal.regularPriceInCents
+    )
+  })
+
+  it('splits item, shipping and total discounts so each summary row adds up to the grand total', () => {
+    const cart = {
+      id: 'cart-1',
+      version: 1,
+      totalPrice: money(1700),
+      discountOnTotalPrice: { discountedAmount: money(400) },
+      lineItems: [
+        lineItem({
+          totalPrice: money(1800),
+          discountedPricePerQuantity: [
+            {
+              quantity: 2,
+              discountedPrice: {
+                includedDiscounts: [{ discountedAmount: money(100) }],
+              },
+            },
+          ],
+        }),
+      ],
+      shippingInfo: {
+        shippingMethodName: 'Express',
+        price: money(500),
+        discountedPrice: { value: money(300) },
+        shippingMethod: { typeId: 'shipping-method', id: 'sm-1' },
+      },
+    } as CartApiResponse
+
+    const result = mapCartToResponse(cart, 'en-US')
+    const subtotal = result.subtotal.regularPriceInCents
+    const discount = result.discountAmount?.regularPriceInCents ?? 0
+    const onTotal = result.discountOnTotal?.regularPriceInCents ?? 0
+    const shipping = result.shippingInfo?.price.regularPriceInCents ?? 0
+    const reducedShipping =
+      result.shippingInfo?.price.discountedPriceInCents ?? shipping
+    const items = discount - onTotal - (shipping - reducedShipping)
+
+    assert.equal(discount, 800)
+    assert.equal(onTotal, 400)
+    assert.equal(shipping, 500)
+    assert.equal(reducedShipping, 300)
+    assert.equal(items, 200)
+    assert.equal(
+      subtotal - items - onTotal + reducedShipping,
+      result.grandTotal.regularPriceInCents
+    )
+    assert.equal(
+      subtotal - discount + shipping,
       result.grandTotal.regularPriceInCents
     )
   })
@@ -173,7 +228,10 @@ describe('mapCartToResponse discounts', () => {
       lineItems: [lineItem()],
     } as CartApiResponse
 
-    assert.equal(mapCartToResponse(cart, 'en-US').discountAmount, undefined)
+    const result = mapCartToResponse(cart, 'en-US')
+
+    assert.equal(result.discountAmount, undefined)
+    assert.equal(result.discountOnTotal, undefined)
   })
 })
 

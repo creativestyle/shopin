@@ -248,6 +248,130 @@ describe('OrderHistoryDetail', () => {
     )
   })
 
+  const shippingInfo = {
+    shippingMethodId: 'standard',
+    shippingMethodName: 'Standard',
+    price: { regularPriceInCents: 500, currency: 'EUR' },
+  }
+  const summaryOf = () =>
+    screen.getByRole('region', { name: 'orderHistory.orderSummary' })
+  const termOf = (term: string) =>
+    within(summaryOf()).getByText(term, { selector: 'dt' })
+
+  it('shows a discount on the order total after shipping and the item discount', () => {
+    mockOrder = {
+      ...order,
+      discountAmount: { regularPriceInCents: 1650, currency: 'EUR' },
+      discountOnTotal: { regularPriceInCents: 650, currency: 'EUR' },
+      shippingInfo,
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(valueOf(summaryOf(), 'orderHistory.discount')).toHaveTextContent(
+      '-€10.00'
+    )
+    expect(
+      valueOf(summaryOf(), 'orderHistory.orderDiscount')
+    ).toHaveTextContent('-€6.50')
+    const [shipping, discount, orderDiscount] = [
+      'orderHistory.shippingCost',
+      'orderHistory.discount',
+      'orderHistory.orderDiscount',
+    ].map(termOf)
+    expect(
+      shipping.compareDocumentPosition(discount) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(
+      discount.compareDocumentPosition(orderDiscount) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it.each<[string, Partial<OrderResponse>, string]>([
+    [
+      'an item discount',
+      {
+        discountAmount: { regularPriceInCents: 1000, currency: 'EUR' },
+        shippingInfo,
+      },
+      'orderHistory.discount',
+    ],
+    [
+      'only an order discount',
+      {
+        discountAmount: { regularPriceInCents: 650, currency: 'EUR' },
+        discountOnTotal: { regularPriceInCents: 650, currency: 'EUR' },
+        shippingInfo,
+      },
+      'orderHistory.orderDiscount',
+    ],
+    [
+      'only a shipping discount',
+      {
+        discountAmount: { regularPriceInCents: 500, currency: 'EUR' },
+        shippingInfo: {
+          ...shippingInfo,
+          price: { ...shippingInfo.price, discountedPriceInCents: 0 },
+        },
+      },
+      'orderHistory.shippingCost',
+    ],
+  ])(
+    'lists the applied codes under the row they reduce, with %s',
+    (_, discounts, term) => {
+      mockOrder = {
+        ...order,
+        ...discounts,
+        discountCodes: [{ id: 'code-1', code: 'SAVE10', applied: true }],
+      }
+      render(<OrderHistoryDetail orderId='order-1' />)
+
+      expect(termOf(term)).toContainElement(
+        screen.getByText('orderHistory.discountCodes SAVE10')
+      )
+    }
+  )
+
+  it('lists no codes without a discount amount', () => {
+    mockOrder = {
+      ...order,
+      shippingInfo,
+      discountCodes: [{ id: 'code-1', code: 'SAVE10', applied: true }],
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(
+      screen.queryByText('orderHistory.discountCodes SAVE10')
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows a shipping saving as the struck full price and the reduced one, with no discount row', () => {
+    mockOrder = {
+      ...order,
+      discountAmount: { regularPriceInCents: 500, currency: 'EUR' },
+      shippingInfo: {
+        ...shippingInfo,
+        price: { ...shippingInfo.price, discountedPriceInCents: 0 },
+      },
+    }
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    const shipping = valueOf(summaryOf(), 'orderHistory.shippingCost')
+    expect(within(shipping).getByRole('deletion')).toHaveTextContent(
+      'common.originalPrice €5.00'
+    )
+    expect(within(shipping).getByRole('insertion')).toHaveTextContent(
+      'common.reducedPrice €0.00'
+    )
+    expect(within(shipping).getByRole('deletion')).toHaveClass('text-gray-500')
+    expect(
+      within(summaryOf()).queryByText('orderHistory.discount', {
+        selector: 'dt',
+      })
+    ).not.toBeInTheDocument()
+  })
+
   it('shows no discount row without a discount', () => {
     render(<OrderHistoryDetail orderId='order-1' />)
 

@@ -90,6 +90,8 @@
     },
     "loading": "Lädt...",
     "loadingAriaLabel": "Lädt...",
+    "originalPrice": "Ursprünglicher Preis",
+    "reducedPrice": "Reduzierter Preis",
     "contentFallbackTitle": "Willkommen in unserem Shop",
     "contentFallbackText": "Unsere Produkte finden Sie im Menü oben oder über die Suche.",
     "errors": {
@@ -247,10 +249,11 @@
       "shippingAtCheckout": "Wird an der Kasse berechnet",
       "tax": "MwSt.",
       "discount": "Rabatt",
+      "orderDiscount": "Bestellrabatt",
       "total": "Gesamtpreis",
       "totalInclTax": "Gesamt inkl. MwSt.",
       "taxNote": "inkl. MwSt.",
-      "promoCode": "Haben Sie einen Aktionscode?"
+      "promoCode": "Haben Sie einen Gutscheincode?"
     },
     "promoCode": {
       "label": "Gutscheincode",
@@ -635,7 +638,8 @@
     "subtotal": "Zwischensumme",
     "shippingCost": "Versandkosten",
     "discount": "Rabatt",
-    "discountCodes": "Rabattcodes: {codes}",
+    "orderDiscount": "Bestellrabatt",
+    "discountCodes": "Gutscheincodes: {codes}",
     "tax": "MwSt.",
     "total": "Gesamtpreis",
     "taxNote": "inkl. MwSt.",

@@ -2,6 +2,8 @@ import { type FC, type ReactNode, useId } from 'react'
 import { useTranslations } from 'next-intl'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { FormattedPrice } from '@/components/ui/price/formatted-price'
+import { DecoratedPrice } from '@/components/ui/price/decorated-price'
+import { summaryDiscounts } from '@/features/cart/cart-summary-discounts'
 import { cn } from '@/lib/utils'
 
 interface OrderDetailSummaryProps {
@@ -10,26 +12,46 @@ interface OrderDetailSummaryProps {
   className?: string
 }
 
-type Price = OrderResponse['subtotal']
-
 const Row: FC<{
   label: ReactNode
-  price: Price
-  sign?: 1 | -1
+  cents: number
+  // Shown struck through before cents
+  originalCents?: number
+  fractionDigits?: number
   currency: string
   locale: string
   className?: string
-}> = ({ label, price, sign = 1, currency, locale, className }) => (
+}> = ({
+  label,
+  cents,
+  originalCents,
+  fractionDigits,
+  currency,
+  locale,
+  className,
+}) => (
   <div className={cn('flex justify-between gap-4 text-sm', className)}>
     <dt className='min-w-0 break-words'>{label}</dt>
     <dd className='shrink-0'>
-      <FormattedPrice
-        value={sign * price.regularPriceInCents}
-        currency={currency}
-        fractionDigits={price.fractionDigits}
-        locale={locale}
-        className='text-inherit'
-      />
+      {originalCents === undefined ? (
+        <FormattedPrice
+          value={cents}
+          currency={currency}
+          fractionDigits={fractionDigits}
+          locale={locale}
+          className='text-inherit'
+        />
+      ) : (
+        <DecoratedPrice
+          price={cents}
+          originalPrice={originalCents}
+          currency={currency}
+          fractionDigits={fractionDigits}
+          locale={locale}
+          className='text-sm/[1.5] text-inherit'
+          originalPriceClassName='text-xs/[1.6] text-gray-500'
+        />
+      )}
     </dd>
   </div>
 )
@@ -41,11 +63,34 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
 }) => {
   const t = useTranslations('orderHistory')
   const headingId = useId()
-  const discount = order.discountAmount
+  const discounts = summaryDiscounts(order)
+  const discountFractionDigits = order.discountAmount?.fractionDigits
   const appliedCodes = (order.discountCodes ?? [])
     .filter(({ applied }) => applied)
     .map(({ code }) => code)
   const rowProps = { currency: order.currency, locale }
+  const shippingReduced = discounts.shipping?.originalPrice !== undefined
+  // Under the row the codes reduced: the item discount, else the order discount, else shipping
+  const codesUnder =
+    appliedCodes.length === 0
+      ? undefined
+      : discounts.items > 0
+        ? 'items'
+        : discounts.onTotal > 0
+          ? 'onTotal'
+          : shippingReduced
+            ? 'shipping'
+            : undefined
+  const withCodes = (label: string, row: typeof codesUnder) => (
+    <>
+      {label}
+      {codesUnder === row && (
+        <span className='block text-xs wrap-anywhere'>
+          {t('discountCodes', { codes: appliedCodes.join(', ') })}
+        </span>
+      )}
+    </>
+  )
 
   return (
     <section
@@ -61,31 +106,33 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
       <dl className='space-y-2 text-gray-950'>
         <Row
           label={t('subtotal')}
-          price={order.subtotal}
+          cents={order.subtotal.regularPriceInCents}
+          fractionDigits={order.subtotal.fractionDigits}
           {...rowProps}
         />
-        {order.shippingInfo && (
+        {order.shippingInfo && discounts.shipping && (
           <Row
-            label={t('shippingCost')}
-            price={order.shippingInfo.price}
+            label={withCodes(t('shippingCost'), 'shipping')}
+            cents={discounts.shipping.price}
+            originalCents={discounts.shipping.originalPrice}
+            fractionDigits={order.shippingInfo.price.fractionDigits}
             {...rowProps}
           />
         )}
-        {discount && discount.regularPriceInCents > 0 && (
+        {discounts.items > 0 && (
           <Row
-            // The amount can include automatic promotions, so the codes are listed apart from it
-            label={
-              <>
-                {t('discount')}
-                {appliedCodes.length > 0 && (
-                  <span className='block text-xs wrap-anywhere'>
-                    {t('discountCodes', { codes: appliedCodes.join(', ') })}
-                  </span>
-                )}
-              </>
-            }
-            price={discount}
-            sign={-1}
+            label={withCodes(t('discount'), 'items')}
+            cents={-discounts.items}
+            fractionDigits={discountFractionDigits}
+            className='font-bold text-green-700'
+            {...rowProps}
+          />
+        )}
+        {discounts.onTotal > 0 && (
+          <Row
+            label={withCodes(t('orderDiscount'), 'onTotal')}
+            cents={-discounts.onTotal}
+            fractionDigits={discountFractionDigits}
             className='font-bold text-green-700'
             {...rowProps}
           />
@@ -93,7 +140,8 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
         {order.tax && (
           <Row
             label={t('tax')}
-            price={order.tax}
+            cents={order.tax.regularPriceInCents}
+            fractionDigits={order.tax.fractionDigits}
             {...rowProps}
           />
         )}
