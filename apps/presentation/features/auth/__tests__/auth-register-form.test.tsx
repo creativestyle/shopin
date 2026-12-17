@@ -68,3 +68,12 @@ describe('RegisterForm terms', () => {
     expect(checkbox).toHaveAttribute('aria-describedby', error.id)
   })
 })
+
+describe('RegisterForm', () => {
+  it('posts natively, so a submit before hydration keeps the password out of the URL', () => {
+    mockMessages = enUS
+    render(<RegisterForm />)
+
+    expect(document.querySelector('form')).toHaveAttribute('method', 'post')
+  })
+})

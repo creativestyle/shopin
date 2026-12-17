@@ -126,4 +126,10 @@ describe('ResetPasswordForm', () => {
       screen.getByText('account.passwordHint').id,
     ])
   })
+
+  it('posts natively, so a submit before hydration keeps the password out of the URL', () => {
+    renderForm()
+
+    expect(document.querySelector('form')).toHaveAttribute('method', 'post')
+  })
 })

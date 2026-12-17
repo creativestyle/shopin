@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { useTranslations } from 'next-intl'
 import type { BaseOptionItemResponse } from '@core/contracts/product/option-item'
 import type { ConfigurableOptionResponse } from '@core/contracts/product/configurable-option'
 import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
@@ -18,6 +19,7 @@ export interface ConfigurableOptionsProps {
   className?: string
   variants?: ProductDetailsResponse['variants']
   layout?: 'inline' | 'grid'
+  renderedVariantId?: string
 }
 
 export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
@@ -27,11 +29,13 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
   className,
   variants,
   layout = 'inline',
+  renderedVariantId,
 }) => {
   const resolvedOptions = options ?? []
   const labelIdPrefix = React.useId()
-  const { selection, handleChange, isCandidateAvailable } =
-    useConfigurableSelection(resolvedOptions, variants)
+  const t = useTranslations('product')
+  const { selection, changedPicks, handleChange, isCandidateAvailable } =
+    useConfigurableSelection(resolvedOptions, variants, renderedVariantId)
 
   if (options.length === 0) {
     return null
@@ -47,7 +51,9 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
           disabled: !isCandidateAvailable(
             optionDef.key,
             option.label,
-            currentSelection
+            // Here any value some variant has is clickable (a click lands on a variant
+            // that has it); a parent that controls the picks gets them checked together
+            selected ?? {}
           ),
         })
       )
@@ -107,6 +113,19 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
           </div>
         )
       })}
+      <p
+        role='status'
+        className='sr-only'
+      >
+        {changedPicks
+          .map(([key, value]) =>
+            t('optionChanged', {
+              option: resolvedOptions.find((o) => o.key === key)?.label ?? key,
+              value,
+            })
+          )
+          .join(' ')}
+      </p>
     </div>
   )
 }

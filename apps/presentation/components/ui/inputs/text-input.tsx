@@ -37,6 +37,7 @@ function useInputValidation(validationState: ValidationState) {
 }
 
 export type TextInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+  ref?: React.Ref<HTMLInputElement>
   id: string
   /** Omit only when an external <Label htmlFor> names the input; never leave it unlabelled. */
   label?: string

@@ -64,4 +64,5 @@ describeCartPortContract('commercetools', {
     notYetValid,
   },
   writableField: 'giftMessage',
+  product: () => ({ productId: project!.productId }),
 })
