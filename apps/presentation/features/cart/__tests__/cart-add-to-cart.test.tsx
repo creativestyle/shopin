@@ -8,8 +8,6 @@ import {
   useAddToCartModal,
 } from '../cart-add-to-cart-modal-provider'
 
-jest.mock('next/navigation', () => ({ useSearchParams: () => null }))
-
 jest.mock('../hooks/use-add-to-cart', () => ({
   useAddToCart: () => useMockAddToCart(),
 }))
@@ -26,13 +24,15 @@ interface MockModalProps {
 }
 
 let resolveRequest: () => void
+const added = jest.fn()
 let resolveMutation: () => void
 
 function useMockAddToCart() {
   const { setOpen } = useAddToCartModal()
   const [isPending, setIsPending] = useState(false)
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (item: unknown) => {
+    added(item)
     setIsPending(true)
     await new Promise<void>((resolve) => (resolveRequest = resolve))
     // react-query runs onSuccess (which opens the sheet) before mutateAsync resolves.
@@ -98,5 +98,29 @@ describe('AddToCart focus restore', () => {
     await user.keyboard('{Escape}')
 
     await waitFor(() => expect(button).toHaveFocus())
+  })
+})
+
+describe('AddToCart', () => {
+  it('adds the variant it is given', async () => {
+    const user = userEvent.setup()
+    render(
+      <AddToCartModalProvider>
+        <AddToCart
+          productId='product-1'
+          variantId='variant-7'
+        />
+      </AddToCartModalProvider>
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'product.buyBox.addToBasket' })
+    )
+
+    expect(added).toHaveBeenCalledWith({
+      productId: 'product-1',
+      variantId: 'variant-7',
+      quantity: 1,
+    })
   })
 })

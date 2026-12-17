@@ -6,6 +6,7 @@ import type { ProductPageResponse } from '@core/contracts/product/product-page'
 
 const mockProduct = {
   id: 'storybook-product-1',
+  variantId: '1',
   name: 'Classic White T-Shirt',
   slug: 'classic-white-tshirt',
   price: {
