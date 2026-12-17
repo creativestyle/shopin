@@ -2,6 +2,7 @@
 
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
+import { splitShippingPrice } from '@core/contracts/cart/shipping-split'
 import { PromoCodeSection } from './promo-code-section'
 import { PriceRow } from './price-row'
 import { CartTotalDisplay } from './cart-total-display'
@@ -16,21 +17,6 @@ interface CartSummaryProps {
   className?: string
   actions?: ReactNode
   showPromoCode?: boolean
-}
-
-/** A split cart's shipping: every address's method once, none while an address has no method yet. */
-function splitShippingPrice(cart: Pick<CartResponse, 'shippingSplit'>) {
-  const prices = (cart.shippingSplit ?? []).map((s) => s.shippingInfo?.price)
-  if (prices.some((price) => !price)) {
-    return undefined
-  }
-  return {
-    ...prices[0]!,
-    regularPriceInCents: prices.reduce(
-      (sum, price) => sum + (price?.regularPriceInCents ?? 0),
-      0
-    ),
-  }
 }
 
 export function CartSummary({

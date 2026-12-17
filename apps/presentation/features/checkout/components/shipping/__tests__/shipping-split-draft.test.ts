@@ -41,16 +41,22 @@ function cart(overrides: Partial<CartResponse> = {}): CartResponse {
 
 describe('shipping split draft', () => {
   it('starts with the cart address holding every item and an empty second address', () => {
-    expect(initialDraft(cart({ shippingAddress: ADDRESS }))).toEqual([
+    expect(initialDraft(cart({ shippingAddress: ADDRESS }), ['DE'])).toEqual([
       { key: 'address-1', address: ADDRESS, quantities: { a: 3, b: 1 } },
       { key: 'address-2', quantities: {} },
     ])
   })
 
   it('starts the first address from the billing address when the cart has no shipping address', () => {
-    expect(initialDraft(cart({ billingAddress: ADDRESS }))[0]?.address).toEqual(
-      ADDRESS
-    )
+    expect(
+      initialDraft(cart({ billingAddress: ADDRESS }), ['DE'])[0]?.address
+    ).toEqual(ADDRESS)
+  })
+
+  it('leaves the first address empty when the store does not ship to the billing country', () => {
+    expect(
+      initialDraft(cart({ billingAddress: ADDRESS }), ['US'])[0]?.address
+    ).toBeUndefined()
   })
 
   it("starts from the cart's split when it has one", () => {
@@ -63,7 +69,8 @@ describe('shipping split draft', () => {
             lines: [{ lineItemId: 'a', quantity: 2 }],
           },
         ],
-      })
+      }),
+      ['DE']
     )
 
     expect(draft).toEqual([
@@ -86,6 +93,21 @@ describe('shipping split draft', () => {
       { kind: 'unassigned', lineItemId: 'a', count: 1 },
       { kind: 'unassigned', lineItemId: 'b', count: 1 },
     ])
+  })
+
+  it('names an address that lacks what a shipping address needs', () => {
+    const withoutEmail: Partial<typeof ADDRESS> = { ...ADDRESS }
+    delete withoutEmail.email
+
+    expect(
+      draftProblems(
+        [
+          { key: 'one', address: ADDRESS, quantities: { a: 2, b: 1 } },
+          { key: 'two', address: withoutEmail, quantities: { a: 1 } },
+        ],
+        lines
+      )
+    ).toEqual([{ kind: 'incompleteAddress', number: 2 }])
   })
 
   it('names a line given out more often than the cart holds it', () => {

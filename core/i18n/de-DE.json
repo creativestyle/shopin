@@ -745,6 +745,7 @@
         "assigned": "{assigned} von {quantity} zugeordnet",
         "errors": {
           "noAddress": "Bitte wählen Sie eine Adresse für Adresse {number}.",
+          "incompleteAddress": "Bei Adresse {number} fehlen Angaben, etwa eine E-Mail-Adresse. Bitte ändern Sie sie.",
           "noItems": "Adresse {number} hat noch keine Artikel.",
           "unassigned": "{name}: {count, plural, one {# Artikel hat} other {# Artikel haben}} noch keine Adresse.",
           "overAssigned": "{name}: Es sind mehr Artikel zugeordnet, als im Warenkorb liegen.",

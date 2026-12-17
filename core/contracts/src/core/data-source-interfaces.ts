@@ -201,8 +201,11 @@ export interface CartService {
   ): Promise<CartResponse>
   /**
    * Shipping to several addresses; an integration without it leaves out all three, and its carts are not `splittable`.
-   * The split replaces the previous one and drops its delivery methods; the cart's single shipping method is unset.
-   * ShippingSplitError: `overAssigned` for more of a line than the cart holds, `notSplittable` for a cart that cannot.
+   * The split replaces the previous one, its methods included; the cart's single shipping method is unset. Each new
+   * address starts with the integration's default method for it, or none. Setting one shipping address or method
+   * afterwards ends the split. A lowered line quantity is taken from the last addresses first; a raised one stays
+   * partly unassigned until the next split. ShippingSplitError: `overAssigned` for more of a line than the cart holds,
+   * `notSplittable` for a cart that cannot, `noShippingMethod` for an address no method serves.
    */
   setShippingSplit?(
     cartId: string,

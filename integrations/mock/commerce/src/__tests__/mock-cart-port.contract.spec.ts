@@ -14,4 +14,5 @@ describeCartPortContract('mock', {
     notYetValid: 'NOTYET',
   },
   writableField: 'giftMessage',
+  splits: true,
 })

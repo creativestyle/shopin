@@ -66,4 +66,5 @@ describeCartPortContract('commercetools', {
     notYetValid,
   },
   writableField: 'giftMessage',
+  splits: true,
 })

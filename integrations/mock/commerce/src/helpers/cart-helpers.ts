@@ -21,7 +21,7 @@ export function recalculateCartTotals(
 }
 
 /** The cart's shipping: its one method, or each address's method of a split once. */
-export function shippingInCents(
+function shippingInCents(
   cart: Pick<CartResponse, 'shippingInfo' | 'shippingSplit'>
 ): number {
   if (cart.shippingSplit?.length) {

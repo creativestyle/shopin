@@ -15,6 +15,7 @@ export interface SplitDraftEntry {
 
 export type SplitDraftProblem =
   | { kind: 'noAddress'; number: number }
+  | { kind: 'incompleteAddress'; number: number }
   | { kind: 'noItems'; number: number }
   | { kind: 'unassigned'; lineItemId: string; count: number }
   | { kind: 'overAssigned'; lineItemId: string }
@@ -29,8 +30,14 @@ export function nextDraftKey(entries: readonly SplitDraftEntry[]): string {
   return `address-${n}`
 }
 
-/** The cart's split, or two addresses: the cart's own (else its billing address) with every item, and an empty one. */
-export function initialDraft(cart: CartResponse): SplitDraftEntry[] {
+/**
+ * The cart's split, or two addresses: the cart's own (else its billing address, when the store ships there) with every
+ * item, and an empty one.
+ */
+export function initialDraft(
+  cart: CartResponse,
+  shippingCountries: readonly string[]
+): SplitDraftEntry[] {
   if (cart.shippingSplit?.length) {
     return cart.shippingSplit.map(({ key, address, lines }) => ({
       key,
@@ -43,7 +50,12 @@ export function initialDraft(cart: CartResponse): SplitDraftEntry[] {
   return [
     {
       key: 'address-1',
-      address: cart.shippingAddress ?? cart.billingAddress,
+      address:
+        cart.shippingAddress ??
+        (cart.billingAddress?.country &&
+        shippingCountries.includes(cart.billingAddress.country)
+          ? cart.billingAddress
+          : undefined),
       quantities: Object.fromEntries(
         cart.lineItems.map(({ id, quantity }) => [id, quantity])
       ),
@@ -61,8 +73,14 @@ export function draftProblems(
     ({ address, quantities }, index): SplitDraftProblem[] => {
       const number = index + 1
       const hasItems = lineItems.some(({ id }) => (quantities[id] ?? 0) > 0)
+      // A saved address may lack what a shipping address needs (an e-mail)
+      const addressProblem = !address
+        ? [{ kind: 'noAddress' as const, number }]
+        : SetShippingAddressRequestSchema.safeParse(address).success
+          ? []
+          : [{ kind: 'incompleteAddress' as const, number }]
       return [
-        ...(address ? [] : [{ kind: 'noAddress' as const, number }]),
+        ...addressProblem,
         ...(hasItems ? [] : [{ kind: 'noItems' as const, number }]),
       ]
     }

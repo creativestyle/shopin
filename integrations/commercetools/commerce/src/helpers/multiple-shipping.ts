@@ -143,11 +143,20 @@ export function retargetLines(cart: CartApiResponse): CartUpdateAction[] {
   if (cart.shippingMode !== 'Multiple') {
     return []
   }
-  const single = singleEntry(cart)
-  const split = !single && currentEntries(cart).length > 0
+  const entries = currentEntries(cart)
+  const single = entries.find(({ key }) => key === SINGLE_SHIPPING_KEY)
+  const split = !single && entries.length > 0
+  // commercetools lists a line's targets by address key: fitted in the order the addresses were added instead
+  const position = new Map(entries.map(({ key }, index) => [key, index]))
+  const byPosition = <T extends { addressKey: string }>(targets: T[]) =>
+    [...targets].sort(
+      (a, b) =>
+        (position.get(a.addressKey) ?? Infinity) -
+        (position.get(b.addressKey) ?? Infinity)
+    )
   return (cart.lineItems ?? []).flatMap(
     ({ id, quantity, shippingDetails }): CartUpdateAction[] => {
-      const current = shippingDetails?.targets ?? []
+      const current = byPosition(shippingDetails?.targets ?? [])
       let wanted = current
       if (single?.shippingMethodId) {
         wanted = [

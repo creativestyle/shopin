@@ -84,6 +84,34 @@ function toStockKey(sku: string, supplyChannelId?: string): string {
   return JSON.stringify([sku, supplyChannelId ?? null])
 }
 
+/** Every line in full, as a `Multiple` cart's one address takes them. */
+function allLines(cart: CartApiResponse) {
+  return (cart.lineItems ?? []).map(({ id, quantity }) => ({
+    lineItemId: id,
+    quantity,
+  }))
+}
+
+const ADDRESS_FIELDS = [
+  'salutation',
+  'firstName',
+  'lastName',
+  'streetName',
+  'streetNumber',
+  'additionalStreetInfo',
+  'postalCode',
+  'city',
+  'country',
+  'email',
+] as const
+
+function sameAddress(
+  a: Partial<Record<(typeof ADDRESS_FIELDS)[number], string>>,
+  b: Partial<Record<(typeof ADDRESS_FIELDS)[number], string>>
+): boolean {
+  return ADDRESS_FIELDS.every((field) => (a[field] ?? '') === (b[field] ?? ''))
+}
+
 function toVariantNumber(variantId?: string): number | undefined {
   const parsed = Number.parseInt(variantId?.trim() ?? '', 10)
   return Number.isNaN(parsed) ? undefined : parsed
@@ -388,7 +416,10 @@ export class CartService {
       throw error
     }
     if (recalculate && body.cartState !== 'Ordered') {
-      body = (await this.recalculate(cartId, body.version)) as typeof body
+      body = (await this.recalculate(
+        cartId,
+        CartApiResponseSchema.parse(body)
+      )) as typeof body
     }
     // An ordered cart stays readable in commercetools; for the shop it is gone, so the next one starts fresh.
     // Read again after a recalculation: the cart may have been ordered in between.
@@ -400,12 +431,20 @@ export class CartService {
 
   /**
    * CT re-evaluates prices and code states only on a write; idempotent, so one retry after a conflict, or after a
-   * write that may have landed, is safe.
+   * write that may have landed, is safe. A `Multiple` cart's line targets are brought up to date in the same write
+   * (retargetLines), so a target a line write left out is in place before payment.
    */
-  private async recalculate(cartId: string, version: number) {
-    const action = [{ action: 'recalculate' }]
+  private async recalculate(cartId: string, cart: CartApiResponse) {
+    const actions = (read: CartApiResponse) => [
+      { action: 'recalculate' },
+      ...retargetLines(read),
+    ]
     try {
-      return await this.updateCartWithActionsRaw(cartId, action, version)
+      return await this.updateCartWithActionsRaw(
+        cartId,
+        actions(cart),
+        cart.version
+      )
     } catch (error) {
       if (!isConcurrentModificationError(error) && !mayHaveLanded(error)) {
         throw error
@@ -413,10 +452,11 @@ export class CartService {
     }
     try {
       // Pinned to the version read now, so the write's own conflict repeat adds no third try
+      const fresh = await this.getRawCart(cartId)
       return await this.updateCartWithActionsRaw(
         cartId,
-        action,
-        await this.getCartVersion(cartId)
+        actions(fresh),
+        fresh.version
       )
     } catch (error) {
       throw isConcurrentModificationError(error)
@@ -553,24 +593,40 @@ export class CartService {
       lineItemId,
       quantity,
     }
-    const cart = await this.getRawCart(cartId)
-    if (cart.shippingMode !== 'Multiple') {
+    if ((await this.getRawCart(cartId)).shippingMode !== 'Multiple') {
       return this.updateCartWithAction(cartId, change, true)
     }
     // The line's targets follow its new quantity in the same update: fitted before a lowering, after a raise
-    const line = cart.lineItems?.find(({ id }) => id === lineItemId)
-    const retarget = retargetLines({
-      ...cart,
-      lineItems: cart.lineItems?.map((item) =>
-        item.id === lineItemId ? { ...item, quantity } : item
-      ),
+    return this.updateLines(cartId, (cart) => {
+      const line = cart.lineItems?.find(({ id }) => id === lineItemId)
+      const retarget = retargetLines({
+        ...cart,
+        lineItems: cart.lineItems?.map((item) =>
+          item.id === lineItemId ? { ...item, quantity } : item
+        ),
+      })
+      const lowered = (line?.quantity ?? 0) > quantity
+      return lowered ? [...retarget, change] : [change, ...retarget]
     })
-    const lowered = (line?.quantity ?? 0) > quantity
-    return this.updateCartWithActions(
-      cartId,
-      lowered ? [...retarget, change] : [change, ...retarget],
-      true
-    )
+  }
+
+  /** A line write built from the cart read just before, sent at that version; built afresh once when it moved on. */
+  private async updateLines(
+    cartId: string,
+    build: (cart: CartApiResponse) => CartUpdateAction[]
+  ): Promise<CartResponse> {
+    const language = await this.getCurrentLanguage()
+    const send = async () => {
+      const cart = await this.getRawCart(cartId)
+      return this.updateCartWithActionsRaw(cartId, build(cart), cart.version)
+    }
+    const body = await send().catch((error: unknown) => {
+      if (isConcurrentModificationError(error)) {
+        return send()
+      }
+      throw error
+    })
+    return this.processCartResponse(body, language, true)
   }
 
   async removeCartItem(
@@ -602,11 +658,36 @@ export class CartService {
     address: SetShippingAddressRequest
   ): Promise<CartResponse> {
     if ((await this.getRawCart(cartId)).shippingMode === 'Multiple') {
-      // One address again, its method chosen next; a split ends here
-      return this.updateShipping(cartId, (cart) =>
-        rebuildShipping(cart, [
-          { key: SINGLE_SHIPPING_KEY, address, lines: [] },
-        ])
+      // One address again: its method stays unless the new address's zone has no rate for it; a split ends here
+      const build =
+        (keepMethod: boolean) =>
+        (cart: CartApiResponse): ShopCartUpdateAction[] => {
+          const single = singleEntry(cart)
+          if (
+            single?.shippingMethodId &&
+            sameAddress(single.address, address)
+          ) {
+            return []
+          }
+          const shippingMethodId = keepMethod
+            ? single?.shippingMethodId
+            : undefined
+          return rebuildShipping(cart, [
+            {
+              key: SINGLE_SHIPPING_KEY,
+              address,
+              shippingMethodId,
+              lines: shippingMethodId ? allLines(cart) : [],
+            },
+          ])
+        }
+      return this.updateShipping(cartId, build(true)).catch(
+        (error: unknown) => {
+          if (this.isShippingMethodZoneError(error)) {
+            return this.updateShipping(cartId, build(false))
+          }
+          throw error
+        }
       )
     }
     const actionData: CartUpdateAction = {
@@ -695,19 +776,18 @@ export class CartService {
     request: SetShippingMethodRequest
   ): Promise<CartResponse> {
     if ((await this.getRawCart(cartId)).shippingMode === 'Multiple') {
+      // On a split, its first address becomes the one address, as removeShippingSplit does
       return this.updateShipping(cartId, (cart) => {
-        const single = singleEntry(cart)
+        const single = singleEntry(cart) ?? currentEntries(cart)[0]
         if (!single) {
           throw new BadRequestException('The cart has no shipping address')
         }
         return rebuildShipping(cart, [
           {
-            ...single,
+            key: SINGLE_SHIPPING_KEY,
+            address: single.address,
             shippingMethodId: request.shippingMethodId || undefined,
-            lines: (cart.lineItems ?? []).map(({ id, quantity }) => ({
-              lineItemId: id,
-              quantity,
-            })),
+            lines: allLines(cart),
           },
         ])
       })

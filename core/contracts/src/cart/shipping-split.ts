@@ -38,6 +38,31 @@ export function addressesWithoutShippingMethod(cart: SplitCart): string[] {
     .map(({ key }) => key)
 }
 
+/** The keys of a split cart's addresses that receive no items, e.g. after their line was lowered or removed. */
+export function addressesWithoutItems(cart: SplitCart): string[] {
+  return (cart.shippingSplit ?? [])
+    .filter(({ lines }) => !lines.some(({ quantity }) => quantity > 0))
+    .map(({ key }) => key)
+}
+
+/** A split cart's shipping: each address's method once; none while an address has no method yet. */
+export function splitShippingPrice(
+  cart: Pick<CartResponse, 'shippingSplit'>
+): NonNullable<CartResponse['shippingInfo']>['price'] | undefined {
+  const prices = (cart.shippingSplit ?? []).map((s) => s.shippingInfo?.price)
+  const [first] = prices
+  if (!first || prices.some((price) => !price)) {
+    return undefined
+  }
+  return {
+    ...first,
+    regularPriceInCents: prices.reduce(
+      (sum, price) => sum + (price?.regularPriceInCents ?? 0),
+      0
+    ),
+  }
+}
+
 /** Whether a split names a line the cart does not hold, or more of one than it holds. */
 export function isOverAssigned(
   cart: { lineItems?: readonly { id: string; quantity: number }[] },

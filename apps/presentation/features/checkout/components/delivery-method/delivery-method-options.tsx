@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { useTranslations } from 'next-intl'
 import { RadioGroup } from '@/components/ui/radio-button'
 import type { ShippingMethodResponse } from '@core/contracts/cart/shipping-method'
@@ -20,6 +21,7 @@ export function DeliveryMethodOptions({
   ariaLabel,
 }: DeliveryMethodOptionsProps) {
   const t = useTranslations('checkout.deliveryMethod')
+  const idPrefix = useId()
 
   return (
     <div className='flex flex-col gap-6'>
@@ -34,6 +36,7 @@ export function DeliveryMethodOptions({
             key={method.id}
             method={method}
             selectedMethod={selectedMethod}
+            idPrefix={idPrefix}
           />
         ))}
       </RadioGroup>

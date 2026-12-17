@@ -225,7 +225,19 @@ async function shippingSplit(
 ) {
   const { setShippingSplit, setSplitShippingMethod, removeShippingSplit } =
     carts
+  const methods = [
+    setShippingSplit,
+    setSplitShippingMethod,
+    removeShippingSplit,
+  ]
   if (!setShippingSplit || !setSplitShippingMethod || !removeShippingSplit) {
+    // all three or none: with only some, the BFF answers every split notSplittable
+    await check('setShippingSplit', undefined, async () =>
+      expect(
+        methods.every((method) => !method),
+        'some of setShippingSplit, setSplitShippingMethod and removeShippingSplit, not all three'
+      )
+    )
     return
   }
   const next = await check('createCart', CartResponseSchema, () =>
@@ -240,6 +252,11 @@ async function shippingSplit(
   )
   const line = added?.lineItems.find((l) => l.productId === productId)?.id
   if (!line) {
+    if (added) {
+      await check('addToCart', undefined, async () =>
+        expect(false, 'no line of the product to split')
+      )
+    }
     return
   }
   const split = await check(

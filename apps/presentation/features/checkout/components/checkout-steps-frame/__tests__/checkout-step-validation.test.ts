@@ -54,4 +54,17 @@ describe('checkout steps of a split cart', () => {
     expect(isStepComplete('deliveryMethod', splitCart(2, true))).toBe(true)
     expect(isStepComplete('deliveryMethod', splitCart(1, true))).toBe(false)
   })
+
+  it('has no shipping address while an address receives no items', () => {
+    const cart = splitCart(2, true)
+    const emptied = {
+      ...cart,
+      lineItems: cart.lineItems.map((l) => ({ ...l, quantity: 2 })),
+      shippingSplit: cart.shippingSplit?.map((s) =>
+        s.key === 'gift' ? { ...s, lines: [] } : s
+      ),
+    }
+
+    expect(isStepComplete('shipping', emptied)).toBe(false)
+  })
 })

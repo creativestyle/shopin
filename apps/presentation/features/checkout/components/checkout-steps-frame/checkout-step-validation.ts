@@ -1,5 +1,6 @@
 import type { CartResponse } from '@core/contracts/cart/cart'
 import {
+  addressesWithoutItems,
   addressesWithoutShippingMethod,
   unassignedQuantities,
 } from '@core/contracts/cart/shipping-split'
@@ -11,10 +12,11 @@ import {
 
 type StepValidator = (cart: CartResponse) => boolean
 
-/** A split cart has its addresses once every item has one. */
+/** A split cart has its addresses once every item has one and every address items. */
 const hasShippingAddress = (cart: CartResponse) =>
   cart.shippingSplit?.length
-    ? unassignedQuantities(cart).length === 0
+    ? unassignedQuantities(cart).length === 0 &&
+      addressesWithoutItems(cart).length === 0
     : !!cart.shippingAddress
 
 /** A split cart has its methods once every address has one. */

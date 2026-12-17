@@ -156,4 +156,26 @@ describe('ShippingSplitForm', () => {
       screen.getByRole('button', { name: `${SPLIT}.addAddress` })
     ).toHaveFocus()
   })
+
+  it('moves focus to adding an address after a removal, also from the full 10 when the button was not shown', async () => {
+    mockCart = cart(
+      Array.from({ length: 10 }, (_, index) => ({
+        key: `address-${index + 1}`,
+        address: ADDRESS,
+        lines: index === 0 ? [{ lineItemId: 'line-1', quantity: 3 }] : [],
+      }))
+    )
+
+    render(<ShippingSplitForm />)
+    expect(
+      screen.queryByRole('button', { name: `${SPLIT}.addAddress` })
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: `${SPLIT}.removeAddress 10` })
+    )
+
+    expect(
+      screen.getByRole('button', { name: `${SPLIT}.addAddress` })
+    ).toHaveFocus()
+  })
 })

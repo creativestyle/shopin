@@ -67,8 +67,10 @@ export const SplitShippingLineSchema = z.object({
 
 export type SplitShippingLine = z.infer<typeof SplitShippingLineSchema>
 
-/** Unique in its cart; letters, digits, `-` and `_`, which platforms take as an address key. */
-export const SplitShippingKeySchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)
+/** Unique in its cart; letters, digits, `-` and `_`, starting with a letter or digit (integrations keep `_` keys for themselves). */
+export const SplitShippingKeySchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
 
 /** One address of a cart shipped to several: its delivery method, once chosen, and the quantities sent there. */
 export const SplitShippingResponseSchema = z.object({
@@ -355,6 +357,8 @@ export const SHIPPING_SPLIT_ERROR_REASONS = [
   'unassignedQuantity',
   // Payment: an address of the split has no delivery method
   'missingShippingMethod',
+  // Payment: an address of the split receives no items (its line was lowered or removed since)
+  'emptyAddress',
   // The cart cannot ship to several addresses
   'notSplittable',
   // No delivery method serves one of the addresses

@@ -69,6 +69,7 @@ export const OrderDetailAddresses: FC<OrderDetailAddressesProps> = ({
           <ShippingSplitList
             shippingSplit={shippingSplit}
             lineItems={lineItems}
+            headingLevel='h4'
           />
         </section>
       ) : (

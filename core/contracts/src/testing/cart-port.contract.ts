@@ -21,6 +21,8 @@ export interface CartPortContractSetup {
   }
   /** A field the integration declares writable, taking a string. */
   writableField: string
+  /** The port ships carts to several addresses: a port or cart that cannot split fails instead of skipping. */
+  splits?: boolean
 }
 
 /** What every commerce integration's cart port does, whichever platform is behind it. */
@@ -197,6 +199,10 @@ export function describeCartPortContract(
       const cart = await service.getCart(cartId)
       const line = cart.lineItems[0]?.id ?? 'no line'
       if (!service.setShippingSplit || !cart.splittable) {
+        assert.ok(
+          !setup.splits,
+          'the port claims the split, but it has no setShippingSplit or its cart is not splittable'
+        )
         return undefined
       }
       await service.updateCartItem(cartId, line, 3)

@@ -1,6 +1,7 @@
 import { type FC } from 'react'
 import { useTranslations } from 'next-intl'
 import type { OrderResponse } from '@core/contracts/order/order'
+import { splitShippingPrice } from '@core/contracts/cart/shipping-split'
 import { FormattedPrice } from '@/components/ui/price/formatted-price'
 
 interface OrderDetailSummaryProps {
@@ -17,6 +18,10 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
   const appliedCodes = (order.discountCodes ?? [])
     .filter(({ applied }) => applied)
     .map(({ code }) => code)
+  // An order shipped to several addresses: every address's method once
+  const splitShipping = order.shippingSplit?.length
+    ? splitShippingPrice(order)
+    : undefined
 
   return (
     <div className='space-y-2 border-t border-gray-200 pt-4'>
@@ -47,6 +52,18 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
               {t('discountCodes', { codes: appliedCodes.join(', ') })}
             </p>
           )}
+        </div>
+      )}
+      {splitShipping && (
+        <div className='flex justify-between gap-4 text-sm'>
+          <span>{t('shipping')}</span>
+          <FormattedPrice
+            value={splitShipping.regularPriceInCents}
+            currency={order.currency}
+            fractionDigits={splitShipping.fractionDigits}
+            locale={locale}
+            className='shrink-0'
+          />
         </div>
       )}
       {order.shippingInfo && (

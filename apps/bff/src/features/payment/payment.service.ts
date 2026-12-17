@@ -16,6 +16,7 @@ import { CookieService } from '../../common/storage/cookie.service'
 import { PaymentNotifier } from './payment-notifier'
 import { FrontendSafeException } from '../../common/errors/frontend-safe.exception'
 import {
+  addressesWithoutItems,
   addressesWithoutShippingMethod,
   unassignedQuantities,
 } from '@core/contracts/cart/shipping-split'
@@ -190,12 +191,16 @@ export class PaymentService {
     if (stale) {
       throw new FrontendSafeException(stale.reason ?? 'notApplicable')
     }
-    // A split cart pays only once every item has its address and every address its delivery method
+    // A split cart pays only once every item has its address, and every address items and a delivery method
     const unassigned = unassignedQuantities(current)
     if (unassigned.length > 0) {
       throw new FrontendSafeException('unassignedQuantity', {
         lineItemIds: unassigned.map(({ lineItemId }) => lineItemId),
       })
+    }
+    const empty = addressesWithoutItems(current)
+    if (empty.length > 0) {
+      throw new FrontendSafeException('emptyAddress', { keys: empty })
     }
     const withoutMethod = addressesWithoutShippingMethod(current)
     if (withoutMethod.length > 0) {

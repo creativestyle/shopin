@@ -25,7 +25,7 @@ export const descriptor = defineIntegration({
     },
     shippingMode: {
       description:
-        "The shipping mode of new carts: 'Multiple' lets a cart ship to several addresses, each with its own delivery method (it needs the manage_orders scope for every shipping write); 'Single' ships each cart to one address. A cart keeps the mode it was created with.",
+        "The shipping mode of new carts: 'Multiple' lets a cart ship to several addresses, each with its own delivery method (adding or removing a method uses the shop's API client, which needs the manage_orders scope); 'Single' ships each cart to one address. A cart keeps the mode it was created with.",
       default: 'Multiple',
     },
   },

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import {
   SHIPPING_SPLIT_MAX_ADDRESSES,
@@ -71,7 +71,7 @@ export function ShippingSplitForm() {
   const problemsId = useId()
 
   const [entries, setEntries] = useState<SplitDraftEntry[]>(() =>
-    cart ? initialDraft(cart) : []
+    cart ? initialDraft(cart, storeConfig.shippingCountries) : []
   )
   const [savedIds, setSavedIds] = useState<Record<string, string>>({})
   const [editingKey, setEditingKey] = useState<string | null>(null)
@@ -106,10 +106,19 @@ export function ShippingSplitForm() {
       )
     )
 
+  // The removed address's button had focus: it goes to the add button once the list re-rendered (with 10 addresses
+  // the button only appears then)
+  const focusAddAfterRemoval = useRef(false)
+  useEffect(() => {
+    if (focusAddAfterRemoval.current) {
+      focusAddAfterRemoval.current = false
+      addButtonRef.current?.focus()
+    }
+  }, [entries])
+
   const removeEntry = (key: string) => {
+    focusAddAfterRemoval.current = true
     setEntries((current) => current.filter((entry) => entry.key !== key))
-    // The removed address's button had focus: it goes to the next control that stays
-    addButtonRef.current?.focus()
   }
 
   const nameOf = (lineItemId: string) => {
@@ -121,6 +130,8 @@ export function ShippingSplitForm() {
     switch (problem.kind) {
       case 'noAddress':
         return t('errors.noAddress', { number: problem.number })
+      case 'incompleteAddress':
+        return t('errors.incompleteAddress', { number: problem.number })
       case 'noItems':
         return t('errors.noItems', { number: problem.number })
       case 'unassigned':

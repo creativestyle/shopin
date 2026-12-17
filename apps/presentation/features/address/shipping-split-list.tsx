@@ -13,6 +13,8 @@ interface ShippingSplitListProps {
   lineItems: readonly LineItemResponse[]
   // Each address's method; off where the method is shown on its own
   showMethods?: boolean
+  // One level below the heading the list sits under
+  headingLevel?: 'h3' | 'h4'
 }
 
 function lineLabel(item: LineItemResponse | undefined, fallback: string) {
@@ -28,11 +30,13 @@ function SplitEntry({
   number,
   lineItems,
   showMethods,
+  headingLevel: Heading,
 }: {
   entry: SplitShippingResponse
   number: number
   lineItems: readonly LineItemResponse[]
   showMethods: boolean
+  headingLevel: 'h3' | 'h4'
 }) {
   const t = useTranslations('shippingSplit')
   const headingId = useId()
@@ -40,12 +44,12 @@ function SplitEntry({
 
   return (
     <section aria-labelledby={headingId}>
-      <h3
+      <Heading
         id={headingId}
         className='mb-1 text-sm font-bold text-gray-950'
       >
         {t('heading', { number })}
-      </h3>
+      </Heading>
       <div className='space-y-1 text-sm text-gray-700'>
         {addressLines.map((line, index) => (
           <p key={index}>{line}</p>
@@ -78,6 +82,7 @@ export function ShippingSplitList({
   shippingSplit,
   lineItems,
   showMethods = true,
+  headingLevel = 'h3',
 }: ShippingSplitListProps) {
   return (
     <div className='space-y-4'>
@@ -88,6 +93,7 @@ export function ShippingSplitList({
           number={index + 1}
           lineItems={lineItems}
           showMethods={showMethods}
+          headingLevel={headingLevel}
         />
       ))}
     </div>

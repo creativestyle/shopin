@@ -236,24 +236,67 @@ describe('keeping a Multiple cart quantities sent after its lines change', () =>
     ])
   })
 
+  it('takes from the last added address first, whatever order commercetools lists the targets in', () => {
+    const cart = splitCart()
+    const lowered = {
+      ...cart,
+      lineItems: cart.lineItems?.map((l) => ({
+        ...l,
+        quantity: 2,
+        // as commercetools answers them: by address key
+        shippingDetails: {
+          targets: [...(l.shippingDetails?.targets ?? [])].reverse(),
+        },
+      })),
+    }
+
+    assert.deepEqual(retargetLines(lowered), [
+      {
+        action: 'setLineItemShippingDetails',
+        lineItemId: 'line-1',
+        shippingDetails: {
+          targets: [
+            { addressKey: 'home', quantity: 2, shippingMethodKey: 'home' },
+          ],
+        },
+      },
+    ])
+  })
+
   it('changes nothing on lines already sent as they are', () => {
     assert.deepEqual(retargetLines(splitCart()), [])
     assert.deepEqual(retargetLines(singleCart()), [])
   })
 })
 
-/** The service over a cart read through the shopper's API; writes recorded per client. */
-function createService(cart: CartApiResponse) {
-  const shopperPosts = mock.fn((request: { body: { actions: unknown[] } }) => ({
-    execute: async () => ({ body: { ...cart, version: cart.version + 1 } }),
-    request,
-  }))
+/**
+ * The service over a cart read through the shopper's API; writes recorded per client. `readError`: the shopper's read
+ * fails with it (another shopper's cart); `afterWrite`: the cart the shopper's first write answers.
+ */
+function createService(
+  cart: CartApiResponse,
+  {
+    readError,
+    afterWrite,
+  }: { readError?: unknown; afterWrite?: CartApiResponse } = {}
+) {
+  let current = cart
+  const answer = (version: number) => {
+    current = { ...(afterWrite ?? current), version: version + 1 }
+    return { body: current }
+  }
+  const shopperPosts = mock.fn(
+    (request: {
+      body: { version: number; actions: { action: string }[] }
+    }) => ({
+      execute: async () => answer(request.body.version),
+    })
+  )
   const serverPosts = mock.fn(
     (request: {
       body: { version: number; actions: { action: string }[] }
     }) => ({
-      execute: async () => ({ body: { ...cart, version: cart.version + 1 } }),
-      request,
+      execute: async () => answer(request.body.version),
     })
   )
   const results = [
@@ -264,7 +307,14 @@ function createService(cart: CartApiResponse) {
     me: () => ({
       carts: () => ({
         withId: () => ({
-          get: () => ({ execute: async () => ({ body: cart }) }),
+          get: () => ({
+            execute: async () => {
+              if (readError) {
+                throw readError
+              }
+              return { body: current }
+            },
+          }),
           post: shopperPosts,
         }),
       }),
@@ -284,7 +334,15 @@ function createService(cart: CartApiResponse) {
     { getCurrentLanguage: () => 'de-DE' } as never,
     fakeStores()
   )
-  return { service, shopperPosts, serverPosts }
+  const actionsSent = (posts: typeof shopperPosts) =>
+    posts.mock.calls.map((c) => c.arguments[0].body.actions)
+  return { service, shopperPosts, serverPosts, actionsSent }
+}
+
+/** commercetools' answer to a cart the session's shopper does not own */
+const NOT_THEIRS = {
+  statusCode: 404,
+  body: { errors: [{ code: 'ResourceNotFound' }] },
 }
 
 const SPLIT = [
@@ -379,5 +437,253 @@ describe('commercetools shippingMode option', () => {
     assert.equal(resolveShippingMode(undefined), 'Multiple')
     assert.equal(resolveShippingMode('Single'), 'Single')
     assert.throws(() => resolveShippingMode('multiple'), /must be 'Multiple'/)
+  })
+})
+
+describe('commercetools shop-client writes for another shopper', () => {
+  for (const [name, call] of [
+    [
+      'setShippingSplit',
+      (s: CartService) => s.setShippingSplit('cart-1', SPLIT),
+    ],
+    [
+      'setSplitShippingMethod',
+      (s: CartService) => s.setSplitShippingMethod('cart-1', 'gift', 'express'),
+    ],
+    [
+      'removeShippingSplit',
+      (s: CartService) => s.removeShippingSplit('cart-1'),
+    ],
+  ] as const) {
+    it(`${name}: a cart the shopper's own read does not find is never written`, async () => {
+      const { service, serverPosts, shopperPosts } = createService(
+        splitCart(),
+        { readError: NOT_THEIRS }
+      )
+
+      await assert.rejects(call(service))
+      assert.equal(serverPosts.mock.callCount(), 0)
+      assert.equal(shopperPosts.mock.callCount(), 0)
+    })
+  }
+})
+
+describe('commercetools CartService on Multiple carts', () => {
+  it('sets the method of one split address, the other keeping its own', async () => {
+    const { service, serverPosts } = createService(splitCart())
+
+    await service.setSplitShippingMethod('cart-1', 'gift', 'express')
+
+    const actions = serverPosts.mock.calls[0]?.arguments[0].body.actions ?? []
+    assert.deepEqual(
+      actions
+        .filter(({ action }) => action === 'addShippingMethod')
+        .map((a) => [
+          (a as { shippingKey?: string }).shippingKey,
+          (a as { shippingMethod?: { id: string } }).shippingMethod?.id,
+        ]),
+      [
+        ['home', 'express'],
+        ['gift', 'express'],
+      ]
+    )
+  })
+
+  it('does not know a split address the cart does not have', async () => {
+    const { service, serverPosts } = createService(splitCart())
+
+    await assert.rejects(
+      service.setSplitShippingMethod('cart-1', 'office', 'express'),
+      { name: 'NotFoundException' }
+    )
+    assert.equal(serverPosts.mock.callCount(), 0)
+  })
+
+  it('removes the split: its first address becomes the one address, its method chosen again', async () => {
+    const { service, serverPosts } = createService(splitCart())
+
+    await service.removeShippingSplit('cart-1')
+
+    const actions = serverPosts.mock.calls[0]?.arguments[0].body.actions ?? []
+    assert.deepEqual(
+      actions
+        .filter(({ action }) => action.startsWith('add'))
+        .map((a) => [
+          a.action,
+          (a as { address?: { key: string; city: string } }).address?.key,
+          (a as { address?: { city: string } }).address?.city,
+        ]),
+      [['addItemShippingAddress', '_single', 'Berlin']]
+    )
+  })
+
+  it('sets one method for a split cart at its first address, every line in full', async () => {
+    const { service, serverPosts } = createService(splitCart())
+
+    await service.setShippingMethod('cart-1', { shippingMethodId: 'standard' })
+
+    const actions = serverPosts.mock.calls[0]?.arguments[0].body.actions ?? []
+    assert.deepEqual(actions.at(-1), {
+      action: 'setLineItemShippingDetails',
+      lineItemId: 'line-1',
+      shippingDetails: {
+        targets: [
+          { addressKey: '_single', quantity: 3, shippingMethodKey: '_single' },
+        ],
+      },
+    })
+    assert.ok(
+      actions.some(
+        (a) =>
+          a.action === 'addShippingMethod' &&
+          (a as { shippingAddress?: { city: string } }).shippingAddress
+            ?.city === 'Berlin'
+      )
+    )
+  })
+
+  it('keeps the method when the one address is saved again unchanged', async () => {
+    const { service, serverPosts, shopperPosts } = createService(singleCart())
+
+    await service.setShippingAddress('cart-1', {
+      ...BERLIN,
+      email: undefined,
+    } as never)
+
+    assert.equal(serverPosts.mock.callCount(), 0)
+    assert.equal(shopperPosts.mock.callCount(), 0)
+  })
+
+  it('keeps the method for a new address, every line sent there', async () => {
+    const { service, serverPosts } = createService(singleCart())
+
+    await service.setShippingAddress('cart-1', {
+      ...HAMBURG,
+      email: 'ada@example.com',
+    })
+
+    const actions = serverPosts.mock.calls[0]?.arguments[0].body.actions ?? []
+    const added = actions.find((a) => a.action === 'addShippingMethod') as
+      | { shippingMethod: { id: string }; shippingAddress: { city: string } }
+      | undefined
+    assert.equal(added?.shippingMethod.id, 'express')
+    assert.equal(added?.shippingAddress.city, 'Hamburg')
+  })
+
+  it('fits the targets before lowering a line, in one update at the version read', async () => {
+    const { service, actionsSent, shopperPosts } = createService(splitCart())
+
+    await service.updateCartItem('cart-1', 'line-1', 2)
+
+    assert.equal(shopperPosts.mock.calls[0]?.arguments[0].body.version, 7)
+    assert.deepEqual(
+      actionsSent(shopperPosts)[0]?.map(({ action }) => action),
+      ['setLineItemShippingDetails', 'changeLineItemQuantity']
+    )
+  })
+
+  it('sends a raised line in full to the one address after raising it', async () => {
+    const { service, actionsSent, shopperPosts } = createService(singleCart())
+
+    await service.updateCartItem('cart-1', 'line-1', 5)
+
+    assert.deepEqual(actionsSent(shopperPosts)[0], [
+      { action: 'changeLineItemQuantity', lineItemId: 'line-1', quantity: 5 },
+      {
+        action: 'setLineItemShippingDetails',
+        lineItemId: 'line-1',
+        shippingDetails: {
+          targets: [
+            {
+              addressKey: '_single',
+              quantity: 5,
+              shippingMethodKey: '_single',
+            },
+          ],
+        },
+      },
+    ])
+  })
+
+  it('sends the items an add brings to the one address, in a second update', async () => {
+    const cart = singleCart()
+    const { service, actionsSent, shopperPosts } = createService(cart, {
+      afterWrite: {
+        ...cart,
+        lineItems: cart.lineItems?.map((l) => ({ ...l, quantity: 3 })),
+      },
+    })
+
+    await service.addLineItems('cart-1', [{ productId: 'p-1', quantity: 1 }])
+
+    assert.deepEqual(actionsSent(shopperPosts)[1], [
+      {
+        action: 'setLineItemShippingDetails',
+        lineItemId: 'line-1',
+        shippingDetails: {
+          targets: [
+            {
+              addressKey: '_single',
+              quantity: 3,
+              shippingMethodKey: '_single',
+            },
+          ],
+        },
+      },
+    ])
+  })
+
+  it('brings line targets up to date in the recalculation before payment', async () => {
+    const cart = singleCart()
+    const unsent = {
+      ...cart,
+      lineItems: cart.lineItems?.map((l) => ({ ...l, quantity: 4 })),
+    }
+    const { service, actionsSent, shopperPosts } = createService(unsent)
+
+    await service.getCart('cart-1', { recalculate: true, withInventory: false })
+
+    assert.deepEqual(actionsSent(shopperPosts)[0], [
+      { action: 'recalculate' },
+      {
+        action: 'setLineItemShippingDetails',
+        lineItemId: 'line-1',
+        shippingDetails: {
+          targets: [
+            {
+              addressKey: '_single',
+              quantity: 4,
+              shippingMethodKey: '_single',
+            },
+          ],
+        },
+      },
+    ])
+  })
+})
+
+describe('commercetools Multiple cart shipping saving', () => {
+  it("adds every method's saving once to the cart discount", () => {
+    const cart = splitCart()
+    const discounted = (centAmount: number) => ({
+      value: { centAmount, currencyCode: 'EUR' },
+    })
+    const mapped = mapCartToResponse(
+      {
+        ...cart,
+        shipping: cart.shipping?.map((s, index) => ({
+          ...s,
+          shippingInfo: {
+            ...s.shippingInfo!,
+            price: { centAmount: 500, currencyCode: 'EUR' },
+            discountedPrice: discounted(index === 0 ? 200 : 300),
+          },
+        })),
+      },
+      'en-US'
+    )
+
+    // 500 - 200 and 500 - 300
+    assert.equal(mapped.discountAmount?.regularPriceInCents, 500)
   })
 })

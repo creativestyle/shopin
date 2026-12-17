@@ -100,6 +100,22 @@ describe('DeliveryMethodSplit', () => {
     ).toBeInTheDocument()
   })
 
+  it('names each radio by its own address group, also for a method both addresses offer', async () => {
+    renderSplit()
+    await screen.findByRole('radiogroup', { name: `${LABEL} 2` })
+
+    const radios = screen.getAllByRole('radio')
+    expect(new Set(radios.map((radio) => radio.id)).size).toBe(radios.length)
+    for (const radio of radios) {
+      const label = document.getElementById(
+        radio.getAttribute('aria-labelledby') ?? ''
+      )
+      expect(label?.closest('[role="radiogroup"]')).toBe(
+        radio.closest('[role="radiogroup"]')
+      )
+    }
+  })
+
   it('saves the methods that changed, then moves on', async () => {
     renderSplit()
     const gift = await screen.findByRole('radiogroup', { name: `${LABEL} 2` })

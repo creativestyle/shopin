@@ -138,6 +138,32 @@ test(
 )
 
 test(
+  'payment does not start while an address receives no items, after its line was lowered',
+  CASES,
+  async () => {
+    const { shopper, line } = await shopperWithThree()
+    await shopper.send('put', '/bff/cart/shipping-split', split(line, 2, 1))
+    for (const key of ['home', 'gift']) {
+      await shopper.send('put', '/bff/cart/shipping-split/method', {
+        key,
+        shippingMethodId: 'express',
+      })
+    }
+    // 2 left: both go to home, gift keeps nothing
+    await shopper.send('put', '/bff/cart/items', {
+      lineItemId: line,
+      quantity: 2,
+    })
+
+    const response = await shopper.send('post', '/bff/payment/initiate')
+
+    assert.equal(response.status, 400)
+    assert.equal(response.body.reason, 'emptyAddress')
+    assert.deepEqual(response.body.details, { keys: ['gift'] })
+  }
+)
+
+test(
   'a split naming more of a line than the cart holds is refused',
   CASES,
   async () => {

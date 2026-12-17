@@ -46,6 +46,7 @@ export function useShippingSplit() {
           notSplittable: 'notSplittable',
           unassignedQuantity: 'saveError',
           missingShippingMethod: 'saveError',
+          emptyAddress: 'saveError',
         } as const
         addToast({
           type: 'error',

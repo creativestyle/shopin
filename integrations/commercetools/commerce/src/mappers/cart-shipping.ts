@@ -14,7 +14,7 @@ export const SINGLE_SHIPPING_KEY = '_single'
 
 type ShippingInfoApiResponse = CartApiResponse['shippingInfo']
 
-export function mapShippingAddress(
+function mapShippingAddress(
   address: AddressApiResponse | undefined
 ): ShippingAddressResponse | undefined {
   if (!address) {
@@ -26,7 +26,7 @@ export function mapShippingAddress(
 }
 
 /** Only with a shipping method, so the id is known. */
-export function mapShippingInfo(
+function mapShippingInfo(
   shippingInfo: ShippingInfoApiResponse,
   language: string
 ): CartResponse['shippingInfo'] {

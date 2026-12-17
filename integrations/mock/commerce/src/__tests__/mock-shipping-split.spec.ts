@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { ShippingSplitError } from '@core/contracts/cart/cart'
 import {
+  addressesWithoutItems,
   addressesWithoutShippingMethod,
   unassignedQuantities,
 } from '@core/contracts/cart/shipping-split'
@@ -126,6 +127,8 @@ describe('mock CartService shipping split', () => {
       [[{ lineItemId: line, quantity: 2 }], []]
     )
     assert.deepEqual(unassignedQuantities(lowered), [])
+    // gift keeps its method but receives nothing: payment waits until the shopper splits again
+    assert.deepEqual(addressesWithoutItems(lowered), ['gift'])
   })
 
   it('leaves a raised quantity unassigned', async () => {
