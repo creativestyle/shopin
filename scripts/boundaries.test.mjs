@@ -155,7 +155,7 @@ test("the storefront's wiring files import integrations only through their own e
 test("a vendor's tooling package passes: two folders deep, named after them, process in its scripts", async () => {
   assert.deepEqual(
     await errors(
-      "integrations/contentful/migration/scripts/lib/x.ts",
+      "integrations/contentful/demo/scripts/lib/x.ts",
       "export const space = process.env.SPACE\n",
     ),
     [],
