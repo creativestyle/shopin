@@ -9,6 +9,7 @@ interface MockDecoratedPriceProps {
   size?: 'small' | 'medium' | 'large'
   className?: string
   originalPriceClassName?: string
+  wrapperClassName?: string
 }
 
 interface MockFormattedPriceProps extends Omit<
@@ -26,6 +27,7 @@ jest.mock('../decorated-price', () => ({
     size,
     className,
     originalPriceClassName,
+    wrapperClassName,
   }: MockDecoratedPriceProps) => (
     <div
       data-testid='decorated-price'
@@ -34,6 +36,7 @@ jest.mock('../decorated-price', () => ({
       data-size={size}
       data-price-class={className}
       data-original-price-class={originalPriceClassName}
+      data-wrapper-class={wrapperClassName}
     >
       DecoratedPrice
     </div>
@@ -223,9 +226,10 @@ describe('PriceBox', () => {
         />
       )
 
-      const row = screen.getByTestId('decorated-price').parentElement
+      const decoratedPrice = screen.getByTestId('decorated-price')
       const omnibus = screen.getByTestId('formatted-price')
-      expect(row).not.toContainElement(omnibus)
+      expect(decoratedPrice.parentElement).not.toContainElement(omnibus)
+      expect(decoratedPrice).not.toHaveAttribute('data-wrapper-class')
       expect(omnibus).toHaveAttribute(
         'data-props',
         expect.stringContaining('"value":900')
@@ -242,10 +246,14 @@ describe('PriceBox', () => {
         />
       )
 
-      const row = screen.getByTestId('decorated-price').parentElement
+      const decoratedPrice = screen.getByTestId('decorated-price')
+      const row = decoratedPrice.parentElement
       const omnibus = screen.getByTestId('formatted-price')
       expect(row).toContainElement(omnibus)
       expect(row).toHaveClass('flex-col', 'lg:flex-row', 'whitespace-normal')
+      expect(decoratedPrice.dataset.wrapperClass?.split(' ')).toEqual(
+        expect.arrayContaining(['flex-col', 'items-center', 'lg:flex-row'])
+      )
       expect(row).not.toHaveClass('whitespace-nowrap')
       expect(omnibus).toHaveAttribute(
         'data-props',

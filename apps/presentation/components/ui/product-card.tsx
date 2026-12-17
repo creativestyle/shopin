@@ -52,7 +52,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
       <div
         className={cn(
-          'pointer-events-none relative h-44 w-full overflow-hidden sm:h-52 md:h-76 lg:min-h-110 lg:grow lg:basis-0',
+          'pointer-events-none relative h-44 w-full overflow-hidden sm:h-52 md:h-76 lg:h-110',
           imageClassName
         )}
       >
@@ -81,7 +81,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </div>
       </div>
 
-      <div className='pointer-events-none relative flex w-full shrink-0 grow flex-col items-center gap-2 bg-white px-4 py-3 lg:grow-0 lg:gap-4 lg:p-4'>
+      <div className='pointer-events-none relative flex w-full shrink-0 grow flex-col items-center gap-2 bg-white px-4 py-3 lg:gap-4 lg:p-4'>
         <div className='relative flex w-full shrink-0 flex-col items-center gap-2'>
           <div className='relative flex w-full shrink-0 flex-col items-center gap-1'>
             <p
