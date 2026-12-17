@@ -204,8 +204,3 @@
     scroll-behavior: auto;
   }
 }
-
-/* Fix Radix UI Dialog scroll lock adding unwanted margin */
-body[data-scroll-locked][data-scroll-locked] {
-  margin-right: 0 !important;
-}

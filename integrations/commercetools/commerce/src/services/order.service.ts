@@ -26,9 +26,7 @@ import { isNotFoundError } from '../helpers/is-not-found-error'
 @Injectable({ scope: Scope.REQUEST })
 export class OrderService {
   static readonly ORDER_EXPAND = [
-    'lineItems[*].product',
     'lineItems[*].variant',
-    'lineItems[*].product.productType',
     'paymentInfo.payments[*]',
   ] satisfies string[]
 

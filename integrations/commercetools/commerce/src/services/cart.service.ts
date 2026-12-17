@@ -40,7 +40,8 @@ import {
   isConcurrentModificationError,
   mayHaveLanded,
 } from '@integrations/commercetools-core'
-import { mapCartToResponse } from '../mappers/cart'
+import { mapCartToResponse, type LineItemProducts } from '../mappers/cart'
+import { fetchLineItemProducts } from '../helpers/line-item-products'
 import { CART_TYPE_KEY, cartFields } from '../cart-fields'
 import { mapShippingMethodsToResponse } from '../mappers/shipping-method'
 import { buildInClause } from '../helpers/build-in-clause'
@@ -82,9 +83,7 @@ function toMaxQuantity(availableQuantity: number): number {
 @Injectable({ scope: Scope.REQUEST })
 export class CartService {
   private static readonly CART_EXPAND = [
-    'lineItems[*].product',
     'lineItems[*].variant',
-    'lineItems[*].product.productType',
     'paymentInfo.payments[*]',
     // Required to read the shopper-facing code; CT returns only a reference id otherwise.
     'discountCodes[*].discountCode',
@@ -149,18 +148,60 @@ export class CartService {
     currentLanguage: string,
     withInventory = false
   ): Promise<CartResponse> {
-    const validatedCart = CartApiResponseSchema.parse(responseBody)
-    const mappedCart = mapCartToResponse(validatedCart, currentLanguage)
-    const cart = withInventory
-      ? await this.enrichWithInventory(validatedCart, mappedCart)
-      : mappedCart
-    return CartResponseSchema.parse(cart)
+    return this.mapCart(
+      CartApiResponseSchema.parse(responseBody),
+      currentLanguage,
+      withInventory
+    )
   }
 
-  private async enrichWithInventory(
+  /** The cart as the shop sees it: its lines' products read alongside their stock. */
+  async mapCart(
     apiCart: CartApiResponse,
-    cart: CartResponse
+    currentLanguage: string,
+    withInventory = false
   ): Promise<CartResponse> {
+    const [products, maxQuantities] = await Promise.all([
+      this.getLineItemProducts(apiCart),
+      withInventory ? this.getMaxQuantities(apiCart) : undefined,
+    ])
+    const cart = mapCartToResponse(apiCart, currentLanguage, products)
+    return CartResponseSchema.parse(
+      maxQuantities?.size
+        ? {
+            ...cart,
+            lineItems: cart.lineItems.map((item) => {
+              const maxQuantity = maxQuantities.get(item.id)
+              return maxQuantity === undefined ? item : { ...item, maxQuantity }
+            }),
+          }
+        : cart
+    )
+  }
+
+  // Only labels the lines' variants, so a failed read leaves them out rather than failing the cart
+  private async getLineItemProducts(
+    apiCart: CartApiResponse
+  ): Promise<LineItemProducts | undefined> {
+    try {
+      return await fetchLineItemProducts(
+        this.serverClientService.getClient(),
+        apiCart
+      )
+    } catch (error) {
+      Logger.warn(
+        'Failed to fetch the products of cart line items',
+        error,
+        CartService.name
+      )
+      return undefined
+    }
+  }
+
+  /** Each line's quantity cap by line item id, from its stock */
+  private async getMaxQuantities(
+    apiCart: CartApiResponse
+  ): Promise<Map<string, number> | undefined> {
     const stockKeyByLineItemId = new Map<string, string>()
     const skus = new Set<string>()
 
@@ -175,36 +216,26 @@ export class CartService {
     }
 
     if (skus.size === 0) {
-      return cart
+      return undefined
     }
 
     try {
       const stockByKey = await this.getStockByKey([...skus])
-
-      if (stockByKey.size === 0) {
-        return cart
+      const maxQuantities = new Map<string, number>()
+      for (const [lineItemId, stockKey] of stockKeyByLineItemId) {
+        const availableQuantity = stockByKey.get(stockKey)
+        if (availableQuantity != null) {
+          maxQuantities.set(lineItemId, toMaxQuantity(availableQuantity))
+        }
       }
-
-      return {
-        ...cart,
-        lineItems: cart.lineItems.map((item) => {
-          const stockKey = stockKeyByLineItemId.get(item.id)
-          const availableQuantity = stockKey
-            ? stockByKey.get(stockKey)
-            : undefined
-
-          return availableQuantity == null
-            ? item
-            : { ...item, maxQuantity: toMaxQuantity(availableQuantity) }
-        }),
-      }
+      return maxQuantities
     } catch (error) {
       Logger.warn(
         'Failed to fetch inventory for cart line items',
         error,
         CartService.name
       )
-      return cart
+      return undefined
     }
   }
 
@@ -243,13 +274,6 @@ export class CartService {
 
       offset += results.length
     }
-  }
-
-  private mapValidatedCart(
-    cart: CartApiResponse,
-    currentLanguage: string
-  ): CartResponse {
-    return CartResponseSchema.parse(mapCartToResponse(cart, currentLanguage))
   }
 
   /**
@@ -685,7 +709,7 @@ export class CartService {
       throw new DiscountCodeError(rejection.reason)
     }
 
-    return this.mapValidatedCart(rawCart, await this.getCurrentLanguage())
+    return this.mapCart(rawCart, await this.getCurrentLanguage())
   }
 
   async removeDiscountCode(
