@@ -63,6 +63,7 @@ export function ResendVerificationEmailForm() {
         )
       ) : (
         <form
+          method='post'
           onSubmit={form.handleSubmit(onSubmit)}
           className='flex w-full flex-col gap-2'
           noValidate

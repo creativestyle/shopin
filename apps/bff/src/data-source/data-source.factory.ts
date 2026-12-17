@@ -142,6 +142,12 @@ export class DataSourceFactory {
           (category) => [category, 'credentials-rejected' as const]
         )
       ),
+      leftOut: Object.fromEntries(
+        CATEGORIES.flatMap((category) => {
+          const ids = this.integrations.leftOut[category]
+          return ids ? [[category, ids]] : []
+        })
+      ),
     }
   }
 }

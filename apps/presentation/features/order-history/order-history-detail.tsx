@@ -12,8 +12,8 @@ import ChevronLeftIcon from '@/public/icons/chevron-left.svg'
 import { OrderDetailStatusCard } from './components/order-detail-status-card'
 import { OrderDetailLineItem } from './components/order-detail-line-item'
 import { OrderDetailSummary } from './components/order-detail-summary'
-import { OrderDetailAddresses } from './components/order-detail-addresses'
 import { OrderDetailDeliveries } from './components/order-detail-deliveries'
+import { OrderDetailReturns } from './components/order-detail-returns'
 import { OrderAgainButton } from './components/order-again-button'
 
 interface OrderHistoryDetailProps {
@@ -87,8 +87,8 @@ export const OrderHistoryDetail: FC<OrderHistoryDetailProps> = ({
           </Button>
         </div>
 
-        <h2 className='mb-4 text-lg font-semibold lg:mb-0'>
-          {t('orderNumber', { orderNumber: order.orderNumber })}
+        <h2 className='mb-4 text-2xl font-light break-words text-gray-950 lg:mb-0 lg:ml-2'>
+          {t('orderTitle', { orderNumber: order.orderNumber })}
         </h2>
 
         <OrderAgainButton
@@ -102,10 +102,10 @@ export const OrderHistoryDetail: FC<OrderHistoryDetailProps> = ({
         locale={locale}
       />
 
-      <div className='mb-6 space-y-0'>
+      <div className='pt-6'>
         <h3
           id={itemsHeadingId}
-          className='mb-2 font-medium'
+          className='sr-only'
         >
           {t('items')}
         </h3>
@@ -130,15 +130,18 @@ export const OrderHistoryDetail: FC<OrderHistoryDetailProps> = ({
         locale={locale}
       />
 
-      <OrderDetailSummary
+      <OrderDetailReturns
         order={order}
         locale={locale}
       />
 
-      <OrderDetailAddresses
-        shippingAddress={order.shippingAddress}
-        billingAddress={order.billingAddress}
-      />
+      <div className='grid gap-6 md:grid-cols-2'>
+        <OrderDetailSummary
+          order={order}
+          locale={locale}
+          className='md:col-start-2'
+        />
+      </div>
     </div>
   )
 }

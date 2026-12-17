@@ -5,11 +5,17 @@ import type { GetOrdersRequest } from '@core/contracts/order/order'
  */
 export const orderHistoryKeys = {
   all: ['order-history'] as const,
-  list: ({ limit, offset, orderNumber, status }: GetOrdersRequest = {}) =>
+  list: ({
+    limit,
+    offset,
+    orderNumber,
+    status,
+    withReturns,
+  }: GetOrdersRequest = {}) =>
     [
       ...orderHistoryKeys.all,
       'list',
-      { limit, offset, orderNumber, status },
+      { limit, offset, orderNumber, status, withReturns },
     ] as const,
   detail: (orderId: string) =>
     [...orderHistoryKeys.all, 'detail', orderId] as const,

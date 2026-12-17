@@ -161,9 +161,6 @@ export const ROUTES = {
   cmsPage: TEST_DATA.cmsPagePath && localePath(TEST_DATA.cmsPagePath),
   browseCategory: localePath(TEST_DATA.browse.categoryPath),
   discountedProduct: localePath(TEST_DATA.discountedProductPath),
-  /** The test-data product with variants, at one of them. */
-  variantsProduct: (variantId: string) =>
-    `${localePath(TEST_DATA.variantsProductPath)}?variantId=${encodeURIComponent(variantId)}`,
   unknownProduct: localePath(`/p/${UNKNOWN_PRODUCT_SLUG}`),
   soldOutVariant:
     TEST_DATA.soldOutVariantPath && localePath(TEST_DATA.soldOutVariantPath),
@@ -183,6 +180,13 @@ export const ROUTES = {
   },
   regularProduct:
     TEST_DATA.regularProductPath && localePath(TEST_DATA.regularProductPath),
+  multiVariantProduct:
+    TEST_DATA.multiVariantProduct &&
+    localePath(TEST_DATA.multiVariantProduct.path),
+  /** That product at the variant its plain URL shows, as a product card links it. */
+  multiVariantProductShown:
+    TEST_DATA.multiVariantProduct &&
+    `${localePath(TEST_DATA.multiVariantProduct.path)}?variantId=${encodeURIComponent(TEST_DATA.multiVariantProduct.shownVariantId)}`,
   categoriesOfSharedProduct:
     TEST_DATA.productInTwoCategories?.categoryPaths.map((path) =>
       localePath(path)

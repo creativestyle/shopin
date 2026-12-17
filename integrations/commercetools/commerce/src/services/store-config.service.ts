@@ -2,7 +2,7 @@ import { Injectable, Inject, Logger, Scope } from '@nestjs/common'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import { ServerClientService } from '@integrations/commercetools-core'
-import type { StoreConfigResponse } from '@core/contracts/store-config/store-config'
+import type { PlatformStoreConfig } from '@core/contracts/store-config/store-config'
 import { CommercetoolsStores } from '../config/stores'
 
 @Injectable({ scope: Scope.REQUEST })
@@ -15,7 +15,7 @@ export class StoreConfigService {
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider
   ) {}
 
-  async getStoreConfig(): Promise<StoreConfigResponse> {
+  async getStoreConfig(): Promise<PlatformStoreConfig> {
     const language = this.languageProvider.getCurrentLanguage()
     const ctStoreKey = this.stores.storeKey(language)
 

@@ -17,7 +17,7 @@ import {
   openRoute,
   orderHistoryPage,
 } from '../support/pages'
-import { ROUTES } from '../support/test-data'
+import { ROUTES, TEST_DATA } from '../support/test-data'
 
 test.describe(
   'Find and reorder a past order',
@@ -27,6 +27,10 @@ test.describe(
       'customer finds an earlier order by its number and orders every line again',
       { tag: ['@desktop', '@priority-high', '@unverified'] },
       async ({ page }) => {
+        test.skip(
+          !TEST_DATA.multiVariantProduct,
+          'the test data names no product with several variants'
+        )
         const api = bffApi(page.context().request)
         const lines = await fillCartWithVariantAndQuantity(page)
         const orderedLines = await cartLineItems(api)

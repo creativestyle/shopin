@@ -1,13 +1,14 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { CartService } from '../core/data-source-interfaces'
+import type { CartResponse, SetShippingAddressRequest } from '../cart/cart'
 
 export interface CartPortContractSetup {
   /** The integration's cart port, as the BFF gets it. */
   service: () => CartService | Promise<CartService>
   /**
-   * A new cart that discount codes can match (e.g. holding an item); returns its id. Its subtotal must be lower than
-   * the two valid codes together, or the cap case proves nothing.
+   * A new cart that discount codes can match and reduce (e.g. holding an item); returns its id. Its subtotal must be
+   * lower than the two valid codes together, or the cap case proves nothing.
    */
   newCart: (service: CartService) => Promise<string>
   /**
@@ -21,6 +22,10 @@ export interface CartPortContractSetup {
   }
   /** A field the integration declares writable, taking a string. */
   writableField: string
+  /** An address the integration ships to; with it, the summary checks also cover shipping. */
+  shippingAddress?: SetShippingAddressRequest
+  /** A product the cart can add as a line. */
+  product: () => { productId: string; variantId?: string }
 }
 
 /** What every commerce integration's cart port does, whichever platform is behind it. */
@@ -37,6 +42,35 @@ export function describeCartPortContract(
     (cart.discountCodes ?? []).map(({ code, applied }) => ({ code, applied }))
   const idOf = (cart: Awaited<ReturnType<CartService['getCart']>>) =>
     cart.discountCodes?.[0]?.id ?? 'no code on the cart'
+  // The storefront's summary rows, all gross (tax included): the subtotal, the discount, full shipping, the total
+  const assertSummaryAddsUp = (cart: CartResponse) => {
+    const subtotal = cart.subtotal.regularPriceInCents
+    const discount = cart.discountAmount?.regularPriceInCents ?? 0
+    const onTotal = cart.discountOnTotal?.regularPriceInCents ?? 0
+    const shipping = cart.shippingInfo?.price.regularPriceInCents ?? 0
+    const reducedShipping =
+      cart.shippingInfo?.price.discountedPriceInCents ?? shipping
+    const shippingDiscount = shipping - reducedShipping
+
+    assert.ok(
+      reducedShipping >= 0 && reducedShipping <= shipping,
+      `reduced shipping ${reducedShipping} is not within shipping ${shipping}`
+    )
+    assert.ok(onTotal >= 0, `discountOnTotal ${onTotal} is negative`)
+    assert.ok(
+      onTotal + shippingDiscount <= discount,
+      `discountOnTotal ${onTotal} + shipping discount ${shippingDiscount} exceed discountAmount ${discount}, leaving a negative item discount`
+    )
+    assert.ok(
+      discount <= subtotal + shipping,
+      `discountAmount ${discount} exceeds subtotal ${subtotal} + full shipping ${shipping}, leaving a negative grand total`
+    )
+    assert.equal(
+      subtotal - discount + shipping,
+      cart.grandTotal.regularPriceInCents,
+      'subtotal - discountAmount + full shipping is not the grand total'
+    )
+  }
 
   describe(`${name} cart port: discount codes`, () => {
     it('applies a code', async () => {
@@ -148,6 +182,166 @@ export function describeCartPortContract(
         discount <= subtotal.regularPriceInCents,
         `discount ${discount} exceeds subtotal ${subtotal.regularPriceInCents}`
       )
+    })
+  })
+
+  describe(`${name} cart port: money fields`, () => {
+    it('shows the discount the codes give, its parts within it and the summary adding up to the total', async () => {
+      const { service, cartId } = await start()
+      await service.addDiscountCode(cartId, first)
+
+      const cart = await service.addDiscountCode(cartId, second)
+
+      const discount = cart.discountAmount?.regularPriceInCents ?? 0
+      assert.ok(discount > 0, `the valid codes gave no discount (${discount})`)
+      assertSummaryAddsUp(cart)
+    })
+
+    it(
+      'keeps the summary adding up to the total with shipping',
+      { skip: !setup.shippingAddress && 'no shippingAddress in the setup' },
+      async () => {
+        const { service, cartId } = await start()
+        await service.setShippingAddress(cartId, setup.shippingAddress!)
+        const { shippingMethods } = await service.getShippingMethods(cartId)
+        // The dearest method, so shipping counts in the sum
+        const dearest = [...shippingMethods].sort(
+          (a, b) => b.price.regularPriceInCents - a.price.regularPriceInCents
+        )[0]
+        assert.ok(dearest, 'no shipping method for the address')
+        await service.setShippingMethod(cartId, {
+          shippingMethodId: dearest.id,
+        })
+        await service.addDiscountCode(cartId, first)
+
+        const cart = await service.addDiscountCode(cartId, second)
+
+        assert.ok(cart.shippingInfo, 'the cart lost its shipping method')
+        assertSummaryAddsUp(cart)
+      }
+    )
+  })
+
+  describe(`${name} cart port: lines checked against a cart version`, () => {
+    const lineOf = async (service: CartService, cartId: string) => {
+      const { productId, variantId } = setup.product()
+      const cart = await service.addToCart(cartId, productId, variantId)
+      const line = cart.lineItems.find((item) => item.productId === productId)
+      assert.ok(line, 'the added product has a line')
+      return { checked: cart.version, lineItemId: line.id }
+    }
+    const linesOf = async (service: CartService, cartId: string) =>
+      (await service.getCart(cartId)).lineItems.map(({ id, quantity }) => ({
+        id,
+        quantity,
+      }))
+
+    const current = async (service: CartService, cartId: string) => ({
+      expectedVersion: (await service.getCart(cartId)).version,
+    })
+    const quantityOf = async (
+      service: CartService,
+      cartId: string,
+      productId: string
+    ) =>
+      (await service.getCart(cartId)).lineItems
+        .filter((item) => item.productId === productId)
+        .reduce((sum, { quantity }) => sum + quantity, 0)
+
+    it('adds when checked against the current cart version', async () => {
+      const { service, cartId } = await start()
+      const { productId, variantId } = setup.product()
+      const before = await quantityOf(service, cartId, productId)
+
+      await service.addToCart(
+        cartId,
+        productId,
+        variantId,
+        1,
+        await current(service, cartId)
+      )
+
+      assert.equal(await quantityOf(service, cartId, productId), before + 1)
+    })
+
+    it('changes a quantity when checked against the current cart version', async () => {
+      const { service, cartId } = await start()
+      const { lineItemId } = await lineOf(service, cartId)
+
+      await service.updateCartItem(
+        cartId,
+        lineItemId,
+        3,
+        await current(service, cartId)
+      )
+
+      assert.equal(
+        (await linesOf(service, cartId)).find(({ id }) => id === lineItemId)
+          ?.quantity,
+        3
+      )
+    })
+
+    it('removes a line when checked against the current cart version', async () => {
+      const { service, cartId } = await start()
+      const { lineItemId } = await lineOf(service, cartId)
+
+      await service.removeCartItem(
+        cartId,
+        lineItemId,
+        await current(service, cartId)
+      )
+
+      assert.ok(
+        !(await linesOf(service, cartId)).some(({ id }) => id === lineItemId),
+        'the line is gone'
+      )
+    })
+
+    it('refuses an add checked against an older cart version', async () => {
+      const { service, cartId } = await start()
+      const { checked } = await lineOf(service, cartId)
+      await service.addToCart(cartId, setup.product().productId)
+      const lines = await linesOf(service, cartId)
+      const { productId, variantId } = setup.product()
+
+      await assert.rejects(
+        service.addToCart(cartId, productId, variantId, 1, {
+          expectedVersion: checked,
+        }),
+        { name: 'CartVersionConflictError' }
+      )
+      assert.deepEqual(await linesOf(service, cartId), lines)
+    })
+
+    it('refuses a quantity change checked against an older cart version', async () => {
+      const { service, cartId } = await start()
+      const { checked, lineItemId } = await lineOf(service, cartId)
+      await service.updateCartItem(cartId, lineItemId, 2)
+      const lines = await linesOf(service, cartId)
+
+      await assert.rejects(
+        service.updateCartItem(cartId, lineItemId, 3, {
+          expectedVersion: checked,
+        }),
+        { name: 'CartVersionConflictError' }
+      )
+      assert.deepEqual(await linesOf(service, cartId), lines)
+    })
+
+    it('refuses a removal checked against an older cart version', async () => {
+      const { service, cartId } = await start()
+      const { checked, lineItemId } = await lineOf(service, cartId)
+      await service.updateCartItem(cartId, lineItemId, 2)
+      const lines = await linesOf(service, cartId)
+
+      await assert.rejects(
+        service.removeCartItem(cartId, lineItemId, {
+          expectedVersion: checked,
+        }),
+        { name: 'CartVersionConflictError' }
+      )
+      assert.deepEqual(await linesOf(service, cartId), lines)
     })
   })
 

@@ -182,22 +182,11 @@ export async function readProductId(
   api: ReturnType<typeof bffApi>,
   path: string
 ) {
-  return (await readProduct(api, path)).id
-}
-
-/** The id and variant ids of the product at a product page path (`/p/<slug>`, without the locale prefix), in the api's store. */
-export async function readProduct(
-  api: ReturnType<typeof bffApi>,
-  path: string
-) {
   const slug = path.replace(/^\/p\//, '')
-  const { product } = await api.get<{
-    product: { id: string; variants?: { id: string }[] }
-  }>(`product/slug/${encodeURIComponent(slug)}/page`)
-  return {
-    id: product.id,
-    variantIds: (product.variants ?? []).map(({ id }) => id),
-  }
+  const { product } = await api.get<{ product: { id: string } }>(
+    `product/slug/${encodeURIComponent(slug)}/page`
+  )
+  return product.id
 }
 
 /** Status of adding one piece of a product to the session's cart, as a product card does: no variant, the store's first. */

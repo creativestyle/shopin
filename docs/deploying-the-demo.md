@@ -31,8 +31,9 @@ over the storefront before building. These notes are what each deploy needs from
    the sitemap and the Open Graph images lose the base path; an invalid value stops the storefront at start.
    `FRONTEND_URL` stays a bare origin: the BFF uses it as its CORS origin.
 4. **Check `/bff/capabilities` after each deploy** (`CapabilitiesResponse` in
-   `core/contracts/src/capabilities/capabilities.ts`). Without a visitor's choice it must answer `"demo": true`,
-   `"selection": "shop"` and, per category, the first integration the demo config names. `"demo": false` means the
-   build ran on the shop config (step 1 skipped); a wrong integration means the deployed config is not the one
-   meant. Then pick another integration in the storefront's `/setup` page: the provider switch must offer the
+   `core/contracts/src/capabilities/capabilities.ts`). Read `leftOut` first: an id listed there means that vendor's
+   variables are unset on the deployment, and its category's other integration serves instead. Without a visitor's
+   choice it must answer `"demo": true`, `"selection": "shop"` and, per category, the first integration the demo
+   config names. `"demo": false` means the build ran on the shop config (step 1 skipped); a wrong integration that
+   `leftOut` does not explain means the deployed config is not the one meant. Then pick another integration in the storefront's `/setup` page: the provider switch must offer the
    others.

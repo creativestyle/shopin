@@ -9,7 +9,7 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test'
 import type { PaymentReturnResponse } from '@core/contracts/cart/payment-method'
 import type { OrderResponse } from '@core/contracts/order/order'
-import { bffApi, listOrders, readProduct, signInThroughBff } from './bff-api'
+import { bffApi, listOrders, signInThroughBff } from './bff-api'
 import type { Account } from './fixtures'
 import {
   addToBasket,
@@ -52,16 +52,15 @@ export async function addCartLineIn(
   return name
 }
 
-/** Fills an empty cart with two products: the test-data product with variants, at another variant than its first and in two pieces, and one of the test-data category; returns the lines as the cart names them. */
+/** Fills an empty cart with two products: the test-data product with several variants, at another variant than its page shows and in two pieces, and one of the test-data category; returns the lines as the cart names them. */
 export async function fillCartWithVariantAndQuantity(
   page: Page
 ): Promise<{ name: string; quantity: number }[]> {
-  const { variantIds } = await readProduct(
-    bffApi(page.context().request),
-    TEST_DATA.variantsProductPath
-  )
-  expect(variantIds.length, 'variants of the product').toBeGreaterThan(1)
-  await openRoute(page, ROUTES.variantsProduct(variantIds[0]))
+  expect(
+    ROUTES.multiVariantProductShown,
+    'test data of a product with several variants'
+  ).toBeTruthy()
+  await openRoute(page, ROUTES.multiVariantProductShown ?? '')
   await addToBasket(page, await pickOtherVariant(page))
   const [variantLine] = await readCartLineNames(page, 1)
 

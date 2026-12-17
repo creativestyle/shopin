@@ -28,10 +28,10 @@ export interface LocaleTestData {
   discountedProductPath: string
   /** A product page, without the locale prefix, and the product's name; the same product in every locale, at its slug and name there. */
   localizedProduct: { path: string; name: string }
-  /** A product page whose product has more than one variant to choose, without the locale prefix. */
-  variantsProductPath: string
   /** A product page without a discount; undefined when every product of the integration is discounted. */
   regularProductPath?: string
+  /** A product with several variants, opened by its plain URL (no variant asked for), and the variant that page shows; undefined while the integration's data has none. */
+  multiVariantProduct?: { path: string; shownVariantId: string }
   /** A product page showing a sold-out variant, without the locale prefix; undefined while the integration reports no variant's availability. */
   soldOutVariantPath?: string
   /** A product assigned to two categories, neither inside the other; undefined while the integration's data has none. */
