@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TextInput } from '../inputs/text-input'
 import { PasswordInput } from '../inputs/password-input'
 import { DateInput } from '../inputs/date-input'
+import { useForm } from 'react-hook-form'
+import { FormField } from '../form-field'
 
 // Mock next-intl
 jest.mock('next-intl', () => ({
@@ -90,6 +92,37 @@ describe('TextInput', () => {
       const icon = input.parentElement?.querySelector('svg[aria-hidden="true"]')
       expect(icon).toBeInTheDocument()
     })
+
+    it('hideStatusIcon leaves out the error icon but keeps the input invalid', () => {
+      render(
+        <TextInput
+          id='code'
+          label='Code'
+          validationState='error'
+          hideStatusIcon
+        />
+      )
+
+      const input = screen.getByRole('textbox', { name: 'Code' })
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+      expect(input).not.toHaveClass('pr-12')
+      expect(input.parentElement?.querySelector('svg')).not.toBeInTheDocument()
+    })
+
+    it('hideStatusIcon leaves out the valid icon and its padding', () => {
+      render(
+        <TextInput
+          id='code'
+          label='Code'
+          validationState='valid'
+          hideStatusIcon
+        />
+      )
+
+      const input = screen.getByRole('textbox', { name: 'Code' })
+      expect(input).not.toHaveClass('pr-12')
+      expect(input.parentElement?.querySelector('svg')).not.toBeInTheDocument()
+    })
   })
 })
 
@@ -117,6 +150,82 @@ describe('PasswordInput', () => {
     ).toBeInTheDocument()
     // And input type should be text (visible)
     expect(input.type).toBe('text')
+  })
+})
+
+describe('PasswordInput in a react-hook-form field', () => {
+  let resetForm: () => void
+  let focusPassword: () => void
+  let resetToNull: () => void
+
+  function PasswordForm() {
+    const form = useForm<{ password: string | null }>({
+      defaultValues: { password: '' },
+    })
+    resetForm = () => form.reset()
+    resetToNull = () => form.reset({ password: null })
+    focusPassword = () => form.setFocus('password')
+    return (
+      <FormField
+        name='password'
+        control={form.control}
+        render={({ field }) => (
+          <PasswordInput
+            {...field}
+            value={field.value as string}
+            id='pwd'
+            label='Passwort'
+          />
+        )}
+      />
+    )
+  }
+
+  it('keeps the typed password out of the value attribute, hidden or shown', async () => {
+    const user = userEvent.setup()
+    render(<PasswordForm />)
+    const input = screen.getByLabelText('Passwort') as HTMLInputElement
+
+    await user.type(input, 'Typed-Only-777')
+
+    expect(input.value).toBe('Typed-Only-777')
+    expect(input).not.toHaveAttribute('value')
+    expect(document.body.innerHTML).not.toContain('Typed-Only-777')
+
+    await user.click(screen.getByRole('button', { name: 'Passwort anzeigen' }))
+
+    expect(input.value).toBe('Typed-Only-777')
+    expect(input).not.toHaveAttribute('value')
+  })
+
+  it('clears the input when the form resets', async () => {
+    const user = userEvent.setup()
+    render(<PasswordForm />)
+    const input = screen.getByLabelText('Passwort') as HTMLInputElement
+    await user.type(input, 'secret')
+
+    act(() => resetForm())
+
+    expect(input.value).toBe('')
+  })
+
+  it('clears the input when the field value becomes null', async () => {
+    const user = userEvent.setup()
+    render(<PasswordForm />)
+    const input = screen.getByLabelText('Passwort') as HTMLInputElement
+    await user.type(input, 'secret')
+
+    act(() => resetToNull())
+
+    expect(input.value).toBe('')
+  })
+
+  it('passes the field ref through, so the form can focus it', () => {
+    render(<PasswordForm />)
+
+    act(() => focusPassword())
+
+    expect(screen.getByLabelText('Passwort')).toHaveFocus()
   })
 })
 

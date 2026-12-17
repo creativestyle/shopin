@@ -10,9 +10,19 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/account/orders',
 }))
 
+const policy = {
+  windowDays: 14,
+  cost: { regularPriceInCents: 0, currency: 'EUR' },
+}
+let returns: typeof policy | null = policy
+jest.mock('@/features/store-config/store-config-provider', () => ({
+  useStoreConfig: () => ({ storeConfig: { returns } }),
+}))
+
 beforeEach(() => {
   searchParams = new URLSearchParams()
   push.mockClear()
+  returns = policy
 })
 
 describe('useOrderFilters', () => {
@@ -77,9 +87,45 @@ describe('useOrderFilters', () => {
     expect(push).toHaveBeenCalledWith('/account/orders?status=Open')
   })
 
-  it('clears both filters and the page, and keeps other params', () => {
+  it('reads the returns filter while returns are on', () => {
+    searchParams = new URLSearchParams('withReturns=true')
+
+    expect(renderHook(() => useOrderFilters()).result.current).toMatchObject({
+      withReturns: true,
+      returnsOn: true,
+      hasFilters: true,
+    })
+  })
+
+  it.each([
+    ['returns are off', 'withReturns=true', null],
+    ['the value is not true', 'withReturns=1', policy],
+  ])('leaves out the returns filter while %s', (_, query, setting) => {
+    searchParams = new URLSearchParams(query)
+    returns = setting
+
+    expect(renderHook(() => useOrderFilters()).result.current).toMatchObject({
+      withReturns: false,
+      hasFilters: false,
+    })
+  })
+
+  it('sets the returns filter from page 1, and removes it when unset', () => {
+    searchParams = new URLSearchParams('status=Open&page=2')
+
+    const { result } = renderHook(() => useOrderFilters())
+    result.current.setWithReturns(true)
+    result.current.setWithReturns(false)
+
+    expect(push.mock.calls).toEqual([
+      ['/account/orders?status=Open&withReturns=true'],
+      ['/account/orders?status=Open'],
+    ])
+  })
+
+  it('clears every filter and the page, and keeps other params', () => {
     searchParams = new URLSearchParams(
-      'orderNumber=1001&status=Open&page=2&from=x'
+      'orderNumber=1001&status=Open&withReturns=true&page=2&from=x'
     )
 
     renderHook(() => useOrderFilters()).result.current.clearFilters()
