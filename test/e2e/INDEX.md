@@ -326,14 +326,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
-- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `optionGroups`, `option`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
+- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `optionGroups`, `option`, `soldOutMessage`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
 - `amountOf(price)` _(this file only)_ — The amount of a price text in minor units, to compare two prices of one currency.
 - `formatPrice(priceInCents, locale)` _(this file only)_ — A price in minor units as the storefront prints it in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectPricesIn(prices, locale)` — Checks every price inside `prices` reads in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectPrice(prices, priceInCents, locale)` — Checks `prices` shows one price, of this amount in minor units, in `locale` and its store's currency.
 - `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
-- `pickOtherVariant(page)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id.
+- `pickOtherVariant(page, stock)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id. Picks an option in stock, or one named out of stock with `stock: 'outOfStock'`.
 - `sendsToBff(page, method, route, act)` _(this file only)_ — Runs `act` and checks the BFF answered the first request it sends (`method` to a route ending in `route`); returns that request.
+- `sendsNoBffRequest(page, method, route, act)` — Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS.
 - `addToBasket(page, variantId, locale)` — Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant.
 - `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
 - `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
@@ -469,7 +470,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `soldOutVariant`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `partlySoldOutProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.

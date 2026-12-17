@@ -23,6 +23,7 @@ import { mapVariantToGallery } from '../mappers/gallery'
 import { mapMetaSeo } from '../mappers/seo'
 import { mapVariantsToShopin, mapVariantsToResponse } from '../mappers/variants'
 import { buildInClause } from '../helpers/build-in-clause'
+import { toMaxQuantity, variantStock } from '../helpers/variant-stock'
 import {
   ProductProjectionPagedQueryApiResponseSchema,
   type ProductProjectionApiResponse,
@@ -182,7 +183,17 @@ export class ProductService {
           shopinVariants,
           defsByName,
           currentLanguage
-        ),
+        ).map((variant) => {
+          const availableQuantity = variantStock(
+            allVariants.find((v) => String(v.id) === variant.id)
+          )
+          return availableQuantity === undefined
+            ? variant
+            : {
+                ...variant,
+                availableQuantity: toMaxQuantity(availableQuantity),
+              }
+        }),
       },
       breadcrumb: [
         ...this.resolveCategoryBreadcrumb(
@@ -252,10 +263,10 @@ export class ProductService {
       if (!variant?.price || !offered.get(productId)?.(variant.sku)) {
         return { sold: false }
       }
-      const availableQuantity = variant.availability?.availableQuantity
+      const availableQuantity = variantStock(variant)
       return availableQuantity === undefined
         ? { sold: true }
-        : { sold: true, availableQuantity: Math.max(0, availableQuantity) }
+        : { sold: true, availableQuantity }
     })
   }
 

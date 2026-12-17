@@ -18,6 +18,7 @@ import {
   ApiInternalServerErrorResponse,
 } from '@nestjs/swagger'
 import { CartService } from './cart.service'
+import { FrontendSafeException } from '../../common/errors/frontend-safe.exception'
 import {
   AddToCartRequestSchema,
   UpdateCartItemRequestSchema,
@@ -28,6 +29,7 @@ import {
   ApplyDiscountCodeRequestSchema,
   RemoveDiscountCodeRequestSchema,
   SetCartFieldsRequestSchema,
+  InsufficientStockError,
   LineItemNotSoldError,
 } from '@core/contracts/cart/cart'
 import {
@@ -84,7 +86,7 @@ export class CartController {
   })
   @ApiBadRequestResponse({
     description:
-      'Invalid request data, or a product or variant the shop no longer sells (e.g. outside the store assortment)',
+      'Invalid request data, a product or variant the shop no longer sells (e.g. outside the store assortment), or more than its stock (reason insufficientStock, with availableQuantity)',
   })
   @ApiConflictResponse({
     description: 'The cart changed since the version sent in the body',
@@ -98,6 +100,12 @@ export class CartController {
     const cart = await this.cartService
       .addToCart(request)
       .catch((error: unknown) => {
+        if (error instanceof InsufficientStockError) {
+          // The body InsufficientStockResponseSchema reads
+          throw new FrontendSafeException('insufficientStock', {
+            availableQuantity: error.availableQuantity,
+          })
+        }
         throw error instanceof LineItemNotSoldError
           ? new BadRequestException(error.message, { cause: error })
           : error

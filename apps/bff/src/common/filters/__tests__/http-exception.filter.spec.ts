@@ -84,6 +84,26 @@ describe('HttpErrorFilter', () => {
     })
   })
 
+  it('adds the available quantity a FrontendSafeException carries, and no other field', () => {
+    const { host, getJson } = createHttpHostMock()
+    const filter = new HttpErrorFilter()
+
+    filter.catch(
+      new FrontendSafeException('insufficientStock', {
+        availableQuantity: 0,
+        secret: 'x',
+      } as never),
+      host
+    )
+
+    expect(getJson()).toEqual({
+      statusCode: 400,
+      message: 'Bad request',
+      reason: 'insufficientStock',
+      availableQuantity: 0,
+    })
+  })
+
   it('returns 500 for ZodError (validation thrown directly)', () => {
     const { host, getStatus, getJson, request } = createHttpHostMock()
     const filter = new HttpErrorFilter()
