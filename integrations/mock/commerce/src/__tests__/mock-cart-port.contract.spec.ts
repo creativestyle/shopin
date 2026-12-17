@@ -14,5 +14,6 @@ describeCartPortContract('mock', {
     notYetValid: 'NOTYET',
   },
   writableField: 'giftMessage',
+  product: () => ({ productId: 'mock-product', variantId: '1' }),
   splits: true,
 })

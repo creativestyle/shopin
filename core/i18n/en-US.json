@@ -160,7 +160,8 @@
     "seo": {
       "about": "About this product"
     },
-    "details": "Details"
+    "details": "Details",
+    "optionChanged": "{option} changed to {value}"
   },
   "productCollection": {
     "sorting": {
@@ -903,6 +904,7 @@
     "alsoSwitches": "Also switches:",
     "notAvailable": "Not available",
     "requires": "requires",
+    "notConfigured": "Not available: not configured in this demo",
     "categories": {
       "commerce": "Commerce",
       "search": "Search",
