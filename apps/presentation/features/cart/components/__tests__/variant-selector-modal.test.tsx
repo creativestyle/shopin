@@ -240,6 +240,57 @@ describe('VariantSelectorModal stock', () => {
     )
   })
 
+  it('drops a refusal that comes after the sheet closed', async () => {
+    const user = userEvent.setup()
+    let refuse: (outcome: AddToCartOutcome) => void = () => {}
+    mockHandleAddToCart.mockReturnValue(
+      new Promise((resolve) => {
+        refuse = resolve
+      })
+    )
+    const { addButton, reopen } = await renderModal(productPage([3, 0, 3, 3]))
+    await user.click(screen.getByRole('button', { name: 'Red' }))
+    await user.click(screen.getByRole('button', { name: 'S' }))
+    await user.click(addButton())
+
+    await reopen()
+    await act(async () =>
+      refuse({ added: false, message: 'Only 2 available', stockChanged: true })
+    )
+
+    expect(addButton()).toHaveAccessibleDescription('')
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops a product read that comes after the sheet closed', async () => {
+    const user = userEvent.setup()
+    mockHandleAddToCart.mockResolvedValue({
+      added: false,
+      message: 'Only 2 available',
+      stockChanged: true,
+    })
+    let answer: () => void = () => {}
+    const stale = productPage([3, 0, 3, 3])
+    mockFetch
+      .mockImplementationOnce(async () => ({ json: async () => stale }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = () => resolve({ json: async () => stale })
+          })
+      )
+    const { addButton, reopen } = await renderModal(productPage([3, 3, 3, 3]))
+    await user.click(screen.getByRole('button', { name: 'Red' }))
+    await user.click(screen.getByRole('button', { name: 'S' }))
+    await user.click(addButton())
+
+    await reopen()
+    await act(async () => answer())
+    await user.click(screen.getByRole('button', { name: 'Red' }))
+
+    expect(screen.getByRole('button', { name: 'M' })).toBeInTheDocument()
+  })
+
   it('closes the sheet once the line is added', async () => {
     const user = userEvent.setup()
     mockHandleAddToCart.mockResolvedValue({ added: true })

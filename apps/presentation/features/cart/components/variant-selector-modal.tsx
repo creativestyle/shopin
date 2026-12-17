@@ -1,6 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useId, useState, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 import {
   Sheet,
   SheetBody,
@@ -51,19 +58,22 @@ export function VariantSelectorModal({
   const [refusal, setRefusal] = useState<string>()
   const { fetch } = useBffFetchClient()
   const stockStatusId = useId()
+  // Counts closings: an answer that comes after the sheet closed is dropped
+  const closings = useRef(0)
 
-  const loadProduct = useCallback(
-    () =>
-      fetch(`/product/slug/${productSlug}/page`)
-        .then((response) => response.json())
-        .then((data: ProductPageResponse) => {
+  const loadProduct = useCallback(() => {
+    const opening = closings.current
+    return fetch(`/product/slug/${productSlug}/page`)
+      .then((response) => response.json())
+      .then((data: ProductPageResponse) => {
+        if (opening === closings.current) {
           setProductData(data)
-        })
-        .catch((error) => {
-          console.error('Failed to fetch product data:', error)
-        }),
-    [fetch, productSlug]
-  )
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to fetch product data:', error)
+      })
+  }, [fetch, productSlug])
 
   useEffect(() => {
     if (open && !productData) {
@@ -76,6 +86,7 @@ export function VariantSelectorModal({
   // Closed, with or without an add: the next opening reads the product afresh
   const handleOpenChange = (next: boolean) => {
     if (!next) {
+      closings.current++
       setProductData(null)
       setSelectedOptions({})
       setRefusal(undefined)
@@ -130,7 +141,11 @@ export function VariantSelectorModal({
       return
     }
 
+    const opening = closings.current
     const outcome = await handleAddToCart({ productId, variantId, quantity: 1 })
+    if (opening !== closings.current) {
+      return
+    }
     if (outcome.added) {
       handleOpenChange(false)
       return

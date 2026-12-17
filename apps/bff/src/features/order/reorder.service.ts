@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { LineItemNotSoldError } from '@core/contracts/cart/cart'
+import {
+  InsufficientStockError,
+  LineItemNotSoldError,
+} from '@core/contracts/cart/cart'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { ReorderResponse } from '@core/contracts/order/order'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
@@ -69,8 +72,11 @@ export class ReorderService {
     let addedCount = 0
     for (const [position, line] of lines.entries()) {
       try {
-        cart = await this.cartService.addToCart(toCartLine(line))
-        addedCount++
+        const added = await this.addWithinStock(line, cart, leftOut)
+        if (added) {
+          cart = added
+          addedCount++
+        }
       } catch (error) {
         if (error instanceof LineItemNotSoldError) {
           report(leftOut, {
@@ -95,6 +101,40 @@ export class ReorderService {
       cart: cart ?? (await this.cartService.getOrCreateCart()),
       leftOut: inOrder(leftOut),
       addedCount,
+    }
+  }
+
+  /** Adds the line; past its stock, the part the stock leaves (reported), or nothing when none is left. */
+  private async addWithinStock(
+    line: ReorderPlan['toAdd'][number],
+    cart: CartResponse | undefined,
+    leftOut: ReorderPlan['leftOut']
+  ): Promise<CartResponse | undefined> {
+    try {
+      return await this.cartService.addToCart(toCartLine(line))
+    } catch (error) {
+      if (!(error instanceof InsufficientStockError)) {
+        throw error
+      }
+      const current =
+        cart ?? (await this.cartService.getCart({ withInventory: false }))
+      const held = (current?.lineItems ?? [])
+        .filter(
+          (held) =>
+            !held.isGift &&
+            held.productId === line.productId &&
+            (held.variantId ?? null) === (line.variantId ?? null)
+        )
+        .reduce((sum, held) => sum + held.quantity, 0)
+      const room = error.availableQuantity - held
+      report(leftOut, {
+        name: line.name,
+        reason: room > 0 ? 'quantity-limit' : 'out-of-stock',
+        index: line.index,
+      })
+      return room > 0
+        ? this.cartService.addToCart(toCartLine({ ...line, quantity: room }))
+        : undefined
     }
   }
 }

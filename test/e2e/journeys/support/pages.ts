@@ -622,8 +622,12 @@ export async function expectReducedBelowEarlier(page: Page) {
 /**
  * Picks a variant other than the one the product page shows, through its
  * options, and waits for the page to show it. Returns the new variant's id.
+ * Picks an option in stock, or one named out of stock with `stock: 'outOfStock'`.
  */
-export async function pickOtherVariant(page: Page): Promise<string> {
+export async function pickOtherVariant(
+  page: Page,
+  stock: 'inStock' | 'outOfStock' = 'inStock'
+): Promise<string> {
   const shown = new URL(page.url()).searchParams.get('variantId')
   expect(shown, 'the product page shows a variant').toBeTruthy()
   await expect(productPage.optionGroups(page)).not.toHaveCount(0)
@@ -649,8 +653,17 @@ export async function pickOtherVariant(page: Page): Promise<string> {
         }))
     })
   )
-  const [choice] = choices
-  expect(choice, 'an option leading to another variant').toBeTruthy()
+  const soldOut = tPattern('product.optionOutOfStock')
+  const choice = choices.find(
+    ({ option }) => soldOut.test(option) === (stock === 'outOfStock')
+  )
+  expect(
+    choice,
+    `an option ${stock === 'outOfStock' ? 'out of stock' : 'in stock'} leading to another variant`
+  ).toBeTruthy()
+  if (!choice) {
+    return ''
+  }
 
   await productPage.option(page, choice.group, choice.option).click()
   await expect(page).toHaveURL(

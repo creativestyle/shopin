@@ -1,7 +1,10 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mock } from 'node:test'
-import { CartVersionConflictError } from '@core/contracts/cart/cart'
+import {
+  CartVersionConflictError,
+  InsufficientStockError,
+} from '@core/contracts/cart/cart'
 import { fakeStores } from './fake-stores'
 import { CartService, type CartApiResponse } from '..'
 
@@ -228,13 +231,17 @@ describe('a cart write that failed without an answer', () => {
 })
 
 describe('a cart write at a version the shop already read', () => {
-  const writeAt = (service: CartService, knownVersion: number) =>
+  const writeAt = (
+    service: CartService,
+    version: number,
+    reread = async (): Promise<number | undefined> => undefined
+  ) =>
     service.updateCartWithActions(
       'cart-1',
       [{ action: 'addDiscountCode', code: 'X' }],
       false,
       undefined,
-      knownVersion
+      { version, reread }
     )
 
   it('is sent at that version without reading the cart again', async () => {
@@ -258,5 +265,33 @@ describe('a cart write at a version the shop already read', () => {
     await writeAt(service, 5)
 
     assert.deepEqual(versionsSent(), [5, 8])
+  })
+
+  it('is sent once more at the version its reread found, without reading the cart again', async () => {
+    const { service, versionsSent, readCount } = createService({
+      posts: [conflict, 'ok'],
+      reads: [],
+    })
+
+    await writeAt(service, 5, async () => 9)
+
+    assert.deepEqual(versionsSent(), [5, 9])
+    assert.equal(readCount(), 0)
+  })
+
+  it('is not sent again when its reread refuses it', async () => {
+    const { service, versionsSent } = createService({
+      posts: [conflict, 'ok'],
+      reads: [],
+    })
+    const refusal = new InsufficientStockError(3)
+
+    await assert.rejects(
+      writeAt(service, 5, async () => {
+        throw refusal
+      }),
+      (error) => error === refusal
+    )
+    assert.deepEqual(versionsSent(), [5])
   })
 })

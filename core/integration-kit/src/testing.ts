@@ -41,7 +41,7 @@ export interface CommerceContractTarget {
   discountCode?: string
   /**
    * A product whose shown variant tracks stock with some left, fewer than CART_LINE_ITEM_MAX_QUANTITY (the page shows
-   * no more); without one, the stock checks are not run
+   * no more); without one, the stock checks are not run. The checks leave its stock as they found it
    */
   limitedStockSlug?: string
 }
@@ -316,6 +316,17 @@ export async function commerceContract({
           `one more than the stock (${stock}) is not refused with InsufficientStockError naming it`
         )
         expect((await held()) === stock, 'the refused add changed the cart')
+      })
+      // The cart becomes an order below, which would take the stock: the next run needs it
+      await check('removeCartItem', CartResponseSchema, async () => {
+        let cart = await carts.getCart(id)
+        for (const line of cart.lineItems.filter(
+          (l) => l.productId === productId && l.variantId === variantId
+        )) {
+          cart = await carts.removeCartItem(id, line.id)
+        }
+        expect((await held()) === 0, 'the stock line is still in the cart')
+        return cart
       })
     }
   }

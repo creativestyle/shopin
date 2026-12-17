@@ -54,7 +54,21 @@ export function useConfigurableSelection(
     )
   }
 
-  // No variant has these picks: the variant with the clicked value that keeps the most current picks
+  // In stock first, then the most current picks kept
+  const ranksAbove = (
+    variant: NonNullable<typeof variants>[number],
+    other: NonNullable<typeof variants>[number],
+    selection: Record<string, string>
+  ) => {
+    const stocked =
+      Number(variant.availableQuantity !== 0) -
+      Number(other.availableQuantity !== 0)
+    return stocked !== 0
+      ? stocked > 0
+      : keptPicks(variant, selection) > keptPicks(other, selection)
+  }
+
+  // No variant has these picks: the variant with the clicked value that ranks highest
   const fallbackFor = (
     key: string,
     value: string,
@@ -66,7 +80,7 @@ export function useConfigurableSelection(
           ?.filter((v) => variantMatchesSelection(v, { [key]: value }))
           .reduce<
             NonNullable<typeof variants>[number] | undefined
-          >((best, v) => (!best || keptPicks(v, nextSelection) > keptPicks(best, nextSelection) ? v : best), undefined)
+          >((best, v) => (!best || ranksAbove(v, best, nextSelection) ? v : best), undefined)
 
   // Sold out: every variant a click on the value can land on has a tracked stock of 0
   const isCandidateSoldOut = (

@@ -66,6 +66,12 @@ interface GetCartOptions extends ContractGetCartOptions {
   expand?: string[]
 }
 
+/** A cart version the shop read itself; `reread` reads it again, checking what the write depends on. */
+interface KnownCartVersion {
+  version: number
+  reread: () => Promise<number | undefined>
+}
+
 function toStockKey(sku: string, supplyChannelId?: string): string {
   return JSON.stringify([sku, supplyChannelId ?? null])
 }
@@ -275,12 +281,12 @@ export class CartService {
     cartId: string,
     actionsData: unknown[],
     expectedVersion?: number,
-    knownVersion?: number
+    known?: KnownCartVersion
   ): Promise<unknown> {
     const client = await this.getClient()
 
     const cartVersion =
-      expectedVersion ?? knownVersion ?? (await this.getCartVersion(cartId))
+      expectedVersion ?? known?.version ?? (await this.getCartVersion(cartId))
 
     const validatedActions = actionsData.map((actionData) =>
       CartUpdateActionSchema.parse(actionData)
@@ -306,7 +312,9 @@ export class CartService {
         expectedVersion === undefined &&
         isConcurrentModificationError(error)
       ) {
-        return send(await this.getCartVersion(cartId))
+        return send(
+          (await known?.reread()) ?? (await this.getCartVersion(cartId))
+        )
       }
       if (!mayHaveLanded(error)) {
         throw error
@@ -337,22 +345,22 @@ export class CartService {
   }
 
   /**
-   * `expectedVersion`: the version the caller read, so a cart written to since then is refused (409). `knownVersion`:
-   * one the shop read itself, sent first without pinning (a conflict is sent once more), to spare a read.
+   * `expectedVersion`: the version the caller read, so a cart written to since then is refused (409). `known`: one the
+   * shop read itself, sent first without pinning, to spare a read; a conflict is sent once more at its `reread`.
    */
   async updateCartWithActions(
     cartId: string,
     actionsData: unknown[],
     withInventory = false,
     expectedVersion?: number,
-    knownVersion?: number
+    known?: KnownCartVersion
   ): Promise<CartResponse> {
     const currentLanguage = await this.getCurrentLanguage()
     const responseBody = await this.updateCartWithActionsRaw(
       cartId,
       actionsData,
       expectedVersion,
-      knownVersion
+      known
     )
     return this.processCartResponse(
       responseBody,
@@ -467,19 +475,19 @@ export class CartService {
       toVariantNumber(variantId),
       readProduct
     )
-    const readVersion = await this.checkStock(
-      cartId,
-      readProduct,
-      offeredId,
-      line.quantity
-    )
+    const checkStock = () =>
+      this.checkStock(cartId, readProduct, offeredId, line.quantity)
+    const readVersion = await checkStock()
+    // A conflict may be another add of the variant: its stock is checked again before the add is sent once more
     return this.sendLineItems(
       cartId,
       language,
       [line],
       [offeredId],
       expectedVersion,
-      readVersion
+      readVersion === undefined
+        ? undefined
+        : { version: readVersion, reread: checkStock }
     )
   }
 
@@ -570,7 +578,7 @@ export class CartService {
     items: CartLineInput[],
     variantIds: (number | undefined)[] | Promise<(number | undefined)[]>,
     expectedVersion: number | undefined,
-    knownVersion?: number
+    known?: KnownCartVersion
   ): Promise<CartResponse> {
     // Priced like the product page: by the store's distribution channel. A line keeps its channel for the
     // cart's life, so an unreadable store fails the add rather than adding a line without one
@@ -595,7 +603,7 @@ export class CartService {
       actions,
       true,
       expectedVersion,
-      knownVersion
+      known
     ).catch((error: unknown) => {
       if (isProductNotSoldError(error)) {
         throw new LineItemNotSoldError({ cause: error })

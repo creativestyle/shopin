@@ -547,6 +547,46 @@ describe('ConfigurableOptions', () => {
     ).toBeInTheDocument()
   })
 
+  it('falls back to a variant in stock before one that keeps as many picks', async () => {
+    const user = userEvent.setup()
+    render(
+      <ConfigurableOptions
+        options={[
+          {
+            key: 'color',
+            label: 'Color',
+            type: 'string',
+            options: [{ label: 'Red' }, { label: 'Blue' }],
+          },
+          {
+            key: 'size',
+            label: 'Size',
+            type: 'string',
+            options: [{ label: 'S' }, { label: 'M' }, { label: 'L' }],
+          },
+        ]}
+        variants={[
+          sparseVariants[0],
+          { ...sparseVariants[1], availableQuantity: 0 },
+          {
+            id: '3',
+            attributes: [
+              { name: 'color', label: 'Color', value: 'Blue' },
+              { name: 'size', label: 'Size', value: 'L' },
+            ],
+            availableQuantity: 2,
+          },
+        ]}
+        renderedVariantId='1'
+      />
+    )
+
+    // No Blue in S: the sold-out Blue M and Blue L keep no pick each, and Blue L has stock
+    await user.click(screen.getByRole('button', { name: 'Blue' }))
+
+    expect(mockUpdateUrl).toHaveBeenCalledWith('3')
+  })
+
   it('does not mark a value while one of its variants has stock or tracks none', () => {
     render(
       <ConfigurableOptions

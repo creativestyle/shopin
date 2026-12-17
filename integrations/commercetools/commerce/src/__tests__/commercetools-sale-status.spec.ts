@@ -392,7 +392,17 @@ describe('CommercetoolsCartService.addToCart stock', () => {
       result,
       addedVariantIds: sent.mock.calls[0]?.arguments[3],
       /** The caller's version (pinned) and the one the stock check read, as the add was sent */
-      sentVersions: sent.mock.calls[0]?.arguments.slice(4),
+      sentVersions: [
+        sent.mock.calls[0]?.arguments[4],
+        (sent.mock.calls[0]?.arguments[5] as { version: number } | undefined)
+          ?.version,
+      ],
+      /** What the add reads again before it is sent once more */
+      reread: (
+        sent.mock.calls[0]?.arguments[5] as
+          | { reread: () => Promise<number | undefined> }
+          | undefined
+      )?.reread,
       cartRead: cartRead.mock.callCount() > 0,
       productReads: withId.mock.callCount(),
       asked: { withId, get },
@@ -514,6 +524,19 @@ describe('CommercetoolsCartService.addToCart stock', () => {
     )
 
     assert.deepEqual(sentVersions, [2, 7])
+  })
+
+  it('checks the stock again before the add is sent once more', async () => {
+    const cartLines = [...lines]
+    const { reread } = await addToCart(stocked, cartLines, '2', 1)
+    // Another add of the variant landed first
+    cartLines.push({ productId: 'prod-1', variantId: 2, quantity: 1 })
+
+    await assert.rejects(
+      reread?.() ?? Promise.resolve(),
+      (error) =>
+        error instanceof InsufficientStockError && error.availableQuantity === 3
+    )
   })
 
   it('leaves the version to the write when the stock check read no cart', async () => {

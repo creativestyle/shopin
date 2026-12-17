@@ -54,7 +54,7 @@ test.describe('Error states', { tag: '@errors' }, () => {
 
       await openRoute(page, ROUTES.partlySoldOutProduct!)
       await expect(productPage.addToBasket(page)).toBeEnabled()
-      await pickOtherVariant(page)
+      await pickOtherVariant(page, 'outOfStock')
 
       await expect(productPage.addToBasket(page)).toBeDisabled()
       await expect(productPage.soldOutMessage(page)).toBeVisible()
