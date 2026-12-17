@@ -52,16 +52,18 @@ export async function addCartLineIn(
   return name
 }
 
-/** Fills an empty cart with two products: the test-data product with several variants, at another variant than its page shows and in two pieces, and one of the test-data category; returns the lines as the cart names them. */
-export async function fillCartWithVariantAndQuantity(
-  page: Page
-): Promise<{ name: string; quantity: number }[]> {
+/** Fills an empty cart with two products: the test-data product with several variants, at another variant than its page shows and in two pieces, and one of the test-data category; returns the lines as the cart names them, and the variant picked. */
+export async function fillCartWithVariantAndQuantity(page: Page): Promise<{
+  lines: { name: string; quantity: number }[]
+  pickedVariantId: string
+}> {
   expect(
     ROUTES.multiVariantProductShown,
     'test data of a product with several variants'
   ).toBeTruthy()
   await openRoute(page, ROUTES.multiVariantProductShown ?? '')
-  await addToBasket(page, await pickOtherVariant(page))
+  const pickedVariantId = await pickOtherVariant(page)
+  await addToBasket(page, pickedVariantId)
   const [variantLine] = await readCartLineNames(page, 1)
 
   await addProductToCart(page)
@@ -74,10 +76,13 @@ export async function fillCartWithVariantAndQuantity(
   await expect(cartPage.lineQuantity(page, variantLine)).toHaveValue('2')
   // The heading counts what the BFF answered, after the debounced update
   await expect(cartPage.heading(page, 3)).toBeVisible()
-  return [
-    { name: variantLine, quantity: 2 },
-    { name: otherLine ?? '', quantity: 1 },
-  ]
+  return {
+    lines: [
+      { name: variantLine, quantity: 2 },
+      { name: otherLine ?? '', quantity: 1 },
+    ],
+    pickedVariantId,
+  }
 }
 
 /** Walks a guest from an empty cart to the review step with the test data and `paymentMethod`. */

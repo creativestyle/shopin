@@ -241,7 +241,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `addProductToCart(page, href)` — Adds a product from its product page: the one at `href`, or one of the test-data category.
 - `openCheckoutFromCart(page)` — Opens the cart from the add-to-cart sheet and goes on to checkout.
 - `addCartLineIn(context, href)` — Adds the product at `href` in another session's browser and returns its cart line's name.
-- `fillCartWithVariantAndQuantity(page)` — Fills an empty cart with two products: the test-data product with several variants, at another variant than its page shows and in two pieces, and one of the test-data category; returns the lines as the cart names them.
+- `fillCartWithVariantAndQuantity(page)` — Fills an empty cart with two products: the test-data product with several variants, at another variant than its page shows and in two pieces, and one of the test-data category; returns the lines as the cart names them, and the variant picked.
 - `walkGuestCheckoutToReview(page, { email, paymentMethod })` — Walks a guest from an empty cart to the review step with the test data and `paymentMethod`.
 - `shipToBillingAddressAndReview(page, paymentMethod)` — On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step.
 - `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.

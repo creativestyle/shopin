@@ -32,8 +32,19 @@ test.describe(
           'the test data names no product with several variants'
         )
         const api = bffApi(page.context().request)
-        const lines = await fillCartWithVariantAndQuantity(page)
+        const { lines, pickedVariantId } =
+          await fillCartWithVariantAndQuantity(page)
         const orderedLines = await cartLineItems(api)
+        expect(
+          orderedLines,
+          'the picked variant, in two pieces'
+        ).toContainEqual(
+          expect.objectContaining({ variantId: pickedVariantId, quantity: 2 })
+        )
+        expect(
+          orderedLines.every(({ variantId }) => variantId),
+          'every line names its variant'
+        ).toBe(true)
         const orderNumber = await placeOrderThroughBff(page, {
           keepCart: true,
         })
