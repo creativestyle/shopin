@@ -96,6 +96,7 @@ export const ChangeEmailForm: FC = () => {
       <h2 className='mb-4 text-lg font-bold'>{t('title')}</h2>
       <p className='mb-6 text-sm text-gray-600'>{t('description')}</p>
       <form
+        method='post'
         onSubmit={form.handleSubmit(onSubmit)}
         className='space-y-4'
       >

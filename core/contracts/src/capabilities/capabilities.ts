@@ -20,6 +20,9 @@ export const CapabilitiesResponseSchema = z.object({
     CategorySchema,
     z.literal('credentials-rejected')
   ),
+  /** Demo only: per category, the integrations it started without because their variables are unset (ids, never the
+   * variables' names). A selection naming one is served the defaults. */
+  leftOut: z.partialRecord(CategorySchema, z.array(z.string())),
 })
 
 export type CapabilitiesResponse = z.infer<typeof CapabilitiesResponseSchema>
