@@ -129,14 +129,14 @@ describe('mock customer, cart and order ownership', () => {
     const { version } = await services.cart.addToCart(
       customerCart.id,
       'p-1',
-      'v-1'
+      '1'
     )
 
     const guest = guestSession()
     services.useToken(guest.accessToken)
     const guestCart = await services.cart.createCart()
-    await services.cart.addToCart(guestCart.id, 'p-1', 'v-1')
-    await services.cart.addToCart(guestCart.id, 'p-2', 'v-2')
+    await services.cart.addToCart(guestCart.id, 'p-1', '1')
+    await services.cart.addToCart(guestCart.id, 'p-2', '2')
 
     services.useToken(signIn(customerId, guest.accessToken).accessToken)
 
@@ -187,6 +187,61 @@ describe('mock customer, cart and order ownership', () => {
     assert.partialDeepStrictEqual(await services.order.getOrders(), {
       total: 0,
     })
+  })
+
+  it("filters the customer's own orders by number and status, page by page", async () => {
+    const services = createServices()
+    const customerId = await registerVerified(uniqueEmail())
+    services.useToken(signIn(customerId).accessToken)
+    const placed = []
+    for (let i = 0; i < 3; i++) {
+      const cart = await services.cart.createCart()
+      await services.cart.addToCart(cart.id, 'p-1')
+      placed.push(await services.paidOrder.place(cart.id))
+    }
+    const [first, second] = placed
+
+    assert.equal(new Set(placed.map((o) => o.orderNumber)).size, 3)
+    const byNumber = await services.order.getOrders({
+      orderNumber: first!.orderNumber,
+    })
+    assert.deepEqual(
+      byNumber.orders.map(({ id }) => id),
+      [first!.id]
+    )
+    assert.equal(byNumber.total, 1)
+    // The list shows the order's own number, not its id
+    assert.partialDeepStrictEqual(
+      await services.order.getOrders({ orderNumber: second!.id }),
+      { orders: [], total: 0 }
+    )
+    assert.partialDeepStrictEqual(
+      await services.order.getOrders({
+        orderNumber: first!.orderNumber,
+        status: 'Open',
+      }),
+      { total: 1 }
+    )
+    assert.partialDeepStrictEqual(
+      await services.order.getOrders({ status: 'Cancelled' }),
+      { orders: [], total: 0 }
+    )
+    const page = await services.order.getOrders({
+      status: 'Open',
+      limit: 1,
+      offset: 1,
+    })
+    assert.deepEqual(
+      { ids: page.orders.map(({ id }) => id), total: page.total },
+      { ids: [second!.id], total: 3 }
+    )
+    assert.partialDeepStrictEqual(page, { limit: 1, offset: 1 })
+
+    services.useToken(signIn(await registerVerified(uniqueEmail())).accessToken)
+    assert.partialDeepStrictEqual(
+      await services.order.getOrders({ orderNumber: first!.orderNumber }),
+      { orders: [], total: 0 }
+    )
   })
 
   it('answers not found for an order another owner placed', async () => {

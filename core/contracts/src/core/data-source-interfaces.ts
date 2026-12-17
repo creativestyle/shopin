@@ -148,11 +148,15 @@ export interface GetCartOptions {
   recalculate?: boolean
 }
 
-export interface AddDiscountCodeOptions {
-  // Removed in the same update, so a stale code cannot reapply alongside the new one
-  replaceDiscountCodeIds?: string[]
+/** Every port honours it: a write whose expectedVersion is not the cart's version is refused with CartVersionConflictError (the shared cart port contract checks it). */
+export interface CartWriteOptions {
   // Cart version the caller checked; a newer cart rejects with CartVersionConflictError
   expectedVersion?: number
+}
+
+export interface AddDiscountCodeOptions extends CartWriteOptions {
+  // Removed in the same update, so a stale code cannot reapply alongside the new one
+  replaceDiscountCodeIds?: string[]
 }
 
 /** A line to add to a cart: the product's master variant when no variant is named. */
@@ -171,16 +175,26 @@ export interface CartService {
     cartId: string,
     productId: string,
     variantId?: string,
-    quantity?: number
+    quantity?: number,
+    options?: CartWriteOptions
   ): Promise<CartResponse>
   /** All lines or none; LineItemNotSoldError for one no longer sold or outside the store's assortment; any other error fails a reorder. */
-  addLineItems(cartId: string, items: CartLineInput[]): Promise<CartResponse>
+  addLineItems(
+    cartId: string,
+    items: CartLineInput[],
+    options?: CartWriteOptions
+  ): Promise<CartResponse>
   updateCartItem(
     cartId: string,
     lineItemId: string,
-    quantity: number
+    quantity: number,
+    options?: CartWriteOptions
   ): Promise<CartResponse>
-  removeCartItem(cartId: string, lineItemId: string): Promise<CartResponse>
+  removeCartItem(
+    cartId: string,
+    lineItemId: string,
+    options?: CartWriteOptions
+  ): Promise<CartResponse>
   setBillingAddress(
     cartId: string,
     address: SetBillingAddressRequest
@@ -380,6 +394,7 @@ export interface PaidOrderService {
 
 export interface OrderService {
   getOrder(orderId: string): Promise<OrderResponse>
+  /** Filters match the shown `orderNumber` and `orderState`; `total` counts the filtered orders. */
   getOrders(request?: GetOrdersRequest): Promise<OrdersResponse>
 }
 

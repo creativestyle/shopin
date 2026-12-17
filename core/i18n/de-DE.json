@@ -159,7 +159,8 @@
     "seo": {
       "about": "Über dieses Produkt"
     },
-    "details": "Details"
+    "details": "Details",
+    "optionChanged": "{option} geändert zu {value}"
   },
   "productCollection": {
     "sorting": {
@@ -345,10 +346,10 @@
       "passwordLabel": "Passwort",
       "confirmPasswordLabel": "Passwort bestätigen",
       "termsTextPrefix": "Ich habe die ",
-      "termsLink": "Teilnahmebedingungen",
-      "termsTextMiddle": " dieses Shops gelesen und bin damit einverstanden, auf die ",
+      "termsLink": "AGB",
+      "termsTextMiddle": " gelesen und bin damit einverstanden, auf die ",
       "privacyLink": "Datenschutzerklärung",
-      "termsTextSuffix": " bin ich hingewiesen worden.",
+      "termsTextSuffix": " hingewiesen worden zu sein.",
       "submitButton": "kostenlos registrieren",
       "submitting": "Wird registriert...",
       "success": "Registrierung erfolgreich",
@@ -624,6 +625,15 @@
     "total": "Gesamt",
     "shippingAddress": "Versandadresse",
     "billingAddress": "Rechnungsadresse",
+    "deliveries": "Lieferungen",
+    "deliveryNumber": "Lieferung {number}",
+    "deliveryShippedOn": "Versendet am {date}",
+    "parcels": "Pakete",
+    "trackingNumber": "Sendungsnummer: {trackingNumber}",
+    "trackParcel": "Sendung verfolgen",
+    "trackingPending": "Paket noch ohne Sendungsverfolgung",
+    "trackParcelLabel": "Sendung verfolgen {trackingNumber} (öffnet in einem neuen Tab)",
+    "trackParcelNewTab": "Sendung verfolgen (öffnet in einem neuen Tab)",
     "columns": {
       "products": "Produkte",
       "date": "Datum",
@@ -667,6 +677,15 @@
       "Complete": "Abgeschlossen",
       "Delivered": "Zugestellt",
       "Cancelled": "Storniert"
+    },
+    "filters": {
+      "label": "Bestellungen filtern",
+      "orderNumber": "Bestellnummer",
+      "search": "Suchen",
+      "status": "Status",
+      "allStatuses": "Alle Status",
+      "clear": "Filter zurücksetzen",
+      "noMatches": "Keine Bestellungen entsprechen Ihren Filtern."
     }
   },
   "carousel": {
@@ -851,6 +870,7 @@
     "alsoSwitches": "Wechselt auch:",
     "notAvailable": "Nicht verfügbar",
     "requires": "erfordert",
+    "notConfigured": "Nicht verfügbar: in dieser Demo nicht eingerichtet",
     "categories": {
       "commerce": "Commerce",
       "search": "Suche",

@@ -169,6 +169,8 @@ describe('the variables a configured integration needs, at start', () => {
     )
     expect(ids(shop.byCategory.commerce)).toEqual(['mock'])
     expect(ids(shop.byCategory.search)).toEqual(['mock'])
+    // left out for its own variables only: finder's are set
+    expect(shop.leftOut).toEqual({ commerce: ['platform'] })
   })
 
   it('stops a demo whose category has nothing else to serve it', () => {

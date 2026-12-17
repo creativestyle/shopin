@@ -57,6 +57,16 @@ test("fails on a category marked unavailable, naming it and its reason", async (
   assert.match(output, /cms\s+contentful\s+unavailable: credentials-rejected/);
 });
 
+test("lists a demo's left-out integration without failing", async () => {
+  const { code, output } = await check(200, {
+    ...CAPABILITIES,
+    demo: true,
+    leftOut: { commerce: ["commercetools"] },
+  });
+  assert.equal(code, 0, output);
+  assert.match(output, /left out: commerce commercetools \(variables unset\)/);
+});
+
 test("fails when the BFF does not answer with its capabilities", async () => {
   const { code, output } = await check(500, { statusCode: 500 });
   assert.equal(code, 1, output);
