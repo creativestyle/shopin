@@ -589,6 +589,28 @@ export async function commerceContract({
     expect(cart?.id === id, "the customer's active cart is not the guest's")
     return cart
   })
+  // Another guest's cart joins the customer's by `mergeGuestCart`: a shared line at the higher quantity, not the sum
+  actAs({ anonymousId: `contract-second-guest-${run}` })
+  const second = await check('createCart', CartResponseSchema, async () => {
+    const cart = await carts.createCart()
+    return await carts.addToCart(cart.id, listed.id, undefined, 3)
+  })
+  if (second) {
+    await check('adoptGuest', undefined, () =>
+      links.adoptGuest(`contract-second-guest-${run}`, customer.id)
+    )
+  }
+  actAs({ customerId: customer.id })
+  await check('adoptGuest', CartResponseSchema, async () => {
+    const cart = await carts.getActiveCart()
+    const lines = cart?.lineItems.filter((l) => l.productId === listed.id)
+    expect(cart?.id === id, "the guest cart did not join the customer's")
+    expect(
+      lines?.length === 1 && lines[0]?.quantity === 3,
+      'the shared line does not have the higher quantity, 3'
+    )
+    return cart
+  })
   await check('getCurrentCustomer', CustomerResponseSchema, () =>
     s.customerService.getCurrentCustomer()
   )

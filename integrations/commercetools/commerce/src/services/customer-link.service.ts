@@ -1,7 +1,42 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import type { Identity } from '@core/contracts/auth/identity'
 import type { CustomerLinkService as CustomerLinkPort } from '@core/contracts/core/data-source-interfaces'
+import type { Cart, CartUpdateAction } from '@commercetools/platform-sdk'
+import { mergeGuestCart } from '@core/integration-kit'
 import { ServerClientService } from '@integrations/commercetools-core'
+
+/** A cart's own lines (not gifts a discount adds), as the guest-cart rule compares them, with their channels. */
+const mergeableLines = (cart: Cart) =>
+  cart.lineItems
+    .filter(({ lineItemMode }) => lineItemMode !== 'GiftLineItem')
+    .map(
+      ({
+        id,
+        productId,
+        variant,
+        quantity,
+        distributionChannel,
+        supplyChannel,
+      }) => ({
+        id,
+        productId,
+        variantId: String(variant.id),
+        quantity,
+        distributionChannel,
+        supplyChannel,
+      })
+    )
+
+const channel = ({ id }: { id: string }) => ({ typeId: 'channel' as const, id })
+
+/** The platform's error code, or the message: no request details in the log. */
+const errorText = (error: unknown) => {
+  const { body, message } = error as {
+    body?: { errors?: { code?: string }[] }
+    message?: string
+  }
+  return body?.errors?.[0]?.code ?? message ?? String(error)
+}
 
 /**
  * commercetools customers for identities from an outside identity provider, through the project API (the server
@@ -9,6 +44,8 @@ import { ServerClientService } from '@integrations/commercetools-core'
  */
 @Injectable()
 export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
+  private readonly logger = new Logger(CommercetoolsCustomerLinkService.name)
+
   constructor(private readonly serverClientService: ServerClientService) {}
 
   private async findOne(field: 'externalId' | 'lowercaseEmail', value: string) {
@@ -59,22 +96,37 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
   }
 
   /**
-   * What the guest owns becomes the customer's: the one owner change, made at sign-in only (not via me()). Active
-   * carts by `setCustomerId`; payments and shopping lists by `setCustomer`, while no customer has them.
+   * What the guest owns becomes the customer's: the one owner change, made at sign-in only (not via me()). Each active
+   * guest cart joins the customer's newest active cart of its currency and store by the project's rule
+   * (`mergeGuestCart`) and is deleted, or becomes theirs by `setCustomerId` when they have none, or when commercetools
+   * refuses the merge (a line no longer sold, say): a cart that cannot join never blocks the sign-in. Payments and
+   * shopping lists by `setCustomer`, while no customer has them.
    */
   async adoptGuest(anonymousId: string, customerId: string) {
     const client = this.serverClientService.getClient()
     const guest = `anonymousId=${JSON.stringify(anonymousId)}`
     const carts = await client
       .carts()
-      .get({ queryArgs: { where: [guest, 'cartState="Active"'] } })
+      .get({
+        queryArgs: {
+          where: [guest, 'cartState="Active"', 'customerId is not defined'],
+        },
+      })
       .execute()
-    for (const { id, version } of carts.body.results) {
+    for (const cart of carts.body.results) {
+      const target = await this.activeCustomerCart(customerId, cart)
+      if (target && (await this.mergeInto(target, cart))) {
+        await this.deleteMerged(cart)
+        continue
+      }
       await client
         .carts()
-        .withId({ ID: id })
+        .withId({ ID: cart.id })
         .post({
-          body: { version, actions: [{ action: 'setCustomerId', customerId }] },
+          body: {
+            version: cart.version,
+            actions: [{ action: 'setCustomerId', customerId }],
+          },
         })
         .execute()
     }
@@ -100,6 +152,97 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
         })
         .execute()
     }
+  }
+
+  /** The guest cart's lines into `target` by `mergeGuestCart`, in one update; false when commercetools refuses it. */
+  private async mergeInto(target: Cart, guestCart: Cart): Promise<boolean> {
+    const { add, raise } = mergeGuestCart(
+      mergeableLines(target),
+      mergeableLines(guestCart)
+    )
+    const actions: CartUpdateAction[] = [
+      ...raise.map(({ line, quantity }) => ({
+        action: 'changeLineItemQuantity' as const,
+        lineItemId: line.id,
+        quantity,
+      })),
+      // the guest line's channels: a store prices (and stocks) its lines by them
+      ...add.map(
+        ({
+          productId,
+          variantId,
+          quantity,
+          distributionChannel,
+          supplyChannel,
+        }) => ({
+          action: 'addLineItem' as const,
+          productId,
+          variantId: Number(variantId),
+          quantity,
+          ...(distributionChannel && {
+            distributionChannel: channel(distributionChannel),
+          }),
+          ...(supplyChannel && { supplyChannel: channel(supplyChannel) }),
+        })
+      ),
+    ]
+    if (actions.length === 0) {
+      return true
+    }
+    try {
+      await this.serverClientService
+        .getClient()
+        .carts()
+        .withId({ ID: target.id })
+        .post({ body: { version: target.version, actions } })
+        .execute()
+      return true
+    } catch (error) {
+      this.logger.warn(
+        `Guest cart ${guestCart.id} did not join cart ${target.id}, it becomes the customer's as it is: ${errorText(error)}`
+      )
+      return false
+    }
+  }
+
+  /** A guest cart whose lines joined the customer's: a delete that fails leaves it, an anonymous cart nobody reads. */
+  private async deleteMerged(guestCart: Cart) {
+    try {
+      await this.serverClientService
+        .getClient()
+        .carts()
+        .withId({ ID: guestCart.id })
+        .delete({ queryArgs: { version: guestCart.version } })
+        .execute()
+    } catch (error) {
+      this.logger.warn(
+        `Merged guest cart ${guestCart.id} was not deleted: ${errorText(error)}`
+      )
+    }
+  }
+
+  /** The customer's newest active cart a guest cart can join: same currency and store. */
+  private async activeCustomerCart(customerId: string, guestCart: Cart) {
+    const store = guestCart.store
+      ? `store(key=${JSON.stringify(guestCart.store.key)})`
+      : 'store is not defined'
+    const { body } = await this.serverClientService
+      .getClient()
+      .carts()
+      .get({
+        queryArgs: {
+          where: [
+            `customerId=${JSON.stringify(customerId)}`,
+            'cartState="Active"',
+            `totalPrice(currencyCode=${JSON.stringify(guestCart.totalPrice.currencyCode)})`,
+            store,
+          ],
+          sort: 'lastModifiedAt desc',
+          limit: 1,
+        },
+      })
+      .execute()
+    return body.results[0]
   }
 
   /**
