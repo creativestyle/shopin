@@ -20,18 +20,16 @@ export function recalculateCartTotals(
   }
 }
 
-/** Subtotal minus discount (never below zero), plus shipping. */
+/** Subtotal minus discount (at most the subtotal), plus shipping. */
 export function computeGrandTotal(
   cart: Pick<
     CartResponse,
     'subtotal' | 'discountAmount' | 'shippingInfo' | 'currency'
   >
 ): CartResponse['grandTotal'] {
-  const discountedSubtotal = Math.max(
-    0,
+  const discountedSubtotal =
     cart.subtotal.regularPriceInCents -
-      (cart.discountAmount?.regularPriceInCents ?? 0)
-  )
+    (cart.discountAmount?.regularPriceInCents ?? 0)
   const shipping = cart.shippingInfo?.price.regularPriceInCents ?? 0
   return createShopinPrice(discountedSubtotal + shipping, cart.currency)
 }

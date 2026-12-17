@@ -9,7 +9,7 @@ import {
   PRODUCT_STOCK_STATUS_ID,
 } from '@/features/product/product-stock'
 import { AddToWishlist } from '@/features/wishlist/add-to-wishlist'
-import { tryGetSiteBaseUrl } from '@/lib/site-url'
+import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
 import { logger } from '@/lib/logger'
 
 export async function generateMetadata({
