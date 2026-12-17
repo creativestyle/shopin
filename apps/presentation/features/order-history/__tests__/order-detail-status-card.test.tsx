@@ -35,6 +35,7 @@ function order(overrides: Partial<OrderResponse> = {}): OrderResponse {
     currency: 'EUR',
     itemCount: 0,
     deliveries: [],
+    returnItems: [],
     ...overrides,
   }
 }

@@ -31,12 +31,19 @@ export const OrderHistoryList: FC = () => {
   const tAccount = useTranslations('account.myAccount')
 
   const filters = useOrderFilters()
-  const { orderNumber, status, hasFilters, page: currentPage } = filters
+  const {
+    orderNumber,
+    status,
+    withReturns,
+    hasFilters,
+    page: currentPage,
+  } = filters
   const { orders, total, limit, offset, isLoading, isPlaceholderData, error } =
     useOrders({
       page: currentPage,
       orderNumber,
       status,
+      withReturns,
     })
 
   // A page past the last one (an old link, fewer orders now) goes to the last page there is
@@ -68,6 +75,7 @@ export const OrderHistoryList: FC = () => {
   const hasResults = isAnswered && orders.length > 0
   const isEmpty = isAnswered && !orders.length && currentPage === 1
   const noMatches = isEmpty && hasFilters
+  const noReturns = noMatches && withReturns && !orderNumber && !status
 
   if (isEmpty && !hasFilters) {
     return (
@@ -102,9 +110,13 @@ export const OrderHistoryList: FC = () => {
         <OrderHistoryFilters
           orderNumber={orderNumber}
           status={status}
+          withReturns={withReturns}
           hasFilters={hasFilters}
           onOrderNumberChange={filters.setOrderNumber}
           onStatusChange={filters.setStatus}
+          onWithReturnsChange={
+            filters.returnsOn ? filters.setWithReturns : undefined
+          }
           onClear={clearFilters}
         />
       )}
@@ -159,7 +171,8 @@ export const OrderHistoryList: FC = () => {
               noMatches && 'mb-4 text-gray-600'
             )}
           >
-            {noMatches && t('filters.noMatches')}
+            {noMatches &&
+              t(noReturns ? 'filters.noReturns' : 'filters.noMatches')}
             {hasResults &&
               t('showingResults', {
                 from: offset + 1,

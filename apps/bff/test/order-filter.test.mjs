@@ -162,6 +162,7 @@ test(
       { orderNumber: ' ' },
       { orderNumber: '1'.repeat(101) },
       { orderNumber: 'a\tb' },
+      { withReturns: 'yes' },
     ]) {
       assert.equal(
         (await ada.orders(query)).status,
