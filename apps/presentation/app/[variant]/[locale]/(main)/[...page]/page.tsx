@@ -9,6 +9,7 @@ import { getContentPage } from '@/features/content/get-content-page'
 import { findLocalizedContentSlug } from '@/features/content/find-localized-content-slug'
 import { isHomepageSlug } from '@/features/content/homepage-slug'
 import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
+import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
 
 type SearchParams = Record<string, string | string[] | undefined>
 
@@ -89,7 +90,10 @@ export default async function Page({
 
   try {
     await getContentPage(cmsSlug)
-  } catch {
+  } catch (error) {
+    if (error instanceof BffUnreachableError) {
+      notFound()
+    }
     // Another locale's slug (e.g. /de/about after the locale redirect) goes to this locale's page
     const localizedSlug = await findLocalizedContentSlug(cmsSlug, locale)
     if (!localizedSlug) {

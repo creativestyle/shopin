@@ -40,6 +40,7 @@ jest.mock('@/features/content/find-localized-content-slug', () => ({
     mockFindLocalizedContentSlug(slug, locale),
 }))
 
+import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
 import Page, { generateMetadata } from '../page'
 
 function renderPage(
@@ -83,7 +84,9 @@ describe('CMS catch-all page', () => {
   it("redirects another locale's homepage slug to the locale root", async () => {
     mockGetContentPage.mockRejectedValue(new Error('404'))
     mockFindLocalizedContentSlug.mockResolvedValue('startseite')
-    await expect(renderPage(['homepage'])).rejects.toThrow('NEXT_REDIRECT:de:/')
+    await expect(renderPage(['homepage'])).rejects.toThrow(
+      /^NEXT_REDIRECT:de:\/$/
+    )
   })
 
   it('404s when no locale has the slug', async () => {
@@ -93,6 +96,14 @@ describe('CMS catch-all page', () => {
       'NEXT_NOT_FOUND'
     )
     expect(mockRedirect).not.toHaveBeenCalled()
+  })
+
+  it('404s without a cross-locale lookup while the BFF is unreachable', async () => {
+    mockGetContentPage.mockRejectedValue(
+      new BffUnreachableError('http://bff', 'ECONNREFUSED')
+    )
+    await expect(renderPage(['about'])).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(mockFindLocalizedContentSlug).not.toHaveBeenCalled()
   })
 
   it('404s a path with a file extension without asking the CMS', async () => {

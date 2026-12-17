@@ -201,14 +201,14 @@ function getImageContentType(fileName: string, explicit?: string): string {
   return (ext && IMAGE_MIME_BY_EXT[ext]) ?? 'image/jpeg'
 }
 
+/** An asset's title, the alt text fallback: one for every locale, or one per locale. */
+type AssetTitle = string | Record<string, string>
+
 /**
  * Create, process and publish an image asset; returns the asset ID.
  * Use when you need an asset ID before creating entries (e.g. rich text with embedded-asset-block).
  * Also used internally by attachImageToEntry.
  */
-/** An asset's title, the alt text fallback: one for every locale, or one per locale. */
-export type AssetTitle = string | Record<string, string>
-
 export async function createImageAsset(
   client: PlainClientAPI,
   opts: {

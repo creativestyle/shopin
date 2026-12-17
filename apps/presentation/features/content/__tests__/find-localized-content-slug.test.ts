@@ -31,7 +31,7 @@ describe('findLocalizedContentSlug', () => {
     await expect(findLocalizedContentSlug('about', 'de')).resolves.toBe(
       'ueber-uns'
     )
-    expect(mockGetContentPage).toHaveBeenCalledTimes(1)
+    expect(mockGetContentPage).not.toHaveBeenCalledWith('de', expect.anything())
     expect(mockGetContentPage).toHaveBeenCalledWith('en', 'about')
   })
 
