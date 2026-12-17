@@ -12,7 +12,11 @@ import {
   OrdersResponseSchema,
 } from '@core/contracts/order/order'
 import { UserClientService } from '../client/user-client.service'
-import { mapOrderToResponse, mapOrdersToResponse } from '../mappers/order'
+import {
+  mapOrderToResponse,
+  mapOrdersToResponse,
+  ordersWhere,
+} from '../mappers/order'
 import {
   OrderApiResponseSchema,
   OrdersListApiResponseSchema,
@@ -43,6 +47,8 @@ export class OrderService {
 
   // Default pagination limit for order list
   private static readonly ORDER_LIST_DEFAULT_LIMIT = DEFAULT_ORDER_PAGE_SIZE
+  // commercetools queries take no offset above this
+  private static readonly ORDER_LIST_MAX_OFFSET = 10_000
 
   constructor(
     private readonly userClientService: UserClientService,
@@ -92,11 +98,31 @@ export class OrderService {
   }
 
   async getOrders(request?: GetOrdersRequest): Promise<OrdersResponse> {
+    const limit = request?.limit ?? OrderService.ORDER_LIST_DEFAULT_LIMIT
+    const offset = request?.offset ?? 0
+    const where = ordersWhere(request)
+    if (where === null) {
+      return { orders: [], total: 0, offset, limit }
+    }
+
     const currentLanguage = this.getCurrentLanguage()
     const client = await this.getClient()
 
-    const limit = request?.limit ?? OrderService.ORDER_LIST_DEFAULT_LIMIT
-    const offset = request?.offset ?? 0
+    // The total reported is only what pages can reach, so the last page starts at an offset commercetools takes
+    const reachable =
+      (Math.floor(OrderService.ORDER_LIST_MAX_OFFSET / limit) + 1) * limit
+    // Past the reachable range, an empty page with that total, as past the end, so the list moves to its last page
+    if (offset > OrderService.ORDER_LIST_MAX_OFFSET) {
+      const { body } = await client
+        .me()
+        .orders()
+        .get({ queryArgs: { limit: 1, ...(where && { where }) } })
+        .execute()
+      const { total } = OrdersListApiResponseSchema.pick({ total: true }).parse(
+        body
+      )
+      return { orders: [], total: Math.min(total, reachable), offset, limit }
+    }
 
     const ordersResponse = await client
       .me()
@@ -107,6 +133,7 @@ export class OrderService {
           sort: ['createdAt desc'],
           limit,
           offset,
+          ...(where && { where }),
         },
       })
       .execute()
@@ -118,7 +145,7 @@ export class OrderService {
       validatedResponse,
       currentLanguage,
       {
-        total: validatedResponse.total,
+        total: Math.min(validatedResponse.total, reachable),
         offset: validatedResponse.offset,
         limit: validatedResponse.limit,
       }

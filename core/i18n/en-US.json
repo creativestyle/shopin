@@ -163,7 +163,8 @@
     "seo": {
       "about": "About this product"
     },
-    "details": "Details"
+    "details": "Details",
+    "optionChanged": "{option} changed to {value}"
   },
   "productCollection": {
     "sorting": {
@@ -350,7 +351,7 @@
       "confirmPasswordLabel": "Confirm Password",
       "termsTextPrefix": "I have read the ",
       "termsLink": "terms and conditions",
-      "termsTextMiddle": " of this shop and agree to have been informed about the ",
+      "termsTextMiddle": " and agree to have been informed about the ",
       "privacyLink": "privacy policy",
       "termsTextSuffix": ".",
       "submitButton": "register for free",
@@ -628,6 +629,15 @@
     "total": "Total",
     "shippingAddress": "Shipping Address",
     "billingAddress": "Billing Address",
+    "deliveries": "Deliveries",
+    "deliveryNumber": "Delivery {number}",
+    "deliveryShippedOn": "Shipped on {date}",
+    "parcels": "Parcels",
+    "trackingNumber": "Tracking number: {trackingNumber}",
+    "trackParcel": "Track parcel",
+    "trackingPending": "Parcel not tracked yet",
+    "trackParcelLabel": "Track parcel {trackingNumber} (opens in a new tab)",
+    "trackParcelNewTab": "Track parcel (opens in a new tab)",
     "columns": {
       "products": "Products",
       "date": "Date",
@@ -671,6 +681,15 @@
       "Complete": "Complete",
       "Delivered": "Delivered",
       "Cancelled": "Cancelled"
+    },
+    "filters": {
+      "label": "Filter orders",
+      "orderNumber": "Order number",
+      "search": "Search",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "clear": "Clear filters",
+      "noMatches": "No orders match your filters."
     }
   },
   "carousel": {
@@ -855,6 +874,7 @@
     "alsoSwitches": "Also switches:",
     "notAvailable": "Not available",
     "requires": "requires",
+    "notConfigured": "Not available: not configured in this demo",
     "categories": {
       "commerce": "Commerce",
       "search": "Search",
