@@ -25,4 +25,5 @@ describeCartPortContract('mock', {
     city: 'New York',
     country: 'US',
   },
+  product: () => ({ productId: 'mock-product', variantId: '1' }),
 })

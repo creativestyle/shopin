@@ -74,4 +74,5 @@ describeCartPortContract('commercetools', {
     city: 'Berlin',
     country: resolveCountryFromLanguage(language),
   },
+  product: () => ({ productId: project!.productId }),
 })

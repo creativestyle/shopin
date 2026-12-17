@@ -1,46 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildRows } from '../src/rows.ts'
-
-// What setup writes for a demo with mock and commercetools (commerce, auth) and Algolia (search); the requires are
-// the real descriptors'
-const build = {
-  integrations: {
-    commerce: [
-      { id: 'mock', name: 'Mock', description: 'Sample catalog' },
-      {
-        id: 'commercetools',
-        name: 'commercetools',
-        description: 'A commercetools project',
-      },
-    ],
-    search: [
-      {
-        id: 'algolia',
-        name: 'Algolia',
-        description: 'An Algolia index',
-        requires: { commerce: 'commercetools' },
-      },
-    ],
-    cms: [],
-    psp: [],
-    auth: [
-      {
-        id: 'mock',
-        name: 'Mock sign-in',
-        description: 'Accounts in memory',
-        requires: { commerce: 'mock' },
-      },
-      {
-        id: 'commercetools',
-        name: 'commercetools',
-        description: 'Own accounts',
-        requires: { commerce: 'commercetools' },
-      },
-    ],
-  },
-  selections: ['commercetools_algolia_none_none_commercetools'],
-}
+import { build, withoutCommercetools } from './build.mjs'
 
 test('lists each category with integrations by declared name and description, the current one selected', () => {
   const rows = buildRows(build, 'commercetools_algolia_none_none_commercetools')
@@ -109,4 +70,37 @@ test('a choice that works only with another category switched says so before it 
     'commercetools_none_contentful_none_commercetools'
   )
   assert.deepEqual(commercetools.alsoSwitches, ['auth'])
+})
+
+test('an integration the demo started without is not configured and cannot be chosen; the others still can', () => {
+  const { build, current, leftOut } = withoutCommercetools
+  const [commerce] = buildRows(build, current, leftOut)
+  const option = (id) => commerce.options.find((o) => o.id === id)
+
+  assert.equal(option('commercetools').unavailable, 'not-configured')
+  assert.equal(option('commercetools').selection, undefined)
+  assert.equal(option('mock').unavailable, undefined)
+  assert.equal(option('mock').selection, current)
+})
+
+test('leaving an integration out removes only the selections that name it', () => {
+  const { build, current, leftOut } = withoutCommercetools
+  const [, search] = buildRows(build, current, leftOut)
+  const mock = search.options.find((o) => o.id === 'mock')
+
+  // the visitor is not on it, and it names no left-out integration
+  assert.equal(mock.selection, 'mock_mock_none_none_mock')
+})
+
+test('an integration left out only because it requires one left out keeps the requires reason', () => {
+  const { build, current, leftOut } = withoutCommercetools
+  const [, search] = buildRows(build, current, leftOut)
+  const algolia = search.options.find((o) => o.id === 'algolia')
+
+  assert.equal(algolia.selection, undefined)
+  assert.deepEqual(algolia.unavailable, {
+    category: 'search',
+    name: 'Algolia',
+    requires: { category: 'commerce', name: 'commercetools' },
+  })
 })

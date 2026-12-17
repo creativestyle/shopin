@@ -47,6 +47,43 @@ describe('mapDiscountCodes', () => {
   })
 })
 
+describe('mapCartToResponse lines and totals', () => {
+  it('maps each line at its unit price and quantity, and sums them into the subtotal and item count', () => {
+    const cart = {
+      id: 'cart-1',
+      version: 1,
+      // Not the lines' sum, so the subtotal must come from the lines
+      totalPrice: money(9999),
+      lineItems: [
+        lineItem(),
+        lineItem({
+          id: 'li-2',
+          productId: 'p-2',
+          quantity: 1,
+          price: { value: money(1500) },
+          totalPrice: money(1500),
+        }),
+      ],
+    } as CartApiResponse
+
+    const mapped = mapCartToResponse(cart, 'en-US')
+
+    assert.deepEqual(
+      mapped.lineItems.map(({ id, quantity, price }) => ({
+        id,
+        quantity,
+        unit: price.regularPriceInCents,
+      })),
+      [
+        { id: 'li-1', quantity: 2, unit: 1000 },
+        { id: 'li-2', quantity: 1, unit: 1500 },
+      ]
+    )
+    assert.equal(mapped.subtotal.regularPriceInCents, 3500)
+    assert.equal(mapped.itemCount, 3)
+  })
+})
+
 describe('mapCartToResponse discounts', () => {
   it('reports line item cart discounts and keeps the subtotal undiscounted', () => {
     const cart = {
