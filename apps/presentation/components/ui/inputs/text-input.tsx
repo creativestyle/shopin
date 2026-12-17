@@ -37,6 +37,7 @@ function useInputValidation(validationState: ValidationState) {
 }
 
 export type TextInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+  ref?: React.Ref<HTMLInputElement>
   id: string
   /** Omit only when an external <Label htmlFor> names the input; never leave it unlabelled. */
   label?: string
@@ -44,6 +45,8 @@ export type TextInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
   required?: boolean
   /** Optional trailing adornment (e.g., button, icon). If absent, status icons render by state. */
   endAdornment?: React.ReactNode
+  /** Leaves out the valid/error icon; the border and aria-invalid still show the state. */
+  hideStatusIcon?: boolean
   /** Optional absolutely-positioned overlay inside the input container (e.g., ghost text). */
   overlay?: React.ReactNode
   asChild?: boolean
@@ -61,6 +64,7 @@ function TextInput({
   required,
   className,
   endAdornment,
+  hideStatusIcon = false,
   overlay,
   type = 'text',
   asChild,
@@ -73,6 +77,7 @@ function TextInput({
 }: TextInputProps) {
   const { isInvalid, isValid, describedBy } =
     useInputValidation(validationState)
+  const showStatusIcon = !hideStatusIcon && (isValid || isInvalid)
 
   const isPointerFocus = useRef(false)
 
@@ -97,7 +102,7 @@ function TextInput({
   }
 
   // Add right padding if we will render any trailing element
-  const hasEnd = Boolean(endAdornment || isValid || isInvalid)
+  const hasEnd = Boolean(endAdornment || showStatusIcon)
   const InputComponent = asChild ? Slot : 'input'
 
   return (
@@ -148,8 +153,8 @@ function TextInput({
         )}
         <TrailingElement
           endAdornment={endAdornment}
-          isValid={isValid}
-          isInvalid={isInvalid}
+          isValid={!hideStatusIcon && isValid}
+          isInvalid={!hideStatusIcon && isInvalid}
         />
       </div>
     </div>

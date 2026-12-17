@@ -90,6 +90,8 @@
     },
     "loading": "Loading...",
     "loadingAriaLabel": "Loading...",
+    "originalPrice": "Original price",
+    "reducedPrice": "Reduced price",
     "contentFallbackTitle": "Welcome to our shop",
     "contentFallbackText": "Find our products in the menu above or with the search.",
     "errors": {
@@ -151,8 +153,9 @@
       "showMoreSizesButton": "+{count} more",
       "showMoreSizesAria": "Show {count} more sizes",
       "benefits": {
-        "returnsPolicy": "14-day return policy",
-        "freeReturn": "Free return"
+        "returnsPolicy": "{days}-day return policy",
+        "freeReturn": "Free return",
+        "returnCost": "Return for {cost}"
       },
       "recommendedRetailPrice": "RRP",
       "omnibusPrice": "30-day best price:"
@@ -160,7 +163,8 @@
     "seo": {
       "about": "About this product"
     },
-    "details": "Details"
+    "details": "Details",
+    "optionChanged": "{option} changed to {value}"
   },
   "productCollection": {
     "sorting": {
@@ -245,6 +249,7 @@
       "shippingAtCheckout": "Calculated at checkout",
       "tax": "Tax",
       "discount": "Discount",
+      "orderDiscount": "Order discount",
       "total": "Total",
       "totalInclTax": "Total incl. tax",
       "taxNote": "incl. VAT",
@@ -456,6 +461,8 @@
       "ordersLabel": "My Orders",
       "orderDetailLabel": "Order Detail",
       "ordersDescription": "Track shipments, return items, or view invoices",
+      "returnsLabel": "My Returns",
+      "returnsDescription": "Follow the items you sent back and their refunds",
       "myDataLabel": "My Data",
       "myDataDescription": "Change customer data and password, set favorite store and size profile",
       "backButtonLabel": "Back to Account Overview",
@@ -607,24 +614,47 @@
     "backToOrders": "Back to Orders",
     "orderNotFound": "Order not found or failed to load",
     "orderNumber": "Order #{orderNumber}",
+    "orderTitle": "Order: {orderNumber}",
     "orderStatus": "Order status",
     "orderStatusAria": "Order status: {state}",
     "orderDate": "Order date",
-    "paymentMethod": "Payment method",
+    "paymentStatus": "Payment status",
+    "paymentStatusValue": "{status} ({method})",
+    "paymentStates": {
+      "pending": "Pending",
+      "paid": "Paid",
+      "failed": "Failed"
+    },
+    "moreDetails": "More details",
+    "trackShipment": "Track shipment",
+    "trackShipmentNewTab": "Track shipment (opens in a new tab)",
     "shipping": "Shipping",
     "items": "Items",
     "artNrLabel": "Art.-Nr.: {sku}",
     "unitPrice": "Unit price",
     "quantity": "Quantity",
     "lineTotal": "Item total",
+    "perUnit": "{price} per unit",
     "subtotal": "Subtotal",
+    "shippingCost": "Shipping cost",
     "discount": "Discount",
-    "discountCodes": "Discount codes: {codes}",
-    "shippingWithMethod": "Shipping ({method})",
+    "orderDiscount": "Order discount",
+    "discountCodes": "Promo codes: {codes}",
     "tax": "Tax",
-    "total": "Total",
+    "total": "Total price",
+    "taxNote": "incl. sales tax",
+    "orderSummary": "Order summary",
     "shippingAddress": "Shipping Address",
     "billingAddress": "Billing Address",
+    "deliveries": "Deliveries",
+    "deliveryNumber": "Delivery {number}",
+    "deliveryShippedOn": "Shipped on {date}",
+    "parcels": "Parcels",
+    "trackingNumber": "Tracking number: {trackingNumber}",
+    "trackParcel": "Track parcel",
+    "trackingPending": "Parcel not tracked yet",
+    "trackParcelLabel": "Track parcel {trackingNumber} (opens in a new tab)",
+    "trackParcelNewTab": "Track parcel (opens in a new tab)",
     "columns": {
       "products": "Products",
       "date": "Date",
@@ -669,6 +699,46 @@
       "Delivered": "Delivered",
       "Cancelled": "Cancelled"
     },
+    "returns": {
+      "title": "Returns",
+      "start": "Return items",
+      "dialogTitle": "Return items",
+      "dialogDescription": "Choose the items and how many of each to send back, and tell us why.",
+      "window": "{days}-day return window",
+      "cost": "Return cost: {cost}",
+      "free": "Free",
+      "returnUntil": "Return by {date}",
+      "windowClosed": "Return window closed",
+      "allReturned": "Already returned",
+      "selectItem": "Return {name}",
+      "quantity": "Quantity of {name} to return",
+      "reason": "Reason",
+      "reasons": {
+        "doesNotFit": "Does not fit",
+        "notAsExpected": "Not as expected",
+        "damaged": "Arrived damaged",
+        "wrongItem": "Wrong item sent",
+        "changedMind": "Changed my mind"
+      },
+      "submit": "Request return",
+      "cancel": "Cancel",
+      "success": "Your return has been requested.",
+      "error": "The return could not be requested. Please try again.",
+      "errors": {
+        "RETURN_NOT_DELIVERED": "One of the items has not been delivered yet, so it cannot be returned.",
+        "RETURN_QUANTITY_EXCEEDED": "You chose more of an item than was delivered and not yet returned.",
+        "RETURN_WINDOW_CLOSED": "The return window for one of the items has closed."
+      },
+      "returnedItems": "Returned items",
+      "itemLine": "{quantity} × {name}",
+      "requestedOn": "Requested on {date}",
+      "status": {
+        "requested": "Return requested",
+        "received": "Return received",
+        "refunded": "Refunded",
+        "notRefunded": "Not refunded"
+      }
+    },
     "filters": {
       "label": "Filter orders",
       "orderNumber": "Order number",
@@ -676,7 +746,9 @@
       "status": "Status",
       "allStatuses": "All statuses",
       "clear": "Clear filters",
-      "noMatches": "No orders match your filters."
+      "withReturns": "With returns only",
+      "noMatches": "No orders match your filters.",
+      "noReturns": "You have not returned any items yet."
     }
   },
   "carousel": {
@@ -861,6 +933,7 @@
     "alsoSwitches": "Also switches:",
     "notAvailable": "Not available",
     "requires": "requires",
+    "notConfigured": "Not available: not configured in this demo",
     "categories": {
       "commerce": "Commerce",
       "search": "Search",

@@ -37,7 +37,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Register, sign in, guest cart kept**
   - guest registers and keeps both cart lines, before signing in and after
-  - customer signs in with a guest line and keeps it beside their earlier line
+  - guest registers and finds both cart lines at the first sign-in on another device
+  - customer signs in with a guest line and keeps it beside their earlier line, a line both hold counted once
   - signing out leaves no customer lines in the cart
   - after sign-out the account and orders lead to sign-in without customer data
 
@@ -62,6 +63,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Sorting**
   - the ${listing} sort menu offers exactly the orders a ${listing} supports
   - the ${listing} sort control is named with its purpose and the ${listing}'s default order
+
+#### journeys/cart/add-to-cart.spec.ts
+
+- **Add to cart**
+  - adds the variant a product page shows when none was chosen
 
 #### journeys/cart/cart-edit-promo-code.spec.ts
 
@@ -264,6 +270,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `blockOutsideRequests(context)` _(this file only)_ — On the local mock stack, aborts browser requests to outside hosts; the returned check fails if any were made.
 - `cleanUpSession(context, testInfo)` _(this file only)_ — Empties the session's cart and wishlist on integrations that keep them, logging what it could not.
 - `emptyCustomerCartFixture({ context }, use)` _(this file only)_
+- `useDeviceContext(browser, device, storageState, use, testInfo)` _(this file only)_ — A second browser on the project's device, as the test's own context has it, cleaned up like the test's own.
 - `test`
 - `signedInTest` — Signs in (per test) as the worker's account, with an empty cart. A test that signs out ends only its own session; one that changes the account (its name, addresses, password, e-mail or order history) uses `freshAccountTest` instead.
 - `freshAccountTest` — Signs in as an account of its own: for tests that change the account (name, password, e-mail, addresses, orders) or end its access.
@@ -412,8 +419,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
 - `orderHistoryPage`: `list`, `orders`, `order`, `viewOrder` — The account's order list, newest first; each order is named by its number.
 - `expectOrderList(page, orderNumbers)` — Checks the order list shows exactly these orders, in this order.
-- `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `address`, `total`
-- `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing, and its total.
+- `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `moreDetails`, `address`, `total`
+- `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing under more details, and its total.
 - `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
 - `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.
@@ -462,7 +469,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `soldOutVariant`, `otherLocale`, `regularProduct`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `soldOutVariant`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.
@@ -625,7 +632,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### helpers/maintenance.ts
 
-- `MAINTENANCE_PAGES`: `en`, `de`, `other` — Pages of the maintenance storefront's mock BFF that render when the shop is open. `en` is the default locale, whose prefix next-intl redirects away (`localePrefix: 'as-needed'`), so its page has none.
+- `MAINTENANCE_PAGES`: `en`, `de`, `other` — Pages of the maintenance storefront's mock BFF that render when the shop is open. `en` is the default locale, whose prefix next-intl redirects away (`localePrefix: 'as-needed'`), so its page has none and opens in English unless the browser prefers another shop language (`localeDetection: true`).
 - `maintenanceHeading(page, locale)` — The maintenance page's headline in `locale`.
 - `pageLanguage(page)` — The page's language tag: `<html lang>`, the one element that carries it.
 - `withBypass(path, secret)` — `path` with the bypass secret, as an operator opens it once.

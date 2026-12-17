@@ -7,3 +7,5 @@ port of its own, and it imports none of the parts.
   caller's session from the BFF access token.
 - `onSignIn` / `signedIn`: mock commerce registers what moves from a guest to the customer at sign-in (carts,
   orders); mock auth calls `signedIn` after a successful sign-in.
+- `onSignUp` / `signedUp`: mock commerce registers the copy of the guest's carts for a new account; mock auth calls
+  `signedUp` after a sign-up from a guest session, which stays a guest's.
