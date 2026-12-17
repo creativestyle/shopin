@@ -140,9 +140,9 @@ export function AddressForm({
                     </label>
                   ))}
                 </RadioGroup>
-                {fieldState.invalid && fieldState.error && (
-                  <FieldError error={fieldState.error} />
-                )}
+                <FieldError
+                  error={fieldState.invalid ? fieldState.error : undefined}
+                />
               </div>
             </Field>
           )}
@@ -314,9 +314,9 @@ export function AddressForm({
                   invalid={fieldState.invalid}
                   onValueChange={field.onChange}
                 />
-                {fieldState.invalid && fieldState.error && (
-                  <FieldError error={fieldState.error} />
-                )}
+                <FieldError
+                  error={fieldState.invalid ? fieldState.error : undefined}
+                />
               </Field>
             )
           }}

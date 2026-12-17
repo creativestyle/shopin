@@ -139,7 +139,7 @@ function SelectTrigger({
         aria-controls={contentId || undefined}
       >
         {label && (
-          <span className="col-start-1 row-start-1 text-left text-xs/[1.5] text-gray-500 transition-all group-disabled:!text-gray-500 group-has-[[data-slot=select-value]:empty]:row-span-full group-has-[[data-slot=select-value]:empty]:text-base/[1.5] group-aria-required:after:content-['*']">
+          <span className="col-start-1 row-start-1 text-left text-xs/[1.5] text-gray-500 transition-all group-disabled:!text-gray-500 group-has-[[data-slot=select-value]:empty]:row-span-full group-has-[[data-slot=select-value]:empty]:text-base/[1.5] group-aria-required:after:content-['*'_/_'']">
             {label}
           </span>
         )}

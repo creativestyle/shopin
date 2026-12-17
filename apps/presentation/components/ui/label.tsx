@@ -14,7 +14,7 @@ function Label({
       className={cn(
         'flex items-center gap-2 leading-[1.5] text-gray-950 select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:cursor-not-allowed group-data-[disabled=true]:text-gray-500 peer-disabled:cursor-not-allowed peer-disabled:text-gray-500',
         {
-          'after:content-["*"]': required,
+          'after:content-["*"_/_""]': required,
         },
         className
       )}

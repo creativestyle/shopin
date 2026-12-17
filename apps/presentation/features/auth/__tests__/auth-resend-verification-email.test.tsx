@@ -56,8 +56,8 @@ describe('ResendVerificationEmailForm', () => {
 
     await submit(user)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      `${NS}.errors.resendFailed`
-    )
+    expect(
+      await screen.findByText(`${NS}.errors.resendFailed`)
+    ).toHaveAttribute('role', 'alert')
   })
 })

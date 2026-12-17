@@ -139,7 +139,7 @@ function TextInput({
               'peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base',
               // Render a visual asterisk without exposing it to screen readers
               {
-                'after:content-["*"]': required,
+                'after:content-["*"_/_""]': required,
               }
             )}
           >
