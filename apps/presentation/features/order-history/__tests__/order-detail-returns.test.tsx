@@ -232,6 +232,21 @@ describe('the return dialog', () => {
     expect(dialog).toHaveTextContent('orderHistory.returns.windowClosed')
   })
 
+  it('describes each line’s checkbox by its last return day, or why it cannot go back', async () => {
+    const { dialog } = await openDialog()
+
+    expect(
+      within(dialog).getByRole('checkbox', {
+        name: 'orderHistory.returns.selectItem Blue Shirt',
+      })
+    ).toHaveAccessibleDescription('orderHistory.returns.returnUntil 12/24/2026')
+    expect(
+      within(dialog).getByRole('checkbox', {
+        name: 'orderHistory.returns.selectItem Red Shoes',
+      })
+    ).toHaveAccessibleDescription('orderHistory.returns.windowClosed')
+  })
+
   it('requests the chosen items in the chosen quantity, for the reason given', async () => {
     createReturn.mockResolvedValue({ success: true, data: order() })
     const { user, dialog } = await openDialog()
@@ -261,7 +276,7 @@ describe('the return dialog', () => {
         within(dialog).getByRole('group', {
           name: 'orderHistory.returns.quantity Blue Shirt',
         })
-      ).getAllByRole('button')[1]!
+      ).getByRole('button', { name: /increaseTo/ })
     )
     await user.click(submit)
 

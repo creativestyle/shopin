@@ -24,7 +24,12 @@ export function useCreateReturn(orderId: string) {
     // A refusal is explained in the form, anything else as a toast
     errorMessage: null,
     onError: (error) => {
-      if (!(error instanceof ReturnRefusedError)) {
+      if (error instanceof ReturnRefusedError) {
+        // The order changed since it was read: reload its options next to the message
+        void queryClient.invalidateQueries({
+          queryKey: orderHistoryKeys.detail(orderId),
+        })
+      } else {
         handleError(error, t('error'))
       }
     },

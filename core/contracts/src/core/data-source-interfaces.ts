@@ -397,7 +397,10 @@ export interface OrderService {
   getOrder(orderId: string): Promise<OrderResponse>
   /** Filters match the shown `orderNumber` and `orderState`, and `withReturns` an order with `returnItems`; `total` counts the filtered orders. */
   getOrders(request?: GetOrdersRequest): Promise<OrdersResponse>
-  /** Records the items as requested on the customer's own order (else 404), at `version` (else 409); the BFF checks them first. */
+  /**
+   * Records the items as requested on the customer's own order (else NotFoundException), at `version` (else
+   * ConflictException, which the BFF retries once after checking again); the BFF checks the items first.
+   */
   createReturn(
     orderId: string,
     version: number,

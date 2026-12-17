@@ -23,7 +23,6 @@ const settings: ReturnsSettings = {
   enabled: true,
   windowDays: 14,
   cost: { EUR: 495, USD: 0 },
-  costByCountry: { CH: { amount: 900, currency: 'CHF' } },
 }
 
 const price = { regularPriceInCents: 1000, currency: 'EUR' }
@@ -41,13 +40,14 @@ const delivery = (
 
 const returned = (
   lineItemId: string,
-  quantity: number
+  quantity: number,
+  createdAt = daysAgo(1)
 ): ReturnItemResponse => ({
-  id: `r-${lineItemId}-${quantity}`,
+  id: `r-${lineItemId}-${quantity}-${createdAt}`,
   lineItemId,
   quantity,
   status: 'requested',
-  createdAt: daysAgo(1),
+  createdAt,
 })
 
 function order(
@@ -178,13 +178,39 @@ describe('returnable quantity per line', () => {
     expect(lines(o)).toEqual({ 'line-1': 1, 'line-2': 0 })
   })
 
-  it('takes earlier returns from the closed delivery first', () => {
+  // d-1's window (last day 6 days ago) was open 10 days ago, closed 1 day ago
+  const split = [
+    delivery('d-1', daysAgo(20), [['line-1', 2]]),
+    delivery('d-2', daysAgo(3), [['line-1', 2]]),
+  ]
+
+  it('takes a return made while a closed delivery was in its window from that delivery', () => {
+    expect(lines(order(split, [returned('line-1', 2, daysAgo(10))]))).toEqual({
+      'line-1': 2,
+    })
+  })
+
+  it('takes a return made after a delivery’s window closed from the deliveries still open', () => {
+    const o = order(split, [returned('line-1', 2, daysAgo(1))])
+
+    expect(lines(o)).toEqual({ 'line-1': 0 })
+    expect(
+      checkReturn(
+        o,
+        { items: [{ lineItemId: 'line-1', quantity: 1 }], reason: 'damaged' },
+        settings.windowDays,
+        NOW
+      )
+    ).toBe('RETURN_QUANTITY_EXCEEDED')
+  })
+
+  it('takes a return made before a delivery arrived from the others', () => {
     const o = order(
       [
-        delivery('d-1', daysAgo(20), [['line-1', 2]]),
-        delivery('d-2', daysAgo(3), [['line-1', 1]]),
+        delivery('d-1', daysAgo(5), [['line-1', 1]]),
+        delivery('d-2', daysAgo(2), [['line-1', 1]]),
       ],
-      [returned('line-1', 2)]
+      [returned('line-1', 1, daysAgo(4))]
     )
     expect(lines(o)).toEqual({ 'line-1': 1 })
   })
@@ -212,24 +238,16 @@ describe('returnCost', () => {
     })
   })
 
-  it('is the country’s own where it has one', () => {
-    expect(returnCost(settings, 'EUR', 'CH')).toEqual({
-      regularPriceInCents: 900,
-      currency: 'CHF',
-    })
-    expect(returnCost(settings, 'EUR', 'DE')?.regularPriceInCents).toBe(495)
-  })
-
   it('is none for a currency without a cost', () => {
     expect(returnCost(settings, 'GBP')).toBeUndefined()
   })
 
-  it('is the one the order’s return options show', () => {
+  it('is the currency’s whatever the shipping country, as the product page promises', () => {
     const o = order([delivery('d-1', daysAgo(2), [['line-1', 1]])], [], {
       shippingAddress: { country: 'CH' },
     })
     expect(returnOptions(o, settings, NOW)?.cost).toEqual(
-      returnCost(settings, 'EUR', 'CH')
+      returnCost(settings, 'EUR')
     )
   })
 })

@@ -134,6 +134,38 @@ describe('OrderService.createReturn', () => {
     )
     expect(createReturn.mock.calls.map((call) => call[1])).toEqual([3, 4])
   })
+
+  it('checks the rule again after a conflict, so a return another tab made meanwhile is not recorded twice', async () => {
+    const returnedMeanwhile: OrderResponse = {
+      ...delivered(4),
+      returnItems: [
+        {
+          id: 'r-other-tab',
+          lineItemId: 'line-1',
+          quantity: 2,
+          status: 'requested',
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    }
+    const getOrder = jest
+      .fn()
+      .mockResolvedValueOnce(delivered(3))
+      .mockResolvedValueOnce(returnedMeanwhile)
+    const createReturn = jest.fn()
+    createReturn.mockRejectedValue(new ConflictException())
+    const { service } = createService({ getOrder, createReturn })
+
+    const refusal = await service
+      .createReturn('order-1', request)
+      .catch((error: unknown) => error)
+
+    expect(refusal).toBeInstanceOf(BadRequestException)
+    expect((refusal as BadRequestException).getResponse()).toEqual(
+      expect.objectContaining({ code: 'RETURN_QUANTITY_EXCEEDED' })
+    )
+    expect(createReturn.mock.calls.map((call) => call[1])).toEqual([3])
+  })
 })
 
 describe('OrderService.getOrder', () => {

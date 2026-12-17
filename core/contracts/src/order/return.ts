@@ -92,17 +92,11 @@ export type ReturnPolicyResponse = z.infer<typeof ReturnPolicyResponseSchema>
 const CurrencySchema = z.string().regex(/^[A-Z]{3}$/)
 const MinorUnitsSchema = z.number().int().nonnegative()
 
-/** The shop config's `returns`: on or off, days after a delivery, cost per currency and per country (minor units). */
+/** The shop config's `returns`: on or off, the window in days after a delivery, the cost per currency (minor units). */
 export const ReturnsSettingsSchema = z.strictObject({
   enabled: z.boolean(),
   windowDays: z.number().int().positive().max(365),
   cost: z.record(CurrencySchema, MinorUnitsSchema),
-  costByCountry: z
-    .record(
-      z.string().regex(/^[A-Z]{2}$/),
-      z.strictObject({ amount: MinorUnitsSchema, currency: CurrencySchema })
-    )
-    .optional(),
 })
 
 export type ReturnsSettings = z.infer<typeof ReturnsSettingsSchema>

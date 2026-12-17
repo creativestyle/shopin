@@ -111,7 +111,9 @@ export class OrderService {
     version: number,
     request: CreateReturnRequest
   ): Promise<OrderResponse> {
-    const order = await this.getOrder(orderId)
+    await this.getOrder(orderId)
+    // Read again after the owner check's await, so a return written meanwhile is seen
+    const order = orderStore.get(orderId)!
     if ((order.version ?? 0) !== version) {
       throw new ConflictException('The order changed')
     }

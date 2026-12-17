@@ -67,6 +67,7 @@ export const OrderDetailReturns: FC<OrderDetailReturnsProps> = ({
             {t('returnedItems')}
           </h4>
           <ul
+            role='list'
             aria-labelledby={returnedHeadingId}
             className='space-y-2 rounded-lg border border-gray-200 p-4 text-sm'
           >

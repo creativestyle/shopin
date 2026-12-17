@@ -167,13 +167,14 @@ export type CmsPreviewEntry = (
 
 /**
  * The shop config (`config/shop/shopin.config.ts`): one integration per category, by its folder name
- * (`integrations/<integration>/<category>`). With `demo` on, a category may list several; the first is the default.
- * A shop's own categories are declared in `categories` and named in the type: `satisfies ShopConfig<'reviews'>`.
+ * (`integrations/<integration>/<category>`), and a few shop-wide settings (`demo`, `categories`, `returns`). With
+ * `demo` on, a category may list several; the first is the default. A shop's own categories are declared in
+ * `categories` and named in the type: `satisfies ShopConfig<'reviews'>`.
  */
 export type ShopConfig<Own extends string = never> = {
   demo: boolean
   categories?: readonly Own[]
-  /** Self-service returns: left out, customers cannot return through the storefront. */
+  /** Self-service returns: the window in days after a delivery and the cost per currency; left out, none. */
   returns?: ReturnsSettings
   commerce: Choice | Choice[]
 } & Partial<Record<Exclude<Category, 'commerce'> | Own, Choice | Choice[]>>

@@ -12,7 +12,7 @@ const ReturnItemApiResponseSchema = z.object({
   createdAt: z.string(),
 })
 
-export const ReturnInfoApiResponseSchema = z.object({
+const ReturnInfoApiResponseSchema = z.object({
   items: z.array(ReturnItemApiResponseSchema),
 })
 

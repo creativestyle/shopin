@@ -12,6 +12,7 @@ import {
   ApiTags,
   ApiOkResponse,
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
@@ -113,6 +114,10 @@ export class OrderController {
   @ApiUnauthorizedResponse({ description: 'Not signed in' })
   @ApiNotFoundResponse({
     description: "Returns are off, or no such order of the customer's",
+  })
+  @ApiConflictResponse({
+    description:
+      'The order changed again while the return was checked; try again',
   })
   async createReturn(
     @Param('orderId') orderId: string,

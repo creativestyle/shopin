@@ -125,7 +125,10 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
             id={formId}
             onSubmit={handleSubmit}
           >
-            <ul className='mb-6 flex flex-col gap-4'>
+            <ul
+              role='list'
+              className='mb-6 flex flex-col gap-4'
+            >
               {returnOptions.lines.map((option) => {
                 const line = lines.get(option.lineItemId)
                 if (!line) {
@@ -147,6 +150,7 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
                         checked={quantity !== undefined}
                         disabled={!returnable}
                         aria-label={t('selectItem', { name: line.name })}
+                        ariaDescribedBy={`${id}-status`}
                         onCheckedChange={(checked) =>
                           setPicked((prev) => {
                             const next = { ...prev }
@@ -166,7 +170,10 @@ export const OrderReturnDialog: FC<OrderReturnDialogProps> = ({
                         <span className='font-bold text-gray-950'>
                           {line.name}
                         </span>
-                        <span className='text-gray-500'>
+                        <span
+                          id={`${id}-status`}
+                          className='text-gray-500'
+                        >
                           {returnable
                             ? t('returnUntil', {
                                 date: formatDay(option.returnUntil, locale),

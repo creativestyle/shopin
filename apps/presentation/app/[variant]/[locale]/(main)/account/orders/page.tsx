@@ -21,10 +21,13 @@ export default async function Page({
     Boolean((await getStoreConfig()).returns)
 
   const t = await getTranslations('account.myAccount')
-  const breadcrumbs = [
-    { label: t('overviewLabel'), path: '/account' },
-    { label: t('ordersLabel'), path: '/account/orders' },
-  ]
+  const page = showsReturns
+    ? {
+        label: t('returnsLabel'),
+        path: `/account/orders?${SEARCH_PARAM_ORDER_WITH_RETURNS}=true`,
+      }
+    : { label: t('ordersLabel'), path: '/account/orders' }
+  const breadcrumbs = [{ label: t('overviewLabel'), path: '/account' }, page]
 
   return (
     <>
@@ -34,7 +37,7 @@ export default async function Page({
       />
       <AccountWrapper activePage={showsReturns ? 'returns' : 'orders'}>
         <div className='space-y-4'>
-          <h1 className='text-xl font-semibold'>{t('ordersLabel')}</h1>
+          <h1 className='text-xl font-semibold'>{page.label}</h1>
           <OrderHistoryList />
         </div>
       </AccountWrapper>

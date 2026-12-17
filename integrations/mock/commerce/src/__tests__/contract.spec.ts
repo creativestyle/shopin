@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { Global, Module } from '@nestjs/common'
+import { ConflictException, Global, Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { PinoLogger } from 'nestjs-pino'
 import { COMMERCE_SESSION_TOKEN } from '@config/constants'
@@ -9,6 +9,7 @@ import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
 import { commerceContract } from '@core/integration-kit/testing'
 import { MockApiModule, deliverOrder, integration, shipOrder } from '..'
+import { orderStore } from '../services/order.service'
 
 let owner: CommerceOwner | undefined
 const silent = () => undefined
@@ -317,6 +318,41 @@ for (const [method, sabotage, label] of sabotages) {
     )
   })
 }
+
+it('names a createReturn that returns items of another owner', async () => {
+  const problems = await contract((s) => {
+    const orders = s.orderService
+    // straight to the store at the order's version, whoever asks
+    orders.createReturn = async (id, version, request) => {
+      const order = orderStore.get(id)!
+      if ((order.version ?? 0) !== version) {
+        throw new ConflictException('The order changed')
+      }
+      const returned = {
+        ...order,
+        version: version + 1,
+        returnItems: [
+          ...order.returnItems,
+          ...request.items.map((item, index) => ({
+            id: `sabotage-${version}-${index}`,
+            lineItemId: item.lineItemId,
+            quantity: item.quantity,
+            status: 'requested' as const,
+            createdAt: new Date().toISOString(),
+          })),
+        ],
+      }
+      orderStore.set(id, returned)
+      return returned
+    }
+  })
+  assert.ok(
+    problems.includes(
+      'createReturn threw: another owner returned items of the order'
+    ),
+    problems.join('\n')
+  )
+})
 
 it('names a store config without shipping countries by its schema', async () => {
   const problems = await contract(

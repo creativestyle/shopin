@@ -28,21 +28,15 @@ export function returnWindowEnd(lastDay: string): Date {
   )
 }
 
-/** A return's cost for an order in `currency` shipped to `country`: the country's own, else the currency's. */
+/** A return's cost for an order in `currency`, the same the product page promises. */
 export function returnCost(
   settings: ReturnsSettings,
-  currency: string,
-  country?: string
+  currency: string
 ): BasicPriceResponse | undefined {
-  const byCountry = country ? settings.costByCountry?.[country] : undefined
-  const amount = byCountry ? byCountry.amount : settings.cost[currency]
-  if (amount === undefined) {
-    return undefined
-  }
-  return {
-    regularPriceInCents: amount,
-    currency: byCountry ? byCountry.currency : currency,
-  }
+  const amount = settings.cost[currency]
+  return amount === undefined
+    ? undefined
+    : { regularPriceInCents: amount, currency }
 }
 
 interface LineTerms extends ReturnableLineResponse {
@@ -50,34 +44,64 @@ interface LineTerms extends ReturnableLineResponse {
   inOpenWindow: number
 }
 
-/** Each delivered line: delivered minus already returned, of what came in a delivery whose window is open. */
+/** What one delivery brought of a line, and when its window closes (ms). */
+interface Batch {
+  quantity: number
+  deliveredAt: number
+  windowEnd: number
+}
+
+/**
+ * What of a line is in an open window and not returned yet. A return comes from a closed delivery only if it was
+ * made while that delivery's window was open; the rest of it came from the deliveries still open.
+ */
+function openReturnable(
+  batches: Batch[],
+  returns: { quantity: number; createdAt: string }[],
+  now: number
+): number {
+  const inOpenWindow = batches
+    .filter((b) => b.windowEnd > now)
+    .reduce((sum, b) => sum + b.quantity, 0)
+  // Earliest window end first: an earlier return can use it
+  const closed = batches
+    .filter((b) => b.windowEnd <= now)
+    .map((b) => ({ ...b }))
+    .sort((a, b) => a.windowEnd - b.windowEnd)
+  let fromOpen = 0
+  for (const item of [...returns].sort((a, b) =>
+    a.createdAt.localeCompare(b.createdAt)
+  )) {
+    const at = Date.parse(item.createdAt)
+    let left = item.quantity
+    for (const batch of closed) {
+      if (left && batch.deliveredAt <= at && at < batch.windowEnd) {
+        const taken = Math.min(left, batch.quantity)
+        batch.quantity -= taken
+        left -= taken
+      }
+    }
+    fromOpen += left
+  }
+  return Math.max(0, inOpenWindow - fromOpen)
+}
+
+/** Each delivered line: what can still go back, and the last return day of its latest delivery. */
 function lineTerms(
   order: OrderResponse,
   windowDays: number,
   now: Date
 ): LineTerms[] {
-  const returned = new Map<string, number>()
-  for (const item of order.returnItems) {
-    returned.set(
-      item.lineItemId,
-      (returned.get(item.lineItemId) ?? 0) + item.quantity
-    )
-  }
-  const lines = new Map<
-    string,
-    { delivered: number; inOpenWindow: number; lastDay: string }
-  >()
+  const lines = new Map<string, { batches: Batch[]; lastDay: string }>()
   for (const delivery of order.deliveries) {
     const lastDay = returnLastDay(delivery.createdAt, windowDays)
-    const open = returnWindowEnd(lastDay).getTime() > now.getTime()
+    const batch = {
+      deliveredAt: Date.parse(delivery.createdAt),
+      windowEnd: returnWindowEnd(lastDay).getTime(),
+    }
     for (const item of delivery.items) {
-      const line = lines.get(item.lineItemId) ?? {
-        delivered: 0,
-        inOpenWindow: 0,
-        lastDay,
-      }
-      line.delivered += item.quantity
-      line.inOpenWindow += open ? item.quantity : 0
+      const line = lines.get(item.lineItemId) ?? { batches: [], lastDay }
+      line.batches.push({ ...batch, quantity: item.quantity })
       // ISO dates compare as strings
       if (lastDay > line.lastDay) {
         line.lastDay = lastDay
@@ -85,19 +109,22 @@ function lineTerms(
       lines.set(item.lineItemId, line)
     }
   }
-  return [...lines].map(
-    ([lineItemId, { delivered, inOpenWindow, lastDay }]) => ({
+  return [...lines].map(([lineItemId, { batches, lastDay }]) => {
+    const inOpenWindow = batches
+      .filter((b) => b.windowEnd > now.getTime())
+      .reduce((sum, b) => sum + b.quantity, 0)
+    return {
       lineItemId,
       inOpenWindow,
-      // What came back may have come from a delivery whose window has closed since
-      returnableQuantity: Math.max(
-        0,
-        Math.min(delivered - (returned.get(lineItemId) ?? 0), inOpenWindow)
+      returnableQuantity: openReturnable(
+        batches,
+        order.returnItems.filter((item) => item.lineItemId === lineItemId),
+        now.getTime()
       ),
       returnUntil: lastDay,
       windowOpen: inOpenWindow > 0,
-    })
-  )
+    }
+  })
 }
 
 // A platform may complete an order after delivery; its delivered lines still go back
@@ -118,11 +145,7 @@ export function returnOptions(
   if (!settings?.enabled || !isReturnable(order)) {
     return undefined
   }
-  const cost = returnCost(
-    settings,
-    order.currency,
-    order.shippingAddress?.country
-  )
+  const cost = returnCost(settings, order.currency)
   if (!cost) {
     return undefined
   }

@@ -138,8 +138,9 @@ export function ordersWhere({
     }
     parts.push(`(${orderStatePredicate(condition)})`)
   }
+  // Line items only: returns of custom lines are not mapped, so such an order would list no returned item
   if (withReturns) {
-    parts.push('returnInfo is not empty')
+    parts.push('returnInfo(items(lineItemId is defined))')
   }
   return parts.length ? parts.join(' and ') : undefined
 }

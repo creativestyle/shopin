@@ -146,8 +146,8 @@ describe('CommercetoolsOrderService order filters', () => {
     assert.deepEqual(
       calls.map((call) => call.where),
       [
-        'returnInfo is not empty',
-        'orderNumber = "1001" and returnInfo is not empty',
+        'returnInfo(items(lineItemId is defined))',
+        'orderNumber = "1001" and returnInfo(items(lineItemId is defined))',
         undefined,
       ]
     )

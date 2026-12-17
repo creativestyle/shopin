@@ -236,11 +236,6 @@ export async function commerceCatalogContract(
 }
 
 /**
- * The commerce contract: a shopper's path through every method of the port (catalog, a guest cart, a customer
- * linked from an outside sign-in with addresses, wishlist and an order), each answer parsed with its contract
- * schema. Returns the problems; none when the port holds.
- */
-/**
  * Returns on a delivered order: a platform may itself refuse a return of an undelivered one, which the BFF never asks
  * for. The BFF checks what may go back; the port records it, at the version the BFF checked.
  */
@@ -265,7 +260,17 @@ async function returns(
   if (!delivered) {
     return
   }
-  const version = delivered.version ?? 0
+  // The BFF writes a return at the version it read, and cannot without one
+  const version = await check('getOrder', undefined, async () => {
+    expect(
+      delivered.version !== undefined,
+      'a delivered order has no version for a return to be written at'
+    )
+    return delivered.version ?? 0
+  })
+  if (version === undefined) {
+    return
+  }
   for (const owner of others) {
     actAs(owner)
     await check('createReturn', undefined, async () => {
@@ -301,9 +306,11 @@ async function returns(
     const stale = await s.orderService
       .createReturn(orderId, version, returnOf(delivered))
       .catch((error: unknown) => error)
+    // The BFF retries a ConflictException once; any other error ends the return
+    const conflict = stale as { name?: string; getStatus?: () => number }
     expect(
-      (stale as { getStatus?: () => number })?.getStatus?.() === 409,
-      'a return at a version the order has left is not a conflict'
+      conflict?.name === 'ConflictException' && conflict.getStatus?.() === 409,
+      'a return at a version the order has left is not a ConflictException'
     )
   })
   await check('getOrder', OrderResponseSchema, async () => {
@@ -324,6 +331,11 @@ async function returns(
   })
 }
 
+/**
+ * The commerce contract: a shopper's path through every method of the port (catalog, a guest cart, a customer
+ * linked from an outside sign-in with addresses, wishlist and an order), each answer parsed with its contract
+ * schema. Returns the problems; none when the port holds.
+ */
 export async function commerceContract({
   services: s,
   actAs,
