@@ -38,10 +38,12 @@ const safeErrorText = (text: string) => {
 };
 
 /**
- * An error as its safe fields only: the upstream status (also from a client's `response.status`) and a code. The
- * code is the error's own string code, else its `cause`'s (a fetch system code such as ECONNREFUSED), else the first
- * string code in a platform answer's `body.errors`, else the error's name. A string keeps only a leading status and
- * its correlation id; any other non-object is censored.
+ * An error as its safe fields only: the upstream status (also from a client's `response.status`) and a code. A
+ * client's plain `{ error }` wrapper (thrown when no answer came back) is read through its `error`. The code is a
+ * fetch system code such as ECONNREFUSED (from `cause.code`, or `error.cause.code` where a client keeps the fetch
+ * failure on `error`), else the error's own string code, else the first string code in a platform answer's
+ * `body.errors`, else the error's name. A string keeps only a leading status and its correlation id; any other
+ * non-object is censored.
  */
 function safeError(error: unknown) {
   if (typeof error === "string") {
@@ -50,8 +52,12 @@ function safeError(error: unknown) {
   if (!(error instanceof Object)) {
     return REDACT_CENSOR;
   }
+  const wrapped = (error as { error?: unknown }).error;
+  const source =
+    !(error instanceof Error) && wrapped instanceof Object ? wrapped : error;
+  type Fetched = { cause?: { code?: unknown } };
   const { statusCode, status, code, name, body, cause, response } =
-    error as Record<string, unknown>;
+    source as Record<string, unknown>;
   const safeStatus =
     typeof statusCode === "number"
       ? statusCode
@@ -59,8 +65,9 @@ function safeError(error: unknown) {
   const errors = (body as { errors?: { code?: unknown }[] } | undefined)
     ?.errors;
   const safeCode =
+    asString((cause as Fetched["cause"])?.code) ??
+    asString((source as { error?: Fetched }).error?.cause?.code) ??
     asString(code) ??
-    asString((cause as { code?: unknown } | undefined)?.code) ??
     (Array.isArray(errors) ? asString(errors[0]?.code) : undefined) ??
     asString(name);
   return {

@@ -25,7 +25,10 @@ const EXCEPTIONS: Record<
   'timeout': GatewayTimeoutException,
 }
 
-/** The platform's message goes to the log only: the BFF answers each status with a fixed body. */
+/**
+ * The platform's message stays on the exception: the BFF answers each status with a fixed body (the message shows only
+ * as the opt-in BFF_ERROR_DETAILS detail), and the log line carries the cause's status and code, never the message.
+ */
 export function portError(kind: PortErrorKind, cause: unknown): HttpException {
   // A client may throw a plain `{ error }` wrapper when no answer came back
   const source =
@@ -34,7 +37,7 @@ export function portError(kind: PortErrorKind, cause: unknown): HttpException {
       : ((cause as { error?: unknown })?.error ?? cause)
   const message = source instanceof Error ? source.message : String(source)
   // fetch puts the system error (ECONNREFUSED, ENOTFOUND) in its cause, on the fetch error a client may wrap as
-  // `error`; only that code is logged, since a platform's error may carry the request with its Authorization header
+  // `error`; the log line carries only the cause's status and that code (as `upstream`), never this message
   type Fetched = { cause?: { code?: unknown } }
   const code =
     (source as Fetched)?.cause?.code ??

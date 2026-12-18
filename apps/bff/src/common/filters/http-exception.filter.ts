@@ -68,12 +68,6 @@ type RequestWithNestException = Request & {
   __nestException?: NestExceptionForLog
 }
 
-/** A client with no answer throws a plain `{ error }` wrapper: its `error` holds the status and code. */
-const unwrapCause = (cause: unknown) =>
-  cause instanceof Error
-    ? cause
-    : ((cause as { error?: unknown })?.error ?? cause)
-
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
@@ -186,9 +180,9 @@ export class HttpErrorFilter implements ExceptionFilter {
   /**
    * Attach the exception's safe fields to the request so pino-http logs them on the request line: the answered
    * status and a code (the public code, else the class name). No message: it can carry the platform's data. An
-   * HttpException with a cause (a translated platform error) adds that cause's status and code as `upstream`, and so does
-   * an error passed through raw (a platform error no classifier mapped) when it has a status or a code of its own. Our
-   * own bugs (anything not an HttpException) add the stack frames, without the message line.
+   * HttpException with a cause (a translated platform error) adds that cause's status and code as `upstream` when it
+   * has either, and so does an error passed through raw (a platform error no classifier mapped) when it has a status or
+   * a code of its own. Our own bugs (anything not an HttpException) add the stack frames, without the message line.
    */
   private attachExceptionForLog(
     exception: unknown,
@@ -202,7 +196,7 @@ export class HttpErrorFilter implements ExceptionFilter {
       (exception instanceof Error ? exception.name : 'Error')
     const source = isHttp ? exception.cause : exception
     // Reduced here: pino-http adds this as a child binding, which the scrub formatter never sees
-    const reduced = scrubLog({ error: unwrapCause(source) }).error
+    const reduced = scrubLog({ error: source }).error
     // A string or censored value (a thrown non-object, a string cause) is not attached
     const upstream =
       reduced instanceof Object
@@ -212,7 +206,9 @@ export class HttpErrorFilter implements ExceptionFilter {
       status,
       code,
       ...(upstream &&
-        (isHttp || upstream.status !== undefined || upstream.code !== code) && {
+        (upstream.status !== undefined ||
+          (upstream.code !== undefined &&
+            (isHttp || upstream.code !== code))) && {
           upstream,
         }),
       ...(!isHttp &&

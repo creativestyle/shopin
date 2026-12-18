@@ -2,6 +2,8 @@ import { IncomingMessage, ServerResponse } from 'node:http'
 import { Socket } from 'node:net'
 import pino from 'pino'
 import pinoHttp from 'pino-http'
+import { ConsoleLogger, Logger } from '@nestjs/common'
+import { Logger as PinoNestLogger, PinoLogger } from 'nestjs-pino'
 import { CORRELATION_ID_HEADER } from '@config/constants'
 import { createLoggerConfig } from '../logger.config'
 
@@ -77,8 +79,8 @@ describe('BFF log lines', () => {
     }
   })
 
-  // Upstream text as the five start-up and fallback warnings put it into the message (search check, customer
-  // password change, data source check, session cookie, guest wishlist), and as pino copies it from an error
+  // Upstream text as a fallback warning still puts it into the message (the session cookie), and as pino copies it
+  // from an error
   const UPSTREAM = `401 for ${PERSONAL[0]}: Bearer ${SECRETS[1]} rejected, retry ?access_token=${SECRETS[4]}`
   it.each([
     ['a message', (logger: pino.Logger) => logger.warn(`failed: ${UPSTREAM}`)],
@@ -99,6 +101,50 @@ describe('BFF log lines', () => {
     for (const value of [PERSONAL[0], SECRETS[1], SECRETS[4]]) {
       expect(lines[0]).not.toContain(value)
     }
+  })
+
+  it('keeps names, phones and street text of a failed call out of a warning logged with its error', () => {
+    const { logger, lines } = bffLogger()
+    const platformError = Object.assign(
+      new Error(
+        `Address of ${PERSONAL[2]} ${PERSONAL[3]}, ${PERSONAL[5]}, ${PERSONAL[4]} is invalid`
+      ),
+      { statusCode: 400, body: { errors: [{ code: 'InvalidInput' }] } }
+    )
+    logger.warn(
+      { err: platformError },
+      'Revoking the old session after a password change failed'
+    )
+    const line = JSON.parse(lines[0]!)
+    expect(line.msg).toBe(
+      'Revoking the old session after a password change failed'
+    )
+    expect(line.err).toEqual({ status: 400, code: 'InvalidInput' })
+    for (const value of PERSONAL) {
+      expect(lines[0]).not.toContain(value)
+    }
+  })
+
+  it("reduces a warning's error to status and code through Nest's Logger, as the BFF logs it", () => {
+    const { logger, lines } = bffLogger()
+    Logger.overrideLogger(
+      new PinoNestLogger(new PinoLogger({ pinoHttp: { logger } }), {})
+    )
+    const platformError = Object.assign(new Error(`${PERSONAL[2]} failed`), {
+      statusCode: 400,
+      body: { errors: [{ code: 'InvalidInput' }] },
+    })
+    new Logger('CustomerController').warn(
+      { err: platformError },
+      'Revoking the old session after a password change failed'
+    )
+    Logger.overrideLogger(new ConsoleLogger())
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      msg: 'Revoking the old session after a password change failed',
+      context: 'CustomerController',
+      err: { status: 400, code: 'InvalidInput' },
+    })
+    expect(lines[0]).not.toContain(PERSONAL[2])
   })
 
   it('keeps fields that only look like personal data', () => {
@@ -358,6 +404,21 @@ describe('BFF log lines', () => {
       'a fetch system error',
       new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }),
       { code: 'ECONNREFUSED' },
+    ],
+    [
+      "a client's wrapper when no answer came back, with the fetch failure on its error",
+      {
+        body: null,
+        error: Object.assign(new Error('fetch failed'), {
+          name: 'NetworkError',
+          code: 'NetworkError',
+          statusCode: 0,
+          error: new TypeError('fetch failed', {
+            cause: { code: 'ENOTFOUND' },
+          }),
+        }),
+      },
+      { status: 0, code: 'ENOTFOUND' },
     ],
   ])('logs %s with its status and code', (_, err, expected) => {
     const { logger, lines } = bffLogger()

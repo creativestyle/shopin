@@ -189,9 +189,7 @@ export class CustomerController {
     try {
       await run()
     } catch (error) {
-      this.logger.warn(
-        `${step} after a password change failed: ${error instanceof Error ? error.message : String(error)}`
-      )
+      this.logger.warn({ err: error }, `${step} after a password change failed`)
     }
   }
 

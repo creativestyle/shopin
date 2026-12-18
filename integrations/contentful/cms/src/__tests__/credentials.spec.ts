@@ -39,4 +39,27 @@ describe("Contentful's check at start", () => {
     assert.equal(await provider().check(), true)
     assert.equal(warn.mock.callCount(), 1)
   })
+
+  it('logs a failed check with its error, keeping the error text out of the message', async () => {
+    const warn = mock.method(Logger.prototype, 'warn', () => {})
+    const failure = new Error('Jane Doe, +49 170 1234567: request failed')
+    mock.method(globalThis, 'fetch', () => Promise.reject(failure))
+    assert.equal(await provider().check(), true)
+    assert.deepEqual(warn.mock.calls[0].arguments, [
+      { err: failure },
+      'Could not check the Contentful credentials at start',
+    ])
+  })
+
+  it('logs only the status of a client error, which carries the whole request', async () => {
+    const warn = mock.method(Logger.prototype, 'warn', () => {})
+    mock.method(globalThis, 'fetch', async () =>
+      Response.json({ errors: [{ message: 'down' }] }, { status: 500 })
+    )
+    assert.equal(await provider().check(), true)
+    assert.deepEqual(warn.mock.calls[0].arguments, [
+      { status: 500 },
+      'Could not check the Contentful credentials at start',
+    ])
+  })
 })

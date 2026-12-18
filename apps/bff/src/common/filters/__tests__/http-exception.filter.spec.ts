@@ -211,6 +211,7 @@ describe('HttpErrorFilter', () => {
   it.each([
     ['a thrown string', 'jane@x.test failed'],
     ['a string cause', new HttpException('x', 409, { cause: 'jane failed' })],
+    ['an empty object cause', new HttpException('x', 409, { cause: {} })],
   ])('logs no upstream for %s', (_, thrown) => {
     const { host, request } = createHttpHostMock()
 
@@ -273,7 +274,10 @@ describe('HttpErrorFilter', () => {
       }
     )
 
-    it('logs the status and code of a client error wrapped when no answer came back', () => {
+    it.each([
+      ['ECONNREFUSED', { cause: { code: 'ECONNREFUSED' } }],
+      ['NetworkError', undefined],
+    ])('logs a wrapped client error with no answer as %s', (code, cause) => {
       const { host, request } = createHttpHostMock()
       const noAnswer = {
         body: null,
@@ -281,6 +285,7 @@ describe('HttpErrorFilter', () => {
           name: 'NetworkError',
           code: 'NetworkError',
           statusCode: 0,
+          ...(cause && { error: new TypeError('fetch failed', cause) }),
         }),
       }
 
@@ -289,7 +294,7 @@ describe('HttpErrorFilter', () => {
       expect(request.__nestException).toEqual({
         status: 503,
         code: 'ServiceUnavailableException',
-        upstream: { status: 0, code: 'NetworkError' },
+        upstream: { status: 0, code },
       })
     })
 
