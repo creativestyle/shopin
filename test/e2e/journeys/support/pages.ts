@@ -13,6 +13,7 @@ import {
 import {
   ITEMS_PER_PAGE,
   LOCALE_CONFIG,
+  SEARCH_PARAM_ORDER_NUMBER,
   SORT_OPTIONS,
   type SortOption,
 } from '@config/constants'
@@ -1918,6 +1919,53 @@ export const orderHistoryPage = {
     orderHistoryPage
       .order(page, orderNumber)
       .getByRole('link', { name: t('orderHistory.viewOrder'), exact: true }),
+  /** An order's "Order again" action; its name carries the order number. */
+  orderAgain: (page: Page, orderNumber: string) =>
+    orderHistoryPage.order(page, orderNumber).getByRole('button', {
+      name: `${t('orderHistory.orderAgain.button')} ${t('orderHistory.orderNumber', { orderNumber })}`,
+      exact: true,
+    }),
+  filters: (page: Page) =>
+    layout.main(page).getByRole('search', {
+      name: t('orderHistory.filters.label'),
+      exact: true,
+    }),
+  orderNumberFilter: (page: Page) =>
+    orderHistoryPage.filters(page).getByRole('textbox', {
+      name: t('orderHistory.filters.orderNumber'),
+      exact: true,
+    }),
+  searchOrders: (page: Page) =>
+    orderHistoryPage.filters(page).getByRole('button', {
+      name: t('orderHistory.filters.search'),
+      exact: true,
+    }),
+}
+
+/** Filters the open order list by an order number and waits for the URL to carry it. */
+export async function filterOrdersByNumber(page: Page, orderNumber: string) {
+  await orderHistoryPage.orderNumberFilter(page).fill(orderNumber)
+  await orderHistoryPage.searchOrders(page).click()
+  await expect(page).toHaveURL(
+    withSearchParam(SEARCH_PARAM_ORDER_NUMBER, orderNumber)
+  )
+}
+
+/** Checks the cart sheet "Order again" opened says every line was added, and holds exactly these lines at these quantities. */
+export async function expectReorderedSheet(
+  page: Page,
+  lines: { name: string; quantity: number }[]
+) {
+  const pieces = lines.reduce((sum, { quantity }) => sum + quantity, 0)
+  const sheet = addToCartDialog.dialog(page, pieces)
+  await expect(sheet).toBeVisible()
+  await expect(sheet).toHaveAccessibleDescription(
+    t('orderHistory.orderAgain.added')
+  )
+  await expect(cartLines.all(sheet)).toHaveCount(lines.length)
+  for (const { name, quantity } of lines) {
+    await expect(cartLines.quantity(sheet, name, quantity)).toBeVisible()
+  }
 }
 
 /** Checks the order list shows exactly these orders, in this order. */
