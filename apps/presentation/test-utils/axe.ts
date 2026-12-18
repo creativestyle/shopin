@@ -31,7 +31,10 @@ export async function expectNoAxeViolations(container: Element) {
     ),
     ...incomplete
       .filter((result) => 'error' in result)
-      .map(({ id }) => `${id}: the rule threw and did not run`),
+      .map(
+        ({ id, error }) =>
+          `${id}: the rule threw and did not run: ${error?.message}`
+      ),
   ]
   expect(report).toEqual([])
 }

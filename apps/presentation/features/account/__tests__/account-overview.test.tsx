@@ -17,6 +17,17 @@ jest.mock('@/features/customer/customer-use-customer', () => ({
 jest.mock('@/features/auth/hooks/use-logout', () => ({
   useLogout: () => ({ handleLogout: jest.fn(), isLoggingOut: false }),
 }))
+// Returns on: the overview shows every card, the returns card included
+jest.mock('@/features/store-config/store-config-provider', () => ({
+  useStoreConfig: () => ({
+    storeConfig: {
+      returns: {
+        windowDays: 14,
+        cost: { regularPriceInCents: 0, currency: 'EUR' },
+      },
+    },
+  }),
+}))
 jest.mock('@/features/order-history/hooks/use-orders', () => ({
   useOrders: () => ({
     isLoading: false,
