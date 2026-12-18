@@ -23,6 +23,7 @@ jest.mock('@/lib/demo.generated', () => ({
 jest.mock('@/lib/logger/logger-context', () => ({
   getCorrelationId: jest.fn(async () => 'corr-1'),
   isSyntheticRequest: jest.fn(async () => false),
+  getRequestLogger: jest.fn(async () => mockLogger),
 }))
 
 import { cookies } from 'next/headers'

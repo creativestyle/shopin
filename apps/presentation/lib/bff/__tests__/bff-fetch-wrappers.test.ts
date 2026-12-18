@@ -38,9 +38,14 @@ jest.mock('../core/bff-utils-server', () => ({
   getBffServerUrl: () => Promise.resolve('http://server-bff'),
 }))
 
+// getRequestLogger() of a marked request: the logger child that binds synthetic: true
+const mockMarkedLogger = { error: jest.fn() }
+let mockSynthetic = false
 jest.mock('../../logger/logger-context', () => ({
   getCorrelationId: () => Promise.resolve('corr-1'),
-  isSyntheticRequest: () => Promise.resolve(false),
+  isSyntheticRequest: () => Promise.resolve(mockSynthetic),
+  getRequestLogger: async () =>
+    mockSynthetic ? mockMarkedLogger : jest.requireMock('../../logger').logger,
 }))
 
 describe('bff fetch wrappers', () => {
@@ -101,4 +106,24 @@ describe('bff fetch wrappers', () => {
     expect((thrown as BffUnreachableError).code).toBe('ECONNREFUSED')
     expect((thrown as BffUnreachableError).cause).toBe(refused)
   })
+
+  it.each([true, false])(
+    'per-user server wrapper logs an unreachable BFF to the request logger (marked %p)',
+    async (synthetic) => {
+      mockSynthetic = synthetic
+      jest
+        .mocked(BffFetchModule.bffFetch)
+        .mockRejectedValueOnce(
+          new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } })
+        )
+      const server = await createBffFetchWithCookies([])
+      await server.fetch('cart').catch(() => {})
+      expect(
+        (synthetic ? mockMarkedLogger : logger).error
+      ).toHaveBeenLastCalledWith(
+        expect.objectContaining({ path: 'cart' }),
+        'BFF unreachable'
+      )
+    }
+  )
 })

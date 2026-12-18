@@ -12,6 +12,7 @@ import {
 import { createBffFetchServer } from './bff-fetch-server'
 import {
   getCorrelationId,
+  getRequestLogger,
   isSyntheticRequest,
 } from '@/lib/logger/logger-context'
 import type { BffFetchClient } from '../types'
@@ -44,7 +45,7 @@ export async function createBffFetchWithCookies(
     .join('; ')
 
   const [baseClient, correlationId, synthetic] = await Promise.all([
-    createBffFetchServer(),
+    getRequestLogger().then((logger) => createBffFetchServer({ logger })),
     getCorrelationId(),
     isSyntheticRequest(),
   ])
