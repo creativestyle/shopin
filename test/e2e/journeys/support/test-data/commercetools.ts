@@ -1,6 +1,6 @@
 import type { IntegrationTestData } from './types'
 
-// A code of the project: 10% off the cart total, any cart, no end date
+// A code of the project: 10% off the line items (not shipping), any cart, no end date
 const CT_DISCOUNT_CODE = {
   code: 'SAVE10',
   // commercetools rounds half to even by default (Cart priceRoundingMode)
@@ -18,6 +18,12 @@ const CT_DISCOUNT_CODE = {
 // to two categories, so the two-category test reports as not run until one is.
 // The brand attribute is labelled only in `en` and `de`, not per region, so the
 // storefront shows its first label, Brand, in both
+// The browse journey's product, sold in four cable lengths; without a variant asked for, its page shows the first
+const CT_MULTI_VARIANT_PRODUCT = {
+  path: '/p/shopin-xlr-microphone-cable',
+  shownVariantId: '1',
+}
+
 export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/microphones',
@@ -34,6 +40,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
+    multiVariantProduct: CT_MULTI_VARIANT_PRODUCT,
     localizedProduct: {
       path: '/p/shopin-xlr-microphone-cable',
       name: 'SHOPin XLR Microphone Cable',
@@ -69,6 +76,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
+    multiVariantProduct: CT_MULTI_VARIANT_PRODUCT,
     localizedProduct: {
       path: '/p/shopin-xlr-microphone-cable',
       name: 'SHOPin XLR Mikrofonkabel',

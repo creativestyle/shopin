@@ -15,12 +15,14 @@ import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { SHIPPING_METHOD_DELIVERY_TIME_FIELD } from '../schemas/shipping-method-custom'
 import { getLocalizedString } from '../helpers/get-localized-string'
-import { getLocalizedProductSlug } from '../helpers/get-localized-product-slug'
 import { calculateTaxFromCart } from '../helpers/calculate-tax-from-cart'
 import { createBasicPrice } from '../helpers/create-basic-price'
 import { stringifySelectableAttributeValue } from '../helpers/stringify-selectable-attribute-value'
 import { discountCodeReason } from '../helpers/discount-code'
-import type { CartApiResponse } from '../schemas/cart'
+import type {
+  CartApiResponse,
+  LineItemProductApiResponse,
+} from '../schemas/cart'
 import { mapVariantsToShopin } from './variants'
 import { parseColorPair } from '../helpers/color-utils'
 import { cartFields } from '../cart-fields'
@@ -31,14 +33,17 @@ const LINE_ITEM_DISPLAY_ATTRIBUTES = ['color', 'size']
 
 type CartLineItemApiResponse = NonNullable<CartApiResponse['lineItems']>[number]
 
-// Selectable attributes that differ across the expanded product's variants
+/** The line items' products by id */
+export type LineItemProducts = ReadonlyMap<string, LineItemProductApiResponse>
+
+// Selectable attributes that differ across the product's variants
 function mapLineItemVariantAttributes(
   item: CartLineItemApiResponse,
-  language: string
+  language: string,
+  product: LineItemProductApiResponse | undefined
 ): LineItemVariantAttributeResponse[] | undefined {
-  const product = item.product?.masterData?.current
-  const defs = item.product?.productType?.obj?.attributes
-  if (!product?.masterVariant || !defs || !item.variant) {
+  const defs = product?.productType?.obj?.attributes
+  if (!product || !defs || !item.variant) {
     return undefined
   }
 
@@ -99,7 +104,8 @@ function mapShippingAddress(
  */
 export function mapLineItems(
   cart: CartApiResponse,
-  language: string
+  language: string,
+  products?: LineItemProducts
 ): LineItemResponse[] {
   return (
     cart.lineItems?.map((item) => {
@@ -114,7 +120,7 @@ export function mapLineItems(
       const discountedCents = price?.discounted?.value.centAmount
       const currency = price?.value.currencyCode ?? cart.totalPrice.currencyCode
 
-      const productSlug = getLocalizedProductSlug(item.product, language)
+      const productSlug = getLocalizedString(item.productSlug, language)
 
       const attributes: Record<string, string> = {}
       for (const attr of item.variant?.attributes ?? []) {
@@ -126,7 +132,11 @@ export function mapLineItems(
           attributes[attr.name] = value
         }
       }
-      const variantAttributes = mapLineItemVariantAttributes(item, language)
+      const variantAttributes = mapLineItemVariantAttributes(
+        item,
+        language,
+        products?.get(item.productId)
+      )
 
       return {
         id: item.id,
@@ -194,7 +204,7 @@ export function calculateLineItemsDiscount(
   )
 }
 
-/** Shipping saving from a cart discount; the shipping row keeps showing the full price. */
+/** Shipping saving from a cart discount; the shipping price keeps the full and the reduced amount. */
 export function calculateShippingDiscount(
   shippingInfo: CartApiResponse['shippingInfo']
 ): number {
@@ -252,6 +262,7 @@ function mapShippingInfo(
     ),
     price: createBasicPrice(shippingInfo.price.centAmount, {
       currency: shippingInfo.price.currencyCode,
+      discountedPriceInCents: shippingInfo.discountedPrice?.value.centAmount,
     })!,
   }
 }
@@ -364,9 +375,10 @@ export function mapDiscountCodes(
 
 export function mapCartToResponse(
   cart: CartApiResponse,
-  language: string
+  language: string,
+  products?: LineItemProducts
 ): CartResponse {
-  const lineItems = mapLineItems(cart, language)
+  const lineItems = mapLineItems(cart, language, products)
 
   const lineItemsSubtotalCents = calculateLineItemsSubtotal(cart.lineItems)
   const customLineItemsSubtotalCents = calculateCustomLineItemsSubtotal(
@@ -380,10 +392,13 @@ export function mapCartToResponse(
     customLineItemsSubtotalCents
 
   const taxCents = calculateTaxFromCart(cart)
+  // commercetools reports it as one amount, without its share of items and shipping
+  const discountOnTotalCents =
+    cart.discountOnTotalPrice?.discountedAmount.centAmount ?? 0
   const totalDiscountCents =
     lineItemsDiscountCents +
     calculateShippingDiscount(cart.shippingInfo) +
-    (cart.discountOnTotalPrice?.discountedAmount.centAmount ?? 0)
+    discountOnTotalCents
   const discountCents = totalDiscountCents > 0 ? totalDiscountCents : undefined
   const grandTotalCents =
     cart.taxedPrice?.totalGross.centAmount ?? cart.totalPrice.centAmount
@@ -409,6 +424,10 @@ export function mapCartToResponse(
     subtotal: createBasicPrice(subtotalCents, { currency })!,
     tax: createBasicPrice(taxCents, { currency }),
     discountAmount: createBasicPrice(discountCents, { currency }),
+    discountOnTotal: createBasicPrice(
+      discountOnTotalCents > 0 ? discountOnTotalCents : undefined,
+      { currency }
+    ),
     discountCodes: mapDiscountCodes(cart.discountCodes),
     grandTotal,
     currency,

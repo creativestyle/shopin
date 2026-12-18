@@ -8,6 +8,7 @@ import { useCustomer } from '@/features/customer/customer-use-customer'
 import { AccountOverviewItem } from './account-overview-item'
 import { LogoutButton } from '@/features/auth/auth-logout-button'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
+import { useStoreConfig } from '@/features/store-config/store-config-provider'
 
 interface AccountOverviewProps {
   orderSlot?: ReactNode
@@ -17,6 +18,7 @@ export const AccountOverview: FC<AccountOverviewProps> = ({ orderSlot }) => {
   const t = useTranslations('account.myAccount')
   const router = useRouter()
   const { customer, isLoading } = useCustomer()
+  const { storeConfig } = useStoreConfig()
 
   if (isLoading) {
     return <LoadingSpinner className='size-8' />
@@ -66,6 +68,19 @@ export const AccountOverview: FC<AccountOverviewProps> = ({ orderSlot }) => {
             icon={ACCOUNT_NAVIGATION_ITEMS['my-data'].icon}
           />
         </div>
+
+        {storeConfig.returns && (
+          <div>
+            <AccountOverviewItem
+              label={t(ACCOUNT_NAVIGATION_ITEMS.returns.translationKeys.label)}
+              description={t(
+                ACCOUNT_NAVIGATION_ITEMS.returns.translationKeys.description!
+              )}
+              href={ACCOUNT_NAVIGATION_ITEMS.returns.href}
+              icon={ACCOUNT_NAVIGATION_ITEMS.returns.icon}
+            />
+          </div>
+        )}
       </div>
 
       <div className='flex justify-end'>

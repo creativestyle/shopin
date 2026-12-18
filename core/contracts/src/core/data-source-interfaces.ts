@@ -65,12 +65,13 @@ import {
   AddressResponse,
   UpdateAddressRequest,
 } from '@core/contracts/customer/address'
-import type { StoreConfigResponse } from '@core/contracts/store-config/store-config'
+import type { PlatformStoreConfig } from '@core/contracts/store-config/store-config'
 import type {
   GetOrdersRequest,
   OrderResponse,
   OrdersResponse,
 } from '@core/contracts/order/order'
+import type { CreateReturnRequest } from '@core/contracts/order/return'
 import type { SortOption } from '@config/constants'
 import type {
   WishlistResponse,
@@ -292,7 +293,10 @@ export interface CustomerLinkService {
   ): Promise<{ id: string; emailVerified: boolean } | null>
   create(identity: Identity, externalId: string): Promise<{ id: string }>
   attachExternalId(customerId: string, externalId: string): Promise<void>
-  /** At sign-in: what the guest (by its anonymous id) owns becomes the customer's, the guest cart included. */
+  /**
+   * At sign-in: what the guest (by its anonymous id) owns becomes the customer's, the guest cart included, joined to
+   * the customer's active cart by `mergeGuestCart` (`@core/integration-kit`).
+   */
   adoptGuest(anonymousId: string, customerId: string): Promise<void>
 }
 
@@ -300,6 +304,10 @@ export interface LoginService {
   login(loginRequest: LoginRequest): Promise<SignInResult>
 }
 
+/**
+ * A platform's own sign-up gives the new account a copy of the guest's cart, for its first sign-in on any device; the
+ * guest keeps theirs, merged into the copy at sign-in by `mergeGuestCart` (`@core/integration-kit`).
+ */
 export interface RegisterService {
   register(registerRequest: RegisterRequest): Promise<RegisterResponse>
 }
@@ -321,7 +329,7 @@ export interface AnonymousSessionService {
 }
 
 export interface StoreConfigService {
-  getStoreConfig(): Promise<StoreConfigResponse>
+  getStoreConfig(): Promise<PlatformStoreConfig>
 }
 
 export interface PageService {
@@ -394,8 +402,17 @@ export interface PaidOrderService {
 
 export interface OrderService {
   getOrder(orderId: string): Promise<OrderResponse>
-  /** Filters match the shown `orderNumber` and `orderState`; `total` counts the filtered orders. */
+  /** Filters match the shown `orderNumber` and `orderState`, and `withReturns` an order with `returnItems`; `total` counts the filtered orders. */
   getOrders(request?: GetOrdersRequest): Promise<OrdersResponse>
+  /**
+   * Records the items as requested on the customer's own order (else NotFoundException), at `version` (else
+   * ConflictException, which the BFF retries once after checking again); the BFF checks the items first.
+   */
+  createReturn(
+    orderId: string,
+    version: number,
+    request: CreateReturnRequest
+  ): Promise<OrderResponse>
 }
 
 export interface WishlistService {

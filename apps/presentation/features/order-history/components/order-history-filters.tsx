@@ -1,6 +1,6 @@
 'use client'
 
-import { FC, FormEvent, useState } from 'react'
+import { FC, FormEvent, useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import {
   ORDER_NUMBER_FILTER_MAX_LENGTH,
@@ -10,6 +10,7 @@ import {
 import { TextInput } from '@/components/ui/inputs/text-input'
 import { Select } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 
 // Radix Select items need a non-empty value
 const ALL_STATUSES = 'all'
@@ -20,21 +21,27 @@ export const ORDER_NUMBER_INPUT_ID = 'order-history-order-number'
 interface OrderHistoryFiltersProps {
   orderNumber?: string
   status?: OrderState
+  withReturns?: boolean
   hasFilters: boolean
   onOrderNumberChange: (orderNumber: string | undefined) => void
   onStatusChange: (status: OrderState | undefined) => void
+  /** Without it (returns off) there is no returns filter */
+  onWithReturnsChange?: (withReturns: boolean) => void
   onClear: () => void
 }
 
 export const OrderHistoryFilters: FC<OrderHistoryFiltersProps> = ({
   orderNumber,
   status,
+  withReturns = false,
   hasFilters,
   onOrderNumberChange,
   onStatusChange,
+  onWithReturnsChange,
   onClear,
 }) => {
   const t = useTranslations('orderHistory.filters')
+  const withReturnsId = useId()
   const tState = useTranslations('orderHistory.orderState')
 
   // What the shopper types; follows the URL's value when that changes (a search, clearing)
@@ -89,6 +96,21 @@ export const OrderHistoryFilters: FC<OrderHistoryFiltersProps> = ({
           onStatusChange(OrderStateSchema.safeParse(value).data)
         }
       />
+      {onWithReturnsChange && (
+        <div className='flex items-center gap-2'>
+          <Checkbox
+            id={withReturnsId}
+            checked={withReturns}
+            onCheckedChange={(checked) => onWithReturnsChange(checked === true)}
+          />
+          <label
+            htmlFor={withReturnsId}
+            className='text-sm'
+          >
+            {t('withReturns')}
+          </label>
+        </div>
+      )}
       {hasFilters && (
         <Button
           type='button'

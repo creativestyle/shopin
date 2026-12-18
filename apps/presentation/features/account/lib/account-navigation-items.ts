@@ -1,12 +1,21 @@
 import AppIcon from '@/public/icons/app.svg'
 import CartIcon from '@/public/icons/cart.svg'
+import ReturnsIcon from '@/public/icons/returns.svg'
 import UserIdIcon from '@/public/icons/user-id.svg'
 import { ComponentType, SVGProps } from 'react'
+import { SEARCH_PARAM_ORDER_WITH_RETURNS } from '@config/constants'
 
-type TranslationKey = 'overviewLabel' | 'ordersLabel' | 'myDataLabel'
-type DescriptionTranslationKey = 'ordersDescription' | 'myDataDescription'
+type TranslationKey =
+  | 'overviewLabel'
+  | 'ordersLabel'
+  | 'returnsLabel'
+  | 'myDataLabel'
+type DescriptionTranslationKey =
+  | 'ordersDescription'
+  | 'returnsDescription'
+  | 'myDataDescription'
 
-export type AccountPageKey = 'overview' | 'orders' | 'my-data'
+export type AccountPageKey = 'overview' | 'orders' | 'returns' | 'my-data'
 
 export type IconComponent = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -37,6 +46,15 @@ export const ACCOUNT_NAVIGATION_ITEMS: Record<
       description: 'ordersDescription',
     },
     icon: CartIcon,
+  },
+  // The order list filtered by returns; shown only while returns are on
+  'returns': {
+    href: `/account/orders?${SEARCH_PARAM_ORDER_WITH_RETURNS}=true`,
+    translationKeys: {
+      label: 'returnsLabel',
+      description: 'returnsDescription',
+    },
+    icon: ReturnsIcon,
   },
   'my-data': {
     href: '/account/my-data',

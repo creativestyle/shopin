@@ -96,7 +96,7 @@ function ComparisonTable({
           '[&_:is(th,td)]:px-6 max-lg:[&_:is(th,td)]:p-0',
           // Sticky header styling
           'max-lg:[&_thead>tr:last-child]:border-b-2 max-lg:[&_thead>tr:last-child]:border-gray-950',
-          'max-lg:[&_thead]:sticky max-lg:[&_thead]:top-0 max-lg:[&_thead]:bg-white',
+          'max-lg:[&_thead]:sticky max-lg:[&_thead]:top-[var(--top-bar-height,0px)] max-lg:[&_thead]:bg-white',
           'max-lg:[&_thead]:rounded-t-lg',
           className
         )}

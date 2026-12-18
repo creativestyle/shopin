@@ -21,6 +21,7 @@ import {
   fillAddressForm,
   findProductUrl,
   openRoute,
+  pickOtherVariant,
   readCartLineNames,
 } from './pages'
 import { ROUTES, TEST_DATA, uniqueEmail } from './test-data'
@@ -49,6 +50,39 @@ export async function addCartLineIn(
   const [name] = await readCartLineNames(page, 1)
   await page.close()
   return name
+}
+
+/** Fills an empty cart with two products: the test-data product with several variants, at another variant than its page shows and in two pieces, and one of the test-data category; returns the lines as the cart names them, and the variant picked. */
+export async function fillCartWithVariantAndQuantity(page: Page): Promise<{
+  lines: { name: string; quantity: number }[]
+  pickedVariantId: string
+}> {
+  expect(
+    ROUTES.multiVariantProductShown,
+    'test data of a product with several variants'
+  ).toBeTruthy()
+  await openRoute(page, ROUTES.multiVariantProductShown ?? '')
+  const pickedVariantId = await pickOtherVariant(page)
+  await addToBasket(page, pickedVariantId)
+  const [variantLine] = await readCartLineNames(page, 1)
+
+  await addProductToCart(page)
+  const otherLine = (await readCartLineNames(page, 2)).find(
+    (name) => name !== variantLine
+  )
+  expect(otherLine, 'a second line under another name').toBeTruthy()
+
+  await cartPage.increaseLineQuantity(page, variantLine, 2).click()
+  await expect(cartPage.lineQuantity(page, variantLine)).toHaveValue('2')
+  // The heading counts what the BFF answered, after the debounced update
+  await expect(cartPage.heading(page, 3)).toBeVisible()
+  return {
+    lines: [
+      { name: variantLine, quantity: 2 },
+      { name: otherLine ?? '', quantity: 1 },
+    ],
+    pickedVariantId,
+  }
 }
 
 /** Walks a guest from an empty cart to the review step with the test data and `paymentMethod`. */
@@ -125,9 +159,11 @@ export async function saveAddress(
   })
 }
 
-/** A cart with a product and every checkout step completed, ready for review. */
-export async function prepareCheckout(page: Page) {
-  await addProductToCart(page)
+/** A cart with a product and every checkout step completed, ready for review; `keepCart` checks out the cart's own lines instead. */
+export async function prepareCheckout(page: Page, { keepCart = false } = {}) {
+  if (!keepCart) {
+    await addProductToCart(page)
+  }
   const api = bffApi(page.context().request)
   const fullAddress = testDataAddress(uniqueEmail('checkout'))
   await api.put('cart/billing-address', fullAddress)
@@ -175,9 +211,12 @@ export async function startPaymentThroughBff(page: Page): Promise<string> {
   return new URL(paymentLink).pathname.split('/').pop() ?? ''
 }
 
-/** Places an order of one product through the BFF, paid on the mock payment provider; returns its number. */
-export async function placeOrderThroughBff(page: Page): Promise<string> {
-  await prepareCheckout(page)
+/** Places an order of one product through the BFF, paid on the mock payment provider; returns its number. `keepCart` orders the cart's own lines instead. */
+export async function placeOrderThroughBff(
+  page: Page,
+  { keepCart = false } = {}
+): Promise<string> {
+  await prepareCheckout(page, { keepCart })
   const paymentId = await startPaymentThroughBff(page)
   const api = bffApi(page.context().request)
   // The mock provider's pay link returns with result=paid
