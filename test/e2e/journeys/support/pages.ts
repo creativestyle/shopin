@@ -942,6 +942,12 @@ export const errorState = {
       .main(page)
       .getByRole('alert')
       .filter({ hasText: tPattern('common.errors.internalServerError') }),
+  /** The translated message a server-rendered page shows for a refused data request, which a retry cannot help. */
+  refused: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('alert')
+      .filter({ hasText: tPattern('common.errors.loadFailed') }),
   /** The retry the error state offers below its message. */
   retry: (page: Page) =>
     layout.main(page).getByRole('button', { name: tPattern('common.retry') }),
