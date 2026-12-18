@@ -272,4 +272,16 @@ describe('SearchPopup when the answer is for another term', () => {
     expect(mockRetry).toHaveBeenCalledTimes(1)
     expect(input).toHaveFocus()
   })
+
+  it('points the input at its results only while they are shown', async () => {
+    mockSearchFailed = true
+    const { user, input } = await openWithQuery()
+    expect(input).not.toHaveAttribute('aria-controls')
+
+    mockSearchFailed = false
+    await user.keyboard('r')
+    const resultsId = input.getAttribute('aria-controls') ?? ''
+    expect(resultsId).not.toBe('')
+    expect(document.getElementById(resultsId)).toBeInTheDocument()
+  })
 })
