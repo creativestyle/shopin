@@ -224,6 +224,115 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
 const NO_PRODUCT = 'no navigation entry lists a product'
 
 /**
+ * A cart of 3 of the product, 2 to one address and 1 to another, each with its own delivery method, then on one
+ * address again. Only for a port that has the split methods and a cart that says it is `splittable`.
+ */
+async function shippingSplit(
+  check: ReturnType<typeof checker>,
+  carts: PortServices['commerce']['cartService'],
+  productId: string
+) {
+  const { setShippingSplit, setSplitShippingMethod, removeShippingSplit } =
+    carts
+  const methods = [
+    setShippingSplit,
+    setSplitShippingMethod,
+    removeShippingSplit,
+  ]
+  if (!setShippingSplit || !setSplitShippingMethod || !removeShippingSplit) {
+    // all three or none: with only some, the BFF answers every split notSplittable
+    await check('setShippingSplit', undefined, async () =>
+      expect(
+        methods.every((method) => !method),
+        'some of setShippingSplit, setSplitShippingMethod and removeShippingSplit, not all three'
+      )
+    )
+    return
+  }
+  const next = await check('createCart', CartResponseSchema, () =>
+    carts.createCart()
+  )
+  if (!next?.splittable) {
+    return
+  }
+  const id = next.id
+  const added = await check('addToCart', CartResponseSchema, () =>
+    carts.addToCart(id, productId, undefined, 3)
+  )
+  const line = added?.lineItems.find((l) => l.productId === productId)?.id
+  if (!line) {
+    if (added) {
+      await check('addToCart', undefined, async () =>
+        expect(false, 'no line of the product to split')
+      )
+    }
+    return
+  }
+  const split = await check(
+    'setShippingSplit',
+    CartResponseSchema,
+    async () => {
+      const cart = await setShippingSplit.call(carts, id, [
+        {
+          key: 'home',
+          address: ADDRESS,
+          lines: [{ lineItemId: line, quantity: 2 }],
+        },
+        {
+          key: 'gift',
+          address: { ...ADDRESS, city: 'Hamburg' },
+          lines: [{ lineItemId: line, quantity: 1 }],
+        },
+      ])
+      const quantities = cart.shippingSplit?.map(({ key, address, lines }) => [
+        key,
+        address.city,
+        lines.find((l) => l.lineItemId === line)?.quantity,
+      ])
+      expect(
+        JSON.stringify(quantities) ===
+          JSON.stringify([
+            ['home', ADDRESS.city, 2],
+            ['gift', 'Hamburg', 1],
+          ]),
+        'the split does not send 2 to the first address and 1 to the second'
+      )
+      return cart
+    }
+  )
+  if (!split) {
+    return
+  }
+  for (const key of ['home', 'gift']) {
+    const methods = await check(
+      'getShippingMethods',
+      ShippingMethodsResponseSchema,
+      () => carts.getShippingMethods(id, key)
+    )
+    const shippingMethodId = methods?.shippingMethods[0]?.id ?? ''
+    await check('setSplitShippingMethod', CartResponseSchema, async () => {
+      const cart = await setSplitShippingMethod.call(
+        carts,
+        id,
+        key,
+        shippingMethodId
+      )
+      expect(
+        cart.shippingSplit?.find((s) => s.key === key)?.shippingInfo
+          ?.shippingMethodId === shippingMethodId,
+        `the address ${key} does not hold its delivery method`
+      )
+      return cart
+    })
+  }
+  await check('removeShippingSplit', CartResponseSchema, async () => {
+    const cart = await removeShippingSplit.call(carts, id)
+    expect(!cart.shippingSplit?.length, 'the cart is still split')
+    return cart
+  })
+}
+
+/**
  * The catalog part of the commerce contract: the reads a shop makes before any cart or customer, for a platform
  * the suite may only read from. Returns the problems; none when the catalog holds.
  */
@@ -775,6 +884,8 @@ export async function commerceContract({
     )
     return cart
   })
+
+  await shippingSplit(check, carts, listed.id)
 
   // Both need the customer's password at the platform, which a customer linked from an outside sign-in may not
   // have: a refusal is an answer, a returned customer must parse and hold the new email

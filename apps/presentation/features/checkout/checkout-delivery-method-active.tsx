@@ -13,11 +13,21 @@ import { useSetShippingMethod } from './hooks/use-set-shipping-method'
 import { useDeliveryMethodSelection } from './hooks/use-delivery-method-selection'
 import { useCart } from '@/features/cart/cart-use-cart'
 import { DeliveryMethodOptions } from './components/delivery-method/delivery-method-options'
+import { DeliveryMethodSplit } from './components/delivery-method/delivery-method-split'
 import { debounce } from '@/lib/debounce'
 
 const SHIPPING_METHOD_UPDATE_DELAY = 500
 
 export function DeliveryMethodActive() {
+  const { cart } = useCart()
+  return cart?.shippingSplit?.length ? (
+    <DeliveryMethodSplit />
+  ) : (
+    <DeliveryMethodSingle />
+  )
+}
+
+function DeliveryMethodSingle() {
   const t = useTranslations('checkout.deliveryMethod')
   const { handleNextStep } = useCheckoutNavigation('deliveryMethod')
   const buttonLabel = useCheckoutButtonLabel('deliveryMethod')

@@ -143,6 +143,8 @@ describe('mock customer, cart and order ownership', () => {
     assert.partialDeepStrictEqual(copy, {
       lineItems: [{ productId: 'p-1', quantity: 2 }],
       itemCount: 2,
+      // a cart like any other: it can ship to several addresses
+      splittable: true,
     })
     // this device: the guest cart joins the copy, its line not counted twice
     services.useToken(signIn(customerId, guest.accessToken).accessToken)

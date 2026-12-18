@@ -8,6 +8,10 @@ export const checkoutKeys = {
     setAddress: () => [...checkoutKeys.all, 'mutations', 'setAddress'] as const,
     setShippingMethod: () =>
       [...checkoutKeys.all, 'mutations', 'setShippingMethod'] as const,
+    setShippingSplit: () =>
+      [...checkoutKeys.all, 'mutations', 'setShippingSplit'] as const,
+    removeShippingSplit: () =>
+      [...checkoutKeys.all, 'mutations', 'removeShippingSplit'] as const,
     setPaymentMethod: () =>
       [...checkoutKeys.all, 'mutations', 'setPaymentMethod'] as const,
     initiatePayment: () =>
@@ -17,6 +21,9 @@ export const checkoutKeys = {
 
 export const shippingMethodsKeys = {
   all: [...checkoutKeys.all, 'shippingMethods'] as const,
+  // One address's methods of a split cart
+  forSplit: (splitKey: string) =>
+    [...shippingMethodsKeys.all, splitKey] as const,
 }
 
 export const paymentMethodsKeys = {

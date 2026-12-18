@@ -64,6 +64,21 @@ the rows do not add up to the total. The cart port contract
 discount is at most `subtotal` plus full shipping, and the rows add up to `grandTotal`. Give its setup a
 `shippingAddress` your platform ships to, so shipping is in the sum.
 
+Shipping one cart to several addresses is optional: a cart service that has `setShippingSplit`,
+`setSplitShippingMethod` and `removeShippingSplit` (all three) and answers `splittable: true` on a cart gets the
+checkout's "Ship to several addresses"; `getShippingMethods` with a split key answers that address's methods, and the
+cart and order carry `shippingSplit` (address, delivery method and the quantity of each line per address). One
+without them leaves all three out. The rules, which the mock's `cart.service.ts` follows:
+
+- A split replaces the previous one, its delivery methods included, and unsets the cart's single method. Each new
+  address starts with your default method for it, or none: the checkout preselects the default either way.
+- More of a line than the cart holds is a `ShippingSplitError('overAssigned')`; a cart that cannot split,
+  `notSplittable`; an address no method serves, `noShippingMethod`.
+- Setting one shipping address or one shipping method ends the split.
+- A lowered line quantity is taken from the last addresses first, and a removed line from every address. A raised
+  quantity stays partly unassigned until the shopper splits again. Payment does not start while a quantity is
+  unassigned, an address has no method, or an address receives no items.
+
 The store config lists at least one shipping country, each one also among the project countries: the checkout
 shipping address offers only the shipping countries; billing addresses and the address book offer the project
 countries.
