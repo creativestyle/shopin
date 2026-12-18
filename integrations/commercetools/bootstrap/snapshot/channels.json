@@ -1,0 +1,12 @@
+[
+  {
+    "key": "us-distribution",
+    "roles": ["ProductDistribution"],
+    "name": { "en-US": "US distribution", "de-DE": "US-Vertrieb" }
+  },
+  {
+    "key": "eu-distribution",
+    "roles": ["ProductDistribution"],
+    "name": { "en-US": "EU distribution", "de-DE": "EU-Vertrieb" }
+  }
+]

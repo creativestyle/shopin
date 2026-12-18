@@ -1,0 +1,38 @@
+[
+  {
+    "key": "shopin-cart",
+    "name": { "en-US": "SHOPin cart", "de-DE": "SHOPin-Warenkorb" },
+    "resourceTypeIds": ["order"],
+    "fieldDefinitions": []
+  },
+  {
+    "key": "shopin-shipping-method",
+    "name": { "en-US": "SHOPin shipping method", "de-DE": "SHOPin-Versandart" },
+    "resourceTypeIds": ["shipping-method"],
+    "fieldDefinitions": [
+      {
+        "name": "deliveryTime",
+        "type": { "name": "LocalizedString" },
+        "required": false,
+        "label": { "en-US": "Delivery time", "de-DE": "Lieferzeit" },
+        "inputHint": "SingleLine"
+      }
+    ]
+  },
+  {
+    "key": "shopin-price",
+    "name": { "en-US": "SHOPin price", "de-DE": "SHOPin-Preis" },
+    "resourceTypeIds": ["product-price"],
+    "fieldDefinitions": [
+      {
+        "name": "recommendedRetailPrice",
+        "type": { "name": "Number" },
+        "required": false,
+        "label": {
+          "en-US": "Recommended retail price (cents)",
+          "de-DE": "Unverbindliche Preisempfehlung (Cent)"
+        }
+      }
+    ]
+  }
+]

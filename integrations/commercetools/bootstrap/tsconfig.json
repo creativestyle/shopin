@@ -1,0 +1,12 @@
+{
+  "extends": [
+    "@core/typescript-config/nestjs.json",
+    "@core/typescript-config/integration.json"
+  ],
+  "compilerOptions": {
+    "outDir": "dist",
+    "types": ["node"]
+  },
+  "include": ["src"],
+  "exclude": ["dist", "node_modules"]
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "key": "us-store",
+    "name": { "en-US": "US store", "de-DE": "US-Shop" },
+    "languages": ["en-US"],
+    "countries": [{ "code": "US" }],
+    "distributionChannels": [{ "typeId": "channel", "key": "us-distribution" }]
+  },
+  {
+    "key": "eu-store",
+    "name": { "en-US": "EU store", "de-DE": "EU-Shop" },
+    "languages": ["de-DE"],
+    "countries": [{ "code": "DE" }],
+    "distributionChannels": [{ "typeId": "channel", "key": "eu-distribution" }]
+  }
+]

@@ -1,0 +1,47 @@
+[
+  {
+    "key": "shopin-product",
+    "name": "SHOPin product",
+    "description": "Variants by color and size, with the lowest price of the last 30 days per currency",
+    "attributes": [
+      {
+        "name": "color",
+        "type": { "name": "text" },
+        "label": { "en-US": "Color", "de-DE": "Farbe" },
+        "isRequired": false,
+        "attributeConstraint": "None",
+        "isSearchable": true
+      },
+      {
+        "name": "size",
+        "type": { "name": "text" },
+        "label": { "en-US": "Size", "de-DE": "Größe" },
+        "isRequired": false,
+        "attributeConstraint": "None",
+        "isSearchable": true
+      },
+      {
+        "name": "30_day_price_USD",
+        "type": { "name": "money" },
+        "label": {
+          "en-US": "Lowest price in 30 days (USD)",
+          "de-DE": "Niedrigster Preis in 30 Tagen (USD)"
+        },
+        "isRequired": false,
+        "attributeConstraint": "None",
+        "isSearchable": false
+      },
+      {
+        "name": "30_day_price_EUR",
+        "type": { "name": "money" },
+        "label": {
+          "en-US": "Lowest price in 30 days (EUR)",
+          "de-DE": "Niedrigster Preis in 30 Tagen (EUR)"
+        },
+        "isRequired": false,
+        "attributeConstraint": "None",
+        "isSearchable": false
+      }
+    ]
+  }
+]
