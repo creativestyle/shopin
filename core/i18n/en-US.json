@@ -841,6 +841,7 @@
     "loading": "Loading...",
     "loadError": "Your search results could not be loaded.",
     "retry": "Try again",
+    "productsFound": "{count, plural, one {# product found} other {# products found}}",
     "errors": {
       "queryMinLength": "Search query must be at least 3 characters",
       "queryMaxLength": "Search query is too long"

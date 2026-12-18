@@ -30,27 +30,32 @@ jest.mock('@/components/ui/product-card', () => ({
 let mockAnswerQuery: string | null = null // null: the answer is for the field
 let mockSearchLoading = false
 let mockSearchFailed = false
+let mockNoMatch = false
 const mockRetry = jest.fn()
 afterEach(() => {
   mockAnswerQuery = null
   mockSearchLoading = false
   mockSearchFailed = false
+  mockNoMatch = false
   mockRetry.mockClear()
+  jest.restoreAllMocks()
 })
 jest.mock('@/features/searchResults/use-product-search', () => ({
   useProductSearch: (query: string) => ({
     results:
-      query.length >= MIN_SEARCH_QUERY_LENGTH
-        ? {
-            suggestions: ['shirt', 'shirt red'],
-            products: [
-              { id: '1', slug: 'blue-shirt', name: 'Blue Shirt' },
-              { id: '2', slug: 'red-shirt', name: 'Red Shirt' },
-            ],
-            facets: [],
-            total: 2,
-          }
-        : null,
+      query.length < MIN_SEARCH_QUERY_LENGTH
+        ? null
+        : mockNoMatch
+          ? { suggestions: [], products: [], total: 0 }
+          : {
+              suggestions: ['shirt', 'shirt red'],
+              products: [
+                { id: '1', slug: 'blue-shirt', name: 'Blue Shirt' },
+                { id: '2', slug: 'red-shirt', name: 'Red Shirt' },
+              ],
+              facets: [],
+              total: 2,
+            },
     resultsQuery: mockAnswerQuery ?? query,
     isLoading: mockSearchLoading,
     isError: mockSearchFailed,
@@ -209,6 +214,46 @@ describe('SearchPopup status region', () => {
     await user.type(screen.getByRole('textbox'), 'shi')
     expect(screen.getByRole('status')).toBe(status)
     expect(status).toHaveTextContent('common.loading')
+  })
+
+  it('announces the product count once the answer for the term has landed', async () => {
+    // The shared next-intl mock drops values: show the count after the key
+    const intl = jest.requireMock<{
+      useTranslations: (ns: string) => (key: string) => string
+    }>('next-intl')
+    const translations = intl.useTranslations
+    jest.spyOn(intl, 'useTranslations').mockImplementation((ns) => {
+      const t = translations(ns)
+      return Object.assign(
+        (key: string, values?: { count?: number }) =>
+          `${t(key)} ${values?.count ?? ''}`,
+        t
+      )
+    })
+    render(
+      <SearchPopup
+        open
+        onOpenChange={jest.fn()}
+      />
+    )
+    const status = screen.getByRole('status')
+
+    await userEvent.type(screen.getByRole('textbox'), 'shi')
+    expect(status).toHaveTextContent('searchResults.productsFound 2')
+  })
+
+  it('announces no results once the answer for the term has none', async () => {
+    mockNoMatch = true
+    render(
+      <SearchPopup
+        open
+        onOpenChange={jest.fn()}
+      />
+    )
+    const status = screen.getByRole('status')
+
+    await userEvent.type(screen.getByRole('textbox'), 'shi')
+    expect(status).toHaveTextContent('common.noSearchProducts')
   })
 })
 

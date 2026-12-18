@@ -249,7 +249,21 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
               role='status'
               className='text-center text-sm text-gray-500'
             >
-              {isWaiting ? t('loading') : isError && tResults('loadError')}
+              {isWaiting
+                ? t('loading')
+                : isError
+                  ? tResults('loadError')
+                  : results && (
+                      // The outcome is shown below already: only announced
+                      <span className='sr-only'>
+                        {hasResults
+                          ? tResults('productsFound', { count: results.total })
+                          : t.rich('noSearchProducts', {
+                              query,
+                              bold: boldRenderer,
+                            })}
+                      </span>
+                    )}
             </p>
             {!isWaiting && isError && (
               <Button
