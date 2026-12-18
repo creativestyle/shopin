@@ -84,6 +84,9 @@ function createService(body: unknown) {
     updateCartWithActions: mock.fn<(...args: unknown[]) => Promise<unknown>>(
       async () => ({})
     ),
+    mapCart: mock.fn<(...args: unknown[]) => Promise<unknown>>(
+      async () => ({})
+    ),
   }
   const service = new CartPaymentService(
     { getClient: async () => client } as never,
@@ -132,6 +135,7 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 
       assert.equal(createPayment.mock.callCount(), 0)
       assert.equal(cartService.updateCartWithActions.mock.callCount(), 0)
+      assert.equal(cartService.mapCart.mock.callCount(), 1)
     })
   }
 
