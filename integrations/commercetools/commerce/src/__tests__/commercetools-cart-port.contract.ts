@@ -19,6 +19,7 @@ import { fakeStores } from './fake-stores'
 
 // What a developer adds to CART_WRITABLE_FIELDS for the field the project's Type holds
 const writable = CART_WRITABLE_FIELDS as string[]
+const declared = [...writable]
 writable.push('giftMessage')
 
 const language = I18N_CONFIG.defaultLocale
@@ -40,7 +41,7 @@ before(async () => {
   })
 })
 after(async () => {
-  writable.length = 0
+  writable.splice(0, writable.length, ...declared)
   await project?.cleanUp()
 })
 

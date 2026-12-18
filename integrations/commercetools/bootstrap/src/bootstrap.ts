@@ -187,11 +187,12 @@ async function run(deps: Deps, used: { admin: boolean }): Promise<void> {
       `Created the shop's API client ${client.clientId}; its id and secret are in ${deps.envFile}.`
     )
   }
-  await switchOnIndexing(call, log, deps.wait)
+  // before indexing, which can stop the run: a rerun creates nothing and would not say it
   if (createClient || report.some(({ created }) => created)) {
     // the BFF reads the API client and the product types once, at start
     log('Restart a running BFF (npm run dev) to use what was set up.')
   }
+  await switchOnIndexing(call, log, deps.wait)
 }
 
 /** Sets up the project for the shop config; 0 when done, 1 when it stopped (the reason is logged). */

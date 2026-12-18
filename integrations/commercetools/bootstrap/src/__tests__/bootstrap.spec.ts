@@ -528,6 +528,8 @@ describe('Product Search indexing', () => {
     const { code, out } = await run(project, { env: ADMIN_ENV })
     assert.equal(code, 1)
     assert.match(out, /indexing did not start \(status Deactivated\)/)
+    // what was created before the stop still needs the restart
+    assert.match(out, /Restart a running BFF/)
     assert.match(out, /delete the admin API client/)
     assert.doesNotMatch(out, /still indexing|finished/)
   })

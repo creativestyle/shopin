@@ -26,10 +26,13 @@ function terminalAsk(): Ask {
       // raw mode: the terminal itself echoes nothing, readline echoes through the muted output
       terminal: true,
     })
-    process.stdout.write(question)
+    // a plain question is readline's prompt, so it redraws it; a secret's is written once, before the output mutes
+    if (secret) {
+      process.stdout.write(question)
+    }
     muted = secret
     try {
-      return (await prompt.question('')).trim()
+      return (await prompt.question(secret ? '' : question)).trim()
     } finally {
       muted = false
       prompt.close()
