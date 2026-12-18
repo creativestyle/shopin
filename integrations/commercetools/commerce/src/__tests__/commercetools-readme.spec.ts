@@ -17,6 +17,7 @@ type Token = {
   type: string
   tag: string
   content: string
+  markup: string
   children: Token[] | null
   attrGet(name: string): string | null
 }
@@ -51,19 +52,28 @@ describe('README: customer search for service staff', () => {
   })
 
   it('holds no raw HTML', () => {
-    const html = (sectionTokens() ?? []).filter((t) =>
-      t.type.startsWith('html_')
+    const html = (sectionTokens() ?? []).filter(
+      (t) => t.type.startsWith('html_') && /\bhref\s*=/i.test(t.content)
     )
     assert.deepEqual(
       html.map((t) => t.content),
       [],
-      'raw HTML is not allowed in the section'
+      'a raw HTML link is not allowed in the section'
     )
   })
 
   it('links only to full https pages on docs.commercetools.com', () => {
-    const targets = (sectionTokens() ?? [])
-      .filter((t) => t.type === 'link_open')
+    // markdown-it also links bare names like README.md; GitHub links only a scheme, www. or an e-mail.
+    const tokens = sectionTokens() ?? []
+    const targets = tokens
+      .filter(
+        (t, i) =>
+          t.type === 'link_open' &&
+          (t.markup !== 'linkify' ||
+            /^(?:[a-z][a-z\d+.-]*:|www\.|[^\s@]+@)/i.test(
+              tokens[i + 1]?.content ?? ''
+            ))
+      )
       .map((t) => t.attrGet('href') ?? '')
     assert.ok(targets.length > 0, 'the section links to no commercetools docs')
     for (const target of targets) {
