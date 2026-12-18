@@ -11,7 +11,7 @@ import { getCommonErrorMessage } from '@/lib/error-translation-keys'
 import { HttpError } from '@/lib/error-utils'
 import { JsonLd } from '@/features/seo/json-ld'
 import { buildBreadcrumbJsonLd } from '@/features/seo/build-breadcrumb-json-ld'
-import { tryGetSiteBaseUrl } from '@/lib/site-url'
+import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
 
 interface ProductCollectionPageProps {
   slug: string

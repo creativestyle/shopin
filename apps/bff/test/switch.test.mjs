@@ -58,6 +58,9 @@ if (!CASES.skip) {
     commerce: ['mock', 'mock-b'],
     auth: ['mock', 'standin'],
   })
+  wiring.config.auth.push('unset')
+  // a .env cannot set it: the demo starts without the integration that needs it
+  delete process.env.STANDIN_UNSET_KEY
   wiring.installed.push(
     { id: 'mock-b', integration: mockCommerce.integration },
     {
@@ -68,6 +71,20 @@ if (!CASES.skip) {
           name: 'Stand-in',
           description: 'test',
           env: [],
+          options: {},
+        },
+        module: StandInAuthModule,
+        port: 'STANDIN_AUTH',
+      },
+    },
+    {
+      id: 'unset',
+      integration: {
+        descriptor: {
+          category: 'auth',
+          name: 'Unset',
+          description: 'test',
+          env: ['STANDIN_UNSET_KEY'],
           options: {},
         },
         module: StandInAuthModule,
@@ -207,3 +224,15 @@ test('a selection that cannot work is the defaults', CASES, async () => {
     ['shop', 'mock', 'mock']
   )
 })
+
+test(
+  'an integration whose variables are unset is left out, and a selection naming it is the defaults',
+  CASES,
+  async () => {
+    const shopper = visitor()
+    shopper.switchTo('mock_none_mock_mock_unset')
+    const { body } = await shopper.get('/bff/capabilities')
+    assert.deepEqual(body.leftOut, { auth: ['unset'] })
+    assert.deepEqual([body.selection, body.integrations.auth], ['shop', 'mock'])
+  }
+)

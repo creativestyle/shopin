@@ -7,7 +7,8 @@ import { t, type Locale } from '../journeys/support/i18n'
 
 /**
  * Pages of the maintenance storefront's mock BFF that render when the shop is open. `en` is the default locale,
- * whose prefix next-intl redirects away (`localePrefix: 'as-needed'`), so its page has none.
+ * whose prefix next-intl redirects away (`localePrefix: 'as-needed'`), so its page has none and opens in English unless
+ * the browser prefers another shop language (`localeDetection: true`).
  */
 export const MAINTENANCE_PAGES = {
   en: '/p/blue-shirt',

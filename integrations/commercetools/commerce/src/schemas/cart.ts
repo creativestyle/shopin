@@ -115,6 +115,32 @@ const AddressApiResponseSchema = z.object({
   email: z.string().optional(),
 })
 
+// `id` is the line item's (or custom line item's) id
+const DeliveryItemApiResponseSchema = z.object({
+  id: z.string(),
+  quantity: z.number().int().nonnegative(),
+})
+
+const ParcelApiResponseSchema = z.object({
+  id: z.string(),
+  trackingData: z
+    .object({
+      trackingId: z.string().optional(),
+      carrier: z.string().optional(),
+      isReturn: z.boolean().optional(),
+    })
+    .optional(),
+})
+
+export const DeliveryApiResponseSchema = z.object({
+  id: z.string(),
+  createdAt: z.string(),
+  items: z.array(DeliveryItemApiResponseSchema),
+  parcels: z.array(ParcelApiResponseSchema),
+})
+
+export type DeliveryApiResponse = z.infer<typeof DeliveryApiResponseSchema>
+
 const ShippingInfoApiResponseSchema = z
   .object({
     shippingMethodName: z.string(),
@@ -135,6 +161,8 @@ const ShippingInfoApiResponseSchema = z
           .optional(),
       })
       .optional(),
+    // Only on an order
+    deliveries: z.array(DeliveryApiResponseSchema).optional(),
   })
   .optional()
 

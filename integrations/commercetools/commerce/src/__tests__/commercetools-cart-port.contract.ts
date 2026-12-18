@@ -1,6 +1,6 @@
 // The cart port contract against a real commercetools project. Not part of `npm run test`: run it with
 // `npm run test:contract -w @integrations/commercetools-commerce`, the COMMERCETOOLS_* variables of .env exported. The
-// product and the cart Type are found in the project; the two discount codes are created and deleted (see the README).
+// product and the cart Type are found in the project; the discount codes are created and deleted (see the README).
 import { randomUUID } from 'node:crypto'
 import { after, before } from 'node:test'
 import { ConfigService } from '@nestjs/config'
@@ -23,12 +23,14 @@ const codes: [string, string] = [
   `SHOPIN-CONTRACT-${run}-A`,
   `SHOPIN-CONTRACT-${run}-B`,
 ]
+const notYetValid = `SHOPIN-CONTRACT-${run}-LATER`
 const server = new ServerClientService(new ConfigService(process.env))
 let project: Awaited<ReturnType<typeof prepareContractProject>> | undefined
 
 before(async () => {
   project = await prepareContractProject(server.getClient(), {
     codes,
+    notYetValid,
     currency: resolveCurrencyFromLanguage(language),
     country: resolveCountryFromLanguage(language),
   })
@@ -59,6 +61,8 @@ describeCartPortContract('commercetools', {
   discountCodes: {
     valid: codes,
     invalid: `SHOPIN-NO-SUCH-CODE-${randomUUID()}`,
+    notYetValid,
   },
   writableField: 'giftMessage',
+  product: () => ({ productId: project!.productId }),
 })

@@ -17,6 +17,12 @@ const MOCK_BROWSE = {
   productName: 'Oriental Cotton Computer',
 }
 
+// Without a variant asked for, the mock's product page shows its first generated variant
+const MOCK_MULTI_VARIANT_PRODUCT = {
+  path: '/p/e2e-regular-product',
+  shownVariantId: '1',
+}
+
 // The mock names products and slugs alike in every locale
 const MOCK_LOCALIZED_PRODUCT = {
   path: '/p/e2e-regular-product',
@@ -45,6 +51,7 @@ const MOCK_PRICED_PRODUCT = {
 
 export const MOCK_DATA: IntegrationTestData = {
   'en-US': {
+    // The mock's LOCALIZED_CATEGORY (integrations/mock/commerce): its slug differs per locale
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'shirt',
     noMatchTerm: 'zzzqx',
@@ -56,6 +63,7 @@ export const MOCK_DATA: IntegrationTestData = {
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
@@ -89,7 +97,7 @@ export const MOCK_DATA: IntegrationTestData = {
     storePricedProduct: { ...MOCK_PRICED_PRODUCT, priceInCents: 12900 },
   },
   'de-DE': {
-    categoryPath: '/c/e2e-journeys',
+    categoryPath: '/c/e2e-reisen',
     searchTerm: 'hemd',
     noMatchTerm: 'zzzqx',
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
@@ -100,6 +108,7 @@ export const MOCK_DATA: IntegrationTestData = {
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
