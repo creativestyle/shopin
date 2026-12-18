@@ -17,21 +17,21 @@ describe('getPageError', () => {
   it.each([
     [
       'no status (BFF unreachable, dropped socket)',
-      new Error('fetch failed'),
       'errors.internalServerError',
+      new Error('fetch failed'),
     ],
-    ['429', new RateLimitError(), 'errors.tooManyRequests'],
+    ['429', 'errors.tooManyRequests', new RateLimitError()],
     [
       '500',
-      new Error('500 Internal Server Error (BFF GET /x)'),
       'errors.internalServerError',
+      new Error('500 Internal Server Error (BFF GET /x)'),
     ],
     [
       '503',
-      new Error('503 Service Unavailable (BFF GET /x)'),
       'errors.internalServerError',
+      new Error('503 Service Unavailable (BFF GET /x)'),
     ],
-  ])('offers a retry for %s, with %s', async (_, error, message) => {
+  ])('offers a retry for %s, with %s', async (_, message, error) => {
     expect(await getPageError(error, tCommon)).toEqual({
       message,
       retryable: true,
@@ -39,15 +39,15 @@ describe('getPageError', () => {
   })
 
   it.each([
-    ['400', new Error('400 Bad Request (BFF GET /x)'), 'errors.loadFailed'],
-    ['403', new Error('403 Forbidden (BFF GET /x)'), 'errors.loadFailed'],
-    ['404', new Error('404 Not Found (BFF GET /x)'), 'errors.loadFailed'],
+    ['400', 'errors.loadFailed', new Error('400 Bad Request (BFF GET /x)')],
+    ['403', 'errors.loadFailed', new Error('403 Forbidden (BFF GET /x)')],
+    ['404', 'errors.loadFailed', new Error('404 Not Found (BFF GET /x)')],
     [
       'a ZodError (slug over 255 characters)',
-      zodErrorOf(() => ProductSlugSchema.parse('a'.repeat(256))),
       'errors.loadFailed',
+      zodErrorOf(() => ProductSlugSchema.parse('a'.repeat(256))),
     ],
-  ])('offers no retry for %s, with %s', async (_, error, message) => {
+  ])('offers no retry for %s, with %s', async (_, message, error) => {
     expect(await getPageError(error, tCommon)).toEqual({
       message,
       retryable: false,
