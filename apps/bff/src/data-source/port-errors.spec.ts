@@ -13,6 +13,7 @@ describe('portError', () => {
     ['bad-request', 400],
     ['bad-gateway', 502],
     ['unavailable', 503],
+    ['rate-limited', 503],
     ['timeout', 504],
   ])(
     'turns %s into %i, keeping the platform error as the cause',

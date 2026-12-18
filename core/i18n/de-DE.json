@@ -53,6 +53,7 @@
     "showAllResults": "Alle Ergebnisse anzeigen",
     "noSuggestions": "<bold>0</bold> Ergebnisse",
     "noSearchProducts": "Entschuldigung - wir konnten keine Ergebnisse für <bold>\"{query}\"</bold> finden.",
+    "searchUnavailable": "Die Suche ist gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal.",
     "scrollableDialogContent": "Scrollbarer Dialoginhalt",
     "quantitySwitcher": {
       "label": "Menge",
@@ -89,7 +90,8 @@
     },
     "loading": "Lädt...",
     "loadingAriaLabel": "Lädt...",
-    "noDataFound": "Keine Daten gefunden",
+    "contentFallbackTitle": "Willkommen in unserem Shop",
+    "contentFallbackText": "Unsere Produkte finden Sie im Menü oben oder über die Suche.",
     "errors": {
       "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
       "internalServerError": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
@@ -100,6 +102,10 @@
     "title": "Seite nicht gefunden",
     "description": "Die gesuchte Seite existiert nicht oder wurde verschoben.",
     "backHome": "Zurück zur Startseite"
+  },
+  "maintenance": {
+    "title": "Wir sind bald zurück",
+    "message": "Der Shop wird gerade gewartet. Bitte versuchen Sie es später erneut."
   },
   "draftMode": {
     "label": "Vorschaumodus: Sie sehen unveröffentlichte Inhalte",
@@ -154,7 +160,8 @@
     "seo": {
       "about": "Über dieses Produkt"
     },
-    "details": "Details"
+    "details": "Details",
+    "optionChanged": "{option} geändert zu {value}"
   },
   "productCollection": {
     "sorting": {
@@ -340,10 +347,10 @@
       "passwordLabel": "Passwort",
       "confirmPasswordLabel": "Passwort bestätigen",
       "termsTextPrefix": "Ich habe die ",
-      "termsLink": "Teilnahmebedingungen",
-      "termsTextMiddle": " dieses Shops gelesen und bin damit einverstanden, auf die ",
+      "termsLink": "AGB",
+      "termsTextMiddle": " gelesen und bin damit einverstanden, auf die ",
       "privacyLink": "Datenschutzerklärung",
-      "termsTextSuffix": " bin ich hingewiesen worden.",
+      "termsTextSuffix": " hingewiesen worden zu sein.",
       "submitButton": "kostenlos registrieren",
       "submitting": "Wird registriert...",
       "success": "Registrierung erfolgreich",
@@ -608,13 +615,26 @@
     "shipping": "Versand",
     "items": "Artikel",
     "artNrLabel": "Art.-Nr.: {sku}",
-    "qtyLabel": "Menge:",
+    "unitPrice": "Stückpreis",
+    "quantity": "Menge",
+    "lineTotal": "Summe",
     "subtotal": "Zwischensumme",
+    "discount": "Rabatt",
+    "discountCodes": "Rabattcodes: {codes}",
     "shippingWithMethod": "Versand ({method})",
     "tax": "MwSt.",
     "total": "Gesamt",
     "shippingAddress": "Versandadresse",
     "billingAddress": "Rechnungsadresse",
+    "deliveries": "Lieferungen",
+    "deliveryNumber": "Lieferung {number}",
+    "deliveryShippedOn": "Versendet am {date}",
+    "parcels": "Pakete",
+    "trackingNumber": "Sendungsnummer: {trackingNumber}",
+    "trackParcel": "Sendung verfolgen",
+    "trackingPending": "Paket noch ohne Sendungsverfolgung",
+    "trackParcelLabel": "Sendung verfolgen {trackingNumber} (öffnet in einem neuen Tab)",
+    "trackParcelNewTab": "Sendung verfolgen (öffnet in einem neuen Tab)",
     "columns": {
       "products": "Produkte",
       "date": "Datum",
@@ -658,6 +678,15 @@
       "Complete": "Abgeschlossen",
       "Delivered": "Zugestellt",
       "Cancelled": "Storniert"
+    },
+    "filters": {
+      "label": "Bestellungen filtern",
+      "orderNumber": "Bestellnummer",
+      "search": "Suchen",
+      "status": "Status",
+      "allStatuses": "Alle Status",
+      "clear": "Filter zurücksetzen",
+      "noMatches": "Keine Bestellungen entsprechen Ihren Filtern."
     }
   },
   "carousel": {
@@ -842,6 +871,7 @@
     "alsoSwitches": "Wechselt auch:",
     "notAvailable": "Nicht verfügbar",
     "requires": "erfordert",
+    "notConfigured": "Nicht verfügbar: in dieser Demo nicht eingerichtet",
     "categories": {
       "commerce": "Commerce",
       "search": "Suche",

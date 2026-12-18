@@ -12,6 +12,7 @@ page names a file, that file is the source of truth.
 | [Swapping the sign-in](swapping-sign-in.md)                 | Using another sign-in than the commerce platform's own               |
 | [Upgrading](upgrading.md)                                   | Taking a newer SHOPin into your shop                                 |
 | [Deploying the demo](deploying-the-demo.md)                 | The hosted demo store: what each deploy needs                        |
+| [Failure modes](failure-modes.md)                           | What the shopper sees when a platform fails; retries and the breaker |
 
 Start with the [README](../README.md) (what SHOPin does, the first 10 minutes) and
 [integrations/README.md](../integrations/README.md) (the integration packages and their boundaries).

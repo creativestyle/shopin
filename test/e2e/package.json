@@ -20,11 +20,12 @@
     "e2e:demo": "ts-node --project tsconfig.json scripts/e2e.ts --demo"
   },
   "devDependencies": {
-    "@config/shop": "*",
-    "@core/integration-kit": "*",
+    "@axe-core/playwright": "4.14.1",
     "@config/constants": "*",
+    "@config/shop": "*",
     "@core/contracts": "*",
     "@core/eslint-config": "*",
+    "@core/integration-kit": "*",
     "@core/prettier-config": "*",
     "@lhci/cli": "0.16.1",
     "@playwright/test": "^1.51.0",

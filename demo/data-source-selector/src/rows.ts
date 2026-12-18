@@ -27,13 +27,19 @@ export interface Option extends InstalledChoice {
   selection?: string
   /** Other categories that switch with it, so the pairing holds (shown before choosing) */
   alsoSwitches: Category[]
-  /** Why it cannot be chosen: the integration whose requirement no installed combination meets (names as declared) */
-  unavailable?: {
-    category: Category
-    name: string
-    requires: { category: Category; name: string }
-  }
+  /** Why it cannot be chosen: the integration whose requirement no installed combination meets (names as declared),
+   * or `not-configured` when the demo started without it (its variables unset) */
+  unavailable?:
+    | {
+        category: Category
+        name: string
+        requires: { category: Category; name: string }
+      }
+    | 'not-configured'
 }
+
+/** Per category, the integrations the BFF left out of this demo (their variables unset) */
+export type LeftOut = Partial<Record<Category, string[]>>
 
 export interface Row {
   category: Category
@@ -66,9 +72,18 @@ function unavailable(
 }
 
 /** The switcher's rows for a visitor on `current` (an encoded selection). */
-export function buildRows(build: SwitcherBuild, current: string): Row[] {
+export function buildRows(
+  build: SwitcherBuild,
+  current: string,
+  leftOut: LeftOut = {}
+): Row[] {
   const now = decodeSelection(current) ?? {}
-  const valid = build.selections.map((s) => decodeSelection(s)!)
+  const isLeftOut = (category: Category, id?: string) =>
+    !!id && !!leftOut[category]?.includes(id)
+  // what a left-out integration is part of cannot be served
+  const valid = build.selections
+    .map((s) => decodeSelection(s)!)
+    .filter((s) => !CATEGORIES.some((c) => isLeftOut(c, s[c])))
   const available = CATEGORIES.flatMap((category) =>
     build.integrations[category].map(({ id, requires }) => ({
       id,
@@ -95,7 +110,9 @@ export function buildRows(build: SwitcherBuild, current: string): Row[] {
             }
           : {
               alsoSwitches: [],
-              unavailable: unavailable(build, wanted, available),
+              unavailable: isLeftOut(category, choice.id)
+                ? ('not-configured' as const)
+                : unavailable(build, wanted, available),
             }),
       }
     }),
