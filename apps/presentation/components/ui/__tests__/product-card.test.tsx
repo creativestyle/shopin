@@ -117,6 +117,41 @@ describe('ProductCard', () => {
     expect(link).toHaveAttribute('href', '/p/nice-product')
     expect(screen.getByText('Nice Product')).toBeInTheDocument()
   })
+  it('shows the original, current and 30-day best price in one price row', () => {
+    const { container } = render(
+      <ProductCard
+        data={{
+          slug: 'nice-product',
+          name: 'Nice Product',
+          price: {
+            regularPriceInCents: 10049,
+            discountedPriceInCents: 7738,
+            omnibusPriceInCents: 7500,
+            currency: 'EUR',
+            fractionDigits: 2,
+          },
+          image: { src: '/img.jpg', alt: 'alt' },
+          id: '1',
+        }}
+        locale='de'
+      />
+    )
+
+    const original = container.querySelector('del')
+    const omnibus = screen
+      .getByText('productCard.omnibusPrice')
+      .closest('p') as HTMLElement
+    const row = omnibus.parentElement
+    expect(original).toHaveTextContent(/100,49/)
+    expect(omnibus).toHaveTextContent(/75,00/)
+    expect(row).toContainElement(original)
+    expect(row).toHaveClass('flex-col', 'lg:flex-row')
+    expect(original).toHaveClass('text-sm/[1.6]', 'font-normal')
+    const current = container.querySelector('ins')?.parentElement
+    expect(current).toHaveTextContent(/77,38/)
+    expect(current).toHaveClass('text-base/[1.6]', 'font-bold')
+  })
+
   it('shows no amount when the product has no price in the store currency', () => {
     const data: ProductCardResponse = {
       slug: 'nice-product',
