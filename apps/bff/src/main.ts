@@ -1,6 +1,8 @@
 // First: a throw while the modules below load gets the fatal log line too
 import { processLogger } from './common/logger/register-process-error-handlers'
 import { logFatal } from './common/logger/process-error-handlers'
+// Before Nest: the HTTP instrumentation must patch `http` before Express loads it
+import './tracing'
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 import { Logger } from 'nestjs-pino'
@@ -22,6 +24,8 @@ async function bootstrap() {
   })
 
   app.useLogger(app.get(Logger))
+  // SIGTERM closes the server, then AppModule's shutdown hook flushes the spans
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT'])
   app.useGlobalFilters(new HttpErrorFilter())
 
   // Enable cookie parser middleware - required to parse cookies from requests
