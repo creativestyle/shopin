@@ -23,6 +23,7 @@ import {
   getSessionCustomerId,
   getSessionId,
   onSignIn,
+  onSignUp,
 } from '@integrations/mock-core'
 
 const PASSWORD = 'Secret123!'
@@ -38,7 +39,7 @@ function createServices() {
       accessToken = token
     },
     anonymous: new MockAnonymousSessionService(),
-    register: new MockRegisterService(),
+    register: new MockRegisterService(sessions),
     emailToken: new MockGenerateEmailTokenService(),
     confirm: new MockConfirmEmailService(),
     login: new MockLoginService(sessions),
@@ -304,6 +305,55 @@ describe('loading the package', () => {
 })
 
 describe('mock sessions at sign-in and sign-out', () => {
+  it("gives the new account a copy of the guest's carts at sign-up, and keeps the guest signed in as a guest", async () => {
+    const services = createServices()
+    const copied: [string, string][] = []
+    onSignUp((guestSessionId, customerId) =>
+      copied.push([guestSessionId, customerId])
+    )
+    const guest = await services.anonymous.createAnonymousSession()
+    const guestSessionId = getSessionId(guest.accessToken)
+    services.useToken(guest.accessToken)
+    const email = uniqueEmail()
+
+    const result = await services.register.register({
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email,
+      password: PASSWORD,
+      acceptTerms: true,
+    })
+
+    assert.deepEqual(result, { success: true })
+    assert.deepEqual(copied, [[guestSessionId, findCustomerByEmail(email)?.id]])
+    assert.equal(getSessionId(guest.accessToken), guestSessionId)
+    assert.equal(customerOf(guest.accessToken), undefined)
+  })
+
+  it("copies nothing at sign-up from a customer's session", async () => {
+    const services = createServices()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+    const signedIn = await services.login.login({ email, password: PASSWORD })
+    services.useToken(signedIn.accessToken)
+    const copied: unknown[] = []
+    onSignUp((...args) => copied.push(args))
+
+    await services.register.register({
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      email: uniqueEmail(),
+      password: PASSWORD,
+      acceptTerms: true,
+    })
+
+    assert.deepEqual(copied, [])
+    assert.equal(
+      customerOf(signedIn.accessToken),
+      findCustomerByEmail(email)?.id
+    )
+  })
+
   it('hands what the guest owns over to the customer at sign-in', async () => {
     const services = createServices()
     const email = uniqueEmail()

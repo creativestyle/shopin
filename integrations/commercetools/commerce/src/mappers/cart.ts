@@ -194,7 +194,7 @@ export function calculateLineItemsDiscount(
   )
 }
 
-/** Shipping saving from a cart discount; the shipping row keeps showing the full price. */
+/** Shipping saving from a cart discount; the shipping price keeps the full and the reduced amount. */
 export function calculateShippingDiscount(
   shippingInfo: CartApiResponse['shippingInfo']
 ): number {
@@ -252,6 +252,7 @@ function mapShippingInfo(
     ),
     price: createBasicPrice(shippingInfo.price.centAmount, {
       currency: shippingInfo.price.currencyCode,
+      discountedPriceInCents: shippingInfo.discountedPrice?.value.centAmount,
     })!,
   }
 }
@@ -380,10 +381,13 @@ export function mapCartToResponse(
     customLineItemsSubtotalCents
 
   const taxCents = calculateTaxFromCart(cart)
+  // commercetools reports it as one amount, without its share of items and shipping
+  const discountOnTotalCents =
+    cart.discountOnTotalPrice?.discountedAmount.centAmount ?? 0
   const totalDiscountCents =
     lineItemsDiscountCents +
     calculateShippingDiscount(cart.shippingInfo) +
-    (cart.discountOnTotalPrice?.discountedAmount.centAmount ?? 0)
+    discountOnTotalCents
   const discountCents = totalDiscountCents > 0 ? totalDiscountCents : undefined
   const grandTotalCents =
     cart.taxedPrice?.totalGross.centAmount ?? cart.totalPrice.centAmount
@@ -409,6 +413,10 @@ export function mapCartToResponse(
     subtotal: createBasicPrice(subtotalCents, { currency })!,
     tax: createBasicPrice(taxCents, { currency }),
     discountAmount: createBasicPrice(discountCents, { currency }),
+    discountOnTotal: createBasicPrice(
+      discountOnTotalCents > 0 ? discountOnTotalCents : undefined,
+      { currency }
+    ),
     discountCodes: mapDiscountCodes(cart.discountCodes),
     grandTotal,
     currency,

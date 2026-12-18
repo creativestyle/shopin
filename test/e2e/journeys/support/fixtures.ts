@@ -17,7 +17,9 @@
  *   tests that change the account: its name, addresses, password, e-mail or
  *   order history.
  * - `newAccountContext` is a second browser signed in as `newAccount`;
- *   `signUpAccount` holds the details of an account a test registers itself.
+ *   `otherDeviceContext` a second browser with a fresh guest session, as
+ *   another device; `signUpAccount` holds the details of an account a test
+ *   registers itself.
  * - On another integration, each test's cart and wishlist are emptied after it
  *   and every account is logged for the run's cleanup report.
  */
@@ -27,6 +29,7 @@ import {
   expect,
   type Browser,
   type BrowserContext,
+  type BrowserContextOptions,
   type TestInfo,
 } from '@playwright/test'
 import {
@@ -95,6 +98,7 @@ type TestFixtures = {
   mockInbox: MockInbox
   newAccount: Account
   newAccountContext: BrowserContext
+  otherDeviceContext: BrowserContext
   signUpAccount: Account
   tagGuard: void
   outsideRequestGuard: void
@@ -209,6 +213,38 @@ async function emptyCustomerCartFixture(
   await use()
 }
 
+type DeviceOptions = Pick<
+  BrowserContextOptions,
+  | 'viewport'
+  | 'userAgent'
+  | 'locale'
+  | 'timezoneId'
+  | 'isMobile'
+  | 'hasTouch'
+  | 'deviceScaleFactor'
+  | 'extraHTTPHeaders'
+>
+
+/** A second browser on the project's device, as the test's own context has it, cleaned up like the test's own. */
+async function useDeviceContext(
+  browser: Browser,
+  device: DeviceOptions,
+  storageState: BrowserContextOptions['storageState'],
+  use: (context: BrowserContext) => Promise<void>,
+  testInfo: TestInfo
+) {
+  const context = await browser.newContext({
+    ...device,
+    baseURL: STOREFRONT_URL,
+    storageState,
+  })
+  const expectNoneBlocked = await blockOutsideRequests(context)
+  await use(context)
+  await cleanUpSession(context, testInfo)
+  await context.close()
+  expectNoneBlocked()
+}
+
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   tagGuard: [
     async ({}, use, testInfo) => {
@@ -311,8 +347,28 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     use,
     testInfo
   ) => {
-    // The project's device, as the test's own context has it
-    const context = await browser.newContext({
+    // Fixtures are listed by name: Playwright reads them from the parameter, and refuses a rest element
+    await useDeviceContext(
+      browser,
+      {
+        viewport,
+        userAgent,
+        locale,
+        timezoneId,
+        isMobile,
+        hasTouch,
+        deviceScaleFactor,
+        extraHTTPHeaders,
+      },
+      await signIn(browser, newAccount),
+      use,
+      testInfo
+    )
+  },
+
+  otherDeviceContext: async (
+    {
+      browser,
       viewport,
       userAgent,
       locale,
@@ -321,14 +377,26 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       hasTouch,
       deviceScaleFactor,
       extraHTTPHeaders,
-      baseURL: STOREFRONT_URL,
-      storageState: await signIn(browser, newAccount),
-    })
-    const expectNoneBlocked = await blockOutsideRequests(context)
-    await use(context)
-    await cleanUpSession(context, testInfo)
-    await context.close()
-    expectNoneBlocked()
+    },
+    use,
+    testInfo
+  ) => {
+    await useDeviceContext(
+      browser,
+      {
+        viewport,
+        userAgent,
+        locale,
+        timezoneId,
+        isMobile,
+        hasTouch,
+        deviceScaleFactor,
+        extraHTTPHeaders,
+      },
+      journeyStorageState(STOREFRONT_URL),
+      use,
+      testInfo
+    )
   },
 
   account: [

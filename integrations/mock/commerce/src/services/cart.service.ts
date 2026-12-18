@@ -32,6 +32,7 @@ import {
 import type {
   AddDiscountCodeOptions,
   CartLineInput,
+  CartWriteOptions,
 } from '@core/contracts/core/data-source-interfaces'
 import { randomUUID } from 'crypto'
 import {
@@ -44,6 +45,7 @@ import {
   createShopinPrice,
   createShopinLineItem,
 } from '../generators/shopin-cart'
+import { isMockVariantId } from '../generators/shopin-product-variants'
 import { createShopinProductCardForSlug } from '../generators/shopin-product-cards'
 import {
   STORE_PRODUCT_DATA,
@@ -56,7 +58,9 @@ import {
   customerOwner,
   guestOwner,
   onSignIn,
+  onSignUp,
 } from '@integrations/mock-core'
+import { mergeGuestCart } from '@core/integration-kit'
 
 // Mirrors the commercetools `deliveryTime` custom field; pickup methods have none
 const MOCK_DELIVERY_TIMES: Record<string, Record<string, string>> = {
@@ -78,7 +82,12 @@ export function saveCart(cart: CartResponse) {
 // Cart id -> owner: the customer once known, the guest session before
 export const cartOwnerStore = new Map<string, string>()
 
-/** Fixture codes covering each outcome. Anything unlisted is treated as invalid. */
+/**
+ * Fixture codes covering each outcome. Anything unlisted is treated as invalid. As on commercetools, a code matches
+ * only exactly as written: the cart takes "`code` of a DiscountCode", a "User-defined unique identifier", with no case
+ * folding described (api-specs/api/types/cart/updates/CartAddDiscountCodeAction.raml and
+ * api-specs/api/types/discount-code/DiscountCodeDraft.raml in github.com/commercetools/commercetools-api-reference).
+ */
 export const MOCK_DISCOUNT_CODES: Record<
   string,
   | { discountInCents: number; minSubtotalInCents?: number }
@@ -90,18 +99,26 @@ export const MOCK_DISCOUNT_CODES: Record<
   OVER100: { discountInCents: 1000, minSubtotalInCents: 10000 },
   INACTIVE: { reason: 'inactive' },
   EXPIRED: { reason: 'outOfPeriod' },
+  // commercetools refuses a code before its validFrom with reason "TimeRangeNonApplicable", and holds it as "NotValid"
+  // (api-specs/api/types/error/DiscountCodeNonApplicableError.raml, api-specs/api/types/cart/DiscountCodeState.raml)
   NOTYET: { reason: 'outOfPeriod' },
   USEDUP: { reason: 'usedUp' },
 }
 
-/** The cart with these codes, each applied or not with its reason; the discount sums the applied ones. */
+/** The fixture for this code; only the fixtures' own names, so `constructor` or `__proto__` is no code. */
+const mockDiscountCode = (code: string) =>
+  Object.hasOwn(MOCK_DISCOUNT_CODES, code)
+    ? MOCK_DISCOUNT_CODES[code]
+    : undefined
+
+/** The cart with these codes, each applied or not with its reason; the discount sums the applied ones, up to the subtotal. */
 function withDiscountCodes(
   cart: CartResponse,
   codes: Pick<DiscountCodeResponse, 'id' | 'code'>[]
 ): CartResponse {
   let discountInCents = 0
   const evaluated = codes.map(({ id, code }): DiscountCodeResponse => {
-    const fixture = MOCK_DISCOUNT_CODES[code]
+    const fixture = mockDiscountCode(code)
     if (fixture && 'reason' in fixture) {
       return { id, code, applied: false, reason: fixture.reason }
     }
@@ -112,6 +129,8 @@ function withDiscountCodes(
     discountInCents += fixture.discountInCents
     return { id, code, applied: true }
   })
+  // As on commercetools, where "negative values are rounded to zero" (https://docs.commercetools.com/api/projects/cartDiscounts)
+  discountInCents = Math.min(discountInCents, cart.subtotal.regularPriceInCents)
   const discountAmount =
     discountInCents > 0
       ? createShopinPrice(discountInCents, cart.currency)
@@ -132,49 +151,48 @@ const ownCartIds = (owner: string) =>
     .map(([cartId]) => cartId)
 
 function mergeLineItems(target: CartResponse, source: CartResponse) {
-  let merged = target
-  for (const item of source.lineItems) {
-    const index = merged.lineItems.findIndex(
-      (existing) =>
-        existing.productId === item.productId &&
-        existing.variantId === item.variantId
-    )
-    const lineItems = [...merged.lineItems]
-    if (index === -1) {
-      lineItems.push(item)
-    } else {
-      lineItems[index] = {
-        ...lineItems[index],
-        quantity: lineItems[index].quantity + item.quantity,
-      }
-    }
+  const { add, raise } = mergeGuestCart(target.lineItems, source.lineItems)
+  let merged: CartResponse = {
+    ...target,
+    lineItems: target.lineItems.map((item) => {
+      const quantity = raise.find(({ line }) => line === item)?.quantity
+      return quantity ? { ...item, quantity } : item
+    }),
+  }
+  const changes = [
+    ...raise.map(({ line, quantity }) => ({
+      line,
+      more: quantity - line.quantity,
+    })),
+    ...add.map((line) => ({ line, more: line.quantity })),
+  ]
+  for (const { line, more } of changes) {
     merged = {
       ...merged,
-      lineItems,
       ...recalculateCartTotals(
         merged,
-        item.price.regularPriceInCents * item.quantity,
-        item.quantity
+        line.price.regularPriceInCents * more,
+        more
       ),
     }
   }
-  return merged
+  return { ...merged, lineItems: [...merged.lineItems, ...add] }
 }
 
-/**
- * At sign-in, like commercetools' merge mode: the guest's line items join the
- * customer's active cart, or the guest cart becomes theirs when they have none.
- */
+/** The guest's carts join the customer's by the project's rule (`mergeGuestCart`); a cart in a new currency becomes theirs. */
 export function moveGuestCartsToCustomer(
   guestSessionId: string,
   customerId: string
 ) {
-  const customerCartId = ownCartIds(customerOwner(customerId)).at(-1)
+  const owner = customerOwner(customerId)
   for (const guestCartId of ownCartIds(guestOwner(guestSessionId))) {
     const guestCart = cartStore.get(guestCartId)!
-    const customerCart = customerCartId && cartStore.get(customerCartId)
-    if (!customerCart || customerCart.currency !== guestCart.currency) {
-      cartOwnerStore.set(guestCartId, customerOwner(customerId))
+    const customerCart = ownCartIds(owner)
+      .map((cartId) => cartStore.get(cartId)!)
+      .filter(({ currency }) => currency === guestCart.currency)
+      .at(-1)
+    if (!customerCart) {
+      cartOwnerStore.set(guestCartId, owner)
       continue
     }
     saveCart(mergeLineItems(customerCart, guestCart))
@@ -184,6 +202,42 @@ export function moveGuestCartsToCustomer(
 }
 
 onSignIn(moveGuestCartsToCustomer)
+
+/** At sign-up the account gets a copy of each guest cart with lines, in a cart of its own; the guest keeps theirs. */
+export function copyGuestCartsToCustomer(
+  guestSessionId: string,
+  customerId: string
+) {
+  for (const guestCartId of ownCartIds(guestOwner(guestSessionId))) {
+    const guestCart = cartStore.get(guestCartId)!
+    // as on commercetools: an empty cart is not copied
+    if (guestCart.lineItems.length === 0) {
+      continue
+    }
+    const cartId = `mock-cart-${randomUUID()}`
+    const empty: CartResponse = {
+      id: cartId,
+      version: 0,
+      lineItems: [],
+      subtotal: createShopinPrice(0, guestCart.currency),
+      grandTotal: createShopinPrice(0, guestCart.currency),
+      currency: guestCart.currency,
+      itemCount: 0,
+    }
+    saveCart(
+      mergeLineItems(empty, {
+        ...guestCart,
+        lineItems: guestCart.lineItems.map((line) => ({
+          ...line,
+          id: `line-item-${randomUUID()}`,
+        })),
+      })
+    )
+    cartOwnerStore.set(cartId, customerOwner(customerId))
+  }
+}
+
+onSignUp(copyGuestCartsToCustomer)
 
 @Injectable()
 export class CartService {
@@ -231,6 +285,15 @@ export class CartService {
       throw new NotFoundException(`Cart not found: ${cartId}`)
     }
     return CartResponseSchema.parse(cart)
+  }
+
+  /** The cart, refused when it is no longer at the version the caller checked. */
+  private async getCartAt(cartId: string, expectedVersion?: number) {
+    const cart = await this.getCart(cartId)
+    if (expectedVersion !== undefined && expectedVersion !== cart.version) {
+      throw new CartVersionConflictError()
+    }
+    return cart
   }
 
   private async save(cart: CartResponse): Promise<CartResponse> {
@@ -282,25 +345,32 @@ export class CartService {
     cartId: string,
     productId: string,
     variantId?: string,
-    quantity?: number
+    quantity?: number,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
-    return this.addLineItems(cartId, [
-      { productId, variantId, quantity: quantity ?? 1 },
-    ])
+    return this.addLineItems(
+      cartId,
+      [{ productId, variantId, quantity: quantity ?? 1 }],
+      { expectedVersion }
+    )
   }
 
   /** Every line checked before the cart changes, so a refused one adds none. */
   async addLineItems(
     cartId: string,
-    items: CartLineInput[]
+    items: CartLineInput[],
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
-    const cart = await this.getCart(cartId)
+    const cart = await this.getCartAt(cartId, expectedVersion)
     if (items.some(({ productId }) => isNoProduct(productId))) {
       throw new LineItemNotSoldError()
     }
-    items.forEach(({ productId, variantId }) =>
+    items.forEach(({ productId, variantId }) => {
       this.checkAssortment(productId, variantId)
-    )
+      if (variantId !== undefined && !isMockVariantId(variantId)) {
+        throw new BadRequestException('unknownVariant')
+      }
+    })
     const updatedCart = items.reduce<CartResponse>(
       (current, { productId, variantId, quantity }) => {
         const itemPriceInCents = this.linePriceInCents(productId)
@@ -332,9 +402,10 @@ export class CartService {
   async updateCartItem(
     cartId: string,
     lineItemId: string,
-    quantity: number
+    quantity: number,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
-    const cart = await this.getCart(cartId)
+    const cart = await this.getCartAt(cartId, expectedVersion)
     const { lineItem, index } = findLineItem(cart, lineItemId)
 
     const quantityDiff = quantity - lineItem.quantity
@@ -357,9 +428,10 @@ export class CartService {
 
   async removeCartItem(
     cartId: string,
-    lineItemId: string
+    lineItemId: string,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
-    const cart = await this.getCart(cartId)
+    const cart = await this.getCartAt(cartId, expectedVersion)
     const { lineItem } = findLineItem(cart, lineItemId)
 
     const priceDiff = -lineItem.price.regularPriceInCents * lineItem.quantity
@@ -386,24 +458,20 @@ export class CartService {
       expectedVersion,
     }: AddDiscountCodeOptions = {}
   ): Promise<CartResponse> {
-    const cart = await this.getCart(cartId)
-    if (expectedVersion !== undefined && expectedVersion !== cart.version) {
-      throw new CartVersionConflictError()
-    }
-    const normalizedCode = code.trim().toUpperCase()
+    const cart = await this.getCartAt(cartId, expectedVersion)
     const kept = (cart.discountCodes ?? []).filter(
       (entry) => !replaceDiscountCodeIds.includes(entry.id)
     )
-    if (kept.some((entry) => entry.code === normalizedCode)) {
+    if (kept.some((entry) => entry.code === code)) {
       throw new DiscountCodeError('alreadyApplied')
     }
 
-    if (!MOCK_DISCOUNT_CODES[normalizedCode]) {
+    if (!mockDiscountCode(code)) {
       throw new DiscountCodeError('invalid')
     }
     const next = withDiscountCodes(cart, [
       ...kept,
-      { id: `mock-discount-${normalizedCode}`, code: normalizedCode },
+      { id: `mock-discount-${code}`, code },
     ])
     const added = next.discountCodes?.at(-1)
     if (added?.reason) {

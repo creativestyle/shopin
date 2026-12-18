@@ -34,7 +34,10 @@ async function run(migration: unknown) {
   const richTextAssetId = await createImageAsset(
     client,
     {
-      title: 'Rich text demo image',
+      title: {
+        'en-US': 'Rich text demo image',
+        'de-DE': 'Rich-Text-Demobild',
+      },
       url: richTextImageUrl,
       fileName: 'rich-text-demo.jpg',
     },

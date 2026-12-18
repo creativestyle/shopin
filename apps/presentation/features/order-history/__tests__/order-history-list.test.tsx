@@ -20,6 +20,22 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/account/orders',
 }))
 
+const policy = {
+  windowDays: 14,
+  cost: { regularPriceInCents: 0, currency: 'EUR' },
+}
+let returns: typeof policy | null = policy
+jest.mock('@/features/store-config/store-config-provider', () => ({
+  useStoreConfig: () => ({ storeConfig: { returns } }),
+}))
+
+// Radix Checkbox measures itself
+global.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
+
 jest.mock('@/lib/navigation', () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
@@ -83,6 +99,7 @@ beforeEach(() => {
   searchParams = new URLSearchParams()
   listed = [order('order-2', '1002'), order('order-1', '1001')]
   answer = {}
+  returns = policy
   isReorderPending = false
   isAnyReorderPending = false
 })
@@ -127,6 +144,7 @@ describe('OrderHistoryList', () => {
       page: 2,
       orderNumber: '1001',
       status: undefined,
+      withReturns: false,
     })
     expect(filterForm()).toBeInTheDocument()
   })
@@ -162,6 +180,60 @@ describe('OrderHistoryList', () => {
     expect([inForm.length, inMessage.length]).toEqual([1, 1])
     fireEvent.click(inMessage[0]!)
     expect(push).toHaveBeenCalledWith('/account/orders')
+  })
+
+  it('lists only orders with a return when the returns filter is checked', () => {
+    searchParams = new URLSearchParams('withReturns=true&page=2')
+
+    render(<OrderHistoryList />)
+
+    expect(useOrders).toHaveBeenCalledWith(
+      expect.objectContaining({ withReturns: true })
+    )
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'orderHistory.filters.withReturns',
+    })
+    expect(checkbox).toBeChecked()
+    fireEvent.click(checkbox)
+    expect(push).toHaveBeenCalledWith('/account/orders')
+  })
+
+  it('checks the returns filter from page 1', () => {
+    searchParams = new URLSearchParams('page=2')
+
+    render(<OrderHistoryList />)
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'orderHistory.filters.withReturns' })
+    )
+
+    expect(push).toHaveBeenCalledWith('/account/orders?withReturns=true')
+  })
+
+  it('offers no returns filter while returns are off', () => {
+    returns = null
+
+    render(<OrderHistoryList />)
+
+    expect(filterForm()).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['says there are no returns yet', 'withReturns=true', 'noReturns'],
+    [
+      'says no order matches with another filter too',
+      'withReturns=true&status=Open',
+      'noMatches',
+    ],
+  ])('%s when nothing is listed', (_, query, message) => {
+    searchParams = new URLSearchParams(query)
+    listed = []
+
+    render(<OrderHistoryList />)
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      `orderHistory.filters.${message}`
+    )
   })
 
   it('announces the result of a filter in a status region that stays mounted while it loads', () => {
