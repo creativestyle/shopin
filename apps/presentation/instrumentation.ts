@@ -1,11 +1,20 @@
 /**
- * Runs once before the server takes requests: a throw here stops `next start` (exit 1), so a maintenance value
- * the proxy cannot read fails the start, naming the variable, instead of every page.
+ * Runs once before the server takes requests. Under `next start` Next only logs an error thrown here and keeps
+ * serving, so an invalid SITE_URLS or a maintenance value the proxy cannot read exits the process itself, naming the
+ * variable, instead of failing every page.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { getSiteUrls } = await import('@/lib/site-url')
     const { createMaintenance } = await import('@/lib/maintenance')
     const { isSiteHttps } = await import('@/lib/draft-mode')
-    createMaintenance(process.env, isSiteHttps())
+    try {
+      getSiteUrls()
+      createMaintenance(process.env, isSiteHttps())
+    } catch (error) {
+      const { logger } = await import('@/lib/logger')
+      logger.fatal(error instanceof Error ? error.message : String(error))
+      process.exit(1)
+    }
   }
 }

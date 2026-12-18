@@ -5,7 +5,7 @@ import { getProductPage } from '@/features/product/get-product-page'
 import { buildProductPageMetadata } from '@/features/product/build-product-page-metadata'
 import { AddToCart } from '@/features/cart/cart-add-to-cart'
 import { AddToWishlist } from '@/features/wishlist/add-to-wishlist'
-import { tryGetSiteBaseUrl } from '@/lib/site-url'
+import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
 import { logger } from '@/lib/logger'
 
 export async function generateMetadata({
@@ -73,6 +73,7 @@ export default async function Page({
             <AddToCart
               className='flex-1'
               productId={product.id}
+              variantId={product.variantId}
             />
           )}
           <AddToWishlist
