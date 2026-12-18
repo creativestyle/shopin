@@ -391,7 +391,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `signInAs(page, account)` — Fills and sends the sign-in form and waits for the account overview it leads to.
 - `signOut(page)` — Signs out from the account overview and waits for the sign-in page it leads to.
 - `expectSignInRequired(page, path, account)` — Opens a signed-in route and checks it sends a guest to sign-in without showing the account.
-- `requestPasswordReset(page, email)` — Sends the forgot-password form for `email` and waits for the page saying a link is on its way.
+- `requestPasswordReset(page, email)` — Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address.
 - `expectResetLinkMessage(page)` — Checks the forgot-password success page: the same words whether or not the address has an account.
 - `resetPasswordThroughLink(page, token, password)` — Opens a password reset link, sets `password` and waits for sign-in to confirm the reset.
 - `accountPages`: `overviewHeading`, `ordersHeading`, `logout`, `myDataHeading`, `changePassword`, `myDataTab`
@@ -437,7 +437,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `payOnDemoPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.
 - `declineOnDemoPaymentPage(page)` — Declines the payment on the demo payment page and waits for the payment step.
 - `pageTitle(title)` — Matches a document title of this page title: the layout's template ends it with the site name.
-- `atPath(path)` — Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart.
+- `atPath(path, { query = true })` — Matches the page URL once it is at this storefront path (query string allowed unless `query: false`); /de/cart is not at /cart.
 - `onOrigin(origin)` — Matches a URL on this origin (scheme, host and port), at any path; Next writes the root as the bare origin.
 - `openRoute(page, path, { heading = true })` — Opens a route and checks the storefront answered it, rather than a 404 or an error page. A page without a level-1 heading passes `{ heading: false }`. Returns the response's headers.
 - `findProducts(page, count)` — Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses.

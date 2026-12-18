@@ -1394,12 +1394,14 @@ export async function expectSignInRequired(
   await expect(page.getByText(account.email)).toHaveCount(0)
 }
 
-/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way. */
+/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address. */
 export async function requestPasswordReset(page: Page, email: string) {
   await openRoute(page, ROUTES.forgotPassword)
   await authPages.field(page, 'account.forgotPassword.emailLabel').fill(email)
   await authPages.sendResetLinkButton(page).click()
-  await expect(page).toHaveURL(atPath(ROUTES.forgotPasswordSuccess))
+  await expect(page).toHaveURL(
+    atPath(ROUTES.forgotPasswordSuccess, { query: false })
+  )
 }
 
 /** Checks the forgot-password success page: the same words whether or not the address has an account. */
@@ -2060,7 +2062,7 @@ export const authSubpages = {
   resetPasswordTokenRequired: (page: Page) =>
     page.getByText(t('account.resetPassword.errors.tokenRequired')),
   forgotPasswordSuccess: (page: Page) =>
-    page.getByText(t('account.forgotPassword.successTitle')),
+    h1(page, t('account.forgotPassword.successTitle')),
   forgotPasswordSuccessDescription: (page: Page) =>
     page.getByText(t('account.forgotPassword.successDescription')),
   verifyEmailTokenRequired: (page: Page) =>
@@ -2110,9 +2112,12 @@ export async function declineOnDemoPaymentPage(page: Page) {
 export const pageTitle = (title: string) =>
   new RegExp(`^${escapeRegExp(title)}( \\| .+)?$`)
 
-/** Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart. */
-export const atPath = (path: string) =>
-  new RegExp(`^[a-z]+://[^/]+${escapeRegExp(path)}(\\?.*)?$`)
+/** Matches the page URL once it is at this storefront path (query string allowed unless `query: false`); /de/cart is not at /cart. */
+export const atPath = (
+  path: string,
+  { query = true }: { query?: boolean } = {}
+) =>
+  new RegExp(`^[a-z]+://[^/]+${escapeRegExp(path)}${query ? '(\\?.*)?' : ''}$`)
 
 /** Matches a URL on this origin (scheme, host and port), at any path; Next writes the root as the bare origin. */
 export const onOrigin = (origin: string) =>
