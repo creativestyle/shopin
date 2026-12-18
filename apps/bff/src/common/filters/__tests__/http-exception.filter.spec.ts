@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common'
+import { ThrottlerException } from '@nestjs/throttler'
 import { HttpErrorFilter } from '../http-exception.filter'
 import { ZodError } from 'zod'
 import { FrontendInputValidationException } from '../../validation/frontend-input-validation.exception'
@@ -65,8 +66,8 @@ describe('HttpErrorFilter', () => {
       issues: zerr.issues,
     })
     expect(request.__nestException).toEqual({
-      name: 'FrontendInputValidationException',
-      message: expect.any(String),
+      status: 400,
+      code: 'FrontendInputValidationException',
     })
   })
 
@@ -96,11 +97,12 @@ describe('HttpErrorFilter', () => {
       statusCode: 500,
       message: 'Internal server error',
     })
-    expect(request.__nestException).toMatchObject({
-      name: 'Error',
-      message: expect.any(String),
+    // zod 4 errors are not Error instances: no frames, and their name comes only through the raw-error fields
+    expect(request.__nestException).toEqual({
+      status: 500,
+      code: 'Error',
+      upstream: { code: 'ZodError' },
     })
-    expect(request.__nestException).toHaveProperty('stack')
   })
 
   it('returns 401 for UnauthorizedException', () => {
@@ -112,13 +114,13 @@ describe('HttpErrorFilter', () => {
     expect(getStatus()).toBe(401)
     expect(getJson()).toEqual({ statusCode: 401, message: 'Unauthorized' })
     expect(request.__nestException).toEqual({
-      name: 'UnauthorizedException',
-      message: 'Unauthorized',
+      status: 401,
+      code: 'UnauthorizedException',
     })
   })
 
   it('forwards a machine-readable code from our own exceptions', () => {
-    const { host, getStatus, getJson } = createHttpHostMock()
+    const { host, getStatus, getJson, request } = createHttpHostMock()
     const filter = new HttpErrorFilter()
 
     filter.catch(
@@ -137,6 +139,10 @@ describe('HttpErrorFilter', () => {
     expect(getJson()).toEqual({
       statusCode: 400,
       message: 'Bad Request',
+      code: 'INVALID_CURRENT_PASSWORD',
+    })
+    expect(request.__nestException).toEqual({
+      status: 400,
       code: 'INVALID_CURRENT_PASSWORD',
     })
   })
@@ -174,21 +180,43 @@ describe('HttpErrorFilter', () => {
     expect(getStatus()).toBe(404)
     expect(getJson()).toEqual({ statusCode: 404, message: 'Not Found' })
     expect(request.__nestException).toEqual({
-      name: 'NotFoundException',
-      message: 'Not Found',
+      status: 404,
+      code: 'NotFoundException',
     })
   })
 
-  it('logs the stack of an exception whose status it answers as 500', () => {
+  it('logs an exception whose status it answers as 500 by that status and its name', () => {
     const { host, getStatus, request } = createHttpHostMock()
 
     new HttpErrorFilter().catch(new HttpException('gone', 410), host)
 
     expect(getStatus()).toBe(500)
-    expect(request.__nestException).toHaveProperty(
-      'stack',
-      expect.stringContaining('gone')
-    )
+    expect(request.__nestException).toEqual({
+      status: 500,
+      code: 'HttpException',
+    })
+  })
+
+  it('logs a rate-limited request by status and name only', () => {
+    const { host, request } = createHttpHostMock()
+
+    new HttpErrorFilter().catch(new ThrottlerException(), host)
+
+    expect(request.__nestException).toEqual({
+      status: 429,
+      code: 'ThrottlerException',
+    })
+  })
+
+  it.each([
+    ['a thrown string', 'jane@x.test failed'],
+    ['a string cause', new HttpException('x', 409, { cause: 'jane failed' })],
+  ])('logs no upstream for %s', (_, thrown) => {
+    const { host, request } = createHttpHostMock()
+
+    new HttpErrorFilter().catch(thrown, host)
+
+    expect(request.__nestException).not.toHaveProperty('upstream')
   })
 
   it('returns 500 for generic Error', () => {
@@ -202,11 +230,12 @@ describe('HttpErrorFilter', () => {
       statusCode: 500,
       message: 'Internal server error',
     })
-    expect(request.__nestException).toMatchObject({
-      name: 'Error',
-      message: 'boom',
+    expect(request.__nestException).toEqual({
+      status: 500,
+      code: 'Error',
+      frames: expect.arrayContaining([expect.stringMatching(/^ {4}at /)]),
     })
-    expect(request.__nestException).toHaveProperty('stack')
+    expect(JSON.stringify(request.__nestException)).not.toContain('boom')
   })
 
   describe('platform failures translated by an integration', () => {
@@ -215,25 +244,54 @@ describe('HttpErrorFilter', () => {
       statusCode: 400,
     })
 
-    it.each<[PortErrorKind, number, string]>([
-      ['bad-gateway', 502, 'Bad gateway'],
-      ['unavailable', 503, 'Service unavailable'],
-      ['timeout', 504, 'Gateway timeout'],
+    it.each<[PortErrorKind, number, string, string]>([
+      ['bad-gateway', 502, 'Bad gateway', 'BadGatewayException'],
+      [
+        'unavailable',
+        503,
+        'Service unavailable',
+        'ServiceUnavailableException',
+      ],
+      ['timeout', 504, 'Gateway timeout', 'GatewayTimeoutException'],
     ])(
       'answers %s as thrown: %i with a fixed message',
-      (kind, status, message) => {
+      (kind, status, message, code) => {
         const { host, getStatus, getJson, request } = createHttpHostMock()
 
         new HttpErrorFilter().catch(portError(kind, platformError), host)
 
         expect(getStatus()).toBe(status)
         expect(getJson()).toEqual({ statusCode: status, message })
-        expect(request.__nestException).toMatchObject({
-          message: platformMessage,
+        expect(request.__nestException).toEqual({
+          status,
+          code,
+          upstream: { status: 400, code: 'Error' },
         })
-        expect(request.__nestException).toHaveProperty('stack')
+        expect(JSON.stringify(request.__nestException)).not.toMatch(
+          /db-7|abc123/
+        )
       }
     )
+
+    it('logs the status and code of a client error wrapped when no answer came back', () => {
+      const { host, request } = createHttpHostMock()
+      const noAnswer = {
+        body: null,
+        error: Object.assign(new Error('fetch failed'), {
+          name: 'NetworkError',
+          code: 'NetworkError',
+          statusCode: 0,
+        }),
+      }
+
+      new HttpErrorFilter().catch(portError('unavailable', noAnswer), host)
+
+      expect(request.__nestException).toEqual({
+        status: 503,
+        code: 'ServiceUnavailableException',
+        upstream: { status: 0, code: 'NetworkError' },
+      })
+    })
 
     it('answers an upstream error the request caused with a fixed 400', () => {
       const { host, getStatus, getJson } = createHttpHostMock()
@@ -266,9 +324,31 @@ describe('HttpErrorFilter', () => {
         message: 'Internal server error',
       })
       expect(JSON.stringify(getJson())).not.toContain(platformMessage)
-      expect(request.__nestException).toMatchObject({
-        message: platformMessage,
+      expect(request.__nestException).toEqual({
+        status: 500,
+        code: 'Error',
+        upstream: { status: 400, code: 'Error' },
+        frames: expect.any(Array),
       })
+      expect(JSON.stringify(request.__nestException)).not.toMatch(/db-7|abc123/)
+    })
+
+    it('logs the status and code of a platform error no classifier mapped', () => {
+      const { host, getStatus, request } = createHttpHostMock()
+      const forbidden = Object.assign(new Error('Forbidden for jane@x.test'), {
+        statusCode: 403,
+        body: { errors: [{ code: 'insufficient_scope' }] },
+      })
+
+      new HttpErrorFilter().catch(forbidden, host)
+
+      expect(getStatus()).toBe(500)
+      expect(request.__nestException).toMatchObject({
+        status: 500,
+        code: 'Error',
+        upstream: { status: 403, code: 'insufficient_scope' },
+      })
+      expect(JSON.stringify(request.__nestException)).not.toContain('jane')
     })
   })
 

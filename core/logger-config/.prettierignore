@@ -1,0 +1,4 @@
+docs
+dist
+.turbo
+node_modules

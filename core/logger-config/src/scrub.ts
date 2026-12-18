@@ -1,0 +1,148 @@
+import { REDACT_CENSOR } from "./constants";
+
+// Keys of secrets and personal data, compared lower-case without `-` and `_`: by ending, then whole
+const SENSITIVE_ENDINGS =
+  /(passw(or)?ds?|pwd|tokens?|tokenvalue|secrets?|apikeys?|(signing|encryption|private)key|emails?|phones?|phonenumbers?|address(es)?)$/;
+const SENSITIVE_KEYS = new Set(
+  "authorization proxyauthorization cookie cookies setcookie firstname lastname middlename fullname salutation dateofbirth mobile fax streetname streetnumber additionalstreetinfo additionaladdressinfo building apartment postalcode pobox city company department ip clientip remoteip xforwardedfor xrealip forwarded useragent".split(
+    " ",
+  ),
+);
+// Bounded (RFC 5321 lengths), so a long string without spaces costs linear time, not quadratic
+const EMAIL =
+  /[^\s@"'<>()[\]{},;:/?&=]{1,64}@[^\s@"'<>()[\]{},;:]{1,255}\.[a-z]{2,24}/gi;
+// Credentials inside free text: Bearer and Basic values, JWTs, assignments to a key ending in a token, password,
+// secret or api key name (URLs, form bodies); the key prefix is bounded, so the scan stays linear
+const TOKEN =
+  /\b(?:bearer|basic)\s+[A-Za-z0-9+/._~-]+=*|\beyJ[\w-]+\.[\w-]+\.[\w-]*|[\w-]{0,40}(?:tokens?|passw(?:or)?ds?|pwd|secrets?|api[_-]?keys?)=[^\s&"']+/gi;
+const MAX_DEPTH = 10;
+
+const isSensitiveKey = (key: string) => {
+  const normalized = key.toLowerCase().replace(/[-_]/g, "");
+  return SENSITIVE_KEYS.has(normalized) || SENSITIVE_ENDINGS.test(normalized);
+};
+
+const asString = (value: unknown) =>
+  typeof value === "string" ? value : undefined;
+
+// A BFF client's error text, `409 Conflict (BFF POST /cart, correlationId: <uuid>)`: only the status and correlation
+// id, kept only in its UUID shape
+const ERROR_TEXT =
+  /^(\d{3})\b(?:.*?correlationId: ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b)?/i;
+
+const safeErrorText = (text: string) => {
+  const match = ERROR_TEXT.exec(text);
+  return match
+    ? match[1] + (match[2] ? ` correlationId: ${match[2]}` : "")
+    : REDACT_CENSOR;
+};
+
+/**
+ * An error as its safe fields only: the upstream status (also from a client's `response.status`) and a code. The
+ * code is the error's own string code, else its `cause`'s (a fetch system code such as ECONNREFUSED), else the first
+ * string code in a platform answer's `body.errors`, else the error's name. A string keeps only a leading status and
+ * its correlation id; any other non-object is censored.
+ */
+function safeError(error: unknown) {
+  if (typeof error === "string") {
+    return safeErrorText(error);
+  }
+  if (!(error instanceof Object)) {
+    return REDACT_CENSOR;
+  }
+  const { statusCode, status, code, name, body, cause, response } =
+    error as Record<string, unknown>;
+  const safeStatus =
+    typeof statusCode === "number"
+      ? statusCode
+      : (status ?? (response as { status?: unknown } | undefined)?.status);
+  const errors = (body as { errors?: { code?: unknown }[] } | undefined)
+    ?.errors;
+  const safeCode =
+    asString(code) ??
+    asString((cause as { code?: unknown } | undefined)?.code) ??
+    (Array.isArray(errors) ? asString(errors[0]?.code) : undefined) ??
+    asString(name);
+  return {
+    ...(typeof safeStatus === "number" && { status: safeStatus }),
+    ...(safeCode && { code: safeCode }),
+  };
+}
+
+const scrubText = (text: string) =>
+  (text.includes("@") ? text.replace(EMAIL, REDACT_CENSOR) : text).replace(
+    TOKEN,
+    REDACT_CENSOR,
+  );
+
+function scrub(value: unknown, depth: number, seen: WeakSet<object>): unknown {
+  if (typeof value === "string") {
+    return scrubText(value);
+  }
+  if (value instanceof Error) {
+    return safeError(value);
+  }
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    value instanceof Date ||
+    ArrayBuffer.isView(value)
+  ) {
+    return value;
+  }
+  // Only cycles and runaway depth are cut; an object met twice side by side is logged twice
+  if (depth >= MAX_DEPTH || seen.has(value)) {
+    return REDACT_CENSOR;
+  }
+  seen.add(value);
+  const entries = Object.entries(value).map(([key, item]) => [
+    key,
+    // pino-http's raw req and res (class instances) are reduced by their serializers; plain ones are scrubbed
+    (depth === 0 &&
+      (key === "req" || key === "res") &&
+      item instanceof Object &&
+      Object.getPrototypeOf(item) !== Object.prototype) ||
+    item === undefined
+      ? item
+      : isSensitiveKey(key)
+        ? REDACT_CENSOR
+        : key === "err" || key === "error"
+          ? safeError(item)
+          : scrub(item, depth + 1, seen),
+  ]);
+  seen.delete(value);
+  return Array.isArray(value)
+    ? entries.map(([, item]) => item)
+    : Object.fromEntries(entries);
+}
+
+/**
+ * Removes secrets and personal data from a log object at any depth: sensitive keys are censored, e-mail addresses
+ * inside strings replaced, and errors (an `Error`, or an object under `err`/`error`) reduced to status and code; a
+ * string there keeps only its status and correlation id.
+ * Class instances are walked like plain objects (own enumerable fields), except pino-http's top-level req and res.
+ */
+export const scrubLog = (object: Record<string, unknown>) =>
+  scrub(object, 0, new WeakSet()) as Record<string, unknown>;
+
+/**
+ * pino `hooks.logMethod`: cleans the message text like any string value, and gives an error logged without a message
+ * its name as the message (pino would copy the error's own text into `msg`).
+ */
+export function scrubLogMethod(
+  this: unknown,
+  args: unknown[],
+  method: (...args: unknown[]) => void,
+) {
+  const [first, ...rest] = args;
+  const error =
+    first instanceof Error ? first : (first as { err?: unknown })?.err;
+  const withMessage =
+    error instanceof Error && rest[0] === undefined
+      ? [first, error.name]
+      : args;
+  method.apply(
+    this,
+    withMessage.map((arg) => (typeof arg === "string" ? scrubText(arg) : arg)),
+  );
+}
