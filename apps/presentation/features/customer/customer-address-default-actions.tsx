@@ -48,8 +48,7 @@ const DefaultAddressButton: FC<DefaultAddressButtonProps> = ({
               variant: 'tertiary',
               scheme: 'black',
               size: 'auto',
-              className:
-                'h-auto py-1 text-xs aria-disabled:pointer-events-none aria-disabled:text-gray-400',
+              className: 'h-auto py-1 text-xs',
             })
       }
     >

@@ -1,6 +1,7 @@
 /**
  * Error states of a failing backend, forced through the fault proxy: a failed
- * category request, header and footer content that cannot be loaded, an order
+ * category request, a category and a product request the BFF refuses (no retry
+ * then), header and footer content that cannot be loaded, an order
  * the BFF cannot place yet after payment, and a BFF
  * that closes every connection unanswered. The shopper sees a translated
  * message without technical detail, and the shop works again once the backend
@@ -20,6 +21,7 @@ import {
   orderCompletePage,
   productList,
   productPage,
+  retryWithoutReload,
   siteFrame,
   storefrontStatus,
 } from '../support/pages'
@@ -27,14 +29,8 @@ import { BFF_ROUTES, ROUTES } from '../support/test-data'
 
 test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
   test(
-    'a category whose data request fails shows a message without technical detail, and lists its products once it answers',
-    {
-      tag: ['@desktop', '@priority-high', '@unverified'],
-      annotation: {
-        type: 'issue',
-        description: 'https://github.com/creativestyle/shopin/issues/574',
-      },
-    },
+    'a category whose data request fails shows a message without technical detail, and lists its products once it answers and the shopper retries',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page, request, faults }) => {
       // The storefront would serve the category's earlier answer from its cache
       await expireStorefrontCache(request)
@@ -47,9 +43,47 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await expectNoTechnicalDetail(page, 500)
 
       await faults.reset()
-      await page.reload()
-      await expect(productList.tiles(page)).not.toHaveCount(0)
+      await retryWithoutReload(
+        page,
+        faults,
+        BFF_ROUTES.productCollection,
+        productList.tiles(page)
+      )
       await expect(errorState.message(page)).toHaveCount(0)
+    }
+  )
+
+  test(
+    'a category whose data request is refused shows the load-failed message without technical detail and offers no retry',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page, request, faults }) => {
+      await expireStorefrontCache(request)
+      // 400, not 404: a 404 renders the not-found page
+      await faults.fail(BFF_ROUTES.productCollection, { status: 400 })
+
+      await openRoute(page, ROUTES.category, { heading: false })
+
+      await expect(errorState.refused(page)).toBeVisible()
+      await expect(errorState.retry(page)).toHaveCount(0)
+      await expect(productList.tiles(page)).toHaveCount(0)
+      await expectNoTechnicalDetail(page, 400)
+    }
+  )
+
+  test(
+    'a product whose data request is refused shows the load-failed message without technical detail and offers no retry',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page, request, faults }) => {
+      await expireStorefrontCache(request)
+      // 400, not 404: a 404 renders the not-found page
+      await faults.fail(BFF_ROUTES.product, { status: 400 })
+
+      await openRoute(page, ROUTES.discountedProduct, { heading: false })
+
+      await expect(errorState.refused(page)).toBeVisible()
+      await expect(errorState.retry(page)).toHaveCount(0)
+      await expect(productPage.addToBasket(page)).toHaveCount(0)
+      await expectNoTechnicalDetail(page, 400)
     }
   )
 
@@ -84,7 +118,7 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
   )
 
   test(
-    'with every BFF connection dropped a product page shows a message instead of failing, and the storefront serves it once the BFF is back',
+    'with every BFF connection dropped a product page shows a message instead of failing, and shows the product once the BFF is back and the shopper retries',
     { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page, request, faults }) => {
       // The layout's store config stays cached, as on a running shop; only the product data is fetched again
@@ -101,8 +135,13 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await expectNoTechnicalDetail(page)
 
       await faults.reset()
-      await openRoute(page, ROUTES.discountedProduct)
-      await expect(productPage.addToBasket(page)).toBeVisible()
+      await retryWithoutReload(
+        page,
+        faults,
+        BFF_ROUTES.all,
+        productPage.addToBasket(page)
+      )
+      await expect(errorState.message(page)).toHaveCount(0)
     }
   )
 

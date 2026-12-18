@@ -136,6 +136,7 @@ const UNKNOWN_PRODUCT_SLUG = 'zzz-e2e-no-such-product'
 export const BFF_ROUTES = {
   all: '',
   productCollection: 'productCollection',
+  product: 'product/slug/',
   paymentReturn: 'payment/return',
   csrfToken: 'csrf/token',
   contentHeader: 'content/header',
