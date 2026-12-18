@@ -97,8 +97,12 @@ describe('HttpErrorFilter', () => {
       statusCode: 500,
       message: 'Internal server error',
     })
-    // zod 4 errors are not Error instances: no name, no frames
-    expect(request.__nestException).toEqual({ status: 500, code: 'Error' })
+    // zod 4 errors are not Error instances: no frames, and their name comes only through the raw-error fields
+    expect(request.__nestException).toEqual({
+      status: 500,
+      code: 'Error',
+      upstream: { code: 'ZodError' },
+    })
   })
 
   it('returns 401 for UnauthorizedException', () => {
@@ -204,6 +208,17 @@ describe('HttpErrorFilter', () => {
     })
   })
 
+  it.each([
+    ['a thrown string', 'jane@x.test failed'],
+    ['a string cause', new HttpException('x', 409, { cause: 'jane failed' })],
+  ])('logs no upstream for %s', (_, thrown) => {
+    const { host, request } = createHttpHostMock()
+
+    new HttpErrorFilter().catch(thrown, host)
+
+    expect(request.__nestException).not.toHaveProperty('upstream')
+  })
+
   it('returns 500 for generic Error', () => {
     const { host, getStatus, getJson, request } = createHttpHostMock()
     const filter = new HttpErrorFilter()
@@ -229,13 +244,18 @@ describe('HttpErrorFilter', () => {
       statusCode: 400,
     })
 
-    it.each<[PortErrorKind, number, string]>([
-      ['bad-gateway', 502, 'Bad gateway'],
-      ['unavailable', 503, 'Service unavailable'],
-      ['timeout', 504, 'Gateway timeout'],
+    it.each<[PortErrorKind, number, string, string]>([
+      ['bad-gateway', 502, 'Bad gateway', 'BadGatewayException'],
+      [
+        'unavailable',
+        503,
+        'Service unavailable',
+        'ServiceUnavailableException',
+      ],
+      ['timeout', 504, 'Gateway timeout', 'GatewayTimeoutException'],
     ])(
       'answers %s as thrown: %i with a fixed message',
-      (kind, status, message) => {
+      (kind, status, message, code) => {
         const { host, getStatus, getJson, request } = createHttpHostMock()
 
         new HttpErrorFilter().catch(portError(kind, platformError), host)
@@ -244,13 +264,34 @@ describe('HttpErrorFilter', () => {
         expect(getJson()).toEqual({ statusCode: status, message })
         expect(request.__nestException).toEqual({
           status,
-          code: expect.any(String),
+          code,
+          upstream: { status: 400, code: 'Error' },
         })
         expect(JSON.stringify(request.__nestException)).not.toMatch(
           /db-7|abc123/
         )
       }
     )
+
+    it('logs the status and code of a client error wrapped when no answer came back', () => {
+      const { host, request } = createHttpHostMock()
+      const noAnswer = {
+        body: null,
+        error: Object.assign(new Error('fetch failed'), {
+          name: 'NetworkError',
+          code: 'NetworkError',
+          statusCode: 0,
+        }),
+      }
+
+      new HttpErrorFilter().catch(portError('unavailable', noAnswer), host)
+
+      expect(request.__nestException).toEqual({
+        status: 503,
+        code: 'ServiceUnavailableException',
+        upstream: { status: 0, code: 'NetworkError' },
+      })
+    })
 
     it('answers an upstream error the request caused with a fixed 400', () => {
       const { host, getStatus, getJson } = createHttpHostMock()
@@ -286,9 +327,28 @@ describe('HttpErrorFilter', () => {
       expect(request.__nestException).toEqual({
         status: 500,
         code: 'Error',
+        upstream: { status: 400, code: 'Error' },
         frames: expect.any(Array),
       })
       expect(JSON.stringify(request.__nestException)).not.toMatch(/db-7|abc123/)
+    })
+
+    it('logs the status and code of a platform error no classifier mapped', () => {
+      const { host, getStatus, request } = createHttpHostMock()
+      const forbidden = Object.assign(new Error('Forbidden for jane@x.test'), {
+        statusCode: 403,
+        body: { errors: [{ code: 'insufficient_scope' }] },
+      })
+
+      new HttpErrorFilter().catch(forbidden, host)
+
+      expect(getStatus()).toBe(500)
+      expect(request.__nestException).toMatchObject({
+        status: 500,
+        code: 'Error',
+        upstream: { status: 403, code: 'insufficient_scope' },
+      })
+      expect(JSON.stringify(request.__nestException)).not.toContain('jane')
     })
   })
 

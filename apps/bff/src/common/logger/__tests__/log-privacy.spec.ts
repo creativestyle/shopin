@@ -289,10 +289,80 @@ describe('BFF log lines', () => {
     expect(line.at).toBe('1970-01-01T00:00:00.000Z')
   })
 
-  it('censors a string under `error`', () => {
+  it('leaves a top-level class-instance req to its serializer', () => {
+    class Req {
+      id = 'req-1'
+      url = '/bff/cart?token=abc'
+      // IncomingMessage reads these through prototype getters, which a scrubbed copy would lose
+      get method() {
+        return 'GET'
+      }
+    }
     const { logger, lines } = bffLogger()
-    logger.warn({ error: 'upstream said: customer 42 is locked' })
-    expect(JSON.parse(lines[0]!).error).toBe('[REDACTED]')
+    logger.info({ req: new Req() })
+    expect(JSON.parse(lines[0]!).req).toEqual({
+      id: 'req-1',
+      method: 'GET',
+      path: '/bff/cart',
+    })
+  })
+
+  it.each([
+    [
+      `409 Conflict for ${PERSONAL[2]} ${PERSONAL[3]}, ${PERSONAL[4]} (BFF POST /cart, correlationId: 0b6f3c1e-2d4a-4f8b-9c7d-1e2f3a4b5c6d)`,
+      '409 correlationId: 0b6f3c1e-2d4a-4f8b-9c7d-1e2f3a4b5c6d',
+    ],
+    [
+      `500 failed for ${PERSONAL[2]}; correlationId: ${PERSONAL[2]}-${PERSONAL[3]}`,
+      '500',
+    ],
+    [`502 Bad Gateway for ${PERSONAL[2]}, ${PERSONAL[4]}`, '502'],
+    [`upstream said: ${PERSONAL[2]} ${PERSONAL[4]} is locked`, '[REDACTED]'],
+  ])('keeps only status and correlation id of %s', (error, expected) => {
+    const { logger, lines } = bffLogger()
+    logger.warn({ error })
+    expect(JSON.parse(lines[0]!).error).toBe(expected)
+  })
+
+  it.each([
+    ['retry ?access_token=abc', 'retry ?[REDACTED]'],
+    ['retry ?accessToken=abc', 'retry ?[REDACTED]'],
+    ['refreshToken=abc&x=1', '[REDACTED]&x=1'],
+    ['sent x-api-key=abc', 'sent [REDACTED]'],
+    ['sent api-key=abc', 'sent [REDACTED]'],
+    ['Basic shirt out of stock', '[REDACTED] out of stock'],
+    ['Basic YTpi rejected', '[REDACTED] rejected'],
+    ['login?pwd=abc', 'login?[REDACTED]'],
+    ['login?passwd=abc', 'login?[REDACTED]'],
+    ['set passwords=abc', 'set [REDACTED]'],
+    ['passwordless=1', 'passwordless=1'],
+    ['sent Bearer abc1234', 'sent [REDACTED]'],
+    ['sent Bearer eyJhbGciOiJIUzI1NiJ9abcdef', 'sent [REDACTED]'],
+    ['Basic dXNlcjpwYXNz rejected', '[REDACTED] rejected'],
+  ])('rewrites credentials in %s', (text, expected) => {
+    const { logger, lines } = bffLogger()
+    logger.info({ text })
+    expect(JSON.parse(lines[0]!).text).toBe(expected)
+  })
+
+  it.each([
+    [
+      'a client answer (graphql-request)',
+      Object.assign(new Error('x'), {
+        name: 'ClientError',
+        response: { status: 401 },
+      }),
+      { status: 401, code: 'ClientError' },
+    ],
+    [
+      'a fetch system error',
+      new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }),
+      { code: 'ECONNREFUSED' },
+    ],
+  ])('logs %s with its status and code', (_, err, expected) => {
+    const { logger, lines } = bffLogger()
+    logger.error({ err })
+    expect(JSON.parse(lines[0]!).err).toEqual(expected)
   })
 
   it('cuts cycles and runaway depth, but logs an object met twice side by side', () => {

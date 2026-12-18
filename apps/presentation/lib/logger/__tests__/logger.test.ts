@@ -66,4 +66,39 @@ describe('storefront log lines', () => {
       'BFF said 400 for [REDACTED], [REDACTED]'
     )
   })
+
+  it('scrubs the headers of a plain `req` object', () => {
+    const lines: string[] = []
+    const logger = createLogger({ write: (line: string) => lines.push(line) })
+    logger.info({
+      req: {
+        headers: { cookie: 'sid=cookie-value', authorization: 'Bearer x' },
+      },
+    })
+    expect(JSON.parse(lines[0]!).req.headers).toEqual({
+      cookie: '[REDACTED]',
+      authorization: '[REDACTED]',
+    })
+  })
+
+  it('scrubs the headers of a plain `res` object', () => {
+    const lines: string[] = []
+    const logger = createLogger({ write: (line: string) => lines.push(line) })
+    logger.info({ res: { headers: { 'set-cookie': 'sid=cookie-value' } } })
+    expect(JSON.parse(lines[0]!).res.headers).toEqual({
+      'set-cookie': '[REDACTED]',
+    })
+  })
+
+  it('keeps only status and correlation id of an error text', () => {
+    const lines: string[] = []
+    const logger = createLogger({ write: (line: string) => lines.push(line) })
+    logger.warn({
+      error:
+        '409 Conflict (BFF POST /cart, correlationId: 0b6f3c1e-2d4a-4f8b-9c7d-1e2f3a4b5c6d) user@example.com',
+    })
+    expect(JSON.parse(lines[0]!).error).toBe(
+      '409 correlationId: 0b6f3c1e-2d4a-4f8b-9c7d-1e2f3a4b5c6d'
+    )
+  })
 })

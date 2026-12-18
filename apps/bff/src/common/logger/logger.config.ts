@@ -54,6 +54,7 @@ export type NestExceptionForLog = {
   status: number
   code: string
   frames?: string[]
+  upstream?: { status?: number; code?: string }
 }
 
 /**
@@ -116,7 +117,7 @@ export function createLoggerConfig(): Params {
         }
         if (request.__nestException) {
           props.layer = BFF_LAYER
-          // Not `error`: the scrub formatter reduces that key to status and code, dropping the frames
+          // Child bindings skip the scrub formatter: only fields already reduced to safe values may go here
           props.exception = request.__nestException
         }
         return props
