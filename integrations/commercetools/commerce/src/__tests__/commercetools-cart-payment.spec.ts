@@ -21,7 +21,7 @@ function cart(
   return {
     id: 'cart-1',
     version: 7,
-    totalPrice: money(2000),
+    totalPrice: { ...money(2000), fractionDigits: 2 },
     lineItems: [],
     ...owner,
     paymentInfo: {
@@ -35,10 +35,10 @@ function cart(
             method: payment.method,
             paymentInterface: 'psp',
           },
-          amountPlanned: money(2000),
+          amountPlanned: { ...money(2000), fractionDigits: 2 },
           transactions: payment.transactions?.map((t, i) => ({
             id: `tx-${i}`,
-            amount: money(2000),
+            amount: { ...money(2000), fractionDigits: 2 },
             ...t,
           })),
         },

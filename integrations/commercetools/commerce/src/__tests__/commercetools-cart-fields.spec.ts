@@ -15,7 +15,7 @@ function apiCart(custom?: CartApiResponse['custom']): CartApiResponse {
   return {
     id: 'cart-1',
     version: 3,
-    totalPrice: { centAmount: 0, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 0, currencyCode: 'EUR', fractionDigits: 2 },
     custom,
   } as CartApiResponse
 }

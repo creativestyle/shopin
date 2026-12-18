@@ -1,9 +1,18 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { CartResponseSchema } from '@core/contracts/cart/cart'
-import { mapCartToResponse, mapDiscountCodes, type CartApiResponse } from '..'
+import {
+  CartApiResponseSchema,
+  mapCartToResponse,
+  mapDiscountCodes,
+  type CartApiResponse,
+} from '..'
 
-const money = (centAmount: number) => ({ centAmount, currencyCode: 'EUR' })
+const money = (centAmount: number) => ({
+  centAmount,
+  currencyCode: 'EUR',
+  fractionDigits: 2,
+})
 
 type LineItem = NonNullable<CartApiResponse['lineItems']>[number]
 
@@ -12,7 +21,7 @@ function lineItem(overrides: Partial<LineItem> = {}): LineItem {
     id: 'li-1',
     productId: 'p-1',
     quantity: 2,
-    price: { value: money(1000) },
+    price: { value: { ...money(1000), type: 'centPrecision' } },
     totalPrice: money(2000),
     ...overrides,
   }
@@ -44,6 +53,76 @@ describe('mapDiscountCodes', () => {
         { id: 'dc-2', code: 'OLD', applied: false, reason: 'notApplicable' },
       ]
     )
+  })
+})
+
+describe('mapCartToResponse currency digits', () => {
+  it("shows a JPY cart in the currency's own digits", () => {
+    const yen = (centAmount: number) => ({
+      centAmount,
+      currencyCode: 'JPY',
+      fractionDigits: 0,
+    })
+    const cart: CartApiResponse = {
+      id: 'cart-1',
+      version: 1,
+      totalPrice: yen(2400),
+      lineItems: [
+        lineItem({
+          price: { value: { ...yen(1200), type: 'centPrecision' } },
+          totalPrice: yen(2400),
+        }),
+        // a highPrecision price's fractionDigits are those of its preciseAmount
+        lineItem({
+          id: 'li-2',
+          price: {
+            value: { ...yen(1200), type: 'highPrecision', fractionDigits: 4 },
+          },
+          totalPrice: yen(1200),
+        }),
+      ],
+      shippingInfo: {
+        shippingMethodName: 'Express',
+        price: yen(500),
+        shippingMethod: { typeId: 'shipping-method', id: 'sm-1' },
+      },
+      paymentInfo: {
+        payments: [
+          {
+            typeId: 'payment',
+            id: 'pay-1',
+            obj: {
+              version: 1,
+              paymentMethodInfo: { method: 'invoice', paymentInterface: 'psp' },
+              amountPlanned: yen(2400),
+            },
+          },
+        ],
+      },
+    }
+
+    const result = mapCartToResponse(cart, 'en-US')
+
+    assert.deepEqual(result.grandTotal, {
+      regularPriceInCents: 2400,
+      currency: 'JPY',
+      fractionDigits: 0,
+    })
+    assert.equal(result.subtotal.fractionDigits, 0)
+    assert.equal(result.lineItems[0]?.price.fractionDigits, 0)
+    assert.equal(result.lineItems[1]?.price.fractionDigits, 0)
+    assert.equal(result.shippingInfo?.price.fractionDigits, 0)
+    assert.equal(result.paymentInfo?.amount.fractionDigits, 0)
+  })
+
+  it('refuses a cart whose money has no fraction digits', () => {
+    const cart = {
+      id: 'cart-1',
+      version: 1,
+      totalPrice: { centAmount: 1200, currencyCode: 'JPY' },
+    }
+
+    assert.equal(CartApiResponseSchema.safeParse(cart).success, false)
   })
 })
 

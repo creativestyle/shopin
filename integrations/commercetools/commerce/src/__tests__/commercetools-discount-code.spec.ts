@@ -20,7 +20,7 @@ function apiCart(
   return {
     id: 'cart-1',
     version: 3,
-    totalPrice: { centAmount: 2000, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 2000, currencyCode: 'EUR', fractionDigits: 2 },
     discountCodes: discountCodes.map(({ id, code, state }) => ({
       discountCode: { typeId: 'discount-code', id, obj: { code } },
       state,

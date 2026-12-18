@@ -15,6 +15,7 @@ import { createBasicPrice } from '../helpers/create-basic-price'
 const TypedMoneyApiResponseSchema = z.object({
   centAmount: z.number(),
   currencyCode: z.string(),
+  fractionDigits: z.number(),
 })
 
 const ShippingRateApiResponseSchema = z.object({
@@ -85,10 +86,12 @@ function mapShippingMethodToResponse(
     deliveryTime,
     price: createBasicPrice(price.centAmount, {
       currency: price.currencyCode,
+      fractionDigits: price.fractionDigits,
     })!,
     freeAbove: freeAbove
       ? createBasicPrice(freeAbove.centAmount, {
           currency: freeAbove.currencyCode,
+          fractionDigits: freeAbove.fractionDigits,
         })
       : undefined,
     isDefault: shippingMethod.isDefault ?? false,

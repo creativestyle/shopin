@@ -40,7 +40,14 @@ function lineItem(lineVariant: Variant, product?: unknown) {
     quantity: 1,
     variant: lineVariant,
     ...(product !== undefined && { product }),
-    price: { value: { centAmount: 1000, currencyCode: 'EUR' } },
+    price: {
+      value: {
+        centAmount: 1000,
+        currencyCode: 'EUR',
+        fractionDigits: 2,
+        type: 'centPrecision',
+      },
+    },
   }
 }
 
@@ -69,7 +76,7 @@ function createService(language: string, lineItems: unknown[]) {
     id: 'cart-1',
     version: 1,
     lineItems,
-    totalPrice: { centAmount: 1000, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 1000, currencyCode: 'EUR', fractionDigits: 2 },
   }
   const client = {
     me: () => ({

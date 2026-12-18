@@ -6,7 +6,7 @@ import { CartService } from '..'
 
 function rate(centAmount: number, currencyCode: string, isMatching?: boolean) {
   return {
-    price: { centAmount, currencyCode },
+    price: { centAmount, currencyCode, fractionDigits: 2 },
     ...(isMatching !== undefined && { isMatching }),
   }
 }
@@ -78,6 +78,24 @@ describe('CommercetoolsCartService shipping methods', () => {
       currency: 'EUR',
       fractionDigits: 2,
     })
+  })
+
+  it("shows a JPY rate and its free-shipping threshold in the currency's own digits", async () => {
+    const yen = (centAmount: number) => ({
+      centAmount,
+      currencyCode: 'JPY',
+      fractionDigits: 0,
+    })
+    const service = createService('de-DE', [
+      shippingMethod('a', [
+        [{ price: yen(500), freeAbove: yen(5000), isMatching: true } as Rate],
+      ]),
+    ])
+
+    const { shippingMethods } = await service.getShippingMethods('cart-1')
+
+    assert.equal(shippingMethods[0]?.price.fractionDigits, 0)
+    assert.equal(shippingMethods[0]?.freeAbove?.fractionDigits, 0)
   })
 
   it('omits a method with no usable rate instead of showing it as free', async () => {

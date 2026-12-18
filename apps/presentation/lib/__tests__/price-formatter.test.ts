@@ -1,0 +1,30 @@
+import { formatPrice } from '../price-formatter'
+
+// Intl separates currency and amount with a no-break space
+const normalize = (value: string) => value.replace(/\s/g, ' ')
+
+describe('formatPrice', () => {
+  it('shows a currency without minor units at its whole amount', () => {
+    expect(
+      formatPrice(1200, 'en-US', { currency: 'JPY', fractionDigits: 0 })
+    ).toBe('¥1,200')
+  })
+
+  it('shows a three-digit currency with three decimals of the same amount', () => {
+    expect(
+      normalize(
+        formatPrice(1234, 'en-US', { currency: 'KWD', fractionDigits: 3 })
+      )
+    ).toBe('KWD 1.234')
+  })
+
+  it('keeps a two-digit currency in cents', () => {
+    expect(
+      formatPrice(1250, 'en-US', { currency: 'EUR', fractionDigits: 2 })
+    ).toBe('€12.50')
+  })
+
+  it("uses the currency's own digits when none are given", () => {
+    expect(formatPrice(1200, 'en-US', { currency: 'JPY' })).toBe('¥1,200')
+  })
+})

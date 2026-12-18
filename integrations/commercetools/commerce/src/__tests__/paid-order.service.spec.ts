@@ -18,14 +18,14 @@ const charged = {
   id: 'tx-1',
   type: 'Charge',
   state: 'Success',
-  amount: money(2000),
+  amount: { ...money(2000), fractionDigits: 2 },
 }
 /** The shop's mark on an attempt: a Refund it has not accepted yet, for the attempt's own provider id. */
 const refundDue = (interactionId: string) => ({
   id: 'tx-2',
   type: 'Refund',
   state: 'Initial',
-  amount: money(2000),
+  amount: { ...money(2000), fractionDigits: 2 },
   interactionId,
 })
 /** A cart's commercetools Payments (expanded), `ct-pay-1` first: one per attempt, by the provider's id (`interfaceId`). */
@@ -41,7 +41,7 @@ const paymentInfo = (
 const rawCart = {
   id: 'cart-1',
   version: 7,
-  totalPrice: money(2000),
+  totalPrice: { ...money(2000), fractionDigits: 2 },
   lineItems: [],
   paymentInfo: paymentInfo({ interfaceId: 'psp-1' }),
 }
@@ -50,7 +50,7 @@ const rawOrder = {
   version: 1,
   orderNumber: '1001',
   createdAt: '2026-01-01T00:00:00.000Z',
-  totalPrice: money(2000),
+  totalPrice: { ...money(2000), fractionDigits: 2 },
   lineItems: [],
   orderState: 'Open',
   paymentInfo: paymentInfo({ interfaceId: 'psp-1', transactions: [charged] }),
@@ -280,8 +280,14 @@ describe('commercetools PaidOrderService.createOrder', () => {
   })
 
   for (const [label, cart] of [
-    ['total', { ...rawCart, totalPrice: money(2500) }],
-    ['currency', { ...rawCart, totalPrice: money(2000, 'USD') }],
+    [
+      'total',
+      { ...rawCart, totalPrice: { ...money(2500), fractionDigits: 2 } },
+    ],
+    [
+      'currency',
+      { ...rawCart, totalPrice: { ...money(2000, 'USD'), fractionDigits: 2 } },
+    ],
   ] as const) {
     it(`orders nothing when the cart ${label} is not what was paid`, async () => {
       const { service, post } = createService({ cart: async () => cart })

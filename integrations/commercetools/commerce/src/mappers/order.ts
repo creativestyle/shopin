@@ -135,7 +135,10 @@ export function mapOrderToSummary(
     orderNumber,
     createdAt: order.createdAt,
     orderState: deriveOrderState(order.orderState, order.shipmentState),
-    grandTotal: createBasicPrice(grandTotalCents, { currency })!,
+    grandTotal: createBasicPrice(grandTotalCents, {
+      currency,
+      fractionDigits: order.totalPrice.fractionDigits,
+    })!,
     currency,
     itemCount,
     deliveryTime: getLocalizedString(
