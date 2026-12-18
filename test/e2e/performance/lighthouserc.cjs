@@ -1,6 +1,6 @@
 /**
  * Lighthouse CI on the E2E production build (mock data, the journey stack):
- * home, a category, a product and the empty cart, three runs each, judged on
+ * home, a category, a product and the cart with a line, three runs each, judged on
  * the median run. `LH_FORM=mobile|desktop` picks the settings:
  * `npm run lighthouse:mobile -w @test/e2e` (or `:desktop`), after `npm run build -w @test/e2e`.
  * HTML and JSON reports land in test/e2e/lighthouse-report/<form>.
@@ -65,7 +65,8 @@ module.exports = {
       numberOfRuns: 3,
       // The Chromium the E2E suite installs
       chromePath: chromium.executablePath(),
-      puppeteerScript: path.join(__dirname, 'lighthouse-cookies.cjs'),
+      // lhci joins this onto the working directory (test/e2e), even an absolute path
+      puppeteerScript: 'performance/lighthouse-cookies.cjs',
       puppeteerLaunchOptions: { args: ['--no-sandbox'] },
       settings: form === 'desktop' ? { preset: 'desktop' } : {},
     },

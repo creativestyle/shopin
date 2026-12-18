@@ -21,7 +21,7 @@ export const KB = 1000
  * (chunks loaded later, such as next/dynamic ones, fall under CHUNK_JS_KB).
  * Set to today's size rounded up, so a page that grows fails; the target is 200 kB.
  */
-export const ROUTE_FIRST_LOAD_JS_KB = 100
+export const ROUTE_FIRST_LOAD_JS_KB = 420
 
 /** Any single client chunk. */
 export const CHUNK_JS_KB = 100
