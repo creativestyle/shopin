@@ -241,3 +241,42 @@ test(
     assert.equal(after.body.email, 'kay@example.com')
   }
 )
+
+test(
+  "a wishlist call past the access token refreshes it and returns the signed-in shopper's own wishlist",
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.post('/bff/auth/login', {
+      email: 'kay@example.com',
+      password: 'Secret123!',
+    })
+    const added = await shopper.post('/bff/wishlist/items', {
+      productId: 'kept-product',
+    })
+    assert.equal(added.status, 201)
+    const refreshed = refreshes.length
+
+    // past the one-second access token: the wishlist call itself refreshes it
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    const wishlist = await shopper.get('/bff/wishlist')
+
+    assert.equal(wishlist.status, 200)
+    assert.equal(refreshes.length, refreshed + 1)
+    assert.equal(
+      sessionCookies(wishlist),
+      1,
+      'a refresh sends one session cookie'
+    )
+    assert.equal(wishlist.body.id, added.body.id)
+    assert.deepEqual(
+      wishlist.body.items.map((i) => i.product.id),
+      ['kept-product']
+    )
+    assert.equal(
+      (await shopper.get('/bff/customer/me')).body.email,
+      'kay@example.com',
+      'still signed in'
+    )
+  }
+)
