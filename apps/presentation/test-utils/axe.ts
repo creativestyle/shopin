@@ -1,3 +1,4 @@
+import { act } from '@testing-library/react'
 import axe from 'axe-core'
 
 /**
@@ -9,21 +10,28 @@ import axe from 'axe-core'
 const AXE_RULES_OFF: Record<string, string> = {
   'color-contrast': 'needs computed colours; covered by the page-level check',
   'target-size': 'needs layout; covered by the page-level check',
+  'label-content-name-mismatch':
+    'its icon-ligature check needs a canvas, which jsdom lacks, so it throws; and the next-intl mock renders keys, so names would not match the text; covered by the page-level check (wcag21a)',
 }
 
-// axe measures icon ligatures on a canvas, which jsdom lacks; without one it treats the text as text.
-HTMLCanvasElement.prototype.getContext = () => null
-
-/** Runs the axe rule check on `container` and fails with each violation's rule, help text and elements' markup. */
+/** Runs the axe rule check on `container` and fails with each violation's rule, help text and elements' markup, and with each rule that could not run. */
 export async function expectNoAxeViolations(container: Element) {
-  const { violations } = await axe.run(container, {
-    rules: Object.fromEntries(
-      Object.keys(AXE_RULES_OFF).map((id) => [id, { enabled: false }])
-    ),
-  })
-  const report = violations.map(
-    ({ id, help, nodes }) =>
-      `${id}: ${help}\n${nodes.map(({ html }) => `  ${html}`).join('\n')}`
+  // next/link schedules a state update on idle; act flushes it inside the test.
+  const { violations, incomplete } = await act(() =>
+    axe.run(container, {
+      rules: Object.fromEntries(
+        Object.keys(AXE_RULES_OFF).map((id) => [id, { enabled: false }])
+      ),
+    })
   )
+  const report = [
+    ...violations.map(
+      ({ id, help, nodes }) =>
+        `${id}: ${help}\n${nodes.map(({ html }) => `  ${html}`).join('\n')}`
+    ),
+    ...incomplete
+      .filter((result) => 'error' in result)
+      .map(({ id }) => `${id}: the rule threw and did not run`),
+  ]
   expect(report).toEqual([])
 }

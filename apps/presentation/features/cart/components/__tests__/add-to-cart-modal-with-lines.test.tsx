@@ -21,19 +21,33 @@ jest.mock('@/features/wishlist/hooks/use-wishlist-product-ids', () => ({
 beforeAll(stubObservers)
 
 describe('AddToCartModal with cart lines', () => {
-  it('has no accessibility violations with its lines, summary and actions', async () => {
+  it('has no accessibility violations with its lines, summary, actions and the list of items not added', async () => {
     renderWithQueryClient(
       <AddToCartModal
         open
         onOpenChange={jest.fn()}
+        notice={{
+          message: 'Order added',
+          notAdded: {
+            message: 'Not everything could be added:',
+            lines: [
+              'Blue Shirt (no longer sold)',
+              'Wool Socks (maximum quantity reached in your cart)',
+            ],
+          },
+        }}
       />
     )
 
-    // The check only covers what renders: the lines, the summary and its actions must be in the dialog.
+    // The check only covers what renders: the lines with the shirt's variant, the summary, its actions and the not-added list must be in the dialog.
     const dialog = screen.getByRole('dialog')
     expect(
       within(dialog).getAllByRole('link', { name: /Shirt|Mug/ })
-    ).not.toHaveLength(0)
+    ).toHaveLength(2)
+    expect(within(dialog).getByText('Color:')).toBeInTheDocument()
+    expect(
+      within(within(dialog).getByRole('list')).getAllByRole('listitem')
+    ).toHaveLength(2)
     expect(
       within(dialog).getByText('cart.summary.subtotal')
     ).toBeInTheDocument()

@@ -19,6 +19,10 @@ export const cartWithTwoLines = {
       name: 'Shirt',
       imageUrl: '/shirt.jpg',
       attributes: { color: 'Blue', size: 'M' },
+      variantAttributes: [
+        { name: 'color', label: 'Color', value: 'Blue' },
+        { name: 'size', label: 'Size', value: 'M' },
+      ],
     },
     {
       id: 'line-2',

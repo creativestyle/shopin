@@ -30,7 +30,7 @@ describe('CartItem', () => {
     await expectNoAxeViolations(container)
   })
 
-  // axe only flags a label that differs from the visible text as "needs review", so the name is checked here
+  // axe's label-content-name-mismatch rule is off in jsdom (see test-utils/axe.ts), so the name is checked here
   it('names the wishlist button by its visible text', () => {
     renderWithQueryClient(<CartItem item={cartWithTwoLines.lineItems[0]} />)
 
