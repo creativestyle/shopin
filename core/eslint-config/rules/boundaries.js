@@ -215,7 +215,7 @@ const typesOf = (name) => `@types/${name.replace(/^@/, "").replace("/", "__")}`;
  *   never app, demo or test code.
  * And it never reaches `process` (nor `globalThis.process`): an integration reads the environment through its options
  * (Nest's ConfigService, or what the host passes in). Outside that rule: the package's `scripts/` folder and a
- * vendor's tooling package (no `src/descriptor.ts` and not its `core`, e.g. content migrations), command-line tools.
+ * vendor's tooling package (no `src/descriptor.ts` and not its `core`, e.g. its demo data), command-line tools.
  */
 export const integrationBoundaries = {
   meta: {
@@ -347,7 +347,7 @@ export const integrationBoundaries = {
 
 /**
  * Every package under `integrations/` sits two folders deep (`integrations/<vendor>/<folder>`: a category, the
- * vendor's `core`, or a vendor's tooling such as its content migrations) and is named
+ * vendor's `core`, or a vendor's tooling such as its demo data) and is named
  * `@integrations/<vendor>-<folder>` after them. Checked on each file under `integrations/`.
  */
 export const integrationPackageLayout = {
