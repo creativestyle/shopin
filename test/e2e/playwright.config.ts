@@ -50,6 +50,11 @@ const journeyUse = {
 }
 const journeyFiles = ['journeys/**/*.spec.ts', 'smoke/**/*.spec.ts']
 const faultFiles = '**/*.fault.spec.ts'
+// The JS budget is the shop build's: the demo config builds more
+const journeyIgnore = [
+  faultFiles,
+  ...(integrations.demo ? ['smoke/js-budget.spec.ts'] : []),
+]
 
 const journeyProjects: Project[] = [
   {
@@ -58,7 +63,7 @@ const journeyProjects: Project[] = [
     // Device tags pick the project (AGENTS.md: "Tags, projects and waits")
     grep: /@desktop/,
     testMatch: journeyFiles,
-    testIgnore: faultFiles,
+    testIgnore: journeyIgnore,
     use: { ...devices['Desktop Chrome'], ...journeyUse },
   },
   {
@@ -66,7 +71,7 @@ const journeyProjects: Project[] = [
     testDir: '.',
     grep: /@mobile/,
     testMatch: journeyFiles,
-    testIgnore: faultFiles,
+    testIgnore: journeyIgnore,
     use: { ...devices['Pixel 7'], ...journeyUse },
   },
   {
