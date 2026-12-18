@@ -50,15 +50,17 @@ describe('ResendVerificationEmailForm', () => {
     expect(screen.getByRole('status')).toBe(status)
   })
 
-  it('announces a failure as an alert', async () => {
+  it('announces a failure in an alert region that was mounted before submit', async () => {
     mockResend.mockRejectedValue(new Error('500'))
     const user = renderForm()
+    const alert = screen
+      .getAllByRole('alert')
+      .find((region) => !region.closest('[data-slot="field"]'))
+    expect(alert).toBeEmptyDOMElement()
 
     await submit(user)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      `${NS}.errors.resendFailed`
-    )
+    expect(await screen.findByText(`${NS}.errors.resendFailed`)).toBe(alert)
   })
 
   it('posts natively, so a submit before hydration keeps the email out of the URL', () => {

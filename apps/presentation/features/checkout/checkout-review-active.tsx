@@ -66,12 +66,14 @@ export function ReviewActive() {
             {t('acceptTerms')}
           </span>
         </label>
-        {hasError && (
-          <FieldError
-            error={{ message: 'checkout.steps.review.termsRequired' }}
-            variant='checkbox'
-          />
-        )}
+        <FieldError
+          error={
+            hasError
+              ? { message: 'checkout.steps.review.termsRequired' }
+              : undefined
+          }
+          variant='checkbox'
+        />
       </Field>
       <div className='mt-6 flex justify-end'>
         <Button

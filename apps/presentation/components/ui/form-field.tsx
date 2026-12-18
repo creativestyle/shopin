@@ -64,15 +64,13 @@ export function FormField<
           >
             {render({ field, fieldState, validationState })}
             {description && <FieldDescription>{description}</FieldDescription>}
-            {fieldState.invalid && fieldState.error && (
-              <FieldError
-                error={fieldState.error}
-                variant={errorVariant}
-                values={errorValues}
-              >
-                {errorContent}
-              </FieldError>
-            )}
+            <FieldError
+              error={fieldState.invalid ? fieldState.error : undefined}
+              variant={errorVariant}
+              values={errorValues}
+            >
+              {errorContent}
+            </FieldError>
           </Field>
         )
       }}
