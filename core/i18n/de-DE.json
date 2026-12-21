@@ -420,7 +420,6 @@
       "backToSignIn": "Zurück zur Anmeldung",
       "successTitle": "E-Mail überprüfen",
       "successDescription": "Wenn ein Konto mit dieser E-Mail-Adresse existiert, erhalten Sie in Kürze einen Link zum Zurücksetzen des Passworts.",
-      "resetPasswordButton": "Passwort zurücksetzen",
       "errors": {
         "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
         "forgotPasswordFailed": "Fehler beim Senden der Passwort-Zurücksetzen-E-Mail. Bitte versuchen Sie es erneut.",

@@ -24,7 +24,7 @@ export function CartItem({ item }: CartItemProps) {
   const t = useTranslations('cart')
   const productHref = getProductHref(item.productSlug)
   const { totalPrice, originalPrice } = calculateItemPrices(item)
-  const variantText = formatItemAttributes(item.attributes, (key) =>
+  const variantText = formatItemAttributes(item, (key) =>
     labelForAttribute(key, t)
   )
   const unitPriceFormatted = formatPriceWithPrefix(getUnitPrice(item), locale, {

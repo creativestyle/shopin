@@ -184,6 +184,10 @@ export const ROUTES = {
   multiVariantProduct:
     TEST_DATA.multiVariantProduct &&
     localePath(TEST_DATA.multiVariantProduct.path),
+  /** That product at the variant its plain URL shows, as a product card links it. */
+  multiVariantProductShown:
+    TEST_DATA.multiVariantProduct &&
+    `${localePath(TEST_DATA.multiVariantProduct.path)}?variantId=${encodeURIComponent(TEST_DATA.multiVariantProduct.shownVariantId)}`,
   categoriesOfSharedProduct:
     TEST_DATA.productInTwoCategories?.categoryPaths.map((path) =>
       localePath(path)

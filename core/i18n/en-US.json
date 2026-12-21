@@ -420,7 +420,6 @@
       "backToSignIn": "Back to Sign In",
       "successTitle": "Check Your Email",
       "successDescription": "If an account with this email exists, you will receive a password reset link shortly.",
-      "resetPasswordButton": "Reset Password",
       "errors": {
         "emailInvalid": "Please enter a valid email address",
         "forgotPasswordFailed": "Failed to send password reset email. Please try again.",
