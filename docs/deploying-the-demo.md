@@ -15,16 +15,25 @@ over the storefront before building. These notes are what each deploy needs from
    path, build worker, image hosts) and `apps/presentation/app/layout.tsx` with its own copies. Each deploy of a new
    release starts those copies again from this release's files and applies the deployment's changes on top: a stale
    copy silently drops what changed here, such as image hosts setup now writes to
-   `apps/presentation/lib/images.generated.ts`, or a provider added to the root layout.
+   `apps/presentation/lib/images.generated.ts`, or a provider added to the root layout. The `next.config.ts` copy keeps
+   `images.remotePatterns: []` and the `import './lib/image-loader'` line, so remote images never go through Next's
+   optimizer and a malformed `NEXT_PUBLIC_IMAGE_CDN_*` setting stops the build. The commercetools sample images (on
+   `storage.googleapis.com`, a host every public bucket shares) stay unoptimised, served as they are.
+   The root layout no longer sets `metadataBase`, Open Graph or Twitter: the locale layout
+   (`apps/presentation/app/[variant]/[locale]/layout.tsx`) sets them per site, so the `app/layout.tsx` copy drops them.
 3. **Build** each app as in CI (`npm ci`, `npm run setup`, the build), with the environment the configured
    integrations name in their descriptors (`env`); `npm run config:check` before the build catches a tree that is not
    what the config asks for. Run the BFF with `NODE_ENV=production` in the BFF process itself (`npm run start:local`
    passes it through turbo): in any other environment it serves its API docs at `/api`, `/api-json` and `/api-yaml`.
    Served over plain HTTP, the storefront also needs `NEXT_DRAFT_MODE_HTTPS=false`, or CMS preview sets a `Secure`
    cookie the browser drops; over HTTPS the production default needs nothing.
+   Set `SITE_URLS` to the demo's origin plus its base path (format as in `.env.example`), or canonical URLs, hreflang,
+   the sitemap and the Open Graph images lose the base path; an invalid value stops the storefront at start.
+   `FRONTEND_URL` stays a bare origin: the BFF uses it as its CORS origin.
 4. **Check `/bff/capabilities` after each deploy** (`CapabilitiesResponse` in
-   `core/contracts/src/capabilities/capabilities.ts`). Without a visitor's choice it must answer `"demo": true`,
-   `"selection": "shop"` and, per category, the first integration the demo config names. `"demo": false` means the
-   build ran on the shop config (step 1 skipped); a wrong integration means the deployed config is not the one
-   meant. Then pick another integration in the storefront's `/setup` page: the provider switch must offer the
+   `core/contracts/src/capabilities/capabilities.ts`). Read `leftOut` first: an id listed there means that vendor's
+   variables are unset on the deployment, and its category's other integration serves instead. Without a visitor's
+   choice it must answer `"demo": true`, `"selection": "shop"` and, per category, the first integration the demo
+   config names. `"demo": false` means the build ran on the shop config (step 1 skipped); a wrong integration that
+   `leftOut` does not explain means the deployed config is not the one meant. Then pick another integration in the storefront's `/setup` page: the provider switch must offer the
    others.

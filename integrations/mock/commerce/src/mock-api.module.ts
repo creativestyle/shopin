@@ -1,13 +1,16 @@
 import { Module } from '@nestjs/common'
+import { ConfigModule } from '@nestjs/config'
 import { MockCoreModule } from '@integrations/mock-core'
 import { MockClientModule } from './client/client.module'
 import * as services from './services'
 import { MockServiceProviderImpl } from './mock-service-provider'
+import { MockOrderHooksController } from './test-hooks/mock-order-hooks.controller'
 
 export const MOCK_SERVICE_PROVIDER = 'MOCK_SERVICE_PROVIDER'
 
 @Module({
-  imports: [MockClientModule, MockCoreModule],
+  imports: [ConfigModule, MockClientModule, MockCoreModule],
+  controllers: [MockOrderHooksController],
   providers: [
     ...Object.values(services),
     {

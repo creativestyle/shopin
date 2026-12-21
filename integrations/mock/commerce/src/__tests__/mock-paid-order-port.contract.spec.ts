@@ -3,6 +3,7 @@ import { describePaidOrderPortContract } from '@core/contracts/testing/paid-orde
 import { MockSessionService } from '@integrations/mock-core'
 import { CartService, PaidOrderService } from '..'
 import { CartPaymentService } from '../services/cart-payment.service'
+import { enUsMockApi } from './create-cart-service'
 import { cartStore } from '../services/cart.service'
 import { paymentAttemptStore } from '../services/order.service'
 
@@ -11,7 +12,7 @@ const carts = new CartService(
   { getCurrentLanguage: () => 'en-US' } as never,
   logger as never,
   new MockSessionService({ getAccessToken: async () => undefined } as never),
-  {} as never
+  enUsMockApi
 )
 
 describePaidOrderPortContract('mock', {
@@ -23,7 +24,7 @@ describePaidOrderPortContract('mock', {
     const { id } = await carts.addToCart(
       (await carts.createCart()).id,
       'p-1',
-      'v-1'
+      '1'
     )
     const cart = await cartPayment.setPaymentMethod(id, {
       paymentMethodId: 'invoice',
@@ -33,7 +34,7 @@ describePaidOrderPortContract('mock', {
     return { cartId: id, total: cart.grandTotal }
   },
   addItem: async (cartId) =>
-    (await carts.addToCart(cartId, 'p-2', 'v-1')).grandTotal,
+    (await carts.addToCart(cartId, 'p-2', '1')).grandTotal,
   removeCart: async (cartId) => void cartStore.delete(cartId),
   attemptState: async (paymentId) => paymentAttemptStore.get(paymentId)?.state,
 })

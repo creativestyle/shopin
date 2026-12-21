@@ -13,6 +13,7 @@ export { CustomerService } from './services/customer.service'
 export { CustomerAddressService } from './services/customer-address.service'
 export { CustomerLinkService } from './services/customer-link.service'
 export * from './generators'
+export * from './test-hooks'
 export { descriptor }
 
 export const integration: IntegrationPackage<'commerce'> = {

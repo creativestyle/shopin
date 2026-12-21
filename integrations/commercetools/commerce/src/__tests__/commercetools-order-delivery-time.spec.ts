@@ -23,21 +23,30 @@ function order(deliveryTime: unknown) {
   }
 }
 
-function createService(language: string, body: unknown) {
+function createService(
+  language: string,
+  body: unknown,
+  requests: { queryArgs?: { expand?: string[] } }[] = []
+) {
   const client = {
     me: () => ({
       orders: () => ({
         withId: () => ({
-          get: () => ({
-            execute: async () => ({ body }),
-          }),
+          get: (request: { queryArgs?: { expand?: string[] } }) => {
+            requests.push(request)
+            return { execute: async () => ({ body }) }
+          },
         }),
       }),
     }),
   }
   const userClientService = { getClient: async () => client }
   const languageProvider = { getCurrentLanguage: () => language }
-  return new OrderService(userClientService as never, languageProvider as never)
+  return new OrderService(
+    userClientService as never,
+    {} as never,
+    languageProvider as never
+  )
 }
 
 describe('CommercetoolsOrderService delivery time', () => {
@@ -59,5 +68,37 @@ describe('CommercetoolsOrderService delivery time', () => {
 
     assert.equal(result.id, 'order-1')
     assert.equal(result.shippingInfo?.deliveryTime, undefined)
+  })
+})
+
+describe('CommercetoolsOrderService discount codes', () => {
+  it('expands the applied codes and maps them by their text', async () => {
+    const requests: { queryArgs?: { expand?: string[] } }[] = []
+    const service = createService(
+      'en-US',
+      {
+        ...order(undefined),
+        discountCodes: [
+          {
+            discountCode: {
+              typeId: 'discount-code',
+              id: 'code-1',
+              obj: { code: 'SAVE5' },
+            },
+            state: 'MatchesCart',
+          },
+        ],
+      },
+      requests
+    )
+
+    const result = await service.getOrder('order-1')
+
+    assert.ok(
+      requests[0]?.queryArgs?.expand?.includes('discountCodes[*].discountCode')
+    )
+    assert.deepEqual(result.discountCodes, [
+      { id: 'code-1', code: 'SAVE5', applied: true },
+    ])
   })
 })

@@ -4,7 +4,10 @@
 import { ZodError } from 'zod'
 import { CSRF_TOKEN_HEADER_NAME } from '@config/constants'
 import { OrderHistoryService } from '../order-history-service'
+import { ReturnRefusedError } from '../return-refused-error'
 import type { BffFetchClient } from '@/lib/bff/types'
+
+const page = { orders: [], total: 0, offset: 0, limit: 20 }
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -13,20 +16,79 @@ function jsonResponse(status: number, body: unknown): Response {
   })
 }
 
-/** Answers the CSRF token request, then the reorder request with the given response. */
-function createService(reorderResponse: Response) {
+/** Answers the CSRF token request, then the order request with the given response. */
+function createService(response: Response = jsonResponse(200, page)) {
   const fetchMock = jest
     .fn<Promise<Response>, [string, RequestInit?]>()
     .mockImplementation((path) => {
       if (path === '/csrf/token') {
         return Promise.resolve(jsonResponse(200, { token: 'csrf' }))
       }
-      return Promise.resolve(reorderResponse)
+      return Promise.resolve(response)
     })
 
   const bffFetch: BffFetchClient = { fetch: fetchMock }
   return { service: new OrderHistoryService(bffFetch), fetchMock }
 }
+
+const requestedPath = (
+  fetchMock: ReturnType<typeof createService>['fetchMock']
+) => fetchMock.mock.calls.at(-1)?.[0]
+
+describe('OrderHistoryService.getOrders', () => {
+  it('asks for the whole list without parameters', async () => {
+    const { service, fetchMock } = createService()
+
+    await expect(service.getOrders()).resolves.toEqual(page)
+    expect(requestedPath(fetchMock)).toBe('/order')
+  })
+
+  it.each([
+    [true, '/order?withReturns=true'],
+    [false, '/order'],
+  ])(
+    'sends the returns filter only when set (%p)',
+    async (withReturns, path) => {
+      const { service, fetchMock } = createService()
+
+      await service.getOrders({ withReturns })
+
+      expect(requestedPath(fetchMock)).toBe(path)
+    }
+  )
+
+  it('sends the page and both filters', async () => {
+    const { service, fetchMock } = createService()
+
+    await service.getOrders({
+      limit: 5,
+      offset: 10,
+      orderNumber: '10 01&x',
+      status: 'Shipped',
+    })
+
+    expect(requestedPath(fetchMock)).toBe(
+      '/order?limit=5&offset=10&orderNumber=10+01%26x&status=Shipped'
+    )
+  })
+
+  it('leaves out filters that are not set', async () => {
+    const { service, fetchMock } = createService()
+
+    await service.getOrders({ offset: 0, orderNumber: '', status: undefined })
+
+    expect(requestedPath(fetchMock)).toBe('/order?offset=0')
+  })
+
+  it('answers an empty page to a signed-out shopper', async () => {
+    const { service } = createService(new Response(null, { status: 401 }))
+
+    await expect(service.getOrders({ status: 'Open' })).resolves.toMatchObject({
+      orders: [],
+      total: 0,
+    })
+  })
+})
 
 const cart = {
   id: 'cart-1',
@@ -75,5 +137,55 @@ describe('OrderHistoryService.reorder', () => {
     )
 
     await expect(service.reorder('order-1')).rejects.toThrow(/^404 /)
+  })
+})
+
+describe('OrderHistoryService.createReturn', () => {
+  const request = {
+    items: [{ lineItemId: 'line-1', quantity: 1 }],
+    reason: 'damaged' as const,
+  }
+
+  it('posts the return to the order and answers the order', async () => {
+    const order = { id: 'order-1', returnItems: [] }
+    const { service, fetchMock } = createService(jsonResponse(200, order))
+
+    await expect(service.createReturn('order 1', request)).resolves.toEqual(
+      order
+    )
+    expect(requestedPath(fetchMock)).toBe('/order/order%201/returns')
+  })
+
+  it('rejects a 400 with a return code as a refusal carrying the code', async () => {
+    const { service } = createService(
+      jsonResponse(400, { code: 'RETURN_WINDOW_CLOSED' })
+    )
+
+    const error = await service
+      .createReturn('order-1', request)
+      .catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ReturnRefusedError)
+    expect((error as ReturnRefusedError).code).toBe('RETURN_WINDOW_CLOSED')
+  })
+
+  it.each([
+    [
+      'a 400 with another code',
+      jsonResponse(400, { code: 'VALIDATION_ERROR' }),
+    ],
+    [
+      'a 500 with a return code',
+      jsonResponse(500, { code: 'RETURN_WINDOW_CLOSED' }),
+    ],
+  ])('does not take %s for a refusal', async (_, response) => {
+    const { service } = createService(response)
+
+    const error = await service
+      .createReturn('order-1', request)
+      .catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(ReturnRefusedError)
   })
 })

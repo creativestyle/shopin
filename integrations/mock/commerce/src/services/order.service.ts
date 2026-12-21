@@ -1,5 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common'
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { PinoLogger } from 'nestjs-pino'
+import { randomUUID } from 'crypto'
+import type { CreateReturnRequest } from '@core/contracts/order/return'
 import { DEFAULT_ORDER_PAGE_SIZE } from '@core/contracts/order/order'
 import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
 import type {
@@ -44,6 +50,26 @@ export function moveGuestOrdersToCustomer(
 
 onSignIn(moveGuestOrdersToCustomer)
 
+let lastOrderNumber = 0
+
+/** Time-based like before, but unique: two orders in one millisecond get different numbers. */
+export function nextOrderNumber(): string {
+  lastOrderNumber = Math.max(Date.now(), lastOrderNumber + 1)
+  return String(lastOrderNumber)
+}
+
+/** The number the list shows: the order's own, or its id when it has none (as commercetools). */
+function matchesFilters(
+  order: OrderResponse,
+  { orderNumber, status, withReturns }: GetOrdersRequest = {}
+): boolean {
+  return (
+    (!orderNumber || (order.orderNumber || order.id) === orderNumber) &&
+    (!status || order.orderState === status) &&
+    (!withReturns || order.returnItems.length > 0)
+  )
+}
+
 function toOrderSummary(order: OrderResponse): OrderSummaryResponse {
   return {
     id: order.id,
@@ -79,6 +105,39 @@ export class OrderService {
     return order
   }
 
+  /** The items join the order's returns as requested; the version check and the write have no `await` between. */
+  async createReturn(
+    orderId: string,
+    version: number,
+    request: CreateReturnRequest
+  ): Promise<OrderResponse> {
+    await this.getOrder(orderId)
+    // Read again after the owner check's await, so a return written meanwhile is seen
+    const order = orderStore.get(orderId)!
+    if ((order.version ?? 0) !== version) {
+      throw new ConflictException('The order changed')
+    }
+    const createdAt = new Date().toISOString()
+    const returned: OrderResponse = {
+      ...order,
+      version: version + 1,
+      returnItems: [
+        ...order.returnItems,
+        ...request.items.map((item) => ({
+          id: `return-${randomUUID()}`,
+          lineItemId: item.lineItemId,
+          quantity: item.quantity,
+          reason: request.reason,
+          status: 'requested' as const,
+          createdAt,
+        })),
+      ],
+    }
+    orderStore.set(orderId, returned)
+    this.logger.info({ orderId }, 'Return requested')
+    return returned
+  }
+
   async getOrders(request?: GetOrdersRequest): Promise<OrdersResponse> {
     const offset = request?.offset ?? 0
     const limit = request?.limit ?? DEFAULT_ORDER_PAGE_SIZE
@@ -87,7 +146,8 @@ export class OrderService {
       ? [...orderStore.values()]
           .filter(
             (order) =>
-              orderOwnerStore.get(order.id) === customerOwner(customerId)
+              orderOwnerStore.get(order.id) === customerOwner(customerId) &&
+              matchesFilters(order, request)
           )
           .reverse()
       : []

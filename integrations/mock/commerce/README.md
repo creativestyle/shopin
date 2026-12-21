@@ -4,7 +4,7 @@ NestJS module that provides the mock commerce of the SHOPin storefront accelerat
 
 ## Overview
 
-Implements the commerce port, like `@integrations/commercetools-commerce`. Its product search also serves the shop's search when no search integration is configured. Customers and sessions live in `@integrations/mock-core`, shared with `@integrations/mock-auth`; at sign-in the guest's carts and orders move to the customer through `onSignIn` there.
+Implements the commerce port, like `@integrations/commercetools-commerce`. Its product search also serves the shop's search when no search integration is configured. Customers and sessions live in `@integrations/mock-core`, shared with `@integrations/mock-auth`; at sign-in the guest's carts and orders move to the customer through `onSignIn` there, a cart joining theirs by `mergeGuestCart`; at sign-up the account gets a copy of the guest's carts through `onSignUp`.
 
 A search term starting with `zzz` finds nothing, so tests can reach the empty search state.
 
@@ -25,7 +25,21 @@ Every product is still sold and tracks no stock, except two fixtures (`SHOPIN_ST
 
 The store assortment (store = language) is `STORE_ASSORTMENT` in `src/generators/shopin-store-assortment.ts`: the de-DE store has an active exclusion Product Selection that hides `e2e-product-outside-assortment` (Electronic Steel Bike) and variant 2 of `e2e-product-with-excluded-variant` (Ergonomic Marble Pizza); the en-US store sells both. Both are listed first on `e2e-store-assortment` and found by a search for their name. In de-DE the first is missing from listings, search and suggestions, its product page is not found and the cart refuses it as no longer sold (400 on the cart route); the variant is missing from the product page and the cart refuses it. The rules (`isInStoreAssortment`, `@core/contracts/product/store-assortment`) follow commercetools. Its sale status (`getSaleStatus`) follows the same rules: outside the store's assortment, a product or variant is not sold.
 
+Store-specific product data is `STORE_PRODUCT_DATA` in `src/generators/shopin-store-product-data.ts`; both products are listed first on `e2e-store-product-data`. The en-US store has a published tailoring of `e2e-tailored-product` (Commuter Bike US Edition): its product page shows the tailored name, description, gallery and meta title, and its card the tailored name and image; the de-DE store shows the product's own data. `e2e-store-priced-product` (Incredible Steel Ball) costs 129.00 USD in the en-US store and 99.00 EUR in the de-DE store, without a discount, on its product page, its card and its cart line. Every other cart line costs 10.00.
+
 Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
+
+Orders are placed `Open` with no delivery. Shipping is a back-office step: with `MOCK_COMMERCE_TEST_HOOKS=true`,
+`POST /bff/mock-commerce/orders/<order id>/ship` with `{ "deliveries": 1 }` or `{ "deliveries": 2 }` ships the order
+(`shipOrder` in `src/test-hooks`): one delivery with all its items and a DHL parcel with a tracking link, or two, the
+second with a parcel whose carrier has no tracking page and one not tracked yet. Anyone could ship any order there, so
+leave it off on any other BFF, a public demo above all. The route is always mounted and answers 404 unless the variable
+is `true`.
+
+The same variable serves the rest of the back office. `POST /bff/mock-commerce/orders/<order id>/deliver` with
+`{ "daysAgo": 0 }` marks a shipped order delivered, its deliveries dated that many days back (past the return window,
+for example). `POST /bff/mock-commerce/orders/<order id>/returns/<return item id>` with `{ "status": "received" }`,
+`"refunded"` or `"notRefunded"` moves a returned item on (`deliverOrder` and `progressReturn` in `src/test-hooks`).
 
 ## Service Provider
 

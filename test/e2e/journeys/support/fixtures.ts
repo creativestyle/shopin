@@ -16,7 +16,9 @@
  *   tests that change the account: its name, addresses, password, e-mail or
  *   order history.
  * - `newAccountContext` is a second browser signed in as `newAccount`;
- *   `signUpAccount` holds the details of an account a test registers itself.
+ *   `otherDeviceContext` a second browser with a fresh guest session, as
+ *   another device; `signUpAccount` holds the details of an account a test
+ *   registers itself.
  * - On another integration, each test's cart and wishlist are emptied after it
  *   and every account is logged for the run's cleanup report.
  */
@@ -26,6 +28,7 @@ import {
   expect,
   type Browser,
   type BrowserContext,
+  type BrowserContextOptions,
   type TestInfo,
 } from '@playwright/test'
 import { BFF_URL, STOREFRONT_URL, USES_EXTERNAL_STACK } from '../../config'
@@ -39,6 +42,7 @@ import {
 } from './bff-api'
 import { journeyStorageState } from './cookies'
 import { faultProxy, type FaultProxy } from './faults'
+import { LOCALE, OTHER_LOCALE } from './i18n'
 import { logCreated } from './run'
 import { newPassword, uniqueEmail } from './test-data'
 
@@ -83,6 +87,7 @@ type TestFixtures = {
   mockInbox: MockInbox
   newAccount: Account
   newAccountContext: BrowserContext
+  otherDeviceContext: BrowserContext
   signUpAccount: Account
   tagGuard: void
   outsideRequestGuard: void
@@ -165,14 +170,15 @@ async function cleanUpSession(context: BrowserContext, testInfo: TestInfo) {
   if (!CLEANS_UP) {
     return
   }
-  // The mock forgets everything with its BFF; other backends keep it
-  const api = bffApi(context.request)
-  for (const [kind, empty] of [
-    ['cart', emptyCart],
-    ['wishlist', emptyWishlist],
+  // The mock forgets everything with its BFF; other backends keep it.
+  // Each store keeps its own cart, so a test that switched stores left one in each
+  for (const [kind, empty, locale] of [
+    ['cart', emptyCart, LOCALE],
+    ['cart', emptyCart, OTHER_LOCALE],
+    ['wishlist', emptyWishlist, LOCALE],
   ] as const) {
     try {
-      const id = await empty(api)
+      const id = await empty(bffApi(context.request, undefined, locale))
       if (id) {
         logCreated({ kind, id, cleaned: true })
       }
@@ -193,6 +199,37 @@ async function emptyCustomerCartFixture(
 ) {
   await emptyCart(bffApi(context.request))
   await use()
+}
+
+type DeviceOptions = Pick<
+  BrowserContextOptions,
+  | 'viewport'
+  | 'userAgent'
+  | 'locale'
+  | 'timezoneId'
+  | 'isMobile'
+  | 'hasTouch'
+  | 'deviceScaleFactor'
+>
+
+/** A second browser on the project's device, as the test's own context has it, cleaned up like the test's own. */
+async function useDeviceContext(
+  browser: Browser,
+  device: DeviceOptions,
+  storageState: BrowserContextOptions['storageState'],
+  use: (context: BrowserContext) => Promise<void>,
+  testInfo: TestInfo
+) {
+  const context = await browser.newContext({
+    ...device,
+    baseURL: STOREFRONT_URL,
+    storageState,
+  })
+  const expectNoneBlocked = await blockOutsideRequests(context)
+  await use(context)
+  await cleanUpSession(context, testInfo)
+  await context.close()
+  expectNoneBlocked()
 }
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
@@ -290,8 +327,27 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     use,
     testInfo
   ) => {
-    // The project's device, as the test's own context has it
-    const context = await browser.newContext({
+    // Fixtures are listed by name: Playwright reads them from the parameter, and refuses a rest element
+    await useDeviceContext(
+      browser,
+      {
+        viewport,
+        userAgent,
+        locale,
+        timezoneId,
+        isMobile,
+        hasTouch,
+        deviceScaleFactor,
+      },
+      await signIn(browser, newAccount),
+      use,
+      testInfo
+    )
+  },
+
+  otherDeviceContext: async (
+    {
+      browser,
       viewport,
       userAgent,
       locale,
@@ -299,14 +355,25 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       isMobile,
       hasTouch,
       deviceScaleFactor,
-      baseURL: STOREFRONT_URL,
-      storageState: await signIn(browser, newAccount),
-    })
-    const expectNoneBlocked = await blockOutsideRequests(context)
-    await use(context)
-    await cleanUpSession(context, testInfo)
-    await context.close()
-    expectNoneBlocked()
+    },
+    use,
+    testInfo
+  ) => {
+    await useDeviceContext(
+      browser,
+      {
+        viewport,
+        userAgent,
+        locale,
+        timezoneId,
+        isMobile,
+        hasTouch,
+        deviceScaleFactor,
+      },
+      journeyStorageState(STOREFRONT_URL),
+      use,
+      testInfo
+    )
   },
 
   account: [

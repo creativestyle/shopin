@@ -1,10 +1,13 @@
 'use client'
 
 import { FormattedPrice } from '@/components/ui/price/formatted-price'
+import { DecoratedPrice } from '@/components/ui/price/decorated-price'
 
 interface PriceRowProps {
   label: string
   value?: number
+  // Shown struck through before value
+  originalValue?: number
   currency: string
   fractionDigits: number
   locale: string
@@ -14,6 +17,7 @@ interface PriceRowProps {
 export function PriceRow({
   label,
   value,
+  originalValue,
   currency,
   fractionDigits,
   locale,
@@ -33,6 +37,16 @@ export function PriceRow({
           <p className='text-right text-sm font-normal text-gray-500'>
             {placeholder}
           </p>
+        ) : originalValue !== undefined ? (
+          <DecoratedPrice
+            price={value}
+            originalPrice={originalValue}
+            currency={currency}
+            fractionDigits={fractionDigits}
+            locale={locale}
+            className='text-base/[1.5]'
+            originalPriceClassName='text-sm/[1.6] text-gray-500'
+          />
         ) : (
           <FormattedPrice
             value={value}

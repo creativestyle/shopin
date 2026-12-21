@@ -28,6 +28,7 @@ import {
 import type {
   AddDiscountCodeOptions,
   CartLineInput,
+  CartWriteOptions,
   GetCartOptions as ContractGetCartOptions,
 } from '@core/contracts/core/data-source-interfaces'
 import type {
@@ -38,6 +39,7 @@ import { UserClientService } from '../client/user-client.service'
 import {
   ServerClientService,
   isConcurrentModificationError,
+  mayHaveLanded,
 } from '@integrations/commercetools-core'
 import { mapCartToResponse } from '../mappers/cart'
 import { CART_TYPE_KEY, cartFields } from '../cart-fields'
@@ -112,23 +114,43 @@ export class CartService {
   private async updateCartWithAction(
     cartId: string,
     actionData: unknown,
-    withInventory = false
+    withInventory = false,
+    expectedVersion?: number
   ): Promise<CartResponse> {
-    return this.updateCartWithActions(cartId, [actionData], withInventory)
+    try {
+      return await this.updateCartWithActions(
+        cartId,
+        [actionData],
+        withInventory,
+        expectedVersion
+      )
+    } catch (error) {
+      // Only a version the caller read is theirs to hear about
+      if (
+        expectedVersion !== undefined &&
+        isConcurrentModificationError(error)
+      ) {
+        throw new CartVersionConflictError()
+      }
+      throw error
+    }
   }
 
   private async getCartVersion(cartId: string): Promise<number> {
     return (await this.getRawCart(cartId)).version
   }
 
-  private async getRawCart(cartId: string): Promise<CartApiResponse> {
+  private async getRawCart(
+    cartId: string,
+    expand?: string[]
+  ): Promise<CartApiResponse> {
     const client = await this.getClient()
     try {
       const response = await client
         .me()
         .carts()
         .withId({ ID: cartId })
-        .get()
+        .get(expand && { queryArgs: { expand } })
         .execute()
 
       return CartApiResponseSchema.parse(response.body)
@@ -248,7 +270,12 @@ export class CartService {
     return CartResponseSchema.parse(mapCartToResponse(cart, currentLanguage))
   }
 
-  /** Returns the raw CT response so callers can read fields the mapped shape drops. */
+  /**
+   * Returns the raw CT response so callers can read fields the mapped shape drops. Without `expectedVersion`, a
+   * version conflict is sent once more with the current version. A write that failed without a usable answer is read
+   * before it is repeated: a version moved past the one sent means it landed (pinned: the first error, since another
+   * write may have moved it); the same version means it did not, and it is sent once more.
+   */
   private async updateCartWithActionsRaw(
     cartId: string,
     actionsData: unknown[],
@@ -262,22 +289,54 @@ export class CartService {
       CartUpdateActionSchema.parse(actionData)
     )
 
-    const response = await client
-      .me()
-      .carts()
-      .withId({ ID: cartId })
-      .post({
-        body: {
-          version: cartVersion,
-          actions: validatedActions,
-        },
-        queryArgs: {
-          expand: CartService.CART_EXPAND,
-        },
-      })
-      .execute()
+    const send = async (version: number) =>
+      (
+        await client
+          .me()
+          .carts()
+          .withId({ ID: cartId })
+          .post({
+            body: { version, actions: validatedActions },
+            queryArgs: { expand: CartService.CART_EXPAND },
+          })
+          .execute()
+      ).body
 
-    return response.body
+    try {
+      return await send(cartVersion)
+    } catch (error) {
+      if (
+        expectedVersion === undefined &&
+        isConcurrentModificationError(error)
+      ) {
+        return send(await this.getCartVersion(cartId))
+      }
+      if (!mayHaveLanded(error)) {
+        throw error
+      }
+      const read = await this.getRawCart(cartId, CartService.CART_EXPAND).catch(
+        () => {
+          throw error
+        }
+      )
+      if (read.version === cartVersion) {
+        // Our first write may land late and refuse this one: unpinned, a moved version reads as landed here too;
+        // pinned, the first error, as below, since another write may have moved it
+        return send(cartVersion).catch((repeatError: unknown) => {
+          if (!isConcurrentModificationError(repeatError)) {
+            throw repeatError
+          }
+          if (expectedVersion !== undefined) {
+            throw error
+          }
+          return this.getRawCart(cartId, CartService.CART_EXPAND)
+        })
+      }
+      if (expectedVersion !== undefined) {
+        throw error
+      }
+      return read
+    }
   }
 
   /** `expectedVersion`: the version the caller read, so a cart written to since then is refused (409). */
@@ -340,18 +399,26 @@ export class CartService {
     return this.processCartResponse(body, currentLanguage, withInventory)
   }
 
-  /** CT re-evaluates prices and code states only on a write; idempotent, so one retry after a conflict is safe. */
+  /**
+   * CT re-evaluates prices and code states only on a write; idempotent, so one retry after a conflict, or after a
+   * write that may have landed, is safe.
+   */
   private async recalculate(cartId: string, version: number) {
     const action = [{ action: 'recalculate' }]
     try {
       return await this.updateCartWithActionsRaw(cartId, action, version)
     } catch (error) {
-      if (!isConcurrentModificationError(error)) {
+      if (!isConcurrentModificationError(error) && !mayHaveLanded(error)) {
         throw error
       }
     }
     try {
-      return await this.updateCartWithActionsRaw(cartId, action)
+      // Pinned to the version read now, so the write's own conflict repeat adds no third try
+      return await this.updateCartWithActionsRaw(
+        cartId,
+        action,
+        await this.getCartVersion(cartId)
+      )
     } catch (error) {
       throw isConcurrentModificationError(error)
         ? new CartVersionConflictError()
@@ -384,17 +451,21 @@ export class CartService {
     cartId: string,
     productId: string,
     variantId?: string,
-    quantity?: number
+    quantity?: number,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
-    return this.addLineItems(cartId, [
-      { productId, variantId, quantity: quantity ?? 1 },
-    ])
+    return this.addLineItems(
+      cartId,
+      [{ productId, variantId, quantity: quantity ?? 1 }],
+      { expectedVersion }
+    )
   }
 
   /** One update of an addLineItem per line: commercetools applies all of them or none. */
   async addLineItems(
     cartId: string,
-    items: CartLineInput[]
+    items: CartLineInput[],
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     // Priced like the product page: by the store's distribution channel. A line keeps its channel for the
     // cart's life, so an unreadable store fails the add rather than adding a line without one
@@ -419,13 +490,24 @@ export class CartService {
       })
     )
 
-    return this.updateCartWithActions(cartId, actions, true).catch(
-      (error: unknown) => {
-        throw isProductNotSoldError(error)
-          ? new LineItemNotSoldError({ cause: error })
-          : error
+    return this.updateCartWithActions(
+      cartId,
+      actions,
+      true,
+      expectedVersion
+    ).catch((error: unknown) => {
+      if (isProductNotSoldError(error)) {
+        throw new LineItemNotSoldError({ cause: error })
       }
-    )
+      // Only a version the caller read is theirs to hear about, as in updateCartWithAction
+      if (
+        expectedVersion !== undefined &&
+        isConcurrentModificationError(error)
+      ) {
+        throw new CartVersionConflictError()
+      }
+      throw error
+    })
   }
 
   /** The variant to add, the first offered when none is given; one outside the store's assortment is not sold. */
@@ -474,7 +556,8 @@ export class CartService {
   async updateCartItem(
     cartId: string,
     lineItemId: string,
-    quantity: number
+    quantity: number,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     const actionData: CartUpdateAction = {
       action: 'changeLineItemQuantity',
@@ -482,19 +565,20 @@ export class CartService {
       quantity,
     }
 
-    return this.updateCartWithAction(cartId, actionData, true)
+    return this.updateCartWithAction(cartId, actionData, true, expectedVersion)
   }
 
   async removeCartItem(
     cartId: string,
-    lineItemId: string
+    lineItemId: string,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     const actionData: CartUpdateAction = {
       action: 'removeLineItem',
       lineItemId,
     }
 
-    return this.updateCartWithAction(cartId, actionData, true)
+    return this.updateCartWithAction(cartId, actionData, true, expectedVersion)
   }
 
   async setBillingAddress(
