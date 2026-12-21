@@ -27,4 +27,9 @@ describe('formatPrice', () => {
   it("uses the currency's own digits when none are given", () => {
     expect(formatPrice(1200, 'en-US', { currency: 'JPY' })).toBe('¥1,200')
   })
+  it("reads an amount without digits in the currency's ISO 4217 minor units, not Intl's display digits", () => {
+    expect(normalize(formatPrice(50000, 'en-US', { currency: 'HUF' }))).toBe(
+      'HUF 500'
+    )
+  })
 })

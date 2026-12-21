@@ -1,4 +1,5 @@
 import { urlPrefixToRfc } from '@config/constants'
+import { currencyMinorUnits } from '@core/contracts/core/currency-minor-units'
 
 interface FormatPriceOptions {
   currency: string
@@ -18,11 +19,11 @@ export function formatPrice(
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   })
-  // The amount is in the currency's minor unit; without fractionDigits, Intl uses the currency's own (JPY 0, KWD 3).
-  // Intl always resolves it for a currency style; the default only satisfies the optional type.
-  const { maximumFractionDigits = 2 } = formatter.resolvedOptions()
+  // The amount is in the currency's minor unit; without fractionDigits, the currency's ISO 4217 minor units
+  // (HUF 2, JPY 0, KWD 3), shown in Intl's display digits.
+  const digits = fractionDigits ?? currencyMinorUnits(currency)
 
-  return formatter.format(priceInCents / 10 ** maximumFractionDigits)
+  return formatter.format(priceInCents / 10 ** digits)
 }
 
 export function formatPriceWithPrefix(
