@@ -12,6 +12,7 @@ import {
 } from '@/lib/bff/utils/mutations'
 import { useCheckoutService } from './use-checkout-service'
 import { checkoutKeys } from '../checkout-keys'
+import { ShippingSplitRefusal } from '../shipping-split-error'
 
 /**
  * Starts payment for the shopper's cart; a cart the BFF can no longer take payment for (404, 409) is dropped from
@@ -44,6 +45,12 @@ export function useInitiatePayment() {
         // Refetch, keeping the checkout on screen meanwhile (a reset would swap it for the loading state)
         await queryClient.invalidateQueries({ queryKey: cartKeys.all })
         addToast({ type: 'info', children: t('promoCodeNoLongerApplies') })
+        return
+      }
+      if (error instanceof ShippingSplitRefusal) {
+        // A line or address of the split is incomplete (e.g. a quantity raised since): the steps show what is left
+        await queryClient.invalidateQueries({ queryKey: cartKeys.all })
+        addToast({ type: 'info', children: t('shippingSplitIncomplete') })
         return
       }
       if (HttpError.hasStatusCode(error, 423)) {

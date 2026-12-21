@@ -27,7 +27,20 @@ function shippingMethod(
 }
 
 function createService(language: string, results: unknown[]) {
+  // A `Single` cart: its methods are the ones matching the cart
+  const cart = {
+    id: 'cart-1',
+    version: 1,
+    totalPrice: { centAmount: 0, currencyCode: 'EUR', fractionDigits: 2 },
+  }
   const client = {
+    me: () => ({
+      carts: () => ({
+        withId: () => ({
+          get: () => ({ execute: async () => ({ body: cart }) }),
+        }),
+      }),
+    }),
     shippingMethods: () => ({
       matchingCart: () => ({
         get: () => ({

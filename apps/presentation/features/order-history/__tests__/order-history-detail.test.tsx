@@ -141,6 +141,50 @@ describe('OrderHistoryDetail', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows an order shipped to several addresses: its shipping summed, each address under more details one heading level down', async () => {
+    const method = (cents: number) => ({
+      shippingMethodId: 'express',
+      shippingMethodName: 'Express',
+      price: { regularPriceInCents: cents, currency: 'EUR' },
+    })
+    mockOrder = {
+      ...order,
+      shippingSplit: [
+        {
+          key: 'home',
+          address,
+          shippingInfo: method(300),
+          lines: [{ lineItemId: 'line-2', quantity: 2 }],
+        },
+        {
+          key: 'gift',
+          address: { ...address, city: 'Brooklyn' },
+          shippingInfo: method(500),
+          lines: [{ lineItemId: 'line-1', quantity: 1 }],
+        },
+      ],
+    }
+
+    const user = userEvent.setup()
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(
+      screen.getByText('orderHistory.shippingCost').parentElement
+    ).toHaveTextContent('€8.00')
+    await user.click(
+      screen.getByRole('button', { name: 'orderHistory.moreDetails' })
+    )
+    const shipping = screen.getByRole('region', {
+      name: 'orderHistory.shippingAddress',
+    })
+    expect(within(shipping).getAllByRole('heading', { level: 5 })).toHaveLength(
+      2
+    )
+    expect(
+      within(shipping).getByRole('region', { name: 'shippingSplit.heading 2' })
+    ).toHaveTextContent('Brooklyn')
+  })
+
   it('shows each line with its unit price, quantity and line total', () => {
     render(<OrderHistoryDetail orderId='order-1' />)
 

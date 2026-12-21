@@ -53,7 +53,6 @@
     "showAllResults": "Alle Ergebnisse anzeigen",
     "noSuggestions": "<bold>0</bold> Ergebnisse",
     "noSearchProducts": "Entschuldigung - wir konnten keine Ergebnisse für <bold>\"{query}\"</bold> finden.",
-    "searchUnavailable": "Die Suche ist gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal.",
     "scrollableDialogContent": "Scrollbarer Dialoginhalt",
     "quantitySwitcher": {
       "label": "Menge",
@@ -416,7 +415,6 @@
       "backToSignIn": "Zurück zur Anmeldung",
       "successTitle": "E-Mail überprüfen",
       "successDescription": "Wenn ein Konto mit dieser E-Mail-Adresse existiert, erhalten Sie in Kürze einen Link zum Zurücksetzen des Passworts.",
-      "resetPasswordButton": "Passwort zurücksetzen",
       "errors": {
         "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
         "forgotPasswordFailed": "Fehler beim Senden der Passwort-Zurücksetzen-E-Mail. Bitte versuchen Sie es erneut.",
@@ -791,7 +789,34 @@
       "noAddress": "Keine Versandadresse gesetzt",
       "sameAsBilling": "Die Lieferadresse entspricht der Rechnungsadresse",
       "sameAsBillingCountryError": "Das Land der Rechnungsadresse ist für den Versand mit diesem Store nicht verfügbar. Bitte geben Sie eine Versandadresse manuell ein.",
-      "saveError": "Fehler beim Speichern der Versandadresse. Bitte versuchen Sie es erneut."
+      "saveError": "Fehler beim Speichern der Versandadresse. Bitte versuchen Sie es erneut.",
+      "split": {
+        "toggle": "An mehrere Adressen liefern",
+        "toggleHint": "Artikel dieser Bestellung an verschiedene Adressen senden, jede mit eigener Versandart.",
+        "addressHeading": "Adresse {number}",
+        "savedAddress": "Gespeicherte Adresse",
+        "enterAddress": "Adresse eingeben",
+        "changeAddress": "Adresse ändern",
+        "addressFormTitle": "Adresse {number}",
+        "useAddress": "Diese Adresse verwenden",
+        "addAddress": "Weitere Adresse hinzufügen",
+        "removeAddress": "Adresse {number} entfernen",
+        "itemsHeading": "Artikel für Adresse {number}",
+        "quantityLabel": "{name}, Menge für Adresse {number}",
+        "assigned": "{assigned} von {quantity} zugeordnet",
+        "errors": {
+          "noAddress": "Bitte wählen Sie eine Adresse für Adresse {number}.",
+          "incompleteAddress": "Bei Adresse {number} fehlen Angaben, etwa eine E-Mail-Adresse. Bitte ändern Sie sie.",
+          "noItems": "Adresse {number} hat noch keine Artikel.",
+          "unassigned": "{name}: {count, plural, one {# Artikel hat} other {# Artikel haben}} noch keine Adresse.",
+          "overAssigned": "{name}: Es sind mehr Artikel zugeordnet, als im Warenkorb liegen.",
+          "overAssignedReason": "Es sind mehr Artikel zugeordnet, als Ihr Warenkorb enthält. Bitte prüfen Sie die Mengen.",
+          "noShippingMethod": "Für eine dieser Adressen gibt es keine Versandart. Bitte wählen Sie eine andere Adresse.",
+          "notSplittable": "Dieser Warenkorb kann nur an eine Adresse geliefert werden.",
+          "saveError": "Die Lieferadressen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+          "removeError": "Der Wechsel zu einer Adresse ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+        }
+      }
     },
     "deliveryMethod": {
       "title": "Lieferung",
@@ -800,7 +825,12 @@
       "deliveryTime": "Lieferzeit: {time}",
       "noMethodsAvailable": "Keine Versandarten für Ihre Lieferadresse verfügbar. Dies kann an Ihrer Sprach-/Währungsauswahl liegen. Bitte versuchen Sie, eine andere Sprache oder Währung auszuwählen.",
       "saveError": "Fehler beim Speichern der Versandart. Bitte versuchen Sie es erneut.",
-      "loadError": "Fehler beim Laden der Versandarten. Bitte versuchen Sie es erneut."
+      "loadError": "Fehler beim Laden der Versandarten. Bitte versuchen Sie es erneut.",
+      "split": {
+        "addressHeading": "Adresse {number}",
+        "itemCount": "{count, plural, one {# Artikel} other {# Artikel}}",
+        "methodsLabel": "Versandart für Adresse {number}"
+      }
     },
     "billing": {
       "title": "Rechnungsadresse",
@@ -875,7 +905,8 @@
       "imprint": "Impressum",
       "terms": "AGB",
       "privacyPolicy": "Datenschutz"
-    }
+    },
+    "shippingSplitIncomplete": "Einige Artikel haben noch keine Lieferadresse oder Versandart. Bitte schließen Sie die Schritte Lieferadresse und Versand ab."
   },
   "teaser": {
     "productCarousel": {
@@ -904,6 +935,7 @@
     "loading": "Wird geladen...",
     "loadError": "Die Suchergebnisse konnten nicht geladen werden.",
     "retry": "Erneut versuchen",
+    "productsFound": "{count, plural, one {# Produkt gefunden} other {# Produkte gefunden}}",
     "errors": {
       "queryMinLength": "Der Suchbegriff muss mindestens 3 Zeichen lang sein",
       "queryMaxLength": "Der Suchbegriff ist zu lang"
@@ -941,5 +973,10 @@
       "psp": "Zahlung",
       "auth": "Anmeldung"
     }
+  },
+  "shippingSplit": {
+    "heading": "Lieferung {number}",
+    "line": "{quantity} × {name}",
+    "method": "Versandart: {name}"
   }
 }

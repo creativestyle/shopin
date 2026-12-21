@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it, mock } from 'node:test'
+import { NotFoundException } from '@nestjs/common'
 import { outcomes } from '@core/contracts/testing/mock-calls'
 import { CommercetoolsCustomerAddressService } from '../services/customer-address.service'
 
@@ -20,7 +21,9 @@ const conflict = {
 /** A service over a client whose reads answer `versions` in turn and whose updates answer `updates` in turn. */
 function createService(versions: number[], updates: (() => unknown)[]) {
   const read = outcomes(
-    ...versions.map((version) => ({ resolve: { body: customer(version) } }))
+    ...versions.map((version) => ({
+      resolve: { body: customer(version, [{ id: 'address-1' }]) },
+    }))
   )
   const pending = [...updates]
   const update = mock.fn(async () => ({ body: pending.shift()?.() }))
@@ -116,6 +119,31 @@ describe('CommercetoolsCustomerAddressService updates', () => {
       assert.equal(post.mock.callCount(), 1)
     })
   }
+
+  it('changes an address with the version read before', async () => {
+    const { service, post } = createService(
+      [3],
+      [() => customer(4, [{ id: 'address-1' }])]
+    )
+
+    const address = await service.updateAddress({
+      id: 'address-1',
+      country: 'DE',
+    } as never)
+
+    assert.equal(address.id, 'address-1')
+    assert.deepEqual(sentVersions(post), [3])
+  })
+
+  it('refuses an address the customer does not have with 404, sending nothing', async () => {
+    const { service, post } = createService([3], [])
+
+    await assert.rejects(
+      service.updateAddress({ id: 'address-2', country: 'DE' } as never),
+      NotFoundException
+    )
+    assert.equal(post.mock.callCount(), 0)
+  })
 
   it('links a new address with the version its adding returned', async () => {
     const { service, post } = createService(

@@ -3,7 +3,6 @@ import { getLocale } from '@config/constants'
 import type {
   CartResponse,
   BillingAddressResponse,
-  ShippingAddressResponse,
   LineItemResponse,
   DiscountCodeResponse,
   LineItemVariantAttributeResponse,
@@ -13,17 +12,19 @@ import { AddressBaseSchema } from '@core/contracts/address/address-base'
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
 import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
-import { SHIPPING_METHOD_DELIVERY_TIME_FIELD } from '../schemas/shipping-method-custom'
 import { getLocalizedString } from '../helpers/get-localized-string'
-import { getLocalizedProductSlug } from '../helpers/get-localized-product-slug'
 import { calculateTaxFromCart } from '../helpers/calculate-tax-from-cart'
 import { createBasicPrice } from '../helpers/create-basic-price'
 import { stringifySelectableAttributeValue } from '../helpers/stringify-selectable-attribute-value'
 import { discountCodeReason } from '../helpers/discount-code'
-import type { CartApiResponse } from '../schemas/cart'
+import type {
+  CartApiResponse,
+  LineItemProductApiResponse,
+} from '../schemas/cart'
 import { mapVariantsToShopin } from './variants'
 import { parseColorPair } from '../helpers/color-utils'
 import { cartFields } from '../cart-fields'
+import { calculateShippingDiscount, mapCartShipping } from './cart-shipping'
 
 const logger = new Logger('CartMapper')
 
@@ -31,14 +32,17 @@ const LINE_ITEM_DISPLAY_ATTRIBUTES = ['color', 'size']
 
 type CartLineItemApiResponse = NonNullable<CartApiResponse['lineItems']>[number]
 
-// Selectable attributes that differ across the expanded product's variants
+/** The line items' products by id */
+export type LineItemProducts = ReadonlyMap<string, LineItemProductApiResponse>
+
+// Selectable attributes that differ across the product's variants
 function mapLineItemVariantAttributes(
   item: CartLineItemApiResponse,
-  language: string
+  language: string,
+  product: LineItemProductApiResponse | undefined
 ): LineItemVariantAttributeResponse[] | undefined {
-  const product = item.product?.masterData?.current
-  const defs = item.product?.productType?.obj?.attributes
-  if (!product?.masterVariant || !defs || !item.variant) {
+  const defs = product?.productType?.obj?.attributes
+  if (!product || !defs || !item.variant) {
     return undefined
   }
 
@@ -78,28 +82,12 @@ function mapBillingAddress(
 }
 
 /**
- * Maps API address to contract shipping address
- * Uses Zod schema to validate address fields including salutation
- */
-function mapShippingAddress(
-  address: CartApiResponse['shippingAddress']
-): ShippingAddressResponse | undefined {
-  if (!address) {
-    return undefined
-  }
-
-  // Use AddressBaseSchema directly - Zod handles salutation validation via enum
-  // Note: isDefaultShipping and isDefaultBilling are automatically excluded since they're not in the API response
-  const result = AddressBaseSchema.safeParse(address)
-  return result.success ? result.data : undefined
-}
-
-/**
  * Maps API line items to contract line items
  */
 export function mapLineItems(
   cart: CartApiResponse,
-  language: string
+  language: string,
+  products?: LineItemProducts
 ): LineItemResponse[] {
   return (
     cart.lineItems?.map((item) => {
@@ -116,7 +104,7 @@ export function mapLineItems(
       // A cart has one currency, and totalPrice is always centPrecision (a line price may be highPrecision)
       const fractionDigits = cart.totalPrice.fractionDigits
 
-      const productSlug = getLocalizedProductSlug(item.product, language)
+      const productSlug = getLocalizedString(item.productSlug, language)
 
       const attributes: Record<string, string> = {}
       for (const attr of item.variant?.attributes ?? []) {
@@ -128,7 +116,11 @@ export function mapLineItems(
           attributes[attr.name] = value
         }
       }
-      const variantAttributes = mapLineItemVariantAttributes(item, language)
+      const variantAttributes = mapLineItemVariantAttributes(
+        item,
+        language,
+        products?.get(item.productId)
+      )
 
       return {
         id: item.id,
@@ -197,20 +189,6 @@ export function calculateLineItemsDiscount(
   )
 }
 
-/** Shipping saving from a cart discount; the shipping price keeps the full and the reduced amount. */
-export function calculateShippingDiscount(
-  shippingInfo: CartApiResponse['shippingInfo']
-): number {
-  if (!shippingInfo?.discountedPrice) {
-    return 0
-  }
-  return Math.max(
-    0,
-    shippingInfo.price.centAmount -
-      shippingInfo.discountedPrice.value.centAmount
-  )
-}
-
 /**
  * Calculates subtotal from custom line items
  */
@@ -230,35 +208,6 @@ export function calculateCustomLineItemsSubtotal(
  */
 export function calculateItemCount(lineItems: LineItemResponse[]): number {
   return lineItems.reduce((sum, item) => sum + item.quantity, 0)
-}
-
-/**
- * Maps shipping info from API to contract
- * Only maps if shippingMethod is present to ensure we have a valid ID
- */
-function mapShippingInfo(
-  shippingInfo: CartApiResponse['shippingInfo'],
-  language: string
-): CartResponse['shippingInfo'] {
-  if (!shippingInfo || !shippingInfo.shippingMethod) {
-    return undefined
-  }
-
-  return {
-    shippingMethodId: shippingInfo.shippingMethod.id,
-    shippingMethodName: shippingInfo.shippingMethodName,
-    deliveryTime: getLocalizedString(
-      shippingInfo.shippingMethod.obj?.custom?.fields?.[
-        SHIPPING_METHOD_DELIVERY_TIME_FIELD
-      ],
-      language
-    ),
-    price: createBasicPrice(shippingInfo.price.centAmount, {
-      currency: shippingInfo.price.currencyCode,
-      fractionDigits: shippingInfo.price.fractionDigits,
-      discountedPriceInCents: shippingInfo.discountedPrice?.value.centAmount,
-    })!,
-  }
 }
 
 type ApiPayment = NonNullable<
@@ -370,9 +319,10 @@ export function mapDiscountCodes(
 
 export function mapCartToResponse(
   cart: CartApiResponse,
-  language: string
+  language: string,
+  products?: LineItemProducts
 ): CartResponse {
-  const lineItems = mapLineItems(cart, language)
+  const lineItems = mapLineItems(cart, language, products)
 
   const lineItemsSubtotalCents = calculateLineItemsSubtotal(cart.lineItems)
   const customLineItemsSubtotalCents = calculateCustomLineItemsSubtotal(
@@ -391,7 +341,7 @@ export function mapCartToResponse(
     cart.discountOnTotalPrice?.discountedAmount.centAmount ?? 0
   const totalDiscountCents =
     lineItemsDiscountCents +
-    calculateShippingDiscount(cart.shippingInfo) +
+    calculateShippingDiscount(cart) +
     discountOnTotalCents
   const discountCents = totalDiscountCents > 0 ? totalDiscountCents : undefined
   const grandTotalCents =
@@ -401,7 +351,6 @@ export function mapCartToResponse(
   const { fractionDigits } = cart.totalPrice
   const itemCount = calculateItemCount(lineItems)
 
-  const shippingInfo = mapShippingInfo(cart.shippingInfo, language)
   const grandTotal = createBasicPrice(grandTotalCents, {
     currency,
     fractionDigits,
@@ -434,8 +383,7 @@ export function mapCartToResponse(
     currency,
     itemCount,
     billingAddress: mapBillingAddress(cart.billingAddress),
-    shippingAddress: mapShippingAddress(cart.shippingAddress),
-    shippingInfo,
+    ...mapCartShipping(cart, language),
     paymentInfo: mapPaymentInfo(cart.paymentInfo, language, grandTotal),
     fields: Object.keys(fields).length > 0 ? fields : undefined,
   }

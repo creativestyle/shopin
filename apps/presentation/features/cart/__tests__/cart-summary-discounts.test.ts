@@ -103,4 +103,26 @@ describe('summaryDiscounts', () => {
       })
     ).toEqual({ items: 1000, onTotal: 0, shipping: { price: 500 } })
   })
+
+  it("adds each address's shipping of a split cart once, its saving on the shipping row", () => {
+    expect(
+      summaryDiscounts({
+        discountAmount: eur(1300),
+        shippingSplit: [
+          {
+            key: 'home',
+            address: {},
+            lines: [],
+            shippingInfo: shipping(500, 200),
+          },
+          { key: 'gift', address: {}, lines: [], shippingInfo: shipping(300) },
+        ],
+      })
+    ).toEqual({
+      // 1300 discount less the 300 off home's shipping
+      items: 1000,
+      onTotal: 0,
+      shipping: { price: 500, originalPrice: 800 },
+    })
+  })
 })

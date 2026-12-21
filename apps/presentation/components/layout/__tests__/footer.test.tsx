@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import type { FooterResponse } from '@core/contracts/content/layout'
 import { Footer } from '../footer'
 import { getFooterLayout } from '@/features/content/get-layout'
+import { expectNoAxeViolations } from '@/test-utils/axe'
 
 jest.mock('@/features/content/get-layout', () => ({
   getFooterLayout: jest.fn(),
@@ -9,15 +10,33 @@ jest.mock('@/features/content/get-layout', () => ({
 jest.mock('next-intl/server', () => ({
   getTranslations: async (ns: string) => (key: string) => `${ns}.${key}`,
 }))
-jest.mock('@/features/cookie-consent/cookie-footer-trigger', () => ({
-  CookieFooterTrigger: () => null,
+jest.mock('@/features/cookie-consent/use-consent', () => ({
+  useConsent: () => ({ openPreferences: jest.fn() }),
 }))
-jest.mock('@/hooks/use-language-switcher', () => ({
-  useLanguageSwitcher: () => ({ isOpen: false }),
-}))
-jest.mock('@/components/layout/language-trigger', () => ({
-  LanguageTrigger: () => null,
-}))
+jest.mock('@/hooks/use-language-switcher', () => {
+  const { getLocale } =
+    jest.requireActual<typeof import('@config/constants')>('@config/constants')
+  const english = getLocale('en-US')
+  return {
+    useLanguageSwitcher: (): ReturnType<
+      typeof import('@/hooks/use-language-switcher').useLanguageSwitcher
+    > => ({
+      languages: [english],
+      currentLanguage: english,
+      isOpen: false,
+      isPending: false,
+      focusedIndex: -1,
+      buttonRef: { current: null },
+      listRef: { current: null },
+      listboxId: 'languages',
+      activeOptionId: undefined,
+      toggle: jest.fn(),
+      select: jest.fn(),
+      onButtonKeyDown: jest.fn(),
+      onListKeyDown: jest.fn(),
+    }),
+  }
+})
 
 const filledLayout: FooterResponse = {
   sections: [
@@ -28,7 +47,11 @@ const filledLayout: FooterResponse = {
   ],
   legalLinks: [{ label: 'Imprint', url: '/imprint' }],
   copyright: '© Shop',
-  newsletter: { title: 'Join our newsletter', description: 'Get news' },
+  newsletter: {
+    title: 'Join our newsletter',
+    description: 'Get news',
+    signUpLabel: 'Sign up',
+  },
   customerService: {
     title: 'Customer service',
     phone: '+49 (0) 30 123456789',
@@ -41,7 +64,7 @@ const filledLayout: FooterResponse = {
 
 async function renderFooter(layout: FooterResponse | null) {
   jest.mocked(getFooterLayout).mockResolvedValue(layout)
-  render(await Footer())
+  return render(await Footer())
 }
 
 describe('Footer', () => {
@@ -121,5 +144,30 @@ describe('Footer', () => {
       'href',
       'tel:+4930123456789'
     )
+  })
+
+  it('has no accessibility violations with every section filled', async () => {
+    const { container } = await renderFooter(filledLayout)
+
+    // The check only covers what renders: the cookie-settings and language buttons must be in the footer.
+    expect(
+      screen.getByRole('button', { name: 'cookieConsent.footerLink' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'languageSwitcher.current' })
+    ).toBeInTheDocument()
+    await expectNoAxeViolations(container)
+  })
+
+  it('leaves out the sign-up button when the CMS gives it no label', async () => {
+    await renderFooter({
+      ...filledLayout,
+      newsletter: { title: 'Join our newsletter', description: 'Get news' },
+    })
+
+    const newsletter = screen.getByRole('heading', {
+      name: 'Join our newsletter',
+    }).parentElement!
+    expect(within(newsletter).queryByRole('button')).not.toBeInTheDocument()
   })
 })

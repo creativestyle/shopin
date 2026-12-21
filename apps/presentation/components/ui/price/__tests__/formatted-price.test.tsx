@@ -65,4 +65,40 @@ describe('FormattedPrice', () => {
     const element = screen.getByText(/12,50/)
     expect(element).toHaveClass('custom-class')
   })
+
+  it('renders the prefix and the amount as one text', () => {
+    const { container } = render(
+      <FormattedPrice
+        value={8495}
+        currency='EUR'
+        prefix='30-Tage Bestpreis:'
+        locale='de'
+      />
+    )
+
+    expect(container.querySelector('p')).toHaveTextContent(
+      /^30-Tage Bestpreis: 84,95 €$/
+    )
+    expect(container.querySelector('span')).not.toBeInTheDocument()
+  })
+
+  it('wraps the prefix in a styled span when prefixClassName is set', () => {
+    const { container } = render(
+      <FormattedPrice
+        value={8495}
+        currency='EUR'
+        prefix='30-Tage Bestpreis:'
+        prefixClassName='block lg:inline'
+        locale='de'
+      />
+    )
+
+    expect(screen.getByText('30-Tage Bestpreis:')).toHaveClass(
+      'block',
+      'lg:inline'
+    )
+    expect(container.querySelector('p')).toHaveTextContent(
+      /^30-Tage Bestpreis: 84,95 €$/
+    )
+  })
 })
