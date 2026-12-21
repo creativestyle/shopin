@@ -9,6 +9,7 @@ import { addToast } from '@/components/ui/toast'
 import { cartKeys } from '@/features/cart/cart-keys'
 import { PromoCodeError } from '@/features/cart/promo-code-error'
 import { useInitiatePayment } from '../use-initiate-payment'
+import { ShippingSplitRefusal } from '../../shipping-split-error'
 
 const mockInitiatePayment = jest.fn()
 
@@ -77,6 +78,28 @@ describe('useInitiatePayment', () => {
       })
     }
   )
+
+  it('reads the cart again and says what is incomplete when a quantity of a split cart has no address', async () => {
+    mockInitiatePayment.mockRejectedValue(
+      new ShippingSplitRefusal('unassignedQuantity')
+    )
+    const { payment, cart } = renderInitiatePayment()
+    await waitFor(() => expect(cart.current).toEqual({ id: 'cart-1' }))
+
+    let link: unknown
+    await act(async () => {
+      link = await payment.current.handleInitiatePayment()
+    })
+
+    expect(link).toBeNull()
+    // The second read answers null: the cart query was asked again
+    await waitFor(() => expect(cart.current).toBeNull())
+    expect(addToast).toHaveBeenCalledTimes(1)
+    expect(addToast).toHaveBeenCalledWith({
+      type: 'info',
+      children: 'checkout.shippingSplitIncomplete',
+    })
+  })
 
   it('reads the cart again, keeping it on screen, and says the promo code no longer applies when the BFF refuses it', async () => {
     mockInitiatePayment.mockRejectedValue(new PromoCodeError('outOfPeriod'))

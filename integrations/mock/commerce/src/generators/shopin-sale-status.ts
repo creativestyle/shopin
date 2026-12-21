@@ -34,3 +34,29 @@ export function getShopinSaleStatus({
     ? { sold: false }
     : { sold: true, availableQuantity }
 }
+
+/** Products with stock on their page and in the cart, by slug (see the README). */
+export const STOCK_PRODUCTS = {
+  /** Its default variant has PARTLY_SOLD_OUT_STOCK left; every other variant is sold out */
+  partlySoldOut: 'e2e-partly-sold-out',
+  /** Every variant is sold out */
+  soldOut: 'e2e-sold-out',
+} as const
+
+/** Units left of the partly sold-out product's default variant */
+export const PARTLY_SOLD_OUT_STOCK = 2
+
+/** A variant's stock of a slug fixture; undefined for any other product (no stock tracked). */
+export function getSlugStock(
+  slug: string,
+  variantId: string,
+  defaultVariantId: string
+): number | undefined {
+  if (slug === STOCK_PRODUCTS.soldOut) {
+    return 0
+  }
+  if (slug === STOCK_PRODUCTS.partlySoldOut) {
+    return variantId === defaultVariantId ? PARTLY_SOLD_OUT_STOCK : 0
+  }
+  return undefined
+}

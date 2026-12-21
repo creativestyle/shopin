@@ -9,7 +9,10 @@ import {
 import { ProductSearchResponseSchema } from '@core/contracts/product-search/product-search'
 import { MainNavigationResponseSchema } from '@core/contracts/navigation/main-navigation'
 import { PlatformStoreConfigSchema } from '@core/contracts/store-config/store-config'
-import { CartResponseSchema } from '@core/contracts/cart/cart'
+import {
+  CartResponseSchema,
+  InsufficientStockError,
+} from '@core/contracts/cart/cart'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
 import { CustomerResponseSchema } from '@core/contracts/customer/customer'
 import {
@@ -37,6 +40,11 @@ export interface CommerceContractTarget {
   actAs(owner: CommerceOwner): void
   /** A code the platform accepts; without one, the discount methods are not called */
   discountCode?: string
+  /**
+   * A product whose shown variant tracks stock with some left, fewer than CART_LINE_ITEM_MAX_QUANTITY (the page shows
+   * no more); without one, the stock checks are not run. The checks leave its stock as they found it
+   */
+  limitedStockSlug?: string
   /** Ships and delivers an order, as the back office does; without it, createReturn is not called */
   deliverOrder?(orderId: string): Promise<void>
 }
@@ -224,6 +232,115 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
 const NO_PRODUCT = 'no navigation entry lists a product'
 
 /**
+ * A cart of 3 of the product, 2 to one address and 1 to another, each with its own delivery method, then on one
+ * address again. Only for a port that has the split methods and a cart that says it is `splittable`.
+ */
+async function shippingSplit(
+  check: ReturnType<typeof checker>,
+  carts: PortServices['commerce']['cartService'],
+  productId: string
+) {
+  const { setShippingSplit, setSplitShippingMethod, removeShippingSplit } =
+    carts
+  const methods = [
+    setShippingSplit,
+    setSplitShippingMethod,
+    removeShippingSplit,
+  ]
+  if (!setShippingSplit || !setSplitShippingMethod || !removeShippingSplit) {
+    // all three or none: with only some, the BFF answers every split notSplittable
+    await check('setShippingSplit', undefined, async () =>
+      expect(
+        methods.every((method) => !method),
+        'some of setShippingSplit, setSplitShippingMethod and removeShippingSplit, not all three'
+      )
+    )
+    return
+  }
+  const next = await check('createCart', CartResponseSchema, () =>
+    carts.createCart()
+  )
+  if (!next?.splittable) {
+    return
+  }
+  const id = next.id
+  const added = await check('addToCart', CartResponseSchema, () =>
+    carts.addToCart(id, productId, undefined, 3)
+  )
+  const line = added?.lineItems.find((l) => l.productId === productId)?.id
+  if (!line) {
+    if (added) {
+      await check('addToCart', undefined, async () =>
+        expect(false, 'no line of the product to split')
+      )
+    }
+    return
+  }
+  const split = await check(
+    'setShippingSplit',
+    CartResponseSchema,
+    async () => {
+      const cart = await setShippingSplit.call(carts, id, [
+        {
+          key: 'home',
+          address: ADDRESS,
+          lines: [{ lineItemId: line, quantity: 2 }],
+        },
+        {
+          key: 'gift',
+          address: { ...ADDRESS, city: 'Hamburg' },
+          lines: [{ lineItemId: line, quantity: 1 }],
+        },
+      ])
+      const quantities = cart.shippingSplit?.map(({ key, address, lines }) => [
+        key,
+        address.city,
+        lines.find((l) => l.lineItemId === line)?.quantity,
+      ])
+      expect(
+        JSON.stringify(quantities) ===
+          JSON.stringify([
+            ['home', ADDRESS.city, 2],
+            ['gift', 'Hamburg', 1],
+          ]),
+        'the split does not send 2 to the first address and 1 to the second'
+      )
+      return cart
+    }
+  )
+  if (!split) {
+    return
+  }
+  for (const key of ['home', 'gift']) {
+    const methods = await check(
+      'getShippingMethods',
+      ShippingMethodsResponseSchema,
+      () => carts.getShippingMethods(id, key)
+    )
+    const shippingMethodId = methods?.shippingMethods[0]?.id ?? ''
+    await check('setSplitShippingMethod', CartResponseSchema, async () => {
+      const cart = await setSplitShippingMethod.call(
+        carts,
+        id,
+        key,
+        shippingMethodId
+      )
+      expect(
+        cart.shippingSplit?.find((s) => s.key === key)?.shippingInfo
+          ?.shippingMethodId === shippingMethodId,
+        `the address ${key} does not hold its delivery method`
+      )
+      return cart
+    })
+  }
+  await check('removeShippingSplit', CartResponseSchema, async () => {
+    const cart = await removeShippingSplit.call(carts, id)
+    expect(!cart.shippingSplit?.length, 'the cart is still split')
+    return cart
+  })
+}
+
+/**
  * The catalog part of the commerce contract: the reads a shop makes before any cart or customer, for a platform
  * the suite may only read from. Returns the problems; none when the catalog holds.
  */
@@ -340,6 +457,7 @@ export async function commerceContract({
   services: s,
   actAs,
   discountCode,
+  limitedStockSlug,
   deliverOrder,
 }: CommerceContractTarget): Promise<string[]> {
   const problems: string[] = []
@@ -379,6 +497,54 @@ export async function commerceContract({
     )
     return cart
   })
+  if (limitedStockSlug) {
+    // The page shows the variant's stock; the cart takes all of it and refuses one more, naming the stock
+    const page = await check('getProduct', ProductResponseSchema, async () => {
+      const found = await s.productService.getProduct(limitedStockSlug)
+      const shown = found.product.variants?.find(
+        (v) => v.id === found.product.variantId
+      )
+      expect(
+        (shown?.availableQuantity ?? 0) > 0,
+        'the stock product’s shown variant has no stock left, or tracks none'
+      )
+      return found
+    })
+    const { id: productId, variantId, variants } = page?.product ?? {}
+    const stock = variants?.find((v) => v.id === variantId)?.availableQuantity
+    if (productId && stock) {
+      const held = async () =>
+        (await carts.getCart(id)).lineItems
+          .filter((l) => l.productId === productId && l.variantId === variantId)
+          .reduce((sum, l) => sum + l.quantity, 0)
+      await check('addToCart', CartResponseSchema, () =>
+        carts.addToCart(id, productId, variantId, stock)
+      )
+      await check('addToCart', undefined, async () => {
+        const refusal = await carts.addToCart(id, productId, variantId, 1).then(
+          () => undefined,
+          (error: unknown) => error
+        )
+        expect(
+          refusal instanceof InsufficientStockError &&
+            refusal.availableQuantity === stock,
+          `one more than the stock (${stock}) is not refused with InsufficientStockError naming it`
+        )
+        expect((await held()) === stock, 'the refused add changed the cart')
+      })
+      // The cart becomes an order below, which would take the stock: the next run needs it
+      await check('removeCartItem', CartResponseSchema, async () => {
+        let cart = await carts.getCart(id)
+        for (const line of cart.lineItems.filter(
+          (l) => l.productId === productId && l.variantId === variantId
+        )) {
+          cart = await carts.removeCartItem(id, line.id)
+        }
+        expect((await held()) === 0, 'the stock line is still in the cart')
+        return cart
+      })
+    }
+  }
   await check('getCart', CartResponseSchema, () => carts.getCart(id))
   await check('getCart recalculate', CartResponseSchema, () =>
     carts.getCart(id, { recalculate: true, withInventory: false })
@@ -775,6 +941,8 @@ export async function commerceContract({
     )
     return cart
   })
+
+  await shippingSplit(check, carts, listed.id)
 
   // Both need the customer's password at the platform, which a customer linked from an outside sign-in may not
   // have: a refusal is an answer, a returned customer must parse and hold the new email

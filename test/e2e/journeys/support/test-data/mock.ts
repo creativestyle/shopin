@@ -23,6 +23,9 @@ const MOCK_MULTI_VARIANT_PRODUCT = {
   shownVariantId: '1',
 }
 
+// The mock's STOCK_PRODUCTS (integrations/mock/commerce): its default variant 1 has stock, every other one is sold out
+const MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH = '/p/e2e-partly-sold-out?variantId=1'
+
 // The mock names products and slugs alike in every locale
 const MOCK_LOCALIZED_PRODUCT = {
   path: '/p/e2e-regular-product',
@@ -64,6 +67,7 @@ export const MOCK_DATA: IntegrationTestData = {
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
     multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
+    partlySoldOutProductPath: MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
@@ -109,6 +113,7 @@ export const MOCK_DATA: IntegrationTestData = {
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
     multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
+    partlySoldOutProductPath: MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',

@@ -4,19 +4,20 @@ Integration packages, one per vendor and category (`integrations/<vendor>/<categ
 
 ## Overview
 
-| Vendor        | Category | Package                                                | Role                                                                                                                             |
-| ------------- | -------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| commercetools | commerce | [**commercetools/commerce**](./commercetools/commerce) | Product catalog, cart, checkout, navigation, customer, and order services via [Commercetools](https://commercetools.com/)        |
-| commercetools | auth     | [**commercetools/auth**](./commercetools/auth)         | Customer auth (login, registration, password reset, sessions) via Commercetools                                                  |
-| commercetools | —        | [**commercetools/core**](./commercetools/core)         | What the commercetools parts share: the server-side client and error helpers                                                     |
-| algolia       | search   | [**algolia/search**](./algolia/search)                 | Product search via [Algolia](https://www.algolia.com/)                                                                           |
-| contentful    | cms      | [**contentful/cms**](./contentful/cms)                 | CMS content: pages and layout (header/footer) via [Contentful](https://www.contentful.com/) GraphQL API                          |
-| contentful    | —        | [**contentful/migration**](./contentful/migration)     | Content model and demo content for Contentful (migrations / CMS-as-code)                                                         |
-| mock          | commerce | [**mock/commerce**](./mock/commerce)                   | Mock catalog, cart, navigation, customers, orders and product search (also what search falls back to with no search integration) |
-| mock          | cms      | [**mock/cms**](./mock/cms)                             | Mock pages, header and footer                                                                                                    |
-| mock          | auth     | [**mock/auth**](./mock/auth)                           | Mock sign-in, sign-up and password reset, kept in BFF memory                                                                     |
-| mock          | psp      | [**mock/psp**](./mock/psp)                             | The mock payment port and the demo payment page it redirects to                                                                  |
-| mock          | —        | [**mock/core**](./mock/core)                           | What the mock parts share: the in-memory customers and sessions, and the sign-in hook                                            |
+| Vendor        | Category | Package                                                  | Role                                                                                                                             |
+| ------------- | -------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| commercetools | commerce | [**commercetools/commerce**](./commercetools/commerce)   | Product catalog, cart, checkout, navigation, customer, and order services via [Commercetools](https://commercetools.com/)        |
+| commercetools | auth     | [**commercetools/auth**](./commercetools/auth)           | Customer auth (login, registration, password reset, sessions) via Commercetools                                                  |
+| commercetools | —        | [**commercetools/core**](./commercetools/core)           | What the commercetools parts share: the server-side client and error helpers                                                     |
+| commercetools | —        | [**commercetools/bootstrap**](./commercetools/bootstrap) | Sets up an empty commercetools project for SHOPin (`npm run bootstrap -w @integrations/commercetools-bootstrap`)                 |
+| algolia       | search   | [**algolia/search**](./algolia/search)                   | Product search via [Algolia](https://www.algolia.com/)                                                                           |
+| contentful    | cms      | [**contentful/cms**](./contentful/cms)                   | CMS content: pages and layout (header/footer) via [Contentful](https://www.contentful.com/) GraphQL API                          |
+| contentful    | —        | [**contentful/migration**](./contentful/migration)       | Content model and demo content for Contentful (migrations / CMS-as-code)                                                         |
+| mock          | commerce | [**mock/commerce**](./mock/commerce)                     | Mock catalog, cart, navigation, customers, orders and product search (also what search falls back to with no search integration) |
+| mock          | cms      | [**mock/cms**](./mock/cms)                               | Mock pages, header and footer                                                                                                    |
+| mock          | auth     | [**mock/auth**](./mock/auth)                             | Mock sign-in, sign-up and password reset, kept in BFF memory                                                                     |
+| mock          | psp      | [**mock/psp**](./mock/psp)                               | The mock payment port and the demo payment page it redirects to                                                                  |
+| mock          | —        | [**mock/core**](./mock/core)                             | What the mock parts share: the in-memory customers and sessions, and the sign-in hook                                            |
 
 Each package is named `@integrations/<vendor>-<category>` after its folders (for example `@integrations/commercetools-auth`). The integrations of one category: `ls -d integrations/*/search`.
 
@@ -49,6 +50,7 @@ A shop can add its own kinds of category next to SHOPin's: declare them in the c
 - [@integrations/commercetools-core](./commercetools/core/README.md)
 - [@integrations/commercetools-commerce](./commercetools/commerce/README.md)
 - [@integrations/commercetools-auth](./commercetools/auth/README.md)
+- [@integrations/commercetools-bootstrap](./commercetools/bootstrap/README.md)
 - [@integrations/algolia-search](./algolia/search/README.md)
 - [@integrations/contentful-cms](./contentful/cms/README.md)
 - [@integrations/contentful-migration](./contentful/migration/README.md)

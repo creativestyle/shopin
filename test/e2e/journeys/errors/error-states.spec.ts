@@ -7,7 +7,9 @@
 import { randomUUID } from 'node:crypto'
 import { CORRELATION_ID_HEADER } from '@config/constants'
 import {
+  bffApi,
   bffResponse,
+  cartProductIds,
   outdateGuestCartCookie,
   readCorrelationIdInBrowser,
   readGuestCartCookie,
@@ -16,12 +18,16 @@ import {
 import { addProductToCart } from '../support/checkout'
 import { expect, test } from '../support/fixtures'
 import {
+  addToCartDialog,
   cartPage,
   notFoundPage,
   openRoute,
+  pickOtherVariant,
   productPage,
+  sendsNoBffRequest,
   readCartLineNames,
 } from '../support/pages'
+import { t } from '../support/i18n'
 import { BFF_ROUTES, ROUTES } from '../support/test-data'
 
 test.describe('Error states', { tag: '@errors' }, () => {
@@ -39,22 +45,35 @@ test.describe('Error states', { tag: '@errors' }, () => {
 
   test(
     'a sold-out variant cannot be added to the cart',
-    {
-      tag: ['@desktop', '@priority-high', '@unverified'],
-      annotation: {
-        type: 'issue',
-        description: 'https://github.com/creativestyle/shopin/issues/465',
-      },
-    },
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page }) => {
-      test.fixme(
-        !ROUTES.soldOutVariant,
-        'the storefront has no sold-out state yet: product variants carry no availability, and the buy box never disables add to cart'
+      test.skip(
+        !ROUTES.partlySoldOutProduct,
+        'the integration’s test data has no product with a sold-out option'
       )
 
-      await openRoute(page, ROUTES.soldOutVariant!)
+      await openRoute(page, ROUTES.partlySoldOutProduct!)
+      await expect(productPage.addToBasket(page)).toBeEnabled()
+      await pickOtherVariant(page, 'outOfStock')
 
       await expect(productPage.addToBasket(page)).toBeDisabled()
+      await expect(productPage.soldOutMessage(page)).toBeVisible()
+      await expect(productPage.addToBasket(page)).toHaveAccessibleDescription(
+        t('product.buyBox.variantOutOfStock')
+      )
+
+      // Still focusable, so a keyboard shopper can try it
+      await productPage.addToBasket(page).focus()
+      await sendsNoBffRequest(page, 'POST', '/cart/items', () =>
+        page.keyboard.press('Enter')
+      )
+
+      await expect(productPage.addToBasket(page)).toBeFocused()
+      await expect(addToCartDialog.dialog(page)).toHaveCount(0)
+      expect(
+        await cartProductIds(bffApi(page.context().request)),
+        'the cart after the refused add'
+      ).toEqual([])
     }
   )
 

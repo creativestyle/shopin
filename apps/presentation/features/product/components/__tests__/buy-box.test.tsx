@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
 import type { StoreConfigResponse } from '@core/contracts/store-config/store-config'
 import { BuyBox } from '../buy-box'
+import { PRODUCT_STOCK_STATUS_ID } from '../../product-stock'
 
 jest.mock('next-intl/server', () => ({
   getTranslations:
@@ -31,14 +32,28 @@ const baseProduct: ProductDetailsResponse = {
   gallery: { images: [] },
 }
 
-async function renderBuyBox(product: ProductDetailsResponse) {
+async function renderBuyBox(
+  product: ProductDetailsResponse,
+  ctas?: React.ReactNode
+) {
   render(
     await BuyBox({
       product,
       locale: 'de',
+      ctas,
     })
   )
 }
+
+const priced = {
+  ...baseProduct,
+  price: { regularPriceInCents: 2000, currency: 'EUR', fractionDigits: 2 },
+}
+const variant = (id: string, availableQuantity?: number) => ({
+  id,
+  attributes: [{ name: 'size', label: 'Size', value: id }],
+  ...(availableQuantity !== undefined && { availableQuantity }),
+})
 
 describe('BuyBox', () => {
   it('shows the price and the VAT note when the product has a price', async () => {
@@ -74,6 +89,41 @@ describe('BuyBox', () => {
       screen.getByText('buyBox.benefits.returnsPolicy {"days":14}')
     ).toBeInTheDocument()
     expect(screen.queryByText(/loyalty/i)).not.toBeInTheDocument()
+  })
+
+  it('says the shown variant is out of stock next to the CTAs, in a status region', async () => {
+    await renderBuyBox(
+      { ...priced, variantId: '2', variants: [variant('1'), variant('2', 0)] },
+      <button type='button'>Add</button>
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'buyBox.variantOutOfStock'
+    )
+    expect(screen.getByRole('status')).toHaveAttribute(
+      'id',
+      PRODUCT_STOCK_STATUS_ID
+    )
+  })
+
+  it('says the product is out of stock when every variant is sold out', async () => {
+    await renderBuyBox(
+      { ...priced, variants: [variant('1', 0), variant('2', 0)] },
+      <button type='button'>Add</button>
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'buyBox.productOutOfStock'
+    )
+  })
+
+  it('keeps the status region empty, but mounted, while the variant has stock or tracks none', async () => {
+    await renderBuyBox(
+      { ...priced, variants: [variant('1', 3), variant('2', 0)] },
+      <button type='button'>Add</button>
+    )
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('promises the return window and cost the shop config sets', async () => {

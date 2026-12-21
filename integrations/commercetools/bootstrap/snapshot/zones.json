@@ -1,0 +1,8 @@
+[
+  {
+    "key": "shopin-us",
+    "name": "United States",
+    "locations": [{ "country": "US" }]
+  },
+  { "key": "shopin-de", "name": "Germany", "locations": [{ "country": "DE" }] }
+]
