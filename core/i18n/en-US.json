@@ -846,7 +846,8 @@
     },
     "payment": {
       "title": "Payment Method",
-      "noMethodsAvailable": "No payment methods available. Please try again later.",
+      "noMethodsAvailable": "No payment method is available for your billing address and order total.",
+      "loadError": "Failed to load payment methods. Please try again.",
       "saveError": "Failed to save payment method. Please try again.",
       "via": "via {interface}"
     },

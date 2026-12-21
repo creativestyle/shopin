@@ -14,11 +14,43 @@ const newServices = (): Services => ({
   ),
 })
 
+const price = (regularPriceInCents: number, currency = 'EUR') => ({
+  regularPriceInCents,
+  currency,
+  fractionDigits: 2,
+})
+
+// The pretend provider: invoice for four billing countries up to 5,000, direct debit in euros only
+const METHODS = [
+  {
+    query: { country: 'DE', amount: price(1990) },
+    ids: ['invoice', 'prepayment', 'direct-debit'],
+  },
+  {
+    query: { country: 'US', amount: price(1990, 'USD') },
+    ids: ['invoice', 'prepayment'],
+  },
+  {
+    query: { country: 'FR', amount: price(1990) },
+    ids: ['prepayment', 'direct-debit'],
+  },
+  {
+    query: { country: 'DE', amount: price(500001) },
+    ids: ['prepayment', 'direct-debit'],
+  },
+  {
+    query: { amount: price(1990) },
+    ids: ['invoice', 'prepayment', 'direct-debit'],
+  },
+  { query: { country: 'DE', amount: price(0) }, ids: [] },
+]
+
 function contract(sabotage?: (services: Services) => void) {
   const services = newServices()
   sabotage?.(services)
   return paymentContract({
     services,
+    methods: METHODS,
     refunds: {
       // The shopper's return from the pretend page with "Pay now"
       pay: async (paymentId) =>
@@ -36,6 +68,28 @@ it('holds the payment contract', async () => {
 
 // The suite itself: a method that answers a valid shape but does nothing, or the wrong thing, is named
 const sabotages: [string, (services: Services) => void, string][] = [
+  [
+    'offers every cart the same methods',
+    (s) => {
+      const payments = s.paymentService
+      const { getPaymentMethods } = payments
+      payments.getPaymentMethods = () =>
+        getPaymentMethods.call(payments, { amount: price(1990) })
+    },
+    'getPaymentMethods threw: offers [invoice, prepayment, direct-debit] for US, 1990 USD, not [invoice, prepayment]',
+  ],
+  [
+    "changes the provider's order",
+    (s) => {
+      const payments = s.paymentService
+      const { getPaymentMethods } = payments
+      payments.getPaymentMethods = async (query) => {
+        const answer = await getPaymentMethods.call(payments, query)
+        return { paymentMethods: answer.paymentMethods.reverse() }
+      }
+    },
+    'getPaymentMethods threw: offers [prepayment, invoice] for US, 1990 USD, not [invoice, prepayment]',
+  ],
   [
     'records no refund',
     (s) => (s.paymentService.cancelOrRefundPayment = async () => 'refunded'),

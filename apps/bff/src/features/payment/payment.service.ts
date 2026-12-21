@@ -15,6 +15,7 @@ import { OrderService } from '../order/order.service'
 import { CookieService } from '../../common/storage/cookie.service'
 import { PaymentNotifier } from './payment-notifier'
 import { StorefrontRevalidator } from './storefront-revalidator'
+import { toPaymentMethods } from './payment-method.mapper'
 import { FrontendSafeException } from '../../common/errors/frontend-safe.exception'
 import {
   addressesWithoutItems,
@@ -90,20 +91,39 @@ export class PaymentService {
   }
 
   async getPaymentMethods(): Promise<PaymentMethodsResponse> {
-    const cart = await this.cartService.getCart({ withInventory: false })
-    const paymentService = this.dataSourceFactory.getServices().paymentService
-    return await paymentService.getPaymentMethods(cart?.id)
+    return this.offeredMethods(
+      await this.cartService.getCart({ withInventory: false })
+    )
+  }
+
+  /** What the payment integration offers for the cart's billing country and total; nothing without a cart. */
+  private async offeredMethods(
+    cart: CartResponse | null
+  ): Promise<PaymentMethodsResponse> {
+    if (!cart) {
+      return { paymentMethods: [] }
+    }
+    const { paymentService } = this.dataSourceFactory.getServices()
+    const answer = await paymentService.getPaymentMethods({
+      country: cart.billingAddress?.country,
+      amount: cart.grandTotal,
+    })
+    const offered = toPaymentMethods(answer)
+    const left = answer.paymentMethods.length - offered.paymentMethods.length
+    if (left > 0) {
+      this.logger.warn({ left }, 'Payment methods left out: unsupported')
+    }
+    return offered
   }
 
   async setPaymentMethod(
     request: SetPaymentMethodRequest
   ): Promise<CartResponse> {
     // Data source re-reads the cart via me(), which checks ownership
-    const cartId = await this.cartService.getOrCreateCartId()
-    const { cartPaymentService, paymentService } =
-      this.dataSourceFactory.getServices()
-    const { paymentMethods } = await paymentService.getPaymentMethods(cartId)
+    const cart = await this.cartService.getCart({ withInventory: false })
+    const { paymentMethods } = await this.offeredMethods(cart)
     if (
+      !cart ||
       !paymentMethods.some(
         ({ id, provider }) =>
           id === request.paymentMethodId && provider === request.provider
@@ -111,7 +131,8 @@ export class PaymentService {
     ) {
       throw new BadRequestException('Payment method is not offered')
     }
-    return await cartPaymentService.setPaymentMethod(cartId, request)
+    const { cartPaymentService } = this.dataSourceFactory.getServices()
+    return await cartPaymentService.setPaymentMethod(cart.id, request)
   }
 
   /**

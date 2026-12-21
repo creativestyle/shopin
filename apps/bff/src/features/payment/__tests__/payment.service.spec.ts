@@ -6,7 +6,10 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common'
-import { DEMO_PAYMENT_PROVIDER } from '@core/contracts/cart/payment-method'
+import {
+  DEMO_PAYMENT_PROVIDER,
+  type PaymentMethodsQuery,
+} from '@core/contracts/cart/payment-method'
 import type {
   GetCartOptions,
   PaymentAttempt,
@@ -44,8 +47,18 @@ function createService() {
       Promise<'cancelled' | 'refunded'>,
       [payment: { id: string; status: string }]
     >(async () => 'refunded'),
-    getPaymentMethods: jest.fn(async () => ({
-      paymentMethods: [{ id: 'invoice', provider: DEMO_PAYMENT_PROVIDER }],
+    getPaymentMethods: jest.fn<
+      Promise<{ paymentMethods: object[] }>,
+      [query: PaymentMethodsQuery]
+    >(async () => ({
+      paymentMethods: [
+        {
+          id: 'invoice',
+          name: 'Invoice',
+          method: 'invoice',
+          provider: DEMO_PAYMENT_PROVIDER,
+        },
+      ],
     })),
   }
   const paidOrderService = {
@@ -595,6 +608,59 @@ describe('PaymentService.settle', () => {
   })
 })
 
+describe('PaymentService.getPaymentMethods', () => {
+  const billed = (country?: string) =>
+    ({
+      id: 'cart-1',
+      grandTotal: amount,
+      lineItems: [],
+      billingAddress: country ? { country } : undefined,
+    }) as unknown as CartResponse
+
+  it.each([
+    ['its billing country', 'DE'],
+    ['no country before it has a billing address', undefined],
+  ])(
+    'asks the payment integration for the cart’s total and %s',
+    async (_, country) => {
+      const { service, paymentService, cartService } = createService()
+      cartService.getCart.mockResolvedValue(billed(country))
+
+      const { paymentMethods } = await service.getPaymentMethods()
+
+      expect(paymentService.getPaymentMethods).toHaveBeenCalledWith({
+        country,
+        amount,
+      })
+      expect(paymentMethods.map(({ id }) => id)).toEqual(['invoice'])
+    }
+  )
+
+  it('offers nothing without a cart, and does not ask', async () => {
+    const { service, paymentService, cartService } = createService()
+    cartService.getCart.mockResolvedValue(null)
+
+    await expect(service.getPaymentMethods()).resolves.toEqual({
+      paymentMethods: [],
+    })
+    expect(paymentService.getPaymentMethods).not.toHaveBeenCalled()
+  })
+
+  it('leaves out a method the shop does not support', async () => {
+    const { service, paymentService } = createService()
+    paymentService.getPaymentMethods.mockResolvedValue({
+      paymentMethods: [
+        { id: 'coins', name: 'Coins', method: 'crypto' },
+        { id: 'card', name: 'Card', method: 'card' },
+      ],
+    })
+
+    const { paymentMethods } = await service.getPaymentMethods()
+
+    expect(paymentMethods.map(({ id }) => id)).toEqual(['card'])
+  })
+})
+
 describe('PaymentService.setPaymentMethod', () => {
   const request = {
     paymentMethodId: 'invoice',
@@ -602,11 +668,15 @@ describe('PaymentService.setPaymentMethod', () => {
     paymentMethodName: 'Invoice',
   }
 
-  it('sets a payment method the provider offers', async () => {
-    const { service, cartPaymentService } = createService()
+  it('sets a payment method the provider offers for the cart', async () => {
+    const { service, cartPaymentService, paymentService } = createService()
 
     await service.setPaymentMethod(request)
 
+    expect(paymentService.getPaymentMethods).toHaveBeenCalledWith({
+      country: undefined,
+      amount,
+    })
     expect(cartPaymentService.setPaymentMethod).toHaveBeenCalledWith(
       'cart-1',
       request
@@ -622,6 +692,30 @@ describe('PaymentService.setPaymentMethod', () => {
     await expect(
       service.setPaymentMethod({ ...request, ...change })
     ).rejects.toBeInstanceOf(BadRequestException)
+    expect(cartPaymentService.setPaymentMethod).not.toHaveBeenCalled()
+  })
+
+  it('refuses a method the shop leaves out as unsupported', async () => {
+    const { service, cartPaymentService, paymentService } = createService()
+    paymentService.getPaymentMethods.mockResolvedValue({
+      paymentMethods: [
+        { id: 'invoice', provider: DEMO_PAYMENT_PROVIDER, method: 'crypto' },
+      ],
+    })
+
+    await expect(service.setPaymentMethod(request)).rejects.toBeInstanceOf(
+      BadRequestException
+    )
+    expect(cartPaymentService.setPaymentMethod).not.toHaveBeenCalled()
+  })
+
+  it('refuses without a cart', async () => {
+    const { service, cartPaymentService, cartService } = createService()
+    cartService.getCart.mockResolvedValue(null)
+
+    await expect(service.setPaymentMethod(request)).rejects.toBeInstanceOf(
+      BadRequestException
+    )
     expect(cartPaymentService.setPaymentMethod).not.toHaveBeenCalled()
   })
 })

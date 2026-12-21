@@ -2,6 +2,8 @@
 
 import { useTranslations, useLocale } from 'next-intl'
 import { Button } from '@/components/ui/button'
+import { LoadingSpinner } from '@/components/ui/loading-spinner'
+import { ErrorDisplay } from '@/components/ui/error-display'
 import { useCheckoutNavigation } from './components/checkout-steps-frame/use-checkout-navigation'
 import { getNextStep } from './components/checkout-steps-frame/checkout-steps-config'
 import { useCheckoutButtonLabel } from './components/checkout-steps-frame/use-checkout-button-label'
@@ -17,8 +19,7 @@ export function PaymentActive() {
   const { handleNextStep } = useCheckoutNavigation('payment')
   const buttonLabel = useCheckoutButtonLabel('payment')
   const { cart } = useCart()
-  const hasCart = !!cart?.id
-  const { data: paymentMethodsData } = usePaymentMethods(hasCart)
+  const { data: paymentMethodsData, isLoading, error } = usePaymentMethods(cart)
   const { handleSetPaymentMethod, isPending } = useSetPaymentMethod()
 
   const paymentMethods = paymentMethodsData?.paymentMethods || []
@@ -61,32 +62,37 @@ export function PaymentActive() {
     setSelectedMethod(value)
   }
 
+  if (isLoading) {
+    return <LoadingSpinner className='size-6' />
+  }
+
+  if (error && !paymentMethodsData) {
+    return <ErrorDisplay>{t('loadError')}</ErrorDisplay>
+  }
+
+  if (paymentMethods.length === 0) {
+    return <div className='text-gray-600'>{t('noMethodsAvailable')}</div>
+  }
+
   return (
     <>
-      {paymentMethods.length === 0 && (
-        <div className='text-gray-600'>{t('noMethodsAvailable')}</div>
-      )}
-      {paymentMethods.length > 0 && (
-        <>
-          <PaymentMethodOptions
-            paymentMethods={paymentMethods}
-            selectedMethod={selectedMethod}
-            onValueChange={handlePaymentMethodChange}
-          />
-          {getNextStep('payment') !== null && (
-            <div className='mt-6 flex justify-end'>
-              <Button
-                variant='primary'
-                scheme='red'
-                onClick={handleContinue}
-                disabled={!selectedMethod || isPending}
-                className='w-full'
-              >
-                {buttonLabel}
-              </Button>
-            </div>
-          )}
-        </>
+      <PaymentMethodOptions
+        paymentMethods={paymentMethods}
+        selectedMethod={selectedMethod}
+        onValueChange={handlePaymentMethodChange}
+      />
+      {getNextStep('payment') !== null && (
+        <div className='mt-6 flex justify-end'>
+          <Button
+            variant='primary'
+            scheme='red'
+            onClick={handleContinue}
+            disabled={!selectedMethod || isPending}
+            className='w-full'
+          >
+            {buttonLabel}
+          </Button>
+        </div>
       )}
     </>
   )

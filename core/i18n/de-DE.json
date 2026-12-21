@@ -846,7 +846,8 @@
     },
     "payment": {
       "title": "Zahlungsart",
-      "noMethodsAvailable": "Keine Zahlungsarten verfügbar. Bitte versuchen Sie es später erneut.",
+      "noMethodsAvailable": "Für Ihre Rechnungsadresse und Ihren Bestellwert ist keine Zahlungsart verfügbar.",
+      "loadError": "Fehler beim Laden der Zahlungsarten. Bitte versuchen Sie es erneut.",
       "saveError": "Fehler beim Speichern der Zahlungsart. Bitte versuchen Sie es erneut.",
       "via": "über {interface}"
     },

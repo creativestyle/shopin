@@ -8,8 +8,7 @@ export function PaymentPreview() {
   const locale = useLocale()
   const t = useTranslations('checkout.payment')
   const { cart } = useCart()
-  const hasCart = !!cart?.id
-  const { data: paymentMethodsData } = usePaymentMethods(hasCart)
+  const { data: paymentMethodsData } = usePaymentMethods(cart)
 
   const paymentMethodId = cart?.paymentInfo?.method
   const provider = cart?.paymentInfo?.provider
