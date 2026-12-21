@@ -78,12 +78,69 @@ export function linkedAssetIds(value: unknown, ids = new Set<string>()) {
   return ids
 }
 
+type Link = { sys: { type: 'Link'; linkType: string; id: string } }
+
+const isLink = (value: unknown): value is Link => {
+  const sys = (value as { sys?: { type?: unknown; linkType?: unknown } })?.sys
+  return (
+    sys?.type === 'Link' &&
+    (sys.linkType === 'Entry' || sys.linkType === 'Asset')
+  )
+}
+
 /**
- * The snapshot of an export: only the assets the entries use, all published, every other locale falling back to the
- * default one, and in a stable order.
+ * `value` without its links to entries and assets not in `ids`, as the delivery API serves it: a rich-text hyperlink
+ * keeps its text, an embedded entry or asset goes.
+ */
+export function withoutDangling(value: unknown, ids: Set<string>): unknown {
+  const dangling = (link: unknown) => isLink(link) && !ids.has(link.sys.id)
+  if (Array.isArray(value)) {
+    return value.flatMap((item): unknown[] => {
+      if (dangling(item)) {
+        return []
+      }
+      const node = item as {
+        nodeType?: unknown
+        data?: { target?: unknown }
+        content?: unknown
+      }
+      if (dangling(node?.data?.target)) {
+        return String(node.nodeType).endsWith('hyperlink') &&
+          Array.isArray(node.content)
+          ? (withoutDangling(node.content, ids) as unknown[])
+          : []
+      }
+      return [withoutDangling(item, ids)]
+    })
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, item]) => !dangling(item))
+        .map(([key, item]) => [key, withoutDangling(item, ids)])
+    )
+  }
+  return value
+}
+
+/**
+ * The snapshot of an export: only the assets the entries use, all published, no link to what it leaves out, every
+ * other locale falling back to the default one, and in a stable order.
  */
 export function snapshotOf(exported: Partial<Snapshot>): Snapshot {
-  const entries = (exported.entries ?? []).map(stable).map(published).sort(byId)
+  const present = new Set(
+    [...(exported.entries ?? []), ...(exported.assets ?? [])].map(
+      (entity) => entity.sys.id
+    )
+  )
+  const entries = (exported.entries ?? [])
+    .map((entry) => ({
+      ...entry,
+      fields: withoutDangling(entry['fields'], present),
+    }))
+    .map(stable)
+    .map(published)
+    .sort(byId)
   const used = linkedAssetIds(entries.map((entry) => entry['fields']))
   const fallback = exported.locales?.find((locale) => locale.default)?.code
   return {

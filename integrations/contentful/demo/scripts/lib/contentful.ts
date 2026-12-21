@@ -1,7 +1,7 @@
 import { devNull } from 'node:os'
 import { createClient } from 'contentful-management'
 import contentfulImport from 'contentful-import'
-import type { DemoDataSteps, ImportResult, SpaceContent } from './load'
+import type { DemoDataSteps, SpaceContent } from './load'
 import type { Snapshot } from './snapshot'
 
 export interface Target {
@@ -13,8 +13,20 @@ export interface Target {
 }
 
 const PAGE = 1000
+const SYS = 'sys.id,sys.version,sys.publishedVersion'
 
-/** Every content type and entry id of the target, drafts and archived ones included. */
+interface ItemSys {
+  id: string
+  version?: number
+  publishedVersion?: number
+  contentType?: { sys: { id: string } }
+}
+
+/** Published, and not changed since: what the import leaves */
+const isPublished = ({ version, publishedVersion }: ItemSys) =>
+  !!publishedVersion && version === publishedVersion + 1
+
+/** Every content type, entry and asset of the target, drafts and archived ones included. */
 export async function readSpace(target: Target): Promise<SpaceContent> {
   const client = createClient(
     { accessToken: target.managementToken, ...target.client },
@@ -26,27 +38,38 @@ export async function readSpace(target: Target): Promise<SpaceContent> {
       },
     }
   )
+  const all = async (
+    getMany: (
+      query: object
+    ) => Promise<{ items: { sys: ItemSys }[]; total: number }>,
+    select: string
+  ) => {
+    const items: ItemSys[] = []
+    for (let skip = 0; ; skip += PAGE) {
+      const page = await getMany({ query: { limit: PAGE, skip, select } })
+      items.push(...page.items.map(({ sys }) => sys))
+      if (skip + PAGE >= page.total) {
+        return items
+      }
+    }
+  }
   const contentTypes = await client.contentType.getMany({
     query: { limit: PAGE },
   })
-  const entries: SpaceContent['entries'] = []
-  for (let skip = 0; ; skip += PAGE) {
-    const page = await client.entry.getMany({
-      query: { limit: PAGE, skip, select: 'sys.id,sys.contentType' },
-    })
-    entries.push(
-      ...page.items.map(({ sys }) => ({
-        id: sys.id,
-        contentType: sys.contentType.sys.id,
-      }))
-    )
-    if (skip + PAGE >= page.total) {
-      break
-    }
-  }
+  const entries = await all(
+    (params) => client.entry.getMany(params),
+    `${SYS},sys.contentType`
+  )
+  // assets have no content type: asking for one is an InvalidQuery
+  const assets = await all((params) => client.asset.getMany(params), SYS)
   return {
     contentTypes: contentTypes.items.map(({ sys }) => sys.id),
-    entries,
+    entries: entries.map((sys) => ({
+      id: sys.id,
+      contentType: sys.contentType?.sys.id ?? '',
+      published: isPublished(sys),
+    })),
+    assets: assets.map((sys) => ({ id: sys.id, published: isPublished(sys) })),
   }
 }
 
@@ -65,11 +88,36 @@ export function importOptions(target: Target, snapshot: Snapshot) {
   }
 }
 
+/** The import tool asks every space for Releases, and logs an organization without them as an error */
+const NOT_ENABLED =
+  /^Skipping .+ import: .+ is not enabled for this (organization|space)$/
+
+/** Whether the import tool failed only on features the space's plan lacks: the check after the import decides. */
+export function onlyNotEnabled(error: unknown) {
+  const errors = (error as { errors?: unknown })?.errors
+  return (
+    Array.isArray(errors) &&
+    errors.length > 0 &&
+    errors.every((entry) =>
+      NOT_ENABLED.test(
+        String((entry as { error?: { message?: unknown } })?.error?.message)
+      )
+    )
+  )
+}
+
 export function contentfulSteps(target: Target): DemoDataSteps {
   return {
     readSpace: () => readSpace(target),
-    importSnapshot: async (snapshot) =>
-      (await contentfulImport(importOptions(target, snapshot))) as ImportResult,
+    importSnapshot: async (snapshot) => {
+      try {
+        await contentfulImport(importOptions(target, snapshot))
+      } catch (error) {
+        if (!onlyNotEnabled(error)) {
+          throw error
+        }
+      }
+    },
     log: (line) => console.log(line),
   }
 }

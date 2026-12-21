@@ -16,67 +16,77 @@ const snapshot = {
   tags: [],
 } as Snapshot
 
-function steps(space: SpaceContent, assets = 1) {
+const empty: SpaceContent = { contentTypes: [], entries: [], assets: [] }
+const loaded = (published = true): SpaceContent => ({
+  contentTypes: ['page'],
+  entries: [{ id: 'home', contentType: 'page', published }],
+  assets: [{ id: 'hero', published: true }],
+})
+
+/** Steps over a space that reads `before` until the import, then `after` */
+function steps(before: SpaceContent, after = loaded()) {
   const lines: string[] = []
-  const imported: Snapshot[] = []
+  let imported = 0
   const fake: DemoDataSteps = {
-    readSpace: async () => space,
-    importSnapshot: async (given) => {
-      imported.push(given)
-      return {
-        contentTypes: [{}],
-        entries: [{}],
-        assets: Array.from({ length: assets }, () => ({})),
-      }
+    readSpace: async () => (imported ? after : before),
+    importSnapshot: async () => {
+      imported++
     },
     log: (line) => lines.push(line),
   }
-  return { fake, lines, imported }
+  return { fake, lines, imported: () => imported }
 }
 
 describe('loading the demo state', () => {
-  it('imports into an empty space', async () => {
-    const { fake, imported, lines } = steps({ contentTypes: [], entries: [] })
+  it('imports into an empty space and checks that all of it is published', async () => {
+    const { fake, imported, lines } = steps(empty)
     assert.equal(await loadDemoData(snapshot, fake), true)
-    assert.equal(imported.length, 1)
-    assert.match(lines.join('\n'), /1 content types, 1 entries and 1 assets/)
+    assert.equal(imported(), 1)
+    assert.match(
+      lines.join('\n'),
+      /1 content types, 1 entries and 1 assets, all published/
+    )
   })
 
   it('imports again into a space holding only what it created', async () => {
-    const { fake, imported } = steps({
-      contentTypes: ['page'],
-      entries: [{ id: 'home', contentType: 'page' }],
-    })
+    const { fake, imported } = steps(loaded())
     assert.equal(await loadDemoData(snapshot, fake), true)
-    assert.equal(imported.length, 1)
+    assert.equal(imported(), 1)
   })
 
   it('refuses a space with foreign content before any write, naming it', async () => {
     const { fake, imported, lines } = steps({
       contentTypes: ['page', 'blogPost'],
       entries: [
-        { id: 'home', contentType: 'page' },
-        { id: 'post1', contentType: 'blogPost' },
+        { id: 'home', contentType: 'page', published: true },
+        { id: 'post1', contentType: 'blogPost', published: true },
       ],
+      assets: [],
     })
     assert.equal(await loadDemoData(snapshot, fake), false)
-    assert.equal(imported.length, 0)
+    assert.equal(imported(), 0)
     assert.match(lines[0]!, /content type "blogPost", entry post1 \(blogPost\)/)
     assert.match(lines[0]!, /into an empty space/)
   })
 
   it('names how many more it found past the first ten', async () => {
     const { fake, lines } = steps({
+      ...empty,
       contentTypes: Array.from({ length: 12 }, (_, i) => `type${i}`),
-      entries: [],
     })
     await loadDemoData(snapshot, fake)
     assert.match(lines[0]!, /and 2 more/)
   })
 
-  it('fails when an asset did not load', async () => {
-    const { fake, lines } = steps({ contentTypes: [], entries: [] }, 0)
+  it('fails when an entry did not publish, naming it', async () => {
+    const { fake, lines } = steps(empty, loaded(false))
     assert.equal(await loadDemoData(snapshot, fake), false)
-    assert.match(lines.at(-1)!, /1 of 1 assets did not load/)
+    assert.match(lines.at(-1)!, /missing or unpublished: entry home\./)
+  })
+
+  it('fails when an asset is missing', async () => {
+    const { fake, lines } = steps(empty, { ...loaded(), assets: [] })
+    assert.equal(await loadDemoData(snapshot, fake), false)
+    assert.match(lines.at(-1)!, /asset hero/)
   })
 })

@@ -1,21 +1,29 @@
 import type { Snapshot } from './snapshot'
 
-/** What a space holds, as far as the refusal looks */
-export interface SpaceContent {
-  contentTypes: string[]
-  entries: { id: string; contentType: string }[]
+/** An entry or asset of a space, and whether it is published with no later change */
+export interface SpaceItem {
+  id: string
+  published: boolean
 }
 
-/** What the import tool reports as created or updated, per kind */
-export type ImportResult = Partial<Record<keyof Snapshot, unknown[]>>
+/** What a space holds, as far as the refusal and the check after the import look */
+export interface SpaceContent {
+  contentTypes: string[]
+  entries: (SpaceItem & { contentType: string })[]
+  assets: SpaceItem[]
+}
 
 export interface DemoDataSteps {
   readSpace(): Promise<SpaceContent>
-  importSnapshot(snapshot: Snapshot): Promise<ImportResult>
+  importSnapshot(snapshot: Snapshot): Promise<void>
   log(line: string): void
 }
 
 const NAMED = 10
+
+const named = (found: string[]) =>
+  found.slice(0, NAMED).join(', ') +
+  (found.length > NAMED ? ` and ${found.length - NAMED} more` : '')
 
 /** The content types and entries of `space` that are not in `snapshot`, each named. */
 export function foreignContent(snapshot: Snapshot, space: SpaceContent) {
@@ -32,15 +40,33 @@ export function foreignContent(snapshot: Snapshot, space: SpaceContent) {
 }
 
 export function refusal(found: string[]) {
-  const named = found.slice(0, NAMED).join(', ')
-  const more = found.length > NAMED ? ` and ${found.length - NAMED} more` : ''
   return (
-    `The Contentful space holds content SHOPin did not create: ${named}${more}. Nothing was written. ` +
+    `The Contentful space holds content SHOPin did not create: ${named(found)}. Nothing was written. ` +
     'Load the demo state into an empty space and point CONTENTFUL_SPACE and CONTENTFUL_ENVIRONMENT at it.'
   )
 }
 
-/** Refuses a space with foreign content before any write, then imports the snapshot. `false` when it did not load. */
+/** The snapshot's entries and assets that `space` lacks or has not published, each named. */
+export function notLoaded(snapshot: Snapshot, space: SpaceContent) {
+  const published = new Set(
+    [...space.entries, ...space.assets]
+      .filter((item) => item.published)
+      .map((item) => item.id)
+  )
+  return [
+    ...snapshot.entries
+      .filter((entry) => !published.has(entry.sys.id))
+      .map((entry) => `entry ${entry.sys.id}`),
+    ...snapshot.assets
+      .filter((asset) => !published.has(asset.sys.id))
+      .map((asset) => `asset ${asset.sys.id}`),
+  ]
+}
+
+/**
+ * Refuses a space with foreign content before any write, imports the snapshot, then reads the space back: every entry
+ * and asset of the snapshot must be there and published. `false` when it did not load.
+ */
 export async function loadDemoData(
   snapshot: Snapshot,
   steps: DemoDataSteps
@@ -50,17 +76,17 @@ export async function loadDemoData(
     steps.log(refusal(found))
     return false
   }
-  const result = await steps.importSnapshot(snapshot)
-  const assets = result.assets?.length ?? 0
-  steps.log(
-    `Loaded ${result.contentTypes?.length ?? 0} content types, ${result.entries?.length ?? 0} entries and ${assets} assets.`
-  )
-  // the import tool skips an asset whose processing failed with only a warning
-  if (assets < snapshot.assets.length) {
+  await steps.importSnapshot(snapshot)
+  const missing = notLoaded(snapshot, await steps.readSpace())
+  if (missing.length) {
     steps.log(
-      `${snapshot.assets.length - assets} of ${snapshot.assets.length} assets did not load (warnings above). Run the command again: it updates what is there.`
+      `${missing.length} of the snapshot's entries and assets are missing or unpublished: ${named(missing)}. ` +
+        'Run the command again: it updates what is there.'
     )
     return false
   }
+  steps.log(
+    `Loaded ${snapshot.contentTypes.length} content types, ${snapshot.entries.length} entries and ${snapshot.assets.length} assets, all published.`
+  )
   return true
 }

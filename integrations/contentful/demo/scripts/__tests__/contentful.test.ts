@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { contentfulSteps, type Target } from '../lib/contentful'
+import { contentfulSteps, onlyNotEnabled, type Target } from '../lib/contentful'
 import { describeError } from '../lib/errors'
 import { loadDemoData } from '../lib/load'
 import type { Snapshot } from '../lib/snapshot'
@@ -28,11 +28,21 @@ function fakeContentful(contentTypes: string[]) {
     requests.push(`${request.method} ${request.url}`)
     response.setHeader('content-type', 'application/json')
     const path = request.url?.split('?')[0] ?? ''
+    // as Contentful answers it
+    if (path.endsWith('/assets') && request.url?.includes('contentType')) {
+      response.statusCode = 400
+      return response.end(
+        JSON.stringify({ sys: { type: 'Error', id: 'InvalidQuery' } })
+      )
+    }
     if (request.method === 'GET' && path.endsWith('/content_types')) {
       const items = contentTypes.map((id) => ({ sys: { id } }))
       return response.end(JSON.stringify({ items, total: items.length }))
     }
-    if (request.method === 'GET' && path.endsWith('/entries')) {
+    if (
+      request.method === 'GET' &&
+      (path.endsWith('/entries') || path.endsWith('/assets'))
+    ) {
       return response.end(JSON.stringify({ items: [], total: 0 }))
     }
     response.statusCode = 400
@@ -110,6 +120,24 @@ describe('against Contentful', () => {
       assert.ok(error, 'the import fails')
       assert.deepEqual(readdirSync(cwd), [])
       assert.doesNotMatch(describeError(error), /12345|Bearer|headers/)
+    })
+  })
+
+  describe("the import tool's errors", () => {
+    const logged = (...messages: string[]) => ({
+      errors: messages.map((message) => ({ error: new Error(message) })),
+    })
+    const releases =
+      'Skipping releases import: Timeline (Releases) is not enabled for this organization'
+
+    it('pass when only a feature the plan lacks was skipped', () => {
+      assert.equal(onlyNotEnabled(logged(releases)), true)
+    })
+
+    it('fail with any other error', () => {
+      assert.equal(onlyNotEnabled(logged(releases, 'UnresolvedLinks')), false)
+      assert.equal(onlyNotEnabled(logged()), false)
+      assert.equal(onlyNotEnabled(new Error(releases)), false)
     })
   })
 })

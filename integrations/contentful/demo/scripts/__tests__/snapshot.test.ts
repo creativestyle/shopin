@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   contentTypeChanges,
   linkedAssetIds,
+  withoutDangling,
   snapshotOf,
   type Snapshot,
 } from '../lib/snapshot'
@@ -97,6 +98,83 @@ describe('the snapshot of an export', () => {
 
   it('finds links at any depth', () => {
     assert.deepEqual([...linkedAssetIds([{ a: [{ b: link('x') }] }])], ['x'])
+  })
+})
+
+describe('links to what the snapshot leaves out', () => {
+  const entry = (id: string) => ({
+    sys: { type: 'Link', linkType: 'Entry', id },
+  })
+  const ids = new Set(['kept', 'image'])
+
+  it('go from reference lists and single references', () => {
+    assert.deepEqual(
+      withoutDangling(
+        {
+          items: { 'en-US': [entry('kept'), entry('draft')] },
+          one: { 'en-US': entry('draft'), 'de-DE': entry('kept') },
+        },
+        ids
+      ),
+      {
+        items: { 'en-US': [entry('kept')] },
+        one: { 'de-DE': entry('kept') },
+      }
+    )
+  })
+
+  it('leave rich text its hyperlink text and drop its embedded entries', () => {
+    const text = { nodeType: 'text', value: 'see', marks: [], data: {} }
+    assert.deepEqual(
+      withoutDangling(
+        [
+          {
+            nodeType: 'paragraph',
+            content: [
+              {
+                nodeType: 'entry-hyperlink',
+                data: { target: entry('draft') },
+                content: [text],
+              },
+            ],
+          },
+          {
+            nodeType: 'embedded-entry-block',
+            data: { target: entry('draft') },
+            content: [],
+          },
+          {
+            nodeType: 'embedded-asset-block',
+            data: { target: link('image') },
+            content: [],
+          },
+        ],
+        ids
+      ),
+      [
+        { nodeType: 'paragraph', content: [text] },
+        {
+          nodeType: 'embedded-asset-block',
+          data: { target: link('image') },
+          content: [],
+        },
+      ]
+    )
+  })
+
+  it('are left out of the snapshot of an export', () => {
+    const carousel = snapshotOf({
+      entries: [
+        {
+          sys: {
+            id: 'carousel',
+            contentType: { sys: { id: 'teaserCarousel' } },
+          },
+          fields: { carouselItems: { 'en-US': [entry('draft')] } },
+        },
+      ],
+    }).entries[0]!
+    assert.deepEqual(carousel['fields'], { carouselItems: { 'en-US': [] } })
   })
 })
 
