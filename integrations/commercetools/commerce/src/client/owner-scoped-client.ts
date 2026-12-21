@@ -42,6 +42,10 @@ const ACTIONS = {
     'removePayment',
     'setCustomType',
     'setCustomField',
+    // `Multiple` carts: the addresses lines go to, and how many go where
+    'addItemShippingAddress',
+    'removeItemShippingAddress',
+    'setLineItemShippingDetails',
   ]),
   orders: new Set<string>(),
   shoppingLists: new Set(['addLineItem', 'removeLineItem']),
@@ -259,6 +263,20 @@ export function ownerScopedClient(
           execute: async () => {
             await carts.withId({ ID: args.queryArgs.cartId }).get().execute()
             return server.shippingMethods().matchingCart().get(args).execute()
+          },
+        }) as Request,
+    }),
+    // A `Multiple` cart's methods for one of its addresses
+    matchingCartLocation: () => ({
+      get: (args: { queryArgs: { cartId: string; country: string } }) =>
+        ({
+          execute: async () => {
+            await carts.withId({ ID: args.queryArgs.cartId }).get().execute()
+            return server
+              .shippingMethods()
+              .matchingCartLocation()
+              .get(args)
+              .execute()
           },
         }) as Request,
     }),

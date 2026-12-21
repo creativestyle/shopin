@@ -85,6 +85,25 @@ describe('HttpErrorFilter', () => {
     })
   })
 
+  it('returns the details of a FrontendSafeException beside its reason', () => {
+    const { host, getJson } = createHttpHostMock()
+    const filter = new HttpErrorFilter()
+
+    filter.catch(
+      new FrontendSafeException('unassignedQuantity', {
+        lineItemIds: ['line-1'],
+      }),
+      host
+    )
+
+    expect(getJson()).toEqual({
+      statusCode: 400,
+      message: 'Bad request',
+      reason: 'unassignedQuantity',
+      details: { lineItemIds: ['line-1'] },
+    })
+  })
+
   it('returns 500 for ZodError (validation thrown directly)', () => {
     const { host, getStatus, getJson, request } = createHttpHostMock()
     const filter = new HttpErrorFilter()

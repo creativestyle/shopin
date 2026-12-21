@@ -53,7 +53,6 @@
     "showAllResults": "Show all results",
     "noSuggestions": "<bold>0</bold> Results",
     "noSearchProducts": "Sorry - we couldn't find any results for <bold>\"{query}\"</bold>.",
-    "searchUnavailable": "Search is not available right now. Please try again later.",
     "scrollableDialogContent": "Scrollable dialog content",
     "quantitySwitcher": {
       "label": "Quantity",
@@ -158,13 +157,16 @@
         "returnCost": "Return for {cost}"
       },
       "recommendedRetailPrice": "RRP",
-      "omnibusPrice": "30-day best price:"
+      "omnibusPrice": "30-day best price:",
+      "variantOutOfStock": "Out of stock. Choose another option.",
+      "productOutOfStock": "This product is out of stock."
     },
     "seo": {
       "about": "About this product"
     },
     "details": "Details",
-    "optionChanged": "{option} changed to {value}"
+    "optionChanged": "{option} changed to {value}",
+    "optionOutOfStock": "{value}, out of stock"
   },
   "productCollection": {
     "sorting": {
@@ -281,7 +283,8 @@
       "addToCart": "Failed to add to cart",
       "updateItem": "Failed to update item",
       "removeItem": "Failed to remove item",
-      "fetchCart": "Failed to fetch cart"
+      "fetchCart": "Failed to fetch cart",
+      "insufficientStock": "{count, plural, =0 {This item is out of stock.} other {Only # available. Your cart can't hold more of this item.}}"
     },
     "moreProductsCount": "More ({count}+)",
     "addToCartModal": {
@@ -416,7 +419,6 @@
       "backToSignIn": "Back to Sign In",
       "successTitle": "Check Your Email",
       "successDescription": "If an account with this email exists, you will receive a password reset link shortly.",
-      "resetPasswordButton": "Reset Password",
       "errors": {
         "emailInvalid": "Please enter a valid email address",
         "forgotPasswordFailed": "Failed to send password reset email. Please try again.",
@@ -791,7 +793,34 @@
       "noAddress": "No shipping address set",
       "sameAsBilling": "The delivery address matches the billing address",
       "sameAsBillingCountryError": "The billing address country is not available for shipping with this store. Please enter a shipping address manually.",
-      "saveError": "Failed to save shipping address. Please try again."
+      "saveError": "Failed to save shipping address. Please try again.",
+      "split": {
+        "toggle": "Ship to several addresses",
+        "toggleHint": "Send items of this order to different addresses, each with its own delivery method.",
+        "addressHeading": "Address {number}",
+        "savedAddress": "Saved address",
+        "enterAddress": "Enter an address",
+        "changeAddress": "Change address",
+        "addressFormTitle": "Address {number}",
+        "useAddress": "Use this address",
+        "addAddress": "Add another address",
+        "removeAddress": "Remove address {number}",
+        "itemsHeading": "Items for address {number}",
+        "quantityLabel": "{name}, quantity for address {number}",
+        "assigned": "{assigned} of {quantity} assigned",
+        "errors": {
+          "noAddress": "Choose an address for address {number}.",
+          "incompleteAddress": "Address {number} is missing details, such as an email. Please change it.",
+          "noItems": "Address {number} has no items yet.",
+          "unassigned": "{name}: {count, plural, one {# item has} other {# items have}} no address yet.",
+          "overAssigned": "{name}: more items are assigned than are in your cart.",
+          "overAssignedReason": "More items are assigned than your cart holds. Please check the quantities.",
+          "noShippingMethod": "No delivery method serves one of these addresses. Please choose another address.",
+          "notSplittable": "This cart can only be shipped to one address.",
+          "saveError": "Failed to save the delivery addresses. Please try again.",
+          "removeError": "Failed to switch back to one address. Please try again."
+        }
+      }
     },
     "deliveryMethod": {
       "title": "Delivery",
@@ -800,7 +829,12 @@
       "deliveryTime": "Delivery in {time}",
       "noMethodsAvailable": "No shipping methods available for your shipping address. This may be due to your language/currency selection. Please try selecting a different language or currency.",
       "saveError": "Failed to save shipping method. Please try again.",
-      "loadError": "Failed to load shipping methods. Please try again."
+      "loadError": "Failed to load shipping methods. Please try again.",
+      "split": {
+        "addressHeading": "Address {number}",
+        "itemCount": "{count, plural, one {# item} other {# items}}",
+        "methodsLabel": "Delivery method for address {number}"
+      }
     },
     "billing": {
       "title": "Billing Address",
@@ -875,7 +909,8 @@
       "imprint": "Imprint",
       "terms": "Terms & Conditions",
       "privacyPolicy": "Privacy Policy"
-    }
+    },
+    "shippingSplitIncomplete": "Some items have no delivery address or delivery method yet. Please complete the shipping and delivery steps."
   },
   "teaser": {
     "productCarousel": {
@@ -904,6 +939,7 @@
     "loading": "Loading...",
     "loadError": "Your search results could not be loaded.",
     "retry": "Try again",
+    "productsFound": "{count, plural, one {# product found} other {# products found}}",
     "errors": {
       "queryMinLength": "Search query must be at least 3 characters",
       "queryMaxLength": "Search query is too long"
@@ -941,5 +977,10 @@
       "psp": "Payment",
       "auth": "Sign-in"
     }
+  },
+  "shippingSplit": {
+    "heading": "Delivery {number}",
+    "line": "{quantity} × {name}",
+    "method": "Delivery method: {name}"
   }
 }

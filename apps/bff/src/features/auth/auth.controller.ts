@@ -316,7 +316,8 @@ export class AuthController {
   @UseCsrfGuard()
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
-    description: 'Password reset token generated successfully',
+    description:
+      'Reset request accepted; the same answer for every address, registered or not',
   })
   @ApiBadRequestResponse({
     description: 'Validation failed',

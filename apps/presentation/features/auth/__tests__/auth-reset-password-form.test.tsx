@@ -108,6 +108,25 @@ describe('ResetPasswordForm', () => {
     })
   })
 
+  it('announces the password error through an alert region that was already mounted', async () => {
+    const user = renderForm()
+    const input = document.getElementById('newPassword') as HTMLInputElement
+    const regionsBefore = screen.getAllByRole('alert')
+    expect(regionsBefore.every((region) => region.textContent === '')).toBe(
+      true
+    )
+
+    await user.type(input, 'abc')
+    await user.tab()
+
+    const error = await screen.findByText(`${NS}.errors.newPasswordMinLength`)
+    expect(regionsBefore).toContain(error.closest('[role="alert"]'))
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toEqual([
+      error.id,
+      screen.getByText('account.passwordHint').id,
+    ])
+  })
+
   it('posts natively, so a submit before hydration keeps the password out of the URL', () => {
     renderForm()
 

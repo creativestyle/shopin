@@ -19,6 +19,8 @@ export const ProductDetailsResponseSchema = BaseEntityResponseSchema.extend({
     .array(
       z.object({
         id: z.string(),
+        /** Units left to buy, at most CART_LINE_ITEM_MAX_QUANTITY (raw stock stays hidden); absent when the platform tracks no stock for the variant (always available). */
+        availableQuantity: z.number().int().nonnegative().optional(),
         attributes: z.array(
           z.object({
             name: z.string(),

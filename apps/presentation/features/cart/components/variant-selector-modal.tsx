@@ -1,6 +1,13 @@
 'use client'
 
-import { useEffect, useState, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 import {
   Sheet,
   SheetBody,
@@ -17,6 +24,8 @@ import { useTranslations } from 'next-intl'
 import { useBffFetchClient } from '@/lib/bff/core/bff-fetch-client'
 import type { ProductPageResponse } from '@core/contracts/product/product-page'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
+import { cn } from '@/lib/utils'
+import { getProductStock } from '@/features/product/product-stock'
 
 interface VariantSelectorModalProps {
   open: boolean
@@ -42,25 +51,51 @@ export function VariantSelectorModal({
   const [selectedOptions, setSelectedOptions] = useState<
     Record<string, string>
   >({})
-  const { handleAddToCart, isPending: isAdding } = useAddToCart()
+  // The open sheet hides the page's toasts from screen readers: a refusal is told in the sheet
+  const { handleAddToCart, isPending: isAdding } = useAddToCart({
+    showError: false,
+  })
+  const [refusal, setRefusal] = useState<string>()
   const { fetch } = useBffFetchClient()
+  const stockStatusId = useId()
+  // Counts closings: an answer that comes after the sheet closed is dropped
+  const closings = useRef(0)
+
+  const loadProduct = useCallback(() => {
+    const opening = closings.current
+    return fetch(`/product/slug/${productSlug}/page`)
+      .then((response) => response.json())
+      .then((data: ProductPageResponse) => {
+        if (opening === closings.current) {
+          setProductData(data)
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to fetch product data:', error)
+      })
+  }, [fetch, productSlug])
 
   useEffect(() => {
     if (open && !productData) {
-      fetch(`/product/slug/${productSlug}/page`)
-        .then((response) => response.json())
-        .then((data: ProductPageResponse) => {
-          setProductData(data)
-        })
-        .catch((error) => {
-          console.error('Failed to fetch product data:', error)
-        })
+      void loadProduct()
     }
-  }, [open, productSlug, productData, fetch])
+  }, [open, productData, loadProduct])
 
   const isLoading = open && !productData
 
+  // Closed, with or without an add: the next opening reads the product afresh
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      closings.current++
+      setProductData(null)
+      setSelectedOptions({})
+      setRefusal(undefined)
+    }
+    onOpenChange(next)
+  }
+
   const handleOptionChange = (key: string, value: string) => {
+    setRefusal(undefined)
     setSelectedOptions((prev) => ({ ...prev, [key]: value }))
   }
 
@@ -82,20 +117,49 @@ export function VariantSelectorModal({
     return selectedVariant?.id || productData.product.variantId
   }
 
+  const optionCount = productData?.product.configurableOptions?.length ?? 0
+  const allPicked = Object.keys(selectedOptions).length >= optionCount
+  const stock = productData
+    ? getProductStock(
+        productData.product,
+        allPicked ? (getSelectedVariantId() ?? null) : null
+      )
+    : 'inStock'
+  const outOfStock = stock !== 'inStock'
+  const stockMessage =
+    stock === 'outOfStock'
+      ? t('buyBox.productOutOfStock')
+      : stock === 'variantOutOfStock'
+        ? t('buyBox.variantOutOfStock')
+        : undefined
+
+  const message = refusal ?? stockMessage
+
   const handleAddToBasket = async () => {
     const variantId = getSelectedVariantId()
-    if (!variantId) {
+    if (!variantId || outOfStock || isAdding) {
       return
     }
 
-    await handleAddToCart({ productId, variantId, quantity: 1 })
-    onOpenChange(false)
-    setProductData(null)
-    setSelectedOptions({})
+    // Emptied first, so the same refusal again is new text and is announced
+    setRefusal(undefined)
+    const opening = closings.current
+    const outcome = await handleAddToCart({ productId, variantId, quantity: 1 })
+    if (opening !== closings.current) {
+      return
+    }
+    if (outcome.added) {
+      handleOpenChange(false)
+      return
+    }
+    // Refused: the sheet keeps its picks and says why; refused for stock, it shows the stock now
+    setRefusal(outcome.message)
+    if (outcome.stockChanged) {
+      await loadProduct()
+    }
   }
 
   const isAddDisabled =
-    isAdding ||
     isLoading ||
     (productData?.product.configurableOptions &&
       productData.product.configurableOptions.length > 0 &&
@@ -105,7 +169,7 @@ export function VariantSelectorModal({
   return (
     <Sheet
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
     >
       <SheetContent
         className='md:max-w-md'
@@ -142,10 +206,24 @@ export function VariantSelectorModal({
         </SheetBody>
 
         <SheetFooter className='border-t border-gray-200'>
+          {/* Always mounted while open, so a sold-out pick or a refused add is announced */}
+          <p
+            id={stockStatusId}
+            role='status'
+            className={cn(
+              'text-sm/[1.6] font-bold text-gray-950',
+              message && 'mb-2'
+            )}
+          >
+            {message}
+          </p>
           <Button
             onClick={handleAddToBasket}
             disabled={isAddDisabled}
-            className='w-full'
+            // aria-disabled, not disabled: it keeps focus while adding and when sold out, so its reason is read
+            aria-disabled={outOfStock || isAdding || undefined}
+            aria-describedby={stockStatusId}
+            className='w-full aria-disabled:pointer-events-none aria-disabled:bg-gray-50 aria-disabled:text-gray-400'
             aria-busy={isAdding}
           >
             {isAdding ? (

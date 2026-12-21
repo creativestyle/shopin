@@ -13,6 +13,7 @@ import {
 import {
   ITEMS_PER_PAGE,
   LOCALE_CONFIG,
+  SEARCH_PARAM_ORDER_NUMBER,
   SORT_OPTIONS,
   type SortOption,
 } from '@config/constants'
@@ -536,6 +537,12 @@ export const productPage = {
       .buyBox(page)
       .getByRole('group', { name: group, exact: true })
       .getByRole('button', { name: option, exact: true }),
+  /** The buy box's message that the shown variant is out of stock: what Add to cart names as its reason. */
+  soldOutMessage: (page: Page) =>
+    productPage
+      .buyBox(page)
+      .getByRole('status')
+      .filter({ hasText: t('product.buyBox.variantOutOfStock') }),
   // Every integration words its discount badge as the percentage off, e.g. -10%
   discountBadge: (page: Page) => productPage.buyBox(page).getByText(/^-\d+%$/),
   earlierPrice: (page: Page) => productPage.buyBox(page).getByRole('deletion'),
@@ -616,8 +623,12 @@ export async function expectReducedBelowEarlier(page: Page) {
 /**
  * Picks a variant other than the one the product page shows, through its
  * options, and waits for the page to show it. Returns the new variant's id.
+ * Picks an option in stock, or one named out of stock with `stock: 'outOfStock'`.
  */
-export async function pickOtherVariant(page: Page): Promise<string> {
+export async function pickOtherVariant(
+  page: Page,
+  stock: 'inStock' | 'outOfStock' = 'inStock'
+): Promise<string> {
   const shown = new URL(page.url()).searchParams.get('variantId')
   expect(shown, 'the product page shows a variant').toBeTruthy()
   await expect(productPage.optionGroups(page)).not.toHaveCount(0)
@@ -643,8 +654,17 @@ export async function pickOtherVariant(page: Page): Promise<string> {
         }))
     })
   )
-  const [choice] = choices
-  expect(choice, 'an option leading to another variant').toBeTruthy()
+  const soldOut = tPattern('product.optionOutOfStock')
+  const choice = choices.find(
+    ({ option }) => soldOut.test(option) === (stock === 'outOfStock')
+  )
+  expect(
+    choice,
+    `an option ${stock === 'outOfStock' ? 'out of stock' : 'in stock'} leading to another variant`
+  ).toBeTruthy()
+  if (!choice) {
+    return ''
+  }
 
   await productPage.option(page, choice.group, choice.option).click()
   await expect(page).toHaveURL(
@@ -677,6 +697,32 @@ async function sendsToBff(
   )
   return request
 }
+
+/** Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS. */
+export async function sendsNoBffRequest(
+  page: Page,
+  method: 'POST' | 'DELETE',
+  route: string,
+  act: () => Promise<void>
+) {
+  const sent = page
+    .waitForRequest(
+      (request) =>
+        request.method() === method &&
+        new URL(request.url()).pathname.endsWith(route),
+      // A fixed wait: no request has no state to wait for; the token read and the write take far less on the stack
+      { timeout: NO_REQUEST_WINDOW_MS }
+    )
+    .then(
+      (request) => request.url(),
+      () => undefined
+    )
+  await act()
+  expect(await sent, `a ${method} ${route} request`).toBeUndefined()
+}
+
+/** How long sendsNoBffRequest() watches for a request that should not come. */
+const NO_REQUEST_WINDOW_MS = 1000
 
 /** Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant. */
 export async function addToBasket(
@@ -1393,12 +1439,14 @@ export async function expectSignInRequired(
   await expect(page.getByText(account.email)).toHaveCount(0)
 }
 
-/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way. */
+/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address. */
 export async function requestPasswordReset(page: Page, email: string) {
   await openRoute(page, ROUTES.forgotPassword)
   await authPages.field(page, 'account.forgotPassword.emailLabel').fill(email)
   await authPages.sendResetLinkButton(page).click()
-  await expect(page).toHaveURL(atPath(ROUTES.forgotPasswordSuccess))
+  await expect(page).toHaveURL(
+    atPath(ROUTES.forgotPasswordSuccess, { query: false })
+  )
 }
 
 /** Checks the forgot-password success page: the same words whether or not the address has an account. */
@@ -1918,6 +1966,53 @@ export const orderHistoryPage = {
     orderHistoryPage
       .order(page, orderNumber)
       .getByRole('link', { name: t('orderHistory.viewOrder'), exact: true }),
+  /** An order's "Order again" action; its name carries the order number. */
+  orderAgain: (page: Page, orderNumber: string) =>
+    orderHistoryPage.order(page, orderNumber).getByRole('button', {
+      name: `${t('orderHistory.orderAgain.button')} ${t('orderHistory.orderNumber', { orderNumber })}`,
+      exact: true,
+    }),
+  filters: (page: Page) =>
+    layout.main(page).getByRole('search', {
+      name: t('orderHistory.filters.label'),
+      exact: true,
+    }),
+  orderNumberFilter: (page: Page) =>
+    orderHistoryPage.filters(page).getByRole('textbox', {
+      name: t('orderHistory.filters.orderNumber'),
+      exact: true,
+    }),
+  searchOrders: (page: Page) =>
+    orderHistoryPage.filters(page).getByRole('button', {
+      name: t('orderHistory.filters.search'),
+      exact: true,
+    }),
+}
+
+/** Filters the open order list by an order number and waits for the URL to carry it. */
+export async function filterOrdersByNumber(page: Page, orderNumber: string) {
+  await orderHistoryPage.orderNumberFilter(page).fill(orderNumber)
+  await orderHistoryPage.searchOrders(page).click()
+  await expect(page).toHaveURL(
+    withSearchParam(SEARCH_PARAM_ORDER_NUMBER, orderNumber)
+  )
+}
+
+/** Checks the cart sheet "Order again" opened says every line was added, and holds exactly these lines at these quantities. */
+export async function expectReorderedSheet(
+  page: Page,
+  lines: { name: string; quantity: number }[]
+) {
+  const pieces = lines.reduce((sum, { quantity }) => sum + quantity, 0)
+  const sheet = addToCartDialog.dialog(page, pieces)
+  await expect(sheet).toBeVisible()
+  await expect(sheet).toHaveAccessibleDescription(
+    t('orderHistory.orderAgain.added')
+  )
+  await expect(cartLines.all(sheet)).toHaveCount(lines.length)
+  for (const { name, quantity } of lines) {
+    await expect(cartLines.quantity(sheet, name, quantity)).toBeVisible()
+  }
 }
 
 /** Checks the order list shows exactly these orders, in this order. */
@@ -2012,7 +2107,7 @@ export const authSubpages = {
   resetPasswordTokenRequired: (page: Page) =>
     page.getByText(t('account.resetPassword.errors.tokenRequired')),
   forgotPasswordSuccess: (page: Page) =>
-    page.getByText(t('account.forgotPassword.successTitle')),
+    h1(page, t('account.forgotPassword.successTitle')),
   forgotPasswordSuccessDescription: (page: Page) =>
     page.getByText(t('account.forgotPassword.successDescription')),
   verifyEmailTokenRequired: (page: Page) =>
@@ -2062,9 +2157,12 @@ export async function declineOnDemoPaymentPage(page: Page) {
 export const pageTitle = (title: string) =>
   new RegExp(`^${escapeRegExp(title)}( \\| .+)?$`)
 
-/** Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart. */
-export const atPath = (path: string) =>
-  new RegExp(`^[a-z]+://[^/]+${escapeRegExp(path)}(\\?.*)?$`)
+/** Matches the page URL once it is at this storefront path (query string allowed unless `query: false`); /de/cart is not at /cart. */
+export const atPath = (
+  path: string,
+  { query = true }: { query?: boolean } = {}
+) =>
+  new RegExp(`^[a-z]+://[^/]+${escapeRegExp(path)}${query ? '(\\?.*)?' : ''}$`)
 
 /** Matches a URL on this origin (scheme, host and port), at any path; Next writes the root as the bare origin. */
 export const onOrigin = (origin: string) =>
@@ -2183,4 +2281,19 @@ export async function chooseIntegration(
 export async function visitorSelection(context: BrowserContext) {
   const cookies = await context.cookies()
   return cookies.find(({ name }) => name === 'integrations')?.value
+}
+
+/** The events pushed to the page's analytics data layer so far. */
+export async function dataLayerEvents(page: Page): Promise<unknown[]> {
+  return page.evaluate(() =>
+    (
+      (window as unknown as { dataLayer?: { event?: unknown }[] }).dataLayer ??
+      []
+    ).map(({ event }) => event)
+  )
+}
+
+/** The value of a cookie of `context`, or undefined when it is not (or no longer) set. */
+export async function cookieValue(context: BrowserContext, name: string) {
+  return (await context.cookies()).find((cookie) => cookie.name === name)?.value
 }

@@ -66,6 +66,54 @@ export const SetShippingMethodActionSchema = z.object({
   shippingMethodId: z.string().optional(),
 })
 
+const KeyedAddressSchema = SetShippingAddressActionSchema.shape.address.extend({
+  key: z.string(),
+})
+
+const ShippingDetailsSchema = z.object({
+  targets: z.array(
+    z.object({
+      addressKey: z.string(),
+      quantity: z.number().int().nonnegative(),
+      shippingMethodKey: z.string().optional(),
+    })
+  ),
+})
+
+/** `Multiple` mode; the server client only: the My Carts API does not take it (ShopCartUpdateAction). */
+export const AddShippingMethodActionSchema = z.object({
+  action: z.literal('addShippingMethod'),
+  shippingKey: z.string(),
+  shippingMethod: z.object({
+    typeId: z.literal('shipping-method'),
+    id: z.string(),
+  }),
+  shippingAddress: KeyedAddressSchema,
+})
+
+/** `Multiple` mode; the server client only. */
+export const RemoveShippingMethodActionSchema = z.object({
+  action: z.literal('removeShippingMethod'),
+  shippingKey: z.string(),
+})
+
+export const AddItemShippingAddressActionSchema = z.object({
+  action: z.literal('addItemShippingAddress'),
+  address: KeyedAddressSchema,
+})
+
+export const RemoveItemShippingAddressActionSchema = z.object({
+  action: z.literal('removeItemShippingAddress'),
+  addressKey: z.string(),
+})
+
+/** Without `shippingDetails` the line's targets are removed. */
+export const SetLineItemShippingDetailsActionSchema = z.object({
+  action: z.literal('setLineItemShippingDetails'),
+  lineItemId: z.string(),
+  shippingDetails: ShippingDetailsSchema.optional(),
+})
+
 export const RecalculateCartActionSchema = z.object({
   action: z.literal('recalculate'),
   updateProductData: z.boolean().optional(),
@@ -126,6 +174,18 @@ export const CartUpdateActionSchema = z.discriminatedUnion('action', [
   RemovePaymentActionSchema,
   AddDiscountCodeActionSchema,
   RemoveDiscountCodeActionSchema,
+  AddItemShippingAddressActionSchema,
+  RemoveItemShippingAddressActionSchema,
+  SetLineItemShippingDetailsActionSchema,
 ])
 
 export type CartUpdateAction = z.infer<typeof CartUpdateActionSchema>
+
+/** What the shop's own (server) client may send besides the shopper's actions. */
+export const ShopCartUpdateActionSchema = z.discriminatedUnion('action', [
+  ...CartUpdateActionSchema.options,
+  AddShippingMethodActionSchema,
+  RemoveShippingMethodActionSchema,
+])
+
+export type ShopCartUpdateAction = z.infer<typeof ShopCartUpdateActionSchema>

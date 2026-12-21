@@ -1,7 +1,11 @@
 import type { Request } from 'express'
 import type { Params } from 'nestjs-pino'
 import type { LoggerOptions } from 'pino'
-import { CORRELATION_ID_HEADER } from '@config/constants'
+import {
+  CORRELATION_ID_HEADER,
+  SYNTHETIC_TRAFFIC_HEADER,
+  SYNTHETIC_TRAFFIC_VALUE,
+} from '@config/constants'
 import {
   getLogLevel,
   isPrettyPrintEnabled,
@@ -119,6 +123,12 @@ export function createLoggerConfig(): Params {
           props.layer = BFF_LAYER
           // Child bindings skip the scrub formatter: only fields already reduced to safe values may go here
           props.exception = request.__nestException
+        }
+        // Lets dashboards and SLOs leave synthetic traffic out; grants nothing
+        if (
+          request.headers[SYNTHETIC_TRAFFIC_HEADER] === SYNTHETIC_TRAFFIC_VALUE
+        ) {
+          props.synthetic = true
         }
         return props
       },

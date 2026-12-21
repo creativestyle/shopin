@@ -1,6 +1,10 @@
 import { BadRequestException } from '@nestjs/common'
 import { GUARDS_METADATA } from '@nestjs/common/constants'
-import { LineItemNotSoldError } from '@core/contracts/cart/cart'
+import {
+  InsufficientStockError,
+  LineItemNotSoldError,
+} from '@core/contracts/cart/cart'
+import { FrontendSafeException } from '../../../common/errors/frontend-safe.exception'
 import { CsrfGuard } from '../../csrf/csrf.guard'
 import { CartController } from '../cart.controller'
 
@@ -86,6 +90,20 @@ describe('CartController.addToCart', () => {
     expect(error).toBeInstanceOf(BadRequestException)
     expect((error as BadRequestException).getStatus()).toBe(400)
     expect((error as BadRequestException).cause).toBe(notSold)
+  })
+
+  it('answers 400 insufficientStock with the stock for an add past it', async () => {
+    const controller = new CartController({
+      addToCart: jest.fn().mockRejectedValue(new InsufficientStockError(2)),
+    } as never)
+
+    const error = await controller.addToCart(request).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(FrontendSafeException)
+    expect(error).toMatchObject({
+      reason: 'insufficientStock',
+      details: { availableQuantity: 2 },
+    })
   })
 
   it('passes any other error on unchanged', async () => {

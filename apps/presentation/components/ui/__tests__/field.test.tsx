@@ -199,6 +199,16 @@ describe('FieldDescription', () => {
     ).toBeInTheDocument()
   })
 
+  it('is indented to line up with the field error', () => {
+    render(
+      <Field>
+        <FieldDescription>Description</FieldDescription>
+      </Field>
+    )
+
+    expect(screen.getByText('Description')).toHaveClass('px-4')
+  })
+
   it('has correct data-slot attribute', () => {
     render(
       <Field>
@@ -272,10 +282,30 @@ describe('FieldError', () => {
       </Field>
     )
 
-    const errorElement = screen.getByRole('alert')
+    const errorElement = screen.getByText('Error')
     const contextId = screen.getByTestId('context-error-id').textContent
 
     expect(errorElement).toHaveAttribute('id', contextId!)
+  })
+
+  it('keeps an empty alert region mounted when there is no error', () => {
+    const { rerender } = render(
+      <Field>
+        <FieldError />
+      </Field>
+    )
+
+    const alert = screen.getByRole('alert')
+    expect(alert).toBeEmptyDOMElement()
+
+    rerender(
+      <Field data-invalid={true}>
+        <FieldError error={{ message: 'Now invalid' }} />
+      </Field>
+    )
+
+    expect(screen.getByRole('alert')).toBe(alert)
+    expect(alert).toHaveTextContent('Now invalid')
   })
 })
 
@@ -347,8 +377,8 @@ describe('FieldLegend', () => {
     )
 
     const legend = container.querySelector('legend')
-    // Check if the after pseudo-element class is applied
-    expect(legend?.className).toMatch(/after:content-\["\*"\]/)
+    expect(legend).toHaveTextContent('Required Field*')
+    expect(screen.getByText('*')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('does not render required indicator when required prop is false', () => {
@@ -359,8 +389,7 @@ describe('FieldLegend', () => {
     )
 
     const legend = container.querySelector('legend')
-    // The className should not include the after content
-    expect(legend?.className).not.toMatch(/after:content-\["\*"\]/)
+    expect(legend).toHaveTextContent(/^Optional Field$/)
   })
 
   it('renders with custom className', () => {
@@ -413,8 +442,10 @@ describe('Field Integration', () => {
     )
 
     const input = screen.getByRole('textbox')
-    const error = screen.getByRole('alert')
+    const error = screen.getByText('Name is required')
 
+    expect(error.id).toBeTruthy()
+    expect(error).not.toHaveAttribute('role')
     const describedBy = input.getAttribute('aria-describedby')
     expect(describedBy).toContain(error.id)
     expect(input).toHaveAttribute('aria-invalid', 'true')
@@ -434,7 +465,7 @@ describe('Field Integration', () => {
 
     const input = screen.getByRole('textbox')
     const description = screen.getByText('Must be at least 8 characters')
-    const error = screen.getByRole('alert')
+    const error = screen.getByText('Password is too short')
 
     const describedBy = input.getAttribute('aria-describedby')
     expect(describedBy).toContain(error.id)

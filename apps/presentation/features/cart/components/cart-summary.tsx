@@ -2,6 +2,7 @@
 
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
+import { splitShippingPrice } from '@core/contracts/cart/shipping-split'
 import { PromoCodeSection } from './promo-code-section'
 import { PriceRow } from './price-row'
 import { CartTotalDisplay } from './cart-total-display'
@@ -28,7 +29,9 @@ export function CartSummary({
 }: CartSummaryProps) {
   const locale = useLocale()
   const t = useTranslations('cart')
-  const shippingPrice = cart.shippingInfo?.price
+  const shippingPrice = cart.shippingSplit?.length
+    ? splitShippingPrice(cart)
+    : cart.shippingInfo?.price
   const discounts = summaryDiscounts(cart)
   const discountFractionDigits = cart.discountAmount?.fractionDigits ?? 2
 

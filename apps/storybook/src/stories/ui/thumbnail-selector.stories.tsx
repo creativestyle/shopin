@@ -37,6 +37,11 @@ export const Default: Story = {
         imageSrc: './product-image.png',
         disabled: true,
       },
+      {
+        label: 'Variant 4',
+        imageSrc: './product-image.png',
+        outOfStock: true,
+      },
     ],
     value: 'Variant 2',
   },

@@ -37,10 +37,12 @@ import {
  * @param opts.isDraft - Controls draft header:
  *   false (default) → no draft header (ISR-safe)
  *   true → add draft header (preview route only)
+ * @param opts.logger - Logger for failed calls (default `logger`); per-user callers pass `getRequestLogger()`.
  */
 export async function createBffFetchServer(opts?: {
   locale?: string
   isDraft?: boolean
+  logger?: typeof logger
 }) {
   const [effectiveLocale, baseUrl] = await Promise.all([
     opts?.locale || getLocale(),
@@ -53,6 +55,7 @@ export async function createBffFetchServer(opts?: {
   const requestVariant = getRequestVariant()
   const resolvedVariantHeaders =
     requestVariant !== undefined ? variantHeaders(requestVariant) : undefined
+  const log = opts?.logger ?? logger
 
   return {
     fetch: async (path: string, options?: RequestInit) => {
@@ -73,7 +76,7 @@ export async function createBffFetchServer(opts?: {
       } catch (error) {
         const code = getNetworkErrorCode(error)
         const unreachable = isBffUnreachableCode(code)
-        logger.error(
+        log.error(
           {
             path,
             bffUrl: baseUrl,

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { Logger } from '@nestjs/common'
 import { calledWith } from '@core/contracts/testing/mock-calls'
 import { classifyCommercetoolsError } from '@integrations/commercetools-core'
-import { CommercetoolsStores, resolveStoreKeys } from '../config/stores'
+import { resolveStoreKeys } from '@integrations/commercetools-core'
+import { CommercetoolsStores } from '../config/stores'
 import { ProductService } from '../services/product.service'
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductCollectionService } from '../services/product-collection.service'
@@ -433,6 +434,12 @@ describe('a line added to the cart', () => {
     const client = {
       me: () => ({ carts: () => ({ withId: () => ({ post }) }) }),
     }
+    // The stock check has tests of its own
+    mock.method(
+      CartService.prototype as unknown as { checkStock: () => unknown },
+      'checkStock',
+      async () => undefined
+    )
     mock.method(
       CartService.prototype as unknown as { getCartVersion: () => unknown },
       'getCartVersion',
@@ -465,6 +472,12 @@ describe('a line added to the cart', () => {
     silenceWarnings()
     const { stores } = fakeStoreClient(error)
     const post = mock.fn()
+    // The stock check has tests of its own
+    mock.method(
+      CartService.prototype as unknown as { checkStock: () => unknown },
+      'checkStock',
+      async () => undefined
+    )
     const service = new CartService(
       {
         getClient: () => ({
