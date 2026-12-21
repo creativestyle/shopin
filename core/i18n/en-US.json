@@ -157,13 +157,16 @@
         "returnCost": "Return for {cost}"
       },
       "recommendedRetailPrice": "RRP",
-      "omnibusPrice": "30-day best price:"
+      "omnibusPrice": "30-day best price:",
+      "variantOutOfStock": "Out of stock. Choose another option.",
+      "productOutOfStock": "This product is out of stock."
     },
     "seo": {
       "about": "About this product"
     },
     "details": "Details",
-    "optionChanged": "{option} changed to {value}"
+    "optionChanged": "{option} changed to {value}",
+    "optionOutOfStock": "{value}, out of stock"
   },
   "productCollection": {
     "sorting": {
@@ -280,7 +283,8 @@
       "addToCart": "Failed to add to cart",
       "updateItem": "Failed to update item",
       "removeItem": "Failed to remove item",
-      "fetchCart": "Failed to fetch cart"
+      "fetchCart": "Failed to fetch cart",
+      "insufficientStock": "{count, plural, =0 {This item is out of stock.} other {Only # available. Your cart can't hold more of this item.}}"
     },
     "moreProductsCount": "More ({count}+)",
     "addToCartModal": {

@@ -260,7 +260,8 @@ The storefront runs in English and German, so a selector never contains English 
   project with standalone variants). CI skips it with the reason, so the report lists it as not run.
 - **Fault cases** live in `*.fault.spec.ts` and use the `faults` fixture; they run in the `faults`
   project, in the second pass of `npm run e2e`, alone.
-- **Timeouts** come from `playwright.config.ts`. **Fixed waits:** none in the journey suite.
+- **Timeouts** come from `playwright.config.ts`. **Fixed waits:** one in the journey suite,
+  `sendsNoBffRequest()` in `pages.ts`, which watches for a request that must not come.
 - **Known defects:** `test.fail(true, '<reason>')` plus an `issue` annotation once the defect has a URL.
 
 ### Open deviations (platform suite)
