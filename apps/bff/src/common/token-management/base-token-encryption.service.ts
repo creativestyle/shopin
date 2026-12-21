@@ -147,7 +147,7 @@ export abstract class BaseTokenEncryptionService {
 
       // Log security events for decryption/verification failures
       this.logger.warn(
-        { error: error instanceof Error ? error.message : 'Unknown error' },
+        { err: error },
         'Token decryption or verification failed'
       )
 

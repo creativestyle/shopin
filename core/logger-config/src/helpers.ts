@@ -1,9 +1,5 @@
-import {
-  LEVEL_TO_SEVERITY,
-  REDACT_PATHS,
-  REDACT_CENSOR,
-  type LogLevel,
-} from "./constants";
+import { LEVEL_TO_SEVERITY, type LogLevel } from "./constants";
+import { scrubLog } from "./scrub";
 
 export function isPrettyPrintEnabled(): boolean {
   return process.env.LOG_PRETTY_PRINT === "true";
@@ -48,16 +44,6 @@ export function generateCorrelationId(): string {
 }
 
 /**
- * Creates the base Pino redact configuration.
- */
-export function createRedactConfig() {
-  return {
-    paths: REDACT_PATHS,
-    censor: REDACT_CENSOR,
-  };
-}
-
-/**
  * Creates GCP-compatible formatters for Pino.
  *
  * @param serviceName - Name of the service for log identification
@@ -71,7 +57,7 @@ export function createGcpFormatters(serviceName: string) {
       service: bindings.name || serviceName,
     }),
     log: (object: Record<string, unknown>) => ({
-      ...object,
+      ...scrubLog(object),
       correlationId: object.reqId ?? object.correlationId,
       reqId: undefined,
     }),

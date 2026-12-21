@@ -11,10 +11,10 @@ import {
   isPrettyPrintEnabled,
   generateCorrelationId,
   isValidCorrelationId,
-  createRedactConfig,
   createGcpFormatters,
   createTimestamp,
   createPrettyTransport,
+  scrubLogMethod,
 } from '@core/logger-config'
 
 function getCorrelationId(req: Request): string {
@@ -38,11 +38,11 @@ function shouldSkipRequestLog(req: Request): boolean {
 /** Names the BFF in error logs and dev error responses, so a failure points at its layer. */
 export const BFF_LAYER = 'bff'
 
-/** Level, redaction, formatters and transport shared by the HTTP logger and the process logger. */
+/** Level, scrubbing, formatters and transport shared by the HTTP logger and the process logger. */
 export function createBaseLoggerOptions(): LoggerOptions {
   return {
     level: getLogLevel(),
-    redact: createRedactConfig(),
+    hooks: { logMethod: scrubLogMethod },
     formatters: createGcpFormatters('bff'),
     timestamp: createTimestamp,
     transport: isPrettyPrintEnabled() ? createPrettyTransport() : undefined,
@@ -55,9 +55,10 @@ export function createBaseLoggerOptions(): LoggerOptions {
 
 /** Request extension set by HttpErrorFilter so pino-http can include exception in the log. */
 export type NestExceptionForLog = {
-  name: string
-  message: string
-  stack?: string
+  status: number
+  code: string
+  frames?: string[]
+  upstream?: { status?: number; code?: string }
 }
 
 /**
@@ -69,7 +70,7 @@ export type NestExceptionForLog = {
  * - Correlation ID: genReqId from header or generated; in customProps for structured logs
  *   and traceability (correlation IDs in JSON logs are standard for observability).
  * - Exception in one place: filter attaches __nestException to req; pino-http includes it
- *   via customProps so error name/message/stack appear in the same log line (Nest doesn’t
+ *   via customProps so its status, code (and frames for our own bugs) appear in the same log line (Nest doesn’t
  *   pass exceptions to pino-http’s err, so we use request attachment).
  * - Redaction, GCP formatters, health-path skip: see @core/logger-config.
  */
@@ -120,7 +121,8 @@ export function createLoggerConfig(): Params {
         }
         if (request.__nestException) {
           props.layer = BFF_LAYER
-          props.error = request.__nestException
+          // Child bindings skip the scrub formatter: only fields already reduced to safe values may go here
+          props.exception = request.__nestException
         }
         // Lets dashboards and SLOs leave synthetic traffic out; grants nothing
         if (
