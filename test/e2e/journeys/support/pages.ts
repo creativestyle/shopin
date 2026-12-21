@@ -20,6 +20,7 @@ import {
 import { STOREFRONT_URL } from '../../config'
 import { INJECTED_FAULT_MESSAGE } from '../../fault-proxy/server'
 import type { Account } from './fixtures'
+import type { FaultProxy } from './faults'
 import {
   escapeRegExp,
   LOCALE,
@@ -987,6 +988,44 @@ export const errorState = {
       .main(page)
       .getByRole('alert')
       .filter({ hasText: tPattern('common.errors.internalServerError') }),
+  /** The translated message a server-rendered page shows for a refused data request, which a retry cannot help. */
+  refused: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('alert')
+      .filter({ hasText: tPattern('common.errors.loadFailed') }),
+  /** The retry the error state offers below its message. */
+  retry: (page: Page) =>
+    layout.main(page).getByRole('button', { name: tPattern('common.retry') }),
+  /** The same retry while its re-render is in progress. */
+  retrying: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('button', { name: tPattern('common.retrying') }),
+}
+
+/** Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. */
+export async function retryWithoutReload(
+  page: Page,
+  faults: FaultProxy,
+  route: string,
+  rendered: Locator
+) {
+  await faults.delay(route, 1000)
+  await page.evaluate(() => {
+    document.documentElement.dataset.beforeRetry = 'kept'
+  })
+  await clickUntilVisible(errorState.retry(page), errorState.retrying(page))
+  await expect(errorState.retrying(page)).toHaveAttribute(
+    'aria-disabled',
+    'true'
+  )
+  await expect(rendered).not.toHaveCount(0)
+  await expect(layout.main(page)).toBeFocused()
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-before-retry',
+    'kept'
+  )
 }
 
 /** Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id. */

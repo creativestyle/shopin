@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { TextInput } from '@/components/ui/inputs/text-input'
+import { focusFellToPage } from '@/lib/focus'
 import { usePromoCode } from '../hooks/use-promo-code'
 import type {
   CartResponse,
@@ -222,10 +223,4 @@ export function PromoCodeSection({
       </AccordionItem>
     </Accordion>
   )
-}
-
-// Rescue focus only when it was lost, not when the shopper moved on.
-function focusFellToPage() {
-  const active = document.activeElement
-  return !active || active === document.body
 }
