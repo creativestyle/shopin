@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
+import { createServer } from 'node:net'
 
 export const LISTENING = 'Nest application successfully started'
 
@@ -11,8 +12,21 @@ export const skip = wiring.installed.every(({ id }) => id === 'mock')
   ? false
   : 'needs the all-mock config: a vendor would reach its platform'
 
-/** Resolves, once it listens, with the lines it wrote and a `stop`; `env` adds to the start's env. */
-export async function startBff(env) {
+// The start log does not print the port, so PORT=0 won't do: take a free one
+const freePort = () =>
+  new Promise((resolve) => {
+    const server = createServer().listen(0, () => {
+      const { port } = server.address()
+      server.close(() => resolve(port))
+    })
+  })
+
+/**
+ * Resolves, once it listens, with its `url`, the lines it wrote and a `stop`; `env` adds to the start's env. Tracing
+ * is off unless `env` names an endpoint: a collector on the machine would get the tests' spans.
+ */
+export async function startBff(env = {}) {
+  const port = env.PORT ?? String(await freePort())
   const key = () => randomBytes(32).toString('base64')
   const bff = spawn(process.execPath, ['dist/main.js'], {
     cwd: new URL('../..', import.meta.url),
@@ -23,7 +37,9 @@ export async function startBff(env) {
       CSRF_TOKEN_ENCRYPTION_KEY: key(),
       CSRF_TOKEN_SIGNING_KEY: key(),
       FRONTEND_URL: 'http://localhost:3000',
-      PORT: '0',
+      PORT: port,
+      OTEL_EXPORTER_OTLP_ENDPOINT: '',
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: '',
       LOG_LEVEL: 'info',
       LOG_PRETTY_PRINT: 'false',
       ...env,
@@ -52,5 +68,9 @@ export async function startBff(env) {
     bff.kill()
     throw error
   }
-  return { lines, stop: () => bff.kill() }
+  return {
+    url: `http://127.0.0.1:${port}/bff`,
+    lines,
+    stop: () => bff.kill(),
+  }
 }
