@@ -117,7 +117,7 @@ describe('CartService.addItem', () => {
         statusCode: 400,
         message: 'Bad request',
         reason: 'insufficientStock',
-        availableQuantity: 2,
+        details: { availableQuantity: 2 },
       })
     )
 

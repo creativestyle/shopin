@@ -1,5 +1,10 @@
 import type { CartResponse } from '@core/contracts/cart/cart'
 import {
+  addressesWithoutItems,
+  addressesWithoutShippingMethod,
+  unassignedQuantities,
+} from '@core/contracts/cart/shipping-split'
+import {
   CHECKOUT_STEPS,
   type CheckoutStep,
   type CheckoutStepId,
@@ -7,18 +12,30 @@ import {
 
 type StepValidator = (cart: CartResponse) => boolean
 
+/** A split cart has its addresses once every item has one and every address items. */
+const hasShippingAddress = (cart: CartResponse) =>
+  cart.shippingSplit?.length
+    ? unassignedQuantities(cart).length === 0 &&
+      addressesWithoutItems(cart).length === 0
+    : !!cart.shippingAddress
+
+/** A split cart has its methods once every address has one. */
+const hasShippingMethod = (cart: CartResponse) =>
+  cart.shippingSplit?.length
+    ? addressesWithoutShippingMethod(cart).length === 0
+    : !!cart.shippingInfo?.shippingMethodId
+
 const stepValidators: Record<CheckoutStepId, StepValidator> = {
   billing: (cart) => !!cart.billingAddress,
-  shipping: (cart) => !!cart.shippingAddress,
-  deliveryMethod: (cart) =>
-    !!cart.shippingAddress && !!cart.shippingInfo?.shippingMethodId,
+  shipping: hasShippingAddress,
+  deliveryMethod: (cart) => hasShippingAddress(cart) && hasShippingMethod(cart),
   payment: (cart) => !!cart.paymentInfo,
   review: (cart) => {
     // Review step is complete only if all previous steps are complete
     return (
       !!cart.billingAddress &&
-      !!cart.shippingAddress &&
-      !!cart.shippingInfo?.shippingMethodId &&
+      hasShippingAddress(cart) &&
+      hasShippingMethod(cart) &&
       !!cart.paymentInfo
     )
   },

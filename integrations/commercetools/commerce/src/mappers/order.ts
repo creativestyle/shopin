@@ -239,10 +239,10 @@ export function mapOrderToSummary(
     grandTotal: createBasicPrice(grandTotalCents, { currency })!,
     currency,
     itemCount,
+    // A Multiple order: its first method's
     deliveryTime: getLocalizedString(
-      order.shippingInfo?.shippingMethod?.obj?.custom?.fields?.[
-        SHIPPING_METHOD_DELIVERY_TIME_FIELD
-      ],
+      (order.shippingInfo ?? order.shipping?.[0]?.shippingInfo)?.shippingMethod
+        ?.obj?.custom?.fields?.[SHIPPING_METHOD_DELIVERY_TIME_FIELD],
       language
     ),
     lineItemImages,

@@ -53,7 +53,7 @@ test(
 
     assert.equal(refused.status, 400)
     assert.equal(refused.body.reason, 'insufficientStock')
-    assert.equal(refused.body.availableQuantity, 2)
+    assert.equal(refused.body.details.availableQuantity, 2)
     assert.equal(await quantityInCart(shopper, productId, variantId), 1)
     assert.equal((await add(1)).status, 201)
     assert.equal(await quantityInCart(shopper, productId, variantId), 2)
@@ -72,7 +72,10 @@ test('a sold-out variant is refused with none available', CASES, async () => {
 
   assert.equal(refused.status, 400)
   assert.deepEqual(
-    { reason: refused.body.reason, available: refused.body.availableQuantity },
+    {
+      reason: refused.body.reason,
+      available: refused.body.details.availableQuantity,
+    },
     { reason: 'insufficientStock', available: 0 }
   )
 })

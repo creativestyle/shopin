@@ -15,7 +15,7 @@ export async function toInsufficientStockError(
       await response.clone().json()
     )
     return parsed.success
-      ? new InsufficientStockError(parsed.data.availableQuantity)
+      ? new InsufficientStockError(parsed.data.details.availableQuantity)
       : undefined
   } catch {
     return undefined

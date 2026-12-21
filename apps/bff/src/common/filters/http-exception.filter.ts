@@ -10,10 +10,7 @@ import type { ZodError } from 'zod'
 import { PUBLIC_ERROR_CODES } from '@core/contracts/core/error-codes'
 import { BFF_LAYER, type NestExceptionForLog } from '../logger/logger.config'
 import { FrontendInputValidationException } from '../validation/frontend-input-validation.exception'
-import {
-  FrontendSafeException,
-  type FrontendSafeDetails,
-} from '../errors/frontend-safe.exception'
+import { FrontendSafeException } from '../errors/frontend-safe.exception'
 
 /** Machine-readable discriminator our own exceptions may attach to any status. */
 type ErrorCode = { code?: string }
@@ -21,11 +18,12 @@ type ErrorCode = { code?: string }
 type ErrorBody = ErrorCode &
   (
     | { statusCode: 400; message: string; issues?: ZodError['issues'] }
-    | ({
+    | {
         statusCode: 400
         message: string
         reason: string
-      } & FrontendSafeDetails)
+        details?: FrontendSafeException['details']
+      }
     | { statusCode: 401; message: string }
     | { statusCode: 403; message: string }
     | { statusCode: 404; message: string }
@@ -151,9 +149,7 @@ export class HttpErrorFilter implements ExceptionFilter {
         statusCode: 400,
         message: 'Bad request',
         reason: exception.reason,
-        ...(exception.details.availableQuantity !== undefined && {
-          availableQuantity: exception.details.availableQuantity,
-        }),
+        ...(exception.details && { details: exception.details }),
       }
     }
 

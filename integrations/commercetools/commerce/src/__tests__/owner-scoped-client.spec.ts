@@ -74,6 +74,12 @@ function fakeProject() {
           return run({ results: [] })
         },
       }),
+      matchingCartLocation: () => ({
+        get: (args: unknown) => {
+          queries.push(['shippingMethodsAt', args])
+          return run({ results: [] })
+        },
+      }),
     }),
   }
   return { server: server as never, writes, queries, store }
@@ -262,6 +268,9 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
     ['carts', 'my-cart', 'addLineItem'],
     ['carts', 'my-cart', 'setCustomType'],
     ['carts', 'my-cart', 'setCustomField'],
+    ['carts', 'my-cart', 'addItemShippingAddress'],
+    ['carts', 'my-cart', 'removeItemShippingAddress'],
+    ['carts', 'my-cart', 'setLineItemShippingDetails'],
     ['shoppingLists', 'my-list', 'removeLineItem'],
     ['payments', 'my-payment', 'changeAmountPlanned'],
   ] as const) {
@@ -423,6 +432,30 @@ describe('commercetools commerce for a customer signed in elsewhere (project API
       .execute()
     assert.deepEqual(queries, [
       ['shippingMethods', { queryArgs: { cartId: 'my-cart' } }],
+    ])
+  })
+
+  it("lists a Multiple cart's methods for an address only for the session owner's cart", async () => {
+    const { server, queries } = fakeProject()
+    const shippingMethods = () =>
+      ownerScopedClient(server, ME).shippingMethods().matchingCartLocation()
+
+    await assert.rejects(
+      shippingMethods()
+        .get({ queryArgs: { cartId: 'their-cart', country: 'DE' } })
+        .execute(),
+      { statusCode: 404 }
+    )
+    assert.deepEqual(queries, [])
+
+    await shippingMethods()
+      .get({ queryArgs: { cartId: 'my-cart', country: 'DE' } })
+      .execute()
+    assert.deepEqual(queries, [
+      [
+        'shippingMethodsAt',
+        { queryArgs: { cartId: 'my-cart', country: 'DE' } },
+      ],
     ])
   })
 })

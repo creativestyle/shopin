@@ -84,23 +84,22 @@ describe('HttpErrorFilter', () => {
     })
   })
 
-  it('adds the available quantity a FrontendSafeException carries, and no other field', () => {
+  it('returns the details of a FrontendSafeException beside its reason', () => {
     const { host, getJson } = createHttpHostMock()
     const filter = new HttpErrorFilter()
 
     filter.catch(
-      new FrontendSafeException('insufficientStock', {
-        availableQuantity: 0,
-        secret: 'x',
-      } as never),
+      new FrontendSafeException('unassignedQuantity', {
+        lineItemIds: ['line-1'],
+      }),
       host
     )
 
     expect(getJson()).toEqual({
       statusCode: 400,
       message: 'Bad request',
-      reason: 'insufficientStock',
-      availableQuantity: 0,
+      reason: 'unassignedQuantity',
+      details: { lineItemIds: ['line-1'] },
     })
   })
 

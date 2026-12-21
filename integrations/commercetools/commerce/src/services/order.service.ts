@@ -43,6 +43,7 @@ export class OrderService {
   private static readonly ORDER_DETAIL_EXPAND = [
     ...OrderService.ORDER_EXPAND,
     'shippingInfo.shippingMethod',
+    'shipping[*].shippingInfo.shippingMethod',
     'discountCodes[*].discountCode',
   ] satisfies string[]
 
@@ -50,6 +51,7 @@ export class OrderService {
   private static readonly ORDER_LIST_EXPAND = [
     'lineItems[*].variant',
     'shippingInfo.shippingMethod',
+    'shipping[*].shippingInfo.shippingMethod',
   ] satisfies string[]
 
   // Default pagination limit for order list
