@@ -303,6 +303,61 @@ describe('ReorderService.reorder', () => {
     ])
   })
 
+  it('counts a gift line of the variant against its stock', async () => {
+    const addToCart = jest
+      .fn()
+      .mockRejectedValueOnce(new InsufficientStockError(3))
+      .mockResolvedValueOnce(CART)
+      .mockResolvedValueOnce(CART)
+    const { service } = createService({
+      lines: [line('Shirt', '1', 3), line('Socks', '2', 1)],
+      activeCart: {
+        ...CART,
+        lineItems: [
+          line('Shirt', '1', 1),
+          { ...line('Shirt', '1', 1), isGift: true },
+        ],
+      } as CartResponse,
+      addLineItems: jest.fn().mockRejectedValue(new LineItemNotSoldError()),
+      addToCart,
+    })
+
+    await expect(service.reorder('order-1')).resolves.toEqual({
+      cart: CART,
+      leftOut: [{ name: 'Shirt', reason: 'quantity-limit' }],
+      addedCount: 2,
+    })
+    expect(addToCart.mock.calls).toEqual([
+      [cartLine('Shirt', '1', 3)],
+      [cartLine('Shirt', '1', 1)],
+      [cartLine('Socks', '2', 1)],
+    ])
+  })
+
+  it('leaves out a line whose reduced add is refused for its stock again, and goes on', async () => {
+    const addToCart = jest
+      .fn()
+      .mockRejectedValueOnce(new InsufficientStockError(2))
+      .mockRejectedValueOnce(new InsufficientStockError(0))
+      .mockResolvedValueOnce(CART)
+    const { service } = createService({
+      lines: [line('Shirt', '1', 3), line('Socks', '2', 1)],
+      addLineItems: jest.fn().mockRejectedValue(new LineItemNotSoldError()),
+      addToCart,
+    })
+
+    await expect(service.reorder('order-1')).resolves.toEqual({
+      cart: CART,
+      leftOut: [{ name: 'Shirt', reason: 'out-of-stock' }],
+      addedCount: 1,
+    })
+    expect(addToCart.mock.calls).toEqual([
+      [cartLine('Shirt', '1', 3)],
+      [cartLine('Shirt', '1', 2)],
+      [cartLine('Socks', '2', 1)],
+    ])
+  })
+
   it('answers the active cart when the platform refuses every line one by one', async () => {
     const { service, getOrCreateCart } = createService({
       addLineItems: jest.fn().mockRejectedValue(new LineItemNotSoldError()),

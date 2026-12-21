@@ -209,6 +209,34 @@ describe('VariantSelectorModal stock', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
+  it('empties the refusal while a retry is adding, so the same refusal is announced again', async () => {
+    const user = userEvent.setup()
+    mockHandleAddToCart.mockResolvedValueOnce({
+      added: false,
+      message: 'Failed',
+      stockChanged: false,
+    })
+    const { addButton } = await renderModal(productPage([3, 0, 3, 3]))
+    await user.click(screen.getByRole('button', { name: 'Red' }))
+    await user.click(screen.getByRole('button', { name: 'S' }))
+    await user.click(addButton())
+    expect(addButton()).toHaveAccessibleDescription('Failed')
+
+    let refuse: (outcome: AddToCartOutcome) => void = () => {}
+    mockHandleAddToCart.mockReturnValueOnce(
+      new Promise((resolve) => {
+        refuse = resolve
+      })
+    )
+    await user.click(addButton())
+
+    expect(addButton()).toHaveAccessibleDescription('')
+    await act(async () =>
+      refuse({ added: false, message: 'Failed', stockChanged: false })
+    )
+    expect(addButton()).toHaveAccessibleDescription('Failed')
+  })
+
   it('keeps the Add button focusable while adding, and adds nothing more meanwhile', async () => {
     const user = userEvent.setup()
     await renderModal(productPage([3, 0, 3, 3]))

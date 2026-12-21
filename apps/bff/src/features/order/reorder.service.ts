@@ -118,23 +118,38 @@ export class ReorderService {
       }
       const current =
         cart ?? (await this.cartService.getCart({ withInventory: false }))
+      // Every line of the variant counts against its stock, gift lines too
       const held = (current?.lineItems ?? [])
         .filter(
           (held) =>
-            !held.isGift &&
             held.productId === line.productId &&
             (held.variantId ?? null) === (line.variantId ?? null)
         )
         .reduce((sum, held) => sum + held.quantity, 0)
       const room = error.availableQuantity - held
+      if (room > 0) {
+        try {
+          const added = await this.cartService.addToCart(
+            toCartLine({ ...line, quantity: room })
+          )
+          report(leftOut, {
+            name: line.name,
+            reason: 'quantity-limit',
+            index: line.index,
+          })
+          return added
+        } catch (retryError) {
+          if (!(retryError instanceof InsufficientStockError)) {
+            throw retryError
+          }
+        }
+      }
       report(leftOut, {
         name: line.name,
-        reason: room > 0 ? 'quantity-limit' : 'out-of-stock',
+        reason: 'out-of-stock',
         index: line.index,
       })
-      return room > 0
-        ? this.cartService.addToCart(toCartLine({ ...line, quantity: room }))
-        : undefined
+      return undefined
     }
   }
 }

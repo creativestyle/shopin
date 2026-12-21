@@ -141,6 +141,8 @@ export function VariantSelectorModal({
       return
     }
 
+    // Emptied first, so the same refusal again is new text and is announced
+    setRefusal(undefined)
     const opening = closings.current
     const outcome = await handleAddToCart({ productId, variantId, quantity: 1 })
     if (opening !== closings.current) {
