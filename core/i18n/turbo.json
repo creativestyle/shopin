@@ -6,7 +6,7 @@
       "dependsOn": ["@config/constants#setup"]
     },
     "build": {
-      "dependsOn": ["@config/constants#build"]
+      "dependsOn": ["setup", "@config/constants#build"]
     },
     "dev": {
       "with": ["@config/constants#dev"]

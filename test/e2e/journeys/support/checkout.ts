@@ -10,7 +10,7 @@ import { expect, type BrowserContext, type Page } from '@playwright/test'
 import type { PaymentReturnResponse } from '@core/contracts/cart/payment-method'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { bffApi, listOrders, signInThroughBff } from './bff-api'
-import type { Account } from './fixtures'
+import { ALLOWS_ORDERS, PLACES_ORDER_TAG, type Account } from './fixtures'
 import {
   addToBasket,
   addToCartDialog,
@@ -206,6 +206,15 @@ export async function prepareCheckout(page: Page, { keepCart = false } = {}) {
   })
 }
 
+/** Throws on a deployed stack without E2E_ALLOW_ORDERS=1, where the fixtures skip every test tagged `@places-order`. */
+function refuseOrderUnlessAllowed() {
+  if (!ALLOWS_ORDERS) {
+    throw new Error(
+      `a deployed stack takes no test orders unless E2E_ALLOW_ORDERS=1: tag this test ${PLACES_ORDER_TAG}`
+    )
+  }
+}
+
 /** A prepared checkout placed from the review step: the shopper is on the payment integration's page. */
 export async function placeOrderToPaymentPage(page: Page) {
   await prepareCheckout(page)
@@ -229,6 +238,7 @@ export async function placeOrderThroughBff(
   page: Page,
   { keepCart = false } = {}
 ): Promise<string> {
+  refuseOrderUnlessAllowed()
   await prepareCheckout(page, { keepCart })
   const paymentId = await startPaymentThroughBff(page)
   const api = bffApi(page.context().request)

@@ -42,7 +42,7 @@ export async function generateMetadata({
     logger.error(
       {
         slug: slugString,
-        error: error instanceof Error ? error.message : String(error),
+        err: error,
       },
       'Failed to build product page metadata'
     )

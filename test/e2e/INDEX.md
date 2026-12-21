@@ -107,9 +107,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/errors/error-states.fault.spec.ts
 
 - **Error states: a failing backend**
-  - a category whose data request fails shows a message without technical detail, and lists its products once it answers
+  - a category whose data request fails shows a message without technical detail, and lists its products once it answers and the shopper retries
+  - a category whose data request is refused shows the load-failed message without technical detail and offers no retry
+  - a product whose data request is refused shows the load-failed message without technical detail and offers no retry
   - a paid payment whose order the BFF cannot place yet shows only the translated message, and is placed once it answers
-  - with every BFF connection dropped a product page shows a message instead of failing, and the storefront serves it once the BFF is back
+  - with every BFF connection dropped a product page shows a message instead of failing, and shows the product once the BFF is back and the shopper retries
   - with the header and footer content failing the home page renders its header and the fallback footer, not the error page, and the CMS footer once the content answers
 
 #### journeys/errors/error-states.spec.ts
@@ -257,13 +259,17 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `testDataAddress(email)` _(this file only)_ — The test-data address with `email`, as the BFF takes it.
 - `saveAddress(page, email, { asDefault = false })` — Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address.
 - `prepareCheckout(page, { keepCart = false })` — A cart with a product and every checkout step completed, ready for review; `keepCart` checks out the cart's own lines instead.
+- `refuseOrderUnlessAllowed()` _(this file only)_ — Throws on a deployed stack without E2E_ALLOW_ORDERS=1, where the fixtures skip every test tagged `@places-order`.
 - `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
 - `startPaymentThroughBff(page)` — Starts the payment of the session's prepared cart on the mock payment provider, through the BFF; returns its id.
 - `placeOrderThroughBff(page, { keepCart = false })` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number. `keepCart` orders the cart's own lines instead.
 
 #### journeys/support/cookies.ts
 
-- `consentCookieValue()` _(this file only)_
+- `consentCookieValue(analytics)` _(this file only)_
+- `ANALYTICS_ID_COOKIE` — The demo's analytics tag keeps its id in this cookie and clears it once the page decided the tag may not run.
+- `ANALYTICS_EVENT` — The event the demo's analytics tag pushes to the data layer when it runs.
+- `consentToAnalytics(context, storefrontUrl)` — Stores analytics consent and an earlier analytics id in `context`: the page then either runs the analytics tag or clears the id (the sign that it decided not to).
 - `journeyStorageState(storefrontUrl, selection)`
 
 #### journeys/support/faults.ts
@@ -277,7 +283,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `MOCK_ONLY_TAG`
 - `MOCK_PSP_TAG`
 - `LOCAL_ONLY_TAG`
+- `PLACES_ORDER_TAG`
 - `mockPspSkip(tags, psp)` — Why a `@mock-psp` test is skipped on this psp; none on the mock psp.
+- `ALLOWS_ORDERS`
 - `newApiContext(browser)` _(this file only)_
 - `accountDetails(label)` _(this file only)_
 - `logAccount(email)` _(this file only)_
@@ -370,7 +378,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `searchHeading(term, count, locale)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count (any, or `count`).
 - `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`
 - `notFoundPage`: `heading`
-- `errorState`: `message` — What a page shows in place of content it could not load.
+- `errorState`: `message`, `refused`, `retry`, `retrying` — What a page shows in place of content it could not load.
+- `retryWithoutReload(page, faults, route, rendered)` — Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear.
 - `expectNoTechnicalDetail(page, status)` — Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id.
 - `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these.
@@ -461,6 +470,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `openSetup(page)` — Opens the demo's provider switcher.
 - `chooseIntegration(page, category, name)` — Chooses an integration at /setup and waits until the page, reloaded with the new selection, shows it chosen.
 - `visitorSelection(context)` — The visitor's selection (the integrations cookie /setup sets); undefined on the config's defaults.
+- `dataLayerEvents(page)` — The events pushed to the page's analytics data layer so far.
+- `cookieValue(context, name)` — The value of a cookie of `context`, or undefined when it is not (or no longer) set.
 
 #### journeys/support/run.ts
 
@@ -491,7 +502,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `FORGED_HOST` — A host no site lists, sent as x-forwarded-host the way a client could forge it.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `BFF_ROUTES`: `all`, `productCollection`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
+- `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
 - `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `partlySoldOutProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
