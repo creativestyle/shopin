@@ -35,9 +35,7 @@ import { hasStatusCode } from '../helpers/has-status-code'
 @Injectable({ scope: Scope.REQUEST })
 export class OrderService {
   static readonly ORDER_EXPAND = [
-    'lineItems[*].product',
     'lineItems[*].variant',
-    'lineItems[*].product.productType',
     'paymentInfo.payments[*]',
   ] satisfies string[]
 

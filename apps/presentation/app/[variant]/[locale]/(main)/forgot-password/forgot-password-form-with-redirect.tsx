@@ -9,12 +9,8 @@ import { ForgotPasswordForm } from '@/features/auth/auth-forgot-password-form'
 export function ForgotPasswordFormWithRedirect() {
   const router = useRouter()
 
-  const onSuccess = (passwordResetToken?: string) => {
-    const params = new URLSearchParams()
-    if (passwordResetToken) {
-      params.set('token', passwordResetToken)
-    }
-    router.push(`/forgot-password/success?${params.toString()}`)
+  const onSuccess = () => {
+    router.push('/forgot-password/success')
   }
 
   return <ForgotPasswordForm onSuccess={onSuccess} />

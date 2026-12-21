@@ -38,19 +38,11 @@ export const CartLineItemVariantApiResponseSchema =
       .optional(),
   })
 
-export const CartLineItemProductApiResponseSchema = z.object({
+/** A line item's product as a published projection with its product type expanded: line items carry no product. */
+export const LineItemProductApiResponseSchema = z.object({
   id: z.string(),
-  masterData: z
-    .object({
-      current: z
-        .object({
-          slug: LocalizedStringApiResponseSchema.optional(),
-          masterVariant: ProductVariantApiResponseSchema.optional(),
-          variants: z.array(ProductVariantApiResponseSchema).optional(),
-        })
-        .optional(),
-    })
-    .optional(),
+  masterVariant: ProductVariantApiResponseSchema,
+  variants: z.array(ProductVariantApiResponseSchema).optional(),
   productType: ProductTypeReferenceApiResponseSchema.optional(),
 })
 
@@ -82,7 +74,7 @@ export const CartLineItemApiResponseSchema = z.object({
   lineItemMode: z.string().optional(),
   shippingDetails: ItemShippingDetailsApiResponseSchema.optional(),
   name: LocalizedStringApiResponseSchema.optional(),
-  product: CartLineItemProductApiResponseSchema.optional(),
+  productSlug: LocalizedStringApiResponseSchema.optional(),
   variant: CartLineItemVariantApiResponseSchema.optional(),
   totalPrice: TypedMoneyApiResponseSchema.optional(),
   // Cart discounts applied to this line item; totalPrice already has them deducted.
@@ -307,6 +299,6 @@ export type CartLineItemApiResponse = z.infer<
 export type CartLineItemVariantApiResponse = z.infer<
   typeof CartLineItemVariantApiResponseSchema
 >
-export type CartLineItemProductApiResponse = z.infer<
-  typeof CartLineItemProductApiResponseSchema
+export type LineItemProductApiResponse = z.infer<
+  typeof LineItemProductApiResponseSchema
 >

@@ -120,9 +120,9 @@ export const CustomerDataForm: FC<ContactDataFormProps> = ({
                 </label>
               ))}
             </RadioGroup>
-            {fieldState.invalid && fieldState.error && (
-              <FieldError error={fieldState.error} />
-            )}
+            <FieldError
+              error={fieldState.invalid ? fieldState.error : undefined}
+            />
           </Field>
         )}
       />

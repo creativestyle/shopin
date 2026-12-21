@@ -117,7 +117,7 @@ test.describe('Storefront routes', { tag: '@smoke' }, () => {
   })
 
   test('forgot password success', { tag: TAGS }, async ({ page }) => {
-    await openRoute(page, ROUTES.forgotPasswordSuccess, { heading: false })
+    await openRoute(page, ROUTES.forgotPasswordSuccess)
 
     await expect(authSubpages.forgotPasswordSuccess(page)).toBeVisible()
   })

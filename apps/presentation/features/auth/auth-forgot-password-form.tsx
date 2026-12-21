@@ -16,7 +16,7 @@ import { z } from 'zod'
 type ForgotPasswordFormData = z.infer<typeof ForgotPasswordRequestSchema>
 
 interface ForgotPasswordFormProps {
-  onSuccess?: (passwordResetToken?: string) => void
+  onSuccess?: () => void
 }
 
 export const ForgotPasswordForm: FC<ForgotPasswordFormProps> = ({
@@ -51,7 +51,7 @@ export const ForgotPasswordForm: FC<ForgotPasswordFormProps> = ({
 
     // Always navigate to success regardless of whether the email was found.
     // Prevents email enumeration — success page says "If an account exists, you'll receive a link."
-    onSuccess?.(result.data.passwordResetToken)
+    onSuccess?.()
   }
 
   return (

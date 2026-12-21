@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Delete,
   Get,
@@ -20,6 +21,7 @@ import {
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
   ApiConflictResponse,
+  ApiNotFoundResponse,
 } from '@nestjs/swagger'
 import { SecureRateLimit } from '../../common/throttler/secure-rate-limit.decorator'
 import { CustomerService } from './customer.service'
@@ -288,13 +290,23 @@ export class CustomerController {
   @ApiOkResponse({
     description: 'Address updated successfully',
   })
+  @ApiBadRequestResponse({
+    description: 'Invalid request body, or a body id other than the path id',
+  })
   @ApiUnauthorizedResponse({
     description: 'Not authenticated',
   })
+  @ApiNotFoundResponse({
+    description: 'The customer has no address with this id',
+  })
   async updateAddress(
+    @Param('addressId') addressId: string,
     @ZodBody(UpdateAddressRequestSchema)
     updateAddressRequest: UpdateAddressRequest
   ): Promise<AddressResponse> {
+    if (updateAddressRequest.id !== addressId) {
+      throw new BadRequestException('The body id differs from the path id')
+    }
     return AddressResponseSchema.strip().parse(
       await this.customerService.updateAddress(updateAddressRequest)
     )

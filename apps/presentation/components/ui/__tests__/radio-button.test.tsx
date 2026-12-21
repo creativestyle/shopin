@@ -217,7 +217,7 @@ describe('RadioButton', () => {
       </Field>
     )
 
-    const errorId = screen.getByRole('alert').id
+    const errorId = screen.getByText('Pick one').id
     expect(errorId).toBeTruthy()
     expect(
       screen.getByRole('radiogroup').getAttribute('aria-describedby')
