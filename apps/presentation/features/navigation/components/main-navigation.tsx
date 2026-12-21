@@ -148,6 +148,7 @@ export const MainNavigation: React.FC<MainNavigationProps> = ({
       {hasActiveDropdown &&
         mounted &&
         createPortal(
+          // Portalled outside the header: its own landmark, named after its entry
           <nav
             aria-label={activeItem.text}
             className='absolute inset-x-0 z-50 bg-white shadow-lg'
