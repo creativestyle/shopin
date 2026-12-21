@@ -251,7 +251,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `walkGuestCheckoutToReview(page, { email, paymentMethod })` — Walks a guest from an empty cart to the review step with the test data and `paymentMethod`.
 - `walkGuestCheckoutToPayment(page, { email })` — Walks a guest from an empty cart to the payment step with the test data, the delivery method chosen.
 - `shipToBillingAddressAndReview(page, paymentMethod)` — On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step.
-- `shipToBillingAddressAndContinueToPayment(page)` — On the shipping step: keeps "same as billing", then the test-data delivery method, on to the payment step.
+- `shipToBillingAddressAndContinueToPayment(page)` _(this file only)_ — On the shipping step: keeps "same as billing", then the test-data delivery method, on to the payment step.
 - `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.
 - `ordersAfterSignIn(page, account)` — Signs the page's guest session in as `account` and lists its orders, the guest's included.
 - `testDataAddress(email)` _(this file only)_ — The test-data address with `email`, as the BFF takes it.

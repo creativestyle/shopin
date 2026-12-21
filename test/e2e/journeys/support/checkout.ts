@@ -121,7 +121,7 @@ export async function shipToBillingAddressAndReview(
 }
 
 /** On the shipping step: keeps "same as billing", then the test-data delivery method, on to the payment step. */
-export async function shipToBillingAddressAndContinueToPayment(page: Page) {
+async function shipToBillingAddressAndContinueToPayment(page: Page) {
   await expect(checkoutPages.sameAsBilling(page)).toBeChecked()
   await checkoutPages.continueTo(page, 'shipping', 'deliveryMethod').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('deliveryMethod')))

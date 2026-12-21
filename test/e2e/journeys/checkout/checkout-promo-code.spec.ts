@@ -31,10 +31,10 @@ test.describe('Checkout promo code', { tag: '@checkout' }, () => {
       const amounts = await readSummaryAmounts(summary)
       const price = await readSummaryRow(summary, 'cart.summary.shipping')
       const reducedPrice = shippingPrice(price)
-      test.skip(
-        reducedPrice >= price,
-        'the test-data delivery method ships this cart free, so the shipping code has nothing to reduce'
-      )
+      expect(
+        reducedPrice,
+        'the test-data delivery method must charge this cart for shipping'
+      ).toBeLessThan(price)
 
       await applyPromoCode(page, code)
 
