@@ -58,7 +58,11 @@ import {
   storePriceInCents,
 } from '../generators/shopin-store-product-data'
 import { isProductIdInMockAssortment } from '../helpers/product-in-assortment'
-import { getMockStock, withLineStock } from '../helpers/product-stock'
+import {
+  getMockStock,
+  stockProductSlug,
+  withLineStock,
+} from '../helpers/product-stock'
 import { MOCK_API, type MockApi } from '../client/client.module'
 import {
   MockSessionService,
@@ -433,13 +437,19 @@ export class CartService {
           ...current,
           lineItems: [
             ...current.lineItems,
-            createShopinLineItem(
-              productId,
-              variantId,
-              quantity,
-              current.currency,
-              itemPriceInCents
-            ),
+            {
+              ...createShopinLineItem(
+                productId,
+                variantId,
+                quantity,
+                current.currency,
+                itemPriceInCents
+              ),
+              // A stock fixture's own slug: its page link, and the page an order of it expires
+              productSlug:
+                stockProductSlug(() => this.mockApi.getFaker(), productId) ??
+                productId,
+            },
           ],
           ...recalculateCartTotals(
             current,

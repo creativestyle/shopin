@@ -35,10 +35,42 @@ describe('a cart line above its stock', () => {
   })
 
   it('says so on the cart page line, and has no accessibility violations', async () => {
-    const { container } = renderWithQueryClient(<CartItem item={short[1]!} />)
+    const { container } = renderWithQueryClient(
+      <CartItem
+        item={short[1]!}
+        stock={1}
+      />
+    )
 
     expect(screen.getByText(NOTE)).toBeInTheDocument()
     await expectNoAxeViolations(container)
+  })
+
+  it('says so on each line of one variant that only together asks for more than its stock', () => {
+    renderWithQueryClient(
+      <CartItemCompactList
+        items={[
+          { ...mug, id: 'mug-a', quantity: 2, maxQuantity: 3 },
+          { ...mug, id: 'mug-b', quantity: 2, maxQuantity: 3 },
+          { ...shirt, quantity: 2, maxQuantity: 3 },
+        ]}
+      />
+    )
+
+    expect(screen.getAllByText(NOTE)).toHaveLength(2)
+  })
+
+  it('says nothing for lines that together pass a stock at the line cap, which may be more', () => {
+    renderWithQueryClient(
+      <CartItemCompactList
+        items={[
+          { ...mug, id: 'mug-a', quantity: 60, maxQuantity: 99 },
+          { ...mug, id: 'mug-b', quantity: 60, maxQuantity: 99 },
+        ]}
+      />
+    )
+
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
   })
 
   it('says nothing for a line within its stock or one that tracks none', () => {

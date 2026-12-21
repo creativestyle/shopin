@@ -21,7 +21,11 @@ jest.mock('@/lib/bff/core/bff-fetch-server', () => ({
 }))
 jest.mock('@/lib/bff/bff-cache-options', () => ({
   getBffCacheOptions: jest.fn(),
+  productPageTag: jest.requireActual('@/lib/bff/bff-cache-options')
+    .productPageTag,
 }))
+// The URL prefix, as next-intl has it
+jest.mock('next-intl/server', () => ({ getLocale: async () => 'de' }))
 jest.mock('../lib/product-service', () => ({
   ProductService: jest
     .fn()
@@ -66,8 +70,9 @@ describe('getProductPage', () => {
     expect(m().createBffFetchServer).toHaveBeenCalledWith({ isDraft: false })
   })
 
-  // Ensures the correct revalidate window is passed so ISR expiry is predictable.
-  it('calls getBffCacheOptions with the revalidate constant and isDraft: false', async () => {
+  // Ensures the correct revalidate window is passed so ISR expiry is predictable, and the page's own tag, which an
+  // order of the product expires (/api/revalidate/products)
+  it('calls getBffCacheOptions with the revalidate constant, isDraft: false and the tag of the slug in its RFC locale', async () => {
     ;(
       jest.requireMock('@/lib/bff/bff-cache-options')
         .getBffCacheOptions as jest.Mock
@@ -75,7 +80,7 @@ describe('getProductPage', () => {
     await getProductPage('some-slug')
     expect(m().getBffCacheOptions).toHaveBeenCalledWith(
       PRODUCT_PAGE_REVALIDATE_SECONDS,
-      { isDraft: false }
+      { isDraft: false, tags: ['product-page:de-DE:some-slug'] }
     )
   })
 

@@ -69,6 +69,11 @@ function createService() {
   }
   const orderService = { forgetOwnCart: jest.fn() }
   const notifier = { remember: jest.fn() }
+  const revalidator = {
+    productsOrdered: jest.fn<Promise<void>, [order: unknown]>(
+      async () => undefined
+    ),
+  }
   const cartService = {
     getCart: jest.fn<Promise<CartResponse | null>, [GetCartOptions?]>(
       async () =>
@@ -93,7 +98,8 @@ function createService() {
     orderService as never,
     { setCookie: jest.fn(), createCookieOptions: jest.fn() } as never,
     { getOrThrow: () => 'key' } as never,
-    notifier as never
+    notifier as never,
+    revalidator as never
   )
   return {
     service,
@@ -103,6 +109,7 @@ function createService() {
     cartPaymentService,
     cartService,
     notifier,
+    revalidator,
   }
 }
 
@@ -121,6 +128,21 @@ describe('PaymentService.settle', () => {
     expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
     expect(paymentService.cancelOrRefundPayment).not.toHaveBeenCalled()
     expect(paidOrderService.markRefunded).not.toHaveBeenCalled()
+  })
+
+  it('has the storefront expire the product pages of the order it created, and of no other', async () => {
+    const { service, paidOrderService, revalidator } = createService()
+
+    await service.settle('pay-1')
+    expect(revalidator.productsOrdered).toHaveBeenCalledWith(order)
+
+    revalidator.productsOrdered.mockClear()
+    paidOrderService.findOrder.mockResolvedValue({ order, paymentId: 'pay-1' })
+    await service.settle('pay-1')
+    paidOrderService.createOrder.mockResolvedValue(null)
+    paidOrderService.findOrder.mockResolvedValue(null)
+    await service.settle('pay-2')
+    expect(revalidator.productsOrdered).not.toHaveBeenCalled()
   })
 
   it('records a payment it gave back on the attempt, after the payment integration answered', async () => {
@@ -695,8 +717,16 @@ describe('PaymentService.initiatePayment', () => {
   })
 
   describe('lines above their stock', () => {
-    const line = (id: string, quantity: number, maxQuantity?: number) => ({
+    /** A line of its own product unless `productId` names another line's */
+    const line = (
+      id: string,
+      quantity: number,
+      maxQuantity?: number,
+      productId = `p-${id}`
+    ) => ({
       id,
+      productId,
+      variantId: '1',
       quantity,
       ...(maxQuantity !== undefined && { maxQuantity }),
     })
@@ -735,6 +765,23 @@ describe('PaymentService.initiatePayment', () => {
       ).toBeLessThan(cartService.getCart.mock.invocationCallOrder[1]!)
       expect(paymentService.createPayment).not.toHaveBeenCalled()
       expect(cartPaymentService.startPayment).not.toHaveBeenCalled()
+    })
+
+    it('refuses lines of one variant that only together ask for more than its stock, naming each', async () => {
+      const { service, paymentService, cartService } = createService()
+      cartService.getCart.mockResolvedValue(
+        cartWith(
+          line('line-1', 2, 3, 'p-1'),
+          line('line-2', 2, 3, 'p-1'),
+          line('line-3', 1, 3)
+        )
+      )
+
+      const error = await service.initiatePayment().catch((caught) => caught)
+
+      expect(error.reason).toBe('quantityAboveStock')
+      expect(error.details).toEqual({ lineItemIds: ['line-1', 'line-2'] })
+      expect(paymentService.createPayment).not.toHaveBeenCalled()
     })
 
     it('starts for lines within their stock and lines that track none', async () => {

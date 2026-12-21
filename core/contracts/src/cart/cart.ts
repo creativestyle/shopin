@@ -301,11 +301,40 @@ export class InsufficientStockError extends Error {
   }
 }
 
-/** Whether a line asks for more than its stock; a line without `maxQuantity` tracks none and never does. */
-export function isAboveStock<
-  Line extends Pick<LineItemResponse, 'quantity' | 'maxQuantity'>,
->(line: Line): line is Line & { maxQuantity: number } {
-  return line.maxQuantity !== undefined && line.quantity > line.maxQuantity
+/**
+ * The lines that ask for more than their stock, by id, with that stock: every line of a variant whose lines together
+ * ask for more than it. A line without `maxQuantity` tracks none. A stock at CART_LINE_ITEM_MAX_QUANTITY may be
+ * more, so there only a line above it on its own counts.
+ */
+export function linesAboveStock(
+  lines: readonly Pick<
+    LineItemResponse,
+    'id' | 'productId' | 'variantId' | 'quantity' | 'maxQuantity'
+  >[]
+): Map<string, number> {
+  const variant = (line: (typeof lines)[number]) =>
+    `${line.productId}/${line.variantId ?? ''}`
+  const asked = new Map<string, number>()
+  for (const line of lines) {
+    if (line.maxQuantity !== undefined) {
+      asked.set(variant(line), (asked.get(variant(line)) ?? 0) + line.quantity)
+    }
+  }
+  const short = new Map<string, number>()
+  for (const line of lines) {
+    const stock = line.maxQuantity
+    if (stock === undefined) {
+      continue
+    }
+    const quantity =
+      stock < CART_LINE_ITEM_MAX_QUANTITY
+        ? (asked.get(variant(line)) ?? 0)
+        : line.quantity
+    if (quantity > stock) {
+      short.set(line.id, stock)
+    }
+  }
+  return short
 }
 
 /** The BFF's 400 body for a payment refused to start while lines ask for more than their stock: those lines' ids. */

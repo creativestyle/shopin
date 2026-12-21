@@ -18,9 +18,11 @@ import { useCartItemRemoval } from '../../hooks/use-cart-item-removal'
 
 interface CartItemProps {
   item: LineItemResponse
+  /** Its stock when the cart asks for more of its variant (linesAboveStock) */
+  stock?: number
 }
 
-export function CartItem({ item }: CartItemProps) {
+export function CartItem({ item, stock }: CartItemProps) {
   const locale = useLocale()
   const t = useTranslations('cart')
   const productHref = getProductHref(item.productSlug)
@@ -76,7 +78,7 @@ export function CartItem({ item }: CartItemProps) {
             <span> {t('item.perUnit')}</span>
           </p>
           <CartItemStockNote
-            item={item}
+            stock={stock}
             className='mt-1 md:text-sm/[1.6]'
           />
         </div>

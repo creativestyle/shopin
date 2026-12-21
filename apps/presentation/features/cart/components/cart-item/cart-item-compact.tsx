@@ -17,6 +17,8 @@ import { useCartItemRemoval } from '../../hooks/use-cart-item-removal'
 
 interface CartItemCompactProps {
   item: LineItemResponse
+  /** Its stock when the cart asks for more of its variant (linesAboveStock) */
+  stock?: number
   preview?: boolean
   /** Removes bottom border — use for the last item when list is collapsed. */
   isLast?: boolean
@@ -24,6 +26,7 @@ interface CartItemCompactProps {
 
 export function CartItemCompact({
   item,
+  stock,
   preview = false,
   isLast = false,
 }: CartItemCompactProps) {
@@ -127,7 +130,7 @@ export function CartItemCompact({
                   </dl>
                 )}
                 <CartItemStockNote
-                  item={item}
+                  stock={stock}
                   className='mt-2'
                 />
               </div>
@@ -138,7 +141,7 @@ export function CartItemCompact({
                   <div className='text-sm text-gray-700'>
                     {t('item.quantity')}: {item.quantity}
                   </div>
-                  <CartItemStockNote item={item} />
+                  <CartItemStockNote stock={stock} />
                 </div>
               ) : (
                 <CartItemQuantitySwitcher

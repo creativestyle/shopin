@@ -14,6 +14,7 @@ import { CartService } from '../cart/cart.service'
 import { OrderService } from '../order/order.service'
 import { CookieService } from '../../common/storage/cookie.service'
 import { PaymentNotifier } from './payment-notifier'
+import { StorefrontRevalidator } from './storefront-revalidator'
 import { FrontendSafeException } from '../../common/errors/frontend-safe.exception'
 import {
   addressesWithoutItems,
@@ -27,7 +28,7 @@ import type {
 } from '@core/contracts/cart/payment-method'
 import {
   CartVersionConflictError,
-  isAboveStock,
+  linesAboveStock,
   type CartResponse,
 } from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
@@ -55,7 +56,8 @@ export class PaymentService {
     private readonly orderService: OrderService,
     private readonly cookieService: CookieService,
     private readonly configService: ConfigService,
-    private readonly notifier: PaymentNotifier
+    private readonly notifier: PaymentNotifier,
+    private readonly revalidator: StorefrontRevalidator
   ) {}
 
   /**
@@ -193,10 +195,10 @@ export class PaymentService {
       throw new FrontendSafeException(stale.reason ?? 'notApplicable')
     }
     // A line above its stock would have its order refused after the shopper paid
-    const aboveStock = current.lineItems.filter(isAboveStock)
-    if (aboveStock.length > 0) {
+    const aboveStock = linesAboveStock(current.lineItems)
+    if (aboveStock.size > 0) {
       throw new FrontendSafeException('quantityAboveStock', {
-        lineItemIds: aboveStock.map(({ id }) => id),
+        lineItemIds: [...aboveStock.keys()],
       })
     }
     // A split cart pays only once every item has its address, and every address items and a delivery method
@@ -395,6 +397,8 @@ export class PaymentService {
           confirmed
         )
         if (order) {
+          // In the background: the shopper's confirmation does not wait for the storefront
+          void this.revalidator.productsOrdered(order)
           return { status: 'paid', order }
         }
       } catch (error) {

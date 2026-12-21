@@ -91,6 +91,22 @@ describe('mock stock on the product page', () => {
 })
 
 describe('mock cart stock', () => {
+  it("names a stock fixture's line by the fixture's own slug, any other line by its product id", async () => {
+    const { product } = await products().getProduct(
+      STOCK_PRODUCTS.partlySoldOut
+    )
+    const service = createCartService()
+    const { id } = await service.createCart()
+
+    await service.addToCart(id, product.id, product.variantId, 1)
+    const { lineItems } = await service.addToCart(id, 'p-1')
+
+    assert.deepEqual(
+      lineItems.map((line) => line.productSlug),
+      [STOCK_PRODUCTS.partlySoldOut, 'p-1']
+    )
+  })
+
   it('adds up to the stock, counting what the cart holds, and refuses more without changing the cart', async () => {
     const { product } = await products().getProduct(
       STOCK_PRODUCTS.partlySoldOut
