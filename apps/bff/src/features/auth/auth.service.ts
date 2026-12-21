@@ -119,13 +119,9 @@ export class AuthService {
     forgotPasswordRequest: ForgotPasswordRequest
   ): Promise<ForgotPasswordResponse> {
     const { forgotPasswordService } = this.dataSourceFactory.getAuthServices()
-    const result = await forgotPasswordService.forgotPassword(
-      forgotPasswordRequest
-    )
-    // Always return success to prevent email enumeration — callers cannot
-    // distinguish whether the email exists or not from the API response.
-    // TODO: remove passwordResetToken once email service is configured.
-    return { success: true, passwordResetToken: result.passwordResetToken }
+    await forgotPasswordService.forgotPassword(forgotPasswordRequest)
+    // Same answer for every address, so it never tells which ones have an account
+    return { success: true }
   }
 
   async resetPassword(

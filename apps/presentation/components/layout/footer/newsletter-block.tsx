@@ -32,12 +32,15 @@ export function NewsletterBlock({
               )}{' '}
               {newsletter.descriptionEnd}
             </p>
-            <Button className='mx-auto w-full md:w-auto'>
-              <span className='text-sm font-bold'>
-                {newsletter.signUpLabel}
-              </span>
-              <ArrowRightIcon className='ml-2 size-5' />
-            </Button>
+            {/* The label is optional in the CMS: no label, no unnamed button. */}
+            {newsletter.signUpLabel && (
+              <Button className='mx-auto w-full md:w-auto'>
+                <span className='text-sm font-bold'>
+                  {newsletter.signUpLabel}
+                </span>
+                <ArrowRightIcon className='ml-2 size-5' />
+              </Button>
+            )}
           </div>
         </div>
       </div>

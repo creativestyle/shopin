@@ -53,7 +53,6 @@
     "showAllResults": "Alle Ergebnisse anzeigen",
     "noSuggestions": "<bold>0</bold> Ergebnisse",
     "noSearchProducts": "Entschuldigung - wir konnten keine Ergebnisse für <bold>\"{query}\"</bold> finden.",
-    "searchUnavailable": "Die Suche ist gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal.",
     "scrollableDialogContent": "Scrollbarer Dialoginhalt",
     "quantitySwitcher": {
       "label": "Menge",
@@ -416,7 +415,6 @@
       "backToSignIn": "Zurück zur Anmeldung",
       "successTitle": "E-Mail überprüfen",
       "successDescription": "Wenn ein Konto mit dieser E-Mail-Adresse existiert, erhalten Sie in Kürze einen Link zum Zurücksetzen des Passworts.",
-      "resetPasswordButton": "Passwort zurücksetzen",
       "errors": {
         "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
         "forgotPasswordFailed": "Fehler beim Senden der Passwort-Zurücksetzen-E-Mail. Bitte versuchen Sie es erneut.",
@@ -904,6 +902,7 @@
     "loading": "Wird geladen...",
     "loadError": "Die Suchergebnisse konnten nicht geladen werden.",
     "retry": "Erneut versuchen",
+    "productsFound": "{count, plural, one {# Produkt gefunden} other {# Produkte gefunden}}",
     "errors": {
       "queryMinLength": "Der Suchbegriff muss mindestens 3 Zeichen lang sein",
       "queryMaxLength": "Der Suchbegriff ist zu lang"

@@ -9,19 +9,17 @@ jest.mock('@/lib/navigation', () => ({
 }))
 
 jest.mock('@/features/auth/auth-forgot-password-form', () => ({
-  ForgotPasswordForm: ({
-    onSuccess,
-  }: {
-    onSuccess?: (token?: string) => void
-  }) => <button onClick={() => onSuccess?.('tok')}>send</button>,
+  ForgotPasswordForm: ({ onSuccess }: { onSuccess?: () => void }) => (
+    <button onClick={() => onSuccess?.()}>send</button>
+  ),
 }))
 
 describe('ForgotPasswordFormWithRedirect', () => {
-  it('redirects to the success page with the reset token', async () => {
+  it('redirects to the success page, with nothing in the URL', async () => {
     render(<ForgotPasswordFormWithRedirect />)
 
     await userEvent.click(screen.getByRole('button', { name: 'send' }))
 
-    expect(mockPush).toHaveBeenCalledWith('/forgot-password/success?token=tok')
+    expect(mockPush).toHaveBeenCalledWith('/forgot-password/success')
   })
 })

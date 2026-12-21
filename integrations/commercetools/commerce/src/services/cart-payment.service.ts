@@ -55,6 +55,7 @@ export class CartPaymentService {
       const raw = CartApiResponseSchema.parse(response.body)
       return {
         body: response.body,
+        raw,
         payments: raw.paymentInfo?.payments ?? [],
         cart: mapCartToResponse(
           raw,
@@ -75,13 +76,16 @@ export class CartPaymentService {
     request: SetPaymentMethodRequest
   ): Promise<CartResponse> {
     const validatedRequest = SetPaymentMethodRequestSchema.parse(request)
-    const { cart, payments } = await this.getCartWithPayments(cartId)
+    const { cart, raw, payments } = await this.getCartWithPayments(cartId)
     const latest = payments.at(-1)
     if (
       latest?.obj?.paymentMethodInfo?.method ===
       validatedRequest.paymentMethodId
     ) {
-      return cart
+      return this.cartService.mapCart(
+        raw,
+        this.languageProvider.getCurrentLanguage()
+      )
     }
 
     const language = this.languageProvider.getCurrentLanguage()
