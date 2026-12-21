@@ -20,7 +20,7 @@ const price = (regularPriceInCents: number, currency = 'EUR') => ({
   fractionDigits: 2,
 })
 
-// The pretend provider: invoice for four billing countries up to 5,000, direct debit in euros only
+// The pretend provider: none for Canada, invoice for four billing countries up to 5,000, direct debit in euros only
 const METHODS = [
   {
     query: { country: 'DE', amount: price(1990) },
@@ -42,7 +42,12 @@ const METHODS = [
     query: { amount: price(1990) },
     ids: ['invoice', 'prepayment', 'direct-debit'],
   },
-  { query: { country: 'DE', amount: price(0) }, ids: [] },
+  // Nothing to pay is still paid through a method
+  {
+    query: { country: 'DE', amount: price(0) },
+    ids: ['invoice', 'prepayment', 'direct-debit'],
+  },
+  { query: { country: 'CA', amount: price(1990, 'USD') }, ids: [] },
 ]
 
 function contract(sabotage?: (services: Services) => void) {

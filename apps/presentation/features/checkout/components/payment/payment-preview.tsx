@@ -14,20 +14,19 @@ export function PaymentPreview() {
   const provider = cart?.paymentInfo?.provider
   const paymentMethods = paymentMethodsData?.paymentMethods || []
 
-  let selectedMethod
-  if (paymentMethodId) {
-    selectedMethod = paymentMethods.find((m) => m.id === paymentMethodId)
-  }
+  const selectedMethod = paymentMethodId
+    ? paymentMethods.find((m) => m.id === paymentMethodId)
+    : undefined
 
-  let description
-  if (selectedMethod) {
-    description =
-      selectedMethod.localizedDescription?.[locale] || selectedMethod.name
-  }
+  // The name the cart holds when the method is not offered for it any more (payment start then sends the shopper back)
+  const description =
+    selectedMethod?.localizedDescription?.[locale] ||
+    selectedMethod?.name ||
+    cart?.paymentInfo?.name
 
   return (
     <>
-      {paymentMethodId && selectedMethod && (
+      {paymentMethodId && description && (
         <div className='space-y-1 text-sm text-gray-700'>
           <div>{description}</div>
           {provider && (

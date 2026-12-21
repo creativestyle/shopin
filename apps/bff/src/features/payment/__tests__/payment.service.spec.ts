@@ -23,6 +23,8 @@ import { PaymentService } from '../payment.service'
 
 const amount = { regularPriceInCents: 1000, currency: 'EUR', fractionDigits: 2 }
 const order = { id: 'order-1' }
+// The method the cart holds, as the payment step set it
+const chosen = { method: 'invoice', provider: DEMO_PAYMENT_PROVIDER }
 
 beforeAll(() => Logger.overrideLogger(false))
 
@@ -94,6 +96,7 @@ function createService() {
           id: 'cart-1',
           grandTotal: amount,
           lineItems: [],
+          paymentInfo: chosen,
         }) as unknown as CartResponse
     ),
     getOrCreateCartId: async () => 'cart-1',
@@ -646,6 +649,17 @@ describe('PaymentService.getPaymentMethods', () => {
     expect(paymentService.getPaymentMethods).not.toHaveBeenCalled()
   })
 
+  it('answers none, without failing, for an answer with no list', async () => {
+    const { service, paymentService } = createService()
+    paymentService.getPaymentMethods.mockResolvedValue(
+      {} as { paymentMethods: object[] }
+    )
+
+    await expect(service.getPaymentMethods()).resolves.toEqual({
+      paymentMethods: [],
+    })
+  })
+
   it('leaves out a method the shop does not support', async () => {
     const { service, paymentService } = createService()
     paymentService.getPaymentMethods.mockResolvedValue({
@@ -794,6 +808,7 @@ describe('PaymentService.initiatePayment', () => {
           grandTotal: options?.recalculate ? recalculated : amount,
           discountCodes: [{ id: 'dc-1', code: 'SAVE10', applied: true }],
           lineItems: [],
+          paymentInfo: chosen,
         }) as unknown as CartResponse
     )
 
@@ -829,6 +844,7 @@ describe('PaymentService.initiatePayment', () => {
         id: 'cart-1',
         grandTotal: amount,
         lineItems,
+        paymentInfo: chosen,
       }) as CartResponse
 
     it('refuses to start, naming every line above its stock, read with inventory after the attempts check, and starts nothing', async () => {
@@ -901,6 +917,61 @@ describe('PaymentService.initiatePayment', () => {
       await expect(service.initiatePayment()).rejects.toMatchObject({
         reason: 'outOfPeriod',
       })
+    })
+  })
+
+  describe('the cart’s payment method', () => {
+    const billedTo = (country: string, paymentInfo: object | undefined) =>
+      ({
+        id: 'cart-1',
+        grandTotal: amount,
+        lineItems: [],
+        billingAddress: { country },
+        paymentInfo,
+      }) as unknown as CartResponse
+
+    it('refuses one no longer offered for the recalculated cart, asked with its billing country and total, and starts nothing', async () => {
+      const { service, paymentService, cartPaymentService, cartService } =
+        createService()
+      cartService.getCart.mockImplementation(async (options) =>
+        billedTo(options?.recalculate ? 'FR' : 'DE', chosen)
+      )
+      paymentService.getPaymentMethods.mockImplementation(async (query) => ({
+        paymentMethods:
+          query.country === 'FR'
+            ? [
+                {
+                  id: 'prepayment',
+                  name: 'Prepayment',
+                  method: 'bank-transfer',
+                },
+              ]
+            : [{ ...chosen, id: 'invoice', name: 'Invoice' }],
+      }))
+
+      const error = await service.initiatePayment().catch((caught) => caught)
+
+      expect(error).toBeInstanceOf(FrontendSafeException)
+      expect(error.reason).toBe('paymentMethodNotOffered')
+      expect(paymentService.getPaymentMethods).toHaveBeenLastCalledWith({
+        country: 'FR',
+        amount,
+      })
+      expect(paymentService.createPayment).not.toHaveBeenCalled()
+      expect(cartPaymentService.startPayment).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['no method', undefined],
+      ['the method of another provider', { ...chosen, provider: 'other' }],
+    ])('refuses a cart with %s, and starts nothing', async (_, paymentInfo) => {
+      const { service, paymentService, cartService } = createService()
+      cartService.getCart.mockResolvedValue(billedTo('DE', paymentInfo))
+
+      await expect(service.initiatePayment()).rejects.toMatchObject({
+        reason: 'paymentMethodNotOffered',
+      })
+      expect(paymentService.createPayment).not.toHaveBeenCalled()
     })
   })
 

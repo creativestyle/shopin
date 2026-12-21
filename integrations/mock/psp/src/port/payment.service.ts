@@ -25,6 +25,28 @@ import {
 /** A billing country no provider serves: the pretend provider fails as in an outage, for tests and demos. */
 export const OUTAGE_COUNTRY = 'XX'
 
+/** Billing countries the pretend provider serves: Europe and the US, not Canada, so the shop can show it offers none. */
+export const SERVED_COUNTRIES = [
+  'AT',
+  'BE',
+  'CH',
+  'DE',
+  'DK',
+  'ES',
+  'FI',
+  'FR',
+  'GB',
+  'IE',
+  'IT',
+  'LU',
+  'NL',
+  'NO',
+  'PL',
+  'PT',
+  'SE',
+  'US',
+]
+
 const logo = (path: string) =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`
@@ -41,7 +63,7 @@ interface Offered {
 
 type MockPaymentMethod = PaymentMethodResponse & { offered?: Offered }
 
-/** The pretend provider's methods, in its order; nothing is offered for a total of zero. */
+/** The pretend provider's methods, in its order. */
 export const MOCK_PAYMENT_METHODS: MockPaymentMethod[] = [
   {
     id: 'invoice',
@@ -144,7 +166,7 @@ export class PaymentService {
     }
     const cents = amount.discountedPriceInCents ?? amount.regularPriceInCents
     const paymentMethods =
-      cents > 0
+      !country || SERVED_COUNTRIES.includes(country)
         ? MOCK_PAYMENT_METHODS.filter(
             ({ offered: { countries, currencies, maxAmount } = {} }) =>
               (!country || !countries || countries.includes(country)) &&

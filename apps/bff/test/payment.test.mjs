@@ -396,19 +396,15 @@ test("the methods offered follow the cart's currency", CASES, async () => {
 })
 
 test(
-  'a cart with nothing to pay, or none, is offered no method',
+  'no cart, or one billed to a country the provider does not serve, is offered no method',
   CASES,
   async () => {
     const shopper = browser()
     assert.deepEqual(await offered(shopper), [])
 
     await shopper.addItem()
-    const { lineItems, version } = (await shopper.send('get', '/bff/cart')).body
-    const removed = await shopper.send('delete', '/bff/cart/items', {
-      lineItemId: lineItems[0].id,
-      version,
-    })
-    assert.equal(removed.status, 200, JSON.stringify(removed.body))
+    // The mock psp serves Europe and the US, not Canada
+    await billTo(shopper, 'CA')
     assert.deepEqual(await offered(shopper), [])
   }
 )
@@ -452,5 +448,41 @@ test(
     assert.equal(cart.paymentInfo?.method, undefined)
 
     assert.equal((await setMethod('prepayment', 'Prepayment')).status, 200)
+  }
+)
+
+test(
+  'payment does not start with a method no longer offered for the cart, nor without one',
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.addItem()
+    const initiate = () => shopper.send('post', '/bff/payment/initiate')
+    const refusal = {
+      statusCode: 400,
+      message: 'Bad request',
+      reason: 'paymentMethodNotOffered',
+    }
+    assert.deepEqual((await initiate()).body, refusal)
+
+    await billTo(shopper, 'DE')
+    const chosen = await shopper.send('put', '/bff/payment/method', {
+      paymentMethodId: 'invoice',
+      provider: 'mocked',
+      paymentMethodName: 'Invoice',
+    })
+    assert.equal(chosen.status, 200, JSON.stringify(chosen.body))
+    // Invoice is not offered for France
+    await billTo(shopper, 'FR')
+    const refused = await initiate()
+    assert.equal(refused.status, 400)
+    assert.deepEqual(refused.body, refusal)
+
+    await shopper.send('put', '/bff/payment/method', {
+      paymentMethodId: 'prepayment',
+      provider: 'mocked',
+      paymentMethodName: 'Prepayment',
+    })
+    assert.equal((await initiate()).status, 201)
   }
 )

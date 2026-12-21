@@ -11,16 +11,20 @@ import {
   useBffClientMutation,
   useMutationErrorHandler,
 } from '@/lib/bff/utils/mutations'
+import { useRouter } from '@/lib/navigation'
 import { useCheckoutService } from './use-checkout-service'
-import { checkoutKeys } from '../checkout-keys'
+import { checkoutKeys, paymentMethodsKeys } from '../checkout-keys'
+import { CHECKOUT_STEPS } from '../components/checkout-steps-frame/checkout-steps-config'
 import { ShippingSplitRefusal } from '../shipping-split-error'
 import { QuantityAboveStockRefusal } from '../quantity-above-stock-error'
+import { PaymentMethodNotOfferedRefusal } from '../payment-method-not-offered-error'
 
 /**
  * Starts payment for the shopper's cart; a cart the BFF can no longer take payment for (404, 409) is dropped from
  * every view. 423: an earlier payment of the cart may still pay. A promo code that stopped applying: the cart is
  * read again, so the order summary shows the code with its reason and Remove. Lines above their stock: read again, so
- * each shows its stock, and the toast names them.
+ * each shows its stock, and the toast names them. A payment method no longer offered for the cart (its billing country
+ * or total changed): back to the payment step, which lists what is offered now.
  */
 export function useInitiatePayment() {
   const { checkoutService } = useCheckoutService()
@@ -28,6 +32,7 @@ export function useInitiatePayment() {
   const handleError = useMutationErrorHandler()
   const t = useTranslations('checkout')
   const locale = useLocale()
+  const router = useRouter()
 
   const mutation = useBffClientMutation({
     mutationKey: checkoutKeys.mutations.initiatePayment(),
@@ -68,6 +73,17 @@ export function useInitiatePayment() {
                 })
               : t('quantityAboveStockUnnamed'),
         })
+        return
+      }
+      if (error instanceof PaymentMethodNotOfferedRefusal) {
+        await queryClient.invalidateQueries({
+          queryKey: paymentMethodsKeys.all,
+        })
+        addToast({ type: 'info', children: t('paymentMethodNotOffered') })
+        const payment = CHECKOUT_STEPS.find(({ id }) => id === 'payment')
+        if (payment) {
+          router.push(payment.route, { scroll: false })
+        }
         return
       }
       if (error instanceof ShippingSplitRefusal) {

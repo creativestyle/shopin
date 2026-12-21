@@ -109,7 +109,10 @@ export class PaymentService {
       amount: cart.grandTotal,
     })
     const offered = toPaymentMethods(answer)
-    const left = answer.paymentMethods.length - offered.paymentMethods.length
+    const given = Array.isArray(answer.paymentMethods)
+      ? answer.paymentMethods.length
+      : 0
+    const left = given - offered.paymentMethods.length
     if (left > 0) {
       this.logger.warn({ left }, 'Payment methods left out: unsupported')
     }
@@ -238,6 +241,17 @@ export class PaymentService {
       throw new FrontendSafeException('missingShippingMethod', {
         keys: withoutMethod,
       })
+    }
+    // Offered when chosen, the method may not be for the billing country or total the cart has now
+    const { paymentMethods } = await this.offeredMethods(current)
+    const chosen = current.paymentInfo
+    if (
+      !paymentMethods.some(
+        ({ id, provider }) =>
+          id === chosen?.method && provider === chosen.provider
+      )
+    ) {
+      throw new FrontendSafeException('paymentMethodNotOffered')
     }
     const payment = await paymentService.createPayment({
       cartId: cart.id,

@@ -853,6 +853,7 @@
     },
     "paymentInitiationError": "Fehler beim Initiieren der Zahlung. Bitte versuchen Sie es erneut.",
     "promoCodeNoLongerApplies": "Ihr Gutscheincode gilt nicht mehr. Entfernen Sie ihn in der Bestellübersicht, um fortzufahren.",
+    "paymentMethodNotOffered": "Ihre Zahlungsart ist für diese Bestellung nicht mehr verfügbar. Bitte wählen Sie eine andere.",
     "paymentInProgress": "Für diesen Warenkorb wird bereits eine Zahlung bearbeitet. Falls sie nicht durchgeht, versuchen Sie es in einigen Minuten erneut.",
     "processingOrder": "Ihre Bestellung wird verarbeitet...",
     "retry": "Erneut versuchen",

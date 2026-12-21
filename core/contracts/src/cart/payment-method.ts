@@ -50,6 +50,11 @@ export interface PaymentMethodsQuery {
   amount: BasicPriceResponse
 }
 
+/** The BFF's 400 body for a payment refused to start: the cart's payment method is not offered for it (any more). */
+export const PaymentMethodNotOfferedResponseSchema = z.object({
+  reason: z.literal('paymentMethodNotOffered'),
+})
+
 /**
  * Set payment method request schema
  */

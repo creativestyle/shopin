@@ -25,8 +25,9 @@ payment ends, and the provider returns them to the shop's one return route.
 | Prepayment        | bank-transfer | always                                                                         |
 | SEPA Direct Debit | direct-debit  | in EUR                                                                         |
 
-A total of zero is offered nothing. Billing country `XX` (`OUTAGE_COUNTRY`) fails like a provider outage, to show the
-storefront's load error; the shopper sees a generic error, never the provider's text.
+It serves billing countries in Europe and the US (`SERVED_COUNTRIES`), not Canada: a cart billed to Canada, which the
+mock commerce's en-US store offers, is offered no method. Billing country `XX` (`OUTAGE_COUNTRY`) fails like a provider
+outage, to show the storefront's load error; the shopper sees a generic error, never the provider's text.
 
 ## How a payment ends
 
