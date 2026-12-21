@@ -139,6 +139,8 @@ export class CommercetoolsRegisterService {
               currency: cart.totalPrice.currencyCode,
               country: cart.country,
               inventoryMode: cart.inventoryMode,
+              // the copy can split as the guest's cart could: the mode is set at creation only
+              shippingMode: cart.shippingMode,
               lineItems: lineDrafts(cart),
             },
           })

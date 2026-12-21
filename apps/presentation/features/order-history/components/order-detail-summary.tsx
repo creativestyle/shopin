@@ -1,6 +1,7 @@
 import { type FC, type ReactNode, useId } from 'react'
 import { useTranslations } from 'next-intl'
 import type { OrderResponse } from '@core/contracts/order/order'
+import { splitShippingPrice } from '@core/contracts/cart/shipping-split'
 import { FormattedPrice } from '@/components/ui/price/formatted-price'
 import { DecoratedPrice } from '@/components/ui/price/decorated-price'
 import { summaryDiscounts } from '@/features/cart/cart-summary-discounts'
@@ -110,12 +111,15 @@ export const OrderDetailSummary: FC<OrderDetailSummaryProps> = ({
           fractionDigits={order.subtotal.fractionDigits}
           {...rowProps}
         />
-        {order.shippingInfo && discounts.shipping && (
+        {discounts.shipping && (
           <Row
             label={withCodes(t('shippingCost'), 'shipping')}
             cents={discounts.shipping.price}
             originalCents={discounts.shipping.originalPrice}
-            fractionDigits={order.shippingInfo.price.fractionDigits}
+            fractionDigits={
+              (order.shippingInfo?.price ?? splitShippingPrice(order))
+                ?.fractionDigits
+            }
             {...rowProps}
           />
         )}

@@ -29,6 +29,7 @@ const setup: CartPortContractSetup = {
     country: 'US',
   },
   product: () => ({ productId: 'mock-product', variantId: '1' }),
+  splits: true,
 }
 
 describeCartPortContract('mock', setup)

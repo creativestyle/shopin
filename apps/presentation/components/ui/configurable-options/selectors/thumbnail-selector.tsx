@@ -3,13 +3,17 @@
 
 import React from 'react'
 import Image from 'next/image'
+import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import { imageProps } from '@/lib/image-loader'
 import type { ImageOptionItemResponse } from '@core/contracts/product/option-item'
-import type { SelectorComponentProps } from './selector-registry'
+import type {
+  SelectorComponentProps,
+  SelectorOption,
+} from './selector-registry'
 import { getSelectorLayoutClass } from './selector-utils'
 
-export type ThumbnailOption = ImageOptionItemResponse
+export type ThumbnailOption = SelectorOption & ImageOptionItemResponse
 
 export interface ThumbnailSelectorProps extends SelectorComponentProps {
   options: ThumbnailOption[]
@@ -22,10 +26,14 @@ export const ThumbnailSelector: React.FC<ThumbnailSelectorProps> = ({
   className,
   layout = 'inline',
 }) => {
+  const t = useTranslations('product')
   return (
     <div className={cn(getSelectorLayoutClass(layout, false), className)}>
       {options.map((opt) => {
         const selected = opt.label === value
+        const name = opt.outOfStock
+          ? t('optionOutOfStock', { value: opt.label })
+          : opt.label
         return (
           <button
             key={opt.label}
@@ -33,7 +41,7 @@ export const ThumbnailSelector: React.FC<ThumbnailSelectorProps> = ({
             disabled={opt.disabled}
             onClick={() => onChange?.(opt.label)}
             className={cn(
-              'lord-of-the-focus-ring rounded border p-0.5 transition-all',
+              'relative lord-of-the-focus-ring rounded border p-0.5 transition-all',
               selected
                 ? 'border-1 border-gray-950'
                 : 'cursor-pointer border-transparent hover:border-gray-300 hover:shadow-sm',
@@ -42,9 +50,16 @@ export const ThumbnailSelector: React.FC<ThumbnailSelectorProps> = ({
               }
             )}
             aria-pressed={selected}
-            aria-label={opt.label}
-            title={opt.label}
+            aria-label={name}
+            title={name}
           >
+            {opt.outOfStock && (
+              <span
+                aria-hidden
+                // Dark with a white edge, so it shows on any swatch or image
+                className='pointer-events-none absolute top-1/2 left-0 z-10 h-0.5 w-full -rotate-45 bg-gray-950 ring-1 ring-white'
+              />
+            )}
             <div
               className={cn(
                 'relative size-full cursor-pointer overflow-hidden rounded',

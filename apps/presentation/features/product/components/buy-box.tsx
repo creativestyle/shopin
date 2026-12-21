@@ -6,6 +6,7 @@ import { PriceBox } from '@/components/ui/price/price-box'
 import { Badges } from '@/components/ui/badge/badges'
 import { ConfigurableOptions } from '@/components/ui/configurable-options/configurable-options'
 import { BuyBoxInfo } from './buy-box-info'
+import { getProductStock, PRODUCT_STOCK_STATUS_ID } from '../product-stock'
 import { getStoreConfig } from '@/features/store-config/get-store-config-server'
 import { formatPriceWithPrefix } from '@/lib/price-formatter'
 
@@ -26,6 +27,13 @@ export async function BuyBox({
   className,
 }: BuyBoxProps) {
   const t = await getTranslations('product')
+  const stock = product.price ? getProductStock(product) : 'inStock'
+  const stockMessage =
+    stock === 'outOfStock'
+      ? t('buyBox.productOutOfStock')
+      : stock === 'variantOutOfStock'
+        ? t('buyBox.variantOutOfStock')
+        : undefined
   // The terms the return flow checks against; none while returns are off
   const { returns } = await getStoreConfig()
   const returnCost =
@@ -68,7 +76,22 @@ export async function BuyBox({
           </>
         )}
 
-      {ctas != null && <div className='flex items-center gap-3'>{ctas}</div>}
+      {ctas != null && (
+        <div>
+          <div className='flex items-center gap-3'>{ctas}</div>
+          {/* Always mounted, so picking a sold-out variant announces the message */}
+          <p
+            id={PRODUCT_STOCK_STATUS_ID}
+            role='status'
+            className={cn(
+              'text-sm/[1.6] font-bold text-gray-950',
+              stockMessage && 'mt-2'
+            )}
+          >
+            {stockMessage}
+          </p>
+        </div>
+      )}
 
       <BuyBoxInfo
         deliveryEstimate={product.deliveryEstimate}

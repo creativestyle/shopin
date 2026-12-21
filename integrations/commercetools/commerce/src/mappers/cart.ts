@@ -3,7 +3,6 @@ import { getLocale } from '@config/constants'
 import type {
   CartResponse,
   BillingAddressResponse,
-  ShippingAddressResponse,
   LineItemResponse,
   DiscountCodeResponse,
   LineItemVariantAttributeResponse,
@@ -13,7 +12,6 @@ import { AddressBaseSchema } from '@core/contracts/address/address-base'
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
 import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
-import { SHIPPING_METHOD_DELIVERY_TIME_FIELD } from '../schemas/shipping-method-custom'
 import { getLocalizedString } from '../helpers/get-localized-string'
 import { calculateTaxFromCart } from '../helpers/calculate-tax-from-cart'
 import { createBasicPrice } from '../helpers/create-basic-price'
@@ -26,6 +24,7 @@ import type {
 import { mapVariantsToShopin } from './variants'
 import { parseColorPair } from '../helpers/color-utils'
 import { cartFields } from '../cart-fields'
+import { calculateShippingDiscount, mapCartShipping } from './cart-shipping'
 
 const logger = new Logger('CartMapper')
 
@@ -72,23 +71,6 @@ function mapLineItemVariantAttributes(
 function mapBillingAddress(
   address: CartApiResponse['billingAddress']
 ): BillingAddressResponse | undefined {
-  if (!address) {
-    return undefined
-  }
-
-  // Use AddressBaseSchema directly - Zod handles salutation validation via enum
-  // Note: isDefaultShipping and isDefaultBilling are automatically excluded since they're not in the API response
-  const result = AddressBaseSchema.safeParse(address)
-  return result.success ? result.data : undefined
-}
-
-/**
- * Maps API address to contract shipping address
- * Uses Zod schema to validate address fields including salutation
- */
-function mapShippingAddress(
-  address: CartApiResponse['shippingAddress']
-): ShippingAddressResponse | undefined {
   if (!address) {
     return undefined
   }
@@ -204,20 +186,6 @@ export function calculateLineItemsDiscount(
   )
 }
 
-/** Shipping saving from a cart discount; the shipping price keeps the full and the reduced amount. */
-export function calculateShippingDiscount(
-  shippingInfo: CartApiResponse['shippingInfo']
-): number {
-  if (!shippingInfo?.discountedPrice) {
-    return 0
-  }
-  return Math.max(
-    0,
-    shippingInfo.price.centAmount -
-      shippingInfo.discountedPrice.value.centAmount
-  )
-}
-
 /**
  * Calculates subtotal from custom line items
  */
@@ -237,34 +205,6 @@ export function calculateCustomLineItemsSubtotal(
  */
 export function calculateItemCount(lineItems: LineItemResponse[]): number {
   return lineItems.reduce((sum, item) => sum + item.quantity, 0)
-}
-
-/**
- * Maps shipping info from API to contract
- * Only maps if shippingMethod is present to ensure we have a valid ID
- */
-function mapShippingInfo(
-  shippingInfo: CartApiResponse['shippingInfo'],
-  language: string
-): CartResponse['shippingInfo'] {
-  if (!shippingInfo || !shippingInfo.shippingMethod) {
-    return undefined
-  }
-
-  return {
-    shippingMethodId: shippingInfo.shippingMethod.id,
-    shippingMethodName: shippingInfo.shippingMethodName,
-    deliveryTime: getLocalizedString(
-      shippingInfo.shippingMethod.obj?.custom?.fields?.[
-        SHIPPING_METHOD_DELIVERY_TIME_FIELD
-      ],
-      language
-    ),
-    price: createBasicPrice(shippingInfo.price.centAmount, {
-      currency: shippingInfo.price.currencyCode,
-      discountedPriceInCents: shippingInfo.discountedPrice?.value.centAmount,
-    })!,
-  }
 }
 
 type ApiPayment = NonNullable<
@@ -397,7 +337,7 @@ export function mapCartToResponse(
     cart.discountOnTotalPrice?.discountedAmount.centAmount ?? 0
   const totalDiscountCents =
     lineItemsDiscountCents +
-    calculateShippingDiscount(cart.shippingInfo) +
+    calculateShippingDiscount(cart) +
     discountOnTotalCents
   const discountCents = totalDiscountCents > 0 ? totalDiscountCents : undefined
   const grandTotalCents =
@@ -406,7 +346,6 @@ export function mapCartToResponse(
   const currency = cart.totalPrice.currencyCode
   const itemCount = calculateItemCount(lineItems)
 
-  const shippingInfo = mapShippingInfo(cart.shippingInfo, language)
   const grandTotal = createBasicPrice(grandTotalCents, { currency })!
   // A field the contract refuses is left out, so one bad hook result cannot fail the whole cart
   const fields = Object.fromEntries(
@@ -433,8 +372,7 @@ export function mapCartToResponse(
     currency,
     itemCount,
     billingAddress: mapBillingAddress(cart.billingAddress),
-    shippingAddress: mapShippingAddress(cart.shippingAddress),
-    shippingInfo,
+    ...mapCartShipping(cart, language),
     paymentInfo: mapPaymentInfo(cart.paymentInfo, language, grandTotal),
     fields: Object.keys(fields).length > 0 ? fields : undefined,
   }

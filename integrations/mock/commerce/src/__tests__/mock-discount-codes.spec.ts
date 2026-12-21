@@ -158,6 +158,35 @@ describe('mock CartService discount codes', () => {
     assert.equal(cart.grandTotal.regularPriceInCents, 0)
   })
 
+  it('caps ORDER5 at the shipping of a split too, once the items are fully discounted', async () => {
+    const service = createCartService()
+    const { id } = await service.createCart()
+    const added = await service.addToCart(id, 'p-1')
+    await service.setShippingSplit(id, [
+      {
+        key: 'home',
+        address: {
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+          streetName: 'Main Street 1',
+          postalCode: '10115',
+          city: 'Berlin',
+          country: 'DE',
+          email: 'ada@example.com',
+        },
+        lines: [{ lineItemId: added.lineItems[0]?.id ?? '', quantity: 1 }],
+      },
+    ])
+    await service.setSplitShippingMethod(id, 'home', 'express')
+    await service.addDiscountCode(id, 'SAVE10')
+
+    const cart = await service.addDiscountCode(id, 'ORDER5')
+
+    assert.equal(cart.discountOnTotal?.regularPriceInCents, 300)
+    assert.equal(cart.discountAmount?.regularPriceInCents, 1000 + 300)
+    assert.equal(cart.grandTotal.regularPriceInCents, 0)
+  })
+
   it('carries the order discount and the reduced shipping into the order placed from the cart', async () => {
     const service = createCartService()
     const id = await cartWithItem(service)
