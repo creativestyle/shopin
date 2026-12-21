@@ -35,6 +35,16 @@ it('stops the server on an invalid SITE_URLS, naming the entry', async () => {
   expect(exit).toHaveBeenCalledWith(1)
 })
 
+it('stops the server on an invalid FRONTEND_URL without SITE_URLS, naming it', async () => {
+  delete process.env.SITE_URLS
+  process.env.FRONTEND_URL = 'not a url'
+  await register()
+  expect(fatal).toHaveBeenCalledWith(
+    expect.stringContaining('FRONTEND_URL "not a url" is not an absolute URL')
+  )
+  expect(exit).toHaveBeenCalledWith(1)
+})
+
 it('stops the server on a maintenance value it cannot read, naming the variable', async () => {
   process.env.MAINTENANCE_MODE = 'yes'
   await register()
