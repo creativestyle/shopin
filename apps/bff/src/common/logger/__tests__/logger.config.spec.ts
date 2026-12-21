@@ -52,18 +52,22 @@ describe('createLoggerConfig customProps', () => {
   function customProps(req: object) {
     const { pinoHttp } = createLoggerConfig()
     const props = (pinoHttp as { customProps: CustomProps }).customProps
-    return props(req as IncomingMessage, {} as ServerResponse)
+    // A real request always carries headers
+    return props(
+      { headers: {}, ...req } as IncomingMessage,
+      {} as ServerResponse
+    )
   }
 
   it('adds the exception the filter attached, with the BFF layer', () => {
-    const exception = { name: 'TypeError', message: 'boom', stack: 'at x' }
+    const exception = { status: 500, code: 'TypeError', frames: ['    at x'] }
 
     const props = customProps({ id: 'req-1', __nestException: exception })
 
     expect(props).toEqual({
       correlationId: 'req-1',
       layer: 'bff',
-      error: exception,
+      exception,
     })
   })
 

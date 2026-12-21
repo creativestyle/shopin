@@ -4,4 +4,4 @@ import 'server-only'
 // Do not import in client components.
 export { logger, createChildLogger } from './logger'
 export { CORRELATION_ID_HEADER } from '@config/constants'
-export { getCorrelationId } from './logger-context'
+export { getCorrelationId, getRequestLogger } from './logger-context'
