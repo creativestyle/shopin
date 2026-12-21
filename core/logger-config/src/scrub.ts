@@ -43,7 +43,8 @@ const safeErrorText = (text: string) => {
  * fetch system code such as ECONNREFUSED (from `cause.code`, or `error.cause.code` where a client keeps the fetch
  * failure on `error`), else the error's own string code, else the first string code in a platform answer's
  * `body.errors`, else the error's name. A string keeps only a leading status and its correlation id; any other
- * non-object is censored.
+ * non-object is censored. An `Error` with no status of its own keeps the status and correlation id that start its
+ * text, as a BFF client's error carries them.
  */
 function safeError(error: unknown) {
   if (typeof error === "string") {
@@ -58,10 +59,15 @@ function safeError(error: unknown) {
   type Fetched = { cause?: { code?: unknown } };
   const { statusCode, status, code, name, body, cause, response } =
     source as Record<string, unknown>;
-  const safeStatus =
+  const ownStatus =
     typeof statusCode === "number"
       ? statusCode
       : (status ?? (response as { status?: unknown } | undefined)?.status);
+  const fromText =
+    typeof ownStatus !== "number" && error instanceof Error
+      ? ERROR_TEXT.exec(error.message)
+      : null;
+  const safeStatus = fromText ? Number(fromText[1]) : ownStatus;
   const errors = (body as { errors?: { code?: unknown }[] } | undefined)
     ?.errors;
   const safeCode =
@@ -73,6 +79,7 @@ function safeError(error: unknown) {
   return {
     ...(typeof safeStatus === "number" && { status: safeStatus }),
     ...(safeCode && { code: safeCode }),
+    ...(fromText?.[2] && { correlationId: fromText[2] }),
   };
 }
 
@@ -133,8 +140,8 @@ export const scrubLog = (object: Record<string, unknown>) =>
   scrub(object, 0, new WeakSet()) as Record<string, unknown>;
 
 /**
- * pino `hooks.logMethod`: cleans the message text like any string value, and gives an error logged without a message
- * its name as the message (pino would copy the error's own text into `msg`).
+ * pino `hooks.logMethod`: cleans the message text like any string value, and gives an error (any object under `err`) logged
+ * without a message its string name, else `Error`, as the message (pino would copy the error's own text into `msg`).
  */
 export function scrubLogMethod(
   this: unknown,
@@ -145,8 +152,8 @@ export function scrubLogMethod(
   const error =
     first instanceof Error ? first : (first as { err?: unknown })?.err;
   const withMessage =
-    error instanceof Error && rest[0] === undefined
-      ? [first, error.name]
+    error instanceof Object && rest[0] === undefined
+      ? [first, asString((error as { name?: unknown }).name) ?? "Error"]
       : args;
   method.apply(
     this,

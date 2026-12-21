@@ -36,10 +36,7 @@ export class ContentfulCredentialsCheck implements CredentialsCheck {
         return false
       }
       new Logger('ContentfulCredentials').warn(
-        // only the status of a client error: graphql-request's error carries the whole request
-        error instanceof ClientError
-          ? { status: error.response.status }
-          : { err: error },
+        { err: error },
         'Could not check the Contentful credentials at start'
       )
       return true

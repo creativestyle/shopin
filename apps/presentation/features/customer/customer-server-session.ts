@@ -28,10 +28,7 @@ export async function getServerSession(): Promise<ServerSession> {
     const customer = await new CustomerService(bffFetch).getCurrentCustomer()
     return customer ? 'signed-in' : 'signed-out'
   } catch (error) {
-    logger.warn(
-      { error: error instanceof Error ? error.message : String(error) },
-      'Server session: customer fetch failed'
-    )
+    logger.warn({ err: error }, 'Server session: customer fetch failed')
     return 'unknown'
   }
 }

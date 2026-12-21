@@ -103,6 +103,58 @@ describe('BFF log lines', () => {
     }
   })
 
+  it.each([
+    [
+      'a plain object',
+      { message: 'failed for Jane Doe +49 170 1234567', status: 400 },
+      'Error',
+    ],
+    [
+      'a plain object with a name',
+      { name: 'HttpError', message: `failed for ${PERSONAL[2]}` },
+      'HttpError',
+    ],
+  ])(
+    'gives %s logged as err without a message its name, never its text',
+    (_, err, msg) => {
+      const { logger, lines } = bffLogger()
+      logger.error({ err })
+      expect(JSON.parse(lines[0]!).msg).toBe(msg)
+      for (const value of [PERSONAL[2], '+49 170 1234567']) {
+        expect(lines[0]).not.toContain(value)
+      }
+    }
+  )
+
+  it("keeps a BFF client error's status and correlation id from its text, nothing else of it", () => {
+    const { logger, lines } = bffLogger()
+    logger.error(
+      {
+        err: new Error(
+          `409 Conflict for ${PERSONAL[2]} (BFF POST /cart, correlationId: 0b6f3c1e-2d4a-4f8b-9c7d-1e2f3a4b5c6d)`
+        ),
+      },
+      'Cart update failed'
+    )
+    expect(JSON.parse(lines[0]!).err).toEqual({
+      status: 409,
+      code: 'Error',
+      correlationId: '0b6f3c1e-2d4a-4f8b-9c7d-1e2f3a4b5c6d',
+    })
+    expect(lines[0]).not.toContain(PERSONAL[2])
+    expect(lines[0]).not.toContain('/cart')
+  })
+
+  it('keeps the name of a TypeError and none of its text', () => {
+    const { logger, lines } = bffLogger()
+    logger.error(
+      { err: new TypeError(`Cannot read ${PERSONAL[0]}`) },
+      'Render failed'
+    )
+    expect(JSON.parse(lines[0]!).err).toEqual({ code: 'TypeError' })
+    expect(lines[0]).not.toContain(PERSONAL[0])
+  })
+
   it('keeps names, phones and street text of a failed call out of a warning logged with its error', () => {
     const { logger, lines } = bffLogger()
     const platformError = Object.assign(

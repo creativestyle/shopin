@@ -1,6 +1,7 @@
 import { describe, it, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { Logger } from '@nestjs/common'
+import { ClientError } from 'graphql-request'
 import { createGraphQLClient } from '../client/graphql-client.module'
 import { ContentfulGraphQLClientService } from '../client/contentful-graphql-client.service'
 import { ContentfulCredentialsCheck } from '../contentful-service-provider'
@@ -51,15 +52,15 @@ describe("Contentful's check at start", () => {
     ])
   })
 
-  it('logs only the status of a client error, which carries the whole request', async () => {
+  it('logs a client error as err, which the logger reduces, and no request text in the message', async () => {
     const warn = mock.method(Logger.prototype, 'warn', () => {})
     mock.method(globalThis, 'fetch', async () =>
       Response.json({ errors: [{ message: 'down' }] }, { status: 500 })
     )
     assert.equal(await provider().check(), true)
-    assert.deepEqual(warn.mock.calls[0].arguments, [
-      { status: 500 },
-      'Could not check the Contentful credentials at start',
-    ])
+    const [logged, message] = warn.mock.calls[0].arguments
+    assert.ok(logged.err instanceof ClientError)
+    assert.deepEqual(Object.keys(logged), ['err'])
+    assert.equal(message, 'Could not check the Contentful credentials at start')
   })
 })

@@ -100,10 +100,7 @@ async function getCartOrRedirect(): Promise<CartResponse | null> {
     if (error instanceof BffUnreachableError) {
       throw error
     }
-    logger.warn(
-      { error: error instanceof Error ? error.message : String(error) },
-      'Checkout server guard: cart fetch failed'
-    )
+    logger.warn({ err: error }, 'Checkout server guard: cart fetch failed')
   }
 
   if (!cart || cart.itemCount === 0) {

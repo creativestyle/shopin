@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common'
 import { ThrottlerException } from '@nestjs/throttler'
 import { HttpErrorFilter } from '../http-exception.filter'
-import { ZodError } from 'zod'
+import { z, ZodError } from 'zod'
 import { FrontendInputValidationException } from '../../validation/frontend-input-validation.exception'
 import { FrontendSafeException } from '../../errors/frontend-safe.exception'
 import type { PortErrorKind } from '@core/integration-kit'
@@ -89,7 +89,12 @@ describe('HttpErrorFilter', () => {
     const { host, getStatus, getJson, request } = createHttpHostMock()
     const filter = new HttpErrorFilter()
 
-    const zerr = new ZodError([])
+    let zerr: unknown
+    try {
+      z.object({ sku: z.string() }).parse({ sku: 1 })
+    } catch (error) {
+      zerr = error
+    }
     filter.catch(zerr, host)
 
     expect(getStatus()).toBe(500)
@@ -97,11 +102,10 @@ describe('HttpErrorFilter', () => {
       statusCode: 500,
       message: 'Internal server error',
     })
-    // zod 4 errors are not Error instances: no frames, and their name comes only through the raw-error fields
     expect(request.__nestException).toEqual({
       status: 500,
-      code: 'Error',
-      upstream: { code: 'ZodError' },
+      code: 'ZodError',
+      frames: expect.arrayContaining([expect.stringMatching(/^ {4}at /)]),
     })
   })
 
