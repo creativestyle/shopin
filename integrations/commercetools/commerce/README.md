@@ -107,6 +107,21 @@ The My Carts API that acts for the shopper has no action that adds or removes a 
 
 Every item of a `Multiple` cart must be sent to an address with a method before commercetools creates its order; payment does not start until it is (`unassignedQuantity`, `missingShippingMethod`). A quantity raised after the split stays partly unsent until the shopper splits again; a lowered one is taken from the last addresses first.
 
+## Stock when ordering
+
+The shop config's `inventoryMode` option sets the commercetools inventory mode of new carts. A cart keeps the mode it was created with, so a change applies to carts created after it; a cart created before keeps ordering in its old mode.
+
+```ts
+// config/shop/shopin.config.ts
+commerce: { use: "commercetools", options: { storeKeys: { … }, inventoryMode: "TrackOnly" } },
+```
+
+- `ReserveOnOrder` (the default): commercetools checks the stock when it creates the order and deducts it, and refuses an order for more than the available stock. An inventory entry with a restock period accepts the order as a back order instead.
+- `TrackOnly`: the order deducts the stock without checking it, so two shoppers can buy the last item.
+- `None`: stock is neither checked nor deducted, and the cart caps no line by stock.
+
+No mode holds stock while it sits in a cart. In `ReserveOnOrder` and `TrackOnly`, every variant the shop sells needs an inventory entry: without one, commercetools refuses the order. Stock is summed over all supply channels.
+
 ## Shipping method delivery time
 
 The delivery estimate shown next to each option in the checkout delivery step, on the order confirmation page and in the account's last-order summary comes from a custom field on the shipping method. Commercetools has no built-in field for it, so the project needs this custom Type:

@@ -56,7 +56,6 @@ import {
   findRejectedDiscountCode,
   toDiscountCodeError,
 } from '../helpers/discount-code'
-import { CART_INVENTORY_MODE } from '@config/constants'
 import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
 import { isNotFoundError } from '../helpers/is-not-found-error'
 import { isProductNotSoldError } from '../helpers/is-product-not-sold-error'
@@ -69,6 +68,7 @@ import {
   type ShopCartUpdateAction,
 } from '../schemas/cart-update-action'
 import { CartShippingMode } from '../config/shipping-mode'
+import { CartInventoryMode } from '../config/inventory-mode'
 import {
   currentEntries,
   rebuildShipping,
@@ -141,7 +141,9 @@ export class CartService {
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
     private readonly stores: CommercetoolsStores,
     // Absent where a test builds the service by hand: carts are then created in `Single` mode
-    @Optional() private readonly shippingMode?: CartShippingMode
+    @Optional() private readonly shippingMode?: CartShippingMode,
+    // Absent where a test builds the service by hand: carts are then created in `TrackOnly` mode
+    @Optional() private readonly inventoryMode?: CartInventoryMode
   ) {}
 
   get writableCartFields() {
@@ -530,7 +532,7 @@ export class CartService {
         body: {
           currency,
           country,
-          inventoryMode: CART_INVENTORY_MODE,
+          inventoryMode: this.inventoryMode?.mode ?? 'TrackOnly',
           shippingMode: this.shippingMode?.mode ?? 'Single',
         },
       })
