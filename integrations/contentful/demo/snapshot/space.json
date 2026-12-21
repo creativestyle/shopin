@@ -157,7 +157,7 @@
       "sys": {
         "id": "button",
         "type": "ContentType",
-        "publishedVersion": 5
+        "publishedVersion": 1
       },
       "displayField": "name",
       "name": "Button",
@@ -573,7 +573,7 @@
       "sys": {
         "id": "page",
         "type": "ContentType",
-        "publishedVersion": 5
+        "publishedVersion": 1
       },
       "displayField": "pageTitle",
       "name": "Page",
@@ -1545,7 +1545,7 @@
       "sys": {
         "id": "teaserVideo",
         "type": "ContentType",
-        "publishedVersion": 3
+        "publishedVersion": 1
       },
       "displayField": "title",
       "name": "Teaser Video",

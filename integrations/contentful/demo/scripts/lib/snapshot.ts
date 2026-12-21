@@ -152,7 +152,11 @@ export function snapshotOf(exported: Partial<Snapshot>): Snapshot {
         })
       )
       .sort((a, b) => Number(!!b.default) - Number(!!a.default)),
-    contentTypes: (exported.contentTypes ?? []).map(stable).sort(byId),
+    // a republish without a change leaves the snapshot as it was; a draft type stays unpublished
+    contentTypes: (exported.contentTypes ?? [])
+      .map(stable)
+      .map((type) => (type.sys.publishedVersion ? published(type) : type))
+      .sort(byId),
     editorInterfaces: (exported.editorInterfaces ?? [])
       .map(stable)
       .sort((a, b) =>

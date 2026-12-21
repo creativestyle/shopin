@@ -14,20 +14,34 @@ const TOKEN = 'secret-management-token-12345'
 
 const snapshot = {
   locales: [{ sys: { id: 'l1' }, code: 'en-US', default: true }],
-  contentTypes: [{ sys: { id: 'page' }, name: 'Page', fields: [] }],
+  contentTypes: [
+    { sys: { id: 'page' }, name: 'Page', fields: [{ id: 'title' }] },
+  ],
   editorInterfaces: [],
   entries: [],
   assets: [],
   tags: [],
 } as unknown as Snapshot
 
-/** A fake Contentful: the content types it is given, no entries, and 400 for anything else */
-function fakeContentful(contentTypes: string[]) {
+/**
+ * A fake Contentful: the content types it is given (by id, then field ids), no entries, and 400 for anything else; with
+ * no space at all, 404 for everything.
+ */
+function fakeContentful(contentTypes: Record<string, string[]> | 'no space') {
   const requests: string[] = []
   const server = createServer((request, response) => {
     requests.push(`${request.method} ${request.url}`)
     response.setHeader('content-type', 'application/json')
     const path = request.url?.split('?')[0] ?? ''
+    if (contentTypes === 'no space') {
+      response.statusCode = 404
+      return response.end(
+        JSON.stringify({
+          sys: { type: 'Error', id: 'NotFound' },
+          message: 'The resource could not be found.',
+        })
+      )
+    }
     // as Contentful answers it
     if (path.endsWith('/assets') && request.url?.includes('contentType')) {
       response.statusCode = 400
@@ -36,7 +50,10 @@ function fakeContentful(contentTypes: string[]) {
       )
     }
     if (request.method === 'GET' && path.endsWith('/content_types')) {
-      const items = contentTypes.map((id) => ({ sys: { id } }))
+      const items = Object.entries(contentTypes).map(([id, fields]) => ({
+        sys: { id },
+        fields: fields.map((field) => ({ id: field })),
+      }))
       return response.end(JSON.stringify({ items, total: items.length }))
     }
     if (
@@ -71,7 +88,7 @@ describe('against Contentful', () => {
   const quiet = { log: () => {} }
 
   describe('a space with foreign content', () => {
-    const fake = fakeContentful(['page', 'blogPost'])
+    const fake = fakeContentful({ page: ['title'], blogPost: ['title'] })
     let target: Target
     before(async () => (target = await listen(fake.server)))
     after(() => fake.server.close())
@@ -90,8 +107,49 @@ describe('against Contentful', () => {
     })
   })
 
+  describe("a space whose own type has the snapshot's id", () => {
+    const fake = fakeContentful({ page: ['title', 'author'] })
+    let target: Target
+    before(async () => (target = await listen(fake.server)))
+    after(() => fake.server.close())
+
+    it('is refused by its fields, and only read', async () => {
+      const lines: string[] = []
+      const loaded = await loadDemoData(snapshot, {
+        ...contentfulSteps(target),
+        log: (line) => lines.push(line),
+      })
+      assert.equal(loaded, false)
+      assert.match(lines[0]!, /content type "page" \(fields author\)/)
+      assert.deepEqual(
+        fake.requests.filter((line) => !line.startsWith('GET ')),
+        []
+      )
+    })
+  })
+
+  describe('a space or environment that does not exist', () => {
+    const fake = fakeContentful('no space')
+    let target: Target
+    before(async () => (target = await listen(fake.server)))
+    after(() => fake.server.close())
+
+    it('names the variables to check', async () => {
+      const error = await contentfulSteps(target)
+        .readSpace()
+        .then(
+          () => undefined,
+          (caught: unknown) => caught
+        )
+      assert.match(
+        describeError(error),
+        /no such space or environment: check CONTENTFUL_SPACE and CONTENTFUL_ENVIRONMENT/
+      )
+    })
+  })
+
   describe('an import that fails', () => {
-    const fake = fakeContentful([])
+    const fake = fakeContentful({})
     let target: Target
     let cwd: string
     const start = process.cwd()

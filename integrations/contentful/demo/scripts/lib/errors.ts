@@ -11,6 +11,9 @@ export function describeError(error: unknown): string {
   if (name === 'AccessTokenInvalid') {
     return 'Contentful rejected the management token'
   }
+  if (name === 'NotFound') {
+    return 'Contentful has no such space or environment: check CONTENTFUL_SPACE and CONTENTFUL_ENVIRONMENT in .env'
+  }
   if (typeof message === 'string' && !message.trimStart().startsWith('{')) {
     return message
   }

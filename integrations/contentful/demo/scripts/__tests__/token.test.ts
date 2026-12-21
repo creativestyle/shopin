@@ -31,4 +31,20 @@ describe('the management token', () => {
     )
     assert.equal(output.read(), null)
   })
+
+  it('is typed without echo, takes backspace, and gives the terminal back', async () => {
+    const rawMode: boolean[] = []
+    const input = Object.assign(new PassThrough(), {
+      isTTY: true,
+      setRawMode: (mode: boolean) => rawMode.push(mode),
+    })
+    const output = new PassThrough()
+    const answer = askHidden('token: ', input as unknown as ReadStream, output)
+    input.write('ab\u007fc\r')
+    assert.equal(await answer, 'ac')
+    assert.deepEqual(rawMode, [true, false])
+    assert.equal(input.listenerCount('data'), 0)
+    assert.equal(input.isPaused(), true)
+    assert.equal(output.read().toString(), 'token: \n')
+  })
 })

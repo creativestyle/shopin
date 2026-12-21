@@ -63,7 +63,10 @@ export async function readSpace(target: Target): Promise<SpaceContent> {
   // assets have no content type: asking for one is an InvalidQuery
   const assets = await all((params) => client.asset.getMany(params), SYS)
   return {
-    contentTypes: contentTypes.items.map(({ sys }) => sys.id),
+    contentTypes: contentTypes.items.map(({ sys, fields }) => ({
+      id: sys.id,
+      fields: fields.map((field) => field.id),
+    })),
     entries: entries.map((sys) => ({
       id: sys.id,
       contentType: sys.contentType?.sys.id ?? '',

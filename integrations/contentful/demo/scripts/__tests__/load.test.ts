@@ -9,7 +9,7 @@ import type { Snapshot } from '../lib/snapshot'
 
 const snapshot = {
   locales: [],
-  contentTypes: [{ sys: { id: 'page' } }],
+  contentTypes: [{ sys: { id: 'page' }, fields: [{ id: 'title' }] }],
   editorInterfaces: [],
   entries: [{ sys: { id: 'home', contentType: { sys: { id: 'page' } } } }],
   assets: [{ sys: { id: 'hero' } }],
@@ -17,8 +17,9 @@ const snapshot = {
 } as Snapshot
 
 const empty: SpaceContent = { contentTypes: [], entries: [], assets: [] }
+const page = { id: 'page', fields: ['title'] }
 const loaded = (published = true): SpaceContent => ({
-  contentTypes: ['page'],
+  contentTypes: [page],
   entries: [{ id: 'home', contentType: 'page', published }],
   assets: [{ id: 'hero', published: true }],
 })
@@ -56,7 +57,7 @@ describe('loading the demo state', () => {
 
   it('refuses a space with foreign content before any write, naming it', async () => {
     const { fake, imported, lines } = steps({
-      contentTypes: ['page', 'blogPost'],
+      contentTypes: [page, { id: 'blogPost', fields: ['title'] }],
       entries: [
         { id: 'home', contentType: 'page', published: true },
         { id: 'post1', contentType: 'blogPost', published: true },
@@ -69,10 +70,32 @@ describe('loading the demo state', () => {
     assert.match(lines[0]!, /into an empty space/)
   })
 
+  it("refuses a space's own type that has the snapshot's id, naming its fields", async () => {
+    const { fake, imported, lines } = steps({
+      ...empty,
+      contentTypes: [{ id: 'page', fields: ['title', 'author', 'body'] }],
+    })
+    assert.equal(await loadDemoData(snapshot, fake), false)
+    assert.equal(imported(), 0)
+    assert.match(lines[0]!, /content type "page" \(fields author, body\)/)
+  })
+
+  it('imports into a type with fewer fields than the snapshot', async () => {
+    const { fake, imported } = steps({
+      ...empty,
+      contentTypes: [{ id: 'page', fields: [] }],
+    })
+    assert.equal(await loadDemoData(snapshot, fake), true)
+    assert.equal(imported(), 1)
+  })
+
   it('names how many more it found past the first ten', async () => {
     const { fake, lines } = steps({
       ...empty,
-      contentTypes: Array.from({ length: 12 }, (_, i) => `type${i}`),
+      contentTypes: Array.from({ length: 12 }, (_, i) => ({
+        id: `type${i}`,
+        fields: [],
+      })),
     })
     await loadDemoData(snapshot, fake)
     assert.match(lines[0]!, /and 2 more/)

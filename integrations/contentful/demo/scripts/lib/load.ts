@@ -6,9 +6,15 @@ export interface SpaceItem {
   published: boolean
 }
 
+/** A content type of a space, with the ids of its fields */
+export interface SpaceType {
+  id: string
+  fields: string[]
+}
+
 /** What a space holds, as far as the refusal and the check after the import look */
 export interface SpaceContent {
-  contentTypes: string[]
+  contentTypes: SpaceType[]
   entries: (SpaceItem & { contentType: string })[]
   assets: SpaceItem[]
 }
@@ -25,14 +31,29 @@ const named = (found: string[]) =>
   found.slice(0, NAMED).join(', ') +
   (found.length > NAMED ? ` and ${found.length - NAMED} more` : '')
 
-/** The content types and entries of `space` that are not in `snapshot`, each named. */
+const fieldIds = (type: Snapshot['contentTypes'][number]) =>
+  ((type['fields'] ?? []) as { id: string }[]).map((field) => field.id)
+
+/**
+ * The content types and entries of `space` that are not in `snapshot`, each named: a content type with a snapshot id
+ * counts when it has a field the snapshot's lacks.
+ */
 export function foreignContent(snapshot: Snapshot, space: SpaceContent) {
-  const types = new Set(snapshot.contentTypes.map((type) => type.sys.id))
+  const types = new Map(
+    snapshot.contentTypes.map((type) => [type.sys.id, new Set(fieldIds(type))])
+  )
   const entries = new Set(snapshot.entries.map((entry) => entry.sys.id))
   return [
-    ...space.contentTypes
-      .filter((id) => !types.has(id))
-      .map((id) => `content type "${id}"`),
+    ...space.contentTypes.flatMap(({ id, fields }) => {
+      const known = types.get(id)
+      if (!known) {
+        return [`content type "${id}"`]
+      }
+      const own = fields.filter((field) => !known.has(field))
+      return own.length
+        ? [`content type "${id}" (fields ${own.join(', ')})`]
+        : []
+    }),
     ...space.entries
       .filter(({ id }) => !entries.has(id))
       .map(({ id, contentType }) => `entry ${id} (${contentType})`),

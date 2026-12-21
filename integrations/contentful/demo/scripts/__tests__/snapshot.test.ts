@@ -17,6 +17,7 @@ const exported = {
   ],
   contentTypes: [
     { sys: { id: 'page', updatedAt: 'x', publishedVersion: 4 }, fields: [] },
+    { sys: { id: 'draft' }, fields: [] },
   ],
   entries: [
     {
@@ -73,10 +74,11 @@ describe('the snapshot of an export', () => {
   })
 
   it('leaves out what changes on every save, and keeps what publishing needs', () => {
-    assert.deepEqual(snapshot.contentTypes[0]!.sys, {
+    assert.deepEqual(snapshot.contentTypes[1]!.sys, {
       id: 'page',
-      publishedVersion: 4,
+      publishedVersion: 1,
     })
+    assert.deepEqual(snapshot.contentTypes[0]!.sys, { id: 'draft' })
     assert.deepEqual(snapshot.entries[1]!.sys, {
       id: 'b',
       contentType: { sys: { id: 'page' } },
@@ -191,6 +193,16 @@ describe('content type changes', () => {
         of(['page', 'Page'], ['link', 'Link 2'], ['new', 'New'])
       ),
       { added: ['new'], changed: ['link'], removed: ['old'] }
+    )
+  })
+
+  it('names none for a content type published again without a change', () => {
+    const exportOf = (publishedVersion: number) => ({
+      contentTypes: [{ sys: { id: 'page', publishedVersion }, name: 'Page' }],
+    })
+    assert.deepEqual(
+      contentTypeChanges(snapshotOf(exportOf(3)), snapshotOf(exportOf(5))),
+      { added: [], changed: [], removed: [] }
     )
   })
 })
