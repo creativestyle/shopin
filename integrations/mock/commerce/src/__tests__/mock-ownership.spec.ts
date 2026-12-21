@@ -37,7 +37,7 @@ function createServices() {
     sessions,
     enUsMockApi
   )
-  const paidOrder = new PaidOrderService(logger as never)
+  const paidOrder = new PaidOrderService(logger as never, enUsMockApi)
 
   return {
     useToken: (token?: string) => {

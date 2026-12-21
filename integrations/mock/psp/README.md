@@ -8,8 +8,9 @@ payment ends, and the provider returns them to the shop's one return route.
 ## What's included
 
 - `@integrations/mock-psp` — the psp port the BFF serves (`src/port`, built to CommonJS for the BFF): the mock payment
-  methods, `createPayment` (a payment for the cart's total and the link to the pretend page) and `getPaymentResult`.
-  Payments live in BFF memory.
+  methods, `createPayment` (a payment for the cart's total and the link to the pretend page), `getPaymentResult`,
+  `cancelPayment` and `cancelOrRefundPayment` (a paid payment refunded once, however often it is asked). Payments and
+  refunds live in BFF memory.
 - `@integrations/mock-psp/page` — `PaymentPage`, the pretend provider page (a Server Component, `PaymentPageProps`).
   `npm run setup` re-exports it in the storefront's `lib/integrations.generated.ts`, and the storefront's route
   `/demo/payment/<payment id>` renders it.
@@ -31,15 +32,20 @@ The page imitates a foreign site, so its copy is not translated.
 `POST /bff/payment/notify` takes only `{ paymentId }` and asks the mock for the payment's state again. It does not
 read a real provider's notification (the provider's own body and signature); that comes with the first real provider.
 
-**Known limit:** an order does not record the payment that paid it, so a second paid payment for the same cart goes
-unnoticed. Recording it, locking the cart while paying and refunding a mismatch come with the first real provider.
+A paid payment the shop does not order (the cart changed after payment started, or the commerce integration refused
+the order) is refunded: the mock records one refund per payment and still reads it as paid. With
+`MOCK_PSP_TEST_HOOKS=true`, `GET /bff/mock-psp/payments/<payment id>/refunds` lists the payment's refund (none or one),
+for tests; anyone could read it there, so set it on test stacks only.
 
 ## Replacing it with a real provider
 
 The shop orders a cart only when the payment integration's `getPaymentResult` says the payment is paid or authorized
 for the cart's current total. A real provider implements the same psp port. The commerce integrations replace a
 payment whose amount no longer matches the cart (or whose method the shopper changes) only for the demo provider; for
-any other provider with a successful transaction they refuse with 409.
+any other provider with a successful transaction they refuse with 409. A payment the shop does not order is given
+back through `cancelOrRefundPayment` (void an authorization, refund a charge), which the BFF may ask more than once:
+the provider gives it back once. `paymentContract` from `@core/integration-kit/testing` checks the port, as
+`src/__tests__/contract.spec.ts` does for the mock.
 
 ## License
 

@@ -1,6 +1,6 @@
 // Payment by redirect and return on the built BFF, mock commerce and mock psp: payment starts only for the caller's
 // own cart, and an order exists only once the payment integration says the cart is paid, whether the shopper's
-// return or the provider's notification asks first.
+// return or the provider's notification asks first; a paid payment the cart's order refuses is refunded once.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
@@ -9,6 +9,7 @@ import request from 'supertest'
 import { nestApp } from './support/nest-app.mjs'
 import { browser as sharedBrowser } from './support/browser.mjs'
 
+process.env.MOCK_PSP_TEST_HOOKS = 'true'
 const { cases: CASES, server } = await nestApp()
 // The mock psp's pending payment turns paid after 3 s (PENDING_CONFIRMATION_MS)
 const CONFIRMED = 3500
@@ -67,6 +68,22 @@ async function startPayment(shopper, body) {
 const notify = (body) =>
   request(server()).post('/bff/payment/notify').send(body)
 
+/** What the mock psp gave back of the payment: its back office (MOCK_PSP_TEST_HOOKS). */
+async function refundsOf(paymentId) {
+  const response = await request(server()).get(
+    `/bff/mock-psp/payments/${encodeURIComponent(paymentId)}/refunds`
+  )
+  assert.equal(response.status, 200, JSON.stringify(response.body))
+  return response.body
+}
+
+/** Each turns the cart of a started payment into one the commerce integration will not order once it is paid. */
+const REFUSALS = {
+  'the cart changed after payment started, so the amount paid differs': (
+    shopper
+  ) => shopper.addItem('p-2'),
+}
+
 test(
   "payment starts for the caller's own cart, whatever cart id the request names",
   CASES,
@@ -122,6 +139,7 @@ test('a paid payment creates its order once', CASES, async () => {
   assert.deepEqual(await shopper.returnFrom(undefined, 'failed'), first)
 
   assert.equal(await shopper.orders(), 1)
+  assert.deepEqual(await refundsOf(paymentId), [])
 })
 
 test(
@@ -263,18 +281,59 @@ test(
   }
 )
 
+for (const [refusal, refuse] of Object.entries(REFUSALS)) {
+  test(
+    `a paid payment whose order is refused (${refusal}) orders nothing and has exactly one refund, however often it is settled`,
+    CASES,
+    async () => {
+      const shopper = browser()
+      await shopper.signUpAndIn()
+      const paymentId = await startPayment(shopper)
+      const { id: cartId, grandTotal } = (
+        await shopper.send('get', '/bff/cart')
+      ).body
+      await refuse(shopper)
+
+      assert.equal(
+        (await shopper.returnFrom(paymentId, 'paid')).status,
+        'unordered'
+      )
+      // The provider's notification and a reload settle it once more, at once
+      const [notified, reloaded] = await Promise.all([
+        notify({ paymentId }),
+        shopper.returnFrom(paymentId),
+      ])
+      assert.equal(notified.status, 204)
+      assert.equal(reloaded.status, 'unordered')
+
+      assert.equal(await shopper.orders(), 0)
+      assert.ok((await shopper.lineItems()) > 0, 'the cart stays')
+      assert.deepEqual(await refundsOf(paymentId), [
+        { paymentId, cartId, amount: grandTotal, kind: 'refunded' },
+      ])
+    }
+  )
+}
+
 test(
-  'a cart changed after payment started is not ordered for the amount paid',
+  "a pending payment refused at the provider's confirmation is refunded once there; the return shows it unordered",
   CASES,
   async () => {
     const shopper = browser()
+    await shopper.signUpAndIn()
     const paymentId = await startPayment(shopper)
+    assert.equal(
+      (await shopper.returnFrom(paymentId, 'pending')).status,
+      'pending'
+    )
     await shopper.addItem('p-2')
 
-    assert.equal(
-      (await shopper.returnFrom(paymentId, 'paid')).status,
-      'unordered'
-    )
-    assert.equal(await shopper.lineItems(), 2)
+    // The confirmation settles it in-process, with the shopper gone
+    await sleep(CONFIRMED)
+    assert.equal((await refundsOf(paymentId)).length, 1)
+    assert.equal((await shopper.returnFrom(paymentId)).status, 'unordered')
+
+    assert.equal(await shopper.orders(), 0)
+    assert.equal((await refundsOf(paymentId)).length, 1)
   }
 )

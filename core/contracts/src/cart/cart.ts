@@ -301,6 +301,23 @@ export class InsufficientStockError extends Error {
   }
 }
 
+/** Whether a line asks for more than its stock; a line without `maxQuantity` tracks none and never does. */
+export function isAboveStock<
+  Line extends Pick<LineItemResponse, 'quantity' | 'maxQuantity'>,
+>(line: Line): line is Line & { maxQuantity: number } {
+  return line.maxQuantity !== undefined && line.quantity > line.maxQuantity
+}
+
+/** The BFF's 400 body for a payment refused to start while lines ask for more than their stock: those lines' ids. */
+export const QuantityAboveStockResponseSchema = z.object({
+  reason: z.literal('quantityAboveStock'),
+  details: z.object({ lineItemIds: z.array(z.string()).min(1) }),
+})
+
+export type QuantityAboveStockResponse = z.infer<
+  typeof QuantityAboveStockResponseSchema
+>
+
 /** Thrown when the cart changed after the version the caller checked. */
 export class CartVersionConflictError extends Error {
   constructor() {

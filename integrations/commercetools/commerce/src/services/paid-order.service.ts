@@ -2,6 +2,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   Scope,
   UnprocessableEntityException,
@@ -14,6 +15,7 @@ import type {
 import { isSameAmount } from '@core/contracts/core/basic-price'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderResponseSchema } from '@core/contracts/order/order'
+import { orderOutOfStockResponse } from '@core/contracts/order/order-out-of-stock'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type {
@@ -23,10 +25,13 @@ import type {
 import { ServerClientService } from '@integrations/commercetools-core'
 import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
 import { OrderApiResponseSchema } from '../schemas/order'
-import { attemptState, mapCartToResponse } from '../mappers/cart'
+import { attemptState, mapCartToResponse, refundMark } from '../mappers/cart'
 import { mapOrderToResponse } from '../mappers/order'
 import { isNotFoundError } from '../helpers/is-not-found-error'
 import { hasStatusCode } from '../helpers/has-status-code'
+import { outOfStockLineIds } from '../helpers/out-of-stock-error'
+import { fetchStockByKey, toStockKey } from '../helpers/inventory-stock'
+import { toMaxQuantity } from '../helpers/variant-stock'
 import { OrderService } from './order.service'
 
 const expand = OrderService.ORDER_EXPAND
@@ -93,37 +98,152 @@ export class PaidOrderService implements PaidOrderPort {
     }
   }
 
-  /**
-   * Records what the provider took, if not yet, and a release of it the payment service has not accepted yet (a
-   * Refund, or a CancelAuthorization for an authorization): an operator, a refund job or a connector picks it up. A
-   * cart that is gone (commercetools deletes idle carts) leaves its Payments behind.
-   */
-  async markRefundDue(cartId: string, payment: ConfirmedPayment) {
-    const raw = await this.getRawCart(cartId).catch((error: unknown) => {
+  /** The cart, or undefined when it is gone (commercetools deletes idle carts). */
+  private async cartOrNone(cartId: string) {
+    return this.getRawCart(cartId).catch((error: unknown) => {
       if (error instanceof NotFoundException) {
         return undefined
       }
       throw error
     })
-    // A Payment outlives its cart, and leaves it when a method change raced its start: then found by itself
+  }
+
+  /** The cart's attempt of the payment, else the Payment by itself: it outlives its cart. */
+  private async attemptOf(cartId: string, paymentId: string) {
+    const raw = await this.cartOrNone(cartId)
+    // A Payment also leaves its cart when a method change raced its start
     const attempt =
-      (raw && findAttempt(CartApiResponseSchema.parse(raw), payment.id)) ||
-      (await this.findPayment(payment.id))
+      (raw && findAttempt(CartApiResponseSchema.parse(raw), paymentId)) ||
+      (await this.findPayment(paymentId))
+    return { raw, attempt }
+  }
+
+  /**
+   * Records what the provider took, if not yet, and a release of it in state Initial (a Refund, or a
+   * CancelAuthorization for an authorization) until markRefunded records it given back; one left Initial is for an
+   * operator, a refund job or a connector. Then closes the cart to orders read before the mark (closeToOrders).
+   */
+  async markRefundDue(cartId: string, payment: ConfirmedPayment) {
+    const { raw, attempt } = await this.attemptOf(cartId, payment.id)
     const state = attemptState(attempt?.obj)
-    if (!attempt?.obj || state === 'refundDue') {
+    if (
+      !attempt?.obj ||
+      (await this.paidTheOrder(cartId, raw?.cartState, state, payment.id))
+    ) {
       return
     }
-    const authorized = payment.status === 'authorized'
+    const marking = state !== 'refundDue'
+    if (marking) {
+      const authorized = payment.status === 'authorized'
+      try {
+        await this.addTransactions(attempt.id, attempt.obj.version, payment, [
+          ...(state === 'started'
+            ? [{ type: taken(payment), state: 'Success' as const }]
+            : []),
+          {
+            type: authorized ? 'CancelAuthorization' : 'Refund',
+            state: 'Initial',
+          },
+        ])
+      } catch (error) {
+        throw refusal(error)
+      }
+    }
+    if (raw?.cartState === 'Active') {
+      await this.closeToOrders(cartId, raw.version, marking ? payment : null)
+    }
+  }
+
+  /** Whether the attempt, recorded paid, is the one the cart's order names (findOrder). */
+  private async paidTheOrder(
+    cartId: string,
+    cartState: string | undefined,
+    state: string,
+    paymentId: string
+  ) {
+    return (
+      cartState === 'Ordered' &&
+      state === 'paid' &&
+      (await this.findOrder(cartId))?.paymentId === paymentId
+    )
+  }
+
+  /**
+   * Changes the cart's version from the one read before the mark: commercetools refuses an order of an older version,
+   * so an order already being created with this payment fails and its retry finds the mark. A cart ordered meanwhile
+   * whose order names no other payment was ordered by this one (`marked`): the mark just added is withdrawn.
+   */
+  private async closeToOrders(
+    cartId: string,
+    version: number,
+    marked: ConfirmedPayment | null
+  ) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await this.serverClientService
+          .getClient()
+          .carts()
+          .withId({ ID: cartId })
+          .post({ body: { version, actions: [{ action: 'recalculate' }] } })
+          .execute()
+        return
+      } catch (error) {
+        // 409: changed since read; 400: no longer active (ordered)
+        const changed =
+          hasStatusCode(error) &&
+          (error.statusCode === 409 || error.statusCode === 400)
+        if (!changed || attempt >= 3) {
+          throw refusal(error)
+        }
+      }
+      const now = await this.cartOrNone(cartId)
+      if (now?.cartState === 'Ordered') {
+        if (marked && !(await this.findOrder(cartId))?.paymentId) {
+          await this.changeMark(cartId, marked, 'Failure')
+        }
+        return
+      }
+      if (now?.cartState !== 'Active') {
+        return
+      }
+      version = now.version
+    }
+  }
+
+  /** Turns the attempt's refund-due mark Success: the payment integration gave the payment back. */
+  async markRefunded(cartId: string, payment: ConfirmedPayment) {
+    await this.changeMark(cartId, payment, 'Success')
+  }
+
+  /** Settles the attempt's refund-due mark: Success once given back, Failure when withdrawn (it paid the order). */
+  private async changeMark(
+    cartId: string,
+    payment: ConfirmedPayment,
+    state: 'Success' | 'Failure'
+  ) {
+    const { attempt } = await this.attemptOf(cartId, payment.id)
+    const mark = refundMark(attempt?.obj)
+    if (!attempt?.obj || !mark || mark.state !== 'Initial') {
+      return
+    }
     try {
-      await this.addTransactions(attempt.id, attempt.obj.version, payment, [
-        ...(state === 'started'
-          ? [{ type: taken(payment), state: 'Success' as const }]
-          : []),
-        {
-          type: authorized ? 'CancelAuthorization' : 'Refund',
-          state: 'Initial',
-        },
-      ])
+      await this.serverClientService
+        .getClient()
+        .payments()
+        .withId({ ID: attempt.id })
+        .post({
+          body: {
+            version: attempt.obj.version,
+            actions: [
+              {
+                action: 'changeTransactionState',
+                transactionId: mark.id,
+                state,
+              },
+            ],
+          },
+        })
+        .execute()
     } catch (error) {
       throw refusal(error)
     }
@@ -200,7 +320,49 @@ export class PaidOrderService implements PaidOrderPort {
         .execute()
       return this.toOrder(response.body)
     } catch (error) {
-      throw refusal(error)
+      const lineItemIds = outOfStockLineIds(error)
+      throw lineItemIds
+        ? await this.outOfStock(parsed, lineItemIds)
+        : refusal(error)
+    }
+  }
+
+  /** The lines refused for stock, each with its stock now; the neutral refusal when the stock cannot be read. */
+  private async outOfStock(cart: CartApiResponse, lineItemIds: string[]) {
+    const lines = lineItemIds.map((id) => ({
+      lineItemId: id,
+      line: cart.lineItems?.find((line) => line.id === id),
+    }))
+    const skus = [
+      ...new Set(lines.flatMap(({ line }) => line?.variant?.sku ?? [])),
+    ]
+    try {
+      const stock =
+        skus.length > 0
+          ? await fetchStockByKey(this.serverClientService.getClient(), skus)
+          : new Map<string, number>()
+      return new UnprocessableEntityException(
+        orderOutOfStockResponse(
+          lines.map(({ lineItemId, line }) => {
+            const sku = line?.variant?.sku
+            const available = sku
+              ? stock.get(toStockKey(sku, line?.supplyChannel?.id))
+              : undefined
+            // No inventory entry: none can be ordered
+            return {
+              lineItemId,
+              availableQuantity: toMaxQuantity(available ?? 0),
+            }
+          })
+        )
+      )
+    } catch (error) {
+      Logger.warn(
+        'Failed to read the stock of lines refused for stock',
+        error,
+        PaidOrderService.name
+      )
+      return new UnprocessableEntityException('The cart cannot be ordered')
     }
   }
 

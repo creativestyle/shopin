@@ -1,3 +1,4 @@
+import { CART_LINE_ITEM_MAX_QUANTITY } from '@config/constants'
 import { ProductService } from '../product/product.service'
 
 interface ProductServicePort {
@@ -64,6 +65,47 @@ describe('ProductService', () => {
       product: { id: 'p1' },
       breadcrumb: [{ label: 'Home', path: '/' }],
       seo: { metaTitle: 'Product title' },
+    })
+  })
+
+  describe('getProductStock', () => {
+    const withSaleStatus = (getSaleStatus: jest.Mock) =>
+      factory.getServices.mockReturnValue({
+        productService: { getSaleStatus },
+      } as unknown as Services)
+
+    it('reads each variant of the product and answers its stock, capped like the page', async () => {
+      const getSaleStatus = jest
+        .fn()
+        .mockResolvedValue([
+          { sold: true, availableQuantity: 0 },
+          { sold: true, availableQuantity: CART_LINE_ITEM_MAX_QUANTITY + 1 },
+          { sold: true },
+        ])
+      withSaleStatus(getSaleStatus)
+
+      const stock = await service.getProductStock('p1', ['1', '2', '3'])
+
+      expect(getSaleStatus).toHaveBeenCalledWith([
+        { productId: 'p1', variantId: '1' },
+        { productId: 'p1', variantId: '2' },
+        { productId: 'p1', variantId: '3' },
+      ])
+      expect(stock).toStrictEqual({
+        variants: [
+          { id: '1', availableQuantity: 0 },
+          { id: '2', availableQuantity: CART_LINE_ITEM_MAX_QUANTITY },
+          { id: '3' },
+        ],
+      })
+    })
+
+    it('answers no stock for a variant that is no longer sold', async () => {
+      withSaleStatus(jest.fn().mockResolvedValue([{ sold: false }]))
+
+      await expect(service.getProductStock('p1', ['1'])).resolves.toStrictEqual(
+        { variants: [{ id: '1', availableQuantity: 0 }] }
+      )
     })
   })
 })

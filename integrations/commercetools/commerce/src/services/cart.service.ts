@@ -51,7 +51,6 @@ import { mapCartToResponse, type LineItemProducts } from '../mappers/cart'
 import { fetchLineItemProducts } from '../helpers/line-item-products'
 import { CART_TYPE_KEY, cartFields } from '../cart-fields'
 import { mapShippingMethodsToResponse } from '../mappers/shipping-method'
-import { buildInClause } from '../helpers/build-in-clause'
 import {
   findRejectedDiscountCode,
   toDiscountCodeError,
@@ -61,6 +60,7 @@ import { isNotFoundError } from '../helpers/is-not-found-error'
 import { isProductNotSoldError } from '../helpers/is-product-not-sold-error'
 import { offeredVariants } from '../helpers/assortment'
 import { toMaxQuantity, variantStock } from '../helpers/variant-stock'
+import { fetchStockByKey, toStockKey } from '../helpers/inventory-stock'
 import {
   CartUpdateActionSchema,
   ShopCartUpdateActionSchema,
@@ -86,10 +86,6 @@ interface GetCartOptions extends ContractGetCartOptions {
 interface KnownCartVersion {
   version: number
   reread: () => Promise<number | undefined>
-}
-
-function toStockKey(sku: string, supplyChannelId?: string): string {
-  return JSON.stringify([sku, supplyChannelId ?? null])
 }
 
 /** Every line in full, as a `Multiple` cart's one address takes them. */
@@ -133,7 +129,6 @@ export class CartService {
     // Required to read the shopper-facing code; CT returns only a reference id otherwise.
     'discountCodes[*].discountCode',
   ] satisfies string[]
-  private static readonly INVENTORY_PAGE_LIMIT = 500
 
   constructor(
     private readonly userClientService: UserClientService,
@@ -286,7 +281,10 @@ export class CartService {
     }
 
     try {
-      const stockByKey = await this.getStockByKey([...skus])
+      const stockByKey = await fetchStockByKey(
+        this.serverClientService.getClient(),
+        [...skus]
+      )
       const maxQuantities = new Map<string, number>()
       for (const [lineItemId, stockKey] of stockKeyByLineItemId) {
         const availableQuantity = stockByKey.get(stockKey)
@@ -302,43 +300,6 @@ export class CartService {
         CartService.name
       )
       return undefined
-    }
-  }
-
-  private async getStockByKey(skus: string[]): Promise<Map<string, number>> {
-    const client = this.serverClientService.getClient()
-    const stockByKey = new Map<string, number>()
-    let offset = 0
-
-    while (true) {
-      const response = await client
-        .inventory()
-        .get({
-          queryArgs: {
-            where: buildInClause('sku', skus),
-            limit: CartService.INVENTORY_PAGE_LIMIT,
-            offset,
-          },
-        })
-        .execute()
-
-      const results = response.body.results ?? []
-
-      for (const entry of results) {
-        if (entry.sku == null || entry.availableQuantity == null) {
-          continue
-        }
-        stockByKey.set(
-          toStockKey(entry.sku, entry.supplyChannel?.id),
-          entry.availableQuantity
-        )
-      }
-
-      if (results.length < CartService.INVENTORY_PAGE_LIMIT) {
-        return stockByKey
-      }
-
-      offset += results.length
     }
   }
 

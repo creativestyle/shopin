@@ -4,6 +4,10 @@ import {
   ProductSlugSchema,
   VariantIdSchema,
 } from '@core/contracts/product/product-page'
+import {
+  ProductStockResponse,
+  ProductStockResponseSchema,
+} from '@core/contracts/product/product-stock'
 import { BaseService } from '@/lib/bff/services/base-service'
 import type { BffCacheOptions } from '@/lib/bff/bff-cache-options'
 
@@ -29,5 +33,17 @@ export class ProductService extends BaseService {
       }
     )
     return ProductPageResponseSchema.parse(data)
+  }
+
+  /** The variants' stock read now, never from a cache. */
+  async getProductStock(
+    productId: string,
+    variantIds: string[]
+  ): Promise<ProductStockResponse> {
+    const data = await this.get<ProductStockResponse>(
+      `/product/${encodeURIComponent(productId)}/stock`,
+      { queryParams: { variantIds: variantIds.join(',') }, cache: 'no-store' }
+    )
+    return ProductStockResponseSchema.parse(data)
   }
 }

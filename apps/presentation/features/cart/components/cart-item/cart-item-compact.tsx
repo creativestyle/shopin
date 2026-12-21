@@ -6,6 +6,7 @@ import { imageProps } from '@/lib/image-loader'
 import type { LineItemResponse } from '@core/contracts/cart/cart'
 import { CartItemActions } from './cart-item-actions'
 import { CartItemQuantitySwitcher } from './cart-item-quantity-switcher'
+import { CartItemStockNote } from './cart-item-stock-note'
 import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from 'next-intl'
 import { calculateItemPrices } from '@/lib/line-item-prices'
@@ -125,12 +126,19 @@ export function CartItemCompact({
                     ))}
                   </dl>
                 )}
+                <CartItemStockNote
+                  item={item}
+                  className='mt-2'
+                />
               </div>
             )}
             <div className='flex w-full flex-row items-center justify-between gap-2'>
               {preview ? (
-                <div className='text-sm text-gray-700'>
-                  {t('item.quantity')}: {item.quantity}
+                <div>
+                  <div className='text-sm text-gray-700'>
+                    {t('item.quantity')}: {item.quantity}
+                  </div>
+                  <CartItemStockNote item={item} />
                 </div>
               ) : (
                 <CartItemQuantitySwitcher

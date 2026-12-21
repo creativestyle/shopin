@@ -27,6 +27,7 @@ import type {
 } from '@core/contracts/cart/payment-method'
 import {
   CartVersionConflictError,
+  isAboveStock,
   type CartResponse,
 } from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
@@ -174,7 +175,7 @@ export class PaymentService {
     // Only now: no earlier payment can still pay, so the total may change. A code that stopped applying would charge
     // without the discount the shopper expects, or fail the order after payment; it stays on the cart to remove.
     const current = await this.cartService
-      .getCart({ withInventory: false, recalculate: true })
+      .getCart({ withInventory: true, recalculate: true })
       .catch((error: unknown) => {
         // A write raced the recalculation twice: not "order exists" (409), just try again
         throw error instanceof CartVersionConflictError
@@ -190,6 +191,13 @@ export class PaymentService {
     const stale = current.discountCodes?.find((code) => !code.applied)
     if (stale) {
       throw new FrontendSafeException(stale.reason ?? 'notApplicable')
+    }
+    // A line above its stock would have its order refused after the shopper paid
+    const aboveStock = current.lineItems.filter(isAboveStock)
+    if (aboveStock.length > 0) {
+      throw new FrontendSafeException('quantityAboveStock', {
+        lineItemIds: aboveStock.map(({ id }) => id),
+      })
     }
     // A split cart pays only once every item has its address, and every address items and a delivery method
     const unassigned = unassignedQuantities(current)
@@ -287,8 +295,9 @@ export class PaymentService {
    * Asks the payment integration for the payment and, when it is paid or authorized, has the commerce integration
    * create the cart's order if the cart's total is still the amount paid (checked and ordered in one step), once:
    * the provider's notification and the shopper's return may come in either order, and both end with the same order.
-   * A payment the cart's order does not name (another paid it, or the order was refused) is marked refund due, then
-   * logged: unordered. `params`: the query of the shopper's return, if it is one.
+   * A payment the cart's order does not name (another paid it, or the order was refused) is marked refund due, logged,
+   * then cancelled or refunded through the payment integration and recorded as given back: unordered. `params`: the query of the shopper's
+   * return, if it is one.
    */
   async settle(
     paymentId: string,
@@ -319,10 +328,46 @@ export class PaymentService {
           }
           return paidOrderService.markRefundDue(result.cartId, confirmed)
         })
+      // Read once more: a settle of this payment racing the mark may have ordered the cart after all
+      const now = await paidOrderService.findOrder(result.cartId)
+      if (now?.paymentId === paymentId) {
+        this.logger.error(
+          { paymentId, cartId: result.cartId },
+          'Ordered after its refund-due mark: not given back'
+        )
+        return { status: 'paid', order: now.order }
+      }
       this.logger.error(
         { paymentId, cartId: result.cartId, amount: result.amount },
         reason
       )
+      // Idempotent, so a failure is left for the next return or notification to ask again
+      const done = await paymentService
+        .cancelOrRefundPayment(confirmed)
+        .catch((error: unknown) => {
+          this.logger.error(
+            { paymentId, cartId: result.cartId, error },
+            'Payment not given back'
+          )
+          return undefined
+        })
+      if (done) {
+        this.logger.log({ paymentId, done }, 'Payment given back')
+        // Recorded on the attempt, so nobody gives it back again by hand; a return and a notification at once: as above
+        await paidOrderService
+          .markRefunded(result.cartId, confirmed)
+          .catch((error: unknown) =>
+            error instanceof ConflictException
+              ? paidOrderService.markRefunded(result.cartId, confirmed)
+              : Promise.reject(error)
+          )
+          .catch((error: unknown) =>
+            this.logger.error(
+              { paymentId, cartId: result.cartId, error },
+              'Payment given back, not recorded'
+            )
+          )
+      }
       return { status: 'unordered' }
     }
     // The cart's order answers as paid only the payment that paid it; any other payment of it is refunded

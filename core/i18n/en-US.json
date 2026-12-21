@@ -236,6 +236,7 @@
       "color": "Color",
       "size": "Size",
       "deliveryEstimate": "Delivery estimate",
+      "aboveStock": "{count, plural, =0 {Out of stock} other {Only # available}}",
       "removeConfirmation": {
         "message": "Are you sure you want to remove {name} from your cart?",
         "description": "This action cannot be undone.",
@@ -858,7 +859,7 @@
     "paymentPending": "Your payment is being processed. Your order is placed as soon as the payment provider confirms it.",
     "paymentFailure": "Payment failed. Please try again.",
     "paymentUnconfirmed": "We haven't heard from the payment provider yet. If your payment goes through, your order is placed with nothing more for you to do.",
-    "paymentUnordered": "We received your payment, but your order could not be placed. You don't need to pay again: the payment will be refunded.",
+    "paymentUnordered": "We received your payment, but your order could not be placed. You don't need to pay again: your payment is being refunded.",
     "orderAlreadyExists": "This cart can no longer be paid for. If you have already paid, your order confirmation is in your email and your order history.",
     "steps": {
       "continueTo": "Continue to {step}",
@@ -910,7 +911,9 @@
       "terms": "Terms & Conditions",
       "privacyPolicy": "Privacy Policy"
     },
-    "shippingSplitIncomplete": "Some items have no delivery address or delivery method yet. Please complete the shipping and delivery steps."
+    "shippingSplitIncomplete": "Some items have no delivery address or delivery method yet. Please complete the shipping and delivery steps.",
+    "quantityAboveStock": "Not enough in stock: {items}. Please change the quantity in your cart to continue.",
+    "quantityAboveStockUnnamed": "Some items are not in stock in the quantity in your cart. Please change the quantity in your cart to continue."
   },
   "teaser": {
     "productCarousel": {

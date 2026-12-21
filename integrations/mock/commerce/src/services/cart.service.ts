@@ -37,6 +37,7 @@ import type {
   AddDiscountCodeOptions,
   CartLineInput,
   CartWriteOptions,
+  GetCartOptions,
 } from '@core/contracts/core/data-source-interfaces'
 import { randomUUID } from 'crypto'
 import {
@@ -57,7 +58,7 @@ import {
   storePriceInCents,
 } from '../generators/shopin-store-product-data'
 import { isProductIdInMockAssortment } from '../helpers/product-in-assortment'
-import { getMockStock } from '../helpers/product-stock'
+import { getMockStock, withLineStock } from '../helpers/product-stock'
 import { MOCK_API, type MockApi } from '../client/client.module'
 import {
   MockSessionService,
@@ -78,10 +79,15 @@ const MOCK_DELIVERY_TIMES: Record<string, Record<string, string>> = {
 // Cart IDs are stored in cookies, so we just need to persist cart data by ID
 export const cartStore = new Map<string, CartResponse>()
 
-/** Every write is a new version and re-evaluates the codes, as on commercetools. */
+/** Every write is a new version and re-evaluates the codes, as on commercetools. Stock is read, never stored. */
 export function saveCart(cart: CartResponse) {
   cartStore.set(cart.id, {
     ...withDiscountCodes(cart, cart.discountCodes ?? []),
+    lineItems: cart.lineItems.map((line) => {
+      const stored = { ...line }
+      delete stored.maxQuantity
+      return stored
+    }),
     version: (cart.version ?? 0) + 1,
   })
 }
@@ -302,13 +308,19 @@ export class CartService {
   // A fixture field, like the discount codes
   readonly writableCartFields = ['giftMessage']
 
-  async getCart(cartId: string): Promise<CartResponse> {
+  /** With inventory (the default, as on commercetools), lines of a stock fixture carry their stock as `maxQuantity`. */
+  async getCart(
+    cartId: string,
+    { withInventory = true }: GetCartOptions = {}
+  ): Promise<CartResponse> {
     const cart = cartStore.get(cartId)
     if (!cart) {
       this.logger.warn({ cartId }, 'Cart not found')
       throw new NotFoundException(`Cart not found: ${cartId}`)
     }
-    return CartResponseSchema.parse(cart)
+    return CartResponseSchema.parse(
+      withInventory ? withLineStock(() => this.mockApi.getFaker(), cart) : cart
+    )
   }
 
   /** The cart, refused when it is no longer at the version the caller checked. */

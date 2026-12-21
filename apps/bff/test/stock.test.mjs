@@ -1,5 +1,6 @@
-// Stock on the built BFF and mock commerce: the product route has each variant's stock, and the cart takes no more of
-// a variant than its stock, refusing with the quantity there is and leaving the cart as it was.
+// Stock on the built BFF and mock commerce: the product route has each variant's stock, the stock route reads it
+// uncached, and the cart takes no more of a variant than its stock, refusing with the quantity there is and leaving the
+// cart as it was.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { nestApp } from './support/nest-app.mjs'
@@ -30,6 +31,49 @@ test('the product route has each variant’s stock', CASES, async () => {
 
   const soldOut = await productPage(shopper, SOLD_OUT)
   assert.ok(soldOut.variants.every((v) => v.availableQuantity === 0))
+})
+
+test(
+  'the stock route answers the product page’s stock, never to be cached',
+  CASES,
+  async () => {
+    const shopper = browser(server)
+    // Any listed product: it tracks no stock
+    const [listed] = (
+      await shopper.send(
+        'get',
+        '/bff/productCollection/slug/women/page?limit=1'
+      )
+    ).body.productList
+
+    for (const slug of [PARTLY_SOLD_OUT, SOLD_OUT, listed.slug]) {
+      const product = await productPage(shopper, slug)
+      const ids = product.variants.map((v) => v.id)
+      const response = await shopper.send(
+        'get',
+        `/bff/product/${product.id}/stock?variantIds=${ids.join(',')}`
+      )
+
+      assert.equal(response.status, 200)
+      assert.equal(response.headers['cache-control'], 'no-store')
+      assert.deepEqual(
+        response.body.variants,
+        product.variants.map(({ id, availableQuantity }) =>
+          availableQuantity === undefined ? { id } : { id, availableQuantity }
+        )
+      )
+    }
+  }
+)
+
+test('the stock route refuses a read without variant ids', CASES, async () => {
+  const shopper = browser(server)
+  const { id } = await productPage(shopper, PARTLY_SOLD_OUT)
+
+  assert.equal(
+    (await shopper.send('get', `/bff/product/${id}/stock`)).status,
+    400
+  )
 })
 
 test(

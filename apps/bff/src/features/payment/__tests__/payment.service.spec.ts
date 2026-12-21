@@ -40,6 +40,10 @@ function createService() {
     cancelPayment: jest.fn<Promise<boolean>, [paymentId: string]>(
       async () => true
     ),
+    cancelOrRefundPayment: jest.fn<
+      Promise<'cancelled' | 'refunded'>,
+      [payment: { id: string; status: string }]
+    >(async () => 'refunded'),
     getPaymentMethods: jest.fn(async () => ({
       paymentMethods: [{ id: 'invoice', provider: DEMO_PAYMENT_PROVIDER }],
     })),
@@ -53,6 +57,10 @@ function createService() {
       [cartId: string, payment: { id: string }]
     >(async () => order),
     markRefundDue: jest.fn(async () => undefined),
+    markRefunded: jest.fn<
+      Promise<void>,
+      [cartId: string, payment: { id: string }]
+    >(async () => undefined),
   }
   const cartPaymentService = {
     setPaymentMethod: jest.fn(),
@@ -63,7 +71,12 @@ function createService() {
   const notifier = { remember: jest.fn() }
   const cartService = {
     getCart: jest.fn<Promise<CartResponse | null>, [GetCartOptions?]>(
-      async () => ({ id: 'cart-1', grandTotal: amount }) as CartResponse
+      async () =>
+        ({
+          id: 'cart-1',
+          grandTotal: amount,
+          lineItems: [],
+        }) as unknown as CartResponse
     ),
     getOrCreateCartId: async () => 'cart-1',
   }
@@ -97,7 +110,7 @@ describe('PaymentService.settle', () => {
   afterEach(() => jest.restoreAllMocks())
 
   it('orders the cart for the amount the payment integration says was paid', async () => {
-    const { service, paidOrderService } = createService()
+    const { service, paidOrderService, paymentService } = createService()
 
     expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
     expect(paidOrderService.createOrder).toHaveBeenCalledWith('cart-1', {
@@ -106,16 +119,76 @@ describe('PaymentService.settle', () => {
       status: 'paid',
     })
     expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
+    expect(paymentService.cancelOrRefundPayment).not.toHaveBeenCalled()
+    expect(paidOrderService.markRefunded).not.toHaveBeenCalled()
   })
 
-  it('orders nothing for a second payment of an ordered cart, and logs it for a refund', async () => {
+  it('records a payment it gave back on the attempt, after the payment integration answered', async () => {
+    const { service, paidOrderService, paymentService } = createService()
+    paidOrderService.createOrder.mockResolvedValue(null)
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(paidOrderService.markRefunded).toHaveBeenCalledWith('cart-1', {
+      id: 'pay-1',
+      amount,
+      status: 'paid',
+    })
+    expect(
+      paymentService.cancelOrRefundPayment.mock.invocationCallOrder[0]
+    ).toBeLessThan(paidOrderService.markRefunded.mock.invocationCallOrder[0]!)
+  })
+
+  it('records nothing given back when the payment integration did not give it back', async () => {
+    const { service, paidOrderService, paymentService } = createService()
+    paidOrderService.createOrder.mockResolvedValue(null)
+    paymentService.cancelOrRefundPayment.mockRejectedValue(
+      new ServiceUnavailableException()
+    )
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(paidOrderService.markRefunded).not.toHaveBeenCalled()
+  })
+
+  it('records once more after a conflict, as a return and a notification recording at once do', async () => {
     const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockResolvedValue(null)
+    paidOrderService.markRefunded.mockRejectedValueOnce(new ConflictException())
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(paidOrderService.markRefunded).toHaveBeenCalledTimes(2)
+  })
+
+  it('a record that fails is logged and still answers unordered', async () => {
+    const { service, paidOrderService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.createOrder.mockResolvedValue(null)
+    paidOrderService.markRefunded.mockRejectedValue(
+      new ServiceUnavailableException()
+    )
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentId: 'pay-1',
+        error: expect.any(ServiceUnavailableException),
+      }),
+      'Payment given back, not recorded'
+    )
+  })
+
+  it('orders nothing for a second payment of an ordered cart, and refunds it', async () => {
+    const { service, paidOrderService, paymentService } = createService()
     const logged = jest.spyOn(Logger.prototype, 'error')
     paidOrderService.findOrder.mockResolvedValue({ order, paymentId: 'pay-1' })
 
     expect(await service.settle('pay-2')).toEqual({ status: 'unordered' })
     expect(paidOrderService.createOrder).not.toHaveBeenCalled()
     expect(paidOrderService.markRefundDue).toHaveBeenCalledWith('cart-1', {
+      id: 'pay-2',
+      amount,
+      status: 'paid',
+    })
+    expect(paymentService.cancelOrRefundPayment).toHaveBeenCalledWith({
       id: 'pay-2',
       amount,
       status: 'paid',
@@ -165,15 +238,57 @@ describe('PaymentService.settle', () => {
     expect(logged).not.toHaveBeenCalled()
   })
 
-  it('orders nothing when another payment ordered the cart meanwhile (409), and logs it for a refund', async () => {
-    const { service, paidOrderService } = createService()
+  it('never gives back a payment that ended in its order, however it got there', async () => {
+    const { service, paidOrderService, paymentService } = createService()
+    const settles = [
+      // ordered now
+      () => undefined,
+      // found ordered by an earlier settle
+      () =>
+        paidOrderService.findOrder.mockResolvedValueOnce({
+          order,
+          paymentId: 'pay-1',
+        }),
+      // ordered by a settle racing a refusal
+      () => {
+        paidOrderService.createOrder.mockRejectedValueOnce(
+          new UnprocessableEntityException()
+        )
+        paidOrderService.findOrder
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({ order, paymentId: 'pay-1' })
+      },
+      // ordered by the call an outage lost
+      () => {
+        paidOrderService.createOrder.mockRejectedValueOnce(
+          new ServiceUnavailableException()
+        )
+        paidOrderService.findOrder
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({ order, paymentId: 'pay-1' })
+      },
+    ]
+    for (const arrange of settles) {
+      arrange()
+      expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    }
+    expect(paymentService.cancelOrRefundPayment).not.toHaveBeenCalled()
+  })
+
+  it('orders nothing when another payment ordered the cart meanwhile (409), and refunds it', async () => {
+    const { service, paidOrderService, paymentService } = createService()
     const logged = jest.spyOn(Logger.prototype, 'error')
     paidOrderService.createOrder.mockRejectedValue(new ConflictException())
     paidOrderService.findOrder
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ order, paymentId: 'pay-2' })
+      .mockResolvedValue({ order, paymentId: 'pay-2' })
 
     expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(paymentService.cancelOrRefundPayment).toHaveBeenCalledWith({
+      id: 'pay-1',
+      amount,
+      status: 'paid',
+    })
     expect(paidOrderService.markRefundDue).toHaveBeenCalledWith('cart-1', {
       id: 'pay-1',
       amount,
@@ -186,8 +301,8 @@ describe('PaymentService.settle', () => {
     )
   })
 
-  it('creates nothing when the cart total is not the amount paid, and marks the payment refund due', async () => {
-    const { service, paidOrderService } = createService()
+  it('creates nothing when the cart total is not the amount paid, and refunds the payment once marked refund due', async () => {
+    const { service, paidOrderService, paymentService } = createService()
     paidOrderService.createOrder.mockResolvedValue(null)
 
     expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
@@ -195,6 +310,81 @@ describe('PaymentService.settle', () => {
       'cart-1',
       expect.objectContaining({ id: 'pay-1' })
     )
+    expect(paymentService.cancelOrRefundPayment).toHaveBeenCalledWith({
+      id: 'pay-1',
+      amount,
+      status: 'paid',
+    })
+    expect(
+      paidOrderService.markRefundDue.mock.invocationCallOrder[0]
+    ).toBeLessThan(
+      paymentService.cancelOrRefundPayment.mock.invocationCallOrder[0]!
+    )
+  })
+
+  it('a refund that fails is logged, still answers unordered, and is asked again by the next settle', async () => {
+    const { service, paidOrderService, paymentService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.createOrder
+      .mockResolvedValueOnce(null)
+      // the attempt is refund due now
+      .mockRejectedValue(new UnprocessableEntityException())
+    paymentService.cancelOrRefundPayment.mockRejectedValueOnce(
+      new ServiceUnavailableException()
+    )
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentId: 'pay-1',
+        error: expect.any(ServiceUnavailableException),
+      }),
+      expect.any(String)
+    )
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(paymentService.cancelOrRefundPayment).toHaveBeenCalledTimes(2)
+    expect(paymentService.cancelOrRefundPayment).toHaveBeenLastCalledWith({
+      id: 'pay-1',
+      amount,
+      status: 'paid',
+    })
+  })
+
+  it('gives back nothing, and answers its order, when a settle of the payment racing the mark ordered the cart', async () => {
+    const { service, paidOrderService, paymentService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.createOrder.mockRejectedValue(
+      new UnprocessableEntityException()
+    )
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ order, paymentId: 'pay-1' })
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(paidOrderService.markRefundDue).toHaveBeenCalledTimes(1)
+    expect(paymentService.cancelOrRefundPayment).not.toHaveBeenCalled()
+    // the mark stays on an ordered payment: for an operator to clear
+    expect(logged).toHaveBeenCalledWith(
+      { paymentId: 'pay-1', cartId: 'cart-1' },
+      expect.any(String)
+    )
+  })
+
+  it('gives back nothing while the read after the mark fails: left, unlogged, for the next return or notification', async () => {
+    const { service, paidOrderService, paymentService } = createService()
+    const logged = jest.spyOn(Logger.prototype, 'error')
+    paidOrderService.createOrder.mockResolvedValue(null)
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new ServiceUnavailableException())
+
+    await expect(service.settle('pay-1')).rejects.toBeInstanceOf(
+      ServiceUnavailableException
+    )
+    expect(paymentService.cancelOrRefundPayment).not.toHaveBeenCalled()
+    expect(logged).not.toHaveBeenCalled()
   })
 
   it('shows the order this payment made when a refusal came after it, and marks nothing', async () => {
@@ -210,8 +400,8 @@ describe('PaymentService.settle', () => {
     expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
   })
 
-  it('marks before it logs: a mark that fails is left, unlogged, for the next return or notification', async () => {
-    const { service, paidOrderService } = createService()
+  it('marks before it logs or refunds: a mark that fails is left, unlogged, for the next return or notification', async () => {
+    const { service, paidOrderService, paymentService } = createService()
     const logged = jest.spyOn(Logger.prototype, 'error')
     paidOrderService.createOrder.mockResolvedValue(null)
     paidOrderService.markRefundDue.mockRejectedValue(
@@ -222,6 +412,7 @@ describe('PaymentService.settle', () => {
       ServiceUnavailableException
     )
     expect(logged).not.toHaveBeenCalled()
+    expect(paymentService.cancelOrRefundPayment).not.toHaveBeenCalled()
     // only a conflict is marked once more
     expect(paidOrderService.markRefundDue).toHaveBeenCalledTimes(1)
   })
@@ -242,8 +433,8 @@ describe('PaymentService.settle', () => {
     )
   })
 
-  it('says paid but not ordered when the commerce integration refuses the order (422), and logs it for a refund', async () => {
-    const { service, paidOrderService } = createService()
+  it('says paid but not ordered when the commerce integration refuses the order (422), and refunds it', async () => {
+    const { service, paidOrderService, paymentService } = createService()
     const logged = jest.spyOn(Logger.prototype, 'error')
     paidOrderService.createOrder.mockRejectedValue(
       new UnprocessableEntityException()
@@ -252,6 +443,12 @@ describe('PaymentService.settle', () => {
     expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
     expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
     expect(paidOrderService.markRefundDue).toHaveBeenCalledWith('cart-1', {
+      id: 'pay-1',
+      amount,
+      status: 'paid',
+    })
+    expect(paymentService.cancelOrRefundPayment).toHaveBeenCalledTimes(1)
+    expect(paymentService.cancelOrRefundPayment).toHaveBeenCalledWith({
       id: 'pay-1',
       amount,
       status: 'paid',
@@ -364,6 +561,7 @@ describe('PaymentService.settle', () => {
       expect(paidOrderService.findOrder).not.toHaveBeenCalled()
       expect(paidOrderService.createOrder).not.toHaveBeenCalled()
       expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
+      expect(paymentService.cancelOrRefundPayment).not.toHaveBeenCalled()
     }
   )
 
@@ -459,7 +657,7 @@ describe('PaymentService.initiatePayment', () => {
     expect(error).toBeInstanceOf(FrontendSafeException)
     expect(error.reason).toBe('outOfPeriod')
     expect(cartService.getCart).toHaveBeenLastCalledWith({
-      withInventory: false,
+      withInventory: true,
       recalculate: true,
     })
     expect(
@@ -479,7 +677,8 @@ describe('PaymentService.initiatePayment', () => {
           id: 'cart-1',
           grandTotal: options?.recalculate ? recalculated : amount,
           discountCodes: [{ id: 'dc-1', code: 'SAVE10', applied: true }],
-        }) as CartResponse
+          lineItems: [],
+        }) as unknown as CartResponse
     )
 
     await service.initiatePayment()
@@ -492,6 +691,75 @@ describe('PaymentService.initiatePayment', () => {
       id: 'pay-9',
       amount: recalculated,
       after: undefined,
+    })
+  })
+
+  describe('lines above their stock', () => {
+    const line = (id: string, quantity: number, maxQuantity?: number) => ({
+      id,
+      quantity,
+      ...(maxQuantity !== undefined && { maxQuantity }),
+    })
+    const cartWith = (...lineItems: ReturnType<typeof line>[]) =>
+      ({
+        id: 'cart-1',
+        grandTotal: amount,
+        lineItems,
+      }) as CartResponse
+
+    it('refuses to start, naming every line above its stock, read with inventory after the attempts check, and starts nothing', async () => {
+      const { service, paymentService, cartPaymentService, cartService } =
+        createService()
+      cartService.getCart.mockImplementation(async (options) =>
+        options?.recalculate
+          ? cartWith(
+              line('line-1', 2, 1),
+              line('line-2', 3, 3),
+              line('line-3', 50),
+              line('line-4', 1, 0)
+            )
+          : cartWith()
+      )
+
+      const error = await service.initiatePayment().catch((caught) => caught)
+
+      expect(error).toBeInstanceOf(FrontendSafeException)
+      expect(error.reason).toBe('quantityAboveStock')
+      expect(error.details).toEqual({ lineItemIds: ['line-1', 'line-4'] })
+      expect(cartService.getCart).toHaveBeenLastCalledWith({
+        withInventory: true,
+        recalculate: true,
+      })
+      expect(
+        cartPaymentService.getPaymentAttempts.mock.invocationCallOrder[0]
+      ).toBeLessThan(cartService.getCart.mock.invocationCallOrder[1]!)
+      expect(paymentService.createPayment).not.toHaveBeenCalled()
+      expect(cartPaymentService.startPayment).not.toHaveBeenCalled()
+    })
+
+    it('starts for lines within their stock and lines that track none', async () => {
+      const { service, paymentService, cartService } = createService()
+      cartService.getCart.mockResolvedValue(
+        cartWith(line('line-1', 2, 2), line('line-2', 99))
+      )
+
+      await service.initiatePayment()
+
+      expect(paymentService.createPayment).toHaveBeenCalled()
+    })
+
+    it('refuses a code that stopped applying first, as the shopper removes it in the order summary', async () => {
+      const { service, cartService } = createService()
+      cartService.getCart.mockResolvedValue({
+        ...cartWith(line('line-1', 2, 1)),
+        discountCodes: [
+          { id: 'dc-1', code: 'OLD', applied: false, reason: 'outOfPeriod' },
+        ],
+      })
+
+      await expect(service.initiatePayment()).rejects.toMatchObject({
+        reason: 'outOfPeriod',
+      })
     })
   })
 
@@ -625,6 +893,9 @@ describe('PaymentService.initiatePayment', () => {
 
     expect(paidOrderService.markRefundDue).toHaveBeenCalledWith(
       'cart-1',
+      expect.objectContaining({ id: 'pay-1', status: 'authorized' })
+    )
+    expect(paymentService.cancelOrRefundPayment).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'pay-1', status: 'authorized' })
     )
     expect(cartPaymentService.startPayment).toHaveBeenCalledWith(
