@@ -959,7 +959,7 @@ export const errorState = {
       .getByRole('button', { name: tPattern('common.retrying') }),
 }
 
-/** Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. */
+/** Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. */
 export async function retryWithoutReload(
   page: Page,
   faults: FaultProxy,
@@ -976,6 +976,7 @@ export async function retryWithoutReload(
     'true'
   )
   await expect(rendered).not.toHaveCount(0)
+  await expect(layout.main(page)).toBeFocused()
   await expect(page.locator('html')).toHaveAttribute(
     'data-before-retry',
     'kept'

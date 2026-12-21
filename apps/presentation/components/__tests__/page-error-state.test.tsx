@@ -12,6 +12,15 @@ jest.mock('react', () => {
   return { ...actual, useTransition: jest.fn(actual.useTransition) }
 })
 
+const inMain = (state: React.ReactNode) => (
+  <main
+    id='main-content'
+    tabIndex={-1}
+  >
+    {state}
+  </main>
+)
+
 describe('PageErrorState', () => {
   beforeEach(() => {
     mockRefresh.mockClear()
@@ -78,36 +87,42 @@ describe('PageErrorState', () => {
     expect(screen.getByRole('alert')).not.toBe(before)
   })
 
-  it('offers no retry when trying again cannot help', () => {
-    render(<PageErrorState retryable={false}>Bad request</PageErrorState>)
+  it('offers no retry when trying again cannot help, and leaves focus alone', () => {
+    render(
+      inMain(<PageErrorState retryable={false}>Bad request</PageErrorState>)
+    )
 
     expect(screen.getByRole('alert')).toHaveTextContent(/^Bad request$/)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('main')).not.toHaveFocus()
   })
 
   describe('when a retry removes the button', () => {
-    const inMain = (state: React.ReactNode) => (
-      <main
-        id='main-content'
-        tabIndex={-1}
-      >
-        {state}
-      </main>
-    )
-
     beforeEach(() => {
       jest
         .mocked(useTransition)
         .mockReturnValue([false, (callback: () => void) => callback()])
     })
 
+    // Presses retry and renders its pending state, as the real transition does before the outcome.
+    const retryUntilPending = async (
+      rerender: (ui: React.ReactNode) => void
+    ) => {
+      await userEvent.click(
+        screen.getByRole('button', { name: 'common.retry' })
+      )
+      jest.mocked(useTransition).mockReturnValue([true, jest.fn()])
+      rerender(
+        inMain(<PageErrorState retryable>Could not load</PageErrorState>)
+      )
+      jest.mocked(useTransition).mockReturnValue([false, jest.fn()])
+    }
+
     it('moves focus to the main content when the page loads', async () => {
       const { rerender } = render(
         inMain(<PageErrorState retryable>Could not load</PageErrorState>)
       )
-      await userEvent.click(
-        screen.getByRole('button', { name: 'common.retry' })
-      )
+      await retryUntilPending(rerender)
 
       rerender(inMain(null))
 
@@ -118,15 +133,33 @@ describe('PageErrorState', () => {
       const { rerender } = render(
         inMain(<PageErrorState retryable>Could not load</PageErrorState>)
       )
-      await userEvent.click(
-        screen.getByRole('button', { name: 'common.retry' })
-      )
+      await retryUntilPending(rerender)
 
       rerender(
         inMain(<PageErrorState retryable={false}>Bad request</PageErrorState>)
       )
 
       expect(screen.getByRole('main')).toHaveFocus()
+    })
+
+    it('leaves focus where the shopper moved it during the retry', async () => {
+      const page = (state: React.ReactNode) => (
+        <>
+          <input aria-label='Search' />
+          {inMain(state)}
+        </>
+      )
+      const { rerender } = render(
+        page(<PageErrorState retryable>Could not load</PageErrorState>)
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'common.retry' })
+      )
+      screen.getByRole('textbox', { name: 'Search' }).focus()
+
+      rerender(page(null))
+
+      expect(screen.getByRole('textbox', { name: 'Search' })).toHaveFocus()
     })
 
     it('leaves focus alone when a failed retry is followed by leaving the page', async () => {

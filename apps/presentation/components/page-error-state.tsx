@@ -6,8 +6,13 @@ import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { ErrorDisplay } from '@/components/ui/error-display'
 import { MAIN_CONTENT_ID } from '@/components/layout/page-shell'
+import { focusFellToPage } from '@/lib/focus'
 
-const focusMainContent = () => document.getElementById(MAIN_CONTENT_ID)?.focus()
+const focusMainContent = () => {
+  if (focusFellToPage()) {
+    document.getElementById(MAIN_CONTENT_ID)?.focus()
+  }
+}
 
 /**
  * A page's load error with a retry. The retry re-renders the Server Components
@@ -15,7 +20,7 @@ const focusMainContent = () => document.getElementById(MAIN_CONTENT_ID)?.focus()
  * aria-disabled, not disabled, so the pressed button keeps keyboard focus. Each attempt
  * remounts the alert, so a failed retry is announced again. No retry when it cannot help.
  * When a retry removes the button (the page loads, or the error turns final), focus moves
- * to the main content instead of dropping to the body.
+ * to the main content instead of dropping to the body, unless the shopper moved it elsewhere.
  */
 export function PageErrorState({
   children,
