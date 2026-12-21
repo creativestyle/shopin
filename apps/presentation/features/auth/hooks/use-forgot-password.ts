@@ -9,7 +9,7 @@ import type {
 } from '@core/contracts/auth/forgot-password'
 
 /**
- * Forgot password mutation. Generates a password reset token.
+ * Forgot password mutation. Requests a reset e-mail; the answer is the same for every address.
  */
 export function useForgotPassword() {
   const { authService } = useAuthService()

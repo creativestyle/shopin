@@ -38,7 +38,7 @@ describe('ReviewActive', () => {
     render(<ReviewActive />)
 
     const checkbox = screen.getByRole('checkbox')
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
     expect(checkbox).not.toHaveAttribute('aria-invalid')
     expect(checkbox).not.toHaveAttribute('aria-describedby')
   })
@@ -55,7 +55,10 @@ describe('ReviewActive', () => {
 
     const checkbox = screen.getByRole('checkbox')
     expect(checkbox).toHaveAttribute('aria-invalid', 'true')
-    expect(checkbox).toHaveAttribute('aria-describedby', alerts[0].id)
+    expect(checkbox).toHaveAttribute(
+      'aria-describedby',
+      screen.getByText(TERMS_ERROR).id
+    )
     expect(mockHandleInitiatePayment).not.toHaveBeenCalled()
   })
 
@@ -67,7 +70,7 @@ describe('ReviewActive', () => {
     await user.click(screen.getByRole('checkbox'))
 
     const checkbox = screen.getByRole('checkbox')
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
     expect(checkbox).not.toHaveAttribute('aria-invalid')
     expect(checkbox).not.toHaveAttribute('aria-describedby')
   })

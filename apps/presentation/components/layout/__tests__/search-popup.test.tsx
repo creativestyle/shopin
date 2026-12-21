@@ -26,24 +26,40 @@ jest.mock('@/components/ui/product-card', () => ({
     />
   ),
 }))
-// The hook keeps the previous answer after a failure: only `isError` says the shown query failed
+// The hook keeps its last answer, tagged with its term, until a new one lands
+let mockAnswerQuery: string | null = null // null: the answer is for the field
+let mockSearchLoading = false
 let mockSearchFailed = false
+let mockNoMatch = false
+const mockRetry = jest.fn()
+afterEach(() => {
+  mockAnswerQuery = null
+  mockSearchLoading = false
+  mockSearchFailed = false
+  mockNoMatch = false
+  mockRetry.mockClear()
+  jest.restoreAllMocks()
+})
 jest.mock('@/features/searchResults/use-product-search', () => ({
   useProductSearch: (query: string) => ({
     results:
-      query.length >= MIN_SEARCH_QUERY_LENGTH
-        ? {
-            suggestions: ['shirt', 'shirt red'],
-            products: [
-              { id: '1', slug: 'blue-shirt', name: 'Blue Shirt' },
-              { id: '2', slug: 'red-shirt', name: 'Red Shirt' },
-            ],
-            facets: [],
-            total: 2,
-          }
-        : null,
-    isLoading: false,
+      query.length < MIN_SEARCH_QUERY_LENGTH
+        ? null
+        : mockNoMatch
+          ? { suggestions: [], products: [], total: 0 }
+          : {
+              suggestions: ['shirt', 'shirt red'],
+              products: [
+                { id: '1', slug: 'blue-shirt', name: 'Blue Shirt' },
+                { id: '2', slug: 'red-shirt', name: 'Red Shirt' },
+              ],
+              facets: [],
+              total: 2,
+            },
+    resultsQuery: mockAnswerQuery ?? query,
+    isLoading: mockSearchLoading,
     isError: mockSearchFailed,
+    retry: mockRetry,
   }),
 }))
 
@@ -182,21 +198,135 @@ describe('SearchPopup keyboard navigation', () => {
   })
 })
 
-describe('SearchPopup when the search fails', () => {
-  afterEach(() => {
-    mockSearchFailed = false
+describe('SearchPopup status region', () => {
+  it('exists empty before the first term and then holds the loading text', async () => {
+    mockSearchLoading = true
+    const user = userEvent.setup()
+    render(
+      <SearchPopup
+        open
+        onOpenChange={jest.fn()}
+      />
+    )
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+
+    await user.type(screen.getByRole('textbox'), 'shi')
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status).toHaveTextContent('common.loading')
   })
 
-  it("says search is not available instead of the previous query's products", async () => {
+  it('announces the product count once the answer for the term has landed', async () => {
+    // The shared next-intl mock drops values: show the count after the key
+    const intl = jest.requireMock<{
+      useTranslations: (ns: string) => (key: string) => string
+    }>('next-intl')
+    const translations = intl.useTranslations
+    jest.spyOn(intl, 'useTranslations').mockImplementation((ns) => {
+      const t = translations(ns)
+      return Object.assign(
+        (key: string, values?: { count?: number }) =>
+          `${t(key)} ${values?.count ?? ''}`,
+        t
+      )
+    })
+    render(
+      <SearchPopup
+        open
+        onOpenChange={jest.fn()}
+      />
+    )
+    const status = screen.getByRole('status')
+
+    await userEvent.type(screen.getByRole('textbox'), 'shi')
+    expect(status).toHaveTextContent('searchResults.productsFound 2')
+  })
+
+  it('announces no results once the answer for the term has none', async () => {
+    mockNoMatch = true
+    render(
+      <SearchPopup
+        open
+        onOpenChange={jest.fn()}
+      />
+    )
+    const status = screen.getByRole('status')
+
+    await userEvent.type(screen.getByRole('textbox'), 'shi')
+    expect(status).toHaveTextContent('common.noSearchProducts')
+  })
+})
+
+describe('SearchPopup when the answer is for another term', () => {
+  it("says the results could not be loaded instead of the previous query's products", async () => {
     mockSearchFailed = true
     await openWithQuery()
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'common.searchUnavailable'
+      'searchResults.loadError'
     )
     expect(
       screen.queryByRole('link', { name: 'Blue Shirt' })
     ).not.toBeInTheDocument()
     expect(screen.queryByText('common.suggestions')).not.toBeInTheDocument()
+  })
+
+  it("does not show the first term's results while the second term's answer is slower", async () => {
+    mockAnswerQuery = 'shi'
+    const { user } = await openWithQuery()
+    expect(screen.getByRole('link', { name: 'Blue Shirt' })).toBeInTheDocument()
+    await user.keyboard('r')
+
+    expect(
+      screen.queryByRole('link', { name: 'Blue Shirt' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('common.suggestions')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('common.loading')
+    expect(
+      screen.queryByRole('button', { name: 'searchResults.retry' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows loading without a retry while a failed term is asked again', async () => {
+    mockSearchFailed = true
+    mockSearchLoading = true
+    await openWithQuery()
+
+    expect(screen.getByRole('status')).toHaveTextContent('common.loading')
+    expect(
+      screen.queryByRole('button', { name: 'searchResults.retry' })
+    ).not.toBeInTheDocument()
+  })
+
+  it("offers a retry when the second term's request fails", async () => {
+    mockAnswerQuery = 'shi'
+    const { user, input } = await openWithQuery()
+    expect(screen.getByRole('link', { name: 'Blue Shirt' })).toBeInTheDocument()
+    mockSearchFailed = true
+    await user.keyboard('r')
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'searchResults.loadError'
+    )
+    expect(
+      screen.queryByRole('link', { name: 'Blue Shirt' })
+    ).not.toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: 'searchResults.retry' })
+    )
+    expect(mockRetry).toHaveBeenCalledTimes(1)
+    expect(input).toHaveFocus()
+  })
+
+  it('points the input at its results only while they are shown', async () => {
+    mockSearchFailed = true
+    const { user, input } = await openWithQuery()
+    expect(input).not.toHaveAttribute('aria-controls')
+
+    mockSearchFailed = false
+    await user.keyboard('r')
+    const resultsId = input.getAttribute('aria-controls') ?? ''
+    expect(resultsId).not.toBe('')
+    expect(document.getElementById(resultsId)).toBeInTheDocument()
   })
 })

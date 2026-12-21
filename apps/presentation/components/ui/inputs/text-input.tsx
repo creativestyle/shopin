@@ -37,6 +37,7 @@ function useInputValidation(validationState: ValidationState) {
 }
 
 export type TextInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+  ref?: React.Ref<HTMLInputElement>
   id: string
   /** Omit only when an external <Label htmlFor> names the input; never leave it unlabelled. */
   label?: string
@@ -140,14 +141,11 @@ function TextInput({
               // On focus (or when there is content), keep it floated
               'peer-focus:top-2 peer-focus:translate-y-0 peer-focus:text-xs',
               // When placeholder is shown (empty input), bring label to center at 1/2
-              'peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base',
-              // Render a visual asterisk without exposing it to screen readers
-              {
-                'after:content-["*"]': required,
-              }
+              'peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base'
             )}
           >
             {label}
+            {required && <span aria-hidden='true'>*</span>}
           </label>
         )}
         <TrailingElement

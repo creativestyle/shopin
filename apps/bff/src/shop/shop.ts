@@ -28,6 +28,8 @@ export interface ResolvedIntegrations {
   byCategory: Record<Category, InstalledIntegration[]>
   /** Every installed integration, once. */
   all: InstalledIntegration[]
+  /** Demo only: per category, the ids left out because their own variables are unset (not those that only require one) */
+  leftOut: Partial<Record<string, string[]>>
 }
 
 /**
@@ -52,6 +54,7 @@ export function resolveIntegrations(
   if (!left.size) {
     return resolved
   }
+  const unset = [...left.keys()]
   // The installed integrations of a category, SHOPin's or the shop's own, in config order
   const inCategory = (category: string) =>
     resolved.all.filter((i) => i.integration.descriptor.category === category)
@@ -95,6 +98,7 @@ export function resolveIntegrations(
   const config: Record<string, unknown> = {
     demo: true,
     categories: Object.keys(resolved.shop.own),
+    returns: resolved.shop.returns,
   }
   for (const { id, integration } of resolved.all.filter((i) => !left.has(i))) {
     const category = integration.descriptor.category
@@ -104,10 +108,17 @@ export function resolveIntegrations(
       options ? { use: id, options } : id,
     ]
   }
-  return resolveInstalled(
-    config,
-    packages.filter((installed) => !left.has(installed))
-  )
+  const leftOut: ResolvedIntegrations['leftOut'] = {}
+  for (const { id, integration } of unset) {
+    ;(leftOut[integration.descriptor.category] ??= []).push(id)
+  }
+  return {
+    ...resolveInstalled(
+      config,
+      packages.filter((installed) => !left.has(installed))
+    ),
+    leftOut,
+  }
 }
 
 function resolveInstalled(
@@ -149,6 +160,7 @@ function resolveInstalled(
         installed(category, ids)
       ),
     ],
+    leftOut: {},
   }
 }
 

@@ -2,6 +2,7 @@ import type {
   AllAuthServices,
   AllServices,
 } from '@core/contracts/core/data-source-interfaces'
+import type { ReturnsSettings } from '@core/contracts/order/return'
 
 /** SHOPin's integration categories. `commerce` is required (`REQUIRED_CATEGORIES` in `./core`), every other one is optional. */
 export const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth'] as const
@@ -166,12 +167,15 @@ export type CmsPreviewEntry = (
 
 /**
  * The shop config (`config/shop/shopin.config.ts`): one integration per category, by its folder name
- * (`integrations/<integration>/<category>`). With `demo` on, a category may list several; the first is the default.
- * A shop's own categories are declared in `categories` and named in the type: `satisfies ShopConfig<'reviews'>`.
+ * (`integrations/<integration>/<category>`), and a few shop-wide settings (`demo`, `categories`, `returns`). With
+ * `demo` on, a category may list several; the first is the default. A shop's own categories are declared in
+ * `categories` and named in the type: `satisfies ShopConfig<'reviews'>`.
  */
 export type ShopConfig<Own extends string = never> = {
   demo: boolean
   categories?: readonly Own[]
+  /** Self-service returns: the window in days after a delivery and the cost per currency; left out, none. */
+  returns?: ReturnsSettings
   commerce: Choice | Choice[]
 } & Partial<Record<Exclude<Category, 'commerce'> | Own, Choice | Choice[]>>
 
@@ -185,3 +189,4 @@ export type IntegrationOptions = Readonly<Record<string, unknown>>
 export const optionsToken = (port: string) => `${port}:options`
 
 export * from './retry'
+export * from './guest-cart'

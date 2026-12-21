@@ -22,6 +22,12 @@ const MOCK_BROWSE = {
   productName: 'Oriental Cotton Computer',
 }
 
+// Without a variant asked for, the mock's product page shows its first generated variant
+const MOCK_MULTI_VARIANT_PRODUCT = {
+  path: '/p/e2e-regular-product',
+  shownVariantId: '1',
+}
+
 // The mock names products and slugs alike in every locale
 const MOCK_LOCALIZED_PRODUCT = {
   path: '/p/e2e-regular-product',
@@ -62,6 +68,7 @@ export const MOCK_DATA: IntegrationTestData = {
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
@@ -108,6 +115,7 @@ export const MOCK_DATA: IntegrationTestData = {
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
+    multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',

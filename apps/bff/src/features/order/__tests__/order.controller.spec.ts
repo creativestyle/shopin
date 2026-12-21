@@ -96,3 +96,21 @@ describe('OrderController.reorder', () => {
     expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(CsrfGuard)
   })
 })
+
+describe('OrderController.createReturn', () => {
+  it('is POST :orderId/returns, answering 200', () => {
+    const handler = OrderController.prototype.createReturn
+
+    expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(
+      RequestMethod.POST
+    )
+    expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(':orderId/returns')
+    expect(Reflect.getMetadata(HTTP_CODE_METADATA, handler)).toBe(200)
+  })
+
+  it('is protected by the CSRF guard', () => {
+    const handler = OrderController.prototype.createReturn
+
+    expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(CsrfGuard)
+  })
+})

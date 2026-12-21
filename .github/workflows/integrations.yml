@@ -1,22 +1,53 @@
 name: Integrations
 
 # Every `npm run use` key, and every integration package removed in turn (each part, each whole vendor with its
-# core), with and without the demo: the legs scripts/ci-matrix.mjs lists. Too many for every pull request.
+# core), with and without the demo: the legs scripts/ci-matrix.mjs lists. On every pull request, but its legs only
+# run when the pull request changes a file outside the list in `changes`. Integrations result is the one check to
+# require: it passes when the legs passed or none had to run.
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to a pull request cancels its older run; a run on main is never cancelled: each commit keeps its result
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Decide whether the legs run
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+    steps:
+      # A pull request is checked out as its merge commit: the first parent is the base it merges into
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+      - id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        # The files whose change alone runs no leg; every other change runs them, apps/presentation and test/e2e too:
+        # setup writes each leg's wiring into the one and its config, which the other type-checks against. A failing
+        # diff fails the step, never skips the legs; --no-renames lists a moved file's old path too
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --no-renames --name-only HEAD^1 HEAD)
+            printf '%s\n' "$files" | grep -qvE '^docs/|\.md$' || run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   legs:
     name: List the legs
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     outputs:
       legs: ${{ steps.legs.outputs.legs }}
@@ -87,3 +118,15 @@ jobs:
             echo "Still installed after the removal (above)"
             exit 1
           fi
+
+  result:
+    name: Integrations result
+    needs: [changes, legs, leg]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac

@@ -116,6 +116,7 @@ A writable name must not also be a field of another Type a cart can carry: the c
 
 - the `shopin-cart` Type with a `giftMessage` field of type `String`, and `view_types` on the API client
 - a published product whose master variant has a price in the currency of the shop's default language, for every customer (the first one found is used)
+- tax rates included in the price (**Settings → Project settings → Taxes**, "Included in price"), as for the storefront: the cart's subtotal, shipping and discount rows come from its prices, its total from `taxedPrice.totalGross`, so with net prices the cart summary does not add up to the total and the shipping contract test fails
 - `manage_cart_discounts` and `manage_discount_codes`: the run creates two discount codes that stack, each a fixed amount off (`centAmount` 100,000,000 in the cart's currency, so together they exceed the cart and the cap applies), and one valid only an hour from now, and deletes them and their cart discounts when it ends. Give the run an API client of its own with these scopes, exporting its id and secret as `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET` for the run only; never add them to the client the BFF uses, whose secret would then create discounts
 - `manage_orders`, `manage_payments` and `view_payments`, as for the BFF: the paid-order contract starts payments, orders carts and marks refunds (not checked up front: a missing one fails its tests with 403)
 
@@ -139,6 +140,14 @@ npm run search-keywords:replay -w @integrations/commercetools-commerce
 ```
 
 It needs a published product with a search keyword that neither its names nor its keywords in the other languages match. Record again after the requests change: a request that is not in the recording (also one whose failure the services only log, such as a tailoring read), or a recorded one the test no longer makes, fails the replay.
+
+## Customer search for service staff
+
+SHOPin has no service tool of its own: service staff find a customer in the commercetools **Merchant Center**, under **Customers > Customer list**, by email, first or last name, or customer number. The list is searchable only after the project's customers are indexed for search (below). Their Team needs the **View all: Customers** permission, or **View and edit all: Customers** to change the customer ([user permissions](https://docs.commercetools.com/merchant-center/user-permissions)).
+
+[Customer Search](https://docs.commercetools.com/api/customers-overview) is off by default. Turn it on in the customer list with **Index my customers now** ([Index Customers for search](https://docs.commercetools.com/merchant-center/customers#index-customers-for-search)), or through the Project API with the [Change Customer Search Status](https://docs.commercetools.com/api/projects/project) update action, which needs the `manage_project_settings` scope: use an API client of its own for it, never the client the BFF uses. Indexing runs in the background and takes a few minutes; searches fail until it is done. It switches itself off after 30 days without a customer search; turn it on again the same way. Check its status with [Get indexing status of Customer Search](https://docs.commercetools.com/api/projects/customer-search) (`GET /{projectKey}/customers/search/indexing-status`).
+
+commercetools meant Customer Search for the back office, not for the storefront, so SHOPin offers shoppers no customer search and the BFF never calls it.
 
 ## Service Provider
 

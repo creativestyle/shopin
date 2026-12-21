@@ -28,6 +28,7 @@ import {
 import type {
   AddDiscountCodeOptions,
   CartLineInput,
+  CartWriteOptions,
   GetCartOptions as ContractGetCartOptions,
 } from '@core/contracts/core/data-source-interfaces'
 import type {
@@ -40,7 +41,8 @@ import {
   isConcurrentModificationError,
   mayHaveLanded,
 } from '@integrations/commercetools-core'
-import { mapCartToResponse } from '../mappers/cart'
+import { mapCartToResponse, type LineItemProducts } from '../mappers/cart'
+import { fetchLineItemProducts } from '../helpers/line-item-products'
 import { CART_TYPE_KEY, cartFields } from '../cart-fields'
 import { mapShippingMethodsToResponse } from '../mappers/shipping-method'
 import { buildInClause } from '../helpers/build-in-clause'
@@ -82,9 +84,7 @@ function toMaxQuantity(availableQuantity: number): number {
 @Injectable({ scope: Scope.REQUEST })
 export class CartService {
   private static readonly CART_EXPAND = [
-    'lineItems[*].product',
     'lineItems[*].variant',
-    'lineItems[*].product.productType',
     'paymentInfo.payments[*]',
     // Required to read the shopper-facing code; CT returns only a reference id otherwise.
     'discountCodes[*].discountCode',
@@ -113,9 +113,26 @@ export class CartService {
   private async updateCartWithAction(
     cartId: string,
     actionData: unknown,
-    withInventory = false
+    withInventory = false,
+    expectedVersion?: number
   ): Promise<CartResponse> {
-    return this.updateCartWithActions(cartId, [actionData], withInventory)
+    try {
+      return await this.updateCartWithActions(
+        cartId,
+        [actionData],
+        withInventory,
+        expectedVersion
+      )
+    } catch (error) {
+      // Only a version the caller read is theirs to hear about
+      if (
+        expectedVersion !== undefined &&
+        isConcurrentModificationError(error)
+      ) {
+        throw new CartVersionConflictError()
+      }
+      throw error
+    }
   }
 
   private async getCartVersion(cartId: string): Promise<number> {
@@ -149,18 +166,60 @@ export class CartService {
     currentLanguage: string,
     withInventory = false
   ): Promise<CartResponse> {
-    const validatedCart = CartApiResponseSchema.parse(responseBody)
-    const mappedCart = mapCartToResponse(validatedCart, currentLanguage)
-    const cart = withInventory
-      ? await this.enrichWithInventory(validatedCart, mappedCart)
-      : mappedCart
-    return CartResponseSchema.parse(cart)
+    return this.mapCart(
+      CartApiResponseSchema.parse(responseBody),
+      currentLanguage,
+      withInventory
+    )
   }
 
-  private async enrichWithInventory(
+  /** The cart as the shop sees it: its lines' products read alongside their stock. */
+  async mapCart(
     apiCart: CartApiResponse,
-    cart: CartResponse
+    currentLanguage: string,
+    withInventory = false
   ): Promise<CartResponse> {
+    const [products, maxQuantities] = await Promise.all([
+      this.getLineItemProducts(apiCart),
+      withInventory ? this.getMaxQuantities(apiCart) : undefined,
+    ])
+    const cart = mapCartToResponse(apiCart, currentLanguage, products)
+    return CartResponseSchema.parse(
+      maxQuantities?.size
+        ? {
+            ...cart,
+            lineItems: cart.lineItems.map((item) => {
+              const maxQuantity = maxQuantities.get(item.id)
+              return maxQuantity === undefined ? item : { ...item, maxQuantity }
+            }),
+          }
+        : cart
+    )
+  }
+
+  // Only labels the lines' variants, so a failed read leaves them out rather than failing the cart
+  private async getLineItemProducts(
+    apiCart: CartApiResponse
+  ): Promise<LineItemProducts | undefined> {
+    try {
+      return await fetchLineItemProducts(
+        this.serverClientService.getClient(),
+        apiCart
+      )
+    } catch (error) {
+      Logger.warn(
+        'Failed to fetch the products of cart line items',
+        error,
+        CartService.name
+      )
+      return undefined
+    }
+  }
+
+  /** Each line's quantity cap by line item id, from its stock */
+  private async getMaxQuantities(
+    apiCart: CartApiResponse
+  ): Promise<Map<string, number> | undefined> {
     const stockKeyByLineItemId = new Map<string, string>()
     const skus = new Set<string>()
 
@@ -175,36 +234,26 @@ export class CartService {
     }
 
     if (skus.size === 0) {
-      return cart
+      return undefined
     }
 
     try {
       const stockByKey = await this.getStockByKey([...skus])
-
-      if (stockByKey.size === 0) {
-        return cart
+      const maxQuantities = new Map<string, number>()
+      for (const [lineItemId, stockKey] of stockKeyByLineItemId) {
+        const availableQuantity = stockByKey.get(stockKey)
+        if (availableQuantity != null) {
+          maxQuantities.set(lineItemId, toMaxQuantity(availableQuantity))
+        }
       }
-
-      return {
-        ...cart,
-        lineItems: cart.lineItems.map((item) => {
-          const stockKey = stockKeyByLineItemId.get(item.id)
-          const availableQuantity = stockKey
-            ? stockByKey.get(stockKey)
-            : undefined
-
-          return availableQuantity == null
-            ? item
-            : { ...item, maxQuantity: toMaxQuantity(availableQuantity) }
-        }),
-      }
+      return maxQuantities
     } catch (error) {
       Logger.warn(
         'Failed to fetch inventory for cart line items',
         error,
         CartService.name
       )
-      return cart
+      return undefined
     }
   }
 
@@ -243,13 +292,6 @@ export class CartService {
 
       offset += results.length
     }
-  }
-
-  private mapValidatedCart(
-    cart: CartApiResponse,
-    currentLanguage: string
-  ): CartResponse {
-    return CartResponseSchema.parse(mapCartToResponse(cart, currentLanguage))
   }
 
   /**
@@ -433,17 +475,21 @@ export class CartService {
     cartId: string,
     productId: string,
     variantId?: string,
-    quantity?: number
+    quantity?: number,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
-    return this.addLineItems(cartId, [
-      { productId, variantId, quantity: quantity ?? 1 },
-    ])
+    return this.addLineItems(
+      cartId,
+      [{ productId, variantId, quantity: quantity ?? 1 }],
+      { expectedVersion }
+    )
   }
 
   /** One update of an addLineItem per line: commercetools applies all of them or none. */
   async addLineItems(
     cartId: string,
-    items: CartLineInput[]
+    items: CartLineInput[],
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     // Priced like the product page: by the store's distribution channel. A line keeps its channel for the
     // cart's life, so an unreadable store fails the add rather than adding a line without one
@@ -468,13 +514,24 @@ export class CartService {
       })
     )
 
-    return this.updateCartWithActions(cartId, actions, true).catch(
-      (error: unknown) => {
-        throw isProductNotSoldError(error)
-          ? new LineItemNotSoldError({ cause: error })
-          : error
+    return this.updateCartWithActions(
+      cartId,
+      actions,
+      true,
+      expectedVersion
+    ).catch((error: unknown) => {
+      if (isProductNotSoldError(error)) {
+        throw new LineItemNotSoldError({ cause: error })
       }
-    )
+      // Only a version the caller read is theirs to hear about, as in updateCartWithAction
+      if (
+        expectedVersion !== undefined &&
+        isConcurrentModificationError(error)
+      ) {
+        throw new CartVersionConflictError()
+      }
+      throw error
+    })
   }
 
   /** The variant to add, the first offered when none is given; one outside the store's assortment is not sold. */
@@ -523,7 +580,8 @@ export class CartService {
   async updateCartItem(
     cartId: string,
     lineItemId: string,
-    quantity: number
+    quantity: number,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     const actionData: CartUpdateAction = {
       action: 'changeLineItemQuantity',
@@ -531,19 +589,20 @@ export class CartService {
       quantity,
     }
 
-    return this.updateCartWithAction(cartId, actionData, true)
+    return this.updateCartWithAction(cartId, actionData, true, expectedVersion)
   }
 
   async removeCartItem(
     cartId: string,
-    lineItemId: string
+    lineItemId: string,
+    { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     const actionData: CartUpdateAction = {
       action: 'removeLineItem',
       lineItemId,
     }
 
-    return this.updateCartWithAction(cartId, actionData, true)
+    return this.updateCartWithAction(cartId, actionData, true, expectedVersion)
   }
 
   async setBillingAddress(
@@ -685,7 +744,7 @@ export class CartService {
       throw new DiscountCodeError(rejection.reason)
     }
 
-    return this.mapValidatedCart(rawCart, await this.getCurrentLanguage())
+    return this.mapCart(rawCart, await this.getCurrentLanguage())
   }
 
   async removeDiscountCode(

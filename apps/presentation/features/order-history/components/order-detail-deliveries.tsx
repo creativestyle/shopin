@@ -5,6 +5,7 @@ import type {
   OrderResponse,
   ParcelResponse,
 } from '@core/contracts/order/order'
+import { DELIVERIES_SECTION_ID } from './order-detail-status-card'
 
 type OrderLine = OrderResponse['lineItems'][number]
 
@@ -24,7 +25,7 @@ const OrderDetailParcel: FC<{ parcel: ParcelResponse }> = ({ parcel }) => {
 
   if (!trackingNumber && !trackingUrl) {
     return (
-      <li className='text-gray-500'>
+      <li className='text-gray-600'>
         {carrier}
         {t('trackingPending')}
       </li>
@@ -69,10 +70,10 @@ const OrderDetailDelivery: FC<{
   })
 
   return (
-    <li className='rounded-lg border border-gray-200 p-4'>
+    <li className='border border-gray-100 p-4 md:px-8 md:py-6'>
       <div className='mb-2 flex flex-wrap items-baseline justify-between gap-x-4'>
-        <h4 className='font-medium'>{t('deliveryNumber', { number })}</h4>
-        <span className='text-xs text-gray-500'>
+        <h4 className='text-sm font-bold'>{t('deliveryNumber', { number })}</h4>
+        <span className='text-xs text-gray-600'>
           {t('deliveryShippedOn', {
             date: new Date(delivery.createdAt).toLocaleDateString(locale, {
               day: '2-digit',
@@ -93,7 +94,7 @@ const OrderDetailDelivery: FC<{
               className='flex justify-between gap-4'
             >
               <span>{item.name}</span>
-              <span className='shrink-0 text-gray-500'>
+              <span className='shrink-0 text-gray-600'>
                 {t('quantity')}: {item.quantity}
               </span>
             </li>
@@ -104,7 +105,7 @@ const OrderDetailDelivery: FC<{
         <ul
           role='list'
           aria-label={t('parcels')}
-          className='space-y-1 border-t border-gray-200 pt-3 text-sm'
+          className='space-y-1 border-t border-gray-100 pt-3 text-sm'
         >
           {delivery.parcels.map((parcel) => (
             <OrderDetailParcel
@@ -135,12 +136,13 @@ export const OrderDetailDeliveries: FC<OrderDetailDeliveriesProps> = ({
 
   return (
     <section
+      id={DELIVERIES_SECTION_ID}
       aria-labelledby={headingId}
-      className='mb-6'
+      className='scroll-mt-24'
     >
       <h3
         id={headingId}
-        className='mb-2 font-medium'
+        className='mb-4 font-bold uppercase'
       >
         {t('deliveries')}
       </h3>

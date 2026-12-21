@@ -119,6 +119,7 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
         </Toast>
       )}
       <form
+        method='post'
         onSubmit={form.handleSubmit(onSubmit)}
         className='flex w-full flex-col content-stretch gap-6'
         noValidate
@@ -161,9 +162,9 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
                   </label>
                 ))}
               </RadioGroup>
-              {fieldState.invalid && fieldState.error && (
-                <FieldError error={fieldState.error} />
-              )}
+              <FieldError
+                error={fieldState.invalid ? fieldState.error : undefined}
+              />
             </Field>
           )}
         />
@@ -311,9 +312,9 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
                   <span>{t('termsTextSuffix')}</span>
                 </span>
               </label>
-              {fieldState.invalid && fieldState.error && (
-                <FieldError error={fieldState.error} />
-              )}
+              <FieldError
+                error={fieldState.invalid ? fieldState.error : undefined}
+              />
             </Field>
           )}
         />

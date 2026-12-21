@@ -21,7 +21,7 @@ import type { OrderResponse } from '@core/contracts/order/order'
 interface PromoCodeSectionProps {
   label: string
   appliedCodes?: DiscountCodeResponse[]
-  cart?: CartResponse | OrderResponse
+  cart: CartResponse | OrderResponse
 }
 
 export function PromoCodeSection({
@@ -48,7 +48,7 @@ export function PromoCodeSection({
   // Only for the cart it describes: same id and version, or without versions the same cart object
   const describesCart =
     feedback?.type === 'success' &&
-    (feedback.cart?.version !== undefined && cart?.version !== undefined
+    (feedback.cart?.version !== undefined && cart.version !== undefined
       ? feedback.cart.id === cart.id && feedback.cart.version === cart.version
       : feedback.cart === cart)
   const successMessage = describesCart ? feedback.message : ''
@@ -73,7 +73,9 @@ export function PromoCodeSection({
   useEffect(() => {
     if (!appliedCode && focusInputAfterRemove.current) {
       focusInputAfterRemove.current = false
-      document.getElementById(inputId)?.focus()
+      if (focusFellToPage()) {
+        document.getElementById(inputId)?.focus()
+      }
     }
   }, [appliedCode, inputId])
 
@@ -81,7 +83,9 @@ export function PromoCodeSection({
   useEffect(() => {
     if (appliedCode && focusCodeAfterApply.current) {
       focusCodeAfterApply.current = false
-      appliedCodeRef.current?.focus()
+      if (focusFellToPage()) {
+        appliedCodeRef.current?.focus()
+      }
     }
   }, [appliedCode])
 
@@ -218,4 +222,10 @@ export function PromoCodeSection({
       </AccordionItem>
     </Accordion>
   )
+}
+
+// Rescue focus only when it was lost, not when the shopper moved on.
+function focusFellToPage() {
+  const active = document.activeElement
+  return !active || active === document.body
 }

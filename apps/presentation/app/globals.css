@@ -73,6 +73,8 @@
 @layer base {
   html {
     line-height: 1.5;
+    /* Set by TopBarFrame: keeps focused elements clear of the sticky top bar */
+    scroll-padding-top: var(--top-bar-height, 0px);
   }
 
   body {
@@ -203,9 +205,4 @@
   .scroll-smooth-motion {
     scroll-behavior: auto;
   }
-}
-
-/* Fix Radix UI Dialog scroll lock adding unwanted margin */
-body[data-scroll-locked][data-scroll-locked] {
-  margin-right: 0 !important;
 }

@@ -148,6 +148,15 @@ describe('useCartItemQuantity', () => {
         quantity: 2,
       })
     })
+
+    it('sends nothing below 1', async () => {
+      const { result } = renderQuantityHook(createItem({ quantity: 1 }))
+
+      act(() => result.current.handleDecrease())
+      await flushDebounce()
+
+      expect(mockHandleUpdate).not.toHaveBeenCalled()
+    })
   })
 
   describe('debounced updates', () => {
@@ -230,6 +239,14 @@ describe('useCartItemQuantity', () => {
         lineItemId: 'line-item-1',
         quantity: CART_LINE_ITEM_MAX_QUANTITY,
       })
+    })
+
+    it('sends nothing for a typed 0', async () => {
+      const { result } = renderQuantityHook(createItem({ quantity: 2 }))
+
+      await act(async () => result.current.handleDirectInputChange(0))
+
+      expect(mockHandleUpdate).not.toHaveBeenCalled()
     })
 
     it('passes values within max through unchanged', async () => {

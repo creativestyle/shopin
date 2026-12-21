@@ -65,6 +65,7 @@ function FieldLegend({
   className,
   variant = 'legend',
   required,
+  children,
   ...props
 }: React.ComponentProps<'legend'> & {
   variant?: 'legend' | 'label'
@@ -74,17 +75,12 @@ function FieldLegend({
     <legend
       data-slot='field-legend'
       data-variant={variant}
-      className={cn(
-        'text-base/[1.5]',
-        'text-gray-500',
-        'pb-2',
-        {
-          'after:content-["*"]': required,
-        },
-        className
-      )}
+      className={cn('text-base/[1.5]', 'text-gray-500', 'pb-2', className)}
       {...props}
-    />
+    >
+      {children}
+      {required && <span aria-hidden='true'>*</span>}
+    </legend>
   )
 }
 
@@ -168,7 +164,7 @@ function FieldDescription({ className, ...props }: React.ComponentProps<'p'>) {
     <p
       data-slot='field-description'
       id={context?.descriptionId}
-      className={cn('pt-2 text-sm/[1.5] text-gray-950', className)}
+      className={cn('px-4 pt-2 text-sm/[1.5] text-gray-950', className)}
       {...props}
     />
   )
@@ -182,7 +178,8 @@ function FieldError({
   children,
   ...props
 }: React.ComponentProps<'div'> & {
-  error: { message?: string }
+  /** Omit when valid; the empty alert region stays mounted so Safari announces the error. */
+  error?: { message?: string }
   variant?: 'default' | 'checkbox' | 'radio'
   /** ICU values for the translated error message. */
   values?: Record<string, string | number>
@@ -201,19 +198,27 @@ function FieldError({
     <div
       role='alert'
       data-slot='field-error'
-      id={context?.errorId}
-      className={cn('mt-2 flex items-center gap-1', 'text-red-600', className)}
+      className={cn(
+        'flex items-center gap-1 text-red-600',
+        { 'mt-2': errorMessage },
+        className
+      )}
       {...props}
     >
-      <p
-        className={cn('text-base/[1.5]', {
-          'ml-8': variant === 'checkbox' || variant === 'radio',
-          'ml-4': variant !== 'checkbox' && variant !== 'radio',
-        })}
-      >
-        {errorMessage}
-      </p>
-      {children}
+      {errorMessage && (
+        <>
+          <p
+            id={context?.errorId}
+            className={cn('text-base/[1.5]', {
+              'ml-8': variant === 'checkbox' || variant === 'radio',
+              'ml-4': variant !== 'checkbox' && variant !== 'radio',
+            })}
+          >
+            {errorMessage}
+          </p>
+          {children}
+        </>
+      )}
     </div>
   )
 }

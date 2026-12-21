@@ -116,7 +116,9 @@ const StepItem: FC<StepItemProps> = ({
         >
           {config.icon}
         </div>
-        <span className={cn('text-xs', config.label)}>{label}</span>
+        <span className={cn('text-sm md:text-base', config.label)}>
+          {label}
+        </span>
       </div>
       {nextVariant && (
         <div

@@ -298,3 +298,17 @@ export function signedIn(guestSessionId: string, customerId: string) {
     listener(guestSessionId, customerId)
   }
 }
+
+const signUpListeners = new Set<SignInListener>()
+
+/** Mock commerce copies a guest's carts to the account they sign up for. */
+export function onSignUp(listener: SignInListener) {
+  signUpListeners.add(listener)
+}
+
+/** Mock auth calls this once a guest signs up: the guest stays a guest. */
+export function signedUp(guestSessionId: string, customerId: string) {
+  for (const listener of signUpListeners) {
+    listener(guestSessionId, customerId)
+  }
+}
