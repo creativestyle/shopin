@@ -1,6 +1,9 @@
 import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { ShippingSplitError } from '@core/contracts/cart/cart'
+import {
+  CartVersionConflictError,
+  ShippingSplitError,
+} from '@core/contracts/cart/cart'
 import { fakeStores } from './fake-stores'
 import { CartService, type CartApiResponse } from '..'
 import { mapCartToResponse } from '../mappers/cart'
@@ -278,10 +281,25 @@ function createService(
   {
     readError,
     afterWrite,
-  }: { readError?: unknown; afterWrite?: CartApiResponse } = {}
+    reads = [],
+    shopperErrors = [],
+    serverErrors = [],
+  }: {
+    readError?: unknown
+    afterWrite?: CartApiResponse
+    // what the shopper's reads find in turn, before the cart as last written
+    reads?: CartApiResponse[]
+    // what the shopper's and the shop's writes fail with in turn, before they answer
+    shopperErrors?: unknown[]
+    serverErrors?: unknown[]
+  } = {}
 ) {
   let current = cart
-  const answer = (version: number) => {
+  const answer = (version: number, errors: unknown[]) => {
+    const error = errors.shift()
+    if (error) {
+      throw error
+    }
     current = { ...(afterWrite ?? current), version: version + 1 }
     return { body: current }
   }
@@ -289,14 +307,14 @@ function createService(
     (request: {
       body: { version: number; actions: { action: string }[] }
     }) => ({
-      execute: async () => answer(request.body.version),
+      execute: async () => answer(request.body.version, shopperErrors),
     })
   )
   const serverPosts = mock.fn(
     (request: {
       body: { version: number; actions: { action: string }[] }
     }) => ({
-      execute: async () => answer(request.body.version),
+      execute: async () => answer(request.body.version, serverErrors),
     })
   )
   const results = [
@@ -312,7 +330,7 @@ function createService(
               if (readError) {
                 throw readError
               }
-              return { body: current }
+              return { body: reads.shift() ?? current }
             },
           }),
           post: shopperPosts,
@@ -338,6 +356,19 @@ function createService(
     posts.mock.calls.map((c) => c.arguments[0].body.actions)
   return { service, shopperPosts, serverPosts, actionsSent }
 }
+
+/** commercetools' answer to a write at a version the cart has moved past */
+const CONFLICT = {
+  statusCode: 409,
+  body: { errors: [{ code: 'ConcurrentModification' }] },
+}
+
+/** commercetools refusing a method for an address it cannot serve, as `message` says */
+const refusal = (message: string) => ({
+  statusCode: 400,
+  message,
+  body: { message, errors: [{ code: 'InvalidOperation', message }] },
+})
 
 /** commercetools' answer to a cart the session's shopper does not own */
 const NOT_THEIRS = {
@@ -461,7 +492,7 @@ describe('commercetools shop-client writes for another shopper', () => {
         { readError: NOT_THEIRS }
       )
 
-      await assert.rejects(call(service))
+      await assert.rejects(call(service), { name: 'NotFoundException' })
       assert.equal(serverPosts.mock.callCount(), 0)
       assert.equal(shopperPosts.mock.callCount(), 0)
     })
@@ -685,5 +716,108 @@ describe('commercetools Multiple cart shipping saving', () => {
 
     // 500 - 200 and 500 - 300
     assert.equal(mapped.discountAmount?.regularPriceInCents, 500)
+  })
+})
+
+describe('commercetools one address moving where its method cannot go', () => {
+  for (const [why, message] of [
+    [
+      'no rate for the zone',
+      "Shipping method 'express' does not contain a shipping rate for zone 'eu' and currency 'EUR'.",
+    ],
+    ['no zone for the country', "Zone for country 'GB' not found."],
+  ] as const) {
+    it(`saves the address without the method: ${why}`, async () => {
+      const { service, serverPosts, actionsSent } = createService(
+        singleCart(),
+        { serverErrors: [refusal(message)] }
+      )
+
+      await service.setShippingAddress('cart-1', {
+        ...HAMBURG,
+        email: 'ada@example.com',
+      })
+
+      const [kept, alone] = actionsSent(serverPosts)
+      // first with the method kept, refused; then the address alone
+      assert.ok(kept?.some(({ action }) => action === 'addShippingMethod'))
+      assert.ok(alone)
+      assert.ok(!alone.some(({ action }) => action === 'addShippingMethod'))
+      // no quantity sent to it until a method is chosen: targets only cleared
+      assert.ok(
+        alone
+          .filter(({ action }) => action === 'setLineItemShippingDetails')
+          .every((a) => !('shippingDetails' in a))
+      )
+      assert.deepEqual(
+        alone
+          .filter(({ action }) => action === 'addItemShippingAddress')
+          .map((a) => (a as { address?: { city: string } }).address?.city),
+        ['Hamburg']
+      )
+    })
+  }
+})
+
+describe('commercetools line writes on a Multiple cart and the cart version', () => {
+  it('refuses a cart past the version the caller read, before any write', async () => {
+    const { service, shopperPosts } = createService(splitCart())
+
+    await assert.rejects(
+      service.updateCartItem('cart-1', 'line-1', 2, { expectedVersion: 6 }),
+      CartVersionConflictError
+    )
+    assert.equal(shopperPosts.mock.callCount(), 0)
+  })
+
+  it("answers a conflict at the caller's version as a version conflict, after one write", async () => {
+    const { service, shopperPosts } = createService(splitCart(), {
+      shopperErrors: [CONFLICT],
+    })
+
+    await assert.rejects(
+      service.updateCartItem('cart-1', 'line-1', 2, { expectedVersion: 7 }),
+      CartVersionConflictError
+    )
+    assert.equal(shopperPosts.mock.callCount(), 1)
+  })
+
+  it('without a caller version, builds the targets again from a fresh read and sends them once more', async () => {
+    const cart = splitCart()
+    // meanwhile another write moved the split to 1 home, 2 gift
+    const moved = {
+      ...cart,
+      version: 9,
+      lineItems: cart.lineItems?.map((l) => ({
+        ...l,
+        shippingDetails: {
+          targets: [
+            { addressKey: 'home', quantity: 1, shippingMethodKey: 'home' },
+            { addressKey: 'gift', quantity: 2, shippingMethodKey: 'gift' },
+          ],
+        },
+      })),
+    }
+    const { service, shopperPosts, actionsSent } = createService(cart, {
+      reads: [cart, cart, moved],
+      shopperErrors: [CONFLICT],
+    })
+
+    await service.updateCartItem('cart-1', 'line-1', 2)
+
+    assert.deepEqual(
+      shopperPosts.mock.calls.map((c) => c.arguments[0].body.version),
+      [7, 9]
+    )
+    assert.deepEqual(actionsSent(shopperPosts)[1]?.[0], {
+      action: 'setLineItemShippingDetails',
+      lineItemId: 'line-1',
+      shippingDetails: {
+        targets: [
+          { addressKey: 'home', quantity: 1, shippingMethodKey: 'home' },
+          { addressKey: 'gift', quantity: 1, shippingMethodKey: 'gift' },
+        ],
+      },
+    })
   })
 })

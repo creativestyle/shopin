@@ -791,12 +791,16 @@ export class CartService {
     }
   }
 
+  /** The kept method cannot serve the new address: no rate for its zone, or no zone for its country at all. */
   private isShippingMethodZoneError(error: unknown): boolean {
     const errorMessage =
       (error as { message?: string; body?: { message?: string } }).message ||
       (error as { body?: { message?: string } }).body?.message ||
       ''
-    return errorMessage.includes('does not contain a shipping rate for zone')
+    return (
+      errorMessage.includes('does not contain a shipping rate for zone') ||
+      /Zone for country '[^']*' not found/.test(errorMessage)
+    )
   }
 
   async getShippingMethods(
