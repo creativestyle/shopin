@@ -6,7 +6,11 @@ import { ForbiddenException } from '@nestjs/common'
 import { CommercetoolsErrorMatcher, CommercetoolsLoginService } from '..'
 
 /** What the token clients did: whose token, and the guest cart merges (me().login() with the guest's token). */
-const calls = { tokens: [] as (string | undefined)[], merges: 0 }
+const calls = {
+  tokens: [] as (string | undefined)[],
+  merges: 0,
+  signInModes: [] as unknown[],
+}
 let customer = { id: 'ct-1', email: 'ada@example.com', isEmailVerified: true }
 
 /**
@@ -31,9 +35,10 @@ mock.method(
       me: () => ({
         get: () => ({ execute: async () => ({ body: customer }) }),
         login: () => ({
-          post: () => ({
+          post: ({ body }: { body: { activeCartSignInMode?: unknown } }) => ({
             execute: async () => {
               calls.merges += 1
+              calls.signInModes.push(body.activeCartSignInMode)
               return { body: {} }
             },
           }),
@@ -66,6 +71,7 @@ describe('CommercetoolsLoginService', () => {
   beforeEach(() => {
     calls.tokens = []
     calls.merges = 0
+    calls.signInModes = []
     customer = { id: 'ct-1', email: 'ada@example.com', isEmailVerified: true }
   })
 
@@ -79,6 +85,8 @@ describe('CommercetoolsLoginService', () => {
 
     assert.deepEqual(calls.tokens, ['customer-token', 'guest-token'])
     assert.equal(calls.merges, 1)
+    // the project's rule, named rather than left to the platform's default
+    assert.deepEqual(calls.signInModes, ['MergeWithExistingCustomerCart'])
     assert.partialDeepStrictEqual(result, {
       success: true,
       identity: { subject: 'ct-1', email: 'ada@example.com' },

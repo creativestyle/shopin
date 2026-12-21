@@ -271,9 +271,6 @@ export async function createTeasers(
 
   const brandItemsId: string[] = []
   for (const item of BRAND) {
-    const caption = String(
-      item['en-US']?.caption ?? item['de-DE']?.caption ?? 'Brand image'
-    )
     const imageUrl =
       BRAND_IMAGES[brandItemsId.length % BRAND_IMAGES.length] ?? ''
     const assetLink = {
@@ -283,7 +280,10 @@ export async function createTeasers(
         id: await createImageAsset(
           client,
           {
-            title: caption,
+            title: {
+              'en-US': item['en-US']?.caption ?? 'Brand image',
+              'de-DE': item['de-DE']?.caption ?? 'Markenbild',
+            },
             url: imageUrl,
             fileName: `brand-item-${brandItemsId.length}.jpg`,
           },

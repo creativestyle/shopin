@@ -18,8 +18,7 @@ export class MockForgotPasswordService {
     if (!customer) {
       return { success: false }
     }
-    const passwordResetToken = issuePasswordToken(customer.id)
-    mailPasswordReset(customer.email, passwordResetToken)
-    return { success: true, passwordResetToken }
+    mailPasswordReset(customer.email, issuePasswordToken(customer.id))
+    return { success: true }
   }
 }

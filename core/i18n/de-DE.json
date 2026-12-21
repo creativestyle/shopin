@@ -53,7 +53,6 @@
     "showAllResults": "Alle Ergebnisse anzeigen",
     "noSuggestions": "<bold>0</bold> Ergebnisse",
     "noSearchProducts": "Entschuldigung - wir konnten keine Ergebnisse für <bold>\"{query}\"</bold> finden.",
-    "searchUnavailable": "Die Suche ist gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal.",
     "scrollableDialogContent": "Scrollbarer Dialoginhalt",
     "quantitySwitcher": {
       "label": "Menge",
@@ -90,6 +89,8 @@
     },
     "loading": "Lädt...",
     "loadingAriaLabel": "Lädt...",
+    "originalPrice": "Ursprünglicher Preis",
+    "reducedPrice": "Reduzierter Preis",
     "contentFallbackTitle": "Willkommen in unserem Shop",
     "contentFallbackText": "Unsere Produkte finden Sie im Menü oben oder über die Suche.",
     "errors": {
@@ -151,8 +152,9 @@
       "showMoreSizesButton": "+{count} mehr",
       "showMoreSizesAria": "Zeige {count} weitere Größen",
       "benefits": {
-        "returnsPolicy": "14 Tage Rückgaberecht",
-        "freeReturn": "Kostenlose Retoure"
+        "returnsPolicy": "{days} Tage Rückgaberecht",
+        "freeReturn": "Kostenlose Retoure",
+        "returnCost": "Retoure für {cost}"
       },
       "recommendedRetailPrice": "UVP",
       "omnibusPrice": "30-Tage Bestpreis:"
@@ -246,10 +248,11 @@
       "shippingAtCheckout": "Wird an der Kasse berechnet",
       "tax": "MwSt.",
       "discount": "Rabatt",
+      "orderDiscount": "Bestellrabatt",
       "total": "Gesamtpreis",
       "totalInclTax": "Gesamt inkl. MwSt.",
       "taxNote": "inkl. MwSt.",
-      "promoCode": "Haben Sie einen Aktionscode?"
+      "promoCode": "Haben Sie einen Gutscheincode?"
     },
     "promoCode": {
       "label": "Gutscheincode",
@@ -412,7 +415,6 @@
       "backToSignIn": "Zurück zur Anmeldung",
       "successTitle": "E-Mail überprüfen",
       "successDescription": "Wenn ein Konto mit dieser E-Mail-Adresse existiert, erhalten Sie in Kürze einen Link zum Zurücksetzen des Passworts.",
-      "resetPasswordButton": "Passwort zurücksetzen",
       "errors": {
         "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
         "forgotPasswordFailed": "Fehler beim Senden der Passwort-Zurücksetzen-E-Mail. Bitte versuchen Sie es erneut.",
@@ -457,6 +459,8 @@
       "ordersLabel": "Meine Bestellungen",
       "orderDetailLabel": "Bestelldetails",
       "ordersDescription": "Sendung nachverfolgen, Artikel zurückgeben oder Rechnungen anzeigen",
+      "returnsLabel": "Meine Retouren",
+      "returnsDescription": "Verfolgen Sie Ihre zurückgesendeten Artikel und deren Erstattung",
       "myDataLabel": "Meine Daten",
       "myDataDescription": "Kundendaten und Passwort ändern, Lieblingsstore und Größenprofil festlegen",
       "backButtonLabel": "Zurück zur Übersicht",
@@ -608,22 +612,36 @@
     "backToOrders": "Zurück zu Bestellungen",
     "orderNotFound": "Bestellung nicht gefunden oder konnte nicht geladen werden",
     "orderNumber": "Bestellung #{orderNumber}",
+    "orderTitle": "Bestellung: {orderNumber}",
     "orderStatus": "Bestellstatus",
     "orderStatusAria": "Bestellstatus: {state}",
     "orderDate": "Bestelldatum",
-    "paymentMethod": "Zahlungsart",
+    "paymentStatus": "Zahlungsstatus",
+    "paymentStatusValue": "{status} ({method})",
+    "paymentStates": {
+      "pending": "Ausstehend",
+      "paid": "Bezahlt",
+      "failed": "Fehlgeschlagen"
+    },
+    "moreDetails": "Weitere Details",
+    "trackShipment": "Sendung verfolgen",
+    "trackShipmentNewTab": "Sendung verfolgen (öffnet in einem neuen Tab)",
     "shipping": "Versand",
     "items": "Artikel",
     "artNrLabel": "Art.-Nr.: {sku}",
     "unitPrice": "Stückpreis",
     "quantity": "Menge",
     "lineTotal": "Summe",
+    "perUnit": "{price} pro Stück",
     "subtotal": "Zwischensumme",
+    "shippingCost": "Versandkosten",
     "discount": "Rabatt",
-    "discountCodes": "Rabattcodes: {codes}",
-    "shippingWithMethod": "Versand ({method})",
+    "orderDiscount": "Bestellrabatt",
+    "discountCodes": "Gutscheincodes: {codes}",
     "tax": "MwSt.",
-    "total": "Gesamt",
+    "total": "Gesamtpreis",
+    "taxNote": "inkl. MwSt.",
+    "orderSummary": "Bestellübersicht",
     "shippingAddress": "Versandadresse",
     "billingAddress": "Rechnungsadresse",
     "deliveries": "Lieferungen",
@@ -679,6 +697,46 @@
       "Delivered": "Zugestellt",
       "Cancelled": "Storniert"
     },
+    "returns": {
+      "title": "Retouren",
+      "start": "Artikel zurücksenden",
+      "dialogTitle": "Artikel zurücksenden",
+      "dialogDescription": "Wählen Sie die Artikel und die Anzahl, die Sie zurücksenden möchten, und nennen Sie uns den Grund.",
+      "window": "{days} Tage Rückgabefrist",
+      "cost": "Retourenkosten: {cost}",
+      "free": "Kostenlos",
+      "returnUntil": "Rückgabe bis {date}",
+      "windowClosed": "Rückgabefrist abgelaufen",
+      "allReturned": "Bereits zurückgesendet",
+      "selectItem": "{name} zurücksenden",
+      "quantity": "Anzahl von {name} zur Rücksendung",
+      "reason": "Grund",
+      "reasons": {
+        "doesNotFit": "Passt nicht",
+        "notAsExpected": "Entspricht nicht den Erwartungen",
+        "damaged": "Beschädigt angekommen",
+        "wrongItem": "Falscher Artikel geliefert",
+        "changedMind": "Nicht mehr gewünscht"
+      },
+      "submit": "Retoure anmelden",
+      "cancel": "Abbrechen",
+      "success": "Ihre Retoure wurde angemeldet.",
+      "error": "Die Retoure konnte nicht angemeldet werden. Bitte versuchen Sie es erneut.",
+      "errors": {
+        "RETURN_NOT_DELIVERED": "Einer der Artikel wurde noch nicht geliefert und kann daher nicht zurückgesendet werden.",
+        "RETURN_QUANTITY_EXCEEDED": "Sie haben von einem Artikel mehr gewählt, als geliefert und noch nicht zurückgesendet wurde.",
+        "RETURN_WINDOW_CLOSED": "Die Rückgabefrist für einen der Artikel ist abgelaufen."
+      },
+      "returnedItems": "Zurückgesendete Artikel",
+      "itemLine": "{quantity} × {name}",
+      "requestedOn": "Angemeldet am {date}",
+      "status": {
+        "requested": "Retoure angemeldet",
+        "received": "Retoure eingegangen",
+        "refunded": "Erstattet",
+        "notRefunded": "Nicht erstattet"
+      }
+    },
     "filters": {
       "label": "Bestellungen filtern",
       "orderNumber": "Bestellnummer",
@@ -686,7 +744,9 @@
       "status": "Status",
       "allStatuses": "Alle Status",
       "clear": "Filter zurücksetzen",
-      "noMatches": "Keine Bestellungen entsprechen Ihren Filtern."
+      "withReturns": "Nur mit Retouren",
+      "noMatches": "Keine Bestellungen entsprechen Ihren Filtern.",
+      "noReturns": "Sie haben noch keine Artikel zurückgesendet."
     }
   },
   "carousel": {
@@ -729,7 +789,34 @@
       "noAddress": "Keine Versandadresse gesetzt",
       "sameAsBilling": "Die Lieferadresse entspricht der Rechnungsadresse",
       "sameAsBillingCountryError": "Das Land der Rechnungsadresse ist für den Versand mit diesem Store nicht verfügbar. Bitte geben Sie eine Versandadresse manuell ein.",
-      "saveError": "Fehler beim Speichern der Versandadresse. Bitte versuchen Sie es erneut."
+      "saveError": "Fehler beim Speichern der Versandadresse. Bitte versuchen Sie es erneut.",
+      "split": {
+        "toggle": "An mehrere Adressen liefern",
+        "toggleHint": "Artikel dieser Bestellung an verschiedene Adressen senden, jede mit eigener Versandart.",
+        "addressHeading": "Adresse {number}",
+        "savedAddress": "Gespeicherte Adresse",
+        "enterAddress": "Adresse eingeben",
+        "changeAddress": "Adresse ändern",
+        "addressFormTitle": "Adresse {number}",
+        "useAddress": "Diese Adresse verwenden",
+        "addAddress": "Weitere Adresse hinzufügen",
+        "removeAddress": "Adresse {number} entfernen",
+        "itemsHeading": "Artikel für Adresse {number}",
+        "quantityLabel": "{name}, Menge für Adresse {number}",
+        "assigned": "{assigned} von {quantity} zugeordnet",
+        "errors": {
+          "noAddress": "Bitte wählen Sie eine Adresse für Adresse {number}.",
+          "incompleteAddress": "Bei Adresse {number} fehlen Angaben, etwa eine E-Mail-Adresse. Bitte ändern Sie sie.",
+          "noItems": "Adresse {number} hat noch keine Artikel.",
+          "unassigned": "{name}: {count, plural, one {# Artikel hat} other {# Artikel haben}} noch keine Adresse.",
+          "overAssigned": "{name}: Es sind mehr Artikel zugeordnet, als im Warenkorb liegen.",
+          "overAssignedReason": "Es sind mehr Artikel zugeordnet, als Ihr Warenkorb enthält. Bitte prüfen Sie die Mengen.",
+          "noShippingMethod": "Für eine dieser Adressen gibt es keine Versandart. Bitte wählen Sie eine andere Adresse.",
+          "notSplittable": "Dieser Warenkorb kann nur an eine Adresse geliefert werden.",
+          "saveError": "Die Lieferadressen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+          "removeError": "Der Wechsel zu einer Adresse ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+        }
+      }
     },
     "deliveryMethod": {
       "title": "Lieferung",
@@ -738,7 +825,12 @@
       "deliveryTime": "Lieferzeit: {time}",
       "noMethodsAvailable": "Keine Versandarten für Ihre Lieferadresse verfügbar. Dies kann an Ihrer Sprach-/Währungsauswahl liegen. Bitte versuchen Sie, eine andere Sprache oder Währung auszuwählen.",
       "saveError": "Fehler beim Speichern der Versandart. Bitte versuchen Sie es erneut.",
-      "loadError": "Fehler beim Laden der Versandarten. Bitte versuchen Sie es erneut."
+      "loadError": "Fehler beim Laden der Versandarten. Bitte versuchen Sie es erneut.",
+      "split": {
+        "addressHeading": "Adresse {number}",
+        "itemCount": "{count, plural, one {# Artikel} other {# Artikel}}",
+        "methodsLabel": "Versandart für Adresse {number}"
+      }
     },
     "billing": {
       "title": "Rechnungsadresse",
@@ -813,7 +905,8 @@
       "imprint": "Impressum",
       "terms": "AGB",
       "privacyPolicy": "Datenschutz"
-    }
+    },
+    "shippingSplitIncomplete": "Einige Artikel haben noch keine Lieferadresse oder Versandart. Bitte schließen Sie die Schritte Lieferadresse und Versand ab."
   },
   "teaser": {
     "productCarousel": {
@@ -842,6 +935,7 @@
     "loading": "Wird geladen...",
     "loadError": "Die Suchergebnisse konnten nicht geladen werden.",
     "retry": "Erneut versuchen",
+    "productsFound": "{count, plural, one {# Produkt gefunden} other {# Produkte gefunden}}",
     "errors": {
       "queryMinLength": "Der Suchbegriff muss mindestens 3 Zeichen lang sein",
       "queryMaxLength": "Der Suchbegriff ist zu lang"
@@ -879,5 +973,10 @@
       "psp": "Zahlung",
       "auth": "Anmeldung"
     }
+  },
+  "shippingSplit": {
+    "heading": "Lieferung {number}",
+    "line": "{quantity} × {name}",
+    "method": "Versandart: {name}"
   }
 }

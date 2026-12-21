@@ -6,8 +6,10 @@ import {
   PaymentInfoResponseSchema,
   DiscountCodeResponseSchema,
   CartResponseSchema,
+  SplitShippingResponseSchema,
 } from '../cart/cart'
 import { AddressBaseSchema } from '../address/address-base'
+import { ReturnItemResponseSchema, ReturnOptionsResponseSchema } from './return'
 
 export const DEFAULT_ORDER_PAGE_SIZE = 20
 export const ORDER_NUMBER_FILTER_MAX_LENGTH = 100
@@ -67,7 +69,10 @@ export const OrderResponseSchema = z.object({
   lineItems: z.array(LineItemResponseSchema),
   subtotal: BasicPriceResponseSchema,
   tax: BasicPriceResponseSchema.optional(),
+  // Every discount: on the items, on shipping and on the cart total
   discountAmount: BasicPriceResponseSchema.optional(),
+  // The part of discountAmount taken off the cart total, items and shipping together
+  discountOnTotal: BasicPriceResponseSchema.optional(),
   discountCodes: z.array(DiscountCodeResponseSchema).optional(),
   grandTotal: BasicPriceResponseSchema,
   currency: z.string(),
@@ -76,9 +81,15 @@ export const OrderResponseSchema = z.object({
   billingAddress: AddressBaseSchema.optional(),
   shippingAddress: AddressBaseSchema.optional(),
   shippingInfo: ShippingInfoResponseSchema,
+  // Set when the order ships to several addresses: which quantity of which line goes where
+  shippingSplit: z.array(SplitShippingResponseSchema).optional(),
   paymentInfo: PaymentInfoResponseSchema,
   // Empty until the first delivery is created
   deliveries: z.array(DeliveryResponseSchema),
+  // Empty until the customer returns something
+  returnItems: z.array(ReturnItemResponseSchema),
+  // Set by the BFF on a delivered order while returns are on; never by an integration
+  returnOptions: ReturnOptionsResponseSchema.optional(),
 })
 
 export type OrderResponse = z.infer<typeof OrderResponseSchema>
@@ -120,6 +131,8 @@ export const GetOrdersRequestSchema = z.object({
     .regex(/^[^\p{Cc}\p{Cs}]+$/u)
     .optional(),
   status: OrderStateSchema.optional(),
+  // Only orders with at least one returned item
+  withReturns: z.boolean().optional(),
 })
 
 export type GetOrdersRequest = z.infer<typeof GetOrdersRequestSchema>

@@ -115,6 +115,7 @@ function typeIntoInput(
 
 export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
   const t = useTranslations('common')
+  const tResults = useTranslations('searchResults')
   const locale = useLocale()
   const router = useRouter()
   const [query, setQuery] = React.useState('')
@@ -123,9 +124,13 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
   const resultsId = React.useId()
   const hintId = React.useId()
   const search = useProductSearch(query)
-  // After a failure the hook still holds the previous query's answer: never show it
-  const results = search.isError ? null : search.results
-  const { isLoading } = search
+  const hasQuery = query.length >= MIN_SEARCH_QUERY_LENGTH
+  const isError = hasQuery && search.isError
+  // The hook keeps its last answer until a new one lands: show it only for the term in the field
+  const results =
+    !isError && search.resultsQuery === query ? search.results : null
+  const isWaiting = hasQuery && (search.isLoading || (!results && !isError))
+  const showResults = hasQuery && !isWaiting && !isError
 
   const suggestions = results?.suggestions ?? []
   const hasResults =
@@ -215,11 +220,7 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                 ref={inputRef}
                 aria-label={t('searchPlaceholder')}
                 aria-describedby={hintId}
-                aria-controls={
-                  query.length >= MIN_SEARCH_QUERY_LENGTH
-                    ? resultsId
-                    : undefined
-                }
+                aria-controls={showResults ? resultsId : undefined}
                 className='w-full border-none bg-transparent text-sm leading-normal font-normal text-gray-900 outline-none placeholder:text-gray-500'
               />
               <span
@@ -237,33 +238,56 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
             </DialogPrimitive.Close>
           </div>
 
+          <div
+            className={cn(
+              (isWaiting || isError) &&
+                'flex min-h-[400px] flex-col items-center justify-center gap-6 border-t border-gray-100 px-5 py-6 lg:px-[30px]'
+            )}
+          >
+            {/* Mounted with the dialog, empty: the first term's loading and later changes are announced */}
+            <p
+              role='status'
+              className='text-center text-sm text-gray-500'
+            >
+              {isWaiting
+                ? t('loading')
+                : isError
+                  ? tResults('loadError')
+                  : results && (
+                      // The outcome is shown below already: only announced
+                      <span className='sr-only'>
+                        {hasResults
+                          ? tResults('productsFound', { count: results.total })
+                          : t.rich('noSearchProducts', {
+                              query,
+                              bold: boldRenderer,
+                            })}
+                      </span>
+                    )}
+            </p>
+            {!isWaiting && isError && (
+              <Button
+                variant='secondary'
+                scheme='black'
+                onClick={() => {
+                  search.retry()
+                  // The button goes away while the retry loads: keep focus in the field
+                  inputRef.current?.focus()
+                }}
+              >
+                {tResults('retry')}
+              </Button>
+            )}
+          </div>
+
           {/* Search Results */}
-          {query.length >= MIN_SEARCH_QUERY_LENGTH && (
+          {showResults && (
             <div
               id={resultsId}
               ref={resultsRef}
               className='border-t border-gray-100 px-5 py-6 lg:px-[30px]'
             >
-              {isLoading && (
-                <div className='flex min-h-[400px] items-center justify-center'>
-                  <span className='text-sm text-gray-500'>{t('loading')}</span>
-                </div>
-              )}
-
-              {/* Always mounted, so a screen reader announces the failure */}
-              <p
-                role='status'
-                className={cn(
-                  'text-center text-sm text-gray-500',
-                  !isLoading &&
-                    search.isError &&
-                    'flex min-h-[400px] items-center justify-center'
-                )}
-              >
-                {!isLoading && search.isError && t('searchUnavailable')}
-              </p>
-
-              {!isLoading && results && !hasResults && (
+              {results && !hasResults && (
                 <div className='mx-auto flex min-h-[400px] w-full max-w-[1640px] items-center justify-center'>
                   <p className='text-sm text-gray-500'>
                     {t.rich('noSearchProducts', {
@@ -274,7 +298,7 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                 </div>
               )}
 
-              {!isLoading && hasResults && (
+              {hasResults && (
                 <div className='relative'>
                   <div className='mx-auto flex w-full max-w-[1640px] flex-col gap-4 lg:flex-row lg:justify-center lg:gap-12'>
                     {/* Suggestions */}
@@ -339,7 +363,7 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                 </div>
               )}
 
-              {!isLoading && hasResults && (
+              {hasResults && (
                 <div className='mt-8 flex justify-center'>
                   <Button
                     variant='secondary'

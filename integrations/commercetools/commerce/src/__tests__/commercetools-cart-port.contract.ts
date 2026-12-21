@@ -50,7 +50,9 @@ describeCartPortContract('commercetools', {
       { getClient: async () => client } as never,
       server,
       { getCurrentLanguage: () => language } as never,
-      fakeStores()
+      fakeStores(),
+      // The integration's default: the split runs against the project, its shipping writes by the server client
+      { mode: 'Multiple' }
     )
   },
   newCart: async (service) => {
@@ -64,5 +66,16 @@ describeCartPortContract('commercetools', {
     notYetValid,
   },
   writableField: 'giftMessage',
+  shippingAddress: {
+    email: 'contract@example.com',
+    firstName: 'Contract',
+    lastName: 'Test',
+    streetName: 'Main Street',
+    streetNumber: '1',
+    postalCode: '10115',
+    city: 'Berlin',
+    country: resolveCountryFromLanguage(language),
+  },
   product: () => ({ productId: project!.productId }),
+  splits: true,
 })

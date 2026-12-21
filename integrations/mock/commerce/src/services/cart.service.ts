@@ -13,13 +13,16 @@ import {
   CartVersionConflictError,
   DiscountCodeError,
   LineItemNotSoldError,
+  ShippingSplitError,
 } from '@core/contracts/cart/cart'
+import { isOverAssigned } from '@core/contracts/cart/shipping-split'
 import type {
   CartResponse,
   DiscountCodeResponse,
   SetCartFieldsRequest,
   SetBillingAddressRequest,
   SetShippingAddressRequest,
+  SplitShippingRequest,
 } from '@core/contracts/cart/cart'
 import type {
   ShippingMethodsResponse,
@@ -39,6 +42,7 @@ import {
   recalculateCartTotals,
   findLineItem,
   computeGrandTotal,
+  fitShippingSplit,
 } from '../helpers/cart-helpers'
 import { isNoProduct } from '../helpers/no-product'
 import {
@@ -58,7 +62,9 @@ import {
   customerOwner,
   guestOwner,
   onSignIn,
+  onSignUp,
 } from '@integrations/mock-core'
+import { mergeGuestCart } from '@core/integration-kit'
 
 // Mirrors the commercetools `deliveryTime` custom field; pickup methods have none
 const MOCK_DELIVERY_TIMES: Record<string, Record<string, string>> = {
@@ -149,49 +155,48 @@ const ownCartIds = (owner: string) =>
     .map(([cartId]) => cartId)
 
 function mergeLineItems(target: CartResponse, source: CartResponse) {
-  let merged = target
-  for (const item of source.lineItems) {
-    const index = merged.lineItems.findIndex(
-      (existing) =>
-        existing.productId === item.productId &&
-        existing.variantId === item.variantId
-    )
-    const lineItems = [...merged.lineItems]
-    if (index === -1) {
-      lineItems.push(item)
-    } else {
-      lineItems[index] = {
-        ...lineItems[index],
-        quantity: lineItems[index].quantity + item.quantity,
-      }
-    }
+  const { add, raise } = mergeGuestCart(target.lineItems, source.lineItems)
+  let merged: CartResponse = {
+    ...target,
+    lineItems: target.lineItems.map((item) => {
+      const quantity = raise.find(({ line }) => line === item)?.quantity
+      return quantity ? { ...item, quantity } : item
+    }),
+  }
+  const changes = [
+    ...raise.map(({ line, quantity }) => ({
+      line,
+      more: quantity - line.quantity,
+    })),
+    ...add.map((line) => ({ line, more: line.quantity })),
+  ]
+  for (const { line, more } of changes) {
     merged = {
       ...merged,
-      lineItems,
       ...recalculateCartTotals(
         merged,
-        item.price.regularPriceInCents * item.quantity,
-        item.quantity
+        line.price.regularPriceInCents * more,
+        more
       ),
     }
   }
-  return merged
+  return { ...merged, lineItems: [...merged.lineItems, ...add] }
 }
 
-/**
- * At sign-in, like commercetools' merge mode: the guest's line items join the
- * customer's active cart, or the guest cart becomes theirs when they have none.
- */
+/** The guest's carts join the customer's by the project's rule (`mergeGuestCart`); a cart in a new currency becomes theirs. */
 export function moveGuestCartsToCustomer(
   guestSessionId: string,
   customerId: string
 ) {
-  const customerCartId = ownCartIds(customerOwner(customerId)).at(-1)
+  const owner = customerOwner(customerId)
   for (const guestCartId of ownCartIds(guestOwner(guestSessionId))) {
     const guestCart = cartStore.get(guestCartId)!
-    const customerCart = customerCartId && cartStore.get(customerCartId)
-    if (!customerCart || customerCart.currency !== guestCart.currency) {
-      cartOwnerStore.set(guestCartId, customerOwner(customerId))
+    const customerCart = ownCartIds(owner)
+      .map((cartId) => cartStore.get(cartId)!)
+      .filter(({ currency }) => currency === guestCart.currency)
+      .at(-1)
+    if (!customerCart) {
+      cartOwnerStore.set(guestCartId, owner)
       continue
     }
     saveCart(mergeLineItems(customerCart, guestCart))
@@ -201,6 +206,60 @@ export function moveGuestCartsToCustomer(
 }
 
 onSignIn(moveGuestCartsToCustomer)
+
+/** At sign-up the account gets a copy of each guest cart with lines, in a cart of its own; the guest keeps theirs. */
+export function copyGuestCartsToCustomer(
+  guestSessionId: string,
+  customerId: string
+) {
+  for (const guestCartId of ownCartIds(guestOwner(guestSessionId))) {
+    const guestCart = cartStore.get(guestCartId)!
+    // as on commercetools: an empty cart is not copied
+    if (guestCart.lineItems.length === 0) {
+      continue
+    }
+    const cartId = `mock-cart-${randomUUID()}`
+    const empty: CartResponse = {
+      id: cartId,
+      version: 0,
+      lineItems: [],
+      subtotal: createShopinPrice(0, guestCart.currency),
+      grandTotal: createShopinPrice(0, guestCart.currency),
+      currency: guestCart.currency,
+      itemCount: 0,
+      splittable: true,
+    }
+    saveCart(
+      mergeLineItems(empty, {
+        ...guestCart,
+        lineItems: guestCart.lineItems.map((line) => ({
+          ...line,
+          id: `line-item-${randomUUID()}`,
+        })),
+      })
+    )
+    cartOwnerStore.set(cartId, customerOwner(customerId))
+  }
+}
+
+onSignUp(copyGuestCartsToCustomer)
+
+/** The cart on one address again: no split, and the total without its shipping. */
+function withoutSplit(cart: CartResponse): CartResponse {
+  if (!cart.shippingSplit) {
+    return cart
+  }
+  const single = { ...cart, shippingSplit: undefined }
+  return { ...single, grandTotal: computeGrandTotal(single) }
+}
+
+function splitEntry(cart: CartResponse, key: string) {
+  const entry = cart.shippingSplit?.find((s) => s.key === key)
+  if (!entry) {
+    throw new NotFoundException(`No address ${key} in the cart's split`)
+  }
+  return entry
+}
 
 @Injectable()
 export class CartService {
@@ -295,6 +354,7 @@ export class CartService {
       grandTotal: createShopinPrice(0, resolvedCurrency),
       currency: resolvedCurrency,
       itemCount: 0,
+      splittable: true,
     }
     cartStore.set(cartId, cart)
     const owner = await this.sessionService.getOwner()
@@ -384,6 +444,7 @@ export class CartService {
       ...cart,
       lineItems: updatedLineItems,
       ...recalculateCartTotals(cart, priceDiff, quantityDiff),
+      shippingSplit: fitShippingSplit(cart.shippingSplit, lineItemId, quantity),
     }
 
     return this.save(updatedCart)
@@ -408,6 +469,7 @@ export class CartService {
       ...cart,
       lineItems: updatedLineItems,
       ...recalculateCartTotals(cart, priceDiff, quantityDiff),
+      shippingSplit: fitShippingSplit(cart.shippingSplit, lineItemId, 0),
     }
 
     return this.save(updatedCart)
@@ -484,17 +546,18 @@ export class CartService {
     address: SetShippingAddressRequest
   ): Promise<CartResponse> {
     const cart = await this.getCart(cartId)
-    const updatedCart: CartResponse = {
-      ...cart,
-      shippingAddress: address,
-    }
-    return this.save(updatedCart)
+    return this.save(withoutSplit({ ...cart, shippingAddress: address }))
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async getShippingMethods(cartId: string): Promise<ShippingMethodsResponse> {
-    // Mock shipping methods - in real implementation, this would query commercetools
-    // cartId is not used in mock implementation but required by interface
+  /** The same methods for every address; a key the cart's split does not have is not found. */
+  async getShippingMethods(
+    cartId: string,
+    splitKey?: string
+  ): Promise<ShippingMethodsResponse> {
+    if (splitKey !== undefined) {
+      const cart = await this.getCart(cartId)
+      splitEntry(cart, splitKey)
+    }
     const currentLanguage = this.languageProvider.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const price = (regularPriceInCents: number) => ({
@@ -569,7 +632,7 @@ export class CartService {
     request: SetShippingMethodRequest
   ): Promise<CartResponse> {
     const validatedRequest = SetShippingMethodRequestSchema.parse(request)
-    const cart = await this.getCart(cartId)
+    const cart = withoutSplit(await this.getCart(cartId))
 
     if (!validatedRequest.shippingMethodId) {
       const updatedCart: CartResponse = {
@@ -580,19 +643,32 @@ export class CartService {
       return this.save(updatedCart)
     }
 
-    // Get shipping method details
-    const shippingMethods = await this.getShippingMethods(cartId)
-    const selectedMethod = shippingMethods.shippingMethods.find(
-      (m) => m.id === validatedRequest.shippingMethodId
+    const shippingInfo = await this.shippingInfo(
+      cartId,
+      validatedRequest.shippingMethodId
     )
+    const updatedCart: CartResponse = {
+      ...cart,
+      shippingInfo,
+      grandTotal: computeGrandTotal({ ...cart, shippingInfo }),
+    }
+    return this.save(updatedCart)
+  }
 
+  private async shippingInfo(
+    cartId: string,
+    shippingMethodId: string
+  ): Promise<NonNullable<CartResponse['shippingInfo']>> {
+    const { shippingMethods } = await this.getShippingMethods(cartId)
+    const selectedMethod = shippingMethods.find(
+      (m) => m.id === shippingMethodId
+    )
     if (!selectedMethod) {
       throw new NotFoundException(
-        `Shipping method not found: ${validatedRequest.shippingMethodId}`
+        `Shipping method not found: ${shippingMethodId}`
       )
     }
-
-    const shippingInfo: CartResponse['shippingInfo'] = {
+    return {
       shippingMethodId: selectedMethod.id,
       shippingMethodName: selectedMethod.name,
       deliveryTime: getLocalizedString(
@@ -601,11 +677,54 @@ export class CartService {
       ),
       price: selectedMethod.price,
     }
-    const updatedCart: CartResponse = {
-      ...cart,
-      shippingInfo,
-      grandTotal: computeGrandTotal({ ...cart, shippingInfo }),
+  }
+
+  async setShippingSplit(
+    cartId: string,
+    shipping: SplitShippingRequest[]
+  ): Promise<CartResponse> {
+    const cart = await this.getCart(cartId)
+    if (isOverAssigned(cart, shipping)) {
+      throw new ShippingSplitError('overAssigned')
     }
-    return this.save(updatedCart)
+    const shippingSplit = shipping.map(({ key, address, lines }) => ({
+      key,
+      address,
+      lines,
+    }))
+    return this.save({
+      ...cart,
+      // The first address stands for the cart's, as commercetools keeps one for its tax country
+      shippingAddress: shipping[0]?.address,
+      shippingInfo: undefined,
+      shippingSplit,
+      grandTotal: computeGrandTotal({
+        ...cart,
+        shippingInfo: undefined,
+        shippingSplit,
+      }),
+    })
+  }
+
+  async setSplitShippingMethod(
+    cartId: string,
+    key: string,
+    shippingMethodId: string
+  ): Promise<CartResponse> {
+    const cart = await this.getCart(cartId)
+    splitEntry(cart, key)
+    const shippingInfo = await this.shippingInfo(cartId, shippingMethodId)
+    const shippingSplit = cart.shippingSplit?.map((entry) =>
+      entry.key === key ? { ...entry, shippingInfo } : entry
+    )
+    return this.save({
+      ...cart,
+      shippingSplit,
+      grandTotal: computeGrandTotal({ ...cart, shippingSplit }),
+    })
+  }
+
+  async removeShippingSplit(cartId: string): Promise<CartResponse> {
+    return this.save(withoutSplit(await this.getCart(cartId)))
   }
 }

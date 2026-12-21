@@ -33,6 +33,7 @@ function createService(total = 0) {
   }
   const service = new OrderService(
     { getClient: async () => client } as never,
+    {} as never,
     { getCurrentLanguage: () => 'en-US' } as never
   )
   return {
@@ -115,7 +116,11 @@ describe('CommercetoolsOrderService order filters', () => {
       sort: ['createdAt desc'],
       limit: 5,
       offset: 10,
-      expand: ['lineItems[*].variant', 'shippingInfo.shippingMethod'],
+      expand: [
+        'lineItems[*].variant',
+        'shippingInfo.shippingMethod',
+        'shipping[*].shippingInfo.shippingMethod',
+      ],
     })
   })
 
@@ -125,7 +130,11 @@ describe('CommercetoolsOrderService order filters', () => {
     await getOrders({ orderNumber: '1001', status: 'Shipped', limit: 5 })
 
     assert.deepEqual(calls[0], {
-      expand: ['lineItems[*].variant', 'shippingInfo.shippingMethod'],
+      expand: [
+        'lineItems[*].variant',
+        'shippingInfo.shippingMethod',
+        'shipping[*].shippingInfo.shippingMethod',
+      ],
       sort: ['createdAt desc'],
       limit: 5,
       offset: 0,
@@ -133,6 +142,23 @@ describe('CommercetoolsOrderService order filters', () => {
         'orderNumber = "1001" and (orderState not in ("Cancelled", "Complete") and shipmentState in ("Shipped"))',
     })
     assert.doesNotMatch(String(calls[0]?.where), /createdAt/)
+  })
+
+  it('lists only orders with a return, with the other filters or alone', async () => {
+    const { calls, getOrders } = createService()
+
+    await getOrders({ withReturns: true })
+    await getOrders({ orderNumber: '1001', withReturns: true })
+    await getOrders({ withReturns: false })
+
+    assert.deepEqual(
+      calls.map((call) => call.where),
+      [
+        'returnInfo(items(lineItemId is defined))',
+        'orderNumber = "1001" and returnInfo(items(lineItemId is defined))',
+        undefined,
+      ]
+    )
   })
 
   it('escapes the order number', async () => {

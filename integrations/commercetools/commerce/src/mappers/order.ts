@@ -9,6 +9,7 @@ import {
 import type { OrderApiResponse, OrdersListApiResponse } from '../schemas/order'
 import { mapCartToResponse } from './cart'
 import { mapDeliveries } from './delivery'
+import { mapReturnItems } from './return'
 import { getLocalizedString } from '../helpers/get-localized-string'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { SHIPPING_METHOD_DELIVERY_TIME_FIELD } from '../schemas/shipping-method-custom'
@@ -114,10 +115,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  * The `where` for the shopper's order list: undefined without a filter, null when nothing can match. The order
  * number matches the id of an order without a number, which the list shows in its place.
  */
-export function ordersWhere({ orderNumber, status }: GetOrdersRequest = {}):
-  | string
-  | undefined
-  | null {
+export function ordersWhere({
+  orderNumber,
+  status,
+  withReturns,
+}: GetOrdersRequest = {}): string | undefined | null {
   const parts: string[] = []
   if (orderNumber) {
     const value = JSON.stringify(orderNumber)
@@ -135,6 +137,10 @@ export function ordersWhere({ orderNumber, status }: GetOrdersRequest = {}):
       return null
     }
     parts.push(`(${orderStatePredicate(condition)})`)
+  }
+  // Line items only: returns of custom lines are not mapped, so such an order would list no returned item
+  if (withReturns) {
+    parts.push('returnInfo(items(lineItemId is defined))')
   }
   return parts.length ? parts.join(' and ') : undefined
 }
@@ -170,6 +176,8 @@ export function mapOrderToResponse(
   const email =
     order.billingAddress?.email || order.shippingAddress?.email || undefined
 
+  const lineItemIds = new Set(cartResponse.lineItems.map((line) => line.id))
+
   // Convert CartResponse to OrderResponse by adding order-specific fields
   return {
     ...cartResponse,
@@ -178,10 +186,8 @@ export function mapOrderToResponse(
     orderState: deriveOrderState(order.orderState, order.shipmentState),
     providerStatus: providerStatus(order),
     email,
-    deliveries: mapDeliveries(
-      order.shippingInfo?.deliveries,
-      new Set(cartResponse.lineItems.map((line) => line.id))
-    ),
+    deliveries: mapDeliveries(order.shippingInfo?.deliveries, lineItemIds),
+    returnItems: mapReturnItems(order.returnInfo, lineItemIds),
   }
 }
 
@@ -233,10 +239,10 @@ export function mapOrderToSummary(
     grandTotal: createBasicPrice(grandTotalCents, { currency })!,
     currency,
     itemCount,
+    // A Multiple order: its first method's
     deliveryTime: getLocalizedString(
-      order.shippingInfo?.shippingMethod?.obj?.custom?.fields?.[
-        SHIPPING_METHOD_DELIVERY_TIME_FIELD
-      ],
+      (order.shippingInfo ?? order.shipping?.[0]?.shippingInfo)?.shippingMethod
+        ?.obj?.custom?.fields?.[SHIPPING_METHOD_DELIVERY_TIME_FIELD],
       language
     ),
     lineItemImages,

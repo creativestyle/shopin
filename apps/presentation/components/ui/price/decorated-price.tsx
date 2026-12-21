@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
+import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import { formatPriceWithPrefix } from '@/lib/price-formatter'
 
@@ -50,6 +51,7 @@ function DecoratedPrice({
     wrapperClassName?: string
     originalPriceClassName?: string
   }) {
+  const t = useTranslations('common')
   const formattedPrice = formatPriceWithPrefix(price, locale, {
     currency,
     fractionDigits,
@@ -63,7 +65,7 @@ function DecoratedPrice({
         wrapperClassName
       )}
     >
-      {/* del/ins mark the earlier and the reduced price in the markup */}
+      {/* Most screen readers skip del/ins, so hidden labels name each price */}
       {originalPrice !== undefined && (
         <del
           className={cn(
@@ -71,6 +73,7 @@ function DecoratedPrice({
             originalPriceClassName
           )}
         >
+          <span className='sr-only'>{`${t('originalPrice')} `}</span>
           {formatPriceWithPrefix(originalPrice, locale, {
             currency,
             fractionDigits,
@@ -84,6 +87,7 @@ function DecoratedPrice({
         {/* data carries the amount in minor units, for code that compares prices */}
         {originalPrice !== undefined ? (
           <ins className='no-underline'>
+            <span className='sr-only'>{`${t('reducedPrice')} `}</span>
             <data value={price}>{formattedPrice}</data>
           </ins>
         ) : (

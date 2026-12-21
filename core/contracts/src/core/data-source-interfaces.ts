@@ -48,6 +48,7 @@ import type {
   SetCartFieldsRequest,
   SetBillingAddressRequest,
   SetShippingAddressRequest,
+  SplitShippingRequest,
 } from '@core/contracts/cart/cart'
 import type {
   ShippingMethodsResponse,
@@ -65,12 +66,13 @@ import {
   AddressResponse,
   UpdateAddressRequest,
 } from '@core/contracts/customer/address'
-import type { StoreConfigResponse } from '@core/contracts/store-config/store-config'
+import type { PlatformStoreConfig } from '@core/contracts/store-config/store-config'
 import type {
   GetOrdersRequest,
   OrderResponse,
   OrdersResponse,
 } from '@core/contracts/order/order'
+import type { CreateReturnRequest } from '@core/contracts/order/return'
 import type { SortOption } from '@config/constants'
 import type {
   WishlistResponse,
@@ -203,11 +205,35 @@ export interface CartService {
     cartId: string,
     address: SetShippingAddressRequest
   ): Promise<CartResponse>
-  getShippingMethods(cartId: string): Promise<ShippingMethodsResponse>
+  /** With `splitKey`: the methods for that address of a split cart. */
+  getShippingMethods(
+    cartId: string,
+    splitKey?: string
+  ): Promise<ShippingMethodsResponse>
   setShippingMethod(
     cartId: string,
     request: SetShippingMethodRequest
   ): Promise<CartResponse>
+  /**
+   * Shipping to several addresses; an integration without it leaves out all three, and its carts are not `splittable`.
+   * The split replaces the previous one, its methods included; the cart's single shipping method is unset. Each new
+   * address starts with the integration's default method for it, or none. Setting one shipping address or method
+   * afterwards ends the split. A lowered line quantity is taken from the last addresses first; a raised one stays
+   * partly unassigned until the next split. ShippingSplitError: `overAssigned` for more of a line than the cart holds,
+   * `notSplittable` for a cart that cannot, `noShippingMethod` for an address no method serves.
+   */
+  setShippingSplit?(
+    cartId: string,
+    shipping: SplitShippingRequest[]
+  ): Promise<CartResponse>
+  /** NotFoundException for a key the split does not have, or a method that address cannot take. */
+  setSplitShippingMethod?(
+    cartId: string,
+    key: string,
+    shippingMethodId: string
+  ): Promise<CartResponse>
+  /** Back to one address: the split's addresses and methods are removed, the cart's own address stays. */
+  removeShippingSplit?(cartId: string): Promise<CartResponse>
   addDiscountCode(
     cartId: string,
     code: string,
@@ -292,7 +318,10 @@ export interface CustomerLinkService {
   ): Promise<{ id: string; emailVerified: boolean } | null>
   create(identity: Identity, externalId: string): Promise<{ id: string }>
   attachExternalId(customerId: string, externalId: string): Promise<void>
-  /** At sign-in: what the guest (by its anonymous id) owns becomes the customer's, the guest cart included. */
+  /**
+   * At sign-in: what the guest (by its anonymous id) owns becomes the customer's, the guest cart included, joined to
+   * the customer's active cart by `mergeGuestCart` (`@core/integration-kit`).
+   */
   adoptGuest(anonymousId: string, customerId: string): Promise<void>
 }
 
@@ -300,6 +329,10 @@ export interface LoginService {
   login(loginRequest: LoginRequest): Promise<SignInResult>
 }
 
+/**
+ * A platform's own sign-up gives the new account a copy of the guest's cart, for its first sign-in on any device; the
+ * guest keeps theirs, merged into the copy at sign-in by `mergeGuestCart` (`@core/integration-kit`).
+ */
 export interface RegisterService {
   register(registerRequest: RegisterRequest): Promise<RegisterResponse>
 }
@@ -321,7 +354,7 @@ export interface AnonymousSessionService {
 }
 
 export interface StoreConfigService {
-  getStoreConfig(): Promise<StoreConfigResponse>
+  getStoreConfig(): Promise<PlatformStoreConfig>
 }
 
 export interface PageService {
@@ -394,8 +427,17 @@ export interface PaidOrderService {
 
 export interface OrderService {
   getOrder(orderId: string): Promise<OrderResponse>
-  /** Filters match the shown `orderNumber` and `orderState`; `total` counts the filtered orders. */
+  /** Filters match the shown `orderNumber` and `orderState`, and `withReturns` an order with `returnItems`; `total` counts the filtered orders. */
   getOrders(request?: GetOrdersRequest): Promise<OrdersResponse>
+  /**
+   * Records the items as requested on the customer's own order (else NotFoundException), at `version` (else
+   * ConflictException, which the BFF retries once after checking again); the BFF checks the items first.
+   */
+  createReturn(
+    orderId: string,
+    version: number,
+    request: CreateReturnRequest
+  ): Promise<OrderResponse>
 }
 
 export interface WishlistService {

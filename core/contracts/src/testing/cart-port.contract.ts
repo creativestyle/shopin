@@ -1,13 +1,14 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { CartService } from '../core/data-source-interfaces'
+import type { CartResponse, SetShippingAddressRequest } from '../cart/cart'
 
 export interface CartPortContractSetup {
   /** The integration's cart port, as the BFF gets it. */
   service: () => CartService | Promise<CartService>
   /**
-   * A new cart that discount codes can match (e.g. holding an item); returns its id. Its subtotal must be lower than
-   * the two valid codes together, or the cap case proves nothing.
+   * A new cart that discount codes can match and reduce (e.g. holding an item); returns its id. Its subtotal must be
+   * lower than the two valid codes together, or the cap case proves nothing.
    */
   newCart: (service: CartService) => Promise<string>
   /**
@@ -21,8 +22,12 @@ export interface CartPortContractSetup {
   }
   /** A field the integration declares writable, taking a string. */
   writableField: string
+  /** An address the integration ships to; with it, the summary checks also cover shipping. */
+  shippingAddress?: SetShippingAddressRequest
   /** A product the cart can add as a line. */
   product: () => { productId: string; variantId?: string }
+  /** The port ships carts to several addresses: a port or cart that cannot split fails instead of skipping. */
+  splits?: boolean
 }
 
 /** What every commerce integration's cart port does, whichever platform is behind it. */
@@ -39,6 +44,35 @@ export function describeCartPortContract(
     (cart.discountCodes ?? []).map(({ code, applied }) => ({ code, applied }))
   const idOf = (cart: Awaited<ReturnType<CartService['getCart']>>) =>
     cart.discountCodes?.[0]?.id ?? 'no code on the cart'
+  // The storefront's summary rows, all gross (tax included): the subtotal, the discount, full shipping, the total
+  const assertSummaryAddsUp = (cart: CartResponse) => {
+    const subtotal = cart.subtotal.regularPriceInCents
+    const discount = cart.discountAmount?.regularPriceInCents ?? 0
+    const onTotal = cart.discountOnTotal?.regularPriceInCents ?? 0
+    const shipping = cart.shippingInfo?.price.regularPriceInCents ?? 0
+    const reducedShipping =
+      cart.shippingInfo?.price.discountedPriceInCents ?? shipping
+    const shippingDiscount = shipping - reducedShipping
+
+    assert.ok(
+      reducedShipping >= 0 && reducedShipping <= shipping,
+      `reduced shipping ${reducedShipping} is not within shipping ${shipping}`
+    )
+    assert.ok(onTotal >= 0, `discountOnTotal ${onTotal} is negative`)
+    assert.ok(
+      onTotal + shippingDiscount <= discount,
+      `discountOnTotal ${onTotal} + shipping discount ${shippingDiscount} exceed discountAmount ${discount}, leaving a negative item discount`
+    )
+    assert.ok(
+      discount <= subtotal + shipping,
+      `discountAmount ${discount} exceeds subtotal ${subtotal} + full shipping ${shipping}, leaving a negative grand total`
+    )
+    assert.equal(
+      subtotal - discount + shipping,
+      cart.grandTotal.regularPriceInCents,
+      'subtotal - discountAmount + full shipping is not the grand total'
+    )
+  }
 
   describe(`${name} cart port: discount codes`, () => {
     it('applies a code', async () => {
@@ -151,6 +185,43 @@ export function describeCartPortContract(
         `discount ${discount} exceeds subtotal ${subtotal.regularPriceInCents}`
       )
     })
+  })
+
+  describe(`${name} cart port: money fields`, () => {
+    it('shows the discount the codes give, its parts within it and the summary adding up to the total', async () => {
+      const { service, cartId } = await start()
+      await service.addDiscountCode(cartId, first)
+
+      const cart = await service.addDiscountCode(cartId, second)
+
+      const discount = cart.discountAmount?.regularPriceInCents ?? 0
+      assert.ok(discount > 0, `the valid codes gave no discount (${discount})`)
+      assertSummaryAddsUp(cart)
+    })
+
+    it(
+      'keeps the summary adding up to the total with shipping',
+      { skip: !setup.shippingAddress && 'no shippingAddress in the setup' },
+      async () => {
+        const { service, cartId } = await start()
+        await service.setShippingAddress(cartId, setup.shippingAddress!)
+        const { shippingMethods } = await service.getShippingMethods(cartId)
+        // The dearest method, so shipping counts in the sum
+        const dearest = [...shippingMethods].sort(
+          (a, b) => b.price.regularPriceInCents - a.price.regularPriceInCents
+        )[0]
+        assert.ok(dearest, 'no shipping method for the address')
+        await service.setShippingMethod(cartId, {
+          shippingMethodId: dearest.id,
+        })
+        await service.addDiscountCode(cartId, first)
+
+        const cart = await service.addDiscountCode(cartId, second)
+
+        assert.ok(cart.shippingInfo, 'the cart lost its shipping method')
+        assertSummaryAddsUp(cart)
+      }
+    )
   })
 
   describe(`${name} cart port: lines checked against a cart version`, () => {
@@ -303,6 +374,91 @@ export function describeCartPortContract(
       await service.setCartFields(cartId, { [setup.writableField]: null })
 
       assert.equal((await service.getCart(cartId)).fields, undefined)
+    })
+  })
+
+  describe(`${name} cart port: shipping to several addresses`, () => {
+    const address = (city: string) => ({
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      streetName: 'Main Street 1',
+      postalCode: '10115',
+      city,
+      country: 'DE',
+      email: 'contract@example.com',
+    })
+    /** A splittable cart of 3 of one line, sent 2 to `home` and 1 to `gift`; none when the port cannot split. */
+    const split = async () => {
+      const { service, cartId } = await start()
+      const cart = await service.getCart(cartId)
+      const line = cart.lineItems[0]?.id ?? 'no line'
+      if (!service.setShippingSplit || !cart.splittable) {
+        assert.ok(
+          !setup.splits,
+          'the port claims the split, but it has no setShippingSplit or its cart is not splittable'
+        )
+        return undefined
+      }
+      await service.updateCartItem(cartId, line, 3)
+      const splitCart = await service.setShippingSplit(cartId, [
+        {
+          key: 'home',
+          address: address('Berlin'),
+          lines: [{ lineItemId: line, quantity: 2 }],
+        },
+        {
+          key: 'gift',
+          address: address('Hamburg'),
+          lines: [{ lineItemId: line, quantity: 1 }],
+        },
+      ])
+      return { service, cartId, line, splitCart }
+    }
+
+    it('sends quantities of one line to two addresses, each with its own delivery method', async (t) => {
+      const started = await split()
+      if (!started) {
+        return t.skip('the port or its carts cannot split')
+      }
+      const { service, cartId, line, splitCart } = started
+      assert.deepEqual(
+        splitCart.shippingSplit?.map(({ key, lines }) => [key, lines]),
+        [
+          ['home', [{ lineItemId: line, quantity: 2 }]],
+          ['gift', [{ lineItemId: line, quantity: 1 }]],
+        ]
+      )
+
+      for (const key of ['home', 'gift']) {
+        const { shippingMethods } = await service.getShippingMethods(
+          cartId,
+          key
+        )
+        const methodId = shippingMethods.at(-1)?.id ?? 'no method'
+        const cart = await service.setSplitShippingMethod!(
+          cartId,
+          key,
+          methodId
+        )
+        assert.equal(
+          cart.shippingSplit?.find((s) => s.key === key)?.shippingInfo
+            ?.shippingMethodId,
+          methodId
+        )
+      }
+    })
+
+    it('ships to one address again once the split is removed', async (t) => {
+      const started = await split()
+      if (!started) {
+        return t.skip('the port or its carts cannot split')
+      }
+      const { service, cartId } = started
+
+      const cart = await service.removeShippingSplit!(cartId)
+
+      assert.equal(cart.shippingSplit, undefined)
+      assert.equal(cart.shippingAddress?.city, 'Berlin')
     })
   })
 }
