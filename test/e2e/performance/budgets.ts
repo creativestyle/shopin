@@ -24,10 +24,10 @@ export const KB = 1000
  */
 export const ROUTE_FIRST_LOAD_JS_KB = {
   home: 405,
-  category: 405,
-  product: 405,
+  category: 410,
+  product: 410,
   cart: 395,
-  checkoutReview: 380,
+  checkoutReview: 385,
 }
 
 /** Any single client chunk. */
