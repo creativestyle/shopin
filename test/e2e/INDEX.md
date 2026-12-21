@@ -249,6 +249,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `testDataAddress(email)` _(this file only)_ — The test-data address with `email`, as the BFF takes it.
 - `saveAddress(page, email, { asDefault = false })` — Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address.
 - `prepareCheckout(page, { keepCart = false })` — A cart with a product and every checkout step completed, ready for review; `keepCart` checks out the cart's own lines instead.
+- `refuseOrderUnlessAllowed()` _(this file only)_ — Throws on a deployed stack without E2E_ALLOW_ORDERS=1, where the fixtures skip every test tagged `@places-order`.
 - `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
 - `startPaymentThroughBff(page)` — Starts the payment of the session's prepared cart on the mock payment provider, through the BFF; returns its id.
 - `placeOrderThroughBff(page, { keepCart = false })` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number. `keepCart` orders the cart's own lines instead.
@@ -274,6 +275,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `LOCAL_ONLY_TAG`
 - `PLACES_ORDER_TAG`
 - `mockPspSkip(tags, psp)` — Why a `@mock-psp` test is skipped on this psp; none on the mock psp.
+- `ALLOWS_ORDERS`
 - `newApiContext(browser)` _(this file only)_
 - `accountDetails(label)` _(this file only)_
 - `logAccount(email)` _(this file only)_

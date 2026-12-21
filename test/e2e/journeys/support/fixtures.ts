@@ -67,7 +67,7 @@ export const mockPspSkip = (tags: string[], psp: string | undefined) =>
 
 const IS_CI = !!process.env.CI
 // Either URL alone already sends the run to a deployed shop (config.ts)
-const ALLOWS_ORDERS =
+export const ALLOWS_ORDERS =
   !(process.env.E2E_STOREFRONT_URL || process.env.E2E_BFF_URL) ||
   process.env.E2E_ALLOW_ORDERS === '1'
 const CLEANS_UP = !isMockRun(INTEGRATIONS)
