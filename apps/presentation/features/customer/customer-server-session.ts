@@ -29,10 +29,7 @@ export async function getServerSession(): Promise<ServerSession> {
     return customer ? 'signed-in' : 'signed-out'
   } catch (error) {
     const log = await getRequestLogger()
-    log.warn(
-      { error: error instanceof Error ? error.message : String(error) },
-      'Server session: customer fetch failed'
-    )
+    log.warn({ err: error }, 'Server session: customer fetch failed')
     return 'unknown'
   }
 }
