@@ -1,7 +1,8 @@
 /**
  * Lighthouse CI on the E2E production build (mock data, the journey stack):
- * home, a category, a product and the cart with a line, three runs each, judged on
- * the median run. `LH_FORM=mobile|desktop` picks the settings:
+ * home, a category, a product and the cart with a line, three runs each, each
+ * metric judged on its own median of the three runs. `LH_FORM=mobile|desktop`
+ * picks the settings:
  * `npm run lighthouse:mobile -w @test/e2e` (or `:desktop`), after `npm run build -w @test/e2e`.
  * HTML and JSON reports land in test/e2e/lighthouse-report/<form>.
  *
@@ -12,7 +13,12 @@
  * Thresholds and how to change them: edit THRESHOLDS below and say why in the
  * pull request. While ENFORCE is false the scores are reported but never fail
  * the build. Set it to true once ten runs in a row on main stay within 5 points
- * of each other for each page (compare the reports of the last ten main runs).
+ * of each other for each page (compare the reports of the last ten main runs)
+ * and every page meets the thresholds. Today's runs miss them on mobile TBT (all
+ * four pages), mobile LCP (home, category, product) and the cart's CLS (0.40
+ * mobile, 0.14 desktop: the footer moves when the cart lines render on the
+ * client), so ENFORCE waits for those fixes too. The job log lists every
+ * assertion's value, passed or not.
  */
 
 const path = require('node:path')
@@ -44,10 +50,7 @@ if (form !== 'mobile' && form !== 'desktop') {
   throw new Error(`LH_FORM must be mobile or desktop, got ${form}`)
 }
 const level = ENFORCE ? 'error' : 'warn'
-const median = (options) => [
-  level,
-  { ...options, aggregationMethod: 'median-run' },
-]
+const median = (options) => [level, { ...options, aggregationMethod: 'median' }]
 
 module.exports = {
   ci: {
@@ -71,6 +74,7 @@ module.exports = {
       settings: form === 'desktop' ? { preset: 'desktop' } : {},
     },
     assert: {
+      includePassedAssertions: true,
       assertions: {
         'categories:performance': median({
           minScore: THRESHOLDS.minPerformance[form],

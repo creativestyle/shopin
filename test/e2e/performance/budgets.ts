@@ -17,11 +17,18 @@ import { gzipSync } from 'node:zlib'
 export const KB = 1000
 
 /**
- * First-load JavaScript per route: the scripts that arrive before `load`
- * (chunks loaded later, such as next/dynamic ones, fall under CHUNK_JS_KB).
- * Set to today's size rounded up, so a page that grows fails; the target is 200 kB.
+ * First-load JavaScript per measured page of `smoke/js-budget.spec.ts`: the
+ * scripts that arrive before `load` (chunks loaded later, such as next/dynamic
+ * ones, fall under CHUNK_JS_KB). Each is that page's size today rounded up to
+ * the next 5 kB, so any page that grows fails; the target is 200 kB.
  */
-export const ROUTE_FIRST_LOAD_JS_KB = 420
+export const ROUTE_FIRST_LOAD_JS_KB = {
+  home: 405,
+  category: 405,
+  product: 405,
+  cart: 395,
+  checkoutReview: 380,
+}
 
 /** Any single client chunk. */
 export const CHUNK_JS_KB = 100

@@ -2086,8 +2086,12 @@ export async function openRoute(
   return response?.headers() ?? {}
 }
 
-/** Opens `path` with the HTTP cache off, checks it stayed there, and checks the scripts that arrived before `load`, gzipped, stay within the route budget. */
-export async function expectFirstLoadJsWithinBudget(page: Page, path: string) {
+/** Opens `path` with the HTTP cache off, checks it stayed there, and checks the scripts that arrived before `load`, gzipped, stay within the budget of `route`. */
+export async function expectFirstLoadJsWithinBudget(
+  page: Page,
+  route: keyof typeof ROUTE_FIRST_LOAD_JS_KB,
+  path: string
+) {
   // Chromium only (both journey projects): earlier steps must not serve scripts from cache
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Network.enable')
@@ -2115,14 +2119,17 @@ export async function expectFirstLoadJsWithinBudget(page: Page, path: string) {
   await expect(page).toHaveURL(atPath(path))
 
   const loaded = (await Promise.all(scripts)).sort((a, b) => b.bytes - a.bytes)
+  // A measurement that caught nothing would pass at 0 kB
+  expect(loaded, `scripts loaded by ${path} before load`).not.toHaveLength(0)
   const total = loaded.reduce((sum, { bytes }) => sum + bytes, 0)
   const list = loaded
     .map(({ url, bytes }) => `${(bytes / KB).toFixed(1)} kB ${url}`)
     .join('\n')
+  const budget = ROUTE_FIRST_LOAD_JS_KB[route]
   expect(
     total,
-    `first-load JS of ${path}: ${(total / KB).toFixed(1)} kB, budget ${ROUTE_FIRST_LOAD_JS_KB} kB\n${list}`
-  ).toBeLessThanOrEqual(ROUTE_FIRST_LOAD_JS_KB * KB)
+    `first-load JS of ${path}: ${(total / KB).toFixed(1)} kB, budget ${budget} kB\n${list}`
+  ).toBeLessThanOrEqual(budget * KB)
 }
 
 /** Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses. */
