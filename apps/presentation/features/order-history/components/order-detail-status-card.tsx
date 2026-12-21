@@ -73,7 +73,9 @@ export const OrderDetailStatusCard: FC<OrderDetailStatusCardProps> = ({
   const headingId = useId()
   const detailsId = useId()
   const [showDetails, setShowDetails] = useState(false)
-  const hasAddresses = Boolean(order.shippingAddress || order.billingAddress)
+  const hasAddresses = Boolean(
+    order.shippingAddress || order.billingAddress || order.shippingSplit?.length
+  )
   const payment = order.paymentInfo
 
   return (
@@ -150,6 +152,8 @@ export const OrderDetailStatusCard: FC<OrderDetailStatusCardProps> = ({
           <OrderDetailAddresses
             shippingAddress={order.shippingAddress}
             billingAddress={order.billingAddress}
+            shippingSplit={order.shippingSplit}
+            lineItems={order.lineItems}
           />
         </div>
       )}

@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { useCart } from '@/features/cart/cart-use-cart'
 import { useShippingMethods } from '../../hooks/use-shipping-methods'
 import { summaryDiscounts } from '@/features/cart/cart-summary-discounts'
@@ -7,6 +8,7 @@ import { DeliveryMethodLabel } from './delivery-method-label'
 
 export function DeliveryMethodPreview() {
   const { cart } = useCart()
+  const t = useTranslations('shippingSplit')
 
   const shippingInfo = cart?.shippingInfo
   const hasShippingInfo =
@@ -18,6 +20,19 @@ export function DeliveryMethodPreview() {
   )
   // The price to pay after a shipping discount, as in the summary
   const shipping = cart ? summaryDiscounts(cart).shipping : undefined
+
+  if (cart?.shippingSplit?.length) {
+    return (
+      <ul className='space-y-1 text-sm text-gray-700'>
+        {cart.shippingSplit.map(({ key, shippingInfo: info }, index) => (
+          <li key={key}>
+            {t('heading', { number: index + 1 })}:{' '}
+            {info?.shippingMethodName ?? '–'}
+          </li>
+        ))}
+      </ul>
+    )
+  }
 
   return (
     <>

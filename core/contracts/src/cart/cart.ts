@@ -57,6 +57,32 @@ export const ShippingInfoResponseSchema = z
   })
   .optional()
 
+export const SHIPPING_SPLIT_MIN_ADDRESSES = 2
+export const SHIPPING_SPLIT_MAX_ADDRESSES = 10
+
+/** A cart line's quantity sent to one address of a split cart. */
+export const SplitShippingLineSchema = z.object({
+  lineItemId: z.string().min(1),
+  quantity: z.number().int().positive().max(CART_LINE_ITEM_MAX_QUANTITY),
+})
+
+export type SplitShippingLine = z.infer<typeof SplitShippingLineSchema>
+
+/** Unique in its cart; letters, digits, `-` and `_`, starting with a letter or digit (integrations keep `_` keys for themselves). */
+export const SplitShippingKeySchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
+
+/** One address of a cart shipped to several: its delivery method, once chosen, and the quantities sent there. */
+export const SplitShippingResponseSchema = z.object({
+  key: SplitShippingKeySchema,
+  address: AddressBaseSchema,
+  shippingInfo: ShippingInfoResponseSchema,
+  lines: z.array(SplitShippingLineSchema),
+})
+
+export type SplitShippingResponse = z.infer<typeof SplitShippingResponseSchema>
+
 export const PAYMENT_STATUSES = ['pending', 'paid', 'failed'] as const
 
 /** The cart's payment, as the shopper sees it: `paid` only once money was charged. */
@@ -162,6 +188,10 @@ export const CartResponseSchema = z.object({
   billingAddress: BillingAddressResponseSchema.optional(),
   shippingAddress: ShippingAddressResponseSchema.optional(),
   shippingInfo: ShippingInfoResponseSchema,
+  // Whether the cart can ship to several addresses (`setShippingSplit`)
+  splittable: z.boolean().optional(),
+  // Set while the cart ships to several addresses; `shippingInfo` is then unset and the totals hold every address's shipping
+  shippingSplit: z.array(SplitShippingResponseSchema).optional(),
   paymentInfo: PaymentInfoResponseSchema,
   fields: CartFieldsSchema.optional(),
 })
@@ -286,3 +316,73 @@ export const SetShippingAddressRequestSchema = AddressRequestSchema.omit({
 export type SetShippingAddressRequest = z.infer<
   typeof SetShippingAddressRequestSchema
 >
+
+/** One address of a split: where, and how many of which lines go there. */
+export const SplitShippingRequestSchema = z.object({
+  key: SplitShippingKeySchema,
+  address: SetShippingAddressRequestSchema,
+  lines: z.array(SplitShippingLineSchema).min(1),
+})
+
+export type SplitShippingRequest = z.infer<typeof SplitShippingRequestSchema>
+
+/** The whole split at once: replaces the previous one, delivery methods included; keys and lines each once per address. */
+export const SetShippingSplitRequestSchema = z.object({
+  shipping: z
+    .array(SplitShippingRequestSchema)
+    .min(SHIPPING_SPLIT_MIN_ADDRESSES)
+    .max(SHIPPING_SPLIT_MAX_ADDRESSES)
+    .refine(
+      (shipping) =>
+        new Set(shipping.map(({ key }) => key)).size === shipping.length,
+      'Each address needs its own key'
+    )
+    .refine(
+      (shipping) =>
+        shipping.every(
+          ({ lines }) =>
+            new Set(lines.map(({ lineItemId }) => lineItemId)).size ===
+            lines.length
+        ),
+      'A line is named once per address'
+    ),
+})
+
+export type SetShippingSplitRequest = z.infer<
+  typeof SetShippingSplitRequestSchema
+>
+
+export const SetSplitShippingMethodRequestSchema = z.object({
+  key: SplitShippingKeySchema,
+  shippingMethodId: z.string().min(1),
+})
+
+export type SetSplitShippingMethodRequest = z.infer<
+  typeof SetSplitShippingMethodRequestSchema
+>
+
+export const SHIPPING_SPLIT_ERROR_REASONS = [
+  // The split names more of a line than the cart holds, or a line it does not hold
+  'overAssigned',
+  // Payment: a line's quantity is not fully sent to the addresses
+  'unassignedQuantity',
+  // Payment: an address of the split has no delivery method
+  'missingShippingMethod',
+  // Payment: an address of the split receives no items (its line was lowered or removed since)
+  'emptyAddress',
+  // The cart cannot ship to several addresses
+  'notSplittable',
+  // No delivery method serves one of the addresses
+  'noShippingMethod',
+] as const
+
+export type ShippingSplitErrorReason =
+  (typeof SHIPPING_SPLIT_ERROR_REASONS)[number]
+
+/** Thrown by data-source implementations when the platform refuses a split. */
+export class ShippingSplitError extends Error {
+  constructor(readonly reason: ShippingSplitErrorReason) {
+    super(`Shipping split rejected: ${reason}`)
+    this.name = 'ShippingSplitError'
+  }
+}

@@ -18,7 +18,12 @@ type ErrorCode = { code?: string }
 type ErrorBody = ErrorCode &
   (
     | { statusCode: 400; message: string; issues?: ZodError['issues'] }
-    | { statusCode: 400; message: string; reason: string }
+    | {
+        statusCode: 400
+        message: string
+        reason: string
+        details?: FrontendSafeException['details']
+      }
     | { statusCode: 401; message: string }
     | { statusCode: 403; message: string }
     | { statusCode: 404; message: string }
@@ -144,6 +149,7 @@ export class HttpErrorFilter implements ExceptionFilter {
         statusCode: 400,
         message: 'Bad request',
         reason: exception.reason,
+        ...(exception.details && { details: exception.details }),
       }
     }
 

@@ -35,6 +35,7 @@ const guestCart = (
   totalPrice: { currencyCode },
   country: currencyCode === 'USD' ? 'US' : 'DE',
   inventoryMode: 'None',
+  shippingMode: 'Multiple',
   ...(store && { store: { typeId: 'store', key: store } }),
   lineItems: lines.map(([productId, quantity, mode]) => ({
     productId,
@@ -195,6 +196,7 @@ describe('CommercetoolsRegisterService.register', () => {
           currency: 'USD',
           country: 'US',
           inventoryMode: 'None',
+          shippingMode: 'Multiple',
           lineItems: [line('shirt')],
         },
       },
@@ -204,6 +206,7 @@ describe('CommercetoolsRegisterService.register', () => {
           currency: 'EUR',
           country: 'DE',
           inventoryMode: 'None',
+          shippingMode: 'Multiple',
           lineItems: [line('cap')],
         },
       },

@@ -136,6 +136,52 @@ describe('CartSummary', () => {
     )
   })
 
+  it("adds each address's shipping of a split cart once", () => {
+    const method = (cents: number) => ({
+      shippingMethodId: 'express',
+      shippingMethodName: 'Express',
+      price: eur(cents),
+    })
+    render(
+      <CartSummary
+        cart={createCart({
+          shippingSplit: [
+            { key: 'home', address: {}, lines: [], shippingInfo: method(300) },
+            { key: 'gift', address: {}, lines: [], shippingInfo: method(500) },
+          ],
+        })}
+      />
+    )
+
+    expect(rowOf('cart.summary.shipping')).toHaveTextContent('€8.00')
+  })
+
+  it('shows no shipping amount while an address of a split cart has no method', () => {
+    render(
+      <CartSummary
+        cart={createCart({
+          shippingSplit: [
+            {
+              key: 'home',
+              address: {},
+              lines: [],
+              shippingInfo: {
+                shippingMethodId: 'express',
+                shippingMethodName: 'Express',
+                price: eur(300),
+              },
+            },
+            { key: 'gift', address: {}, lines: [] },
+          ],
+        })}
+      />
+    )
+
+    expect(rowOf('cart.summary.shipping')).toHaveTextContent(
+      'cart.summary.shippingAtCheckout'
+    )
+  })
+
   it('hands the applied codes to the promo code section', () => {
     const discountCodes = [{ id: 'dc-1', code: 'SAVE10', applied: true }]
     render(<CartSummary cart={createCart({ discountCodes })} />)
