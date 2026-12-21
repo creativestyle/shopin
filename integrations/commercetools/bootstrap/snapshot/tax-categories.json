@@ -1,0 +1,22 @@
+[
+  {
+    "key": "shopin-standard",
+    "name": "Standard",
+    "rates": [
+      {
+        "key": "us",
+        "name": "US sales tax",
+        "amount": 0,
+        "includedInPrice": false,
+        "country": "US"
+      },
+      {
+        "key": "de",
+        "name": "MwSt. 19%",
+        "amount": 0.19,
+        "includedInPrice": true,
+        "country": "DE"
+      }
+    ]
+  }
+]

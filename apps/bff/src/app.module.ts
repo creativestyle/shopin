@@ -1,4 +1,9 @@
-import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common'
+import {
+  Module,
+  MiddlewareConsumer,
+  NestModule,
+  OnApplicationShutdown,
+} from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { ThrottlerModule } from '@nestjs/throttler'
 import { APP_GUARD } from '@nestjs/core'
@@ -28,6 +33,7 @@ import { createLoggerConfig } from './common'
 import { AuthLoggingModule } from './common/auth-logging'
 import { ContentModule } from './features/content/content.module'
 import { serves } from './shop/shop'
+import { shutdownTracing } from './tracing'
 
 @Module({
   imports: [
@@ -64,8 +70,13 @@ import { serves } from './shop/shop'
   controllers: [],
   providers: [{ provide: APP_GUARD, useClass: OptionalThrottlerGuard }],
 })
-export class AppModule implements NestModule {
+export class AppModule implements NestModule, OnApplicationShutdown {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(LanguageHeaderMiddleware).forRoutes('*')
+  }
+
+  // After the server closed: the spans of its last requests are queued, not yet exported
+  async onApplicationShutdown() {
+    await shutdownTracing?.()
   }
 }

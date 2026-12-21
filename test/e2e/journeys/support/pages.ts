@@ -543,6 +543,12 @@ export const productPage = {
       .buyBox(page)
       .getByRole('group', { name: group, exact: true })
       .getByRole('button', { name: option, exact: true }),
+  /** The buy box's message that the shown variant is out of stock: what Add to cart names as its reason. */
+  soldOutMessage: (page: Page) =>
+    productPage
+      .buyBox(page)
+      .getByRole('status')
+      .filter({ hasText: t('product.buyBox.variantOutOfStock') }),
   // Every integration words its discount badge as the percentage off, e.g. -10%
   discountBadge: (page: Page) => productPage.buyBox(page).getByText(/^-\d+%$/),
   earlierPrice: (page: Page) => productPage.buyBox(page).getByRole('deletion'),
@@ -623,8 +629,12 @@ export async function expectReducedBelowEarlier(page: Page) {
 /**
  * Picks a variant other than the one the product page shows, through its
  * options, and waits for the page to show it. Returns the new variant's id.
+ * Picks an option in stock, or one named out of stock with `stock: 'outOfStock'`.
  */
-export async function pickOtherVariant(page: Page): Promise<string> {
+export async function pickOtherVariant(
+  page: Page,
+  stock: 'inStock' | 'outOfStock' = 'inStock'
+): Promise<string> {
   const shown = new URL(page.url()).searchParams.get('variantId')
   expect(shown, 'the product page shows a variant').toBeTruthy()
   await expect(productPage.optionGroups(page)).not.toHaveCount(0)
@@ -650,8 +660,17 @@ export async function pickOtherVariant(page: Page): Promise<string> {
         }))
     })
   )
-  const [choice] = choices
-  expect(choice, 'an option leading to another variant').toBeTruthy()
+  const soldOut = tPattern('product.optionOutOfStock')
+  const choice = choices.find(
+    ({ option }) => soldOut.test(option) === (stock === 'outOfStock')
+  )
+  expect(
+    choice,
+    `an option ${stock === 'outOfStock' ? 'out of stock' : 'in stock'} leading to another variant`
+  ).toBeTruthy()
+  if (!choice) {
+    return ''
+  }
 
   await productPage.option(page, choice.group, choice.option).click()
   await expect(page).toHaveURL(
@@ -684,6 +703,32 @@ async function sendsToBff(
   )
   return request
 }
+
+/** Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS. */
+export async function sendsNoBffRequest(
+  page: Page,
+  method: 'POST' | 'DELETE',
+  route: string,
+  act: () => Promise<void>
+) {
+  const sent = page
+    .waitForRequest(
+      (request) =>
+        request.method() === method &&
+        new URL(request.url()).pathname.endsWith(route),
+      // A fixed wait: no request has no state to wait for; the token read and the write take far less on the stack
+      { timeout: NO_REQUEST_WINDOW_MS }
+    )
+    .then(
+      (request) => request.url(),
+      () => undefined
+    )
+  await act()
+  expect(await sent, `a ${method} ${route} request`).toBeUndefined()
+}
+
+/** How long sendsNoBffRequest() watches for a request that should not come. */
+const NO_REQUEST_WINDOW_MS = 1000
 
 /** Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant. */
 export async function addToBasket(
@@ -2288,4 +2333,19 @@ export async function chooseIntegration(
 export async function visitorSelection(context: BrowserContext) {
   const cookies = await context.cookies()
   return cookies.find(({ name }) => name === 'integrations')?.value
+}
+
+/** The events pushed to the page's analytics data layer so far. */
+export async function dataLayerEvents(page: Page): Promise<unknown[]> {
+  return page.evaluate(() =>
+    (
+      (window as unknown as { dataLayer?: { event?: unknown }[] }).dataLayer ??
+      []
+    ).map(({ event }) => event)
+  )
+}
+
+/** The value of a cookie of `context`, or undefined when it is not (or no longer) set. */
+export async function cookieValue(context: BrowserContext, name: string) {
+  return (await context.cookies()).find((cookie) => cookie.name === name)?.value
 }

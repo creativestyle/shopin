@@ -162,8 +162,9 @@ export const ROUTES = {
   browseCategory: localePath(TEST_DATA.browse.categoryPath),
   discountedProduct: localePath(TEST_DATA.discountedProductPath),
   unknownProduct: localePath(`/p/${UNKNOWN_PRODUCT_SLUG}`),
-  soldOutVariant:
-    TEST_DATA.soldOutVariantPath && localePath(TEST_DATA.soldOutVariantPath),
+  partlySoldOutProduct:
+    TEST_DATA.partlySoldOutProductPath &&
+    localePath(TEST_DATA.partlySoldOutProductPath),
   /** Pages of `OTHER_LOCALE`, where a language switch leads. */
   otherLocale: {
     category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),

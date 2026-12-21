@@ -8,6 +8,7 @@ import {
   LIMITED_STOCK_PRODUCT_ID,
 } from '../generators'
 import { generateSeed } from '../helpers/generateSeed'
+import { enUsMockApi } from './create-cart-service'
 
 // faker is ESM-only, so the stub stops the service where it would start generating a product
 function createService() {
@@ -74,6 +75,12 @@ describe('mock product details', () => {
 })
 
 describe('mock ProductService.getSaleStatus', () => {
+  // With faker: a product id is checked against the stock fixtures, which are named by slug
+  const createService = () =>
+    new ProductService(enUsMockApi, {
+      getCurrentLanguage: () => 'en-US',
+    } as never)
+
   it('tells each variant apart, in the order asked', async () => {
     const statuses = await createService().getSaleStatus([
       { productId: 'p-1', variantId: '3' },

@@ -1,0 +1,71 @@
+[
+  {
+    "key": "shopin-standard",
+    "name": "Standard",
+    "localizedName": {
+      "en-US": "Standard shipping",
+      "de-DE": "Standardversand"
+    },
+    "taxCategory": { "typeId": "tax-category", "key": "shopin-standard" },
+    "isDefault": true,
+    "zoneRates": [
+      {
+        "zone": { "typeId": "zone", "key": "shopin-us" },
+        "shippingRates": [
+          {
+            "price": { "currencyCode": "USD", "centAmount": 599 },
+            "freeAbove": { "currencyCode": "USD", "centAmount": 10000 }
+          }
+        ]
+      },
+      {
+        "zone": { "typeId": "zone", "key": "shopin-de" },
+        "shippingRates": [
+          {
+            "price": { "currencyCode": "EUR", "centAmount": 495 },
+            "freeAbove": { "currencyCode": "EUR", "centAmount": 10000 }
+          }
+        ]
+      }
+    ],
+    "custom": {
+      "type": { "typeId": "type", "key": "shopin-shipping-method" },
+      "fields": {
+        "deliveryTime": {
+          "en-US": "3-5 business days",
+          "de-DE": "3-5 Werktage"
+        }
+      }
+    }
+  },
+  {
+    "key": "shopin-express",
+    "name": "Express",
+    "localizedName": { "en-US": "Express shipping", "de-DE": "Expressversand" },
+    "taxCategory": { "typeId": "tax-category", "key": "shopin-standard" },
+    "isDefault": false,
+    "zoneRates": [
+      {
+        "zone": { "typeId": "zone", "key": "shopin-us" },
+        "shippingRates": [
+          { "price": { "currencyCode": "USD", "centAmount": 1499 } }
+        ]
+      },
+      {
+        "zone": { "typeId": "zone", "key": "shopin-de" },
+        "shippingRates": [
+          { "price": { "currencyCode": "EUR", "centAmount": 1295 } }
+        ]
+      }
+    ],
+    "custom": {
+      "type": { "typeId": "type", "key": "shopin-shipping-method" },
+      "fields": {
+        "deliveryTime": {
+          "en-US": "1-2 business days",
+          "de-DE": "1-2 Werktage"
+        }
+      }
+    }
+  }
+]

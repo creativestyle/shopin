@@ -14,11 +14,12 @@ import {
 import { ROUTES } from './support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
+const PLACES_ORDER = [...TAGS, '@places-order']
 
 test.describe('Payment return', { tag: ['@checkout', '@mock-psp'] }, () => {
   test(
     'a paid payment shows the order confirmation',
-    { tag: TAGS },
+    { tag: PLACES_ORDER },
     async ({ page }) => {
       await placeOrderToPaymentPage(page)
 
@@ -31,7 +32,7 @@ test.describe('Payment return', { tag: ['@checkout', '@mock-psp'] }, () => {
 
   test(
     'a pending payment says it is being processed, then shows the confirmation',
-    { tag: TAGS },
+    { tag: PLACES_ORDER },
     async ({ page }) => {
       await placeOrderToPaymentPage(page)
 
