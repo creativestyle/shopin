@@ -1,4 +1,4 @@
-import { Injectable, Scope } from '@nestjs/common'
+import { Injectable, NotFoundException, Scope } from '@nestjs/common'
 import {
   type AddAddressRequest,
   type UpdateAddressRequest,
@@ -32,9 +32,7 @@ export class CommercetoolsCustomerAddressService {
   constructor(private readonly userClientService: UserClientService) {}
 
   async getAddresses(): Promise<AddressesResponse> {
-    const client = await this.userClientService.getClient()
-    const response = await client.me().get().execute()
-    const customer = MyCustomerWithAddressesResponseSchema.parse(response.body)
+    const customer = await this.getCustomerWithAddresses()
 
     return {
       addresses: customer.addresses || [],
@@ -95,6 +93,10 @@ export class CommercetoolsCustomerAddressService {
   ): Promise<AddressResponse> {
     const { id, isDefaultShipping, isDefaultBilling, ...addressData } =
       updateAddressRequest
+    const customer = await this.getCustomerWithAddresses()
+    if (!customer.addresses?.some((address) => address.id === id)) {
+      throw new NotFoundException(`Address not found: ${id}`)
+    }
 
     const actions: MyCustomerUpdateAction[] = [
       {
@@ -112,7 +114,7 @@ export class CommercetoolsCustomerAddressService {
     )
 
     const updatedCustomer = MyCustomerWithAddressesResponseSchema.parse(
-      await this.updateCustomer(actions)
+      await this.updateCustomer(actions, customer.version)
     )
     const updatedAddress = updatedCustomer.addresses?.find(
       (addr: MyCustomerAddressApiResponse) => addr.id === id
@@ -150,6 +152,12 @@ export class CommercetoolsCustomerAddressService {
         addressId,
       },
     ])
+  }
+
+  private async getCustomerWithAddresses() {
+    const client = await this.userClientService.getClient()
+    const response = await client.me().get().execute()
+    return MyCustomerWithAddressesResponseSchema.parse(response.body)
   }
 
   private async getCurrentCustomer() {

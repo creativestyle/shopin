@@ -33,6 +33,9 @@ function PriceBox({
   footer,
   recommendedRetailPriceLabel,
   omnibusPriceLabel,
+  omnibusInline = false,
+  priceClassName,
+  originalPriceClassName,
   locale,
   ...props
 }: React.ComponentProps<'div'> &
@@ -43,18 +46,38 @@ function PriceBox({
     footer?: string
     recommendedRetailPriceLabel?: string
     omnibusPriceLabel?: string
+    /** Stack the prices and the omnibus price below lg, one row from lg. */
+    omnibusInline?: boolean
+    priceClassName?: string
+    originalPriceClassName?: string
     locale: string
   }) {
   // A discount to 0 (free) is still a discount: compare with undefined, not truthiness.
   const hasDiscount = price.discountedPriceInCents !== undefined
   const variant = disabled ? 'disabled' : hasDiscount ? 'discount' : 'regular'
+  const omnibusPrice =
+    hasDiscount &&
+    price.omnibusPriceInCents !== undefined &&
+    omnibusPriceLabel ? (
+      <FormattedPrice
+        value={price.omnibusPriceInCents}
+        currency={price.currency}
+        fractionDigits={price.fractionDigits}
+        prefix={omnibusPriceLabel}
+        locale={locale}
+        className={cn('text-xs/[1.6]', omnibusInline ? 'font-normal' : 'mt-1')}
+        {...(omnibusInline && { prefixClassName: 'block lg:inline' })}
+      />
+    ) : null
 
   return (
     <div>
       <div
         className={cn(
           priceBoxVariants({ size, variant, className }),
-          'flex items-center gap-2'
+          'flex items-center gap-2',
+          omnibusInline &&
+            'flex-col items-center gap-0 whitespace-normal lg:flex-row lg:flex-wrap lg:items-baseline lg:justify-center lg:gap-x-2'
         )}
         {...props}
       >
@@ -88,23 +111,20 @@ function PriceBox({
             originalPrice: price.regularPriceInCents,
           })}
           taxNote={footer}
+          className={priceClassName}
+          originalPriceClassName={originalPriceClassName}
+          {...(omnibusInline && {
+            wrapperClassName:
+              'flex-col items-center gap-0 lg:flex-row lg:items-baseline lg:justify-center lg:gap-x-2',
+          })}
         />
 
         {footer && <span className='sr-only text-gray-900'>{footer}</span>}
+
+        {omnibusInline && omnibusPrice}
       </div>
 
-      {price.discountedPriceInCents !== undefined &&
-        price.omnibusPriceInCents !== undefined &&
-        omnibusPriceLabel && (
-          <FormattedPrice
-            value={price.omnibusPriceInCents}
-            currency={price.currency}
-            fractionDigits={price.fractionDigits}
-            prefix={omnibusPriceLabel}
-            locale={locale}
-            className='mt-1 text-xs/[1.6]'
-          />
-        )}
+      {!omnibusInline && omnibusPrice}
 
       {price.recommendedRetailPriceInCents !== undefined &&
         recommendedRetailPriceLabel && (

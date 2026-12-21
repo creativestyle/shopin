@@ -2,20 +2,20 @@ import type { LineItemResponse } from '@core/contracts/cart/cart'
 import { buildProductPath } from '@config/constants'
 
 /**
- * Build a human-readable variant string from line item attributes
- * (e.g. "Color: Blue · Size: M"). Known keys are translated via `labelFor`,
- * unknown keys fall back to the raw key.
+ * Build a human-readable variant string (e.g. "Color: Blue · Size: M") from the platform's
+ * variant attributes, else from the line item attributes, their keys labelled via `labelFor`.
  */
 export function formatItemAttributes(
-  attributes: LineItemResponse['attributes'],
+  item: Pick<LineItemResponse, 'attributes' | 'variantAttributes'>,
   labelFor: (key: string) => string
 ): string {
-  if (!attributes) {
-    return ''
-  }
-  return Object.entries(attributes)
-    .map(([key, value]) => `${labelFor(key)}: ${value}`)
-    .join(' · ')
+  const entries = item.variantAttributes?.length
+    ? item.variantAttributes.map(({ label, value }) => [label, value])
+    : Object.entries(item.attributes ?? {}).map(([key, value]) => [
+        labelFor(key),
+        value,
+      ])
+  return entries.map(([label, value]) => `${label}: ${value}`).join(' · ')
 }
 
 /**

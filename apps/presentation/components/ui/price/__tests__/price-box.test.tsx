@@ -7,6 +7,9 @@ interface MockDecoratedPriceProps {
   price: number
   variant?: 'regular' | 'discount' | 'disabled'
   size?: 'small' | 'medium' | 'large'
+  className?: string
+  originalPriceClassName?: string
+  wrapperClassName?: string
 }
 
 interface MockFormattedPriceProps extends Omit<
@@ -18,12 +21,22 @@ interface MockFormattedPriceProps extends Omit<
 
 // Mock the child components to focus on PriceBox logic
 jest.mock('../decorated-price', () => ({
-  DecoratedPrice: ({ price, variant, size }: MockDecoratedPriceProps) => (
+  DecoratedPrice: ({
+    price,
+    variant,
+    size,
+    className,
+    originalPriceClassName,
+    wrapperClassName,
+  }: MockDecoratedPriceProps) => (
     <div
       data-testid='decorated-price'
       data-price={price}
       data-variant={variant}
       data-size={size}
+      data-price-class={className}
+      data-original-price-class={originalPriceClassName}
+      data-wrapper-class={wrapperClassName}
     >
       DecoratedPrice
     </div>
@@ -194,6 +207,90 @@ describe('PriceBox', () => {
     )
 
     expect(screen.queryByTestId('formatted-price')).not.toBeInTheDocument()
+  })
+
+  describe('omnibus price', () => {
+    const omnibusPrice: DetailedPriceResponse = {
+      regularPriceInCents: 1000,
+      discountedPriceInCents: 800,
+      omnibusPriceInCents: 900,
+      currency: 'EUR',
+    }
+
+    it('renders below the price row by default', () => {
+      render(
+        <PriceBox
+          price={omnibusPrice}
+          omnibusPriceLabel='30-day best price:'
+          locale='de'
+        />
+      )
+
+      const decoratedPrice = screen.getByTestId('decorated-price')
+      const omnibus = screen.getByTestId('formatted-price')
+      expect(decoratedPrice.parentElement).not.toContainElement(omnibus)
+      expect(decoratedPrice).not.toHaveAttribute('data-wrapper-class')
+      expect(omnibus).toHaveAttribute(
+        'data-props',
+        expect.stringContaining('"value":900')
+      )
+    })
+
+    it('stacks with the prices below lg and joins their row from lg when inline', () => {
+      render(
+        <PriceBox
+          price={omnibusPrice}
+          omnibusPriceLabel='30-day best price:'
+          omnibusInline
+          locale='de'
+        />
+      )
+
+      const decoratedPrice = screen.getByTestId('decorated-price')
+      const row = decoratedPrice.parentElement
+      const omnibus = screen.getByTestId('formatted-price')
+      expect(row).toContainElement(omnibus)
+      expect(row).toHaveClass('flex-col', 'lg:flex-row', 'whitespace-normal')
+      expect(decoratedPrice.dataset.wrapperClass?.split(' ')).toEqual(
+        expect.arrayContaining(['flex-col', 'items-center', 'lg:flex-row'])
+      )
+      expect(row).not.toHaveClass('whitespace-nowrap')
+      expect(omnibus).toHaveAttribute(
+        'data-props',
+        expect.stringContaining('"prefixClassName":"block lg:inline"')
+      )
+    })
+
+    it('is not rendered without a discount, even inline', () => {
+      render(
+        <PriceBox
+          price={{ ...omnibusPrice, discountedPriceInCents: undefined }}
+          omnibusPriceLabel='30-day best price:'
+          omnibusInline
+          locale='de'
+        />
+      )
+
+      expect(screen.queryByTestId('formatted-price')).not.toBeInTheDocument()
+    })
+  })
+
+  it('passes the price and original price classes to the decorated price', () => {
+    render(
+      <PriceBox
+        price={mockPrice}
+        priceClassName='font-bold'
+        originalPriceClassName='text-xs'
+        locale='de'
+      />
+    )
+
+    const decoratedPrice = screen.getByTestId('decorated-price')
+    expect(decoratedPrice).toHaveAttribute('data-price-class', 'font-bold')
+    expect(decoratedPrice).toHaveAttribute(
+      'data-original-price-class',
+      'text-xs'
+    )
   })
 
   it('applies custom className', () => {

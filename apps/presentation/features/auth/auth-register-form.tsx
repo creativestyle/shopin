@@ -162,9 +162,9 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
                   </label>
                 ))}
               </RadioGroup>
-              {fieldState.invalid && fieldState.error && (
-                <FieldError error={fieldState.error} />
-              )}
+              <FieldError
+                error={fieldState.invalid ? fieldState.error : undefined}
+              />
             </Field>
           )}
         />
@@ -312,9 +312,9 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
                   <span>{t('termsTextSuffix')}</span>
                 </span>
               </label>
-              {fieldState.invalid && fieldState.error && (
-                <FieldError error={fieldState.error} />
-              )}
+              <FieldError
+                error={fieldState.invalid ? fieldState.error : undefined}
+              />
             </Field>
           )}
         />

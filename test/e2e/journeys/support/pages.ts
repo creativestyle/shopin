@@ -13,6 +13,7 @@ import {
 import {
   ITEMS_PER_PAGE,
   LOCALE_CONFIG,
+  SEARCH_PARAM_ORDER_NUMBER,
   SORT_OPTIONS,
   type SortOption,
 } from '@config/constants'
@@ -1393,12 +1394,14 @@ export async function expectSignInRequired(
   await expect(page.getByText(account.email)).toHaveCount(0)
 }
 
-/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way. */
+/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address. */
 export async function requestPasswordReset(page: Page, email: string) {
   await openRoute(page, ROUTES.forgotPassword)
   await authPages.field(page, 'account.forgotPassword.emailLabel').fill(email)
   await authPages.sendResetLinkButton(page).click()
-  await expect(page).toHaveURL(atPath(ROUTES.forgotPasswordSuccess))
+  await expect(page).toHaveURL(
+    atPath(ROUTES.forgotPasswordSuccess, { query: false })
+  )
 }
 
 /** Checks the forgot-password success page: the same words whether or not the address has an account. */
@@ -1918,6 +1921,53 @@ export const orderHistoryPage = {
     orderHistoryPage
       .order(page, orderNumber)
       .getByRole('link', { name: t('orderHistory.viewOrder'), exact: true }),
+  /** An order's "Order again" action; its name carries the order number. */
+  orderAgain: (page: Page, orderNumber: string) =>
+    orderHistoryPage.order(page, orderNumber).getByRole('button', {
+      name: `${t('orderHistory.orderAgain.button')} ${t('orderHistory.orderNumber', { orderNumber })}`,
+      exact: true,
+    }),
+  filters: (page: Page) =>
+    layout.main(page).getByRole('search', {
+      name: t('orderHistory.filters.label'),
+      exact: true,
+    }),
+  orderNumberFilter: (page: Page) =>
+    orderHistoryPage.filters(page).getByRole('textbox', {
+      name: t('orderHistory.filters.orderNumber'),
+      exact: true,
+    }),
+  searchOrders: (page: Page) =>
+    orderHistoryPage.filters(page).getByRole('button', {
+      name: t('orderHistory.filters.search'),
+      exact: true,
+    }),
+}
+
+/** Filters the open order list by an order number and waits for the URL to carry it. */
+export async function filterOrdersByNumber(page: Page, orderNumber: string) {
+  await orderHistoryPage.orderNumberFilter(page).fill(orderNumber)
+  await orderHistoryPage.searchOrders(page).click()
+  await expect(page).toHaveURL(
+    withSearchParam(SEARCH_PARAM_ORDER_NUMBER, orderNumber)
+  )
+}
+
+/** Checks the cart sheet "Order again" opened says every line was added, and holds exactly these lines at these quantities. */
+export async function expectReorderedSheet(
+  page: Page,
+  lines: { name: string; quantity: number }[]
+) {
+  const pieces = lines.reduce((sum, { quantity }) => sum + quantity, 0)
+  const sheet = addToCartDialog.dialog(page, pieces)
+  await expect(sheet).toBeVisible()
+  await expect(sheet).toHaveAccessibleDescription(
+    t('orderHistory.orderAgain.added')
+  )
+  await expect(cartLines.all(sheet)).toHaveCount(lines.length)
+  for (const { name, quantity } of lines) {
+    await expect(cartLines.quantity(sheet, name, quantity)).toBeVisible()
+  }
 }
 
 /** Checks the order list shows exactly these orders, in this order. */
@@ -2012,7 +2062,7 @@ export const authSubpages = {
   resetPasswordTokenRequired: (page: Page) =>
     page.getByText(t('account.resetPassword.errors.tokenRequired')),
   forgotPasswordSuccess: (page: Page) =>
-    page.getByText(t('account.forgotPassword.successTitle')),
+    h1(page, t('account.forgotPassword.successTitle')),
   forgotPasswordSuccessDescription: (page: Page) =>
     page.getByText(t('account.forgotPassword.successDescription')),
   verifyEmailTokenRequired: (page: Page) =>
@@ -2062,9 +2112,12 @@ export async function declineOnDemoPaymentPage(page: Page) {
 export const pageTitle = (title: string) =>
   new RegExp(`^${escapeRegExp(title)}( \\| .+)?$`)
 
-/** Matches the page URL once it is at this storefront path (query string allowed); /de/cart is not at /cart. */
-export const atPath = (path: string) =>
-  new RegExp(`^[a-z]+://[^/]+${escapeRegExp(path)}(\\?.*)?$`)
+/** Matches the page URL once it is at this storefront path (query string allowed unless `query: false`); /de/cart is not at /cart. */
+export const atPath = (
+  path: string,
+  { query = true }: { query?: boolean } = {}
+) =>
+  new RegExp(`^[a-z]+://[^/]+${escapeRegExp(path)}${query ? '(\\?.*)?' : ''}$`)
 
 /** Matches a URL on this origin (scheme, host and port), at any path; Next writes the root as the bare origin. */
 export const onOrigin = (origin: string) =>
