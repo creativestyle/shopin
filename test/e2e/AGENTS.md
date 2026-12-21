@@ -180,7 +180,7 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 
 | File          | Holds                                                                                                                                                                                                                                                                           |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fixtures.ts` | `test`, `signedInTest`, `freshAccountTest`, `expect`; `faults`, `mockInbox`, `account`, `newAccount`, `newAccountContext`, `signUpAccount` fixtures; tag, outside-request, cleanup guards                                                                                       |
+| `fixtures.ts` | `test`, `signedInTest`, `freshAccountTest`, `expect`; `faults`, `mockInbox`, `account`, `newAccount`, `newAccountContext`, `otherDeviceContext`, `signUpAccount` fixtures; tag, outside-request, cleanup guards                                                                 |
 | `pages.ts`    | Named locators grouped by page area (`layout`, `productList`, …) and page steps such as `openRoute()`, `placeOrder()`, `expectOrderConfirmation()`                                                                                                                              |
 | `i18n.ts`     | `t()` / `tPattern()` / `tCapture()` over `core/i18n`, `LOCALE` (from `E2E_LOCALE`), `OTHER_LOCALE` (where a language switch goes), `localePath()`, `linkPath()`; `t()` and `localePath()` take another locale                                                                   |
 | `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES` (`ROUTES.otherLocale`: pages of `OTHER_LOCALE`), `OTHER_TEST_DATA`, `BFF_ROUTES`, `ADDRESS_LINES`, `PAYMENT_METHOD`, `OTHER_PAYMENT_METHOD`, `uniqueEmail()`                                            |
@@ -189,6 +189,7 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 | `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, a demo selection, language), and BFF reads that check an outcome (`listOrders()`, the guest cart cookie, a correlation id)                                                                            |
 | `faults.ts`   | The fault proxy's control: `fail()`, `hang()`, `drop()`, `delay()`, `list()`, `reset()`                                                                                                                                                                                         |
 | `cookies.ts`  | The cookies every context starts with (consent, demo notice, data source)                                                                                                                                                                                                       |
+| `a11y.ts`     | `expectNoAccessibilityViolations()` (axe, WCAG 2.2 A and AA); `EXCLUDED_RULES`, `EXCLUDED_ELEMENTS`: the one list of what the check leaves out, each with its reason                                                                                                            |
 
 Platform shared code is `helpers/`, `fixtures.ts` and `mock-bff/fixtures.ts`.
 
@@ -227,6 +228,8 @@ The storefront runs in English and German, so a selector never contains English 
 - When that account needs state of its own first (a cart line), `newAccountContext` is a second
   browser signed in as `newAccount`, cleaned up like the test's own. A test that registers through
   the storefront takes the details from `signUpAccount`.
+- A step on another device (signing in elsewhere) uses `otherDeviceContext`: a second browser on
+  the project's device with a fresh guest session, cleaned up like the test's own.
 - A test builds any other state itself, through page steps or `bff-api.ts`.
 
 ### Test data

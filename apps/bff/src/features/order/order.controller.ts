@@ -1,23 +1,30 @@
 import {
   Controller,
   Get,
-  Post,
+  Header,
   HttpCode,
   HttpStatus,
+  Post,
   UseInterceptors,
   Param,
 } from '@nestjs/common'
 import {
   ApiTags,
   ApiOkResponse,
+  ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
+  ApiUnauthorizedResponse,
+  ApiQuery,
 } from '@nestjs/swagger'
 import { OrderService } from './order.service'
 import { ReorderService } from './reorder.service'
 import {
+  GetOrdersRequestSchema,
   OrderResponseSchema,
+  OrderStateSchema,
   OrdersResponseSchema,
   ReorderResponseSchema,
 } from '@core/contracts/order/order'
@@ -27,14 +34,23 @@ import type {
   OrdersResponse,
   ReorderResponse,
 } from '@core/contracts/order/order'
+import {
+  CreateReturnRequestSchema,
+  RETURN_ERROR_CODES,
+  type CreateReturnRequest,
+} from '@core/contracts/order/return'
 import { z } from 'zod'
-import { ZodQuery } from '../../common/validation'
+import { ZodBody, ZodQuery } from '../../common/validation'
 import { CartTokenRefreshInterceptor } from '../cart/cart-token-refresh.interceptor'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
 
-const GetOrdersQuerySchema = z.object({
+const GetOrdersQuerySchema = GetOrdersRequestSchema.extend({
   limit: z.coerce.number().int().positive().optional(),
   offset: z.coerce.number().int().nonnegative().optional(),
+  withReturns: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
 })
 
 @Controller('order')
@@ -48,8 +64,16 @@ export class OrderController {
 
   @Get()
   @HttpCode(HttpStatus.OK)
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'offset', required: false, type: Number })
+  @ApiQuery({ name: 'orderNumber', required: false, type: String })
+  @ApiQuery({ name: 'status', required: false, enum: OrderStateSchema.options })
+  @ApiQuery({ name: 'withReturns', required: false, type: Boolean })
   @ApiOkResponse({
     description: 'Orders retrieved successfully',
+  })
+  @ApiBadRequestResponse({
+    description: 'Unknown status or invalid order number',
   })
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
@@ -74,6 +98,32 @@ export class OrderController {
   })
   async getOrder(@Param('orderId') orderId: string): Promise<OrderResponse> {
     const order = await this.orderService.getOrder(orderId)
+    return OrderResponseSchema.parse(order)
+  }
+
+  @Post(':orderId/returns')
+  @UseCsrfGuard()
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({
+    description: 'The order, with the items returned as requested',
+  })
+  @ApiBadRequestResponse({
+    description: `Invalid body, or the return was refused (code: ${RETURN_ERROR_CODES.join(', ')})`,
+  })
+  @ApiUnauthorizedResponse({ description: 'Not signed in' })
+  @ApiNotFoundResponse({
+    description: "Returns are off, or no such order of the customer's",
+  })
+  @ApiConflictResponse({
+    description:
+      'The order changed again while the return was checked; try again',
+  })
+  async createReturn(
+    @Param('orderId') orderId: string,
+    @ZodBody(CreateReturnRequestSchema) request: CreateReturnRequest
+  ): Promise<OrderResponse> {
+    const order = await this.orderService.createReturn(orderId, request)
     return OrderResponseSchema.parse(order)
   }
 

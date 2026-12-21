@@ -1,6 +1,9 @@
 import type { Config } from 'jest'
 import nextJest from 'next/jest.js'
 
+// West of UTC, so a date shown without its time zone is off by a day here, as for shoppers there
+process.env.TZ = 'America/New_York'
+
 const createJestConfig = nextJest({
   dir: './',
 })
@@ -21,4 +24,16 @@ const config: Config = {
   },
 }
 
-export default createJestConfig(config)
+// next-intl's middleware (and the @formatjs code it imports) ships ESM only: let next/jest compile it too,
+// so i18n/__tests__/routing.test.ts runs the real middleware. A next/jest pattern change shows as an ESM error there.
+const jestConfig = async (): Promise<Config> => {
+  const resolved = await createJestConfig(config)()
+  return {
+    ...resolved,
+    transformIgnorePatterns: resolved.transformIgnorePatterns?.map((p) =>
+      p.replace('(?!(geist', '(?!(next-intl|@formatjs|geist')
+    ),
+  }
+}
+
+export default jestConfig

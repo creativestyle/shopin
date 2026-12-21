@@ -3,7 +3,7 @@
  */
 import type { PlainClientAPI } from 'contentful-management'
 import type { EntryProps } from 'contentful-management'
-import { getEntryLinkIds, getLinkId, getLocalizedString } from './links'
+import { getEntryLinkIds, getLinkId, getLocalizedStrings } from './links'
 import { createEntryWithLocales } from './entries'
 import { DEFAULT_LOCALE, LOCALES } from './constants'
 
@@ -201,6 +201,9 @@ function getImageContentType(fileName: string, explicit?: string): string {
   return (ext && IMAGE_MIME_BY_EXT[ext]) ?? 'image/jpeg'
 }
 
+/** An asset's title, the alt text fallback: one for every locale, or one per locale. */
+type AssetTitle = string | Record<string, string>
+
 /**
  * Create, process and publish an image asset; returns the asset ID.
  * Use when you need an asset ID before creating entries (e.g. rich text with embedded-asset-block).
@@ -208,7 +211,12 @@ function getImageContentType(fileName: string, explicit?: string): string {
  */
 export async function createImageAsset(
   client: PlainClientAPI,
-  opts: { title: string; url: string; fileName: string; contentType?: string },
+  opts: {
+    title: AssetTitle
+    url: string
+    fileName: string
+    contentType?: string
+  },
   locales: string[] = [DEFAULT_LOCALE]
 ): Promise<string> {
   const contentType = getImageContentType(opts.fileName, opts.contentType)
@@ -223,7 +231,10 @@ export async function createImageAsset(
     { contentType: string; fileName: string; upload: string }
   > = {}
   for (const loc of locales) {
-    title[loc] = opts.title
+    title[loc] =
+      typeof opts.title === 'string'
+        ? opts.title
+        : (opts.title[loc] ?? opts.title[DEFAULT_LOCALE] ?? '')
     file[loc] = filePayload
   }
   const asset = await client.asset.create({}, { fields: { title, file } })
@@ -258,7 +269,12 @@ export async function attachImageToEntry(
   entryId: string,
   fieldId: string,
   locales: string | string[],
-  opts: { title: string; url: string; fileName: string; contentType?: string }
+  opts: {
+    title: AssetTitle
+    url: string
+    fileName: string
+    contentType?: string
+  }
 ): Promise<void> {
   const localeList: string[] = Array.isArray(locales) ? [...locales] : [locales]
   const firstLocale = localeList[0]
@@ -296,7 +312,7 @@ export async function findFirstTeaserImageWithoutAsset(
   client: PlainClientAPI,
   page: EntryProps,
   locale: string
-): Promise<{ entryId: string; title: string } | null> {
+): Promise<{ entryId: string; title: Record<string, string> } | null> {
   const ids = getEntryLinkIds(page, 'components', locale)
   if (ids.length === 0) {
     return null
@@ -312,7 +328,7 @@ export async function findFirstTeaserImageWithoutAsset(
   }
   return {
     entryId: imageTeaser.sys.id,
-    title: getLocalizedString(imageTeaser.fields?.title?.[locale]) || 'Image',
+    title: getLocalizedStrings(imageTeaser, 'title', 'Image'),
   }
 }
 

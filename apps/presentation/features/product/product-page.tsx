@@ -20,7 +20,7 @@ import { HttpError } from '@/lib/error-utils'
 import { JsonLd } from '@/features/seo/json-ld'
 import { buildProductJsonLd } from '@/features/seo/build-product-json-ld'
 import { buildBreadcrumbJsonLd } from '@/features/seo/build-breadcrumb-json-ld'
-import { tryGetSiteBaseUrl } from '@/lib/site-url'
+import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
 import { resolveProductCanonicalUrl } from './build-product-page-metadata'
 
 interface ProductPageProps {
@@ -97,7 +97,7 @@ export async function ProductPage({
         <div className='min-w-0'>
           <ProductGallery images={productData.product.gallery.images} />
         </div>
-        <div className='h-fit w-full min-w-0 lg:sticky lg:top-4'>
+        <div className='h-fit w-full min-w-0 lg:sticky lg:top-[calc(var(--top-bar-height,0px)+1rem)]'>
           <BuyBox
             product={productData.product}
             locale={locale}

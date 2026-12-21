@@ -38,6 +38,8 @@ function renderWith(paymentInfo: OrderResponse['paymentInfo']) {
     currency: 'EUR',
     itemCount: 0,
     paymentInfo,
+    deliveries: [],
+    returnItems: [],
   }
   render(<CheckoutComplete />)
 }

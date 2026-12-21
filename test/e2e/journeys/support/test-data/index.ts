@@ -6,7 +6,13 @@
 
 import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 import { resolveIntegrations } from '../../../stack/integration-choice'
-import { linkPath, LOCALE, localePath, OTHER_LOCALE } from '../i18n'
+import {
+  linkPath,
+  LOCALE,
+  localePath,
+  OTHER_LOCALE,
+  type Locale,
+} from '../i18n'
 import { RUN_ID, workerLabel } from '../run'
 import { MOCK_DATA } from './mock'
 import { COMMERCETOOLS_DATA } from './commercetools'
@@ -27,6 +33,40 @@ export const TEST_DATA = DATA_BY_COMMERCE[commerce][LOCALE]
 
 /** Test data of `OTHER_LOCALE`, for a test that switches the language. */
 export const OTHER_TEST_DATA = DATA_BY_COMMERCE[commerce][OTHER_LOCALE]
+
+/** Test data of each storefront language, for a test that visits both stores. */
+export const LOCALE_TEST_DATA: Record<Locale, LocaleTestData> =
+  DATA_BY_COMMERCE[commerce]
+
+const STORE_LOCALES = [LOCALE, OTHER_LOCALE]
+
+/** The store whose test data `is` describes and another whose data `other` does; undefined when no two stores fit. */
+function storePair(
+  is: (data: LocaleTestData) => boolean,
+  other: (data: LocaleTestData) => boolean
+): { store: Locale; other: Locale } | undefined {
+  const store = STORE_LOCALES.find((locale) => is(LOCALE_TEST_DATA[locale]))
+  const second = STORE_LOCALES.find(
+    (locale) => locale !== store && other(LOCALE_TEST_DATA[locale])
+  )
+  return store && second ? { store, other: second } : undefined
+}
+
+/** The stores of the store-specific catalog journey, as the test data names them. */
+export const STORE_CATALOG = {
+  /** A store whose Product Selection leaves out the test data's product, and one that sells it. */
+  assortment: storePair(
+    (data) => data.storeAssortmentProduct?.sold === false,
+    (data) => data.storeAssortmentProduct?.sold === true
+  ),
+  /** The store with a published tailoring of the test data's product, and one without. */
+  tailoring: storePair(
+    (data) => Boolean(data.storeTailoredProduct?.tailoring),
+    (data) =>
+      Boolean(data.storeTailoredProduct) &&
+      !data.storeTailoredProduct?.tailoring
+  ),
+}
 
 /** An address as the storefront prints it, line by line, without its country. */
 export const addressLines = (address: Address) => [
@@ -68,6 +108,9 @@ export const OTHER_PAYMENT_METHOD = {
 /** A promo code no integration knows: the shopper's typo. */
 export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
 
+/** A host no site lists, sent as x-forwarded-host the way a client could forge it. */
+export const FORGED_HOST = 'evil.example'
+
 /** Checkout steps by their core/i18n id (`checkout.steps.<id>.title`). */
 export const CHECKOUT_STEP_PATHS = {
   billing: '/checkout/billing',
@@ -95,6 +138,8 @@ export const BFF_ROUTES = {
   productCollection: 'productCollection',
   paymentReturn: 'payment/return',
   csrfToken: 'csrf/token',
+  contentHeader: 'content/header',
+  contentFooter: 'content/footer',
   /** A route the BFF does not have: it answers 404. */
   noSuchRoute: 'e2e-no-such-route',
 }
@@ -135,12 +180,16 @@ export const ROUTES = {
   },
   regularProduct:
     TEST_DATA.regularProductPath && localePath(TEST_DATA.regularProductPath),
+  multiVariantProduct:
+    TEST_DATA.multiVariantProduct &&
+    localePath(TEST_DATA.multiVariantProduct.path),
   categoriesOfSharedProduct:
     TEST_DATA.productInTwoCategories?.categoryPaths.map((path) =>
       localePath(path)
     ),
-  search: (term: string) =>
-    `${localePath('/search')}?q=${encodeURIComponent(term)}`,
+  /** With `locale`, a link that names its language, so it opens that store from any session. */
+  search: (term: string, locale?: Locale) =>
+    `${locale ? linkPath('/search', locale) : localePath('/search')}?q=${encodeURIComponent(term)}`,
   /** The mock psp's pretend provider page (routed by setup) */
   demoPayment: (paymentId: string) =>
     `/demo/payment/${encodeURIComponent(paymentId)}`,
@@ -187,6 +236,18 @@ export const DEMO_INTEGRATIONS = {
 } as const
 
 /**
+ * Per category, the first integration the demo config names, as the BFF's capabilities report it. It configures no
+ * search.
+ */
+export const DEMO_DEFAULTS = {
+  commerce: 'mock',
+  search: null,
+  cms: 'mock',
+  psp: 'mock',
+  auth: 'mock',
+} as const
+
+/**
  * Copy of features the shop does not have (loyalty bonus, reserve in store, store locator, the loyalty club),
  * in every storefront language: none of it may show again. Not from core/i18n, whose keys for it are gone.
  */
@@ -194,6 +255,8 @@ export const MISSING_FEATURE_COPY = {
   buyBox:
     /loyalty|treuebonus|reserve in store|im store reservieren|store locator/i,
   menuLink: /^(stores|shopinclub|store locator)$/i,
+  /** The loyalty club or its conditions in the sign-up terms. */
+  signUpTerms: /shopinclub|teilnahmebedingungen/i,
   /** A loyalty bonus or points: no shop can configure a loyalty programme yet. */
   signIn: {
     'en-US':

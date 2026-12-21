@@ -43,7 +43,7 @@ export function CartContent() {
         </div>
         <CartExtra cart={cart} />
       </div>
-      <div className='h-fit xl:sticky xl:top-4 xl:w-full xl:max-w-lg'>
+      <div className='h-fit xl:sticky xl:top-[calc(var(--top-bar-height,0px)+1rem)] xl:w-full xl:max-w-lg'>
         <CartSummary
           cart={cart}
           actions={<CartActions />}

@@ -14,6 +14,7 @@ import {
   getSearchCatalogueName,
   getShopinSaleStatus,
   isInMockAssortment,
+  withStoreProductData,
 } from '../generators'
 import { isProductIdInMockAssortment } from '../helpers/product-in-assortment'
 import { buildCategoryPath, buildProductPath } from '@config/constants'
@@ -43,19 +44,26 @@ export class ProductService {
     // A variant the store does not sell opens the product's default variant
     const productBase = createShopinProductDetails(
       faker,
-      variantId && inAssortment(variantId) ? variantId : undefined
+      variantId && inAssortment(variantId) ? variantId : undefined,
+      inAssortment
     )
     const currency = resolveCurrencyFromLanguage(currentLanguage)
+    const { product: storeProduct, seo } = withStoreProductData(
+      productBase,
+      productSlug,
+      currentLanguage
+    )
     const product = {
-      ...productBase,
+      ...storeProduct,
       name:
         getSearchCatalogueName(productSlug, currentLanguage) ??
-        productBase.name,
-      price: productBase.price && { ...productBase.price, currency },
-      variants: productBase.variants?.filter((v) => inAssortment(v.id)),
+        storeProduct.name,
+      price: storeProduct.price && { ...storeProduct.price, currency },
+      variants: storeProduct.variants?.filter((v) => inAssortment(v.id)),
     }
     return {
       product,
+      ...(seo && { seo }),
       breadcrumb: [
         {
           label: faker.commerce.department(),
