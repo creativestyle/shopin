@@ -127,6 +127,7 @@ export class ProductSearchService {
       storeKey: this.stores.storeKey(currentLanguage),
       limit,
       offset,
+      searchWindow: true,
       filterableAttributes,
       assortment,
     })

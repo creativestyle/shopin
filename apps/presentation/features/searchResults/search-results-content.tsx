@@ -58,7 +58,9 @@ export function SearchResultsContent({
     query.length >= MIN_SEARCH_QUERY_LENGTH && !results && !isError
 
   const productCount = results?.total ?? 0
-  const totalPages = Math.ceil(productCount / ITEMS_PER_PAGE)
+  // Search serves only the first 10,000 results (the twin of SEARCH_RESULT_WINDOW in the commerce integration's
+  // faceted-search helper), so no page past them is offered and a later page shows as the last one
+  const totalPages = Math.ceil(Math.min(productCount, 10_000) / ITEMS_PER_PAGE)
 
   return (
     <>
@@ -159,7 +161,7 @@ export function SearchResultsContent({
           />
           {totalPages > 1 && (
             <PaginationWrapper
-              currentPage={currentPage}
+              currentPage={Math.min(currentPage, totalPages)}
               totalPages={totalPages}
               className='my-12'
             />

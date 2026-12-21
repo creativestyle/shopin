@@ -33,9 +33,25 @@ jest.mock(
 jest.mock('@/features/productCollection/active-filters', () => ({
   ActiveFilters: () => null,
 }))
-jest.mock('@/components/ui/pagination-wrapper', () => ({
-  PaginationWrapper: () => null,
-}))
+type MockPaginationProps = { currentPage: number; totalPages: number }
+const mockPagination = jest.fn((_props: MockPaginationProps) => undefined)
+const mockGoToPage = jest.fn()
+jest.mock('@/components/ui/pagination-wrapper', () => {
+  const { Pagination } = jest.requireActual<
+    typeof import('@/components/ui/pagination')
+  >('@/components/ui/pagination')
+  return {
+    PaginationWrapper: (props: MockPaginationProps) => {
+      mockPagination(props)
+      return (
+        <Pagination
+          {...props}
+          onPaginationChange={mockGoToPage}
+        />
+      )
+    },
+  }
+})
 jest.mock('@/features/productCollection/use-filter-params', () => ({
   useFilterState: () => ({
     currentSort: undefined,
@@ -45,8 +61,9 @@ jest.mock('@/features/productCollection/use-filter-params', () => ({
     currentFilters: {},
   }),
 }))
+let mockSearchParams = new URLSearchParams()
 jest.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => mockSearchParams,
 }))
 
 const products = [
@@ -71,6 +88,7 @@ const products = [
 ]
 
 let mockProducts: typeof products = products
+let mockTotal: number | undefined
 /** The query the results answer; the rendered one when unset. */
 let mockResultsQuery: string | undefined
 let mockIsLoading = false
@@ -79,7 +97,11 @@ const mockRetry = jest.fn()
 
 jest.mock('../hooks/use-product-search', () => ({
   useProductSearch: (query: string) => ({
-    results: { products: mockProducts, facets: [], total: mockProducts.length },
+    results: {
+      products: mockProducts,
+      facets: [],
+      total: mockTotal ?? mockProducts.length,
+    },
     resultsQuery: mockResultsQuery ?? query,
     isLoading: mockIsLoading,
     isError: mockIsError,
@@ -92,6 +114,9 @@ describe('SearchResultsContent', () => {
     mockAddToCart.mockClear()
     mockRetry.mockClear()
     mockProducts = products
+    mockTotal = undefined
+    mockSearchParams = new URLSearchParams()
+    mockGoToPage.mockClear()
     mockResultsQuery = undefined
     mockIsLoading = false
     mockIsError = false
@@ -189,5 +214,25 @@ describe('SearchResultsContent', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'searchResults.retry' }))
     expect(mockRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers no page past the 10,000th result, and shows a later page as the last one', () => {
+    mockTotal = 50_000
+    mockSearchParams = new URLSearchParams('page=500')
+
+    render(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
+    )
+
+    expect(mockPagination).toHaveBeenLastCalledWith(
+      expect.objectContaining({ currentPage: 417, totalPages: 417 }) // 10,000 results of 24 a page
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'pagination.previousPage' })
+    )
+    expect(mockGoToPage).toHaveBeenCalledWith(416)
   })
 })
