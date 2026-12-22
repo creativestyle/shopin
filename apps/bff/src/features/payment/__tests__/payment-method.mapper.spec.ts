@@ -41,6 +41,19 @@ describe('toPaymentMethods', () => {
   })
 
   it.each([
+    ['an empty logo', { logo: '' }],
+    ['descriptions that are not texts', { localizedDescription: 'x' }],
+    ['a default that is not a boolean', { isDefault: 'yes' }],
+  ])('keeps a method with %s, without that field', (_, change) => {
+    const { paymentMethods } = toPaymentMethods({
+      paymentMethods: [method('a', change)],
+    })
+
+    // toEqual reads a field set to undefined as left out, as the JSON answer does
+    expect(paymentMethods).toEqual([method('a')])
+  })
+
+  it.each([
     ['no list', {}],
     ['a list that is no array', { paymentMethods: 'card' }],
   ])('answers none for %s', (_, answer) => {

@@ -79,6 +79,26 @@ it('holds the payment contract', async () => {
   assert.deepEqual(await contract(), [])
 })
 
+// A target must show the port answers by the query: one query, or one list for all, proves nothing
+const blindTargets: [string, typeof METHODS][] = [
+  ['a single query', METHODS.slice(0, 1)],
+  ['queries that all expect the same list', [METHODS[0]!, METHODS[4]!]],
+]
+for (const [label, methods] of blindTargets) {
+  it(`names a target with ${label}`, async () => {
+    const problems = await paymentContract({
+      services: newServices(),
+      methods,
+    })
+    assert.ok(
+      problems.includes(
+        'methods: name queries the provider answers differently'
+      ),
+      problems.join('\n')
+    )
+  })
+}
+
 // The suite itself: a method that answers a valid shape but does nothing, or the wrong thing, is named
 const sabotages: [string, (services: Services) => void, string][] = [
   [
