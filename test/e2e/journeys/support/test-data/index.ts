@@ -108,6 +108,9 @@ export const OTHER_PAYMENT_METHOD = {
 /** A promo code no integration knows: the shopper's typo. */
 export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
 
+/** An e-mail address without its @: the shopper's typo. */
+export const INVALID_EMAIL = 'shopper.example.com'
+
 /** A host no site lists, sent as x-forwarded-host the way a client could forge it. */
 export const FORGED_HOST = 'evil.example'
 
