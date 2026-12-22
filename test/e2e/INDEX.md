@@ -118,6 +118,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Error states**
   - an unknown product URL shows the not-found page with status 404
+  - an unknown category URL shows the not-found page with status 404
   - a sold-out variant cannot be added to the cart
   - a cart cookie of a cart that is gone gives a fresh cart without an error
   - a valid correlation id sent to the BFF comes back unchanged
@@ -513,7 +514,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `partlySoldOutProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `unknownCategory`, `partlySoldOutProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.

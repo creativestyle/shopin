@@ -9,7 +9,7 @@ const MOCK_SHIPPING_DISCOUNT_CODE = {
 }
 
 // Generated from the slug or term; a term starting with zzz finds nothing, a
-// product slug starting with zzz names no product.
+// slug the mock does not hold (integrations/mock/commerce README) opens nothing.
 // Navigation, catalog and product pages are generated from fixed seeds and
 // slugs; the same in both locales. The two product slugs were picked because
 // their seeds give a discount and none: recheck them when the mock's price

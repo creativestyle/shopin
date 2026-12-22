@@ -6,6 +6,8 @@ NestJS module that provides the mock commerce of the SHOPin storefront accelerat
 
 Implements the commerce port, like `@integrations/commercetools-commerce`. Its product search also serves the shop's search when no search integration is configured. Customers and sessions live in `@integrations/mock-core`, shared with `@integrations/mock-auth`; at sign-in the guest's carts and orders move to the customer through `onSignIn` there, a cart joining theirs by `mergeGuestCart`; at sign-up the account gets a copy of the guest's carts through `onSignUp`.
 
+The mock answers 404 for a product or category slug it does not hold, and a product under the slug it was asked for. It keeps no list of its slugs but knows how it builds them (`src/generators/shopin-held-slugs.ts`), the same in every language and after a restart: a product is `<adjective>-<material>-<product>` in faker's words (`sleek-bamboo-chair`), a fixture named below, `e2e-regular-product`, `e2e-discounted-product` or a product id, which cart and order lines link by; a category is a link of the main navigation (`beauty-0`), a department (`beauty`), an adjective and a department (`sleek-beauty`), a fixture or `women`. A new fixture needs its slug in that file.
+
 A search term starting with `zzz` finds nothing, so tests can reach the empty search state.
 
 A few products carry search keywords per language, the way a merchant adds them to a product in the commerce platform's back office (`SEARCH_CATALOGUE`). The search finds them by the start of a word of their name or of one of their keywords in the request's language, never by a keyword of another language, and a term that finds one of them finds only these, in a fixed order. So a name and its keyword find the same products:
