@@ -1,3 +1,4 @@
+import type { ReactEventHandler } from 'react'
 import { matchesImageHost, type ImageLoader } from '@core/integration-kit'
 // Relative, not `@/lib`: next.config.ts imports this file, and its loader resolves `@/` from this file's folder
 import { imageSources } from './images.generated'
@@ -58,12 +59,15 @@ export const imageHosts = [
 
 /**
  * next/image props for `src`: the loader of the integration that hosts it; else the image CDN's loader when `src`
- * is an https URL on one of its allowed hosts (exact: on shared storage a subdomain belongs to anyone); else
- * unoptimised (as given, no srcset). None for local images: only those go through Next's optimizer.
+ * is an https URL on one of its allowed hosts (exact: on shared storage a subdomain belongs to anyone), and
+ * `src` itself if that fails; else unoptimised (no srcset). None for local images: only those use Next's optimizer.
  */
 export function imageProps(
   src: string
-): { loader: ImageLoader } | { unoptimized: true } | Record<string, never> {
+):
+  | { loader: ImageLoader; onError?: ReactEventHandler<HTMLImageElement> }
+  | { unoptimized: true }
+  | Record<string, never> {
   let url: URL
   try {
     url = new URL(src.startsWith('//') ? `https:${src}` : src)
@@ -83,7 +87,16 @@ export function imageProps(
     url.href.startsWith(`https://${url.hostname}/`) &&
     cdn.hosts.has(url.hostname)
   ) {
-    return { loader: ({ width }) => cdn.loader({ src: url.href, width }) }
+    return {
+      loader: ({ width }) => cdn.loader({ src: url.href, width }),
+      // Once: no srcset means the original URL is already loading; a new `src` prop brings the CDN's srcset back
+      onError: ({ currentTarget: img }) => {
+        if (img.srcset) {
+          img.removeAttribute('srcset')
+          img.src = url.href
+        }
+      },
+    }
   }
   return { unoptimized: true }
 }
