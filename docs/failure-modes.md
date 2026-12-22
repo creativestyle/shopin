@@ -82,6 +82,6 @@ their own, and they have no classifier (no breaker). Only the BFF in front of th
 
 ## Hosting router
 
-The hosting platform's router in front of the storefront and the BFF (deployment configuration outside this
-repository). Down, slow, rate-limited or failing: the shopper sees the router's own error page, since no shop code
-runs. Bad data does not apply. **Untested, outside this repository.**
+The hosting platform's router in front of the storefront and the BFF (on Upsun: the routes in
+`infra/upsun/config.yaml`). Down, slow, rate-limited or failing: the shopper sees the router's own error page, since
+no shop code runs. Bad data does not apply. **Untested: no test makes the router fail.**

@@ -13,13 +13,15 @@ shop config know nothing of it, and nothing here changes the apps.
    ```
 
 2. Create the Upsun project and add its git remote (`upsun project:create`, then `upsun project:set-remote`).
-3. Set the variables below on the project. Secrets first, each on its own, the value typed at the prompt.
+3. Set the variables below, on the project or per environment as the table says. Secrets first, each on
+   its own, the value typed at the prompt.
 4. Push. Each app's build hook runs `bash infra/upsun/build.sh <app>`: `npm ci` (with the devDependencies the build
    needs), `npm run setup` on the committed shop config, then the app's own `build`. The repository's `.npmrc`
    applies (no install scripts, packages at least 7 days old). The apps run with `NODE_ENV=production`; `next build`
    builds for production on its own.
 5. The BFF's `post_deploy` hook runs this check against itself once it takes requests; a failure shows in the
-   deploy log, but the release stays live (a hook cannot roll back). Check it from outside after every deploy too:
+   post-deploy log (`upsun log post-deploy --app bff`), but the release stays live (a hook cannot roll back). Check it
+   from outside after every deploy too:
 
    ```sh
    node scripts/checks/bff-capabilities.mjs https://<your-domain>/bff
@@ -27,7 +29,7 @@ shop config know nothing of it, and nothing here changes the apps.
 
    It fails when the BFF does not answer or a category is unavailable (its platform refused the credentials at
    start), and prints what serves each category. A required variable left unset stops the BFF at start, naming it:
-   the deploy log shows it, and the check then fails on the missing answer.
+   the app log shows it (`upsun log app --app bff`), and the check then fails on the missing answer.
 
 CI runs the same build script for both apps on a fresh checkout, and `npm run test` runs the tests in this folder
 (alone: `node --test infra/upsun/*.test.mjs`): the routes, the cache rules, the variable table below and a scan for secret
@@ -55,10 +57,18 @@ value is in no printed command and no shell history.
 upsun variable:create --level project --name env:JWT_SIGNING_KEY --sensitive true --visible-build false --visible-runtime true
 ```
 
-Any other variable:
+Any other project variable (`--visible-build true` where the table says build):
 
 ```sh
-upsun variable:create --level project --name env:FRONTEND_URL --value https://<your-domain> --visible-build true --visible-runtime true
+upsun variable:create --level project --name env:LOG_LEVEL --value info --visible-build false --visible-runtime true
+```
+
+A variable that holds the shop's own address differs per environment. Create it for the production environment, not
+inherited, so that a preview never uses production's address; each preview environment needs its own
+(`--visible-build true` for `NEXT_PUBLIC_BFF_EXTERNAL_URL`, which the build reads):
+
+```sh
+upsun variable:create --level environment --environment <production-environment> --inheritable false --name env:FRONTEND_URL --value https://<your-domain> --visible-build false --visible-runtime true
 ```
 
 `.env.example` says what each one does and its format. "Build" means the build reads it too: `NEXT_PUBLIC_*` values
@@ -68,23 +78,27 @@ are built into the storefront, so a change needs a new build.
 | ------------------------------------ | ---------- | -------------- | --------- | -------------------------------------------------------------------------------- |
 | `NODE_ENV`                           | both       | build, runtime | no        | `config.yaml` (`production`)                                                     |
 | `NEXT_BFF_INTERNAL_URL`              | storefront | runtime        | no        | `config.yaml` (the relationship)                                                 |
-| `NEXT_PUBLIC_BFF_EXTERNAL_URL`       | storefront | build, runtime | no        | project variable (`https://<your-domain>/bff`)                                   |
-| `FRONTEND_URL`                       | both       | runtime        | no        | project variable (`https://<your-domain>`)                                       |
-| `SITE_URLS`                          | storefront | runtime        | no        | project variable, optional                                                       |
+| `NEXT_PUBLIC_BFF_EXTERNAL_URL`       | storefront | build, runtime | no        | per environment (`https://<your-domain>/bff`)                                    |
+| `FRONTEND_URL`                       | both       | runtime        | no        | per environment (`https://<your-domain>`)                                        |
+| `SITE_URLS`                          | storefront | runtime        | no        | per environment, optional: unset, or the one domain this config serves           |
 | `NEXT_PUBLIC_IMAGE_CDN_URL`          | storefront | build, runtime | no        | project variable, optional                                                       |
 | `NEXT_PUBLIC_IMAGE_CDN_HOSTS`        | storefront | build, runtime | no        | project variable, optional                                                       |
 | `NEXT_DRAFT_MODE_HTTPS`              | storefront | runtime        | no        | leave unset (HTTPS)                                                              |
 | `NEXT_DRAFT_MODE_SECRET`             | both       | runtime        | yes       | project variable                                                                 |
 | `BFF_INTERNAL_SECRET`                | both       | runtime        | yes       | project variable                                                                 |
+| `STOREFRONT_REVALIDATE_SECRET`       | both       | runtime        | yes       | project variable, optional, see below                                            |
 | `LOG_LEVEL`                          | both       | runtime        | no        | project variable, optional                                                       |
 | `LOG_PRETTY_PRINT`                   | both       | runtime        | no        | project variable (`false`)                                                       |
 | `BFF_ERROR_DETAILS`                  | bff        | runtime        | no        | leave unset                                                                      |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`        | both       | runtime        | no        | project variable, optional                                                       |
-| `BFF_RATE_LIMIT_ENABLED`             | bff        | runtime        | no        | project variable                                                                 |
-| `BFF_RATE_LIMIT_TTL`                 | bff        | runtime        | no        | project variable                                                                 |
-| `BFF_RATE_LIMIT_LIMIT`               | bff        | runtime        | no        | project variable                                                                 |
-| `BFF_RATE_LIMIT_SECURE_TTL`          | bff        | runtime        | no        | project variable                                                                 |
-| `BFF_RATE_LIMIT_SECURE_LIMIT`        | bff        | runtime        | no        | project variable                                                                 |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | both       | runtime        | no        | project variable, optional                                                       |
+| `OTEL_EXPORTER_OTLP_HEADERS`         | both       | runtime        | yes       | project variable, optional (a hosted collector's API key)                        |
+| `OTEL_SERVICE_NAME`                  | both       | runtime        | no        | leave unset: each app then reports its own name                                  |
+| `BFF_RATE_LIMIT_ENABLED`             | bff        | runtime        | no        | leave unset (off): no limit on sign-in or payment, see below                     |
+| `BFF_RATE_LIMIT_TTL`                 | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
+| `BFF_RATE_LIMIT_LIMIT`               | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
+| `BFF_RATE_LIMIT_SECURE_TTL`          | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
+| `BFF_RATE_LIMIT_SECURE_LIMIT`        | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
 | `MAINTENANCE_MODE`                   | both       | runtime        | no        | project variable, optional                                                       |
 | `MAINTENANCE_RETRY_AFTER`            | storefront | runtime        | no        | project variable, optional                                                       |
 | `MAINTENANCE_BYPASS_SECRET`          | storefront | runtime        | yes       | project variable, optional                                                       |
@@ -112,6 +126,17 @@ are built into the storefront, so a change needs a new build.
 | `MOCK_CMS_PREVIEW_ORIGINS`           | storefront | runtime        | no        | leave unset (mock CMS only)                                                      |
 | `MOCK_AUTH_TEST_INBOX`               | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
 | `MOCK_COMMERCE_TEST_HOOKS`           | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
+
+Leave `BFF_RATE_LIMIT_ENABLED` unset: the BFF counts requests by connection address, which behind Upsun's router is the
+router's, so all shoppers would share one limit. Unset, the BFF has no limit on sign-in, registration, discount codes
+and payment: a live shop needs one in front of it.
+
+With `STOREFRONT_REVALIDATE_SECRET` set, run one storefront instance or give the storefront a shared `cacheHandler`:
+otherwise the other instances keep showing the stock from before an order. The cache mount they share does not change
+that: each keeps the expired pages' list in its own memory. A restart without a deploy also loses the list; only a
+shared `cacheHandler` that stores it avoids that. An environment with the secret also needs its own `FRONTEND_URL`:
+without it the BFF expires no page, and product pages keep the stock from before an order. With the secret unset,
+product pages are not cached.
 
 "With commercetools" and the like: set it when the shop config uses that integration (`config/shop/shopin.config.ts`);
 the integration's README names what each one needs.

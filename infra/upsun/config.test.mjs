@@ -1,58 +1,67 @@
 // What the Upsun config promises: HTTPS only with TLS 1.2 or newer, edge caching only for content-hashed files,
 // no cached data across a deploy, and a build from the project itself. Run: node --test infra/upsun/*.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
 
 const here = import.meta.dirname;
-const { applications, routes } = parse(
-  readFileSync(join(here, "config.yaml"), "utf8"),
-);
+const read = (path) => readFileSync(join(here, "../..", path), "utf8");
+const { applications, routes } = parse(read("infra/upsun/config.yaml"));
 const buildScript = readFileSync(join(here, "build.sh"), "utf8");
-const https = Object.entries(routes).filter(([url]) =>
-  url.startsWith("https://"),
-);
+const nextCache =
+  "apps/presentation/.next/standalone/apps/presentation/.next/cache";
+const emptyCache = `find ${nextCache} -mindepth 1 -delete`;
 
-test("serves over HTTPS only, with TLS 1.2 or newer", () => {
+// Rules for the config here and, in a project that deploys, for the copy Upsun reads, whatever apps and domains it adds
+for (const path of ["infra/upsun/config.yaml", ".upsun/config.yaml"]) {
+  if (!existsSync(join(here, "../..", path))) continue;
+  const config = parse(read(path));
+  const all = Object.entries(config.routes);
+  const https = all.filter(([url]) => url.startsWith("https://"));
+
+  test(`${path}: HTTPS only, with TLS 1.2 or newer`, () => {
+    assert.ok(https.length > 0);
+    for (const [url, route] of https) {
+      assert.match(route.tls?.min_version ?? "", /^TLSv1\.[23]$/, url);
+    }
+    for (const [url, route] of all.filter((entry) => !https.includes(entry))) {
+      assert.equal(route.type, "redirect", url);
+      assert.match(route.to, /^https:\/\//, url);
+    }
+  });
+
+  test(`${path}: the edge caches only content-hashed static files`, () => {
+    for (const [url, route] of https.filter(([, r]) => r.type !== "redirect")) {
+      const isStatic = /^https:\/\/[^/]+\/_next\/static\/?$/.test(url);
+      // Stated on every route, never left to the platform's default
+      assert.equal(route.cache?.enabled, isStatic, url);
+    }
+  });
+
+  test(`${path}: a deploy empties the Next.js cache mount before serving`, () => {
+    const { mounts, hooks } = config.applications.storefront;
+    assert.equal(mounts[nextCache]?.source, "storage");
+    assert.ok(hooks.deploy.includes(emptyCache), hooks.deploy);
+  });
+}
+
+test("one domain: the storefront, the BFF under /bff, HTTP redirected, HSTS on one route", () => {
   assert.equal(routes["https://{default}/"]?.upstream, "storefront:http");
-  assert.equal(routes["http://{default}/"]?.type, "redirect");
-  assert.equal(routes["http://{default}/"].to, "https://{default}/");
-  for (const [url, route] of https) {
-    assert.match(route.tls?.min_version ?? "", /^TLSv1\.[23]$/, url);
-  }
-  for (const [url, route] of Object.entries(routes).filter(
-    ([url]) => !url.startsWith("https://"),
-  )) {
-    assert.equal(route.type, "redirect", url);
-    assert.match(route.to, /^https:\/\//, url);
-  }
-});
-
-test("the edge caches only content-hashed static files", () => {
-  for (const [url, route] of https) {
-    assert.equal(
-      typeof route.cache?.enabled,
-      "boolean",
-      `${url} states whether the edge may cache it`,
-    );
-    const path = new URL(url.replace("{default}", "example.com")).pathname;
-    assert.equal(route.cache.enabled, path === "/_next/static", url);
-  }
-  assert.ok(
-    https.some(([url]) => url.endsWith("/bff")),
-    "the BFF route exists",
+  assert.equal(routes["https://{default}/bff"]?.upstream, "bff:http");
+  assert.equal(routes["http://{default}/"]?.to, "https://{default}/");
+  // Upsun applies it to the whole domain and asks for it on a single route
+  const hsts = Object.keys(routes).filter(
+    (url) => routes[url].tls?.strict_transport_security?.enabled,
   );
+  assert.deepEqual(hsts, ["https://{default}/"]);
 });
 
-test("a deploy empties the Next.js cache mount before serving", () => {
+test("the Next.js cache is the storefront's only mount, emptied by its deploy hook", () => {
   const { mounts, hooks } = applications.storefront;
-  const paths = Object.keys(mounts);
-  assert.deepEqual(paths, [
-    "apps/presentation/.next/standalone/apps/presentation/.next/cache",
-  ]);
-  assert.equal(hooks.deploy, `find ${paths[0]} -mindepth 1 -delete`);
+  assert.deepEqual(Object.keys(mounts), [nextCache]);
+  assert.equal(hooks.deploy, emptyCache);
 });
 
 test("each app builds from the project with the build script, in production", () => {
@@ -75,4 +84,13 @@ test("each app builds from the project with the build script, in production", ()
     assert.match(target, /^"\$standalone\//, target);
   }
   assert.doesNotMatch(buildScript, /npm run use|pkg set|sed -i|patch /);
+});
+
+test("CI builds each app with its Node.js version", () => {
+  const { steps } = parse(read(".github/workflows/ci.yml")).jobs["upsun-build"];
+  const setup = steps.find((step) => step.uses?.includes("/setup-node@"));
+  assert.equal(setup.with["node-version-file"], ".nvmrc");
+  for (const [name, app] of Object.entries(applications)) {
+    assert.equal(app.type, `nodejs:${read(".nvmrc").trim()}`, name);
+  }
 });

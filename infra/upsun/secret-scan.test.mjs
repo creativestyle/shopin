@@ -6,17 +6,28 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const root = join(import.meta.dirname, "../..");
+// A secret's name; commercetools project and store keys are no secrets
+const name =
+  /(?:SECRET|TOKEN|(?<!COMMERCETOOLS_(?:PROJECT|STORE)_)KEY|PASSWORD|OTLP_(?:TRACES_)?HEADERS)/
+    .source;
+// A long literal value, also in a header list (`x-team=shop, authorization=Basic <key>`): whole `name=value,` pairs
+// first, then any scheme word; `$VAR` references are not values
+const value =
+  /["']?(?:[\w.-]+=[^,\n]*,\s*)*(?:[\w.-]+=(?:[\w-]+(?:\s|%20)+)?)?(?![$<])[A-Za-z0-9+/_-]{20,}/
+    .source;
 const patterns = [
   ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   [
     "vendor key",
     /\b(?:sk|rk)_live_[0-9A-Za-z]{16,}|\bghp_[0-9A-Za-z]{36}\b|\bAKIA[0-9A-Z]{16}\b/,
   ],
-  // A long literal value given to a secret's name, in YAML (also a block scalar), .env or a shell line (also with
-  // --value); `$VAR` references are not values
+  // In YAML (also a block scalar), .env or a shell line (also with --value, before or after the name)
   [
     "secret value",
-    /(?:SECRET|TOKEN|KEY|PASSWORD)\w*["']?(?:\s*[:=]\s*(?:[|>][-+]?\s+)?|[^\n]*\s--value[ =]\s*)["']?(?![$<])[A-Za-z0-9+/_\-=]{20,}/i,
+    new RegExp(
+      `${name}\\w*["']?(?:\\s*[:=]\\s*(?:[|>][-+]?\\s+)?|[^\\n]*\\s--value[ =]\\s*)${value}|--value[ =]\\s*${value}[^\\n;&|]*${name}`,
+      "i",
+    ),
   ],
 ];
 
@@ -63,6 +74,14 @@ test("finds a planted secret of each kind", () => {
     `contentful_access_token = '${value}'`,
     `        JWT_SIGNING_KEY: >-\n          ${value}`,
     `upsun variable:create --name env:JWT_SIGNING_KEY --value ${value}`,
+    `upsun variable:create --value ${value} --name env:JWT_SIGNING_KEY`,
+    `OTEL_EXPORTER_OTLP_HEADERS: authorization=Basic ${value}`,
+    `OTEL_EXPORTER_OTLP_HEADERS="x-team=shop,authorization=Bearer%20${value}"`,
+    `OTEL_EXPORTER_OTLP_HEADERS: x-team=shop, authorization=Basic ${value}`,
+    `OTEL_EXPORTER_OTLP_HEADERS=x-team=my%20shop,authorization=Basic%20${value}`,
+    `OTEL_EXPORTER_OTLP_HEADERS=authorization=Api-Token%20${value}`,
+    `OTEL_EXPORTER_OTLP_HEADERS: authorization=Token ${value}`,
+    `COMMERCETOOLS_PROJECT_KEY: my-shop-production-eu\nJWT_SIGNING_KEY: ${value}`,
   ]) {
     assert.deepEqual(findSecrets(text), ["secret value"], text);
   }
@@ -76,6 +95,10 @@ test("lets through names, references and short values", () => {
     "NEXT_DRAFT_MODE_SECRET=<typed at the prompt>",
     "ALGOLIA_INDEX_NAME: products",
     "SECRET_KEY: short-value-1234",
+    "COMMERCETOOLS_PROJECT_KEY: my-shop-production-eu",
+    "upsun variable:create --name env:COMMERCETOOLS_STORE_KEYS --value my-shop-store-germany",
+    "upsun variable:create --value my-shop-store-germany --name env:COMMERCETOOLS_STORE_KEYS",
+    "OTEL_EXPORTER_OTLP_HEADERS: authorization=Bearer $COLLECTOR_KEY",
     "NEXT_BFF_INTERNAL_URL: http://bff.internal/bff",
   ]) {
     assert.deepEqual(findSecrets(text), [], text);

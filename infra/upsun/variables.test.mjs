@@ -9,6 +9,10 @@ import { parse } from "yaml";
 const root = join(import.meta.dirname, "../..");
 const read = (path) => readFileSync(join(root, path), "utf8");
 const config = parse(read("infra/upsun/config.yaml"));
+// In a project that deploys, also the copy Upsun reads
+const deployed = existsSync(join(root, ".upsun/config.yaml"))
+  ? parse(read(".upsun/config.yaml"))
+  : { applications: {} };
 
 // Read by the apps, but not the hosting project's to set
 const notHostVariables = {
@@ -52,10 +56,14 @@ function namesRead() {
   for (const file of [
     ...sourceFiles("apps/bff/src"),
     ...sourceFiles("apps/presentation"),
+    ...readdirSync(join(root, "core"))
+      .map((name) => `core/${name}/src`)
+      .filter((dir) => existsSync(join(root, dir)))
+      .flatMap(sourceFiles),
   ]) {
-    // process.env.NAME, or ConfigService: .get('NAME'), .getOrThrow<string>('NAME')
+    // process.env.NAME (also as a parameter: env.NAME), or ConfigService: .get('NAME'), .getOrThrow<string>('NAME')
     for (const [, fromEnv, fromConfig] of read(file).matchAll(
-      /process\.env\.([A-Z][A-Z0-9_]*)|\.get(?:OrThrow)?(?:<[^(]*>)?\(\s*['"]([A-Z][A-Z0-9_]*)['"]/g,
+      /\benv\.([A-Z][A-Z0-9_]*)|\.get(?:OrThrow)?(?:<[^(]*>)?\(\s*['"]([A-Z][A-Z0-9_]*)['"]/g,
     ))
       names.add(fromEnv ?? fromConfig);
   }
@@ -97,9 +105,9 @@ test("every secret is a sensitive runtime variable the config does not set", () 
     ([, [, , isSensitive]]) => isSensitive === "yes",
   );
   assert.ok(sensitive.length > 0);
-  const setInConfig = Object.values(config.applications).flatMap((app) =>
-    Object.keys(app.variables?.env ?? {}),
-  );
+  const setInConfig = [config, deployed]
+    .flatMap(({ applications }) => Object.values(applications))
+    .flatMap((app) => Object.keys(app.variables?.env ?? {}));
   for (const [name, [, when, , where]] of sensitive) {
     assert.equal(
       when,
@@ -115,7 +123,7 @@ test("every secret is a sensitive runtime variable the config does not set", () 
   // Names that look like a secret are marked sensitive
   for (const [name, [, , isSensitive]] of rows) {
     if (
-      /SECRET|TOKEN|PASSWORD|_KEY$/.test(name) &&
+      /SECRET|TOKEN|PASSWORD|_KEY$|_HEADERS$/.test(name) &&
       !/^COMMERCETOOLS_(PROJECT|STORE)_KEYS?$/.test(name)
     ) {
       assert.equal(

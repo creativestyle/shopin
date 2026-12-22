@@ -25,7 +25,7 @@ applications:
     mounts:
       # The only path Next.js writes to at runtime (fetch cache); the rest of the app disk is read-only
       apps/presentation/.next/standalone/apps/presentation/.next/cache:
-        source: local
+        source: storage
         source_path: next_cache
     web:
       commands:
@@ -46,7 +46,7 @@ applications:
       flavor: none
     hooks:
       build: bash infra/upsun/build.sh bff
-      # Logs a failed check in the deploy log; it cannot roll back (README, Deploy step 5)
+      # Logs a failed check in the post-deploy log; it cannot roll back (README, Deploy step 5)
       post_deploy: node scripts/checks/bff-capabilities.mjs "http://localhost:$PORT/bff"
     variables:
       env:
@@ -70,6 +70,9 @@ routes:
     upstream: storefront:http
     tls:
       min_version: TLSv1.2
+      # For the whole domain, so on this route only, as Upsun asks; include_subdomains and preload are the project's choice
+      strict_transport_security:
+        enabled: true
     cache:
       enabled: false
 
