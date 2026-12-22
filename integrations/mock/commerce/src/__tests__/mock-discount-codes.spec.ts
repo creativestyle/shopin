@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it, mock } from 'node:test'
 import { PaidOrderService, type CartService } from '../services'
 import { CartPaymentService } from '../services/cart-payment.service'
-import { createCartService } from './create-cart-service'
+import { createCartService, enUsMockApi } from './create-cart-service'
 
 const logger = { setContext: mock.fn(), info: mock.fn() }
 
@@ -26,10 +26,10 @@ async function placeOrder(service: CartService, cartId: string) {
     amount,
     after: undefined,
   })
-  const order = await new PaidOrderService(logger as never).createOrder(
-    cartId,
-    { id: `pay-${cartId}`, amount, status: 'paid' }
-  )
+  const order = await new PaidOrderService(
+    logger as never,
+    enUsMockApi
+  ).createOrder(cartId, { id: `pay-${cartId}`, amount, status: 'paid' })
   assert.ok(order, 'no order for the paid cart')
   return order
 }
