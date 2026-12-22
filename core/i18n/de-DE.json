@@ -239,6 +239,7 @@
       "color": "Farbe",
       "size": "Größe",
       "deliveryEstimate": "Lieferzeit",
+      "aboveStock": "{count, plural, =0 {Nicht vorrätig} other {Nur noch # verfügbar}}",
       "removeConfirmation": {
         "message": "Möchten Sie {name} wirklich aus Ihrem Warenkorb entfernen?",
         "description": "Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -915,7 +916,9 @@
       "terms": "AGB",
       "privacyPolicy": "Datenschutz"
     },
-    "shippingSplitIncomplete": "Einige Artikel haben noch keine Lieferadresse oder Versandart. Bitte schließen Sie die Schritte Lieferadresse und Versand ab."
+    "shippingSplitIncomplete": "Einige Artikel haben noch keine Lieferadresse oder Versandart. Bitte schließen Sie die Schritte Lieferadresse und Versand ab.",
+    "quantityAboveStock": "Nicht genug vorrätig: {items}. Bitte ändern Sie die Menge im Warenkorb, um fortzufahren.",
+    "quantityAboveStockUnnamed": "Einige Artikel sind nicht in der Menge in Ihrem Warenkorb vorrätig. Bitte ändern Sie die Menge im Warenkorb, um fortzufahren."
   },
   "teaser": {
     "productCarousel": {

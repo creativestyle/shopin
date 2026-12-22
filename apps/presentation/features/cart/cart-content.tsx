@@ -1,5 +1,6 @@
 'use client'
 
+import { linesAboveStock } from '@core/contracts/cart/cart'
 import { CartItem } from './components/cart-item/cart-item'
 import { CartSummary } from './components/cart-summary'
 import { CartActions } from './components/cart-actions'
@@ -30,6 +31,8 @@ export function CartContent() {
     return <EmptyCart />
   }
 
+  const aboveStock = linesAboveStock(cart.lineItems)
+
   return (
     <div className='flex flex-col gap-4 xl:flex-row xl:gap-8'>
       <div className='min-w-0 flex-1'>
@@ -38,6 +41,7 @@ export function CartContent() {
             <CartItem
               key={item.id}
               item={item}
+              stock={aboveStock.get(item.id)}
             />
           ))}
         </div>

@@ -175,6 +175,10 @@ describe('CommercetoolsCartService line item variant attributes', () => {
     const cart = await service.getCart('cart-1', { withInventory: false })
 
     assert.equal(cart.lineItems[0]?.productSlug, 'hemd')
+    assert.deepEqual(cart.lineItems[0]?.slugByLocale, {
+      'en-US': 'shirt',
+      'de-DE': 'hemd',
+    })
   })
 
   it('keeps the cart, color/size keyed by name and no variant attributes, when the products cannot be read', async () => {

@@ -20,6 +20,7 @@ import path from 'node:path'
 import { parseEnv } from 'node:util'
 import {
   BFF_PORT,
+  E2E_REVALIDATE_SECRET,
   FAULT_PROXY_PORT,
   JOURNEY_APP_PORT,
   SECOND_SITE_URL,
@@ -150,6 +151,8 @@ async function main() {
   const bffEnv = {
     PORT: String(BFF_PORT),
     FRONTEND_URL: STOREFRONT_ORIGIN,
+    // An order expires the storefront's cached product pages
+    STOREFRONT_REVALIDATE_SECRET: E2E_REVALIDATE_SECRET,
     // Journeys exceed the 5 req/min limit on auth, payment and order routes
     BFF_RATE_LIMIT_ENABLED: 'false',
     // Mock auth's reset-token inbox, read by @mock-only journeys

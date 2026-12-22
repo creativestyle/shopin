@@ -12,7 +12,7 @@ import { ServerClientService } from '@integrations/commercetools-core'
 import { CartPaymentService, CartService } from '..'
 import { PaidOrderService } from '../services/paid-order.service'
 import { ownerScopedClient } from '../client/owner-scoped-client'
-import { attemptState } from '../mappers/cart'
+import { attemptState, refundMark } from '../mappers/cart'
 import { prepareContractProject } from './cart-port-contract-setup'
 import { fakeStores } from './fake-stores'
 
@@ -30,6 +30,18 @@ before(async () => {
   })
   productId = project.productId
 })
+
+/** The commercetools Payment of the provider's payment, read by itself. */
+const paymentOf = async (paymentId: string) =>
+  (
+    await server
+      .getClient()
+      .payments()
+      .get({
+        queryArgs: { where: `interfaceId=${JSON.stringify(paymentId)}` },
+      })
+      .execute()
+  ).body.results[0]
 
 describePaidOrderPortContract('commercetools', {
   // A guest of its own per test, served through the project API as for a sign-in outside commercetools
@@ -67,15 +79,9 @@ describePaidOrderPortContract('commercetools', {
     await carts.delete({ queryArgs: { version } }).execute()
   },
   attemptState: async (paymentId) => {
-    const { results } = (
-      await server
-        .getClient()
-        .payments()
-        .get({
-          queryArgs: { where: `interfaceId=${JSON.stringify(paymentId)}` },
-        })
-        .execute()
-    ).body
-    return results[0] && attemptState(results[0])
+    const payment = await paymentOf(paymentId)
+    return payment && attemptState(payment)
   },
+  refundRecorded: async (paymentId) =>
+    refundMark(await paymentOf(paymentId))?.state === 'Success',
 })

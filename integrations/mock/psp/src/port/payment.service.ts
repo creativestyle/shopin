@@ -1,9 +1,15 @@
-import { Injectable, Inject, NotFoundException } from '@nestjs/common'
+import {
+  ConflictException,
+  Injectable,
+  Inject,
+  NotFoundException,
+} from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { randomUUID } from 'crypto'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
+import type { ConfirmedPayment } from '@core/contracts/core/data-source-interfaces'
 import type {
   PaymentMethodsResponse,
   PaymentResult,
@@ -27,9 +33,24 @@ interface MockPayment {
   outcome?: Outcome
 }
 
+/** A paid payment the pretend provider gave back: one per payment, however often it was asked. */
+export interface MockRefund {
+  paymentId: string
+  cartId: string
+  amount: BasicPriceResponse
+  /** The mock only takes payments in full, so it never voids an authorization */
+  kind: 'refunded'
+}
+
 // The pretend provider's payments, in BFF memory like the rest of the mock
 const paymentStore = new Map<string, MockPayment>()
 const confirmedListeners = new Set<(paymentId: string) => void>()
+/** Its refunds, oldest first: exported for the mock's own tests. */
+export const refundRecords: MockRefund[] = []
+
+/** The payment's refunds: none, or the one; for tests (the BFF's boot tests read the instance the app loaded). */
+export const refundsOf = (paymentId: string) =>
+  refundRecords.filter((refund) => refund.paymentId === paymentId)
 
 /** The BFF's handler for the provider's confirmation (see `onPaymentConfirmed` on the psp port). */
 export function onPaymentConfirmed(listener: (paymentId: string) => void) {
@@ -94,6 +115,28 @@ export class PaymentService {
     }
     payment.outcome ??= 'cancelled'
     return payment.outcome === 'cancelled' || payment.outcome === 'failed'
+  }
+
+  /** Refunds a paid payment once; it reads as paid after, as a provider shows a refunded payment. */
+  async cancelOrRefundPayment({
+    id,
+  }: ConfirmedPayment): Promise<'cancelled' | 'refunded'> {
+    const payment = paymentStore.get(id)
+    if (!payment) {
+      throw new NotFoundException(`Payment not found: ${id}`)
+    }
+    if (payment.outcome !== 'paid') {
+      throw new ConflictException(`Payment not paid: ${id}`)
+    }
+    if (!refundsOf(id).length) {
+      refundRecords.push({
+        paymentId: id,
+        cartId: payment.cartId,
+        amount: payment.amount,
+        kind: 'refunded',
+      })
+    }
+    return 'refunded'
   }
 
   /**
