@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useResendVerificationEmail } from './hooks/use-resend-verification-email'
+import { isSignInUnavailable } from './lib/error-translations'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form-field'
 import { TextInput } from '@/components/ui/inputs/text-input'
@@ -19,7 +20,9 @@ export function ResendVerificationEmailForm() {
   const t = useTranslations('account.registrationSuccess')
   const { resendVerificationEmailMutation } = useResendVerificationEmail()
   const [success, setSuccess] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<
+    'resendFailed' | 'accountsUnavailable' | null
+  >(null)
   const [verifyEmailHref, setVerifyEmailHref] = useState<string | null>(null)
 
   const form = useForm<ResendVerificationEmailRequest>({
@@ -29,11 +32,15 @@ export function ResendVerificationEmailForm() {
   })
 
   async function onSubmit(data: ResendVerificationEmailRequest) {
-    setError(false)
+    setError(null)
     setVerifyEmailHref(null)
     const result = await resendVerificationEmailMutation.mutateAsync(data)
     if (!result.success) {
-      setError(true)
+      setError('resendFailed')
+      return
+    }
+    if (isSignInUnavailable(result.data.statusCode)) {
+      setError('accountsUnavailable')
       return
     }
     if (result.data.emailToken) {
@@ -86,7 +93,7 @@ export function ResendVerificationEmailForm() {
             role='alert'
             className='text-sm text-red-600 empty:-mt-2'
           >
-            {error ? t('errors.resendFailed') : null}
+            {error ? t(`errors.${error}`) : null}
           </p>
           <Button
             type='submit'

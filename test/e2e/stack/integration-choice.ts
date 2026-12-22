@@ -23,7 +23,13 @@ const first = (choices?: Choice | Choice[]) => {
 export interface IntegrationSet {
   demo: boolean
   /** The config's default per category (a demo visitor may choose others) */
-  serves: { commerce: string; search?: string; cms?: string; psp?: string }
+  serves: {
+    commerce: string
+    search?: string
+    cms?: string
+    psp?: string
+    auth?: string
+  }
 }
 
 export function resolveIntegrations(): IntegrationSet {
@@ -34,11 +40,15 @@ export function resolveIntegrations(): IntegrationSet {
       search: first(shop.search),
       cms: first(shop.cms),
       psp: first(shop.psp),
+      auth: first(shop.auth),
     },
   }
 }
 
 export const isMockRun = (set: IntegrationSet) => set.serves.commerce === 'mock'
+
+/** Whether the run's shop offers sign-in: its config has an auth line (a demo visitor cannot leave it out). */
+export const signsIn = (set: IntegrationSet) => set.serves.auth !== undefined
 
 /** What the BFF reports serving each category. */
 export async function fetchCapabilities(

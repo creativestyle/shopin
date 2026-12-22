@@ -258,6 +258,11 @@ The storefront runs in English and German, so a selector never contains English 
   with the reason, the same way.
 - **`@local-only`:** a step that needs an outside test system (Mollie test mode, a commercetools
   project with standalone variants). CI skips it with the reason, so the report lists it as not run.
+- **`@sign-in`:** a test that signs in, registers, or opens a sign-in, sign-up, password or account
+  page. In a shop without sign-in (no `auth` line in the config) it is skipped with the reason. A
+  test that uses an account fixture (`signedInTest`, `freshAccountTest`, `newAccount`,
+  `signUpAccount`, `mockInbox`) fails without this tag, on every config. **`@no-sign-in`:** a test
+  of what a shop without sign-in shows; skipped with the reason where the shop has sign-in.
 - **Fault cases** live in `*.fault.spec.ts` and use the `faults` fixture; they run in the `faults`
   project, in the second pass of `npm run e2e`, alone.
 - **Timeouts** come from `playwright.config.ts`. **Fixed waits:** one in the journey suite,

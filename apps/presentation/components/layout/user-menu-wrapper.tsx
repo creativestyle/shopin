@@ -10,6 +10,8 @@ import CartIcon from '../../public/icons/cart.svg'
 import { AccountIconBadge } from './account-icon-badge'
 import { useAccountHref } from '@/features/account/use-account-href'
 import { CartBadge } from '@/features/cart/cart-badge'
+import { useStoreConfig } from '@/features/store-config/store-config-provider'
+import { offersSignIn } from '@/features/store-config/store-config-utils'
 import { WishlistBadge } from '@/features/wishlist/wishlist-badge'
 import { LanguageSwitcher } from './language-switcher'
 
@@ -19,28 +21,15 @@ interface UserMenuWrapperProps {
 
 export function UserMenuWrapper({ className }: UserMenuWrapperProps) {
   const t = useTranslations('userMenu')
-  const accountHref = useAccountHref()
+  const { storeConfig } = useStoreConfig()
 
   return (
     <div className={cn('flex items-center gap-2 lg:gap-3', className)}>
       {/* Language Switcher */}
       <LanguageSwitcher />
 
-      {/* Account */}
-      <Button
-        variant='tertiary'
-        scheme='black'
-        className='relative h-6 min-w-6'
-        size='auto'
-        asChild
-      >
-        <Link href={accountHref}>
-          <AccountIconBadge>
-            <AccountIcon className='size-6' />
-          </AccountIconBadge>
-          <span className='sr-only'>{t('account')}</span>
-        </Link>
-      </Button>
+      {/* Account: none in a shop without sign-in */}
+      {offersSignIn(storeConfig) && <AccountLink label={t('account')} />}
 
       {/* Wishlist */}
       <Button
@@ -74,5 +63,26 @@ export function UserMenuWrapper({ className }: UserMenuWrapperProps) {
         </Link>
       </Button>
     </div>
+  )
+}
+
+function AccountLink({ label }: { label: string }) {
+  const accountHref = useAccountHref()
+
+  return (
+    <Button
+      variant='tertiary'
+      scheme='black'
+      className='relative h-6 min-w-6'
+      size='auto'
+      asChild
+    >
+      <Link href={accountHref}>
+        <AccountIconBadge>
+          <AccountIcon className='size-6' />
+        </AccountIconBadge>
+        <span className='sr-only'>{label}</span>
+      </Link>
+    </Button>
   )
 }

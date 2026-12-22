@@ -10,21 +10,38 @@ import { expect, type BrowserContext, type Page } from '@playwright/test'
 import type { PaymentReturnResponse } from '@core/contracts/cart/payment-method'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { bffApi, listOrders, signInThroughBff } from './bff-api'
-import { ALLOWS_ORDERS, PLACES_ORDER_TAG, type Account } from './fixtures'
+import {
+  ALLOWS_ORDERS,
+  PLACES_ORDER_TAG,
+  SIGNS_IN,
+  type Account,
+} from './fixtures'
 import {
   addToBasket,
   addToCartDialog,
   atPath,
   cartPage,
   checkoutPages,
+  declineOnDemoPaymentPage,
   demoPaymentPage,
+  expectAddressesKept,
   fillAddressForm,
   findProductUrl,
   openRoute,
+  payOnDemoPaymentPage,
   pickOtherVariant,
+  placeOrder,
   readCartLineNames,
+  readOneLineSummary,
+  summaryTotal,
 } from './pages'
-import { ROUTES, TEST_DATA, uniqueEmail } from './test-data'
+import {
+  OTHER_PAYMENT_METHOD,
+  PAYMENT_METHOD,
+  ROUTES,
+  TEST_DATA,
+  uniqueEmail,
+} from './test-data'
 
 /** Adds a product from its product page: the one at `href`, or one of the test-data category. */
 export async function addProductToCart(page: Page, href?: string) {
@@ -94,6 +111,17 @@ export async function walkGuestCheckoutToReview(
   await choosePaymentMethodAndReview(page, paymentMethod)
 }
 
+/**
+ * From checkout's entry to billing as a guest: in a shop with sign-in, by its
+ * "order as guest" choice; in one without, checkout must have gone there itself.
+ */
+async function continueAsGuest(page: Page) {
+  if (SIGNS_IN) {
+    await checkoutPages.orderAsGuest(page).click()
+  }
+  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('billing')))
+}
+
 /** Walks a guest from an empty cart to the payment step with the test data, the delivery method chosen. */
 export async function walkGuestCheckoutToPayment(
   page: Page,
@@ -101,14 +129,57 @@ export async function walkGuestCheckoutToPayment(
 ) {
   await addProductToCart(page)
   await openCheckoutFromCart(page)
-  await checkoutPages.orderAsGuest(page).click()
-  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('billing')))
+  await continueAsGuest(page)
 
   await fillAddressForm(checkoutPages.activeStep(page, 'billing'), email)
   await checkoutPages.continueTo(page, 'billing', 'shipping').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('shipping')))
 
   await shipToBillingAddressAndContinueToPayment(page)
+}
+
+/**
+ * A guest's payment declined on the test payment page, then paid with another
+ * method: walks to review with `PAYMENT_METHOD`, is declined, checks the payment
+ * step kept the line, the total, the addresses and the delivery method, and pays
+ * with `OTHER_PAYMENT_METHOD`. Ends on the order confirmation; returns the line
+ * and total it ordered.
+ */
+export async function declineThenPayWithOtherMethod(page: Page, email: string) {
+  await walkGuestCheckoutToReview(page, {
+    email,
+    paymentMethod: PAYMENT_METHOD,
+  })
+  const { itemName, total } = await readOneLineSummary(page)
+
+  await placeOrder(page)
+  await declineOnDemoPaymentPage(page)
+
+  await expect(checkoutPages.paymentFailedMessage(page)).toBeVisible()
+  await expect(checkoutPages.orderSummaryItems(page)).toHaveCount(1)
+  await expect(checkoutPages.orderSummaryItems(page)).toHaveText(itemName)
+  await expect(
+    summaryTotal(checkoutPages.orderSummary(page), total)
+  ).toBeVisible()
+  await expectAddressesKept(page)
+  await expect(
+    checkoutPages.doneStepDetail(
+      page,
+      'deliveryMethod',
+      TEST_DATA.deliveryMethod.option
+    )
+  ).toBeVisible()
+  await expect(checkoutPages.paymentMethod(page, PAYMENT_METHOD)).toBeChecked()
+  await choosePaymentMethodAndReview(page, OTHER_PAYMENT_METHOD)
+  await expect(
+    checkoutPages.doneStepDetail(page, 'payment', OTHER_PAYMENT_METHOD)
+  ).toBeVisible()
+  await expect(checkoutPages.orderSummaryItems(page)).toHaveText(itemName)
+  await expectAddressesKept(page)
+
+  await placeOrder(page)
+  await payOnDemoPaymentPage(page)
+  return { itemName, total }
 }
 
 /** On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step. */

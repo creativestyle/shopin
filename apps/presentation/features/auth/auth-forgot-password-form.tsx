@@ -11,6 +11,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Toast } from '@/components/ui/toast'
 import { HttpError } from '@/lib/error-utils'
 import { useForgotPassword } from './hooks/use-forgot-password'
+import { isSignInUnavailable } from './lib/error-translations'
 import { z } from 'zod'
 
 type ForgotPasswordFormData = z.infer<typeof ForgotPasswordRequestSchema>
@@ -45,6 +46,12 @@ export const ForgotPasswordForm: FC<ForgotPasswordFormProps> = ({
           ? t('errors.tooManyRequests')
           : t('errors.forgotPasswordFailed')
       )
+      setShowErrorToast(true)
+      return
+    }
+
+    if (isSignInUnavailable(result.data.statusCode)) {
+      setErrorMessage(t('errors.accountsUnavailable'))
       setShowErrorToast(true)
       return
     }

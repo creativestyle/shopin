@@ -16,7 +16,8 @@ export async function Header({ isDraft = false }: { isDraft?: boolean } = {}) {
       {/* Mobile Header */}
       <div className='bg-background relative h-14 w-full overflow-hidden lg:hidden'>
         <StandardContainer className='h-full'>
-          <div className='flex h-full items-center justify-between px-4 py-2'>
+          {/* Three columns: the logo stays centred without the account link */}
+          <div className='grid h-full grid-cols-[1fr_auto_1fr] items-center px-4 py-2'>
             {/* Left side: Menu + Account */}
             <div className='flex items-center gap-2'>
               <NavigationMobileMenu isDraft={isDraft} />
@@ -37,7 +38,7 @@ export async function Header({ isDraft = false }: { isDraft?: boolean } = {}) {
             </div>
 
             {/* Right side: Search + Cart */}
-            <div className='flex items-center gap-2'>
+            <div className='flex items-center justify-end gap-2'>
               <HeaderSearchButton />
               <HeaderCartButton />
             </div>
