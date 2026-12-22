@@ -32,7 +32,7 @@ import {
   productPage,
   readCartLineNames,
   removeCartLine,
-  requestReturnOfOne,
+  requestReturn,
 } from '../support/pages'
 import {
   PAYMENT_METHOD,
@@ -92,7 +92,7 @@ test.describe(
     )
 
     freshAccountTest(
-      'customer finds each address’s delivery under it with a tracking link once shipped, and returns a piece sent to the second address once delivered',
+      'customer finds each address’s delivery under it with a tracking link once shipped, and returns every piece, the one sent to the second address included, once delivered',
       {
         tag: [
           '@desktop',
@@ -117,8 +117,9 @@ test.describe(
 
         await deliverMockOrder(api, order.id)
         await openRoute(page, ROUTES.accountOrder(order.id))
-        await requestReturnOfOne(page, itemName)
-        await expectReturnRequested(page, itemName)
+        // All 3: the third piece can go back only if the second address's delivery counts
+        await requestReturn(page, itemName, 3)
+        await expectReturnRequested(page, itemName, 3)
       }
     )
 
@@ -163,6 +164,9 @@ test.describe(
         await removeCartLine(page, lastUnit)
         await expect(cartPage.lines(page)).toHaveCount(1)
         await openRoute(page, ROUTES.checkoutStep('review'))
+        // Still on review: a lost delivery or payment method would send the shopper back to its step
+        await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('review')))
+        await expect(checkoutPages.buyNow(page)).toBeVisible()
         await expectAddressesKept(page)
         await expect(checkoutPages.orderSummaryItems(page)).toHaveText([
           kept ?? '',

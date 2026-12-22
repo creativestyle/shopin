@@ -2374,6 +2374,21 @@ export const orderReturns = {
       name: t(`orderHistory.returns.reasons.${reason}`),
       exact: true,
     }),
+  /** The plus button of a picked item's quantity, named after the quantity it sets. */
+  increaseQuantity: (page: Page, name: string, to: number) =>
+    orderReturns
+      .dialog(page)
+      .getByRole('group', {
+        name: t('orderHistory.returns.quantity', { name }),
+        exact: true,
+      })
+      .getByRole('button', {
+        name: t('common.quantitySwitcher.increaseTo', {
+          label: t('orderHistory.returns.quantity', { name }),
+          value: to,
+        }),
+        exact: true,
+      }),
   submit: (page: Page) =>
     orderReturns.dialog(page).getByRole('button', {
       name: t('orderHistory.returns.submit'),
@@ -2406,22 +2421,34 @@ export async function expectDeliveryTo(
   await expect(orderDeliveries.trackingLink(deliveries)).toBeVisible()
 }
 
-/** Requests the return of one piece of `itemName` for the reason `doesNotFit`, and waits for the dialog to close. */
-export async function requestReturnOfOne(page: Page, itemName: string) {
+/** Requests the return of `quantity` pieces of `itemName` for the reason `doesNotFit`, and waits for the dialog to close. */
+export async function requestReturn(
+  page: Page,
+  itemName: string,
+  quantity: number
+) {
   await orderReturns.start(page).click()
+  // Picking the item returns one piece
   await orderReturns.item(page, itemName).check()
+  for (let to = 2; to <= quantity; to++) {
+    await orderReturns.increaseQuantity(page, itemName, to).click()
+  }
   await orderReturns.reason(page).click()
   await orderReturns.reasonOption(page, 'doesNotFit').click()
   await orderReturns.submit(page).click()
   await expect(orderReturns.dialog(page)).toBeHidden()
 }
 
-/** Checks the order detail lists one returned item: one piece of `itemName`, its return requested. */
-export async function expectReturnRequested(page: Page, itemName: string) {
+/** Checks the order detail lists one returned item: `quantity` pieces of `itemName`, its return requested. */
+export async function expectReturnRequested(
+  page: Page,
+  itemName: string,
+  quantity: number
+) {
   const items = orderReturns.returnedItems(page)
   await expect(items).toHaveCount(1)
   await expect(items).toContainText(
-    t('orderHistory.returns.itemLine', { quantity: 1, name: itemName })
+    t('orderHistory.returns.itemLine', { quantity, name: itemName })
   )
   await expect(items).toContainText(t('orderHistory.returns.status.requested'))
 }

@@ -98,7 +98,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Several delivery addresses and stock at checkout**
   - guest sends 2 pieces to one address and 1 to another, each by its own delivery method, and the confirmation shows which go where
-  - customer finds each address’s delivery under it with a tracking link once shipped, and returns a piece sent to the second address once delivered
+  - customer finds each address’s delivery under it with a tracking link once shipped, and returns every piece, the one sent to the second address included, once delivered
   - two shoppers hold the last unit: the first orders it, the second is told the line is short, removes it keeping cart and checkout, and the product page shows it sold out
 
 #### journeys/checkout/payment-failure-retry.spec.ts
@@ -483,10 +483,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `moreDetails`, `address`, `total`
 - `addressInOneLine(address)` _(this file only)_ — An address as the order detail names it in one line: its lines and its country, comma-separated.
 - `orderDeliveries`: `to`, `deliveries`, `item`, `trackingLink` — The order detail's deliveries, and its returns: the dialog that requests one and the items returned.
-- `orderReturns`: `start`, `dialog`, `item`, `reason`, `reasonOption`, `submit`, `returnedItems`
+- `orderReturns`: `start`, `dialog`, `item`, `reason`, `reasonOption`, `increaseQuantity`, `submit`, `returnedItems`
 - `expectDeliveryTo(page, address, { itemName, quantity })` — Checks the order detail lists one delivery to `address`, holding `quantity` of `itemName` and a tracking link.
-- `requestReturnOfOne(page, itemName)` — Requests the return of one piece of `itemName` for the reason `doesNotFit`, and waits for the dialog to close.
-- `expectReturnRequested(page, itemName)` — Checks the order detail lists one returned item: one piece of `itemName`, its return requested.
+- `requestReturn(page, itemName, quantity)` — Requests the return of `quantity` pieces of `itemName` for the reason `doesNotFit`, and waits for the dialog to close.
+- `expectReturnRequested(page, itemName, quantity)` — Checks the order detail lists one returned item: `quantity` pieces of `itemName`, its return requested.
 - `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing under more details, and its total.
 - `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
