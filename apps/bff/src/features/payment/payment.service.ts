@@ -340,7 +340,7 @@ export class PaymentService {
           { paymentId, cartId: result.cartId },
           'Ordered after its refund-due mark: not given back'
         )
-        return { status: 'paid', order: now.order }
+        return ordered(now)
       }
       this.logger.error(
         { paymentId, cartId: result.cartId, amount: result.amount },
@@ -386,10 +386,14 @@ export class PaymentService {
     const ordered = async ({
       order,
       paymentId: paidBy,
-    }: PaidOrder): Promise<Settled> =>
-      paidBy === paymentId
-        ? { status: 'paid', order }
-        : unordered('Cart already ordered by another payment')
+    }: PaidOrder): Promise<Settled> => {
+      if (paidBy !== paymentId) {
+        return unordered('Cart already ordered by another payment')
+      }
+      // On every paid answer, in the background: a lost answer may have kept the order from the storefront
+      void this.revalidator.productsOrdered(order)
+      return { status: 'paid', order }
+    }
     const existing = await paidOrderService.findOrder(result.cartId)
     if (existing) {
       return ordered(existing)
@@ -407,9 +411,7 @@ export class PaymentService {
           confirmed
         )
         if (order) {
-          // In the background: the shopper's confirmation does not wait for the storefront
-          void this.revalidator.productsOrdered(order)
-          return { status: 'paid', order }
+          return ordered({ order, paymentId })
         }
       } catch (error) {
         if (!(error instanceof HttpException)) {
@@ -432,10 +434,6 @@ export class PaymentService {
           throw lost ?? readError
         })
       if (found) {
-        // The order the lost answer made: the storefront hears of it here
-        if (lost && found.paymentId === paymentId) {
-          void this.revalidator.productsOrdered(found.order)
-        }
         return ordered(found)
       }
       if (!retry) {

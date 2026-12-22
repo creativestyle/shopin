@@ -130,15 +130,20 @@ describe('PaymentService.settle', () => {
     expect(paidOrderService.markRefunded).not.toHaveBeenCalled()
   })
 
-  it('has the storefront expire the product pages of the order it created, and of no other', async () => {
+  it('has the storefront expire the product pages of its order on each paid answer, created or found, and of no other', async () => {
     const { service, paidOrderService, revalidator } = createService()
 
     await service.settle('pay-1')
     expect(revalidator.productsOrdered).toHaveBeenCalledWith(order)
 
+    // found by the next return or notification: the answer that made it may have been lost
     revalidator.productsOrdered.mockClear()
     paidOrderService.findOrder.mockResolvedValue({ order, paymentId: 'pay-1' })
     await service.settle('pay-1')
+    expect(revalidator.productsOrdered).toHaveBeenCalledWith(order)
+
+    revalidator.productsOrdered.mockClear()
+    await service.settle('pay-2')
     paidOrderService.createOrder.mockResolvedValue(null)
     paidOrderService.findOrder.mockResolvedValue(null)
     await service.settle('pay-2')
@@ -414,7 +419,8 @@ describe('PaymentService.settle', () => {
   })
 
   it('gives back nothing, and answers its order, when a settle of the payment racing the mark ordered the cart', async () => {
-    const { service, paidOrderService, paymentService } = createService()
+    const { service, paidOrderService, paymentService, revalidator } =
+      createService()
     const logged = jest.spyOn(Logger.prototype, 'error')
     paidOrderService.createOrder.mockRejectedValue(
       new UnprocessableEntityException()
@@ -427,6 +433,7 @@ describe('PaymentService.settle', () => {
     expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
     expect(paidOrderService.markRefundDue).toHaveBeenCalledTimes(1)
     expect(paymentService.cancelOrRefundPayment).not.toHaveBeenCalled()
+    expect(revalidator.productsOrdered).toHaveBeenCalledWith(order)
     // the mark stays on an ordered payment: for an operator to clear
     expect(logged).toHaveBeenCalledWith(
       { paymentId: 'pay-1', cartId: 'cart-1' },
@@ -577,6 +584,21 @@ describe('PaymentService.settle', () => {
       .mockResolvedValueOnce({ order, paymentId: 'pay-1' })
 
     expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(revalidator.productsOrdered).toHaveBeenCalledWith(order)
+  })
+
+  it('has the storefront expire the product pages of the order an outage (503) answered for, read only after the next try (409)', async () => {
+    const { service, paidOrderService, revalidator } = createService()
+    paidOrderService.createOrder
+      .mockRejectedValueOnce(new ServiceUnavailableException())
+      .mockRejectedValueOnce(new ConflictException())
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ order, paymentId: 'pay-1' })
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(paidOrderService.createOrder).toHaveBeenCalledTimes(2)
     expect(revalidator.productsOrdered).toHaveBeenCalledWith(order)
   })
 
