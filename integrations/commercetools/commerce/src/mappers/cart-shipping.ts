@@ -45,6 +45,7 @@ function mapShippingInfo(
     ),
     price: createBasicPrice(shippingInfo.price.centAmount, {
       currency: shippingInfo.price.currencyCode,
+      fractionDigits: shippingInfo.price.fractionDigits,
       discountedPriceInCents: shippingInfo.discountedPrice?.value.centAmount,
     })!,
   }

@@ -40,7 +40,14 @@ function lineItem(lineVariant: Variant, line: Record<string, unknown> = {}) {
     name: { 'en-US': 'Shirt', 'de-DE': 'Hemd' },
     quantity: 1,
     variant: lineVariant,
-    price: { value: { centAmount: 1000, currencyCode: 'EUR' } },
+    price: {
+      value: {
+        centAmount: 1000,
+        currencyCode: 'EUR',
+        fractionDigits: 2,
+        type: 'centPrecision',
+      },
+    },
     ...line,
   }
 }
@@ -70,7 +77,7 @@ function createService(
     id: 'cart-1',
     version: 1,
     lineItems,
-    totalPrice: { centAmount: 1000, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 1000, currencyCode: 'EUR', fractionDigits: 2 },
   }
   const client = {
     me: () => ({

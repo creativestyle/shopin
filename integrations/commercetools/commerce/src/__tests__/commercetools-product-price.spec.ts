@@ -119,6 +119,51 @@ describe('CommercetoolsProductService price selection', () => {
     })
   })
 
+  for (const [currencyCode, centAmount, fractionDigits] of [
+    ['JPY', 1200, 0],
+    ['KWD', 1234, 3],
+  ] as const) {
+    it(`passes the ${currencyCode} price's ${fractionDigits} fraction digits`, async () => {
+      const selected = price('selected', centAmount, currencyCode)
+      const { service } = createService('de-DE', {
+        price: { ...selected, value: { ...selected.value, fractionDigits } },
+      })
+
+      const { product } = await service.getProduct('shirt')
+
+      assert.deepEqual(product.price, {
+        regularPriceInCents: centAmount,
+        currency: currencyCode,
+        fractionDigits,
+      })
+    })
+  }
+
+  for (const [currencyCode, centAmount, fractionDigits] of [
+    ['EUR', 1235, 2],
+    ['JPY', 1200, 0],
+    // ISO 4217 gives HUF 2 digits, Intl 0
+    ['HUF', 10000, 2],
+  ] as const) {
+    it(`shows a highPrecision ${currencyCode} price in the currency's ${fractionDigits} digits, not the precise amount's`, async () => {
+      const selected = price('selected', centAmount, currencyCode)
+      const { service } = createService('de-DE', {
+        price: {
+          ...selected,
+          value: {
+            ...selected.value,
+            type: 'highPrecision',
+            fractionDigits: 4,
+          } as never,
+        },
+      })
+
+      const { product } = await service.getProduct('shirt')
+
+      assert.equal(product.price?.fractionDigits, fractionDigits)
+    })
+  }
+
   it('shows no price when commercetools selected none, even with store-currency prices in the list', async () => {
     // e.g. a customer-group price or one that starts next month: commercetools skipped it on purpose
     const { service } = createService('de-DE', {

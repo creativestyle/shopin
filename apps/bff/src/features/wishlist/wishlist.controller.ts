@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Query,
   ParseIntPipe,
+  UseInterceptors,
 } from '@nestjs/common'
 import {
   ApiTags,
@@ -28,9 +29,11 @@ import type {
 } from '@core/contracts/wishlist/wishlist'
 import { ZodBody } from '../../common/validation'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
+import { TokenRefreshInterceptor } from '../../common/token-management/token-refresh.interceptor'
 
 @Controller('wishlist')
 @ApiTags('wishlist')
+@UseInterceptors(TokenRefreshInterceptor)
 export class WishlistController {
   constructor(private readonly wishlistService: WishlistService) {}
 
