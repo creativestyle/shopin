@@ -99,7 +99,8 @@
       "tooManyRequests": "Too many requests. Please wait a moment and try again.",
       "internalServerError": "Something went wrong. Please try again.",
       "loadFailed": "This page could not be loaded.",
-      "validationFailed": "Please check your input."
+      "validationFailed": "Please check your input.",
+      "emailInvalid": "Please enter a valid email address, for example name@example.com"
     }
   },
   "notFound": {
@@ -324,7 +325,6 @@
       "passwordReset": "Your password has been updated. You can now sign in.",
       "errors": {
         "emailRequired": "Email is required",
-        "emailInvalid": "Please enter a valid email address",
         "passwordRequired": "Password is required",
         "loginFailed": "Login failed.",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
@@ -369,7 +369,6 @@
       "errors": {
         "firstNameRequired": "First name is required",
         "lastNameRequired": "Last name is required",
-        "emailInvalid": "Please enter a valid email address",
         "dateOfBirthInvalid": "Please enter a valid date in DD-MM-YYYY format",
         "passwordMinLength": "Password must be at least {min} characters",
         "passwordMaxLength": "Password must be at most {max} characters",
@@ -424,7 +423,6 @@
       "successTitle": "Check Your Email",
       "successDescription": "If an account with this email exists, you will receive a password reset link shortly.",
       "errors": {
-        "emailInvalid": "Please enter a valid email address",
         "forgotPasswordFailed": "Failed to send password reset email. Please try again.",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
         "internalServerError": "An error occurred. Please try again later"
@@ -533,7 +531,6 @@
         "verifyNotice": "Please confirm your new email address. You cannot sign in again until it is confirmed.",
         "verifyEmailButton": "Confirm email address",
         "errors": {
-          "emailInvalid": "Please enter a valid email address",
           "emailInUse": "This email address is already in use",
           "emailUnchanged": "This is already your email address",
           "currentPasswordRequired": "Current password is required",
@@ -590,8 +587,7 @@
       "postalCodeRequired": "Postal code is required",
       "cityRequired": "City is required",
       "countryRequired": "Country is required",
-      "emailRequired": "Email is required",
-      "emailInvalid": "Please enter a valid email address"
+      "emailRequired": "Email is required"
     },
     "form": {
       "fields": {
