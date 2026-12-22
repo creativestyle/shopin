@@ -10,6 +10,9 @@
     "e2e:ui": "ts-node --project tsconfig.json scripts/e2e.ts --ui",
     "test-index": "ts-node --project tsconfig.json scripts/test-index.ts",
     "report": "playwright show-report",
+    "budget:chunks": "ts-node --project tsconfig.json performance/check-chunks.ts",
+    "lighthouse:mobile": "LH_FORM=mobile lhci autorun --config=performance/lighthouserc.cjs",
+    "lighthouse:desktop": "LH_FORM=desktop lhci autorun --config=performance/lighthouserc.cjs",
     "test": "E2E_ALLOW_ORDERS= E2E_STOREFRONT_URL=https://deployed.invalid TS_NODE_PROJECT=tsconfig.json node --require ts-node/register --test 'journeys/**/*.test.ts'",
     "check-types": "tsc --noEmit",
     "lint": "eslint --fix . --max-warnings=0 && npm run test-index -- --check",
@@ -25,6 +28,7 @@
     "@core/eslint-config": "*",
     "@core/integration-kit": "*",
     "@core/prettier-config": "*",
+    "@lhci/cli": "0.16.1",
     "@playwright/test": "^1.51.0",
     "@types/node": "^22.0.0",
     "eslint": "^9.20.1"

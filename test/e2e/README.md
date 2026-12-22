@@ -116,7 +116,17 @@ Journey and smoke projects send `x-synthetic-traffic: 1` on every request (`play
 
 ## CI
 
-The `e2e` job in `.github/workflows/ci.yml` runs on every pull request and push to `main`: builds, installs Chromium only, runs `npm run e2e` on the mock, and uploads the HTML report and traces (also on failure). A test that passes only on retry fails the job (`failOnFlakyTests`) and is listed as flaky in the job summary.
+The `e2e` job in `.github/workflows/ci.yml` runs on every pull request and push to `main`: builds, checks the chunk budget, installs Chromium only, runs `npm run e2e` on the mock, and uploads the HTML report and traces (also on failure). A test that passes only on retry fails the job (`failOnFlakyTests`) and is listed as flaky in the job summary. On the shop leg it then runs Lighthouse (mobile and desktop) and uploads the reports as the `lighthouse-report` artefact.
+
+## Performance budgets
+
+| Check                                                                                                                                           | Command (after `npm run build` here)                                                       | Numbers and how to change them |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------ |
+| Every client chunk of the build ≤ 100 kB gzipped                                                                                                | `npm run budget:chunks`                                                                    | `performance/budgets.ts`       |
+| First-load JS of home, category, product, cart and the checkout review step                                                                     | `smoke/js-budget.spec.ts`, part of `npm run e2e` (shop config only)                        | `performance/budgets.ts`       |
+| Lighthouse: performance score, LCP, CLS, TBT; median of three runs. Always measures the local E2E build; stops when `E2E_STOREFRONT_URL` is set | `npm run lighthouse:mobile`, `npm run lighthouse:desktop`; reports in `lighthouse-report/` | `performance/lighthouserc.cjs` |
+
+kB is 1000 bytes; sizes are gzipped by the check itself, so the server's compression does not change them. Each measured page has its own budget, its size when the budget was set plus 15 kB, rounded up to the next 5 kB, so a page that grows by more than that fails; the target is 200 kB. Lighthouse reports but does not fail the build until `ENFORCE` in `lighthouserc.cjs` is set to `true` (the rule for when is written there). To see which modules a route loads: `npm run analyze -w @apps/presentation` (Next.js bundle analyzer).
 
 ## Why build:e2e instead of next dev
 
