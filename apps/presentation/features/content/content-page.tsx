@@ -6,7 +6,7 @@ import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { StandardContainer } from '@/components/ui/standard-container'
 import { ErrorDisplay } from '@/components/ui/error-display'
 import { getTranslations } from 'next-intl/server'
-import { getCommonErrorMessage } from '@/lib/error-translation-keys'
+import { getPageError } from '@/lib/error-translation-keys'
 import { TeaserBlock } from './teasers/teaser-block'
 import { TeaserHeroBlock } from './teasers/teaser-hero-block'
 
@@ -34,13 +34,10 @@ export async function ContentPage({ slug, isDraft = false }: ContentPageProps) {
   } catch (error) {
     // The preview route relies on this: an editor sees why the draft failed
     if (isDraft) {
+      const { message } = await getPageError(error, async () => t)
       return (
         <StandardContainer className='p-4'>
-          <ErrorDisplay centered>
-            {await getCommonErrorMessage(error, () =>
-              getTranslations('common')
-            )}
-          </ErrorDisplay>
+          <ErrorDisplay centered>{message}</ErrorDisplay>
         </StandardContainer>
       )
     }

@@ -40,4 +40,16 @@ describe('ContentPage with the CMS down', () => {
       screen.queryByText('common.contentFallbackTitle')
     ).not.toBeInTheDocument()
   })
+
+  it('tells an editor a refused draft could not be loaded, not to check input', async () => {
+    jest
+      .mocked(getContentPage)
+      .mockRejectedValue(
+        new Error('400 Bad Request (BFF GET /content/page/home)')
+      )
+
+    render(await ContentPage({ slug: 'home', isDraft: true }))
+
+    expect(screen.getByText('common.errors.loadFailed')).toBeInTheDocument()
+  })
 })
