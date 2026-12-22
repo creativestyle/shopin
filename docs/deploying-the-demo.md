@@ -28,8 +28,6 @@ over the storefront before building. These notes are what each deploy needs from
    A host other than `localhost` or `127.0.0.1` needs HTTPS: the BFF's cookies are `Secure`, so sign-in, cart and
    checkout fail without it, and an `http:` value in `SITE_URLS`, or in `FRONTEND_URL` when `SITE_URLS` is unset, stops
    the storefront at start.
-   Served over plain HTTP, the storefront also needs `NEXT_DRAFT_MODE_HTTPS=false`, or CMS preview sets a `Secure`
-   cookie the browser drops; over HTTPS the production default needs nothing.
    Set `SITE_URLS` to the demo's origin plus its base path (format as in `.env.example`), or canonical URLs, hreflang,
    the sitemap and the Open Graph images lose the base path; an invalid value stops the storefront at start.
    `FRONTEND_URL` stays a bare origin: the BFF uses it as its CORS origin.
