@@ -32,7 +32,7 @@ export function CartItemCompact({
 }: CartItemCompactProps) {
   const locale = useLocale()
   const t = useTranslations('cart')
-  const productHref = getProductHref(item.productSlug)
+  const productHref = getProductHref(item, locale)
   const { totalPrice, originalPrice } = calculateItemPrices(item)
   const {
     showConfirmation,
@@ -44,6 +44,17 @@ export function CartItemCompact({
 
   const isDiscounted = Boolean(item.price.discountedPriceInCents)
   const variantAttributes = item.variantAttributes ?? []
+
+  const productName = productHref ? (
+    <Link
+      href={productHref}
+      className='text-sm/[1.6] font-bold text-gray-950 hover:underline'
+    >
+      {item.name}
+    </Link>
+  ) : (
+    <span className='text-sm/[1.6] font-bold text-gray-950'>{item.name}</span>
+  )
 
   const priceClassName = cn(
     'shrink-0 text-sm font-bold',
@@ -91,12 +102,7 @@ export function CartItemCompact({
           <div className='flex min-w-0 flex-1 flex-col justify-between gap-4'>
             {preview ? (
               <div className='flex items-start justify-between gap-4'>
-                <Link
-                  href={productHref}
-                  className='text-sm/[1.6] font-bold text-gray-950 hover:underline'
-                >
-                  {item.name}
-                </Link>
+                {productName}
                 <DecoratedPrice
                   price={totalPrice}
                   originalPrice={originalPrice}
@@ -110,12 +116,7 @@ export function CartItemCompact({
               </div>
             ) : (
               <div>
-                <Link
-                  href={productHref}
-                  className='text-sm/[1.6] font-bold text-gray-950 hover:underline'
-                >
-                  {item.name}
-                </Link>
+                {productName}
                 {variantAttributes.length > 0 && (
                   <dl className='mt-3 text-xs text-gray-700'>
                     {variantAttributes.map(({ name, label, value }) => (

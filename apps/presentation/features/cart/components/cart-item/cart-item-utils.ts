@@ -1,5 +1,5 @@
 import type { LineItemResponse } from '@core/contracts/cart/cart'
-import { buildProductPath } from '@config/constants'
+import { buildProductPath, urlPrefixToRfc } from '@config/constants'
 
 /**
  * Build a human-readable variant string (e.g. "Color: Blue · Size: M") from the platform's
@@ -18,9 +18,11 @@ export function formatItemAttributes(
   return entries.map(([label, value]) => `${label}: ${value}`).join(' · ')
 }
 
-/**
- * Generate product href from line item
- */
-export function getProductHref(productSlug: string | undefined): string {
-  return productSlug ? buildProductPath(productSlug) : '#'
+/** The line's product page in the page's language, if any. With slugByLocale, productSlug may be another language's. */
+export function getProductHref(
+  { productSlug, slugByLocale }: LineItemResponse,
+  locale: string
+): string | undefined {
+  const slug = slugByLocale ? slugByLocale[urlPrefixToRfc(locale)] : productSlug
+  return slug ? buildProductPath(slug) : undefined
 }

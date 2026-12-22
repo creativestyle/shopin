@@ -94,6 +94,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Guest checkout**
   - guest checks out a one-line cart and sees the order confirmation
 
+#### journeys/checkout/order-summary.spec.ts
+
+- **Order summary**
+  - the "more products" control goes once every line was in view and stays gone after scrolling back up
+  - a product name on the order confirmation opens that product's page
+
 #### journeys/checkout/payment-failure-retry.spec.ts
 
 - **Payment failure**
@@ -280,7 +286,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `saveAddress(page, email, { asDefault = false })` — Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address.
 - `prepareCheckout(page, { keepCart = false })` — A cart with a product and every checkout step completed, ready for review; `keepCart` checks out the cart's own lines instead.
 - `refuseOrderUnlessAllowed()` _(this file only)_ — Throws on a deployed stack without E2E_ALLOW_ORDERS=1, where the fixtures skip every test tagged `@places-order`.
-- `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
+- `placeOrderToPaymentPage(page, { keepCart = false })` — A prepared checkout placed from the review step: the shopper is on the payment integration's page. `keepCart` orders the cart's own lines instead.
 - `startPaymentThroughBff(page)` — Starts the payment of the session's prepared cart on the mock payment provider, through the BFF; returns its id.
 - `placeOrderThroughBff(page, { keepCart = false })` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number. `keepCart` orders the cart's own lines instead.
 
@@ -452,7 +458,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
 - `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
 - `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in.
-- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`, `summaryDiscountedShipping`, `summaryEarlierShipping`, `summaryReducedShipping`
+- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`, `showMoreItems`, `scrollToLastItem`, `summaryDiscountedShipping`, `summaryEarlierShipping`, `summaryReducedShipping`
 - `expectDiscountedCheckoutShipping(page, { price, reducedPrice })` — Checks, retrying, that the checkout summary strikes through `price` and charges `reducedPrice` for shipping (cents).
 - `orderCompletePage`: `heading`, `orderNumber`, `confirmation`, `summary`, `items`, `item`, `detail`
 - `expectAddressesKept(page)` — Checks the done billing and shipping steps still show the test-data address.

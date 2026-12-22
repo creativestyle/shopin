@@ -1874,6 +1874,16 @@ export const checkoutPages = {
   /** The product links of the summary, one per cart line. */
   orderSummaryItems: (page: Page) =>
     checkoutPages.orderSummary(page).getByRole('link'),
+  /** The button that shows the `count` lines a long summary holds back at first (desktop). */
+  showMoreItems: (page: Page, count: number) =>
+    checkoutPages.orderSummary(page).getByRole('button', {
+      name: t('cart.moreProductsCount', { count }),
+    }),
+  /** The button that scrolls the summary's list to its end, while that end is out of view. */
+  scrollToLastItem: (page: Page) =>
+    checkoutPages.orderSummary(page).getByRole('button', {
+      name: t('cart.addToCartModal.moreProducts'),
+    }),
   /** The summary's shipping row with a shipping discount: the full price struck through, then the reduced one. */
   summaryDiscountedShipping: (page: Page) =>
     checkoutPages.orderSummary(page).getByText(discountedShippingRowText()),

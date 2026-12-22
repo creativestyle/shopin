@@ -25,7 +25,7 @@ interface CartItemProps {
 export function CartItem({ item, stock }: CartItemProps) {
   const locale = useLocale()
   const t = useTranslations('cart')
-  const productHref = getProductHref(item.productSlug)
+  const productHref = getProductHref(item, locale)
   const { totalPrice, originalPrice } = calculateItemPrices(item)
   const variantText = formatItemAttributes(item, (key) =>
     labelForAttribute(key, t)
@@ -61,12 +61,18 @@ export function CartItem({ item, stock }: CartItemProps) {
 
         {/* Product Name, Variant & Unit Price */}
         <div className='min-w-0 md:col-start-2 md:row-start-1'>
-          <Link
-            href={productHref}
-            className='text-sm/[1.6] font-bold text-gray-950 hover:underline md:text-base'
-          >
-            {item.name}
-          </Link>
+          {productHref ? (
+            <Link
+              href={productHref}
+              className='text-sm/[1.6] font-bold text-gray-950 hover:underline md:text-base'
+            >
+              {item.name}
+            </Link>
+          ) : (
+            <span className='text-sm/[1.6] font-bold text-gray-950 md:text-base'>
+              {item.name}
+            </span>
+          )}
           {variantText && (
             <p className='mt-1 text-xs text-gray-500 md:text-sm'>
               {variantText}
