@@ -47,7 +47,9 @@
     "homepage": "Home",
     "logoHomeLink": "SHOPIN - Home",
     "close": "Close",
+    "goBack": "Go back",
     "searchPlaceholder": "What are you looking for?",
+    "search": "Search",
     "submitSearch": "Submit search",
     "searchKeyboardHint": "Use the arrow keys to move through suggestions and products.",
     "suggestions": "Suggestions",
@@ -68,6 +70,7 @@
     "hidePassword": "Hide password",
     "showPassword": "Show password",
     "viewAll": "View all",
+    "moreInformation": "More information",
     "temporaryEmailServiceNotice": "Button and link are temporary until email service provider is set up",
     "logoAlt": "Shopin logo",
     "navigation": "Navigation",
@@ -127,6 +130,7 @@
   },
   "userMenu": {
     "account": "Account",
+    "signedIn": "Signed in",
     "wishlist": "Wishlist",
     "cart": "Cart",
     "search": "Search"
@@ -138,6 +142,7 @@
       "loadMore": "Load more photos",
       "dialogTitle": "Image Gallery",
       "dialogDescription": "Browse through product images",
+      "openLightbox": "Open image in lightbox",
       "closeButtonAria": "Close gallery",
       "thumbnailAria": "Image {current} of {total}"
     },
