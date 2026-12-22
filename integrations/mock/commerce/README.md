@@ -45,7 +45,9 @@ Category pages and search results sort by price (the price shown, discounted whe
 Orders are placed `Open` with no delivery. Shipping is a back-office step: with `MOCK_COMMERCE_TEST_HOOKS=true`,
 `POST /bff/mock-commerce/orders/<order id>/ship` with `{ "deliveries": 1 }` or `{ "deliveries": 2 }` ships the order
 (`shipOrder` in `src/test-hooks`): one delivery with all its items and a DHL parcel with a tracking link, or two, the
-second with a parcel whose carrier has no tracking page and one not tracked yet. Anyone could ship any order there, so
+second with a parcel whose carrier has no tracking page and one not tracked yet. An order shipped to several addresses
+ships in one delivery per address that receives items instead, whatever the count: each with the quantities sent
+there, the address's `shippingKey` and a DHL parcel with a tracking link. Anyone could ship any order there, so
 leave it off on any other BFF, a public demo above all. The route is always mounted and answers 404 unless the variable
 is `true`.
 

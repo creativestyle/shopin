@@ -653,6 +653,8 @@
     "shippingAddress": "Versandadresse",
     "billingAddress": "Rechnungsadresse",
     "deliveries": "Lieferungen",
+    "deliveriesTo": "Lieferungen an {address}",
+    "otherDeliveries": "Weitere Lieferungen",
     "deliveryNumber": "Lieferung {number}",
     "deliveryShippedOn": "Versendet am {date}",
     "parcels": "Pakete",
@@ -985,7 +987,7 @@
     }
   },
   "shippingSplit": {
-    "heading": "Lieferung {number}",
+    "heading": "Adresse {number}",
     "line": "{quantity} × {name}",
     "method": "Versandart: {name}"
   }

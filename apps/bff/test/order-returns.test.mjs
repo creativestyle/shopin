@@ -1,6 +1,6 @@
-// The return route on the built BFF with mock commerce, psp and auth: a delivered order's items go back as requested;
-// more than delivered, an item not delivered, a return past the window and another customer's order are refused; the
-// order list filtered by returns lists only the orders with one.
+// The return route on the built BFF with mock commerce, psp and auth: a delivered order's items go back as requested,
+// an order shipped to two addresses included; more than delivered, an item not delivered, a return past the window
+// and another customer's order are refused; the order list filtered by returns lists only the orders with one.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -42,13 +42,64 @@ const hook = async (path, body) => {
   assert.equal(response.status, 204, JSON.stringify(response.body))
 }
 
-/** The shopper's paid order of p-1 twice and p-2 once, shipped and delivered `daysAgo` unless `shipOnly`. */
-async function orderOf(shopper, { shipOnly = false, daysAgo = 0 } = {}) {
+const address = (city) => ({
+  firstName: 'Ada',
+  lastName: 'Lovelace',
+  streetName: 'Main Street 1',
+  postalCode: '10115',
+  city,
+  country: 'DE',
+  email: 'ada@example.com',
+})
+
+/** Sends one p-1 and p-2 home and the other p-1 to a gift address, each with its delivery method. */
+async function splitOver(shopper, lines) {
+  const [p1, p2] = lines
+  const shipping = [
+    {
+      key: 'home',
+      address: address('Berlin'),
+      lines: [
+        { lineItemId: p1.id, quantity: 1 },
+        { lineItemId: p2.id, quantity: 1 },
+      ],
+    },
+    {
+      key: 'gift',
+      address: address('Hamburg'),
+      lines: [{ lineItemId: p1.id, quantity: 1 }],
+    },
+  ]
+  const split = await shopper.send('put', '/bff/cart/shipping-split', {
+    shipping,
+  })
+  assert.equal(split.status, 200, JSON.stringify(split.body))
+  for (const { key } of shipping) {
+    await shopper.send('put', '/bff/cart/shipping-split/method', {
+      key,
+      shippingMethodId: 'standard',
+    })
+  }
+}
+
+/**
+ * The shopper's paid order of p-1 twice and p-2 once, shipped and delivered `daysAgo` unless `shipOnly`; with `split`,
+ * one p-1 goes to a second address.
+ */
+async function orderOf(
+  shopper,
+  { shipOnly = false, daysAgo = 0, split = false } = {}
+) {
   await shopper.send('post', '/bff/cart/items', {
     productId: 'p-1',
     quantity: 2,
   })
-  await shopper.send('post', '/bff/cart/items', { productId: 'p-2' })
+  const cart = await shopper.send('post', '/bff/cart/items', {
+    productId: 'p-2',
+  })
+  if (split) {
+    await splitOver(shopper, cart.body.lineItems)
+  }
   await shopper.send('put', '/bff/payment/method', {
     paymentMethodId: 'invoice',
     provider: 'mocked',
@@ -124,6 +175,38 @@ test(
         .returnableQuantity,
       1
     )
+  }
+)
+
+test(
+  'an order shipped to two addresses returns what each address received',
+  CASES,
+  async () => {
+    const shopper = await customer()
+    const order = await orderOf(shopper, { split: true })
+    const p1 = lineOf(order, 'p-1')
+    const p2 = lineOf(order, 'p-2')
+
+    assert.deepEqual(
+      order.deliveries.map(({ shippingKey }) => shippingKey),
+      ['home', 'gift']
+    )
+    assert.deepEqual(
+      Object.fromEntries(
+        order.returnOptions.lines.map((l) => [
+          l.lineItemId,
+          l.returnableQuantity,
+        ])
+      ),
+      { [p1.id]: 2, [p2.id]: 1 }
+    )
+
+    const returned = await returnOf(shopper, order, [
+      { lineItemId: p1.id, quantity: 2 },
+      { lineItemId: p2.id, quantity: 1 },
+    ])
+
+    assert.equal(returned.status, 200, JSON.stringify(returned.body))
   }
 )
 

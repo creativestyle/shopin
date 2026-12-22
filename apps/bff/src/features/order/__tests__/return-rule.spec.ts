@@ -86,6 +86,38 @@ const lines = (o: OrderResponse) =>
     ])
   )
 
+describe('an order shipped to several addresses', () => {
+  // line-1: 2 delivered home, 1 delivered to the gift address
+  const o = order([
+    {
+      ...delivery('d-home', daysAgo(2), [
+        ['line-1', 2],
+        ['line-2', 1],
+      ]),
+      shippingKey: 'home',
+    },
+    { ...delivery('d-gift', daysAgo(3), [['line-1', 1]]), shippingKey: 'gift' },
+  ])
+
+  it('can return what each address received, a line over several adding up', () => {
+    expect(lines(o)).toEqual({ 'line-1': 3, 'line-2': 1 })
+    expect(
+      checkReturn(
+        o,
+        {
+          items: [
+            { lineItemId: 'line-1', quantity: 3 },
+            { lineItemId: 'line-2', quantity: 1 },
+          ],
+          reason: 'damaged',
+        },
+        settings.windowDays,
+        NOW
+      )
+    ).toBeUndefined()
+  })
+})
+
 describe('the return window', () => {
   it('has its last day the setting’s days after the delivery', () => {
     expect(returnLastDay('2026-02-01T10:00:00.000Z', 14)).toBe('2026-02-15')

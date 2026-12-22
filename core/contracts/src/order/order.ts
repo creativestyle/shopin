@@ -6,6 +6,7 @@ import {
   PaymentInfoResponseSchema,
   DiscountCodeResponseSchema,
   CartResponseSchema,
+  SplitShippingKeySchema,
   SplitShippingResponseSchema,
 } from '../cart/cart'
 import { AddressBaseSchema } from '../address/address-base'
@@ -49,6 +50,8 @@ export type DeliveryItemResponse = z.infer<typeof DeliveryItemResponseSchema>
 export const DeliveryResponseSchema = z.object({
   id: z.string(),
   createdAt: z.string(),
+  // On an order shipped to several addresses: the `shippingSplit` key of the address it goes to
+  shippingKey: SplitShippingKeySchema.optional(),
   items: z.array(DeliveryItemResponseSchema),
   parcels: z.array(ParcelResponseSchema),
 })

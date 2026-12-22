@@ -186,9 +186,31 @@ export function mapOrderToResponse(
     orderState: deriveOrderState(order.orderState, order.shipmentState),
     providerStatus: providerStatus(order),
     email,
-    deliveries: mapDeliveries(order.shippingInfo?.deliveries, lineItemIds),
+    deliveries: orderDeliveries(
+      order,
+      lineItemIds,
+      new Set(cartResponse.shippingSplit?.map(({ key }) => key))
+    ),
     returnItems: mapReturnItems(order.returnInfo, lineItemIds),
   }
+}
+
+/** The deliveries of every method in the order they were made, each keyed by its address when it is in the split. */
+function orderDeliveries(
+  order: OrderApiResponse,
+  lineItemIds: ReadonlySet<string>,
+  splitKeys: ReadonlySet<string>
+) {
+  return [
+    ...mapDeliveries(order.shippingInfo?.deliveries, lineItemIds),
+    ...(order.shipping ?? []).flatMap(({ shippingKey, shippingInfo }) =>
+      mapDeliveries(
+        shippingInfo?.deliveries,
+        lineItemIds,
+        splitKeys.has(shippingKey) ? shippingKey : undefined
+      )
+    ),
+  ].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
 /**
