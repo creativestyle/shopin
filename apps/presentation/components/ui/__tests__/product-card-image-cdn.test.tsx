@@ -126,6 +126,46 @@ describe('ProductCard when an image fails to load', () => {
     expect(image()).toHaveAttribute('src', shoe)
   })
 
+  // What a browser reports for an image that failed; jsdom loads none
+  const stubBroken = (currentSrc: string) => {
+    const proto = HTMLImageElement.prototype
+    jest.spyOn(proto, 'complete', 'get').mockReturnValue(true)
+    jest.spyOn(proto, 'naturalWidth', 'get').mockReturnValue(0)
+    jest.spyOn(proto, 'currentSrc', 'get').mockReturnValue(currentSrc)
+  }
+  afterEach(() => jest.restoreAllMocks())
+
+  it('shows an image that failed before hydration from its original URL', () => {
+    stubBroken(cdnUrl(shirt))
+    render(card(shirt))
+    expect(image()).toHaveAttribute('src', shirt)
+    expect(image()).not.toHaveAttribute('srcset')
+  })
+
+  it('loads a new image through the CDN while the element still reports the old, broken one', () => {
+    const { rerender } = render(card(shirt))
+    fireEvent.error(image())
+    fireEvent.error(image())
+    stubBroken(shirt)
+    const shoe = 'https://storage.googleapis.com/catalog/shoe.jpg'
+    rerender(card(shoe))
+    expect(image()).toHaveAttribute('src', cdnUrl(shoe))
+    expect(image().getAttribute('srcset')).toContain(cdnUrl(shoe))
+  })
+
+  it('does not request an image again on hydration', () => {
+    const { container, unmount } = render(card(shirt))
+    const html = container.innerHTML
+    unmount()
+    const page = document.body.appendChild(document.createElement('div'))
+    page.innerHTML = html
+    // With an `onError` prop, next/image writes `src` again here
+    const write = jest.spyOn(HTMLImageElement.prototype, 'src', 'set')
+    render(card(shirt), { container: page, hydrate: true })
+    expect(image()).toHaveAttribute('src', cdnUrl(shirt))
+    expect(write).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['a host outside the allowed hosts', 'https://other.example/a.jpg'],
     ["an integration's host", 'https://shop-images.example/a.jpg'],

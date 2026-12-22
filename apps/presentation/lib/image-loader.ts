@@ -1,4 +1,4 @@
-import type { ReactEventHandler } from 'react'
+import type { RefCallback } from 'react'
 import { matchesImageHost, type ImageLoader } from '@core/integration-kit'
 // Relative, not `@/lib`: next.config.ts imports this file, and its loader resolves `@/` from this file's folder
 import { imageSources } from './images.generated'
@@ -65,7 +65,7 @@ export const imageHosts = [
 export function imageProps(
   src: string
 ):
-  | { loader: ImageLoader; onError?: ReactEventHandler<HTMLImageElement> }
+  | { loader: ImageLoader; ref?: RefCallback<HTMLImageElement> }
   | { unoptimized: true }
   | Record<string, never> {
   let url: URL
@@ -89,12 +89,25 @@ export function imageProps(
   ) {
     return {
       loader: ({ width }) => cdn.loader({ src: url.href, width }),
-      // Once: no srcset means the original URL is already loading; a new `src` prop brings the CDN's srcset back
-      onError: ({ currentTarget: img }) => {
-        if (img.srcset) {
-          img.removeAttribute('srcset')
-          img.src = url.href
+      // Not `onError`: with one, next/image sets `src` again on mount, a second request for an image still loading
+      ref: (img: HTMLImageElement) => {
+        // Once: no srcset means the original URL is already loading; a new `src` prop brings the CDN's srcset back
+        const fallBack = () => {
+          if (img.srcset) {
+            img.removeAttribute('srcset')
+            img.src = url.href
+          }
         }
+        // Failed before hydration. `currentSrc` rules out an old image still reported after a new `src` prop
+        if (
+          img.complete &&
+          !img.naturalWidth &&
+          img.currentSrc.endsWith(url.href)
+        ) {
+          fallBack()
+        }
+        img.addEventListener('error', fallBack)
+        return () => img.removeEventListener('error', fallBack)
       },
     }
   }
