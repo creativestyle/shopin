@@ -1,4 +1,4 @@
-// The built BFF's AppModule started in the test process, on mock commerce, psp and auth, with fresh keys.
+// The built BFF's AppModule started in the test process, on the mock's categories it asks for, with fresh keys.
 import { after, before } from 'node:test'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -7,11 +7,14 @@ import cookieParser from 'cookie-parser'
 import { onlyTheMock } from './mock-shop.mjs'
 
 /**
- * Registers the file's `before`/`after` that start and close the app. Returns `cases`, the node:test options for the
- * file's cases (a skip when setup installed no mock for one of the categories), and `server()` for supertest.
- * `errorFilter`: errors answered with the bodies main.ts gives clients (HttpErrorFilter).
+ * Registers the file's `before`/`after` that start and close the app on the mock's `categories`. Returns `cases`, the
+ * node:test options for the file's cases (a skip when setup installed no mock for one of them), and `server()` for
+ * supertest. `errorFilter`: errors answered with the bodies main.ts gives clients (HttpErrorFilter).
  */
-export async function nestApp({ errorFilter = false } = {}) {
+export async function nestApp(
+  categories = ['commerce', 'psp', 'auth'],
+  { errorFilter = false } = {}
+) {
   const key = () => randomBytes(32).toString('base64')
   Object.assign(process.env, {
     JWT_ENCRYPTION_KEY: key(),
@@ -23,7 +26,7 @@ export async function nestApp({ errorFilter = false } = {}) {
     LOG_LEVEL: 'silent',
   })
   const wiring = createRequire(import.meta.url)('@config/shop')
-  const cases = onlyTheMock(wiring, ['commerce', 'psp', 'auth'])
+  const cases = onlyTheMock(wiring, categories)
   const { AppModule } = cases.skip
     ? {}
     : await import('../../dist/app.module.js')

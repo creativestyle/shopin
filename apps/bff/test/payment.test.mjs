@@ -10,7 +10,9 @@ import { nestApp } from './support/nest-app.mjs'
 import { browser as sharedBrowser } from './support/browser.mjs'
 import { refundsOf } from './support/mock-psp.mjs'
 
-const { cases: CASES, server } = await nestApp({ errorFilter: true })
+const { cases: CASES, server } = await nestApp(['commerce', 'psp', 'auth'], {
+  errorFilter: true,
+})
 // The mock psp's pending payment turns paid after 3 s (PENDING_CONFIRMATION_MS)
 const CONFIRMED = 3500
 
