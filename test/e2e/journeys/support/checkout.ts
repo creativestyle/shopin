@@ -10,7 +10,7 @@ import { expect, type BrowserContext, type Page } from '@playwright/test'
 import type { PaymentReturnResponse } from '@core/contracts/cart/payment-method'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { bffApi, listOrders, signInThroughBff } from './bff-api'
-import type { Account } from './fixtures'
+import { ALLOWS_ORDERS, PLACES_ORDER_TAG, type Account } from './fixtures'
 import {
   addToBasket,
   addToCartDialog,
@@ -90,6 +90,15 @@ export async function walkGuestCheckoutToReview(
   page: Page,
   { email, paymentMethod }: { email: string; paymentMethod: string }
 ) {
+  await walkGuestCheckoutToPayment(page, { email })
+  await choosePaymentMethodAndReview(page, paymentMethod)
+}
+
+/** Walks a guest from an empty cart to the payment step with the test data, the delivery method chosen. */
+export async function walkGuestCheckoutToPayment(
+  page: Page,
+  { email }: { email: string }
+) {
   await addProductToCart(page)
   await openCheckoutFromCart(page)
   await checkoutPages.orderAsGuest(page).click()
@@ -99,7 +108,7 @@ export async function walkGuestCheckoutToReview(
   await checkoutPages.continueTo(page, 'billing', 'shipping').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('shipping')))
 
-  await shipToBillingAddressAndReview(page, paymentMethod)
+  await shipToBillingAddressAndContinueToPayment(page)
 }
 
 /** On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step. */
@@ -107,6 +116,12 @@ export async function shipToBillingAddressAndReview(
   page: Page,
   paymentMethod: string
 ) {
+  await shipToBillingAddressAndContinueToPayment(page)
+  await choosePaymentMethodAndReview(page, paymentMethod)
+}
+
+/** On the shipping step: keeps "same as billing", then the test-data delivery method, on to the payment step. */
+async function shipToBillingAddressAndContinueToPayment(page: Page) {
   await expect(checkoutPages.sameAsBilling(page)).toBeChecked()
   await checkoutPages.continueTo(page, 'shipping', 'deliveryMethod').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('deliveryMethod')))
@@ -118,8 +133,6 @@ export async function shipToBillingAddressAndReview(
   ).toBeChecked()
   await checkoutPages.continueTo(page, 'deliveryMethod', 'payment').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('payment')))
-
-  await choosePaymentMethodAndReview(page, paymentMethod)
 }
 
 /** On the payment step: picks `paymentMethod` and continues to the review step. */
@@ -193,6 +206,15 @@ export async function prepareCheckout(page: Page, { keepCart = false } = {}) {
   })
 }
 
+/** Throws on a deployed stack without E2E_ALLOW_ORDERS=1, where the fixtures skip every test tagged `@places-order`. */
+function refuseOrderUnlessAllowed() {
+  if (!ALLOWS_ORDERS) {
+    throw new Error(
+      `a deployed stack takes no test orders unless E2E_ALLOW_ORDERS=1: tag this test ${PLACES_ORDER_TAG}`
+    )
+  }
+}
+
 /** A prepared checkout placed from the review step: the shopper is on the payment integration's page. */
 export async function placeOrderToPaymentPage(page: Page) {
   await prepareCheckout(page)
@@ -216,6 +238,7 @@ export async function placeOrderThroughBff(
   page: Page,
   { keepCart = false } = {}
 ): Promise<string> {
+  refuseOrderUnlessAllowed()
   await prepareCheckout(page, { keepCart })
   const paymentId = await startPaymentThroughBff(page)
   const api = bffApi(page.context().request)

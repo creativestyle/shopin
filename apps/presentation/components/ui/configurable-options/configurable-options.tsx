@@ -9,7 +9,10 @@ import { cn } from '@/lib/utils'
 import { getSelectorComponent } from './selectors/selector-registry'
 import { useConfigurableSelection } from './use-configurable-selection'
 
-type EnhancedOptionItem = BaseOptionItemResponse & { disabled: boolean }
+type EnhancedOptionItem = BaseOptionItemResponse & {
+  disabled: boolean
+  outOfStock: boolean
+}
 type EnhancedOptionsMap = Record<string, EnhancedOptionItem[]>
 
 export interface ConfigurableOptionsProps {
@@ -34,8 +37,13 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
   const resolvedOptions = options ?? []
   const labelIdPrefix = React.useId()
   const t = useTranslations('product')
-  const { selection, changedPicks, handleChange, isCandidateAvailable } =
-    useConfigurableSelection(resolvedOptions, variants, renderedVariantId)
+  const {
+    selection,
+    changedPicks,
+    handleChange,
+    isCandidateAvailable,
+    isCandidateSoldOut,
+  } = useConfigurableSelection(resolvedOptions, variants, renderedVariantId)
 
   if (options.length === 0) {
     return null
@@ -46,16 +54,23 @@ export const ConfigurableOptions: React.FC<ConfigurableOptionsProps> = ({
   const enhancedOptionsMap = resolvedOptions.reduce<EnhancedOptionsMap>(
     (acc, optionDef) => {
       acc[optionDef.key] = optionDef.options.map<EnhancedOptionItem>(
-        (option) => ({
-          ...option,
-          disabled: !isCandidateAvailable(
+        (option) => {
+          const disabled = !isCandidateAvailable(
             optionDef.key,
             option.label,
             // Here any value some variant has is clickable (a click lands on a variant
             // that has it); a parent that controls the picks gets them checked together
             selected ?? {}
-          ),
-        })
+          )
+          return {
+            ...option,
+            disabled,
+            // Still selectable: the page then shows the variant and why it cannot be added
+            outOfStock:
+              !disabled &&
+              isCandidateSoldOut(optionDef.key, option.label, currentSelection),
+          }
+        }
       )
       return acc
     },

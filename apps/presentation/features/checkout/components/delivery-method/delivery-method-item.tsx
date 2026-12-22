@@ -8,13 +8,17 @@ import { DeliveryMethodLabel } from './delivery-method-label'
 interface DeliveryMethodItemProps {
   method: ShippingMethodResponse
   selectedMethod: string
+  // Unique per group, so a method offered to two addresses keeps distinct ids
+  idPrefix: string
 }
 
 export function DeliveryMethodItem({
   method,
   selectedMethod,
+  idPrefix,
 }: DeliveryMethodItemProps) {
   const description = method.description || method.name
+  const id = `${idPrefix}-shipping-method-${method.id}`
 
   return (
     <div
@@ -29,12 +33,12 @@ export function DeliveryMethodItem({
         <label className='flex flex-1 cursor-pointer items-center gap-3'>
           <RadioGroupItem
             value={method.id}
-            id={`shipping-method-${method.id}`}
-            aria-labelledby={`shipping-method-${method.id}-label`}
+            id={id}
+            aria-labelledby={`${id}-label`}
             className='shrink-0'
           />
           <span
-            id={`shipping-method-${method.id}-label`}
+            id={`${id}-label`}
             className='flex flex-1'
           >
             <DeliveryMethodLabel

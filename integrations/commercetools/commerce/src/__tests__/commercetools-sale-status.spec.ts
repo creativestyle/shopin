@@ -1,10 +1,14 @@
 import { afterEach, describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { LineItemNotSoldError } from '@core/contracts/cart/cart'
+import {
+  InsufficientStockError,
+  LineItemNotSoldError,
+} from '@core/contracts/cart/cart'
 import { calledWith } from '@core/contracts/testing/mock-calls'
 import { CartService } from '../services/cart.service'
 import { ProductService } from '../services/product.service'
-import { fakeStores } from './fake-stores'
+import { CART_LINE_ITEM_MAX_QUANTITY } from '@config/constants'
+import { fakeStores, fakeStoresAnswering } from './fake-stores'
 import { fakeTailoredSlugs, tailoringApi } from './fake-tailoring'
 
 const price = {
@@ -159,6 +163,12 @@ describe('CommercetoolsCartService.addToCart refused', () => {
     const client = {
       me: () => ({ carts: () => ({ withId: () => ({ post }) }) }),
     }
+    // The stock check has tests of its own
+    mock.method(
+      CartService.prototype as unknown as { checkStock: () => unknown },
+      'checkStock',
+      async () => undefined
+    )
     mock.method(
       CartService.prototype as unknown as { getCartVersion: () => unknown },
       'getCartVersion',
@@ -255,5 +265,283 @@ describe('CommercetoolsCartService.addLineItems', () => {
       distributionChannel: channel,
     })
     assert.equal((actions[1] as { variantId?: number }).variantId, undefined)
+  })
+})
+
+describe('CommercetoolsProductService.getProduct stock', () => {
+  it('has each variant’s stock up to the per-line cap, none where the variant has no inventory entry', async () => {
+    const { service } = createService([
+      product('prod-1', [
+        variant(1, { availability: { availableQuantity: 4 } }),
+        variant(2, { availability: { availableQuantity: 0 } }),
+        variant(3),
+        variant(4, { availability: { availableQuantity: -2 } }),
+        variant(5, { availability: { availableQuantity: 150 } }),
+      ]),
+    ])
+
+    const { product: found } = await service.getProduct('prod-1')
+
+    assert.deepEqual(
+      found.variants?.map(({ id, availableQuantity }) => [
+        id,
+        availableQuantity,
+      ]),
+      [
+        ['1', 4],
+        ['2', 0],
+        ['3', undefined],
+        ['4', 0],
+        ['5', CART_LINE_ITEM_MAX_QUANTITY],
+      ]
+    )
+  })
+})
+
+describe('CommercetoolsCartService.addToCart stock', () => {
+  afterEach(() => mock.restoreAll())
+
+  type Line = { productId: string; variantId: number; quantity: number }
+
+  /** A store whose active exclusion selection leaves out the master variant (SKU-1) of prod-1 */
+  const storesExcludingMaster = () =>
+    fakeStoresAnswering({
+      id: 'store-id',
+      productSelections: [
+        {
+          productSelection: {
+            id: 'sel-ex',
+            obj: { mode: 'IndividualExclusion' },
+          },
+          active: true,
+        },
+      ],
+    })
+
+  /** addToCart for a product commercetools answers as `projection` (none: 404), a cart of `lines` and `stores` */
+  async function addToCart(
+    projection: Record<string, unknown> | undefined,
+    lines: Line[],
+    variantId: string | undefined,
+    quantity: number,
+    stores = fakeStores(),
+    expectedVersion?: number
+  ) {
+    const get = mock.fn<(request: { queryArgs: object }) => unknown>(() => ({
+      execute: async () => {
+        if (!projection) {
+          throw Object.assign(new Error('not found'), { statusCode: 404 })
+        }
+        return { body: projection }
+      },
+    }))
+    const withId = mock.fn<(id: { ID: string }) => unknown>(() => ({ get }))
+    const answer = (body: unknown) => ({ execute: async () => ({ body }) })
+    const server = {
+      productProjections: () => ({ withId }),
+      inStoreKeyWithStoreKeyValue: () => ({
+        productProjections: () => ({
+          withId: () => ({ head: () => answer(undefined) }),
+        }),
+        productSelectionAssignments: () => ({
+          get: () =>
+            answer({
+              results: [
+                {
+                  product: { typeId: 'product', id: 'prod-1' },
+                  productSelection: {
+                    typeId: 'product-selection',
+                    id: 'sel-ex',
+                  },
+                  variantExclusion: { skus: ['SKU-1'] },
+                },
+              ],
+            }),
+        }),
+      }),
+    }
+    const cartRead = mock.method(
+      CartService.prototype as unknown as { getRawCart: () => unknown },
+      'getRawCart',
+      async () => ({
+        version: 7,
+        lineItems: lines.map(({ productId, variantId, quantity }) => ({
+          productId,
+          variant: { id: variantId },
+          quantity,
+        })),
+      })
+    )
+    const sent = mock.method(
+      CartService.prototype as unknown as {
+        sendLineItems: (...args: unknown[]) => unknown
+      },
+      'sendLineItems',
+      async () => 'added'
+    )
+    const service = new CartService(
+      {} as never,
+      { getClient: () => server } as never,
+      { getCurrentLanguage: () => 'de-DE' } as never,
+      stores
+    )
+    const result = await service
+      .addToCart('cart-1', 'prod-1', variantId, quantity, { expectedVersion })
+      .catch((error: unknown) => error)
+    return {
+      result,
+      addedVariantIds: sent.mock.calls[0]?.arguments[3],
+      /** The caller's version (pinned) and the one the stock check read, as the add was sent */
+      sentVersions: [
+        sent.mock.calls[0]?.arguments[4],
+        (sent.mock.calls[0]?.arguments[5] as { version: number } | undefined)
+          ?.version,
+      ],
+      /** What the add reads again before it is sent once more */
+      reread: (
+        sent.mock.calls[0]?.arguments[5] as
+          | { reread: () => Promise<number | undefined> }
+          | undefined
+      )?.reread,
+      cartRead: cartRead.mock.callCount() > 0,
+      productReads: withId.mock.callCount(),
+      asked: { withId, get },
+    }
+  }
+
+  const stocked = product('prod-1', [
+    variant(1, { availability: { availableQuantity: 1 } }),
+    variant(2, { availability: { availableQuantity: 3 } }),
+    variant(3),
+    variant(4, { availability: { availableQuantity: 150 } }),
+  ])
+  const lines: Line[] = [
+    { productId: 'prod-1', variantId: 2, quantity: 2 },
+    { productId: 'prod-1', variantId: 1, quantity: 1 },
+    { productId: 'prod-2', variantId: 2, quantity: 5 },
+  ]
+
+  it('refuses more than the stock, counting the cart’s lines of the variant, naming the stock and adding nothing', async () => {
+    const { result, addedVariantIds, asked } = await addToCart(
+      stocked,
+      lines,
+      '2',
+      2
+    )
+
+    assert.ok(result instanceof InsufficientStockError)
+    assert.equal(result.availableQuantity, 3)
+    assert.equal(addedVariantIds, undefined)
+    assert.ok(calledWith(asked.withId, { ID: 'prod-1' }))
+    assert.ok(calledWith(asked.get, { queryArgs: { staged: false } }))
+  })
+
+  it('adds up to the stock', async () => {
+    const { result, addedVariantIds } = await addToCart(stocked, lines, '2', 1)
+
+    assert.equal(result, 'added')
+    assert.deepEqual(addedVariantIds, [2])
+  })
+
+  it('refuses an add past the stock on its own without reading the cart, naming no more than the per-line cap', async () => {
+    const { result, cartRead } = await addToCart(stocked, [], '4', 151)
+
+    assert.ok(result instanceof InsufficientStockError)
+    assert.equal(result.availableQuantity, CART_LINE_ITEM_MAX_QUANTITY)
+    assert.equal(cartRead, false)
+  })
+
+  it('takes the master variant’s stock when the add names no variant and the store sells every variant', async () => {
+    const { result } = await addToCart(stocked, lines, undefined, 1)
+
+    assert.ok(result instanceof InsufficientStockError)
+    assert.equal(result.availableQuantity, 1)
+  })
+
+  it('takes the stock of the first variant the store offers when the add names none, and adds that one', async () => {
+    const refused = await addToCart(
+      stocked,
+      lines,
+      undefined,
+      2,
+      storesExcludingMaster()
+    )
+    const added = await addToCart(
+      stocked,
+      lines,
+      undefined,
+      1,
+      storesExcludingMaster()
+    )
+
+    assert.ok(refused.result instanceof InsufficientStockError)
+    assert.equal(refused.result.availableQuantity, 3)
+    assert.equal(added.result, 'added')
+    assert.deepEqual(added.addedVariantIds, [2])
+    assert.equal(added.productReads, 1)
+  })
+
+  it('refuses a variant outside the store’s assortment as not sold, before its stock', async () => {
+    const { result, addedVariantIds, cartRead } = await addToCart(
+      stocked,
+      lines,
+      '1',
+      5,
+      storesExcludingMaster()
+    )
+
+    assert.ok(result instanceof LineItemNotSoldError)
+    assert.equal(addedVariantIds, undefined)
+    assert.equal(cartRead, false)
+  })
+
+  it('adds any quantity of a variant without an inventory entry, without reading the cart', async () => {
+    const { result, cartRead } = await addToCart(stocked, lines, '3', 50)
+
+    assert.equal(result, 'added')
+    assert.equal(cartRead, false)
+  })
+
+  it('leaves an unknown product or variant for the add to refuse', async () => {
+    assert.equal((await addToCart(undefined, lines, '2', 1)).result, 'added')
+    assert.equal((await addToCart(stocked, lines, '9', 1)).result, 'added')
+  })
+
+  it('sends the add at the cart version the stock check read, so the cart is read once', async () => {
+    const { sentVersions } = await addToCart(stocked, lines, '2', 1)
+
+    assert.deepEqual(sentVersions, [undefined, 7])
+  })
+
+  it('sends the add pinned to the caller’s version', async () => {
+    const { sentVersions } = await addToCart(
+      stocked,
+      lines,
+      '2',
+      1,
+      fakeStores(),
+      2
+    )
+
+    assert.deepEqual(sentVersions, [2, 7])
+  })
+
+  it('checks the stock again before the add is sent once more', async () => {
+    const cartLines = [...lines]
+    const { reread } = await addToCart(stocked, cartLines, '2', 1)
+    // Another add of the variant landed first
+    cartLines.push({ productId: 'prod-1', variantId: 2, quantity: 1 })
+
+    await assert.rejects(
+      reread?.() ?? Promise.resolve(),
+      (error) =>
+        error instanceof InsufficientStockError && error.availableQuantity === 3
+    )
+  })
+
+  it('leaves the version to the write when the stock check read no cart', async () => {
+    const { sentVersions } = await addToCart(stocked, lines, '3', 1)
+
+    assert.deepEqual(sentVersions, [undefined, undefined])
   })
 })

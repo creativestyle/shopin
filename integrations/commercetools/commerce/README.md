@@ -12,22 +12,23 @@ Env are set in the **repo root `.env`**. See [root `.env.example`](../../../.env
 
 ## API client scopes
 
-Create the API client in **Merchant Center → Settings → Developer settings → API clients** (its key becomes `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET`). At start the BFF asks commercetools for the client's token: a rejected client makes commerce (and commercetools sign-in) unavailable, an accepted one has its scopes checked, and any it lacks are logged; `manage_project` covers all of them.
+Create the API client in **Merchant Center → Settings → Developer settings → API clients** (its key becomes `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET`), or let `npm run bootstrap -w @integrations/commercetools-bootstrap` create it with exactly these scopes. At start the BFF asks commercetools for the client's token: a rejected client makes commerce (and commercetools sign-in) unavailable, an accepted one has its scopes checked, and any it lacks are logged; `manage_project` covers all of them.
 
 Every commercetools shop:
 
-| Scopes                                                                                                               | Used for                                                                                                                 |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)                                                 |
-| `create_anonymous_token`                                                                                             | Guest tokens                                                                                                             |
-| `view_categories`                                                                                                    | Categories                                                                                                               |
-| `view_products`                                                                                                      | Product types, inventory, product tailoring                                                                              |
-| `view_stores`                                                                                                        | Stores by key                                                                                                            |
-| `view_product_selections`                                                                                            | The store's Product Selections, a product's assignments to them                                                          |
-| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                                                                           |
-| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in                                                |
-| `view_customers`                                                                                                     | Customer lookup by e-mail                                                                                                |
-| `manage_orders`, `manage_payments`, `view_payments`                                                                  | Each payment the shopper starts (its provider id), and the order and payment that paid it, when the provider confirms it |
+| Scopes                                                                                                               | Used for                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view_published_products`, `manage_my_payments`, `manage_my_orders`, `manage_my_profile`, `manage_my_shopping_lists` | Customer and guest tokens (the client can only hand out scopes it holds)                                                                                       |
+| `create_anonymous_token`                                                                                             | Guest tokens                                                                                                                                                   |
+| `view_categories`                                                                                                    | Categories                                                                                                                                                     |
+| `view_products`                                                                                                      | Product types, inventory, product tailoring                                                                                                                    |
+| `view_stores`                                                                                                        | Stores by key                                                                                                                                                  |
+| `view_product_selections`                                                                                            | The store's Product Selections, a product's assignments to them                                                                                                |
+| `view_project_settings`                                                                                              | The project (countries, currencies, languages)                                                                                                                 |
+| `manage_customers`                                                                                                   | Sign-up, e-mail confirmation and password tokens, password reset, sign-in                                                                                      |
+| `view_customers`                                                                                                     | Customer lookup by e-mail                                                                                                                                      |
+| `manage_orders`, `manage_payments`, `view_payments`                                                                  | Each payment the shopper starts (its provider id), and the order and payment that paid it, when the provider confirms it                                       |
+| `manage_orders`                                                                                                      | `Multiple` carts (the default `shippingMode`): adding and removing their shipping methods, see [Shipping to several addresses](#shipping-to-several-addresses) |
 
 Each payment the shopper starts is a commercetools Payment of the cart, by the provider's id (`interfaceId`), and stays there: the one that paid the order has a successful Charge or Authorization, one paid but not ordered a Refund in state `Initial` (refund due). Accepted risk: the shopper's token stays in the BFF's encrypted session, which sends no Payment updates through it; whoever got hold of one could, with `manage_my_payments`, add transactions to or delete that shopper's own Payments, affecting only their own cart, while the shop still orders only what the provider confirms.
 
@@ -38,7 +39,7 @@ Only when the shop can serve a request without commercetools' own sign-in (an ou
 | `manage_shopping_lists`                  | Wishlists                   |
 | `view_shipping_methods` or `view_orders` | Shipping methods for a cart |
 
-Only when `cartFields.writable` names a field (see [Cart fields](#cart-fields)):
+Only when `CART_WRITABLE_FIELDS` names a field (see [Cart fields](#cart-fields)):
 
 | Scopes       | Used for                                         |
 | ------------ | ------------------------------------------------ |
@@ -61,7 +62,7 @@ A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,d
 
 **Assortment** follows the store's Product Selections, read with the store (so a change shows within 5 minutes, in search once commercetools has indexed it). A store without selections, or with only inactive exclusion ones, offers the whole catalog; one whose selections are all inactive, an inclusion one among them, offers nothing. Otherwise category listings, search and suggestions ask Product Search for the store's products only (the `stores` field), a product the store does not offer answers 404 on its page and shows only the variants its selections offer, and adding it (or a variant the store does not offer) to the cart is refused as no longer sold (400 on the cart route); added without a variant, a product gets its first offered one. Listing and search cards do not read variant selections: under a variant-level selection a card still shows the master variant's price and counts every variant. A store that cannot be read keeps its assortment from the read before; until it was read once, listings, search, suggestions, the product page and add to cart fail with a 5xx (502, 503 or 504 depending on the commercetools answer, or 500 when the store key names no store) rather than show the whole catalog or a 404.
 
-**When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `storeKeys` or `COMMERCETOOLS_STORE_KEYS`.
+**When adding a new locale**, also create (or designate) a matching Store in the Merchant Center with the correct languages configured, then add its key to `storeKeys` or `COMMERCETOOLS_STORE_KEYS`. In an empty project, `npm run bootstrap -w @integrations/commercetools-bootstrap` creates `us-store` (en-US) and `eu-store` (de-DE).
 
 **Shipping-country dropdown** — the address form in checkout reads the store's `countries` list directly from the commercetools Store resource. To control which countries appear in the dropdown:
 
@@ -90,6 +91,22 @@ npm run tailoring:record -w @integrations/commercetools-commerce
 npm run tailoring:replay -w @integrations/commercetools-commerce
 ```
 
+## Shipping to several addresses
+
+The shop config's `shippingMode` option sets the commercetools shipping mode of new carts. A cart keeps the mode it was created with, so a change applies to carts created after it.
+
+```ts
+// config/shop/shopin.config.ts
+commerce: { use: "commercetools", options: { storeKeys: { … }, shippingMode: "Single" } },
+```
+
+- `Multiple` (the default): a cart can ship to several addresses, each with its own delivery method (`splittable` on the cart, the checkout's "Ship to several addresses"). Every address of a split starts with the default method commercetools matches for it. A cart shipping to one address keeps that address and method as the one entry keyed `_single`.
+- `Single`: one address and one method per cart; checkout offers no split.
+
+The My Carts API that acts for the shopper has no action that adds or removes a shipping method of a `Multiple` cart. Those writes go through the shop's own API client, after the cart was read through the shopper's token, so only the shopper's own cart is written: the client needs `manage_orders` (see [API client scopes](#api-client-scopes)). Without it, choosing a delivery method fails on `Multiple` carts; set `shippingMode: "Single"` for a client that lacks it.
+
+Every item of a `Multiple` cart must be sent to an address with a method before commercetools creates its order; payment does not start until it is (`unassignedQuantity`, `missingShippingMethod`). A quantity raised after the split stays partly unsent until the shopper splits again; a lowered one is taken from the last addresses first.
+
 ## Shipping method delivery time
 
 The delivery estimate shown next to each option in the checkout delivery step, on the order confirmation page and in the account's last-order summary comes from a custom field on the shipping method. Commercetools has no built-in field for it, so the project needs this custom Type:
@@ -100,13 +117,13 @@ The delivery estimate shown next to each option in the checkout delivery step, o
 | Field name       | `deliveryTime` (`SHIPPING_METHOD_DELIVERY_TIME_FIELD`) |
 | Field type       | `LocalizedString`                                      |
 
-Create the Type in **Merchant Center → Settings → Project settings → Custom Types** (or through the API), then set a value per language on each shipping method under **Settings → Project settings → Shipping methods**, e.g. `en-US: "2-3 business days"`, `de-DE: "2-3 Werktage"`. The storefront puts the value after a label ("Delivery in {time}" in English, "Lieferzeit: {time}" in German), so enter only the time span.
+Create the Type in **Merchant Center → Settings → Project settings → Custom Types** (or through the API; in an empty project `npm run bootstrap -w @integrations/commercetools-bootstrap` creates it as `shopin-shipping-method`), then set a value per language on each shipping method under **Settings → Project settings → Shipping methods**, e.g. `en-US: "2-3 business days"`, `de-DE: "2-3 Werktage"`. The storefront puts the value after a label ("Delivery in {time}" in English, "Lieferzeit: {time}" in German), so enter only the time span.
 
 Without the Type, or for a method without a value, no delivery time is shown and everything else works as before. A field with a different type (e.g. a plain `String`) is ignored rather than failing the cart or order request.
 
 ## Cart fields
 
-Fields of your own on the cart live in a custom Type with key `shopin-cart` (`CART_TYPE_KEY` in `src/cart-fields.ts`), resource type id `order` (carts and orders share it). Name a field of that Type in `cartFields.writable` to let the shopper set it through `PUT /bff/cart/fields`; the BFF refuses any other name. Add fields the shopper only reads in `cartFields.read`, from any part of the commercetools cart. Values are strings (up to 500 characters), numbers or booleans. The first field set on a cart without a custom Type sets `shopin-cart` on it; a cart that already carries another Type (e.g. an extension's) is refused rather than overwritten. Names follow `^[a-z][A-Za-z0-9]{0,39}$`, at most 20 fields; a field `read` returns outside these limits is left out of the cart.
+Fields of your own on the cart live in a custom Type with key `shopin-cart` (`CART_TYPE_KEY` in `src/cart-fields.ts`), resource type id `order` (carts and orders share it). Name a field of that Type in `CART_WRITABLE_FIELDS` (`integrations/commercetools/core/src/shop-scopes.ts`) to let the shopper set it through `PUT /bff/cart/fields`; the BFF refuses any other name. The field must also exist on the `shopin-cart` Type: add it in Merchant Center, or, before bootstrapping an empty project, to `fieldDefinitions` in `integrations/commercetools/bootstrap/snapshot/types.json` (the bootstrap never changes a Type that exists). Add fields the shopper only reads in `cartFields.read`, from any part of the commercetools cart. Values are strings (up to 500 characters), numbers or booleans. The first field set on a cart without a custom Type sets `shopin-cart` on it; a cart that already carries another Type (e.g. an extension's) is refused rather than overwritten. Names follow `^[a-z][A-Za-z0-9]{0,39}$`, at most 20 fields; a field `read` returns outside these limits is left out of the cart.
 
 A writable name must not also be a field of another Type a cart can carry: the cart is read by field name, not by Type (shopper tokens cannot expand it), so that Type's value would show as the shopper's.
 
@@ -125,6 +142,16 @@ What else the project lacks is named in one error before any test runs. The gues
 ### Store assortment through the BFF routes
 
 `npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections. It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock.
+
+## Synthetic orders
+
+An order a synthetic check places is flagged by its customer, never by the `x-synthetic-traffic` header (any client can send a header; that one only tags logs and spans). Synthetic checks that order on a real project sign in as a test account in the customer group `synthetic-checks`:
+
+1. Merchant Center → Customers → Customer groups: add one with the key `synthetic-checks`.
+2. Assign each test account to it before the account shops: commercetools takes the group onto a cart when the customer is set, so a cart the account already has keeps no group (delete it).
+3. In every consumer of new orders (fulfilment, the order e-mail, an OMS subscription): skip orders in that group. An order's `customerGroup` is a reference (`{ "typeId": "customer-group", "id": "…" }`), not the key: look up the group's id once (`GET /{projectKey}/customer-groups/key=synthetic-checks`) and compare `customerGroup.id` with it, or expand `customerGroup` and compare `customerGroup.obj.key`.
+
+commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account missing from the group, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
 
 ## Search keywords
 

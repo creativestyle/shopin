@@ -124,3 +124,39 @@ describe('AddToCart', () => {
     })
   })
 })
+
+describe('AddToCart out of stock', () => {
+  beforeEach(() => added.mockClear())
+
+  it('stays focusable, is announced as unavailable with its reason, and adds nothing by click or keyboard', async () => {
+    const user = userEvent.setup()
+    render(
+      <AddToCartModalProvider>
+        <p id='stock-status'>Out of stock</p>
+        <AddToCart
+          productId='product-1'
+          variantId='variant-2'
+          outOfStock
+          describedBy='stock-status'
+        />
+      </AddToCartModalProvider>
+    )
+    const button = screen.getByRole('button', {
+      name: 'product.buyBox.addToBasket',
+    })
+
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toBeEnabled()
+    expect(button).toHaveAccessibleDescription('Out of stock')
+
+    await user.tab()
+    expect(button).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await user.keyboard(' ')
+    // pointer-events-none stops a real click; the handler still refuses one
+    button.click()
+
+    expect(added).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
