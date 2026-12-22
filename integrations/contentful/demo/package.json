@@ -1,0 +1,27 @@
+{
+  "name": "@integrations/contentful-demo",
+  "description": "Contentful demo state: the content model and demo content as one space snapshot, loaded with Contentful's import tool",
+  "author": "creativestyle GmbH",
+  "private": true,
+  "scripts": {
+    "build": "rm -rf dist && tsc",
+    "demo-data": "npm run build && dotenv -e ../../../.env -- node dist/scripts/demo-data.js",
+    "snapshot": "npm run build && dotenv -e ../../../.env -- node dist/scripts/snapshot.js",
+    "lint": "eslint --fix . --max-warnings=0",
+    "format": "prettier --write --ignore-unknown .",
+    "format:check": "prettier --check --ignore-unknown .",
+    "check-types": "tsc --noEmit",
+    "test": "rm -rf .test && tsc --outDir .test --incremental false && node --test --test-timeout=10000 \".test/**/*.test.js\""
+  },
+  "devDependencies": {
+    "@core/eslint-config": "*",
+    "@core/prettier-config": "*",
+    "@core/typescript-config": "*",
+    "contentful-export": "^8.5.1",
+    "contentful-import": "^10.6.3",
+    "contentful-management": "^12.21.1",
+    "dotenv-cli": "^8.0.0",
+    "eslint": "^9.20.1",
+    "typescript": "5.7.3"
+  }
+}

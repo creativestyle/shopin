@@ -10,8 +10,21 @@ import { browser } from './support/browser.mjs'
 process.env.MOCK_COMMERCE_TEST_HOOKS = 'true'
 const { cases: CASES, server } = await nestApp()
 
-/** A signed-in shopper's paid order of one each of `productIds`, shipped in `deliveries` if given; its detail. */
-async function orderOf(productIds, deliveries) {
+const address = (city) => ({
+  firstName: 'Ada',
+  lastName: 'Lovelace',
+  streetName: 'Main Street 1',
+  postalCode: '10115',
+  city,
+  country: 'DE',
+  email: 'ada@example.com',
+})
+
+/**
+ * A signed-in shopper's paid order of one each of `productIds`, shipped in `deliveries` if given; its detail. With
+ * `split`, the cart first goes to several addresses: `split(lines)` gives the shipping-split request.
+ */
+async function orderOf(productIds, deliveries, split) {
   const { send } = browser(server)
   const email = `deliveries-${randomBytes(4).toString('hex')}@example.com`
   const password = 'Secret123!'
@@ -24,8 +37,20 @@ async function orderOf(productIds, deliveries) {
   })
   await send('post', '/bff/auth/confirm-email', { tokenValue: body.emailToken })
   await send('post', '/bff/auth/login', { email, password })
+  let cart
   for (const productId of productIds) {
-    await send('post', '/bff/cart/items', { productId })
+    cart = await send('post', '/bff/cart/items', { productId })
+  }
+  if (split) {
+    const body = split(cart.body.lineItems)
+    const splitCart = await send('put', '/bff/cart/shipping-split', body)
+    assert.equal(splitCart.status, 200, JSON.stringify(splitCart.body))
+    for (const { key } of body.shipping) {
+      await send('put', '/bff/cart/shipping-split/method', {
+        key,
+        shippingMethodId: 'standard',
+      })
+    }
   }
   await send('put', '/bff/payment/method', {
     paymentMethodId: 'invoice',
@@ -94,5 +119,51 @@ test(
     const parcels = order.deliveries[1].parcels
     assert.ok(parcels.some((p) => p.trackingNumber && !p.trackingUrl))
     assert.ok(parcels.some((p) => !p.trackingNumber))
+  }
+)
+
+test(
+  'an order shipped to two addresses returns the deliveries and parcels of each address',
+  CASES,
+  async () => {
+    const order = await orderOf(['p-1', 'p-2', 'p-3'], 1, (lines) => ({
+      shipping: [
+        {
+          key: 'home',
+          address: address('Berlin'),
+          lines: lines.slice(0, 2).map(({ id }) => ({
+            lineItemId: id,
+            quantity: 1,
+          })),
+        },
+        {
+          key: 'gift',
+          address: address('Hamburg'),
+          lines: [{ lineItemId: lines[2].id, quantity: 1 }],
+        },
+      ],
+    }))
+
+    assert.deepEqual(
+      order.shippingSplit.map(({ key, address }) => [key, address.city]),
+      [
+        ['home', 'Berlin'],
+        ['gift', 'Hamburg'],
+      ]
+    )
+    assert.deepEqual(
+      order.deliveries.map(({ shippingKey, items }) => [
+        shippingKey,
+        items.map(({ lineItemId }) => lineItemId),
+      ]),
+      order.shippingSplit.map(({ key, lines }) => [
+        key,
+        lines.map(({ lineItemId }) => lineItemId),
+      ])
+    )
+    for (const delivery of order.deliveries) {
+      assert.equal(delivery.parcels.length, 1)
+      assert.match(delivery.parcels[0].trackingUrl, /^https:\/\//)
+    }
   }
 )

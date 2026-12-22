@@ -1,11 +1,14 @@
 // First: a throw while the modules below load gets the fatal log line too
 import { processLogger } from './common/logger/register-process-error-handlers'
 import { logFatal } from './common/logger/process-error-handlers'
+// Before Nest: the HTTP instrumentation must patch `http` before Express loads it
+import './tracing'
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
-import { Logger } from 'nestjs-pino'
+import { Logger, PinoLogger } from 'nestjs-pino'
 import { setupApiDocs } from './common/api-docs/api-docs'
 import { HttpErrorFilter } from './common/filters/http-exception.filter'
+import { createLoggerConfig } from './common/logger/logger.config'
 import {
   CORRELATION_ID_HEADER,
   DEFAULT_CORS_METHODS,
@@ -14,14 +17,16 @@ import {
 import cookieParser from 'cookie-parser'
 
 async function bootstrap() {
-  // Buffered until useLogger: the start-up checks' lines, logged while the app is created, come out as JSON too
+  // The scrubbing JSON logger from the first line: the start-up checks' lines go through it, also when the start fails
   // abortOnError: false rejects into the catch below instead of exiting before the fatal line
   const app = await NestFactory.create(AppModule, {
-    bufferLogs: true,
+    logger: new Logger(new PinoLogger(createLoggerConfig()), {}),
     abortOnError: false,
   })
 
   app.useLogger(app.get(Logger))
+  // SIGTERM closes the server, then AppModule's shutdown hook flushes the spans
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT'])
   app.useGlobalFilters(new HttpErrorFilter())
 
   // Enable cookie parser middleware - required to parse cookies from requests

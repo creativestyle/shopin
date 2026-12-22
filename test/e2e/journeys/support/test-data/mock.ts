@@ -1,7 +1,12 @@
 import type { IntegrationTestData } from './types'
 
-// A fixture code of the mock cart: a fixed 10.00 off
+// Fixture codes of the mock cart: a fixed 10.00 off the items, 5.00 off the total, 2.00 off shipping
 const MOCK_DISCOUNT_CODE = { code: 'SAVE10', discount: () => 1000 }
+const MOCK_ORDER_DISCOUNT_CODE = { code: 'ORDER5', discount: () => 500 }
+const MOCK_SHIPPING_DISCOUNT_CODE = {
+  code: 'SHIP2',
+  shippingPrice: (price: number) => Math.max(0, price - 200),
+}
 
 // Generated from the slug or term; a term starting with zzz finds nothing, a
 // product slug starting with zzz names no product.
@@ -87,6 +92,8 @@ export const MOCK_DATA: IntegrationTestData = {
       name: 'DHL Express Delivery',
     },
     discountCode: MOCK_DISCOUNT_CODE,
+    orderDiscountCode: MOCK_ORDER_DISCOUNT_CODE,
+    shippingDiscountCode: MOCK_SHIPPING_DISCOUNT_CODE,
     storeAssortmentProduct: { ...MOCK_STORE_ASSORTMENT_PRODUCT, sold: true },
     storeTailoredProduct: {
       ...MOCK_TAILORED_PRODUCT,
@@ -133,6 +140,8 @@ export const MOCK_DATA: IntegrationTestData = {
       name: 'DHL Expresslieferung',
     },
     discountCode: MOCK_DISCOUNT_CODE,
+    orderDiscountCode: MOCK_ORDER_DISCOUNT_CODE,
+    shippingDiscountCode: MOCK_SHIPPING_DISCOUNT_CODE,
     storeAssortmentProduct: { ...MOCK_STORE_ASSORTMENT_PRODUCT, sold: false },
     storeTailoredProduct: {
       ...MOCK_TAILORED_PRODUCT,

@@ -6,9 +6,9 @@ import assert from 'node:assert/strict'
 import request from 'supertest'
 import { nestApp } from './support/nest-app.mjs'
 import { browser } from './support/browser.mjs'
+import { refundsOf } from './support/mock-psp.mjs'
 
 process.env.MOCK_COMMERCE_TEST_HOOKS = 'true'
-process.env.MOCK_PSP_TEST_HOOKS = 'true'
 const { cases: CASES, server } = await nestApp()
 
 // The mock commerce's fixture (STOCK_PRODUCTS): 2 of its default variant
@@ -124,10 +124,7 @@ test(
     assert.equal(notified.status, 204)
     assert.equal(reloaded.body.status, 'unordered')
     assert.equal((await shopper.send('get', '/bff/cart')).body.id, cart.id)
-    const refunds = await request(server()).get(
-      `/bff/mock-psp/payments/${encodeURIComponent(paymentId)}/refunds`
-    )
-    assert.deepEqual(refunds.body, [
+    assert.deepEqual(refundsOf(paymentId), [
       { paymentId, cartId: cart.id, amount: cart.grandTotal, kind: 'refunded' },
     ])
   }

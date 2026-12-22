@@ -6,7 +6,9 @@
  * product detail page. The central invariant these tests protect:
  *
  *   - Live requests  → ISR-cached with a finite revalidate window so CDN/Next.js
- *                       can serve stale-while-revalidate without hitting the BFF.
+ *                       can serve stale-while-revalidate without hitting the BFF,
+ *                       but only with STOREFRONT_REVALIDATE_SECRET: then an order
+ *                       expires the cached page. Without it, cache: 'no-store'.
  *   - Draft requests → cache: 'no-store' so editors always see the latest CMS
  *                       content and draft pages can never leak into the live ISR cache.
  *
@@ -48,8 +50,13 @@ function m() {
 }
 
 describe('getProductPage', () => {
+  const secret = process.env.STOREFRONT_REVALIDATE_SECRET
+  afterAll(() => {
+    process.env.STOREFRONT_REVALIDATE_SECRET = secret
+  })
   beforeEach(() => {
     jest.clearAllMocks()
+    process.env.STOREFRONT_REVALIDATE_SECRET = 'shared-secret'
     const mockFetch = jest.fn()
     ;(
       jest.requireMock('@/lib/bff/core/bff-fetch-server')
@@ -81,6 +88,20 @@ describe('getProductPage', () => {
     expect(m().getBffCacheOptions).toHaveBeenCalledWith(
       PRODUCT_PAGE_REVALIDATE_SECONDS,
       { isDraft: false, tags: ['product-page:de-DE:some-slug'] }
+    )
+  })
+
+  // Without the secret no order expires the cached read, so the stock could be older than an order
+  it('reads uncached, without the cache options, when STOREFRONT_REVALIDATE_SECRET is unset', async () => {
+    delete process.env.STOREFRONT_REVALIDATE_SECRET
+    await getProductPage('some-slug')
+    expect(m().getBffCacheOptions).not.toHaveBeenCalled()
+    const serviceInstance = jest.mocked(ProductService).mock.results[0]
+      .value as { getProductPage: jest.Mock }
+    expect(serviceInstance.getProductPage).toHaveBeenCalledWith(
+      'some-slug',
+      { cache: 'no-store' },
+      undefined
     )
   })
 

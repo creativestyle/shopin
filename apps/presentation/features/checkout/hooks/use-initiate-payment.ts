@@ -7,6 +7,7 @@ import { addToast } from '@/components/ui/toast'
 import { cartKeys } from '@/features/cart/cart-keys'
 import { PromoCodeError } from '@/features/cart/promo-code-error'
 import { HttpError } from '@/lib/error-utils'
+import { lineItemLabel } from '@/lib/line-item-attributes'
 import {
   useBffClientMutation,
   useMutationErrorHandler,
@@ -58,12 +59,17 @@ export function useInitiatePayment() {
       }
       if (error instanceof QuantityAboveStockRefusal) {
         await queryClient.invalidateQueries({ queryKey: cartKeys.all })
-        const names = (
-          queryClient.getQueryData<CartResponse | null>(cartKeys.all)
-            ?.lineItems ?? []
-        )
-          .filter(({ id }) => error.lineItemIds.includes(id))
-          .map(({ name }) => name)
+        // Two lines of one variant read as one name
+        const names = [
+          ...new Set(
+            (
+              queryClient.getQueryData<CartResponse | null>(cartKeys.all)
+                ?.lineItems ?? []
+            )
+              .filter(({ id }) => error.lineItemIds.includes(id))
+              .map(lineItemLabel)
+          ),
+        ]
         addToast({
           type: 'info',
           children:

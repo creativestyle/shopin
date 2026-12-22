@@ -25,14 +25,14 @@ const charged = {
   id: 'tx-1',
   type: 'Charge',
   state: 'Success',
-  amount: money(2000),
+  amount: { ...money(2000), fractionDigits: 2 },
 }
 /** The shop's mark on an attempt: a Refund it has not accepted yet, for the attempt's own provider id. */
 const refundDue = (interactionId: string) => ({
   id: 'tx-2',
   type: 'Refund',
   state: 'Initial',
-  amount: money(2000),
+  amount: { ...money(2000), fractionDigits: 2 },
   interactionId,
 })
 /** A cart's commercetools Payments (expanded), `ct-pay-1` first: one per attempt, by the provider's id (`interfaceId`). */
@@ -48,7 +48,7 @@ const paymentInfo = (
 const rawCart = {
   id: 'cart-1',
   version: 7,
-  totalPrice: money(2000),
+  totalPrice: { ...money(2000), fractionDigits: 2 },
   lineItems: [],
   paymentInfo: paymentInfo({ interfaceId: 'psp-1' }),
 }
@@ -57,7 +57,7 @@ const rawOrder = {
   version: 1,
   orderNumber: '1001',
   createdAt: '2026-01-01T00:00:00.000Z',
-  totalPrice: money(2000),
+  totalPrice: { ...money(2000), fractionDigits: 2 },
   lineItems: [],
   orderState: 'Open',
   paymentInfo: paymentInfo({ interfaceId: 'psp-1', transactions: [charged] }),
@@ -299,8 +299,14 @@ describe('commercetools PaidOrderService.createOrder', () => {
   })
 
   for (const [label, cart] of [
-    ['total', { ...rawCart, totalPrice: money(2500) }],
-    ['currency', { ...rawCart, totalPrice: money(2000, 'USD') }],
+    [
+      'total',
+      { ...rawCart, totalPrice: { ...money(2500), fractionDigits: 2 } },
+    ],
+    [
+      'currency',
+      { ...rawCart, totalPrice: { ...money(2000, 'USD'), fractionDigits: 2 } },
+    ],
   ] as const) {
     it(`orders nothing when the cart ${label} is not what was paid`, async () => {
       const { service, post } = createService({ cart: async () => cart })
@@ -936,8 +942,13 @@ describe('commercetools PaidOrderService.markRefundDue and an order being create
   })
 
   it("keeps a mark from before when the cart is ordered meanwhile: that order is another payment's", async () => {
+    const other = { interfaceId: 'psp-0', transactions: [charged] }
     const { service, writes } = createService({
-      cart: reads(active(7, marked), ordered(marked)),
+      cart: reads(active(7, other, marked), ordered(other, marked)),
+      order: async () => ({
+        ...rawOrder,
+        paymentInfo: paymentInfo(other, marked),
+      }),
       cartUpdate: async () => {
         throw httpError(409)
       },
@@ -946,6 +957,99 @@ describe('commercetools PaidOrderService.markRefundDue and an order being create
     await service.markRefundDue('cart-1', paid)
 
     assert.deepEqual(writes, ['cart'])
+  })
+
+  it("withdraws a mark from before when the cart is ordered meanwhile and its order names no payment: that order is this payment's", async () => {
+    const { service, writes } = createService({
+      cart: reads(active(7, marked), ordered(marked)),
+      order: async () => ({ ...rawOrder, paymentInfo: paymentInfo(marked) }),
+      cartUpdate: async () => {
+        throw httpError(409)
+      },
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['cart', 'payment'])
+  })
+
+  it("withdraws a mark from before, still Initial, on a cart ordered since whose order names no payment: that order is this payment's", async () => {
+    const { service, paymentPost, writes } = createService({
+      cart: async () => ordered(marked),
+      order: async () => ({ ...rawOrder, paymentInfo: paymentInfo(marked) }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['payment'])
+    assert.partialDeepStrictEqual(onlyArgument(paymentPost), {
+      body: {
+        actions: [
+          {
+            action: 'changeTransactionState',
+            transactionId: 'tx-2',
+            state: 'Failure',
+          },
+        ],
+      },
+    })
+  })
+
+  it('keeps a mark from before on a cart ordered since by another payment', async () => {
+    const other = { interfaceId: 'psp-0', transactions: [charged] }
+    const { service, writes } = createService({
+      cart: async () => ordered(other, marked),
+      order: async () => ({
+        ...rawOrder,
+        paymentInfo: paymentInfo(other, marked),
+      }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, [])
+  })
+
+  it('keeps a mark given back already on a cart ordered since', async () => {
+    const givenBack = {
+      interfaceId: 'psp-1',
+      transactions: [charged, { ...refundDue('psp-1'), state: 'Success' }],
+    }
+    const { service, writes } = createService({
+      cart: async () => ordered(givenBack),
+      order: async () => ({ ...rawOrder, paymentInfo: paymentInfo(givenBack) }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, [])
+  })
+
+  it('leaves an active cart alone for an attempt already given back: its recalculation would only change the cart', async () => {
+    const { service, writes } = createService({
+      cart: async () =>
+        active(7, {
+          interfaceId: 'psp-1',
+          transactions: [charged, { ...refundDue('psp-1'), state: 'Success' }],
+        }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, [])
+  })
+
+  it('leaves an active cart that keeps refusing its recalculation (400) as it is after three tries, so the payment can be given back', async () => {
+    const { service, writes } = createService({
+      cart: async () => active(7),
+      cartUpdate: async () => {
+        throw httpError(400)
+      },
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['payment', 'cart', 'cart', 'cart'])
   })
 
   it('gives up after three changed carts, as a conflict', async () => {

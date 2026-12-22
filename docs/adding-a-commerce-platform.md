@@ -67,8 +67,9 @@ discount is at most `subtotal` plus full shipping, and the rows add up to `grand
 Shipping one cart to several addresses is optional: a cart service that has `setShippingSplit`,
 `setSplitShippingMethod` and `removeShippingSplit` (all three) and answers `splittable: true` on a cart gets the
 checkout's "Ship to several addresses"; `getShippingMethods` with a split key answers that address's methods, and the
-cart and order carry `shippingSplit` (address, delivery method and the quantity of each line per address). One
-without them leaves all three out. The rules, which the mock's `cart.service.ts` follows:
+cart and order carry `shippingSplit` (address, delivery method and the quantity of each line per address). Each
+delivery of such an order names the address it went to in `shippingKey` (that address's `shippingSplit` key), so
+order detail lists it under that address. One without them leaves all three out. The rules, which the mock's `cart.service.ts` follows:
 
 - A split replaces the previous one, its delivery methods included, and unsets the cart's single method. Each new
   address starts with your default method for it, or none: the checkout preselects the default either way.

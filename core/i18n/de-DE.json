@@ -40,6 +40,8 @@
     "welcomeMessage": "Willkommen in unserer Anwendung!",
     "yes": "Ja",
     "no": "Nein",
+    "retry": "Erneut versuchen",
+    "retrying": "Wird erneut versucht...",
     "description": "Ihre E-Commerce-Plattform mit einem modernen Design-System.",
     "skipToContent": "Zum Hauptinhalt springen",
     "homepage": "Startseite",
@@ -96,6 +98,7 @@
     "errors": {
       "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
       "internalServerError": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+      "loadFailed": "Diese Seite konnte nicht geladen werden.",
       "validationFailed": "Bitte überprüfen Sie Ihre Eingabe."
     }
   },
@@ -650,6 +653,8 @@
     "shippingAddress": "Versandadresse",
     "billingAddress": "Rechnungsadresse",
     "deliveries": "Lieferungen",
+    "deliveriesTo": "Lieferungen an {address}",
+    "otherDeliveries": "Weitere Lieferungen",
     "deliveryNumber": "Lieferung {number}",
     "deliveryShippedOn": "Versendet am {date}",
     "parcels": "Pakete",
@@ -984,7 +989,7 @@
     }
   },
   "shippingSplit": {
-    "heading": "Lieferung {number}",
+    "heading": "Adresse {number}",
     "line": "{quantity} × {name}",
     "method": "Versandart: {name}"
   }

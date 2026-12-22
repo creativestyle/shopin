@@ -5,7 +5,10 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common'
-import { InsufficientStockError } from '@core/contracts/cart/cart'
+import {
+  InsufficientStockError,
+  linesAboveStock,
+} from '@core/contracts/cart/cart'
 import { outOfStockLines } from '@core/contracts/order/order-out-of-stock'
 import { PaidOrderService, ProductService } from '../services'
 import { CartPaymentService } from '../services/cart-payment.service'
@@ -335,6 +338,7 @@ describe('mock paid order and stock', () => {
       cartId: id,
       lineIds: (await service.getCart(id)).lineItems.map((l) => l.id),
       paidOrder,
+      cart: () => service.getCart(id),
       order: () =>
         paidOrder.createOrder(id, { id: `pay-${id}`, amount, status: 'paid' }),
     }
@@ -372,6 +376,24 @@ describe('mock paid order and stock', () => {
       linesOf(error)?.map((line) => line.lineItemId),
       lineIds
     )
+  })
+
+  it('names the same lines before payment (linesAboveStock) as the order refusal, a line without a variant counted as the default one', async () => {
+    const { productId, variantId } = await partlySoldOut()
+    const { lineIds, cart, order } = await cartReadyToOrder([
+      { productId, quantity: 1 },
+      { productId, variantId, quantity: 1 },
+    ])
+    setStock(variantId, 1)
+
+    const beforePayment = linesAboveStock((await cart()).lineItems)
+    const error = await order().catch((caught: unknown) => caught)
+
+    assert.deepEqual([...beforePayment.keys()], lineIds)
+    assert.deepEqual(linesOf(error), [
+      { lineItemId: lineIds[0], availableQuantity: 1 },
+      { lineItemId: lineIds[1], availableQuantity: 1 },
+    ])
   })
 
   it('orders a cart within the stock without deducting it, so the fixtures stay as they are', async () => {

@@ -1,6 +1,5 @@
 export {
   LEVEL_TO_SEVERITY,
-  REDACT_PATHS,
   REDACT_CENSOR,
   LOG_LEVELS,
   type LogLevel,
@@ -12,8 +11,9 @@ export {
   getGcpSeverity,
   generateCorrelationId,
   isValidCorrelationId,
-  createRedactConfig,
   createGcpFormatters,
   createTimestamp,
   createPrettyTransport,
 } from "./helpers";
+
+export { scrubLog, scrubLogMethod } from "./scrub";

@@ -43,6 +43,15 @@ async function sentRequest(
   return [url, init]
 }
 
+const secret = process.env.STOREFRONT_REVALIDATE_SECRET
+beforeEach(() => {
+  // Product pages are cached only when an order can expire them
+  process.env.STOREFRONT_REVALIDATE_SECRET = 'shared-secret'
+})
+afterAll(() => {
+  process.env.STOREFRONT_REVALIDATE_SECRET = secret
+})
+
 describe('BFF reads are cached per store', () => {
   it.each([
     ['product page', () => getProductPage('some-product')],
@@ -61,4 +70,29 @@ describe('BFF reads are cached per store', () => {
       )
     }
   )
+})
+
+describe('product page reads', () => {
+  it('are sent with the tag an order of the product expires, in the RFC locale', async () => {
+    const [, init] = await sentRequest('de', () =>
+      getProductPage('some-product')
+    )
+
+    expect(init).toMatchObject({
+      next: {
+        tags: expect.arrayContaining(['product-page:de-DE:some-product']),
+      },
+    })
+  })
+
+  it('are sent uncached without STOREFRONT_REVALIDATE_SECRET', async () => {
+    delete process.env.STOREFRONT_REVALIDATE_SECRET
+
+    const [, init] = await sentRequest('de', () =>
+      getProductPage('some-product')
+    )
+
+    expect(init).toMatchObject({ cache: 'no-store' })
+    expect(init).not.toHaveProperty('next')
+  })
 })

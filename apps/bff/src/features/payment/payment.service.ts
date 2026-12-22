@@ -41,6 +41,8 @@ import type {
 type Settled = {
   status: PaymentReturnResponse['status']
   order?: OrderResponse
+  /** False when an unordered payment is not given back yet and asking again may still give it back. */
+  givenBack?: false
 }
 
 /** The payment this browser started: the one whose return it may settle. */
@@ -333,8 +335,9 @@ export class PaymentService {
    * create the cart's order if the cart's total is still the amount paid (checked and ordered in one step), once:
    * the provider's notification and the shopper's return may come in either order, and both end with the same order.
    * A payment the cart's order does not name (another paid it, or the order was refused) is marked refund due, logged,
-   * then cancelled or refunded through the payment integration and recorded as given back: unordered. `params`: the query of the shopper's
-   * return, if it is one.
+   * then cancelled or refunded through the payment integration and recorded as given back: unordered (`givenBack`
+   * false while a failure other than a refusal leaves it to give back). `params`: the query of the shopper's return,
+   * if it is one.
    */
   async settle(
     paymentId: string,
@@ -372,7 +375,7 @@ export class PaymentService {
           { paymentId, cartId: result.cartId },
           'Ordered after its refund-due mark: not given back'
         )
-        return { status: 'paid', order: now.order }
+        return ordered(now)
       }
       this.logger.error(
         { paymentId, cartId: result.cartId, amount: result.amount },
@@ -386,9 +389,14 @@ export class PaymentService {
             { paymentId, cartId: result.cartId, error },
             'Payment not given back'
           )
-          return undefined
+          // A 4xx is a refusal by the port's definition: asking again would not change it
+          return error instanceof HttpException &&
+            error.getStatus() >= 400 &&
+            error.getStatus() < 500
+            ? ('refused' as const)
+            : undefined
         })
-      if (done) {
+      if (done === 'cancelled' || done === 'refunded') {
         this.logger.log({ paymentId, done }, 'Payment given back')
         // Recorded on the attempt, so nobody gives it back again by hand; a return and a notification at once: as above
         await paidOrderService
@@ -405,16 +413,22 @@ export class PaymentService {
             )
           )
       }
-      return { status: 'unordered' }
+      return done
+        ? { status: 'unordered' }
+        : { status: 'unordered', givenBack: false }
     }
     // The cart's order answers as paid only the payment that paid it; any other payment of it is refunded
     const ordered = async ({
       order,
       paymentId: paidBy,
-    }: PaidOrder): Promise<Settled> =>
-      paidBy === paymentId
-        ? { status: 'paid', order }
-        : unordered('Cart already ordered by another payment')
+    }: PaidOrder): Promise<Settled> => {
+      if (paidBy !== paymentId) {
+        return unordered('Cart already ordered by another payment')
+      }
+      // On every paid answer, in the background: a lost answer may have kept the order from the storefront
+      void this.revalidator.productsOrdered(order)
+      return { status: 'paid', order }
+    }
     const existing = await paidOrderService.findOrder(result.cartId)
     if (existing) {
       return ordered(existing)
@@ -432,9 +446,7 @@ export class PaymentService {
           confirmed
         )
         if (order) {
-          // In the background: the shopper's confirmation does not wait for the storefront
-          void this.revalidator.productsOrdered(order)
-          return { status: 'paid', order }
+          return ordered({ order, paymentId })
         }
       } catch (error) {
         if (!(error instanceof HttpException)) {

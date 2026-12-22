@@ -2,7 +2,7 @@ import type { Faker } from '@faker-js/faker' with {
   'resolution-mode': 'import',
 }
 import { CART_LINE_ITEM_MAX_QUANTITY } from '@config/constants'
-import type { CartResponse } from '@core/contracts/cart/cart'
+import { linesAboveStock, type CartResponse } from '@core/contracts/cart/cart'
 import type { OutOfStockLine } from '@core/contracts/order/order-out-of-stock'
 import { createShopinProductCardForSlug } from '../generators/shopin-product-cards'
 import { getShopinProductVariantSummary } from '../generators/shopin-product-details'
@@ -49,7 +49,10 @@ export function getMockStock(
     : { variantId: resolved, defaultVariantId, availableQuantity }
 }
 
-/** The cart's lines that track stock with it as `maxQuantity`, at most CART_LINE_ITEM_MAX_QUANTITY, as on commercetools. */
+/**
+ * The cart's lines that track stock with it as `maxQuantity`, at most CART_LINE_ITEM_MAX_QUANTITY, as on commercetools,
+ * and the variant they count against as `variantId` (none asked: the default one).
+ */
 export function withLineStock(
   getFaker: () => Faker,
   cart: CartResponse
@@ -61,6 +64,7 @@ export function withLineStock(
       return stock
         ? {
             ...line,
+            variantId: stock.variantId,
             maxQuantity: Math.min(
               stock.availableQuantity,
               CART_LINE_ITEM_MAX_QUANTITY
@@ -71,31 +75,12 @@ export function withLineStock(
   }
 }
 
-/** The lines whose variant the cart holds more of, over all its lines, than its stock now, each with that stock. */
+/** The lines above their stock now, by the rule the BFF checks before payment (linesAboveStock), each with that stock. */
 export function linesOutOfStock(
   getFaker: () => Faker,
-  lines: CartResponse['lineItems']
+  cart: CartResponse
 ): OutOfStockLine[] {
-  const variants = lines.map((line) => ({
-    line,
-    stock: getMockStock(getFaker, line.productId, line.variantId),
-  }))
-  const inCart = (productId: string, variantId: string) =>
-    variants
-      .filter(({ line }) => line.productId === productId)
-      .filter(({ stock }) => stock?.variantId === variantId)
-      .reduce((sum, { line }) => sum + line.quantity, 0)
-  return variants.flatMap(({ line, stock }) =>
-    stock && inCart(line.productId, stock.variantId) > stock.availableQuantity
-      ? [
-          {
-            lineItemId: line.id,
-            availableQuantity: Math.min(
-              stock.availableQuantity,
-              CART_LINE_ITEM_MAX_QUANTITY
-            ),
-          },
-        ]
-      : []
+  return [...linesAboveStock(withLineStock(getFaker, cart).lineItems)].map(
+    ([lineItemId, availableQuantity]) => ({ lineItemId, availableQuantity })
   )
 }

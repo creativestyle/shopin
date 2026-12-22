@@ -1014,7 +1014,8 @@ const PAYMENT_AMOUNT: BasicPriceResponse = {
 
 /**
  * The payment contract: methods, a payment that is open until paid and closed when cancelled, and a paid one given
- * back once however often it is asked. Returns the problems; none when the port holds.
+ * back once however often it is asked, still reading as paid or authorized. Returns the problems; none when the port
+ * holds.
  */
 export async function paymentContract({
   services: { paymentService: payments },
@@ -1136,6 +1137,13 @@ export async function paymentContract({
     const times = await refunds.givenBack(paid)
     expect(times > 0, 'gave nothing back')
     expect(times === 1, `gave the payment back ${times} times`)
+  })
+  await check('getPaymentResult', undefined, async () => {
+    const { status } = await payments.getPaymentResult(paid)
+    expect(
+      status === payment.status,
+      `a ${payment.status} payment given back reads as ${status}`
+    )
   })
   return problems
 }

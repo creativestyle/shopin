@@ -7,8 +7,9 @@ export interface CartPortContractSetup {
   /** The integration's cart port, as the BFF gets it. */
   service: () => CartService | Promise<CartService>
   /**
-   * A new cart that discount codes can match and reduce (e.g. holding an item); returns its id. Its subtotal must be
-   * lower than the two valid codes together, or the cap case proves nothing.
+   * A new cart that discount codes can match and reduce (e.g. holding an item); returns its id. The code cases use it
+   * without a delivery method, so the cap (the subtotal plus shipping) is its subtotal: that must be lower than the two
+   * valid codes together, or the cap case proves nothing.
    */
   newCart: (service: CartService) => Promise<string>
   /**
@@ -170,19 +171,20 @@ export function describeCartPortContract(
       assert.deepEqual(codesOf(await service.getCart(cartId)), [])
     })
 
-    it('shows only the reduction applied, never more than the subtotal', async () => {
+    it('shows only the reduction applied, never more than the subtotal and shipping', async () => {
       const { service, cartId } = await start()
       await service.addDiscountCode(cartId, first)
 
-      const { subtotal, discountAmount } = await service.addDiscountCode(
-        cartId,
-        second
-      )
+      const { subtotal, shippingInfo, discountAmount } =
+        await service.addDiscountCode(cartId, second)
 
       const discount = discountAmount?.regularPriceInCents ?? 0
+      const charged =
+        subtotal.regularPriceInCents +
+        (shippingInfo?.price.regularPriceInCents ?? 0)
       assert.ok(
-        discount <= subtotal.regularPriceInCents,
-        `discount ${discount} exceeds subtotal ${subtotal.regularPriceInCents}`
+        discount <= charged,
+        `discount ${discount} exceeds subtotal and shipping ${charged}`
       )
     })
   })

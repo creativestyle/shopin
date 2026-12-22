@@ -60,6 +60,14 @@ describe('commercetools CartService creating a cart', () => {
     assert.equal(sentMode(), 'ReserveOnOrder')
   })
 
+  it('creates the cart in ReserveOnOrder when the mode is not injected', async () => {
+    const { service, sentMode } = createService()
+
+    await service.createCart()
+
+    assert.equal(sentMode(), 'ReserveOnOrder')
+  })
+
   it('creates the cart in the mode the options name', async () => {
     const { service, sentMode } = createService({ inventoryMode: 'TrackOnly' })
 

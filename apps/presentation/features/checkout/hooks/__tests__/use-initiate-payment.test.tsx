@@ -154,7 +154,16 @@ describe('useInitiatePayment', () => {
   })
 
   describe('lines above their stock', () => {
-    const line = (id: string, name: string) => ({ id, name, quantity: 2 })
+    const line = (id: string, name: string, ...values: string[]) => ({
+      id,
+      name,
+      quantity: 2,
+      variantAttributes: values.map((value) => ({
+        name: 'size',
+        label: 'Size',
+        value,
+      })),
+    })
 
     /** The hook and the cart query, whose second read answers `refetched`. */
     function renderWithCart(refetched: unknown) {
@@ -203,6 +212,33 @@ describe('useInitiatePayment', () => {
       expect(addToast).toHaveBeenCalledWith({
         type: 'info',
         children: 'checkout.quantityAboveStock {"items":"Shirt and Cap"}',
+      })
+    })
+
+    it('names each short line with its variant values, two lines of one variant once', async () => {
+      mockInitiatePayment.mockRejectedValue(
+        new QuantityAboveStockRefusal(['line-1', 'line-2', 'line-3'])
+      )
+      const refetched = {
+        id: 'cart-1',
+        lineItems: [
+          line('line-1', 'Shirt', 'Blue', 'M'),
+          line('line-2', 'Shirt', 'Blue', 'L'),
+          line('line-3', 'Shirt', 'Blue', 'M'),
+          line('line-4', 'Shirt', 'Blue', 'S'),
+        ],
+      }
+      const { payment, cart } = renderWithCart(refetched)
+      await waitFor(() => expect(cart.current).toBeDefined())
+
+      await act(async () => {
+        await payment.current.handleInitiatePayment()
+      })
+
+      expect(addToast).toHaveBeenCalledWith({
+        type: 'info',
+        children:
+          'checkout.quantityAboveStock {"items":"Shirt (Blue, M) and Shirt (Blue, L)"}',
       })
     })
 

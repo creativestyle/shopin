@@ -4,10 +4,10 @@ import { StorefrontRevalidator } from '../storefront-revalidator'
 const order = {
   id: 'order-1',
   lineItems: [
-    { productSlug: 'shirt' },
-    { productSlug: 'mug' },
-    { productSlug: 'shirt' },
-    {},
+    { productId: 'p-shirt', productSlug: 'shirt' },
+    { productId: 'p-mug', productSlug: 'mug' },
+    { productId: 'p-shirt', productSlug: 'shirt' },
+    { productId: 'p-none' },
   ],
 } as never
 
@@ -37,7 +37,7 @@ describe('StorefrontRevalidator', () => {
     jest.restoreAllMocks()
   })
 
-  it("posts the order's slugs once each, in the request's language, with the shared secret", async () => {
+  it("posts each product once, by its slug in the request's language when its line has none per locale, with the shared secret", async () => {
     await createRevalidator().productsOrdered(order)
 
     expect(fetch).toHaveBeenCalledTimes(1)
@@ -49,9 +49,62 @@ describe('StorefrontRevalidator', () => {
     expect(init.method).toBe('POST')
     expect(init.headers).toMatchObject({ authorization: 'Bearer secret' })
     expect(JSON.parse(init.body)).toEqual({
-      locale: 'de-DE',
-      slugs: ['shirt', 'mug'],
+      products: [
+        { slugByLocale: { 'de-DE': 'shirt' } },
+        { slugByLocale: { 'de-DE': 'mug' } },
+      ],
     })
+  })
+
+  it("posts a line's slug in every shop locale, whatever the request's language", async () => {
+    await createRevalidator().productsOrdered({
+      id: 'order-3',
+      lineItems: [
+        {
+          productId: 'p-shirt',
+          productSlug: 'hemd',
+          slugByLocale: {
+            'en-US': 'shirt',
+            'de-DE': 'hemd',
+            'fr-FR': 'chemise',
+          },
+        },
+        // Sold in one store only: no slug in the request's language
+        {
+          productId: 'p-mug',
+          productSlug: 'tasse',
+          slugByLocale: { 'en-US': 'mug' },
+        },
+        // Only languages the shop does not serve
+        {
+          productId: 'p-cap',
+          productSlug: 'kappe',
+          slugByLocale: { 'fr-FR': 'casquette' },
+        },
+      ],
+    } as never)
+
+    const [, init] = fetch.mock.calls[0] as [URL, { body: string }]
+    expect(JSON.parse(init.body)).toEqual({
+      products: [
+        { slugByLocale: { 'en-US': 'shirt', 'de-DE': 'hemd' } },
+        { slugByLocale: { 'en-US': 'mug' } },
+        { slugByLocale: { 'de-DE': 'kappe' } },
+      ],
+    })
+  })
+
+  it('posts at most 100 products', async () => {
+    await createRevalidator().productsOrdered({
+      id: 'order-4',
+      lineItems: Array.from({ length: 101 }, (_, i) => ({
+        productId: `p-${i}`,
+        productSlug: `slug-${i}`,
+      })),
+    } as never)
+
+    const [, init] = fetch.mock.calls[0] as [URL, { body: string }]
+    expect(JSON.parse(init.body).products).toHaveLength(100)
   })
 
   it('tries again after a server error or no answer, then stops at success', async () => {
@@ -99,7 +152,7 @@ describe('StorefrontRevalidator', () => {
   it('calls nothing for an order whose lines name no slug', async () => {
     await createRevalidator().productsOrdered({
       id: 'order-2',
-      lineItems: [{}],
+      lineItems: [{ productId: 'p-1' }],
     } as never)
 
     expect(fetch).not.toHaveBeenCalled()

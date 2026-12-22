@@ -6,6 +6,6 @@ export const descriptor = defineIntegration({
   description:
     'A demo payment page that lets you approve or decline the payment. No account needed.',
   env: [],
-  optionalEnv: ['FRONTEND_URL', 'MOCK_PSP_TEST_HOOKS'],
+  optionalEnv: ['FRONTEND_URL'],
   options: {},
 })

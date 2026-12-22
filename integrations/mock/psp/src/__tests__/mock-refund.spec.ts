@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { NotFoundException } from '@nestjs/common'
-import { PaymentService } from '../port'
-import { MockPspHooksController } from '../port/test-hooks/mock-psp-hooks.controller'
+import { PaymentService, refundsOf } from '../port'
 
 const amount = { regularPriceInCents: 1990, currency: 'EUR', fractionDigits: 2 }
 const payments = new PaymentService(
   { getCurrentLanguage: () => 'en-US' } as never,
   { get: () => undefined } as never
 )
-const hooks = (value?: string) =>
-  new MockPspHooksController({ get: () => value } as never)
 
 async function paidPayment() {
   const { paymentId } = await payments.createPayment({
@@ -32,20 +28,13 @@ describe('the mock psp refunds', () => {
       )
     }
 
-    assert.deepEqual(hooks('true').refunds(id), [
+    assert.deepEqual(refundsOf(id), [
       { paymentId: id, cartId: 'cart-1', amount, kind: 'refunded' },
     ])
     assert.equal((await payments.getPaymentResult(id)).status, 'paid')
   })
 
-  it('serves no refund of a payment it did not give back', async () => {
-    assert.deepEqual(hooks('true').refunds(await paidPayment()), [])
-  })
-
-  it('are not served unless MOCK_PSP_TEST_HOOKS is exactly true', async () => {
-    const id = await paidPayment()
-    for (const value of [undefined, '', 'false', '1', 'TRUE']) {
-      assert.throws(() => hooks(value).refunds(id), NotFoundException)
-    }
+  it('records no refund of a payment it did not give back', async () => {
+    assert.deepEqual(refundsOf(await paidPayment()), [])
   })
 })

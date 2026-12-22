@@ -68,7 +68,10 @@ import {
   type ShopCartUpdateAction,
 } from '../schemas/cart-update-action'
 import { CartShippingMode } from '../config/shipping-mode'
-import { CartInventoryMode } from '../config/inventory-mode'
+import {
+  CartInventoryMode,
+  resolveInventoryMode,
+} from '../config/inventory-mode'
 import {
   currentEntries,
   rebuildShipping,
@@ -94,6 +97,13 @@ function allLines(cart: CartApiResponse) {
     lineItemId: id,
     quantity,
   }))
+}
+
+function removeDiscountCodeAction(id: string): CartUpdateAction {
+  return {
+    action: 'removeDiscountCode',
+    discountCode: { typeId: 'discount-code', id },
+  }
 }
 
 const ADDRESS_FIELDS = [
@@ -137,7 +147,7 @@ export class CartService {
     private readonly stores: CommercetoolsStores,
     // Absent where a test builds the service by hand: carts are then created in `Single` mode
     @Optional() private readonly shippingMode?: CartShippingMode,
-    // Absent where a test builds the service by hand: carts are then created in `TrackOnly` mode
+    // Absent where a test builds the service by hand: carts are then created in the default mode (`ReserveOnOrder`)
     @Optional() private readonly inventoryMode?: CartInventoryMode
   ) {}
 
@@ -493,7 +503,8 @@ export class CartService {
         body: {
           currency,
           country,
-          inventoryMode: this.inventoryMode?.mode ?? 'TrackOnly',
+          inventoryMode:
+            this.inventoryMode?.mode ?? resolveInventoryMode(undefined),
           shippingMode: this.shippingMode?.mode ?? 'Single',
         },
       })
@@ -1066,12 +1077,7 @@ export class CartService {
     }: AddDiscountCodeOptions = {}
   ): Promise<CartResponse> {
     const actions: CartUpdateAction[] = [
-      ...replaceDiscountCodeIds.map(
-        (id): CartUpdateAction => ({
-          action: 'removeDiscountCode',
-          discountCode: { typeId: 'discount-code', id },
-        })
-      ),
+      ...replaceDiscountCodeIds.map(removeDiscountCodeAction),
       { action: 'addDiscountCode', code },
     ]
 
@@ -1093,7 +1099,10 @@ export class CartService {
     const rawCart = CartApiResponseSchema.parse(responseBody)
     const rejection = findRejectedDiscountCode(rawCart, code)
     if (rejection) {
-      await this.removeDiscountCode(cartId, rejection.id).catch((error) => {
+      // Its answer is dropped, so no stock is read for it
+      await this.updateCartWithActionsRaw(cartId, [
+        removeDiscountCodeAction(rejection.id),
+      ]).catch((error) => {
         // The code stays on the cart; it maps as not applied, so it can still be removed.
         Logger.warn(
           `Failed to roll back discount code ${rejection.id} on cart ${cartId}`,
@@ -1104,22 +1113,19 @@ export class CartService {
       throw new DiscountCodeError(rejection.reason)
     }
 
-    return this.mapCart(rawCart, await this.getCurrentLanguage())
+    // With stock, as after a quantity change: the answer replaces the cart the shopper sees
+    return this.mapCart(rawCart, await this.getCurrentLanguage(), true)
   }
 
   async removeDiscountCode(
     cartId: string,
     discountCodeId: string
   ): Promise<CartResponse> {
-    const actionData: CartUpdateAction = {
-      action: 'removeDiscountCode',
-      discountCode: {
-        typeId: 'discount-code',
-        id: discountCodeId,
-      },
-    }
-
-    return this.updateCartWithAction(cartId, actionData)
+    return this.updateCartWithAction(
+      cartId,
+      removeDiscountCodeAction(discountCodeId),
+      true
+    )
   }
 
   /** The first field on a cart without a custom Type sets the cart Type; null removes a field. */

@@ -1,6 +1,11 @@
 /** Shared port/URL constants for the e2e harness.
  *  APP_PORT uses 3100 (not 3000) so the e2e server never conflicts with a
  *  co-running `next dev` or `next start` on the default dev port. */
+import {
+  SYNTHETIC_TRAFFIC_HEADER,
+  SYNTHETIC_TRAFFIC_VALUE,
+} from '@config/constants'
+
 export const APP_PORT = 3100
 export const MOCK_BFF_PORT = 3001
 export const FAKE_CMS_PORT = 3002
@@ -25,6 +30,11 @@ export const USES_EXTERNAL_STACK = Boolean(
   process.env.E2E_STOREFRONT_URL && process.env.E2E_BFF_URL
 )
 
+/** Every journey and smoke request is synthetic traffic: tagged in logs and spans, kept out of analytics. */
+export const SYNTHETIC_TRAFFIC_HEADERS = {
+  [SYNTHETIC_TRAFFIC_HEADER]: SYNTHETIC_TRAFFIC_VALUE,
+}
+
 /** A second platform storefront, started in maintenance mode (MAINTENANCE_MODE is read at start). */
 export const MAINTENANCE_APP_PORT = 3300
 export const MAINTENANCE_APP_BASE = `http://localhost:${MAINTENANCE_APP_PORT}`
@@ -33,3 +43,6 @@ export const E2E_MAINTENANCE_BYPASS_SECRET =
 
 /** The draft secret used in .env.e2e and minted in test helpers. */
 export const E2E_DRAFT_SECRET = 'e2e-test-secret-do-not-use-in-prod'
+
+/** The storefront revalidation secret in .env.e2e, given to the journey stack's BFF too. */
+export const E2E_REVALIDATE_SECRET = 'e2e-revalidate-secret-do-not-use-in-prod'

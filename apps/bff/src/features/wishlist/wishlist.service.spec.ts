@@ -1,8 +1,11 @@
-import { NotFoundException } from '@nestjs/common'
+import { Logger, NotFoundException } from '@nestjs/common'
 import { WishlistService } from './wishlist.service'
 
 const STALE_ID = 'stale-wishlist'
 const FRESH_ID = 'fresh-wishlist'
+
+/** A platform failure whose text holds a shopper's name and phone. */
+const PERSONAL_FAILURE = new Error('Jane Doe, +49 170 1234567: request failed')
 
 function createWishlist(id: string) {
   return { id, version: 1, items: [], itemCount: 0 }
@@ -25,6 +28,8 @@ describe('WishlistService', () => {
   }
   let tokenProvider: { getAuthStatus: jest.Mock }
   let service: WishlistService
+
+  afterEach(() => jest.restoreAllMocks())
 
   beforeEach(() => {
     dataSourceWishlistService = {
@@ -130,5 +135,32 @@ describe('WishlistService', () => {
 
     expect(dataSourceWishlistService.getWishlist).not.toHaveBeenCalled()
     expect(wishlistIdService.deleteGuestWishlistId).not.toHaveBeenCalled()
+  })
+
+  it('logs a failed guest wishlist fetch with its error, keeping the error text out of the message', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
+    dataSourceWishlistService.getWishlist.mockRejectedValue(PERSONAL_FAILURE)
+
+    await expect(service.getGuestWishlistItemsForMerge()).resolves.toEqual([])
+
+    expect(warn).toHaveBeenCalledWith(
+      { err: PERSONAL_FAILURE },
+      'Failed to fetch guest wishlist items for merge'
+    )
+  })
+
+  it('logs a guest item that failed to merge with its error, keeping the error text out of the message', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
+    dataSourceWishlistService.getOrCreateWishlist.mockResolvedValue(
+      createWishlist(FRESH_ID)
+    )
+    dataSourceWishlistService.addToWishlist.mockRejectedValue(PERSONAL_FAILURE)
+
+    await service.setupWishlistAfterLogin(undefined, [{ productId: 'p1' }])
+
+    expect(warn).toHaveBeenCalledWith(
+      { err: PERSONAL_FAILURE },
+      'Failed to merge product p1 from guest wishlist'
+    )
   })
 })
