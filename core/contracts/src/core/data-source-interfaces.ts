@@ -390,6 +390,17 @@ export interface PaymentService {
    * provider refuses (it was paid meanwhile). Not a void or a refund.
    */
   cancelPayment(paymentId: string): Promise<boolean>
+  /**
+   * Gives a confirmed payment back in full, for a payment that ended in no order: voids an authorized one
+   * (`cancelled`), refunds a paid one (`refunded`). Idempotent: asked again for the same payment (return and
+   * notification, retries) it voids or refunds once and answers the same. A 4xx HttpException for a payment it does
+   * not know (NotFoundException) or that is not paid or authorized; anything else may be asked again later. A payment
+   * given back still reads as it was confirmed (`paid` or `authorized`) in getPaymentResult: the BFF reads it again
+   * on a later return or notification, and any other status would tell the shopper the payment failed.
+   */
+  cancelOrRefundPayment(
+    payment: ConfirmedPayment
+  ): Promise<'cancelled' | 'refunded'>
 }
 
 /** A payment the payment integration confirmed: what the order records as the payment that paid it. */
@@ -422,10 +433,17 @@ export interface PaidOrderService {
     payment: ConfirmedPayment
   ): Promise<OrderResponse | null>
   /**
-   * Marks the cart's attempt of `payment.id` refund due, durably: it is never ordered after this. Repeating it changes
-   * nothing; an id with no attempt on the cart is left alone.
+   * Marks the cart's attempt of `payment.id` refund due, durably: it is never ordered after this, not even by an order
+   * already being created. An attempt that ordered the cart (that order landed first) is left alone, and the cart's
+   * order still names it. Repeating it changes nothing; an id with no attempt on the cart is left alone.
    */
   markRefundDue(cartId: string, payment: ConfirmedPayment): Promise<void>
+  /**
+   * Records that the payment integration gave `payment` back (`cancelOrRefundPayment` answered), settling its
+   * refund-due mark; the attempt stays refund due. Repeating it changes nothing; an attempt not marked refund due is
+   * left alone. ConflictException when the payment changed meanwhile.
+   */
+  markRefunded(cartId: string, payment: ConfirmedPayment): Promise<void>
 }
 
 export interface OrderService {

@@ -10,12 +10,14 @@ import { expect, test } from '../support/fixtures'
 import {
   applyPromoCode,
   cartPage,
-  expectCartAmounts,
   expectHomePage,
+  expectSummaryAmounts,
+  layout,
   promoCodeSection,
-  readCartAmounts,
   readCartLineNames,
+  readSummaryAmounts,
   removeCartLine,
+  summaryRow,
 } from '../support/pages'
 import { t } from '../support/i18n'
 import { INVALID_DISCOUNT_CODE, TEST_DATA } from '../support/test-data'
@@ -27,15 +29,16 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
     async ({ page }) => {
       await addProductToCart(page)
       const [name] = await readCartLineNames(page, 1)
-      const { subtotal } = await readCartAmounts(page)
+      const { subtotal } = await readSummaryAmounts(layout.main(page))
 
       await cartPage.increaseLineQuantity(page, name, 2).click()
 
       await expect(cartPage.lineQuantity(page, name)).toHaveValue('2')
       await expect(cartPage.heading(page, 2)).toBeVisible()
-      await expectCartAmounts(page, {
+      await expectSummaryAmounts(layout.main(page), {
         subtotal: 2 * subtotal,
         discount: 0,
+        orderDiscount: 0,
         total: 2 * subtotal,
       })
     }
@@ -66,7 +69,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
       const { code, discount } = TEST_DATA.discountCode
       await addProductToCart(page)
       await readCartLineNames(page, 1)
-      const { subtotal } = await readCartAmounts(page)
+      const { subtotal } = await readSummaryAmounts(layout.main(page))
 
       await applyPromoCode(page, code)
 
@@ -74,9 +77,31 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
         t('cart.promoCode.success')
       )
       await expect(promoCodeSection.applied(page, code)).toBeVisible()
-      await expectCartAmounts(page, {
+      await expectSummaryAmounts(layout.main(page), {
         subtotal,
         discount: discount(subtotal),
+        orderDiscount: 0,
+        total: subtotal - discount(subtotal),
+      })
+    }
+  )
+
+  test(
+    'a promo code on the order total shows an order discount and lowers the total',
+    { tag: ['@desktop', '@priority-medium', '@unverified'] },
+    async ({ page }) => {
+      const { code, discount } = TEST_DATA.orderDiscountCode
+      await addProductToCart(page)
+      await readCartLineNames(page, 1)
+      const { subtotal } = await readSummaryAmounts(layout.main(page))
+
+      await applyPromoCode(page, code)
+
+      await expect(promoCodeSection.applied(page, code)).toBeVisible()
+      await expectSummaryAmounts(layout.main(page), {
+        subtotal,
+        discount: 0,
+        orderDiscount: discount(subtotal),
         total: subtotal - discount(subtotal),
       })
     }
@@ -88,7 +113,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
     async ({ page }) => {
       await addProductToCart(page)
       await readCartLineNames(page, 1)
-      const amounts = await readCartAmounts(page)
+      const amounts = await readSummaryAmounts(layout.main(page))
 
       await applyPromoCode(page, INVALID_DISCOUNT_CODE)
 
@@ -99,9 +124,9 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
         INVALID_DISCOUNT_CODE
       )
       await expect(
-        cartPage.summaryRow(page, 'cart.summary.discount')
+        summaryRow(layout.main(page), 'cart.summary.discount')
       ).toBeHidden()
-      await expectCartAmounts(page, amounts)
+      await expectSummaryAmounts(layout.main(page), amounts)
     }
   )
 
@@ -114,7 +139,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
       await applyDiscountCode(bffApi(page.context().request), code)
       await readCartLineNames(page, 1)
       await expect(promoCodeSection.applied(page, code)).toBeVisible()
-      const { subtotal } = await readCartAmounts(page)
+      const { subtotal } = await readSummaryAmounts(layout.main(page))
 
       await promoCodeSection.remove(page, code).click()
 
@@ -123,9 +148,14 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
       )
       await expect(promoCodeSection.input(page)).toBeVisible()
       await expect(
-        cartPage.summaryRow(page, 'cart.summary.discount')
+        summaryRow(layout.main(page), 'cart.summary.discount')
       ).toBeHidden()
-      await expectCartAmounts(page, { subtotal, discount: 0, total: subtotal })
+      await expectSummaryAmounts(layout.main(page), {
+        subtotal,
+        discount: 0,
+        orderDiscount: 0,
+        total: subtotal,
+      })
     }
   )
 })

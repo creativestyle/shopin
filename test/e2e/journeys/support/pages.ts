@@ -9,6 +9,7 @@ import {
   type BrowserContext,
   type Locator,
   type Page,
+  type Response,
 } from '@playwright/test'
 import {
   ITEMS_PER_PAGE,
@@ -19,6 +20,11 @@ import {
 } from '@config/constants'
 import { STOREFRONT_URL } from '../../config'
 import { INJECTED_FAULT_MESSAGE } from '../../fault-proxy/server'
+import {
+  gzippedBytes,
+  KB,
+  ROUTE_FIRST_LOAD_JS_KB,
+} from '../../performance/budgets'
 import type { Account } from './fixtures'
 import type { FaultProxy } from './faults'
 import {
@@ -554,9 +560,12 @@ export const productPage = {
       .getByText(startsWith(t('product.buyBox.omnibusPrice'))),
 }
 
-/** The amount of a price text in minor units, to compare two prices of one currency. */
+/** An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents. */
+const toCents = (amount: string) => Number(amount.replace(/\D/g, ''))
+
+/** The amount of a price element's text, in cents. */
 const amountOf = async (price: Locator) =>
-  Number(((await price.textContent()) ?? '').replace(/\D/g, ''))
+  toCents((await price.textContent()) ?? '')
 
 /** A price in minor units as the storefront prints it in `locale` and its store's currency, e.g. 12,34 € in de-DE. */
 function formatPrice(priceInCents: number, locale: Locale) {
@@ -1192,9 +1201,6 @@ export const cartPage = {
         `${t('cart.item.unitPrice', {}, locale)}: ${formatPrice(priceInCents, locale)} ${t('cart.item.perUnit', {}, locale)}`,
         { exact: true }
       ),
-  /** A row of the cart's price summary by its label key, e.g. `cart.summary.discount`. */
-  summaryRow: (page: Page, labelKey: string) =>
-    layout.main(page).getByText(summaryRowText(labelKey)),
 }
 
 /** Opens the cart, checks it has `count` lines and returns their product names, as the cart shows them. */
@@ -1217,9 +1223,88 @@ export async function expectCartLines(page: Page, names: string[]) {
   }
 }
 
-/** Text of a price summary row: its label, then an amount (captured: digits, no letters, any currency sign). */
+/** An amount as a price summary prints it: digits, no letters, any currency sign. */
+const SUMMARY_AMOUNT = '[^\\p{L}]*\\d[^\\p{L}]*'
+
+/** Text of a price summary row: its label, then an amount (captured). */
 const summaryRowText = (labelKey: string) =>
-  new RegExp(`^${escapeRegExp(t(labelKey))}\\s*([^\\p{L}]*\\d[^\\p{L}]*)$`, 'u')
+  new RegExp(`^${escapeRegExp(t(labelKey))}\\s*(${SUMMARY_AMOUNT})$`, 'u')
+
+/** Text of the shipping row with a shipping discount: the label, the named full price, then the named reduced one. */
+const discountedShippingRowText = () =>
+  new RegExp(
+    `^${escapeRegExp(t('cart.summary.shipping'))}\\s*${escapeRegExp(t('common.originalPrice'))}\\s*${SUMMARY_AMOUNT}\\s*${escapeRegExp(t('common.reducedPrice'))}\\s*${SUMMARY_AMOUNT}$`,
+    'u'
+  )
+
+/** A row of the price summary inside `scope` by its label key, e.g. `cart.summary.discount`. */
+export const summaryRow = (scope: Locator, labelKey: string) =>
+  scope.getByText(summaryRowText(labelKey))
+
+/** Pattern source of a price as the storefront prints it; without an amount, any amount (captured). */
+const amountPattern = (amount?: string) =>
+  // Any spaces match: some currencies use non-breaking ones
+  amount ? escapeRegExp(amount).replace(/\s+/g, '\\s+') : '(.+?)'
+
+/** Text of a price summary's total row; without an amount, any amount (captured). */
+const totalRowText = (amount?: string) =>
+  new RegExp(
+    `^${escapeRegExp(t('cart.summary.total'))}\\s*\\(${escapeRegExp(
+      t('cart.summary.taxNote')
+    )}\\)\\s*${amountPattern(amount)}\\s*$`
+  )
+
+/** The total row of the price summary inside `scope`. */
+export const summaryTotal = (scope: Locator, amount?: string) =>
+  scope.getByText(totalRowText(amount))
+
+/** Reads the total of the price summary inside `scope`, to compare it with another summary's. */
+export const readTotal = (scope: Locator) =>
+  readMatch(summaryTotal(scope), totalRowText(), 'summary total')
+
+/** Amounts of a price summary, in cents; a discount without its row is 0. */
+export interface SummaryAmounts {
+  subtotal: number
+  discount: number
+  orderDiscount: number
+  total: number
+}
+
+/** Reads the amount of the price summary row `labelKey` inside `scope`, in cents. */
+export const readSummaryRow = async (scope: Locator, labelKey: string) =>
+  toCents(
+    await readMatch(
+      summaryRow(scope, labelKey),
+      summaryRowText(labelKey),
+      labelKey
+    )
+  )
+
+/** Reads the subtotal, discount and order discount (0 without their rows) and total of the price summary inside `scope`. */
+export async function readSummaryAmounts(
+  scope: Locator
+): Promise<SummaryAmounts> {
+  const optionalRowAmount = async (labelKey: string) =>
+    (await summaryRow(scope, labelKey).count()) > 0
+      ? readSummaryRow(scope, labelKey)
+      : 0
+  return {
+    subtotal: await readSummaryRow(scope, 'cart.summary.subtotal'),
+    discount: await optionalRowAmount('cart.summary.discount'),
+    orderDiscount: await optionalRowAmount('cart.summary.orderDiscount'),
+    total: toCents(await readTotal(scope)),
+  }
+}
+
+/** Checks, retrying, that the price summary inside `scope` shows these amounts. */
+export async function expectSummaryAmounts(
+  scope: Locator,
+  amounts: SummaryAmounts
+) {
+  await expect
+    .poll(() => readSummaryAmounts(scope), { message: 'price summary amounts' })
+    .toEqual(amounts)
+}
 
 /** The promo code field in the cart summary: an accordion, open while a code is applied. */
 export const promoCodeSection = {
@@ -1269,42 +1354,6 @@ export async function applyPromoCode(page: Page, code: string) {
   await promoCodeSection.opener(page).click()
   await promoCodeSection.input(page).fill(code)
   await promoCodeSection.apply(page).click()
-}
-
-/** Amounts of the cart page's price summary, in cents. */
-export interface CartAmounts {
-  subtotal: number
-  discount: number
-  total: number
-}
-
-/** An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents. */
-const toCents = (amount: string) => Number(amount.replace(/\D/g, ''))
-
-/** Reads the cart page's subtotal, discount (0 without its row) and total. */
-export async function readCartAmounts(page: Page): Promise<CartAmounts> {
-  const rowAmount = async (labelKey: string) =>
-    toCents(
-      await readMatch(
-        cartPage.summaryRow(page, labelKey),
-        summaryRowText(labelKey),
-        labelKey
-      )
-    )
-  const hasDiscount =
-    (await cartPage.summaryRow(page, 'cart.summary.discount').count()) > 0
-  return {
-    subtotal: await rowAmount('cart.summary.subtotal'),
-    discount: hasDiscount ? await rowAmount('cart.summary.discount') : 0,
-    total: toCents(await readTotal(layout.main(page))),
-  }
-}
-
-/** Checks, retrying, that the cart page's summary shows these amounts. */
-export async function expectCartAmounts(page: Page, amounts: CartAmounts) {
-  await expect
-    .poll(() => readCartAmounts(page), { message: 'cart summary amounts' })
-    .toEqual(amounts)
 }
 
 /** The wishlist: a product card per item, titled with the item count. */
@@ -1825,6 +1874,35 @@ export const checkoutPages = {
   /** The product links of the summary, one per cart line. */
   orderSummaryItems: (page: Page) =>
     checkoutPages.orderSummary(page).getByRole('link'),
+  /** The summary's shipping row with a shipping discount: the full price struck through, then the reduced one. */
+  summaryDiscountedShipping: (page: Page) =>
+    checkoutPages.orderSummary(page).getByText(discountedShippingRowText()),
+  /** The full shipping price, struck through, in the summary's discounted shipping row. */
+  summaryEarlierShipping: (page: Page) =>
+    checkoutPages.summaryDiscountedShipping(page).getByRole('deletion'),
+  /** The reduced shipping price in the summary's discounted shipping row. */
+  summaryReducedShipping: (page: Page) =>
+    checkoutPages.summaryDiscountedShipping(page).getByRole('insertion'),
+}
+
+/** Checks, retrying, that the checkout summary strikes through `price` and charges `reducedPrice` for shipping (cents). */
+export async function expectDiscountedCheckoutShipping(
+  page: Page,
+  { price, reducedPrice }: { price: number; reducedPrice: number }
+) {
+  await expect(checkoutPages.summaryEarlierShipping(page)).toBeVisible()
+  await expect(checkoutPages.summaryReducedShipping(page)).toBeVisible()
+  await expect
+    .poll(
+      async () => ({
+        price: await amountOf(checkoutPages.summaryEarlierShipping(page)),
+        reducedPrice: await amountOf(
+          checkoutPages.summaryReducedShipping(page)
+        ),
+      }),
+      { message: 'checkout summary shipping: struck and reduced prices' }
+    )
+    .toEqual({ price, reducedPrice })
 }
 
 export const orderCompletePage = {
@@ -1959,27 +2037,6 @@ export async function fillAddressForm(scope: Locator, email: string) {
     countryName(countryCode)
   )
 }
-
-/** Pattern source of a price as the storefront prints it; without an amount, any amount (captured). */
-const amountPattern = (amount?: string) =>
-  // Any spaces match: some currencies use non-breaking ones
-  amount ? escapeRegExp(amount).replace(/\s+/g, '\\s+') : '(.+?)'
-
-/** Text of a price summary's total row; without an amount, any amount (captured). */
-const totalRowText = (amount?: string) =>
-  new RegExp(
-    `^${escapeRegExp(t('cart.summary.total'))}\\s*\\(${escapeRegExp(
-      t('cart.summary.taxNote')
-    )}\\)\\s*${amountPattern(amount)}\\s*$`
-  )
-
-/** The total row of the price summary inside `scope`. */
-export const summaryTotal = (scope: Locator, amount?: string) =>
-  scope.getByText(totalRowText(amount))
-
-/** Reads the total of the price summary inside `scope`, to compare it with another summary's. */
-export const readTotal = (scope: Locator) =>
-  readMatch(summaryTotal(scope), totalRowText(), 'summary total')
 
 /** Reads the total the checkout summary shows, to compare it with the order's later. */
 const readSummaryTotal = (page: Page) =>
@@ -2223,6 +2280,52 @@ export async function openRoute(
     await expect(layout.pageHeadings(page)).not.toHaveCount(0)
   }
   return response?.headers() ?? {}
+}
+
+/** Opens `path` with the HTTP cache off, checks it stayed there, and checks the scripts that arrived before `load`, gzipped, stay within the budget of `route`. */
+export async function expectFirstLoadJsWithinBudget(
+  page: Page,
+  route: keyof typeof ROUTE_FIRST_LOAD_JS_KB,
+  path: string
+) {
+  // Chromium only (both journey projects): earlier steps must not serve scripts from cache
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Network.enable')
+  await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
+
+  // Off the previous page first: its late scripts are neither counted nor read after it is gone,
+  // and the next `load` is the measured page's
+  await page.goto('about:blank')
+
+  const scripts: Promise<{ url: string; bytes: number }>[] = []
+  const onResponse = (response: Response) => {
+    if (response.request().resourceType() === 'script') {
+      scripts.push(
+        response
+          .body()
+          .then((body) => ({ url: response.url(), bytes: gzippedBytes(body) }))
+      )
+    }
+  }
+  page.on('response', onResponse)
+  // Chunks loaded after `load` (next/dynamic) are left to the chunk budget
+  page.once('load', () => page.off('response', onResponse))
+  await openRoute(page, path)
+  // A checkout guard's redirect would measure another page
+  await expect(page).toHaveURL(atPath(path))
+
+  const loaded = (await Promise.all(scripts)).sort((a, b) => b.bytes - a.bytes)
+  // A measurement that caught nothing would pass at 0 kB
+  expect(loaded, `scripts loaded by ${path} before load`).not.toHaveLength(0)
+  const total = loaded.reduce((sum, { bytes }) => sum + bytes, 0)
+  const list = loaded
+    .map(({ url, bytes }) => `${(bytes / KB).toFixed(1)} kB ${url}`)
+    .join('\n')
+  const budget = ROUTE_FIRST_LOAD_JS_KB[route]
+  expect(
+    total,
+    `first-load JS of ${path}: ${(total / KB).toFixed(1)} kB, budget ${budget} kB\n${list}`
+  ).toBeLessThanOrEqual(budget * KB)
 }
 
 /** Opens the test-data category and returns the names and product pages of `count` products it lists, each under a name no other tile uses. */

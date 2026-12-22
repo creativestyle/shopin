@@ -84,6 +84,54 @@ describe('shipOrder', () => {
     )
   })
 
+  it('ships an order sent to several addresses in one delivery per address, whatever the count', () => {
+    const address = (city: string) => ({
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      streetName: 'Main Street 1',
+      postalCode: '10115',
+      city,
+      country: 'DE',
+    })
+    const order = placed(1, 2)
+    orderStore.set(order.id, {
+      ...order,
+      shippingSplit: [
+        {
+          key: 'home',
+          address: address('Berlin'),
+          lines: [
+            { lineItemId: 'line-1', quantity: 1 },
+            { lineItemId: 'line-2', quantity: 1 },
+          ],
+        },
+        {
+          key: 'gift',
+          address: address('Hamburg'),
+          lines: [{ lineItemId: 'line-2', quantity: 1 }],
+        },
+        { key: 'empty', address: address('Bremen'), lines: [] },
+      ],
+    })
+
+    const { deliveries } = shipped(order, 2)
+
+    assert.deepEqual(
+      deliveries.map(({ shippingKey, items }) => [shippingKey, items]),
+      [
+        [
+          'home',
+          [
+            { lineItemId: 'line-1', quantity: 1 },
+            { lineItemId: 'line-2', quantity: 1 },
+          ],
+        ],
+        ['gift', [{ lineItemId: 'line-2', quantity: 1 }]],
+      ]
+    )
+    assert.ok(deliveries.every((d) => d.parcels[0]?.trackingUrl))
+  })
+
   it('refuses two deliveries of a single item, an order shipped already and an unknown order', () => {
     const single = placed(1)
     assert.throws(() => shipOrder(single.id, 2), ConflictException)

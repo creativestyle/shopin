@@ -10,6 +10,7 @@ import { cartKeys } from '@/features/cart/cart-keys'
 import { PromoCodeError } from '@/features/cart/promo-code-error'
 import { useInitiatePayment } from '../use-initiate-payment'
 import { ShippingSplitRefusal } from '../../shipping-split-error'
+import { QuantityAboveStockRefusal } from '../../quantity-above-stock-error'
 
 const mockInitiatePayment = jest.fn()
 
@@ -20,6 +21,14 @@ jest.mock('../use-checkout-service', () => ({
 }))
 
 jest.mock('@/components/ui/toast', () => ({ addToast: jest.fn() }))
+
+// The shared mock leaves values out; here they show, so a toast can be checked for the lines it names
+jest.mock('next-intl', () => ({
+  useTranslations:
+    (ns: string) => (key: string, values?: Record<string, unknown>) =>
+      values ? `${ns}.${key} ${JSON.stringify(values)}` : `${ns}.${key}`,
+  useLocale: () => 'en-US',
+}))
 
 /** The hook and, in another component (as the header's cart count), the cart query; the BFF has no cart any more. */
 function renderInitiatePayment() {
@@ -98,6 +107,116 @@ describe('useInitiatePayment', () => {
     expect(addToast).toHaveBeenCalledWith({
       type: 'info',
       children: 'checkout.shippingSplitIncomplete',
+    })
+  })
+
+  describe('lines above their stock', () => {
+    const line = (id: string, name: string, ...values: string[]) => ({
+      id,
+      name,
+      quantity: 2,
+      variantAttributes: values.map((value) => ({
+        name: 'size',
+        label: 'Size',
+        value,
+      })),
+    })
+
+    /** The hook and the cart query, whose second read answers `refetched`. */
+    function renderWithCart(refetched: unknown) {
+      const queryClient = new QueryClient()
+      const getCart = jest
+        .fn()
+        .mockResolvedValueOnce({ id: 'cart-1', lineItems: [] })
+        .mockResolvedValue(refetched)
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      )
+      const payment = renderHook(() => useInitiatePayment(), { wrapper }).result
+      const cart = renderHook(
+        () => useQuery({ queryKey: cartKeys.all, queryFn: getCart }).data,
+        { wrapper }
+      ).result
+      return { payment, cart, getCart }
+    }
+
+    it('reads the cart again, so each short line shows its stock, and names the short lines in the toast', async () => {
+      mockInitiatePayment.mockRejectedValue(
+        new QuantityAboveStockRefusal(['line-1', 'line-3'])
+      )
+      const refetched = {
+        id: 'cart-1',
+        lineItems: [
+          line('line-1', 'Shirt'),
+          line('line-2', 'Mug'),
+          line('line-3', 'Cap'),
+        ],
+      }
+      const { payment, cart, getCart } = renderWithCart(refetched)
+      await waitFor(() => expect(cart.current).toBeDefined())
+
+      let link: unknown
+      await act(async () => {
+        link = await payment.current.handleInitiatePayment()
+      })
+
+      expect(link).toBeNull()
+      expect(getCart).toHaveBeenCalledTimes(2)
+      await waitFor(() => expect(cart.current).toEqual(refetched))
+      expect(addToast).toHaveBeenCalledTimes(1)
+      expect(addToast).toHaveBeenCalledWith({
+        type: 'info',
+        children: 'checkout.quantityAboveStock {"items":"Shirt and Cap"}',
+      })
+    })
+
+    it('names each short line with its variant values, two lines of one variant once', async () => {
+      mockInitiatePayment.mockRejectedValue(
+        new QuantityAboveStockRefusal(['line-1', 'line-2', 'line-3'])
+      )
+      const refetched = {
+        id: 'cart-1',
+        lineItems: [
+          line('line-1', 'Shirt', 'Blue', 'M'),
+          line('line-2', 'Shirt', 'Blue', 'L'),
+          line('line-3', 'Shirt', 'Blue', 'M'),
+          line('line-4', 'Shirt', 'Blue', 'S'),
+        ],
+      }
+      const { payment, cart } = renderWithCart(refetched)
+      await waitFor(() => expect(cart.current).toBeDefined())
+
+      await act(async () => {
+        await payment.current.handleInitiatePayment()
+      })
+
+      expect(addToast).toHaveBeenCalledWith({
+        type: 'info',
+        children:
+          'checkout.quantityAboveStock {"items":"Shirt (Blue, M) and Shirt (Blue, L)"}',
+      })
+    })
+
+    it('says some lines are short when the cart read again does not hold them', async () => {
+      mockInitiatePayment.mockRejectedValue(
+        new QuantityAboveStockRefusal(['line-9'])
+      )
+      const { payment, cart } = renderWithCart({
+        id: 'cart-1',
+        lineItems: [line('line-1', 'Shirt')],
+      })
+      await waitFor(() => expect(cart.current).toBeDefined())
+
+      await act(async () => {
+        await payment.current.handleInitiatePayment()
+      })
+
+      expect(addToast).toHaveBeenCalledWith({
+        type: 'info',
+        children: 'checkout.quantityAboveStockUnnamed',
+      })
     })
   })
 

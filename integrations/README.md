@@ -12,7 +12,7 @@ Integration packages, one per vendor and category (`integrations/<vendor>/<categ
 | commercetools | —        | [**commercetools/bootstrap**](./commercetools/bootstrap) | Sets up an empty commercetools project for SHOPin (`npm run bootstrap -w @integrations/commercetools-bootstrap`)                 |
 | algolia       | search   | [**algolia/search**](./algolia/search)                   | Product search via [Algolia](https://www.algolia.com/)                                                                           |
 | contentful    | cms      | [**contentful/cms**](./contentful/cms)                   | CMS content: pages and layout (header/footer) via [Contentful](https://www.contentful.com/) GraphQL API                          |
-| contentful    | —        | [**contentful/migration**](./contentful/migration)       | Content model and demo content for Contentful (migrations / CMS-as-code)                                                         |
+| contentful    | —        | [**contentful/demo**](./contentful/demo)                 | Content model and demo content for Contentful, as one snapshot loaded with Contentful's import tool                              |
 | mock          | commerce | [**mock/commerce**](./mock/commerce)                     | Mock catalog, cart, navigation, customers, orders and product search (also what search falls back to with no search integration) |
 | mock          | cms      | [**mock/cms**](./mock/cms)                               | Mock pages, header and footer                                                                                                    |
 | mock          | auth     | [**mock/auth**](./mock/auth)                             | Mock sign-in, sign-up and password reset, kept in BFF memory                                                                     |
@@ -31,7 +31,7 @@ Each integration stands alone. A package sits at `integrations/<vendor>/<folder>
 - the kit's author API (`@core/integration-kit`, and in its tests `@core/integration-kit/testing`, the contract suite); its `/core` fails the lint and the type check (`@core/typescript-config/integration.json`, which maps it to a file that is a type error),
 - Node builtins and the packages its own `package.json` declares (`@core/contracts`, `@core/i18n`, `@config/constants`, a shared `@core` package, its SDK; for a type-only import, its `@types` package), never app, demo or test code.
 
-It never reaches `process`: it reads the environment through Nest's `ConfigService`, or what the host passes in (a CMS's `./preview` gets the variables its descriptor declares). The package's `scripts/` folder and a tooling package (no descriptor and not a vendor's `core`, e.g. `contentful/migration`) are command-line tools, outside that rule.
+It never reaches `process`: it reads the environment through Nest's `ConfigService`, or what the host passes in (a CMS's `./preview` gets the variables its descriptor declares). The package's `scripts/` folder and a tooling package (no descriptor and not a vendor's `core`, e.g. `contentful/demo`) are command-line tools, outside that rule.
 
 `npm run lint:boundaries` (part of `npm run lint`) enforces this across the whole repo with the rules in [`core/eslint-config/rules/boundaries.js`](../core/eslint-config/rules/boundaries.js), configured in [`eslint.boundaries.config.mjs`](../eslint.boundaries.config.mjs). The same run checks the other direction: code outside `integrations/` imports no integration package and no vendor SDK except the composition roots setup writes, `apps/`, `core/` and `config/constants` import no demo package, `apps/` and `core/` name no vendor and branch on no provider id, and no relative import path goes through an `integrations/` folder. There is no list of exceptions, and `eslint-disable` comments have no effect on these rules. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into its `integrations/<vendor>/core` (commercetools: one server client for `commerce` and `auth`).
 
@@ -53,7 +53,7 @@ A shop can add its own kinds of category next to SHOPin's: declare them in the c
 - [@integrations/commercetools-bootstrap](./commercetools/bootstrap/README.md)
 - [@integrations/algolia-search](./algolia/search/README.md)
 - [@integrations/contentful-cms](./contentful/cms/README.md)
-- [@integrations/contentful-migration](./contentful/migration/README.md)
+- [@integrations/contentful-demo](./contentful/demo/README.md)
 - [@integrations/mock-core](./mock/core/README.md)
 - [@integrations/mock-commerce](./mock/commerce/README.md)
 - [@integrations/mock-cms](./mock/cms/README.md)

@@ -1,7 +1,10 @@
-import { describeCartPortContract } from '@core/contracts/testing/cart-port.contract'
+import {
+  describeCartPortContract,
+  type CartPortContractSetup,
+} from '@core/contracts/testing/cart-port.contract'
 import { createCartService } from './create-cart-service'
 
-describeCartPortContract('mock', {
+const setup: CartPortContractSetup = {
   service: createCartService,
   // One item at 10.00, below the two codes together
   newCart: async (service) => {
@@ -27,4 +30,13 @@ describeCartPortContract('mock', {
   },
   product: () => ({ productId: 'mock-product', variantId: '1' }),
   splits: true,
+}
+
+describeCartPortContract('mock', setup)
+
+// Codes off shipping and the total; only the shipping money-fields case has a delivery method for SHIP2 to reduce
+// The cap case can't fail here (5.00 off a 10.00 cart): mock-discount-codes.spec.ts "caps ORDER5 at the subtotal and shipping" covers it
+describeCartPortContract('mock, shipping and total codes', {
+  ...setup,
+  discountCodes: { ...setup.discountCodes, valid: ['SHIP2', 'ORDER5'] },
 })

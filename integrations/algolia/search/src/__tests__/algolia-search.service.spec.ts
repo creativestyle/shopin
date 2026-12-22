@@ -58,6 +58,53 @@ const newService = () => {
 beforeEach(() => send.mock.resetCalls())
 
 describe('AlgoliaSearchService.searchProducts', () => {
+  it("ranges in the currency of the main query's hits, with its ISO 4217 decimal places", async () => {
+    answer = (request) => {
+      if (request.url.includes('/settings')) {
+        return SETTINGS
+      }
+      const body = JSON.parse(bodyOf(request) || '{}') as {
+        hitsPerPage?: number
+      }
+      // The stats query asks for no hits; only the main query has them
+      return body.hitsPerPage === 0
+        ? ok({
+            hits: [],
+            nbHits: 2,
+            page: 0,
+            facets: {},
+            facets_stats: {
+              price_de_DE_centAmount: { min: 1200, max: 5000 },
+            },
+          })
+        : ok({
+            hits: [
+              {
+                objectID: 'p-1',
+                price_de_DE_centAmount: 1200,
+                price_de_DE_currency: 'JPY',
+                price_de_DE_fractionDigits: 2,
+              },
+            ],
+            nbHits: 1,
+            page: 0,
+            facets: {},
+          })
+    }
+
+    const { priceRange } = await newService().searchProducts({
+      query: 'trousers',
+      language: 'de-DE',
+    })
+
+    assert.deepEqual(priceRange, {
+      minPriceInCents: 1200,
+      maxPriceInCents: 5000,
+      currency: 'JPY',
+      fractionDigits: 0,
+    })
+  })
+
   it("searches the names and the search keywords of the shopper's language", async () => {
     answer = (request) =>
       request.url.includes('/settings') ? SETTINGS : NO_HITS

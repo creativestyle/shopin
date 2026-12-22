@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -14,6 +15,9 @@ import type {
 import { isSameAmount } from '@core/contracts/core/basic-price'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderResponseSchema } from '@core/contracts/order/order'
+import { orderOutOfStockResponse } from '@core/contracts/order/order-out-of-stock'
+import { MOCK_API, type MockApi } from '../client/client.module'
+import { linesOutOfStock } from '../helpers/product-stock'
 import { cartOwnerStore, cartStore } from './cart.service'
 import {
   nextOrderNumber,
@@ -26,7 +30,10 @@ import {
 /** A paid cart's order with no session: the mock's stores directly; the order keeps the cart's owner. */
 @Injectable()
 export class PaidOrderService implements PaidOrderPort {
-  constructor(private readonly logger: PinoLogger) {
+  constructor(
+    private readonly logger: PinoLogger,
+    @Inject(MOCK_API) private readonly mockApi: MockApi
+  ) {
     this.logger.setContext(PaidOrderService.name)
   }
 
@@ -36,7 +43,10 @@ export class PaidOrderService implements PaidOrderPort {
     return order ? { order, paymentId } : null
   }
 
-  /** The check and the order with no `await` in between: nothing can change the cart meanwhile. */
+  /**
+   * The check and the order with no `await` in between: nothing can change the cart meanwhile. A variant the cart
+   * holds more of than its stock is refused (UnprocessableEntityException with orderOutOfStockResponse).
+   */
   async createOrder(
     cartId: string,
     payment: ConfirmedPayment
@@ -56,6 +66,11 @@ export class PaidOrderService implements PaidOrderPort {
       throw new UnprocessableEntityException(
         'No payment of this id to order the cart for'
       )
+    }
+    // Checked against the stock now, as commercetools does in ReserveOnOrder mode; nothing is deducted
+    const short = linesOutOfStock(() => this.mockApi.getFaker(), cart)
+    if (short.length > 0) {
+      throw new UnprocessableEntityException(orderOutOfStockResponse(short))
     }
 
     const order = OrderResponseSchema.parse({
@@ -94,8 +109,19 @@ export class PaidOrderService implements PaidOrderPort {
     payment: ConfirmedPayment
   ): Promise<void> {
     const attempt = paymentAttemptStore.get(payment.id)
-    if (attempt?.cartId === cartId) {
+    // The attempt that ordered the cart stays its payment
+    if (
+      attempt?.cartId === cartId &&
+      orderedCartStore.get(cartId)?.paymentId !== payment.id
+    ) {
       attempt.state = 'refundDue'
+    }
+  }
+
+  async markRefunded(cartId: string, payment: ConfirmedPayment): Promise<void> {
+    const attempt = paymentAttemptStore.get(payment.id)
+    if (attempt?.cartId === cartId && attempt.state === 'refundDue') {
+      attempt.refunded = true
     }
   }
 }

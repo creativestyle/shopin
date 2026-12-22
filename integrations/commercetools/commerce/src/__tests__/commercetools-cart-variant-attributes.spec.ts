@@ -40,7 +40,14 @@ function lineItem(lineVariant: Variant, line: Record<string, unknown> = {}) {
     name: { 'en-US': 'Shirt', 'de-DE': 'Hemd' },
     quantity: 1,
     variant: lineVariant,
-    price: { value: { centAmount: 1000, currencyCode: 'EUR' } },
+    price: {
+      value: {
+        centAmount: 1000,
+        currencyCode: 'EUR',
+        fractionDigits: 2,
+        type: 'centPrecision',
+      },
+    },
     ...line,
   }
 }
@@ -70,7 +77,7 @@ function createService(
     id: 'cart-1',
     version: 1,
     lineItems,
-    totalPrice: { centAmount: 1000, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 1000, currencyCode: 'EUR', fractionDigits: 2 },
   }
   const client = {
     me: () => ({
@@ -168,6 +175,10 @@ describe('CommercetoolsCartService line item variant attributes', () => {
     const cart = await service.getCart('cart-1', { withInventory: false })
 
     assert.equal(cart.lineItems[0]?.productSlug, 'hemd')
+    assert.deepEqual(cart.lineItems[0]?.slugByLocale, {
+      'en-US': 'shirt',
+      'de-DE': 'hemd',
+    })
   })
 
   it('keeps the cart, color/size keyed by name and no variant attributes, when the products cannot be read', async () => {

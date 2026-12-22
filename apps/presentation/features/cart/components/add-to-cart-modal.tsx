@@ -10,6 +10,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { linesAboveStock } from '@core/contracts/cart/cart'
 import { CartItemCompact } from './cart-item/cart-item-compact'
 import { useCart } from '../cart-use-cart'
 import { CartSummary } from './cart-summary'
@@ -35,6 +36,7 @@ export function AddToCartModal({
 }: AddToCartModalProps) {
   const t = useTranslations('cart')
   const { cart, refetch, error } = useCart()
+  const aboveStock = linesAboveStock(cart?.lineItems ?? [])
   const productsScrollRef = React.useRef<HTMLDivElement>(null)
   const scrollSentinelRef = React.useRef<HTMLDivElement>(null)
   const wasOpenRef = React.useRef(false)
@@ -99,6 +101,7 @@ export function AddToCartModal({
               <CartItemCompact
                 key={item.id}
                 item={item}
+                stock={aboveStock.get(item.id)}
               />
             ))}
           </div>

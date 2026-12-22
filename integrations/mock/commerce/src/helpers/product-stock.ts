@@ -1,6 +1,9 @@
 import type { Faker } from '@faker-js/faker' with {
   'resolution-mode': 'import',
 }
+import { CART_LINE_ITEM_MAX_QUANTITY } from '@config/constants'
+import { linesAboveStock, type CartResponse } from '@core/contracts/cart/cart'
+import type { OutOfStockLine } from '@core/contracts/order/order-out-of-stock'
 import { createShopinProductCardForSlug } from '../generators/shopin-product-cards'
 import { getShopinProductVariantSummary } from '../generators/shopin-product-details'
 import { getSlugStock, STOCK_PRODUCTS } from '../generators/shopin-sale-status'
@@ -44,4 +47,40 @@ export function getMockStock(
   return availableQuantity === undefined
     ? undefined
     : { variantId: resolved, defaultVariantId, availableQuantity }
+}
+
+/**
+ * The cart's lines that track stock with it as `maxQuantity`, at most CART_LINE_ITEM_MAX_QUANTITY, as on commercetools,
+ * and the variant they count against as `variantId` (none asked: the default one).
+ */
+export function withLineStock(
+  getFaker: () => Faker,
+  cart: CartResponse
+): CartResponse {
+  return {
+    ...cart,
+    lineItems: cart.lineItems.map((line) => {
+      const stock = getMockStock(getFaker, line.productId, line.variantId)
+      return stock
+        ? {
+            ...line,
+            variantId: stock.variantId,
+            maxQuantity: Math.min(
+              stock.availableQuantity,
+              CART_LINE_ITEM_MAX_QUANTITY
+            ),
+          }
+        : line
+    }),
+  }
+}
+
+/** The lines above their stock now, by the rule the BFF checks before payment (linesAboveStock), each with that stock. */
+export function linesOutOfStock(
+  getFaker: () => Faker,
+  cart: CartResponse
+): OutOfStockLine[] {
+  return [...linesAboveStock(withLineStock(getFaker, cart).lineItems)].map(
+    ([lineItemId, availableQuantity]) => ({ lineItemId, availableQuantity })
+  )
 }

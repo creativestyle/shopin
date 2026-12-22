@@ -1,34 +1,42 @@
 import type {
   ProductSearchFacetResult,
-  ProductSearchFacetResultBucket,
+  ProductSearchFacetResultStats,
 } from '@commercetools/platform-sdk'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
+import { currencyMinorUnits } from '@core/contracts/core/currency-minor-units'
+import type { ProductProjectionApiResponse } from '../schemas/product-projection'
 
+/** The decimal places of the currency's cent amounts: a listed cent precision price's, else ISO 4217's */
+export function centAmountDigits(
+  projections: ProductProjectionApiResponse[],
+  currency: string
+): number {
+  const value = projections
+    .flatMap((product) => [product.masterVariant, ...(product.variants ?? [])])
+    .map((variant) => variant.price?.value)
+    .find(
+      (money) =>
+        money?.type === 'centPrecision' && money.currencyCode === currency
+    )
+  return value?.fractionDigits ?? currencyMinorUnits(currency)
+}
+
+/** The range of the price stats facet, in `money`'s currency; none when no price is in scope */
 export function extractPriceRange(
-  facetResults: ProductSearchFacetResult[] | undefined
+  facetResults: ProductSearchFacetResult[] | undefined,
+  money: Pick<PriceRange, 'currency' | 'fractionDigits'>
 ): PriceRange | undefined {
-  if (!facetResults) {
+  const stats = facetResults?.find((f) => f.name === 'price-facet') as
+    | Partial<ProductSearchFacetResultStats>
+    | undefined
+  const min = Number(stats?.min)
+  const max = Number(stats?.max)
+  if (!stats?.count || !Number.isFinite(min) || !Number.isFinite(max)) {
     return undefined
   }
-
-  const priceFacetResult = facetResults.find(
-    (f) => f.name === 'price-facet'
-  ) as ProductSearchFacetResultBucket | undefined
-
-  if (!priceFacetResult?.buckets || priceFacetResult.buckets.length === 0) {
-    return undefined
-  }
-
-  const prices = priceFacetResult.buckets
-    .map((b) => Number(b.key))
-    .filter((p) => !isNaN(p))
-
-  if (prices.length === 0) {
-    return undefined
-  }
-
   return {
-    minPriceInCents: Math.min(...prices),
-    maxPriceInCents: Math.max(...prices),
+    minPriceInCents: Math.floor(min),
+    maxPriceInCents: Math.ceil(max),
+    ...money,
   }
 }

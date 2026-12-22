@@ -2,10 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import {
-  SHIPPING_SPLIT_MAX_ADDRESSES,
-  type LineItemResponse,
-} from '@core/contracts/cart/cart'
+import { SHIPPING_SPLIT_MAX_ADDRESSES } from '@core/contracts/cart/cart'
 import type { AddressBase } from '@core/contracts/address/address-base'
 import type { AddressResponse } from '@core/contracts/customer/address'
 import { Button } from '@/components/ui/button'
@@ -27,6 +24,7 @@ import { useCart } from '@/features/cart/cart-use-cart'
 import { useCustomer } from '@/features/customer/customer-use-customer'
 import { useCustomerAddresses } from '@/features/customer/customer-use-customer-addresses'
 import { useStoreConfig } from '@/features/store-config/store-config-provider'
+import { lineItemLabel } from '@/lib/line-item-attributes'
 import { useCheckoutNavigation } from '../checkout-steps-frame/use-checkout-navigation'
 import { AddressStepContinueButton } from '../address-step/address-step-continue-button'
 import { useShippingSplit } from '../../hooks/use-shipping-split'
@@ -41,12 +39,6 @@ import {
 } from './shipping-split-draft'
 
 const ADDRESS_FORM_ID = 'shipping-split-address-form'
-
-/** A line as the shopper knows it: its name and the values that tell its variant apart. */
-function lineLabel(item: LineItemResponse): string {
-  const variant = item.variantAttributes?.map(({ value }) => value).join(', ')
-  return variant ? `${item.name} (${variant})` : item.name
-}
 
 function AddressLines({ address }: { address?: AddressBase }) {
   const lines = useFormatAddressLines(address)
@@ -123,7 +115,7 @@ export function ShippingSplitForm() {
 
   const nameOf = (lineItemId: string) => {
     const item = lineItems.find(({ id }) => id === lineItemId)
-    return item ? lineLabel(item) : lineItemId
+    return item ? lineItemLabel(item) : lineItemId
   }
 
   const problemText = (problem: SplitDraftProblem) => {
@@ -243,7 +235,7 @@ export function ShippingSplitForm() {
                       className='flex items-center justify-between gap-4'
                     >
                       <div className='text-sm text-gray-950'>
-                        <p>{lineLabel(item)}</p>
+                        <p>{lineItemLabel(item)}</p>
                         <p className='text-gray-600'>
                           {t('assigned', {
                             assigned: assignedQuantity(entries, item.id),
@@ -256,7 +248,7 @@ export function ShippingSplitForm() {
                         min={0}
                         max={Math.max(value, item.quantity - others)}
                         ariaLabel={t('quantityLabel', {
-                          name: lineLabel(item),
+                          name: lineItemLabel(item),
                           number,
                         })}
                         onDecrease={() =>

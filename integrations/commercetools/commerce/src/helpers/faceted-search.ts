@@ -11,6 +11,7 @@ import type { ProductCardResponse } from '@core/contracts/product-collection/pro
 import {
   mapFacetsFromResponse,
   extractPriceRange,
+  centAmountDigits,
   mergeFacetCounts,
   type FilterableAttribute,
 } from '../mappers/product-collection'
@@ -146,7 +147,10 @@ export async function executeFacetedSearch(
   return {
     products: mapProjectionsToCards(ids, projections, language),
     facets: mapFacetsFromResponse(facetResults, filterableAttributes, language),
-    priceRange: extractPriceRange(facetResults),
+    priceRange: extractPriceRange(facetResults, {
+      currency: prices.priceCurrency,
+      fractionDigits: centAmountDigits(projections, prices.priceCurrency),
+    }),
     total,
   }
 }
