@@ -14,6 +14,14 @@ jest.mock('../hooks/use-resend-verification-email', () => ({
 }))
 
 describe('LoginForm', () => {
+  it('uses an email input', () => {
+    render(<LoginForm />)
+
+    expect(
+      screen.getByLabelText('account.signIn.emailLabel', { exact: false })
+    ).toHaveAttribute('type', 'email')
+  })
+
   it('posts natively, so a submit before hydration keeps the password out of the URL', () => {
     render(<LoginForm />)
 
