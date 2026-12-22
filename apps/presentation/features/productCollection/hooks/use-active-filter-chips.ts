@@ -1,7 +1,7 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import type { Facet } from '@core/contracts/product-collection/facet'
 import {
   SEARCH_PARAM_FILTERS,
@@ -9,6 +9,7 @@ import {
   SEARCH_PARAM_PRICE_MIN,
 } from '@config/constants'
 import { parseFilters } from './use-filter-params'
+import { formatRangePrice, storeCurrency } from '../lib/price-utils'
 
 export interface ActiveFilterChip {
   id: string
@@ -32,6 +33,7 @@ export function useActiveFilterChips({
 }: UseActiveFilterChipsParams): ActiveFilterChip[] {
   const searchParams = useSearchParams()
   const t = useTranslations('productCollection')
+  const locale = useLocale()
 
   const chips: ActiveFilterChip[] = []
 
@@ -62,13 +64,14 @@ export function useActiveFilterChips({
   }
 
   if (currentPriceMin !== undefined || currentPriceMax !== undefined) {
+    const currency = storeCurrency(locale)
     const min =
       currentPriceMin !== undefined
-        ? `$${(currentPriceMin / 100).toFixed(2)}`
+        ? formatRangePrice(currentPriceMin, currency, locale)
         : ''
     const max =
       currentPriceMax !== undefined
-        ? `$${(currentPriceMax / 100).toFixed(2)}`
+        ? formatRangePrice(currentPriceMax, currency, locale)
         : ''
     const rangeText = min && max ? `${min} — ${max}` : min || max
     chips.push({

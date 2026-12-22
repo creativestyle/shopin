@@ -1,6 +1,7 @@
 'use client'
 
-import { useTranslations } from 'next-intl'
+import { useId } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
 import {
   AccordionContent,
   AccordionItem,
@@ -9,7 +10,14 @@ import {
 import { Slider } from '@/components/ui/range-slider'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import { usePriceRange } from '../hooks/use-price-range'
-import { formatPrice, parsePriceInput } from '../lib/price-utils'
+import {
+  currencyFractionDigits,
+  currencySymbol,
+  formatPriceInput,
+  formatRangePrice,
+  parsePriceInput,
+  storeCurrency,
+} from '../lib/price-utils'
 
 interface PriceRangeAccordionProps {
   priceRange: PriceRange
@@ -30,6 +38,12 @@ export function PriceRangeAccordion({
   onPriceRangeApply,
 }: PriceRangeAccordionProps) {
   const t = useTranslations('productCollection')
+  const locale = useLocale()
+  const currency = storeCurrency(locale)
+  const digits = currencyFractionDigits(currency)
+  const symbol = currencySymbol(currency, locale)
+  const minId = useId()
+  const maxId = useId()
   const {
     minPrice,
     maxPrice,
@@ -63,7 +77,8 @@ export function PriceRangeAccordion({
           </span>
           {(currentPriceMin !== undefined || currentPriceMax !== undefined) && (
             <span className='font-normal text-gray-700'>
-              : ${formatPrice(localPriceMin)} — ${formatPrice(localPriceMax)}
+              : {formatRangePrice(localPriceMin, currency, locale)} —{' '}
+              {formatRangePrice(localPriceMax, currency, locale)}
             </span>
           )}
         </span>
@@ -73,7 +88,7 @@ export function PriceRangeAccordion({
           <Slider
             min={minPrice}
             max={maxPrice}
-            step={100}
+            step={10 ** digits}
             value={[localPriceMin, localPriceMax]}
             onValueChange={([min, max]) => {
               setLocalPriceMin(min)
@@ -84,51 +99,71 @@ export function PriceRangeAccordion({
         </div>
         <div className='flex items-center gap-3'>
           <div className='flex-1'>
-            <label className='mb-1 block text-xs text-gray-500'>Min</label>
-            <div className='relative'>
-              <span className='absolute top-1/2 left-3 -translate-y-1/2 text-sm text-gray-500'>
-                $
+            <label
+              htmlFor={minId}
+              className='mb-1 block text-xs text-gray-500'
+            >
+              {t('filters.priceMin' as Parameters<typeof t>[0])}
+              <span className='sr-only'> ({currency})</span>
+            </label>
+            <div className='flex items-center rounded border border-gray-300 focus-within:border-gray-500'>
+              <span
+                aria-hidden
+                className='pl-3 text-sm text-gray-500'
+              >
+                {symbol}
               </span>
               <input
+                id={minId}
                 type='number'
-                value={formatPrice(localPriceMin)}
+                value={formatPriceInput(localPriceMin, currency)}
                 onChange={(e) => {
-                  const cents = parsePriceInput(e.target.value)
+                  const cents = parsePriceInput(e.target.value, currency)
                   setLocalPriceMin(
                     Math.max(minPrice, Math.min(cents, localPriceMax))
                   )
                 }}
                 onBlur={applyPriceRange}
                 onKeyDown={(e) => e.key === 'Enter' && applyPriceRange()}
-                className='w-full rounded border border-gray-300 py-2 pr-3 pl-7 text-sm focus:border-gray-500 focus:outline-none'
-                min={formatPrice(minPrice)}
-                max={formatPrice(maxPrice)}
-                step='0.01'
+                className='w-full min-w-0 py-2 pr-3 pl-1 text-sm focus:outline-none'
+                min={formatPriceInput(minPrice, currency)}
+                max={formatPriceInput(maxPrice, currency)}
+                step={10 ** -digits}
               />
             </div>
           </div>
           <div className='mt-5 text-gray-400'>—</div>
           <div className='flex-1'>
-            <label className='mb-1 block text-xs text-gray-500'>Max</label>
-            <div className='relative'>
-              <span className='absolute top-1/2 left-3 -translate-y-1/2 text-sm text-gray-500'>
-                $
+            <label
+              htmlFor={maxId}
+              className='mb-1 block text-xs text-gray-500'
+            >
+              {t('filters.priceMax' as Parameters<typeof t>[0])}
+              <span className='sr-only'> ({currency})</span>
+            </label>
+            <div className='flex items-center rounded border border-gray-300 focus-within:border-gray-500'>
+              <span
+                aria-hidden
+                className='pl-3 text-sm text-gray-500'
+              >
+                {symbol}
               </span>
               <input
+                id={maxId}
                 type='number'
-                value={formatPrice(localPriceMax)}
+                value={formatPriceInput(localPriceMax, currency)}
                 onChange={(e) => {
-                  const cents = parsePriceInput(e.target.value)
+                  const cents = parsePriceInput(e.target.value, currency)
                   setLocalPriceMax(
                     Math.min(maxPrice, Math.max(cents, localPriceMin))
                   )
                 }}
                 onBlur={applyPriceRange}
                 onKeyDown={(e) => e.key === 'Enter' && applyPriceRange()}
-                className='w-full rounded border border-gray-300 py-2 pr-3 pl-7 text-sm focus:border-gray-500 focus:outline-none'
-                min={formatPrice(minPrice)}
-                max={formatPrice(maxPrice)}
-                step='0.01'
+                className='w-full min-w-0 py-2 pr-3 pl-1 text-sm focus:outline-none'
+                min={formatPriceInput(minPrice, currency)}
+                max={formatPriceInput(maxPrice, currency)}
+                step={10 ** -digits}
               />
             </div>
           </div>

@@ -25,6 +25,8 @@ import {
   STORE_ASSORTMENT,
   STORE_PRODUCT_DATA,
   withStoreCardData,
+  CURRENCY_PRICES,
+  withCurrencyCardPrice,
   type ProductCardWithAttributes,
 } from '../generators'
 import {
@@ -68,13 +70,19 @@ export class ProductCollectionService {
     )
 
     faker.seed(generateSeed(`${productCollectionSlug}-all`))
-    const generatedProducts = createShopinProductCardList(faker, 100)
+    // The currency fixtures alone, so its range and order are theirs
+    const generatedProducts =
+      productCollectionSlug === CURRENCY_PRICES.categorySlug
+        ? []
+        : createShopinProductCardList(faker, 100)
     const allProducts = [
       ...this.fixtureProducts(productCollectionSlug),
       ...generatedProducts,
     ]
       .filter((p) => isInMockAssortment(currentLanguage, p.slug))
-      .map((p) => withStoreCardData(p, currentLanguage))
+      .map((p) =>
+        withCurrencyCardPrice(withStoreCardData(p, currentLanguage), currency)
+      )
 
     const priceRange = calculatePriceRange(allProducts)
     const filteredProducts = sortProductCards(
@@ -137,6 +145,13 @@ export class ProductCollectionService {
       return [
         STORE_ASSORTMENT.productOutsideAssortment,
         STORE_ASSORTMENT.productWithExcludedVariant,
+      ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
+    }
+    if (slug === CURRENCY_PRICES.categorySlug) {
+      return [
+        CURRENCY_PRICES.lamp,
+        CURRENCY_PRICES.chair,
+        CURRENCY_PRICES.desk,
       ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
     }
     if (slug === STORE_PRODUCT_DATA.categorySlug) {

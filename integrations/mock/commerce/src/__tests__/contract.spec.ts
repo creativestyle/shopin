@@ -9,7 +9,7 @@ import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
 import { commerceContract } from '@core/integration-kit/testing'
 import { MockApiModule, deliverOrder, integration, shipOrder } from '..'
-import { STOCK_PRODUCTS } from '../generators'
+import { CURRENCY_PRICES, STOCK_PRODUCTS } from '../generators'
 import { orderStore } from '../services/order.service'
 
 let owner: CommerceOwner | undefined
@@ -56,6 +56,7 @@ async function contract(sabotage?: (services: Services) => void) {
     actAs: (next) => (owner = next),
     discountCode: 'SAVE10',
     limitedStockSlug: STOCK_PRODUCTS.partlySoldOut,
+    currencyPricedSlug: CURRENCY_PRICES.categorySlug,
     deliverOrder: async (orderId) => {
       shipOrder(orderId, 1)
       deliverOrder(orderId)
@@ -143,6 +144,83 @@ const sabotages: [string, (services: Services) => void, string?][] = [
       })
     },
     'a total below the products it lists',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      // as a range over every currency's prices reaches past the shopper's
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => {
+        const found = await getProductCollection.apply(collections, args)
+        return {
+          ...found,
+          priceRange: found.priceRange && {
+            ...found.priceRange,
+            maxPriceInCents: found.priceRange.maxPriceInCents + 3000,
+          },
+        }
+      }
+    },
+    'a price range past the prices the cards show',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = (slug, page, limit, _sort, ...rest) =>
+        getProductCollection.call(
+          collections,
+          slug,
+          page,
+          limit,
+          undefined,
+          ...rest
+        )
+    },
+    'ignores the price sort',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = (slug, page, limit, sort, filters) =>
+        getProductCollection.call(collections, slug, page, limit, sort, filters)
+    },
+    'ignores the sale filter',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      // as a sale filter on any currency's discount lists the product discounted elsewhere
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => {
+        const found = await getProductCollection.apply(collections, args)
+        if (!args[5]) {
+          return found
+        }
+        const all = await getProductCollection.call(
+          collections,
+          args[0],
+          1,
+          100
+        )
+        const other = all.productList.find(
+          (card) => !found.productList.some((listed) => listed.id === card.id)
+        )
+        return other
+          ? {
+              ...found,
+              productList: [...found.productList, other],
+              total: found.total + 1,
+            }
+          : found
+      }
+    },
+    'lists a product not discounted in the currency on sale',
   ],
   [
     'getProduct',
