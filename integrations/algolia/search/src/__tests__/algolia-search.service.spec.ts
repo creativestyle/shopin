@@ -70,6 +70,20 @@ describe('AlgoliaSearchService.searchProducts', () => {
     }
   })
 
+  it('says that only the first 1,000 results can be paged', async () => {
+    answer = (request) =>
+      request.url.includes('/settings')
+        ? SETTINGS
+        : ok({ hits: [], nbHits: 50_000, page: 0, facets: {} })
+
+    const { total, maxPageableResults } = await newService().searchProducts({
+      query: 'shirt',
+      language: 'en-US',
+    })
+
+    assert.deepEqual([total, maxPageableResults], [50_000, 1_000])
+  })
+
   it('searches the names alone in an index synced before it had keywords', async () => {
     answer = (request) => {
       if (request.url.includes('/settings')) {

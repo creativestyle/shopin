@@ -33,6 +33,9 @@ import {
 } from './mappers/algolia-query-utils'
 import { buildAlgoliaAssortmentFilter } from './mappers/algolia-assortment'
 
+/** Algolia pages only the first `paginationLimitedTo` hits: its default, which the index sync leaves as it is */
+const PAGINATION_LIMITED_TO = 1_000
+
 const METADATA_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
 /** Algolia's 400 naming a keyword field the index does not search (synced before it had them). */
@@ -225,6 +228,7 @@ export class AlgoliaSearchService implements SearchProvider {
       facets,
       priceRange,
       total: response.nbHits ?? 0,
+      maxPageableResults: PAGINATION_LIMITED_TO,
     }
   }
 

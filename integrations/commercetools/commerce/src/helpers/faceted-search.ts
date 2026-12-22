@@ -48,7 +48,7 @@ export interface FacetedSearchResult {
 }
 
 /** Product Search returns only the first 10,000 results, at most 100 a page (docs.commercetools.com/api/search-query-language) */
-const SEARCH_RESULT_WINDOW = 10_000
+export const SEARCH_RESULT_WINDOW = 10_000
 const SEARCH_MAX_LIMIT = 100
 /** The documented maximum of terms per facet (docs.commercetools.com/api/limits) */
 const MAX_FACET_VALUES = 200

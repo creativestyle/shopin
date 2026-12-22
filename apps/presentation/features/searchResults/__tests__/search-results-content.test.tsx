@@ -89,6 +89,7 @@ const products = [
 
 let mockProducts: typeof products = products
 let mockTotal: number | undefined
+let mockMaxPageableResults: number | undefined
 /** The query the results answer; the rendered one when unset. */
 let mockResultsQuery: string | undefined
 let mockIsLoading = false
@@ -101,6 +102,7 @@ jest.mock('../hooks/use-product-search', () => ({
       products: mockProducts,
       facets: [],
       total: mockTotal ?? mockProducts.length,
+      maxPageableResults: mockMaxPageableResults,
     },
     resultsQuery: mockResultsQuery ?? query,
     isLoading: mockIsLoading,
@@ -115,6 +117,7 @@ describe('SearchResultsContent', () => {
     mockRetry.mockClear()
     mockProducts = products
     mockTotal = undefined
+    mockMaxPageableResults = undefined
     mockSearchParams = new URLSearchParams()
     mockGoToPage.mockClear()
     mockResultsQuery = undefined
@@ -216,23 +219,31 @@ describe('SearchResultsContent', () => {
     expect(mockRetry).toHaveBeenCalledTimes(1)
   })
 
-  it('offers no page past the 10,000th result, and shows a later page as the last one', () => {
-    mockTotal = 50_000
-    mockSearchParams = new URLSearchParams('page=500')
+  it.each([
+    ['the first 10,000 results', 10_000, 417],
+    ['the first 1,000 results', 1_000, 42],
+    ['every result', undefined, 2084],
+  ])(
+    'offers the pages of %s when the search serves those, and shows a later page as the last one',
+    (_served, maxPageableResults, lastPage) => {
+      mockTotal = 50_000
+      mockMaxPageableResults = maxPageableResults
+      mockSearchParams = new URLSearchParams('page=3000')
 
-    render(
-      <SearchResultsContent
-        locale='en'
-        query='shirt'
-      />
-    )
+      render(
+        <SearchResultsContent
+          locale='en'
+          query='shirt'
+        />
+      )
 
-    expect(mockPagination).toHaveBeenLastCalledWith(
-      expect.objectContaining({ currentPage: 417, totalPages: 417 }) // 10,000 results of 24 a page
-    )
-    fireEvent.click(
-      screen.getByRole('button', { name: 'pagination.previousPage' })
-    )
-    expect(mockGoToPage).toHaveBeenCalledWith(416)
-  })
+      expect(mockPagination).toHaveBeenLastCalledWith(
+        expect.objectContaining({ currentPage: lastPage, totalPages: lastPage })
+      )
+      fireEvent.click(
+        screen.getByRole('button', { name: 'pagination.previousPage' })
+      )
+      expect(mockGoToPage).toHaveBeenCalledWith(lastPage - 1)
+    }
+  )
 })

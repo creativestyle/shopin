@@ -27,6 +27,8 @@ export interface SearchProductsResult {
   facets?: Facet[]
   priceRange?: PriceRange
   total: number
+  /** How many of the results can be paged, when the search serves only the first ones; absent when it serves all */
+  maxPageableResults?: number
 }
 
 export interface SearchProvider {

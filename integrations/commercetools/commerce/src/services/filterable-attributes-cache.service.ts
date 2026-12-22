@@ -11,6 +11,14 @@ import { PRODUCT_TYPES_FETCH_LIMIT } from '@config/constants'
 /** Facets per Product Search request, the price facet included: our own cap, commercetools documents none */
 const MAX_FACETS = 50
 
+/** By key, so every project drops the same attributes past MAX_FACETS; types without a key last, in the order read */
+function byKey(a: ProductType, b: ProductType): number {
+  if (!a.key || !b.key) {
+    return Number(!a.key) - Number(!b.key)
+  }
+  return a.key < b.key ? -1 : Number(a.key > b.key)
+}
+
 @Injectable()
 export class FilterableAttributesCacheService {
   private readonly logger = new Logger(FilterableAttributesCacheService.name)
@@ -32,12 +40,13 @@ export class FilterableAttributesCacheService {
     const limit = PRODUCT_TYPES_FETCH_LIMIT
     let page: ProductType[]
     do {
-      const queryArgs = { limit, offset: productTypes.length, sort: 'id asc' }
+      const queryArgs = { limit, offset: productTypes.length, sort: ['id asc'] }
       page = (await this.client.productTypes().get({ queryArgs }).execute())
         .body.results
       productTypes.push(...page)
     } while (page.length === limit)
 
+    productTypes.sort(byKey)
     const attributes = mapFilterableAttributes(productTypes)
     const dropped = attributes.splice(MAX_FACETS - 1)
     if (dropped.length) {

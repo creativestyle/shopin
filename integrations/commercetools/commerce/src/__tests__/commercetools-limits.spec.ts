@@ -11,6 +11,7 @@ import { ProductCollectionService } from '../services/product-collection.service
 import { fakeStores } from './fake-stores'
 
 // The commercetools limits the guards keep: docs.commercetools.com/api/limits and /api/search-query-language.
+// MAX_FACETS is our own cap; commercetools documents none.
 const SEARCH_WINDOW = 10_000
 const SEARCH_MAX_LIMIT = 100
 const TERMS_PER_FACET = 200
@@ -91,13 +92,13 @@ describe('commercetools search window, by caller', () => {
     return { offsets, deps }
   }
 
-  it('clamps a search results page past the window', async () => {
+  it('clamps a search results page past the window, and says how many results can be paged', async () => {
     const { offsets, deps } = catalogClient()
     const service = new ProductSearchService(
       ...(deps as never as [never, never, never, never])
     )
 
-    await service.searchProducts({
+    const result = await service.searchProducts({
       query: 'shirt',
       faceted: true,
       limit: 24,
@@ -105,6 +106,7 @@ describe('commercetools search window, by caller', () => {
     } as never)
 
     assert.deepEqual(offsets(), [9984])
+    assert.equal(result.maxPageableResults, SEARCH_WINDOW)
   })
 
   it('sends a category page past the window as asked', async () => {
@@ -186,7 +188,7 @@ describe('commercetools product types', () => {
     )
     for (const args of asked()) {
       assert.ok((args.limit as number) <= QUERY_MAX_LIMIT)
-      assert.equal(args.sort, 'id asc')
+      assert.deepEqual(args.sort, ['id asc'])
     }
   })
 
@@ -228,7 +230,7 @@ describe('commercetools product types', () => {
     assert.equal(warn.mock.callCount(), 1)
   })
 
-  it('asks commercetools for at most the facets it allows, the price facet included', async () => {
+  it('asks for at most our own cap of 50 facets, the price facet included', async () => {
     const warn = mock.method(Logger.prototype, 'warn', () => {})
     const { service } = productTypesAnswering(types(0, 80))
 
@@ -238,5 +240,24 @@ describe('commercetools product types', () => {
     assert.equal(attributes.at(-1)?.name, 'attr-48')
     assert.equal(warn.mock.callCount(), 1)
     assert.match(String(warn.mock.calls[0].arguments[0]), /attr-49\b.*attr-79/)
+  })
+
+  it('keeps the attributes of the first product types by key, and cuts a type without a key first', async () => {
+    mock.method(Logger.prototype, 'warn', () => {})
+    // In id order: attr-0 without a key, attr-1 with the last key, attr-49 with the first
+    const { service } = productTypesAnswering(
+      types(0, 50).map((type, i) =>
+        i === 0
+          ? type
+          : { ...type, key: `key-${String(50 - i).padStart(2, '0')}` }
+      )
+    )
+
+    const names = (await service.getFilterableAttributes()).map((a) => a.name)
+
+    assert.deepEqual(
+      names,
+      Array.from({ length: 49 }, (_, i) => `attr-${49 - i}`)
+    )
   })
 })

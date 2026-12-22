@@ -39,7 +39,7 @@ export function FilterDropdown({
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           className={cn(
-            'z-50 overflow-hidden rounded-md border bg-white p-2 shadow-md',
+            'z-50 max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto rounded-md border bg-white p-2 shadow-md',
             isColorFacet || isSizeFacet ? 'min-w-[220px]' : 'min-w-[180px]'
           )}
           sideOffset={5}
