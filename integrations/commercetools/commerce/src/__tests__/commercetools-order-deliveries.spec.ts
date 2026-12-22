@@ -12,8 +12,15 @@ const line = (id: string, quantity: number) => ({
   productId: `product-${id}`,
   quantity,
   name: { 'en-US': `Product ${id}` },
-  totalPrice: { centAmount: 1000, currencyCode: 'EUR' },
-  price: { value: { centAmount: 1000, currencyCode: 'EUR' } },
+  totalPrice: { centAmount: 1000, currencyCode: 'EUR', fractionDigits: 2 },
+  price: {
+    value: {
+      centAmount: 1000,
+      currencyCode: 'EUR',
+      fractionDigits: 2,
+      type: 'centPrecision',
+    },
+  },
 })
 
 function orderWith(deliveries?: unknown[]) {
@@ -23,11 +30,11 @@ function orderWith(deliveries?: unknown[]) {
     orderNumber: '1001',
     createdAt: '2026-01-01T00:00:00.000Z',
     orderState: 'Confirmed',
-    totalPrice: { centAmount: 3000, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 3000, currencyCode: 'EUR', fractionDigits: 2 },
     lineItems: [line('line-1', 1), line('line-2', 2)],
     shippingInfo: {
       shippingMethodName: 'Standard',
-      price: { centAmount: 0, currencyCode: 'EUR' },
+      price: { centAmount: 0, currencyCode: 'EUR', fractionDigits: 2 },
       deliveries,
     },
   })

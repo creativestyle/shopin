@@ -10,10 +10,10 @@ function order(deliveryTime: unknown) {
     createdAt: '2026-01-01T00:00:00.000Z',
     orderState: 'Open',
     lineItems: [],
-    totalPrice: { centAmount: 500, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 500, currencyCode: 'EUR', fractionDigits: 2 },
     shippingInfo: {
       shippingMethodName: 'Standard',
-      price: { centAmount: 500, currencyCode: 'EUR' },
+      price: { centAmount: 500, currencyCode: 'EUR', fractionDigits: 2 },
       shippingMethod: {
         typeId: 'shipping-method',
         id: 'method-1',

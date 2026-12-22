@@ -8,6 +8,7 @@ import { ShippingMethodCustomApiResponseSchema } from './shipping-method-custom'
 const TypedMoneyApiResponseSchema = z.object({
   centAmount: z.number(),
   currencyCode: z.string(),
+  fractionDigits: z.number(),
 })
 
 export const CartLineItemVariantApiResponseSchema =
@@ -92,9 +93,8 @@ export const CartLineItemApiResponseSchema = z.object({
     .optional(),
   price: z
     .object({
-      value: z.object({
-        centAmount: z.number(),
-        currencyCode: z.string(),
+      value: TypedMoneyApiResponseSchema.extend({
+        type: z.enum(['centPrecision', 'highPrecision']),
       }),
       discounted: z
         .object({

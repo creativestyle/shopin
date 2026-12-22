@@ -26,7 +26,7 @@ const HAMBURG = { ...BERLIN, city: 'Hamburg' }
 
 const method = (id: string, centAmount: number) => ({
   shippingMethodName: `method-${id}`,
-  price: { centAmount, currencyCode: 'EUR' },
+  price: { centAmount, currencyCode: 'EUR', fractionDigits: 2 },
   shippingMethod: { typeId: 'shipping-method' as const, id },
 })
 
@@ -36,7 +36,7 @@ function splitCart(): CartApiResponse {
     id: 'cart-1',
     version: 7,
     shippingMode: 'Multiple',
-    totalPrice: { centAmount: 3600, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 3600, currencyCode: 'EUR', fractionDigits: 2 },
     lineItems: [
       {
         id: 'line-1',
@@ -75,7 +75,7 @@ function singleCart(): CartApiResponse {
     id: 'cart-1',
     version: 3,
     shippingMode: 'Multiple',
-    totalPrice: { centAmount: 2300, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 2300, currencyCode: 'EUR', fractionDigits: 2 },
     lineItems: [
       {
         id: 'line-1',
@@ -142,7 +142,7 @@ describe('commercetools Multiple carts as the contract has them', () => {
       {
         id: 'cart-1',
         version: 1,
-        totalPrice: { centAmount: 0, currencyCode: 'EUR' },
+        totalPrice: { centAmount: 0, currencyCode: 'EUR', fractionDigits: 2 },
         shippingAddress: BERLIN,
         shippingInfo: method('standard', 0),
       } as CartApiResponse,
@@ -697,7 +697,7 @@ describe('commercetools Multiple cart shipping saving', () => {
   it("adds every method's saving once to the cart discount", () => {
     const cart = splitCart()
     const discounted = (centAmount: number) => ({
-      value: { centAmount, currencyCode: 'EUR' },
+      value: { centAmount, currencyCode: 'EUR', fractionDigits: 2 },
     })
     const mapped = mapCartToResponse(
       {
@@ -706,7 +706,7 @@ describe('commercetools Multiple cart shipping saving', () => {
           ...s,
           shippingInfo: {
             ...s.shippingInfo!,
-            price: { centAmount: 500, currencyCode: 'EUR' },
+            price: { centAmount: 500, currencyCode: 'EUR', fractionDigits: 2 },
             discountedPrice: discounted(index === 0 ? 200 : 300),
           },
         })),

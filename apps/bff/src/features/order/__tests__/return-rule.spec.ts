@@ -266,11 +266,22 @@ describe('returnCost', () => {
     expect(returnCost(settings, 'EUR')).toEqual({
       regularPriceInCents: 495,
       currency: 'EUR',
+      fractionDigits: 2,
     })
     expect(returnCost(settings, 'USD')).toEqual({
       regularPriceInCents: 0,
       currency: 'USD',
+      fractionDigits: 2,
     })
+  })
+
+  it.each([
+    ['HUF', 50000, 2],
+    ['JPY', 500, 0],
+  ])('carries the minor units of %s', (currency, amount, fractionDigits) => {
+    expect(
+      returnCost({ ...settings, cost: { [currency]: amount } }, currency)
+    ).toEqual({ regularPriceInCents: amount, currency, fractionDigits })
   })
 
   it('is none for a currency without a cost', () => {
