@@ -101,6 +101,8 @@ export function mapLineItems(
       const regularPriceCents = price?.value.centAmount ?? 0
       const discountedCents = price?.discounted?.value.centAmount
       const currency = price?.value.currencyCode ?? cart.totalPrice.currencyCode
+      // A cart has one currency, and totalPrice is always centPrecision (a line price may be highPrecision)
+      const fractionDigits = cart.totalPrice.fractionDigits
 
       const productSlug = getLocalizedString(item.productSlug, language)
 
@@ -129,6 +131,7 @@ export function mapLineItems(
         quantity: item.quantity,
         price: createBasicPrice(regularPriceCents, {
           currency,
+          fractionDigits,
           discountedPriceInCents: discountedCents,
         })!,
         imageUrl: item.variant?.images?.[0]?.url,
@@ -281,6 +284,7 @@ export function mapPaymentInfo(
     amount: planned
       ? createBasicPrice(planned.centAmount, {
           currency: planned.currencyCode,
+          fractionDigits: planned.fractionDigits,
         })!
       : cartTotal,
   }
@@ -344,9 +348,13 @@ export function mapCartToResponse(
     cart.taxedPrice?.totalGross.centAmount ?? cart.totalPrice.centAmount
 
   const currency = cart.totalPrice.currencyCode
+  const { fractionDigits } = cart.totalPrice
   const itemCount = calculateItemCount(lineItems)
 
-  const grandTotal = createBasicPrice(grandTotalCents, { currency })!
+  const grandTotal = createBasicPrice(grandTotalCents, {
+    currency,
+    fractionDigits,
+  })!
   // A field the contract refuses is left out, so one bad hook result cannot fail the whole cart
   const fields = Object.fromEntries(
     Object.entries(readCartFields(cart))
@@ -360,12 +368,15 @@ export function mapCartToResponse(
     id: cart.id,
     version: cart.version,
     lineItems,
-    subtotal: createBasicPrice(subtotalCents, { currency })!,
-    tax: createBasicPrice(taxCents, { currency }),
-    discountAmount: createBasicPrice(discountCents, { currency }),
+    subtotal: createBasicPrice(subtotalCents, { currency, fractionDigits })!,
+    tax: createBasicPrice(taxCents, { currency, fractionDigits }),
+    discountAmount: createBasicPrice(discountCents, {
+      currency,
+      fractionDigits,
+    }),
     discountOnTotal: createBasicPrice(
       discountOnTotalCents > 0 ? discountOnTotalCents : undefined,
-      { currency }
+      { currency, fractionDigits }
     ),
     discountCodes: mapDiscountCodes(cart.discountCodes),
     grandTotal,

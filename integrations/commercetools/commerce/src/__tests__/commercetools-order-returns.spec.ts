@@ -6,7 +6,7 @@ import { mapOrderToResponse } from '../mappers/order'
 import { OrderApiResponseSchema } from '../schemas/order'
 import { OrderService } from '../services/order.service'
 
-const money = { centAmount: 1000, currencyCode: 'EUR' }
+const money = { centAmount: 1000, currencyCode: 'EUR', fractionDigits: 2 }
 
 const line = (id: string, quantity: number) => ({
   id,
@@ -14,7 +14,7 @@ const line = (id: string, quantity: number) => ({
   quantity,
   name: { 'en-US': `Product ${id}` },
   totalPrice: money,
-  price: { value: money },
+  price: { value: { ...money, type: 'centPrecision' } },
 })
 
 const rawOrder = (returnInfo?: unknown[]) => ({
@@ -24,7 +24,7 @@ const rawOrder = (returnInfo?: unknown[]) => ({
   createdAt: '2026-01-01T00:00:00.000Z',
   orderState: 'Confirmed',
   shipmentState: 'Delivered',
-  totalPrice: { centAmount: 3000, currencyCode: 'EUR' },
+  totalPrice: { centAmount: 3000, currencyCode: 'EUR', fractionDigits: 2 },
   lineItems: [line('line-1', 1), line('line-2', 2)],
   returnInfo,
 })

@@ -485,7 +485,11 @@ function api(world: FakeWorld) {
       anonymousId: found.anonymousId,
       customerId: found.customerId,
       lineItems: [],
-      totalPrice: { centAmount: 0, currencyCode: found.currency },
+      totalPrice: {
+        centAmount: 0,
+        currencyCode: found.currency,
+        fractionDigits: 2,
+      },
     }
   }
 
