@@ -13,10 +13,13 @@ import {
   createShopinProductDetails,
   getSearchCatalogueName,
   getShopinSaleStatus,
+  getSlugStock,
   isInMockAssortment,
   withStoreProductData,
+  withCurrencyProductPrice,
 } from '../generators'
 import { isProductIdInMockAssortment } from '../helpers/product-in-assortment'
+import { getMockStock } from '../helpers/product-stock'
 import { buildCategoryPath, buildProductPath } from '@config/constants'
 
 @Injectable()
@@ -49,17 +52,28 @@ export class ProductService {
     )
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const { product: storeProduct, seo } = withStoreProductData(
-      productBase,
+      withCurrencyProductPrice(productBase, productSlug, currency),
       productSlug,
       currentLanguage
     )
+    const variants = storeProduct.variants?.filter((v) => inAssortment(v.id))
+    const defaultVariantId = variants?.[0]?.id ?? storeProduct.variantId
     const product = {
       ...storeProduct,
       name:
         getSearchCatalogueName(productSlug, currentLanguage) ??
         storeProduct.name,
       price: storeProduct.price && { ...storeProduct.price, currency },
-      variants: storeProduct.variants?.filter((v) => inAssortment(v.id)),
+      variants: variants?.map((variant) => {
+        const availableQuantity = getSlugStock(
+          productSlug,
+          variant.id,
+          defaultVariantId
+        )
+        return availableQuantity === undefined
+          ? variant
+          : { ...variant, availableQuantity }
+      }),
     }
     return {
       product,
@@ -92,7 +106,18 @@ export class ProductService {
         variant.variantId
       )
         ? { sold: false }
-        : getShopinSaleStatus(variant)
+        : this.stockFixtureStatus(getFaker, variant)
     )
+  }
+
+  /** A stock fixture's status, else the reorder fixtures' (or sold with no stock tracked). */
+  private stockFixtureStatus(
+    getFaker: () => ReturnType<MockApi['getFaker']>,
+    variant: VariantReference
+  ): VariantSaleStatus {
+    const stock = getMockStock(getFaker, variant.productId, variant.variantId)
+    return stock
+      ? { sold: true, availableQuantity: stock.availableQuantity }
+      : getShopinSaleStatus(variant)
   }
 }

@@ -7,6 +7,7 @@
  * a getter. Auth is an example: see features/auth/lib/error-translations.ts.
  */
 
+import { ZodError } from 'zod'
 import { HttpError } from './error-utils'
 
 export function createErrorTranslationKeyGetter<T extends string>(
@@ -27,31 +28,30 @@ export const COMMON_ERROR_KEYS = {
 export type CommonErrorTranslationKey =
   (typeof COMMON_ERROR_KEYS)[keyof typeof COMMON_ERROR_KEYS]
 
-/**
- * Returns the common translation key for a status code, or undefined if not in COMMON_ERROR_KEYS.
- * Use this in server components or any place you need a message for a known status (e.g. 429).
- */
-export function getCommonErrorTranslationKey(
-  statusCode: number
-): CommonErrorTranslationKey | undefined {
-  return statusCode in COMMON_ERROR_KEYS
-    ? (COMMON_ERROR_KEYS as Record<number, CommonErrorTranslationKey>)[
-        statusCode
-      ]
-    : undefined
-}
+/** Keys a page error can show, all in the `common` namespace. */
+type PageErrorTranslationKey =
+  | 'errors.tooManyRequests'
+  | 'errors.internalServerError'
+  | 'errors.loadFailed'
 
 /**
- * Server components: catch (err) { error = await getCommonErrorMessage(err, () => getTranslations('common')) }
- * 400/429/500 → common message; anything else → common.errors.internalServerError. One fallback only.
+ * Server components: decides the message and whether a retry can help, in one place.
+ * Retryable: 429 → errors.tooManyRequests; no status (BFF unreachable) or 5xx → errors.internalServerError.
+ * Not retryable (4xx, a ZodError) → errors.loadFailed whatever the status, which does not ask to try again.
  */
-export async function getCommonErrorMessage(
+export async function getPageError(
   error: unknown,
-  getTCommon: () => Promise<(key: CommonErrorTranslationKey) => string>
-): Promise<string> {
+  getTCommon: () => Promise<(key: PageErrorTranslationKey) => string>
+): Promise<{ message: string; retryable: boolean }> {
   const statusCode = HttpError.getStatusCode(error)
-  const commonKey =
-    statusCode !== null ? getCommonErrorTranslationKey(statusCode) : undefined
+  const retryable =
+    !(error instanceof ZodError) &&
+    (statusCode === null || statusCode === 429 || statusCode >= 500)
+  const retryKey =
+    statusCode === 429 ? 'errors.tooManyRequests' : 'errors.internalServerError'
   const tCommon = await getTCommon()
-  return commonKey ? tCommon(commonKey) : tCommon('errors.internalServerError')
+  return {
+    message: tCommon(retryable ? retryKey : 'errors.loadFailed'),
+    retryable,
+  }
 }

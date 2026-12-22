@@ -17,6 +17,7 @@ export const Default: Story = {
       { label: 'Black', swatch: '#000000' },
       { label: 'Gray', swatch: '#9CA3AF' },
       { label: 'Blue', swatch: '#3B82F6' },
+      { label: 'Navy', swatch: '#1E3A8A', outOfStock: true },
       { label: 'Green', swatch: '#10B981', disabled: true },
     ],
     value: 'Gray',

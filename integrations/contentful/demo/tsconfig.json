@@ -1,0 +1,14 @@
+{
+  "extends": "@core/typescript-config/base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": ".",
+    "lib": ["ES2022"],
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "resolveJsonModule": true,
+    "noEmitOnError": true
+  },
+  "include": ["scripts"],
+  "exclude": ["dist", "node_modules", ".test"]
+}

@@ -1,5 +1,8 @@
 import { ConflictException, Logger, NotFoundException } from '@nestjs/common'
-import { LineItemNotSoldError } from '@core/contracts/cart/cart'
+import {
+  InsufficientStockError,
+  LineItemNotSoldError,
+} from '@core/contracts/cart/cart'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { VariantSaleStatus } from '@core/contracts/product/variant-sale-status'
 import { ReorderService } from '../reorder.service'
@@ -247,6 +250,112 @@ describe('ReorderService.reorder', () => {
       addedCount: 1,
     })
     expect(addToCart).toHaveBeenCalledTimes(2)
+  })
+
+  it('adds a line refused alone for its stock as far as the stock goes, reports it and goes on', async () => {
+    const after = { id: 'cart-1', version: 4 } as CartResponse
+    const addToCart = jest
+      .fn()
+      .mockRejectedValueOnce(new InsufficientStockError(2))
+      .mockResolvedValueOnce(CART)
+      .mockResolvedValueOnce(after)
+    const { service } = createService({
+      lines: [line('Shirt', '1', 3), line('Socks', '2', 1)],
+      addLineItems: jest.fn().mockRejectedValue(new LineItemNotSoldError()),
+      addToCart,
+    })
+
+    await expect(service.reorder('order-1')).resolves.toEqual({
+      cart: after,
+      leftOut: [{ name: 'Shirt', reason: 'quantity-limit' }],
+      addedCount: 2,
+    })
+    expect(addToCart.mock.calls).toEqual([
+      [cartLine('Shirt', '1', 3)],
+      [cartLine('Shirt', '1', 2)],
+      [cartLine('Socks', '2', 1)],
+    ])
+  })
+
+  it('leaves out a line refused alone for its stock when the cart already holds all of it', async () => {
+    const addToCart = jest
+      .fn()
+      .mockRejectedValueOnce(new InsufficientStockError(2))
+      .mockResolvedValueOnce(CART)
+    const { service } = createService({
+      lines: [line('Shirt', '1', 1), line('Socks', '2', 1)],
+      activeCart: {
+        ...CART,
+        lineItems: [line('Shirt', '1', 2)],
+      } as CartResponse,
+      addLineItems: jest.fn().mockRejectedValue(new LineItemNotSoldError()),
+      addToCart,
+    })
+
+    await expect(service.reorder('order-1')).resolves.toEqual({
+      cart: CART,
+      leftOut: [{ name: 'Shirt', reason: 'out-of-stock' }],
+      addedCount: 1,
+    })
+    expect(addToCart.mock.calls).toEqual([
+      [cartLine('Shirt', '1', 1)],
+      [cartLine('Socks', '2', 1)],
+    ])
+  })
+
+  it('counts a gift line of the variant against its stock', async () => {
+    const addToCart = jest
+      .fn()
+      .mockRejectedValueOnce(new InsufficientStockError(3))
+      .mockResolvedValueOnce(CART)
+      .mockResolvedValueOnce(CART)
+    const { service } = createService({
+      lines: [line('Shirt', '1', 3), line('Socks', '2', 1)],
+      activeCart: {
+        ...CART,
+        lineItems: [
+          line('Shirt', '1', 1),
+          { ...line('Shirt', '1', 1), isGift: true },
+        ],
+      } as CartResponse,
+      addLineItems: jest.fn().mockRejectedValue(new LineItemNotSoldError()),
+      addToCart,
+    })
+
+    await expect(service.reorder('order-1')).resolves.toEqual({
+      cart: CART,
+      leftOut: [{ name: 'Shirt', reason: 'quantity-limit' }],
+      addedCount: 2,
+    })
+    expect(addToCart.mock.calls).toEqual([
+      [cartLine('Shirt', '1', 3)],
+      [cartLine('Shirt', '1', 1)],
+      [cartLine('Socks', '2', 1)],
+    ])
+  })
+
+  it('leaves out a line whose reduced add is refused for its stock again, and goes on', async () => {
+    const addToCart = jest
+      .fn()
+      .mockRejectedValueOnce(new InsufficientStockError(2))
+      .mockRejectedValueOnce(new InsufficientStockError(0))
+      .mockResolvedValueOnce(CART)
+    const { service } = createService({
+      lines: [line('Shirt', '1', 3), line('Socks', '2', 1)],
+      addLineItems: jest.fn().mockRejectedValue(new LineItemNotSoldError()),
+      addToCart,
+    })
+
+    await expect(service.reorder('order-1')).resolves.toEqual({
+      cart: CART,
+      leftOut: [{ name: 'Shirt', reason: 'out-of-stock' }],
+      addedCount: 1,
+    })
+    expect(addToCart.mock.calls).toEqual([
+      [cartLine('Shirt', '1', 3)],
+      [cartLine('Shirt', '1', 2)],
+      [cartLine('Socks', '2', 1)],
+    ])
   })
 
   it('answers the active cart when the platform refuses every line one by one', async () => {

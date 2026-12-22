@@ -28,9 +28,9 @@ core/
   eslint-config/    # Shared ESLint rules
   prettier-config/  # Shared Prettier config
   typescript-config/ # Shared tsconfig bases
-  logger-config/    # Pino logger configuration
+  logger-config/    # Pino logger configuration; OpenTelemetry tracing start (`/tracing`)
   draft-token/      # Draft mode utilities
-  integration-kit/  # Categories, descriptors, ports (author API); /core for setup and hosts; /testing: the commerce contract suite
+  integration-kit/  # Categories, descriptors, ports (author API); /core for setup and hosts; /testing: the commerce and payment contract suites
 config/
   constants/        # Shared primitive constants and derived types
   shop/             # The shop config (shopin.config.ts) and the wiring setup writes from it
@@ -40,7 +40,7 @@ integrations/       # One package per vendor and category: integrations/<vendor>
   commercetools/auth/       # Customer auth (OAuth 2.0, password grant)
   algolia/search/           # Product search (Algolia) — wired via the commercetools-algolia-set data source
   contentful/cms/           # CMS content (pages, layout) via GraphQL
-  contentful/migration/     # CMS-as-code content model migrations
+  contentful/demo/          # Content model and demo content as one snapshot, loaded by its demo-data command
   mock/core/                # What the mock parts share: in-memory customers and sessions (no category)
   mock/commerce/            # Mock catalog, cart, customers, orders and product search
   mock/cms/                 # Mock pages, header and footer
@@ -93,7 +93,7 @@ Presentation (Next.js) → BFF (NestJS) → Integration adapters → External AP
 
 ## Conventions
 
-- **Integrations are self-contained** — a package sits at `integrations/<vendor>/<folder>`, named `@integrations/<vendor>-<folder>`, and imports only its own files, its vendor's `integrations/<vendor>/core`, the kit's author API (`@core/integration-kit`, `/testing`; never `/core`) and the packages it declares (never app, demo or test code); it never reaches `process`, except in its `scripts/` and in tooling packages such as `contentful/migration`. Code outside `integrations/` imports no integration package or vendor SDK (only the composition roots setup writes do), `apps/`, `core/` and `config/constants` import no demo package, `apps/` and `core/` name no vendor and branch on no provider id, and no relative import path goes through an `integrations/` folder. `npm run lint:boundaries` (part of `npm run lint`) enforces all of it, with no list of exceptions. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into `integrations/<vendor>/core`.
+- **Integrations are self-contained** — a package sits at `integrations/<vendor>/<folder>`, named `@integrations/<vendor>-<folder>`, and imports only its own files, its vendor's `integrations/<vendor>/core`, the kit's author API (`@core/integration-kit`, `/testing`; never `/core`) and the packages it declares (never app, demo or test code); it never reaches `process`, except in its `scripts/` and in tooling packages such as `contentful/demo`. Code outside `integrations/` imports no integration package or vendor SDK (only the composition roots setup writes do), `apps/`, `core/` and `config/constants` import no demo package, `apps/` and `core/` name no vendor and branch on no provider id, and no relative import path goes through an `integrations/` folder. `npm run lint:boundaries` (part of `npm run lint`) enforces all of it, with no list of exceptions. Code two vendors need goes into a `@core` package; code one vendor's parts share goes into `integrations/<vendor>/core`.
 - **Feature-based directories** in `apps/presentation/features/` — one dir per domain (account, auth, cart, checkout, etc.). Internal imports are ESLint-enforced.
 - **E2E tests** — before writing or changing any test or test helper in `test/e2e`, read `test/e2e/INDEX.md` (every test and helper, generated from the code) and `test/e2e/AGENTS.md`. Reuse what is there; afterwards run `npm run test-index -w @test/e2e` and commit the updated index with the change.
 - **Contracts first** — define Zod schemas in `core/contracts` before implementing. Naming: `*Schema` for Zod, `*Response`/`*Request` for types.

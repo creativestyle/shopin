@@ -32,8 +32,8 @@ export interface LocaleTestData {
   regularProductPath?: string
   /** A product with several variants, opened by its plain URL (no variant asked for), and the variant that page shows; undefined while the integration's data has none. */
   multiVariantProduct?: { path: string; shownVariantId: string }
-  /** A product page showing a sold-out variant, without the locale prefix; undefined while the integration reports no variant's availability. */
-  soldOutVariantPath?: string
+  /** A product page showing a variant in stock whose every other option leads to a sold-out variant, without the locale prefix; undefined while the integration's data has none. */
+  partlySoldOutProductPath?: string
   /** A product assigned to two categories, neither inside the other; undefined while the integration's data has none. */
   productInTwoCategories?: { name: string; categoryPaths: [string, string] }
   /** A product a Product Selection of one store leaves out, as this store shows it: `sold` says whether this store sells it; where it does, `categoryPath` lists it and `searchTerm` finds it. Undefined when the integration's data has none. */
@@ -74,6 +74,13 @@ export interface LocaleTestData {
   deliveryMethod: { option: string; name: string }
   /** A promo code that applies to any cart, and the discount it gives on a subtotal (amounts in cents). */
   discountCode: { code: string; discount: (subtotal: number) => number }
+  /** A promo code off the cart total, items and shipping together, and the discount it gives on a subtotal (in cents). */
+  orderDiscountCode: { code: string; discount: (subtotal: number) => number }
+  /** A promo code off shipping, and the shipping price it leaves of the delivery method's (in cents). */
+  shippingDiscountCode: {
+    code: string
+    shippingPrice: (price: number) => number
+  }
 }
 
 export type IntegrationTestData = Record<Locale, LocaleTestData>

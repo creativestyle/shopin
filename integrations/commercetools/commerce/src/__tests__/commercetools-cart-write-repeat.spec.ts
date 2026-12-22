@@ -1,7 +1,10 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mock } from 'node:test'
-import { CartVersionConflictError } from '@core/contracts/cart/cart'
+import {
+  CartVersionConflictError,
+  InsufficientStockError,
+} from '@core/contracts/cart/cart'
 import { fakeStores } from './fake-stores'
 import { CartService, type CartApiResponse } from '..'
 
@@ -9,7 +12,7 @@ const cart = (version: number) =>
   ({
     id: 'cart-1',
     version,
-    totalPrice: { centAmount: 2000, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 2000, currencyCode: 'EUR', fractionDigits: 2 },
     discountCodes: [],
   }) as unknown as CartApiResponse
 
@@ -72,7 +75,8 @@ function createService({
   /** What the last read expanded: the read cart goes back as the write's answer, so it expands as the write does. */
   const readExpand = () => get.mock.calls.at(-1)?.arguments[0]?.queryArgs.expand
   const writeExpand = () => post.mock.calls[0]?.arguments[0].queryArgs?.expand
-  return { service, versionsSent, readExpand, writeExpand }
+  const readCount = () => get.mock.callCount()
+  return { service, versionsSent, readExpand, writeExpand, readCount }
 }
 
 /** An unpinned cart write: the service reads the version itself. */
@@ -223,5 +227,71 @@ describe('a cart write that failed without an answer', () => {
     })
     assert.equal(cart.version, 5)
     assert.deepEqual(versionsSent(), [3, 3, 4])
+  })
+})
+
+describe('a cart write at a version the shop already read', () => {
+  const writeAt = (
+    service: CartService,
+    version: number,
+    reread = async (): Promise<number | undefined> => undefined
+  ) =>
+    service.updateCartWithActions(
+      'cart-1',
+      [{ action: 'addDiscountCode', code: 'X' }],
+      false,
+      undefined,
+      { version, reread }
+    )
+
+  it('is sent at that version without reading the cart again', async () => {
+    const { service, versionsSent, readCount } = createService({
+      posts: ['ok'],
+      reads: [],
+    })
+
+    await writeAt(service, 5)
+
+    assert.deepEqual(versionsSent(), [5])
+    assert.equal(readCount(), 0)
+  })
+
+  it('is sent once more at the current version when the cart moved on, as an unpinned write', async () => {
+    const { service, versionsSent } = createService({
+      posts: [conflict, 'ok'],
+      reads: [8],
+    })
+
+    await writeAt(service, 5)
+
+    assert.deepEqual(versionsSent(), [5, 8])
+  })
+
+  it('is sent once more at the version its reread found, without reading the cart again', async () => {
+    const { service, versionsSent, readCount } = createService({
+      posts: [conflict, 'ok'],
+      reads: [],
+    })
+
+    await writeAt(service, 5, async () => 9)
+
+    assert.deepEqual(versionsSent(), [5, 9])
+    assert.equal(readCount(), 0)
+  })
+
+  it('is not sent again when its reread refuses it', async () => {
+    const { service, versionsSent } = createService({
+      posts: [conflict, 'ok'],
+      reads: [],
+    })
+    const refusal = new InsufficientStockError(3)
+
+    await assert.rejects(
+      writeAt(service, 5, async () => {
+        throw refusal
+      }),
+      (error) => error === refusal
+    )
+    assert.deepEqual(versionsSent(), [5])
   })
 })

@@ -35,7 +35,11 @@ describe('StoreConfigService', () => {
         shippingCountries: ['DE'],
         returns: {
           windowDays: 14,
-          cost: { regularPriceInCents: 495, currency: 'EUR' },
+          cost: {
+            regularPriceInCents: 495,
+            currency: 'EUR',
+            fractionDigits: 2,
+          },
         },
       })
     )

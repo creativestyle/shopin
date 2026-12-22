@@ -3,6 +3,10 @@ import {
   type CartResponse,
   SetBillingAddressRequestSchema,
   SetShippingAddressRequestSchema,
+  SetShippingSplitRequestSchema,
+  SetSplitShippingMethodRequestSchema,
+  type SetShippingSplitRequest,
+  type SetSplitShippingMethodRequest,
 } from '@core/contracts/cart/cart'
 import type { AddressBase } from '@core/contracts/address/address-base'
 import {
@@ -22,6 +26,8 @@ import {
 } from '@core/contracts/cart/shipping-method'
 import { BaseService } from '@/lib/bff/services/base-service'
 import { toPromoCodeError } from '@/features/cart/promo-code-error'
+import { throwShippingSplitError } from '../shipping-split-error'
+import { throwQuantityAboveStockError } from '../quantity-above-stock-error'
 
 /**
  * Service for checkout operations (shipping, addresses, payment).
@@ -31,11 +37,42 @@ export class CheckoutService extends BaseService {
   /**
    * Get available shipping methods
    */
-  async getShippingMethods(): Promise<ShippingMethodsResponse> {
+  async getShippingMethods(
+    splitKey?: string
+  ): Promise<ShippingMethodsResponse> {
     const data = await this.get<ShippingMethodsResponse>(
-      '/cart/shipping-methods'
+      splitKey === undefined
+        ? '/cart/shipping-methods'
+        : `/cart/shipping-methods?splitKey=${encodeURIComponent(splitKey)}`
     )
     return ShippingMethodsResponseSchema.parse(data)
+  }
+
+  /** Custom onError: a 400's reason (overAssigned, noShippingMethod, notSplittable) says what to fix. */
+  async setShippingSplit(
+    request: SetShippingSplitRequest
+  ): Promise<CartResponse> {
+    const data = await this.put<CartResponse>(
+      '/cart/shipping-split',
+      SetShippingSplitRequestSchema.parse(request),
+      { onError: throwShippingSplitError }
+    )
+    return CartResponseSchema.parse(data)
+  }
+
+  async setSplitShippingMethod(
+    request: SetSplitShippingMethodRequest
+  ): Promise<CartResponse> {
+    const data = await this.put<CartResponse>(
+      '/cart/shipping-split/method',
+      SetSplitShippingMethodRequestSchema.parse(request)
+    )
+    return CartResponseSchema.parse(data)
+  }
+
+  async removeShippingSplit(): Promise<CartResponse> {
+    const data = await this.delete<CartResponse>('/cart/shipping-split')
+    return CartResponseSchema.parse(data)
   }
 
   /**
@@ -104,13 +141,16 @@ export class CheckoutService extends BaseService {
       '/payment/initiate',
       {},
       {
-        // 400 with a code's reason: the code stopped applying. Any other error takes the default handling.
+        // 400 with a code's reason: the code stopped applying; with a split's reason: a quantity or address is
+        // incomplete; quantityAboveStock: lines ask for more than their stock. Any other error: the default handling.
         onError: async (response) => {
-          const error =
-            response.status === 400
-              ? await toPromoCodeError(response.clone())
-              : null
-          if (error?.reason) {
+          if (response.status !== 400) {
+            return undefined
+          }
+          await throwQuantityAboveStockError(response.clone())
+          await throwShippingSplitError(response.clone())
+          const error = await toPromoCodeError(response.clone())
+          if (error.reason) {
             throw error
           }
           return undefined

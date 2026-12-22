@@ -126,7 +126,8 @@ jobs:
   e2e:
     name: E2E (Playwright, ${{ matrix.leg }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Lighthouse adds 24 page loads on the shop leg
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -176,8 +177,14 @@ jobs:
         if: matrix.leg != 'demo'
         run: npm run check:shop-build
 
+      # Every client chunk within its budget (test/e2e/performance/budgets.ts)
+      - name: Chunk budget
+        if: matrix.leg != 'demo'
+        run: npm run budget:chunks -w @test/e2e
+
       # Only the browser the projects use
       - name: Install Chromium
+        id: chromium
         working-directory: test/e2e
         run: npx playwright install --with-deps chromium
 
@@ -193,4 +200,24 @@ jobs:
           path: |
             test/e2e/playwright-report
             test/e2e/test-results
+          retention-days: 14
+
+      # Thresholds and the switch to failing: test/e2e/performance/lighthouserc.cjs.
+      # Also after a failed E2E run, not without a build and Chromium.
+      - name: Lighthouse (mobile)
+        if: ${{ matrix.leg == 'shop' && !cancelled() && steps.chromium.outcome == 'success' }}
+        timeout-minutes: 10
+        run: npm run lighthouse:mobile -w @test/e2e
+
+      - name: Lighthouse (desktop)
+        if: ${{ matrix.leg == 'shop' && !cancelled() && steps.chromium.outcome == 'success' }}
+        timeout-minutes: 10
+        run: npm run lighthouse:desktop -w @test/e2e
+
+      - name: Upload Lighthouse reports
+        if: ${{ matrix.leg == 'shop' && !cancelled() && steps.chromium.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lighthouse-report
+          path: test/e2e/lighthouse-report
           retention-days: 14

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { calledWith } from '@core/contracts/testing/mock-calls'
 import { Logger } from '@nestjs/common'
 import { CommercetoolsCredentialsCheck, missingScopes } from '../scope-check'
-import { cartFields } from '../cart-fields'
+import { CART_WRITABLE_FIELDS } from '@integrations/commercetools-core'
 
 const config = {
   getOrThrow: (name: string) =>
@@ -66,14 +66,14 @@ describe('commercetools start-up credentials and scope check', () => {
   })
 
   it('names view_types once the shop declares a cart field', () => {
-    const declared = cartFields.writable
-    Object.assign(cartFields, { writable: ['giftMessage'] })
+    const writable = CART_WRITABLE_FIELDS as string[]
+    writable.push('giftMessage')
     try {
       assert.deepEqual(missingScopes(granted(...ALWAYS), 'shop', false), [
         'view_types',
       ])
     } finally {
-      Object.assign(cartFields, { writable: declared })
+      writable.pop()
     }
   })
 

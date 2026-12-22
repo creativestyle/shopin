@@ -1,5 +1,5 @@
 // The built BFF's failed starts as a process: each path ends with exit code 1 and one fatal JSON line naming the
-// BFF's layer. Nest prints its own text line first on a provider failure, so lines are searched, not all parsed.
+// BFF's layer. Lines are searched: a start writes other lines before it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -69,6 +69,24 @@ test('a provider that fails while Nest creates the app', onlyMock, async () => {
 
   assertFatal(result, 'BFF failed to start', /JWT_SIGNING_KEY/)
 })
+
+test(
+  'a failed start logs what came before it scrubbed, as JSON',
+  onlyMock,
+  async () => {
+    const result = await start({ preload: './support/warn-then-fail.cjs' })
+    const output = result.lines.join('\n')
+
+    assertFatal(result, 'BFF failed to start', /the provider failed/)
+    assert.doesNotMatch(output, /Jane Doe|170 1234567/)
+    const warned = result.lines
+      .filter((line) => line.startsWith('{'))
+      .map((line) => JSON.parse(line))
+      .find(({ msg }) => msg === 'Could not check at start')
+    assert.ok(warned, output)
+    assert.equal(warned.context, 'StartCheck')
+  }
+)
 
 test('a port already in use', onlyMock, async () => {
   const held = createServer()

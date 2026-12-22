@@ -18,7 +18,7 @@ type Story = StoryObj<typeof meta>
 const options = [
   { label: 'S' },
   { label: 'M' },
-  { label: 'L' },
+  { label: 'L', outOfStock: true },
   { label: 'XL' },
   { label: 'XXL', disabled: true },
   { label: '3XL' },

@@ -7,8 +7,9 @@ export interface CartPortContractSetup {
   /** The integration's cart port, as the BFF gets it. */
   service: () => CartService | Promise<CartService>
   /**
-   * A new cart that discount codes can match and reduce (e.g. holding an item); returns its id. Its subtotal must be
-   * lower than the two valid codes together, or the cap case proves nothing.
+   * A new cart that discount codes can match and reduce (e.g. holding an item); returns its id. The code cases use it
+   * without a delivery method, so the cap (the subtotal plus shipping) is its subtotal: that must be lower than the two
+   * valid codes together, or the cap case proves nothing.
    */
   newCart: (service: CartService) => Promise<string>
   /**
@@ -26,6 +27,8 @@ export interface CartPortContractSetup {
   shippingAddress?: SetShippingAddressRequest
   /** A product the cart can add as a line. */
   product: () => { productId: string; variantId?: string }
+  /** The port ships carts to several addresses: a port or cart that cannot split fails instead of skipping. */
+  splits?: boolean
 }
 
 /** What every commerce integration's cart port does, whichever platform is behind it. */
@@ -168,19 +171,20 @@ export function describeCartPortContract(
       assert.deepEqual(codesOf(await service.getCart(cartId)), [])
     })
 
-    it('shows only the reduction applied, never more than the subtotal', async () => {
+    it('shows only the reduction applied, never more than the subtotal and shipping', async () => {
       const { service, cartId } = await start()
       await service.addDiscountCode(cartId, first)
 
-      const { subtotal, discountAmount } = await service.addDiscountCode(
-        cartId,
-        second
-      )
+      const { subtotal, shippingInfo, discountAmount } =
+        await service.addDiscountCode(cartId, second)
 
       const discount = discountAmount?.regularPriceInCents ?? 0
+      const charged =
+        subtotal.regularPriceInCents +
+        (shippingInfo?.price.regularPriceInCents ?? 0)
       assert.ok(
-        discount <= subtotal.regularPriceInCents,
-        `discount ${discount} exceeds subtotal ${subtotal.regularPriceInCents}`
+        discount <= charged,
+        `discount ${discount} exceeds subtotal and shipping ${charged}`
       )
     })
   })
@@ -372,6 +376,91 @@ export function describeCartPortContract(
       await service.setCartFields(cartId, { [setup.writableField]: null })
 
       assert.equal((await service.getCart(cartId)).fields, undefined)
+    })
+  })
+
+  describe(`${name} cart port: shipping to several addresses`, () => {
+    const address = (city: string) => ({
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      streetName: 'Main Street 1',
+      postalCode: '10115',
+      city,
+      country: 'DE',
+      email: 'contract@example.com',
+    })
+    /** A splittable cart of 3 of one line, sent 2 to `home` and 1 to `gift`; none when the port cannot split. */
+    const split = async () => {
+      const { service, cartId } = await start()
+      const cart = await service.getCart(cartId)
+      const line = cart.lineItems[0]?.id ?? 'no line'
+      if (!service.setShippingSplit || !cart.splittable) {
+        assert.ok(
+          !setup.splits,
+          'the port claims the split, but it has no setShippingSplit or its cart is not splittable'
+        )
+        return undefined
+      }
+      await service.updateCartItem(cartId, line, 3)
+      const splitCart = await service.setShippingSplit(cartId, [
+        {
+          key: 'home',
+          address: address('Berlin'),
+          lines: [{ lineItemId: line, quantity: 2 }],
+        },
+        {
+          key: 'gift',
+          address: address('Hamburg'),
+          lines: [{ lineItemId: line, quantity: 1 }],
+        },
+      ])
+      return { service, cartId, line, splitCart }
+    }
+
+    it('sends quantities of one line to two addresses, each with its own delivery method', async (t) => {
+      const started = await split()
+      if (!started) {
+        return t.skip('the port or its carts cannot split')
+      }
+      const { service, cartId, line, splitCart } = started
+      assert.deepEqual(
+        splitCart.shippingSplit?.map(({ key, lines }) => [key, lines]),
+        [
+          ['home', [{ lineItemId: line, quantity: 2 }]],
+          ['gift', [{ lineItemId: line, quantity: 1 }]],
+        ]
+      )
+
+      for (const key of ['home', 'gift']) {
+        const { shippingMethods } = await service.getShippingMethods(
+          cartId,
+          key
+        )
+        const methodId = shippingMethods.at(-1)?.id ?? 'no method'
+        const cart = await service.setSplitShippingMethod!(
+          cartId,
+          key,
+          methodId
+        )
+        assert.equal(
+          cart.shippingSplit?.find((s) => s.key === key)?.shippingInfo
+            ?.shippingMethodId,
+          methodId
+        )
+      }
+    })
+
+    it('ships to one address again once the split is removed', async (t) => {
+      const started = await split()
+      if (!started) {
+        return t.skip('the port or its carts cannot split')
+      }
+      const { service, cartId } = started
+
+      const cart = await service.removeShippingSplit!(cartId)
+
+      assert.equal(cart.shippingSplit, undefined)
+      assert.equal(cart.shippingAddress?.city, 'Berlin')
     })
   })
 }

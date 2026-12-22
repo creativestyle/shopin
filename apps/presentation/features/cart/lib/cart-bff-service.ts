@@ -11,6 +11,7 @@ import {
 } from '@core/contracts/cart/cart'
 import { BaseService } from '@/lib/bff/services/base-service'
 import { toPromoCodeError } from '../promo-code-error'
+import { toInsufficientStockError } from '../to-insufficient-stock-error'
 
 /**
  * Service for cart operations only (get cart, add/update/remove items).
@@ -41,7 +42,20 @@ export class CartService extends BaseService {
     quantity: number
   }): Promise<CartResponse> {
     const validatedRequest = AddToCartRequestSchema.parse(request)
-    const data = await this.post<CartResponse>('/cart/items', validatedRequest)
+    const data = await this.post<CartResponse>(
+      '/cart/items',
+      validatedRequest,
+      {
+        // A refusal for stock carries the available quantity; anything else falls through
+        onError: async (response) => {
+          const refused = await toInsufficientStockError(response)
+          if (refused) {
+            throw refused
+          }
+          return undefined
+        },
+      }
+    )
     return CartResponseSchema.parse(data)
   }
 

@@ -117,13 +117,41 @@ describe('CommercetoolsWishlistService price selection', () => {
     )
     assert.deepEqual(wishlist.items[0]?.product.price, {
       regularPriceInCents: 3000,
-      // the mapper sets it, undefined without a discount
-      discountedPriceInCents: undefined,
       currency: 'EUR',
       fractionDigits: 2,
     })
     assert.equal(wishlist.items[0]?.product.slug, 'product-a')
   })
+
+  for (const [currencyCode, centAmount, fractionDigits] of [
+    ['EUR', 1235, 2],
+    ['JPY', 1200, 0],
+  ] as const) {
+    it(`shows a highPrecision ${currencyCode} price in the currency's ${fractionDigits} digits, not the precise amount's`, async () => {
+      const selected = price('de', centAmount, currencyCode, 'DE')
+      const { service } = createService(
+        'de-DE',
+        [lineItem('a', [])],
+        [
+          projection('a', {
+            ...selected,
+            value: {
+              ...selected.value,
+              type: 'highPrecision',
+              fractionDigits: 4,
+            } as never,
+          }),
+        ]
+      )
+
+      const wishlist = await service.getWishlist('wishlist-1')
+
+      assert.equal(
+        wishlist.items[0]?.product.price?.fractionDigits,
+        fractionDigits
+      )
+    })
+  }
 
   it('keeps an item commercetools selected no price for, without a price', async () => {
     const { service } = createService(

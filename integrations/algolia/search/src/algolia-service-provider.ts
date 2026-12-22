@@ -70,7 +70,8 @@ export class AlgoliaCredentialsCheck implements CredentialsCheck {
         return false
       }
       this.logger.warn(
-        `Could not check the Algolia credentials at start: ${error instanceof Error ? error.message : String(error)}`
+        { err: error },
+        'Could not check the Algolia credentials at start'
       )
       return true
     } finally {

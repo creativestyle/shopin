@@ -1,0 +1,25 @@
+{
+  "name": "@integrations/commercetools-bootstrap",
+  "description": "Sets up an empty commercetools project for SHOPin from the snapshot kept here: stores, channels, taxes, shipping, types. Tooling: no category and no port.",
+  "author": "creativestyle GmbH",
+  "private": true,
+  "scripts": {
+    "build": "tsc --build tsconfig.build.json",
+    "bootstrap": "turbo run build --filter=@integrations/commercetools-bootstrap... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON dist/cli.js",
+    "lint": "eslint --fix ./src --max-warnings=0",
+    "format": "prettier --write ./src ./snapshot",
+    "format:check": "prettier --check --ignore-unknown ./src ./snapshot",
+    "check-types": "tsc --noEmit",
+    "test": "rm -rf .test && tsc -p tsconfig.json --outDir .test --incremental false && node --test --test-timeout=10000 \".test/**/*.{spec,test}.js\""
+  },
+  "dependencies": {
+    "@core/integration-kit": "*",
+    "@integrations/commercetools-core": "*"
+  },
+  "devDependencies": {
+    "@commercetools/platform-sdk": "^8.13.0",
+    "@core/eslint-config": "*",
+    "@core/prettier-config": "*",
+    "@core/typescript-config": "*"
+  }
+}

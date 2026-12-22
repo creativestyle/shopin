@@ -4,6 +4,10 @@ import { ProductPage } from '@/features/product/product-page'
 import { getProductPage } from '@/features/product/get-product-page'
 import { buildProductPageMetadata } from '@/features/product/build-product-page-metadata'
 import { AddToCart } from '@/features/cart/cart-add-to-cart'
+import {
+  getProductStock,
+  PRODUCT_STOCK_STATUS_ID,
+} from '@/features/product/product-stock'
 import { AddToWishlist } from '@/features/wishlist/add-to-wishlist'
 import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
 import { logger } from '@/lib/logger'
@@ -38,7 +42,7 @@ export async function generateMetadata({
     logger.error(
       {
         slug: slugString,
-        error: error instanceof Error ? error.message : String(error),
+        err: error,
       },
       'Failed to build product page metadata'
     )
@@ -74,6 +78,8 @@ export default async function Page({
               className='flex-1'
               productId={product.id}
               variantId={product.variantId}
+              outOfStock={getProductStock(product) !== 'inStock'}
+              describedBy={PRODUCT_STOCK_STATUS_ID}
             />
           )}
           <AddToWishlist

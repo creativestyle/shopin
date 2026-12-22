@@ -186,9 +186,31 @@ export function mapOrderToResponse(
     orderState: deriveOrderState(order.orderState, order.shipmentState),
     providerStatus: providerStatus(order),
     email,
-    deliveries: mapDeliveries(order.shippingInfo?.deliveries, lineItemIds),
+    deliveries: orderDeliveries(
+      order,
+      lineItemIds,
+      new Set(cartResponse.shippingSplit?.map(({ key }) => key))
+    ),
     returnItems: mapReturnItems(order.returnInfo, lineItemIds),
   }
+}
+
+/** The deliveries of every method in the order they were made, each keyed by its address when it is in the split. */
+function orderDeliveries(
+  order: OrderApiResponse,
+  lineItemIds: ReadonlySet<string>,
+  splitKeys: ReadonlySet<string>
+) {
+  return [
+    ...mapDeliveries(order.shippingInfo?.deliveries, lineItemIds),
+    ...(order.shipping ?? []).flatMap(({ shippingKey, shippingInfo }) =>
+      mapDeliveries(
+        shippingInfo?.deliveries,
+        lineItemIds,
+        splitKeys.has(shippingKey) ? shippingKey : undefined
+      )
+    ),
+  ].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
 /**
@@ -236,13 +258,16 @@ export function mapOrderToSummary(
     orderNumber,
     createdAt: order.createdAt,
     orderState: deriveOrderState(order.orderState, order.shipmentState),
-    grandTotal: createBasicPrice(grandTotalCents, { currency })!,
+    grandTotal: createBasicPrice(grandTotalCents, {
+      currency,
+      fractionDigits: order.totalPrice.fractionDigits,
+    })!,
     currency,
     itemCount,
+    // A Multiple order: its first method's
     deliveryTime: getLocalizedString(
-      order.shippingInfo?.shippingMethod?.obj?.custom?.fields?.[
-        SHIPPING_METHOD_DELIVERY_TIME_FIELD
-      ],
+      (order.shippingInfo ?? order.shipping?.[0]?.shippingInfo)?.shippingMethod
+        ?.obj?.custom?.fields?.[SHIPPING_METHOD_DELIVERY_TIME_FIELD],
       language
     ),
     lineItemImages,

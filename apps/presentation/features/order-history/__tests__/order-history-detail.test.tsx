@@ -4,6 +4,7 @@ import type {
   DeliveryResponse,
   OrderResponse,
 } from '@core/contracts/order/order'
+import { expectNoAxeViolations } from '@/test-utils/axe'
 import { OrderHistoryDetail } from '../order-history-detail'
 
 jest.mock('next-intl', () => ({
@@ -139,6 +140,50 @@ describe('OrderHistoryDetail', () => {
         screen.getByRole('region', { name: 'orderHistory.billingAddress' })
       ).getByText('Grace Lovelace')
     ).toBeInTheDocument()
+  })
+
+  it('shows an order shipped to several addresses: its shipping summed, each address under more details one heading level down', async () => {
+    const method = (cents: number) => ({
+      shippingMethodId: 'express',
+      shippingMethodName: 'Express',
+      price: { regularPriceInCents: cents, currency: 'EUR' },
+    })
+    mockOrder = {
+      ...order,
+      shippingSplit: [
+        {
+          key: 'home',
+          address,
+          shippingInfo: method(300),
+          lines: [{ lineItemId: 'line-2', quantity: 2 }],
+        },
+        {
+          key: 'gift',
+          address: { ...address, city: 'Brooklyn' },
+          shippingInfo: method(500),
+          lines: [{ lineItemId: 'line-1', quantity: 1 }],
+        },
+      ],
+    }
+
+    const user = userEvent.setup()
+    render(<OrderHistoryDetail orderId='order-1' />)
+
+    expect(
+      screen.getByText('orderHistory.shippingCost').parentElement
+    ).toHaveTextContent('€8.00')
+    await user.click(
+      screen.getByRole('button', { name: 'orderHistory.moreDetails' })
+    )
+    const shipping = screen.getByRole('region', {
+      name: 'orderHistory.shippingAddress',
+    })
+    expect(within(shipping).getAllByRole('heading', { level: 5 })).toHaveLength(
+      2
+    )
+    expect(
+      within(shipping).getByRole('region', { name: 'shippingSplit.heading 2' })
+    ).toHaveTextContent('Brooklyn')
   })
 
   it('shows each line with its unit price, quantity and line total', () => {
@@ -518,6 +563,106 @@ describe('OrderHistoryDetail', () => {
         name: 'orderHistory.trackParcelNewTab',
       })
     ).toHaveAttribute('href', 'https://carrier.example/p4')
+  })
+
+  describe('of an order shipped to several addresses', () => {
+    const delivery = (
+      id: string,
+      shippingKey: string | undefined,
+      lineItemId: string,
+      parcels: DeliveryResponse['parcels'] = []
+    ): DeliveryResponse => ({
+      id,
+      createdAt: '2026-01-02T12:00:00.000Z',
+      shippingKey,
+      items: [{ lineItemId, quantity: 1 }],
+      parcels,
+    })
+    const split: OrderResponse = {
+      ...order,
+      shippingSplit: [
+        {
+          key: 'home',
+          address,
+          lines: [
+            { lineItemId: 'line-1', quantity: 1 },
+            { lineItemId: 'line-2', quantity: 1 },
+          ],
+        },
+        {
+          key: 'gift',
+          address: { ...address, city: 'Boston' },
+          lines: [{ lineItemId: 'line-2', quantity: 1 }],
+        },
+      ],
+    }
+    const groupHeadings = () =>
+      within(
+        screen.getByRole('region', { name: 'orderHistory.deliveries' })
+      ).getAllByRole('heading', { level: 4 })
+    const under = (group: HTMLElement) =>
+      within(group.closest('li') as HTMLElement)
+        .getAllByRole('heading', { level: 5 })
+        .map((heading) => heading.textContent)
+
+    it('lists the deliveries under the address each went to, numbered across the order, and those naming none after them', async () => {
+      mockOrder = {
+        ...split,
+        deliveries: [
+          delivery('delivery-1', 'home', 'line-1'),
+          delivery('delivery-2', 'gift', 'line-2', [
+            {
+              id: 'parcel-1',
+              trackingNumber: 'DHL123',
+              carrier: 'DHL',
+              trackingUrl: 'https://carrier.example/track?id=DHL123',
+            },
+          ]),
+          delivery('delivery-3', 'home', 'line-2'),
+          delivery('delivery-4', undefined, 'line-1'),
+        ],
+      }
+      const { container } = render(<OrderHistoryDetail orderId='order-1' />)
+
+      const groups = groupHeadings()
+      expect(groups).toHaveLength(3)
+      expect(groups[0]).toHaveTextContent(
+        'orderHistory.deliveriesTo Ada Lovelace, Main Street 1, 10001 New York'
+      )
+      expect(groups[1]).toHaveTextContent(
+        'orderHistory.deliveriesTo Ada Lovelace, Main Street 1, 10001 Boston'
+      )
+      expect(groups[2]).toHaveTextContent('orderHistory.otherDeliveries')
+      expect(under(groups[0])).toEqual([
+        'orderHistory.deliveryNumber 1',
+        'orderHistory.deliveryNumber 3',
+      ])
+      expect(under(groups[1])).toEqual(['orderHistory.deliveryNumber 2'])
+      expect(under(groups[2])).toEqual(['orderHistory.deliveryNumber 4'])
+      const gift = deliveryCard('orderHistory.deliveryNumber 2')
+      expect(gift).toHaveTextContent('Red Shoes')
+      expect(
+        within(gift).getByRole('link', {
+          name: 'orderHistory.trackParcelLabel DHL123',
+        })
+      ).toHaveAttribute('href', 'https://carrier.example/track?id=DHL123')
+      await expectNoAxeViolations(container)
+    })
+
+    it('lists no address that has not shipped yet', () => {
+      mockOrder = {
+        ...split,
+        deliveries: [delivery('delivery-1', 'gift', 'line-2')],
+      }
+      render(<OrderHistoryDetail orderId='order-1' />)
+
+      const groups = groupHeadings()
+      expect(groups).toHaveLength(1)
+      expect(groups[0]).toHaveTextContent(
+        'orderHistory.deliveriesTo Ada Lovelace, Main Street 1, 10001 Boston'
+      )
+      expect(under(groups[0])).toEqual(['orderHistory.deliveryNumber 1'])
+    })
   })
 
   it('shows no empty item or parcel list in a delivery', () => {

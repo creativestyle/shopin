@@ -49,3 +49,33 @@ describe.each(CONSENT_CATEGORIES)('ConsentGate (%s)', (category) => {
     expect(screen.getByTestId('gated')).toBeInTheDocument()
   })
 })
+
+describe.each(CONSENT_CATEGORIES)(
+  'ConsentGate (%s) in a synthetic browser',
+  (category) => {
+    beforeEach(() => {
+      clearConsent()
+      writeConsent({ ...allRejected(), [category]: true })
+    })
+
+    afterEach(() => {
+      document.cookie = 'synthetic_traffic=; max-age=0; path=/'
+    })
+
+    it('renders nothing although its category is consented', () => {
+      document.cookie = 'synthetic_traffic=1; path=/'
+
+      renderGate(category)
+
+      expect(screen.queryByTestId('gated')).not.toBeInTheDocument()
+    })
+
+    it('still renders for another value of the cookie', () => {
+      document.cookie = 'synthetic_traffic=10; path=/'
+
+      renderGate(category)
+
+      expect(screen.getByTestId('gated')).toBeInTheDocument()
+    })
+  }
+)

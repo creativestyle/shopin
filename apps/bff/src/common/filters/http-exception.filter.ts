@@ -8,6 +8,7 @@ import {
 import type { Request } from 'express'
 import type { ZodError } from 'zod'
 import { PUBLIC_ERROR_CODES } from '@core/contracts/core/error-codes'
+import { scrubLog } from '@core/logger-config'
 import { BFF_LAYER, type NestExceptionForLog } from '../logger/logger.config'
 import { FrontendInputValidationException } from '../validation/frontend-input-validation.exception'
 import { FrontendSafeException } from '../errors/frontend-safe.exception'
@@ -18,7 +19,12 @@ type ErrorCode = { code?: string }
 type ErrorBody = ErrorCode &
   (
     | { statusCode: 400; message: string; issues?: ZodError['issues'] }
-    | { statusCode: 400; message: string; reason: string }
+    | {
+        statusCode: 400
+        message: string
+        reason: string
+        details?: FrontendSafeException['details']
+      }
     | { statusCode: 401; message: string }
     | { statusCode: 403; message: string }
     | { statusCode: 404; message: string }
@@ -144,6 +150,7 @@ export class HttpErrorFilter implements ExceptionFilter {
         statusCode: 400,
         message: 'Bad request',
         reason: exception.reason,
+        ...(exception.details && { details: exception.details }),
       }
     }
 
@@ -176,20 +183,46 @@ export class HttpErrorFilter implements ExceptionFilter {
       : undefined
   }
 
-  /** Attach exception to request so pino-http can include it when it logs (warn/error level). */
+  /**
+   * Attach the exception's safe fields to the request so pino-http logs them on the request line: the answered
+   * status and a code (the public code, else the class name). No message: it can carry the platform's data. An
+   * HttpException with a cause (a translated platform error) adds that cause's status and code as `upstream` when it
+   * has either, and so does an error passed through raw (a platform error no classifier mapped) when it has a status or
+   * a code of its own. Our own bugs (anything not an HttpException) add the stack frames, without the message line.
+   */
   private attachExceptionForLog(
     exception: unknown,
     request: RequestWithNestException,
     status: number
   ): void {
-    const isError = exception instanceof Error
-    const isClientError = status < HttpStatus.INTERNAL_SERVER_ERROR
+    const isHttp = exception instanceof HttpException
+    const stack = exception instanceof Error ? exception.stack : undefined
+    const code =
+      this.getPublicErrorCode(exception) ??
+      (exception instanceof Error ? exception.name : 'Error')
+    const source = isHttp ? exception.cause : exception
+    // Reduced here: pino-http adds this as a child binding, which the scrub formatter never sees
+    const reduced = scrubLog({ error: source }).error
+    // A string or censored value (a thrown non-object, a string cause) is not attached
+    const upstream =
+      reduced instanceof Object
+        ? (reduced as NonNullable<NestExceptionForLog['upstream']>)
+        : undefined
     request.__nestException = {
-      name: isError ? exception.name : 'Error',
-      message: isError ? exception.message : 'Unhandled exception',
-      ...(isClientError
-        ? {}
-        : { stack: isError ? exception.stack : undefined }),
+      status,
+      code,
+      ...(upstream &&
+        (upstream.status !== undefined ||
+          (upstream.code !== undefined &&
+            (isHttp || upstream.code !== code))) && {
+          upstream,
+        }),
+      ...(!isHttp &&
+        stack && {
+          frames: stack
+            .split('\n')
+            .filter((line) => line.startsWith('    at ')),
+        }),
     }
   }
 }

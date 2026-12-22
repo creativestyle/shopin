@@ -6,6 +6,8 @@ import {
   PaymentInfoResponseSchema,
   DiscountCodeResponseSchema,
   CartResponseSchema,
+  SplitShippingKeySchema,
+  SplitShippingResponseSchema,
 } from '../cart/cart'
 import { AddressBaseSchema } from '../address/address-base'
 import { ReturnItemResponseSchema, ReturnOptionsResponseSchema } from './return'
@@ -48,6 +50,8 @@ export type DeliveryItemResponse = z.infer<typeof DeliveryItemResponseSchema>
 export const DeliveryResponseSchema = z.object({
   id: z.string(),
   createdAt: z.string(),
+  // On an order shipped to several addresses: the `shippingSplit` key of the address it goes to
+  shippingKey: SplitShippingKeySchema.optional(),
   items: z.array(DeliveryItemResponseSchema),
   parcels: z.array(ParcelResponseSchema),
 })
@@ -80,6 +84,8 @@ export const OrderResponseSchema = z.object({
   billingAddress: AddressBaseSchema.optional(),
   shippingAddress: AddressBaseSchema.optional(),
   shippingInfo: ShippingInfoResponseSchema,
+  // Set when the order ships to several addresses: which quantity of which line goes where
+  shippingSplit: z.array(SplitShippingResponseSchema).optional(),
   paymentInfo: PaymentInfoResponseSchema,
   // Empty until the first delivery is created
   deliveries: z.array(DeliveryResponseSchema),

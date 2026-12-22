@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, describe, it, mock } from 'node:test'
+import { after, afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { Logger } from '@nestjs/common'
 import { CartFieldsError } from '@core/contracts/cart/cart'
 import { calledWith } from '@core/contracts/testing/mock-calls'
+import { CART_WRITABLE_FIELDS } from '@integrations/commercetools-core'
 import {
   CartService,
   cartFields,
@@ -15,7 +16,7 @@ function apiCart(custom?: CartApiResponse['custom']): CartApiResponse {
   return {
     id: 'cart-1',
     version: 3,
-    totalPrice: { centAmount: 0, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 0, currencyCode: 'EUR', fractionDigits: 2 },
     custom,
   } as CartApiResponse
 }
@@ -26,18 +27,33 @@ const typed = (fields: Record<string, unknown>, id = 'shopin-cart-id') => ({
 })
 
 describe('commercetools cart fields', () => {
-  const declared = { ...cartFields }
+  const { read } = cartFields
+  const writable = CART_WRITABLE_FIELDS as string[]
+  // A field a developer declared: the hooks must give the list back, not empty it
+  writable.push('deliveryNote')
+  const atLoad = [...writable]
+  after(() => assert.deepEqual(writable, atLoad))
   let warn: ReturnType<typeof mock.method>
   let staticWarn: ReturnType<typeof mock.method>
+  let declared: string[] = []
 
   beforeEach(() => {
-    Object.assign(cartFields, { writable: ['giftMessage'] })
+    declared = writable.splice(0, writable.length, 'giftMessage')
     warn = mock.method(Logger.prototype, 'warn', () => {})
     staticWarn = mock.method(Logger, 'warn', () => {})
   })
   afterEach(() => {
-    Object.assign(cartFields, declared)
+    writable.splice(0, writable.length, ...declared)
+    Object.assign(cartFields, { read })
     mock.restoreAll()
+  })
+
+  it('declares exactly CART_WRITABLE_FIELDS, the list the client scopes are asked for, even when reassigned', () => {
+    assert.throws(
+      () => Object.assign(cartFields, { writable: ['other'] }),
+      TypeError
+    )
+    assert.equal(cartFields.writable, CART_WRITABLE_FIELDS)
   })
 
   describe('mapper', () => {

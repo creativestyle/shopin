@@ -48,6 +48,7 @@ import type {
   SetCartFieldsRequest,
   SetBillingAddressRequest,
   SetShippingAddressRequest,
+  SplitShippingRequest,
 } from '@core/contracts/cart/cart'
 import type {
   ShippingMethodsResponse,
@@ -171,7 +172,10 @@ export interface CartService {
   /** NotFoundException also for a cart that already has its order: for the shop it is gone (no second payment). */
   getCart(cartId: string, options?: GetCartOptions): Promise<CartResponse>
   createCart(): Promise<CartResponse>
-  /** LineItemNotSoldError for a product or variant no longer sold, or one outside the store's assortment. */
+  /**
+   * LineItemNotSoldError for a product or variant no longer sold, or one outside the store's assortment;
+   * InsufficientStockError when the cart would then hold more of a stock-tracked variant than its stock.
+   */
   addToCart(
     cartId: string,
     productId: string,
@@ -204,11 +208,35 @@ export interface CartService {
     cartId: string,
     address: SetShippingAddressRequest
   ): Promise<CartResponse>
-  getShippingMethods(cartId: string): Promise<ShippingMethodsResponse>
+  /** With `splitKey`: the methods for that address of a split cart. */
+  getShippingMethods(
+    cartId: string,
+    splitKey?: string
+  ): Promise<ShippingMethodsResponse>
   setShippingMethod(
     cartId: string,
     request: SetShippingMethodRequest
   ): Promise<CartResponse>
+  /**
+   * Shipping to several addresses; an integration without it leaves out all three, and its carts are not `splittable`.
+   * The split replaces the previous one, its methods included; the cart's single shipping method is unset. Each new
+   * address starts with the integration's default method for it, or none. Setting one shipping address or method
+   * afterwards ends the split. A lowered line quantity is taken from the last addresses first; a raised one stays
+   * partly unassigned until the next split. ShippingSplitError: `overAssigned` for more of a line than the cart holds,
+   * `notSplittable` for a cart that cannot, `noShippingMethod` for an address no method serves.
+   */
+  setShippingSplit?(
+    cartId: string,
+    shipping: SplitShippingRequest[]
+  ): Promise<CartResponse>
+  /** NotFoundException for a key the split does not have, or a method that address cannot take. */
+  setSplitShippingMethod?(
+    cartId: string,
+    key: string,
+    shippingMethodId: string
+  ): Promise<CartResponse>
+  /** Back to one address: the split's addresses and methods are removed, the cart's own address stays. */
+  removeShippingSplit?(cartId: string): Promise<CartResponse>
   addDiscountCode(
     cartId: string,
     code: string,
@@ -362,6 +390,17 @@ export interface PaymentService {
    * provider refuses (it was paid meanwhile). Not a void or a refund.
    */
   cancelPayment(paymentId: string): Promise<boolean>
+  /**
+   * Gives a confirmed payment back in full, for a payment that ended in no order: voids an authorized one
+   * (`cancelled`), refunds a paid one (`refunded`). Idempotent: asked again for the same payment (return and
+   * notification, retries) it voids or refunds once and answers the same. A 4xx HttpException for a payment it does
+   * not know (NotFoundException) or that is not paid or authorized; anything else may be asked again later. A payment
+   * given back still reads as it was confirmed (`paid` or `authorized`) in getPaymentResult: the BFF reads it again
+   * on a later return or notification, and any other status would tell the shopper the payment failed.
+   */
+  cancelOrRefundPayment(
+    payment: ConfirmedPayment
+  ): Promise<'cancelled' | 'refunded'>
 }
 
 /** A payment the payment integration confirmed: what the order records as the payment that paid it. */
@@ -394,10 +433,17 @@ export interface PaidOrderService {
     payment: ConfirmedPayment
   ): Promise<OrderResponse | null>
   /**
-   * Marks the cart's attempt of `payment.id` refund due, durably: it is never ordered after this. Repeating it changes
-   * nothing; an id with no attempt on the cart is left alone.
+   * Marks the cart's attempt of `payment.id` refund due, durably: it is never ordered after this, not even by an order
+   * already being created. An attempt that ordered the cart (that order landed first) is left alone, and the cart's
+   * order still names it. Repeating it changes nothing; an id with no attempt on the cart is left alone.
    */
   markRefundDue(cartId: string, payment: ConfirmedPayment): Promise<void>
+  /**
+   * Records that the payment integration gave `payment` back (`cancelOrRefundPayment` answered), settling its
+   * refund-due mark; the attempt stays refund due. Repeating it changes nothing; an attempt not marked refund due is
+   * left alone. ConflictException when the payment changed meanwhile.
+   */
+  markRefunded(cartId: string, payment: ConfirmedPayment): Promise<void>
 }
 
 export interface OrderService {

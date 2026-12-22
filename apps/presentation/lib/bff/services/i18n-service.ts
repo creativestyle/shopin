@@ -39,7 +39,7 @@ export class I18nService extends BaseService {
           logger.error(
             {
               path: `i18n/translations/${rfcLocale}`,
-              error: error instanceof Error ? error.message : String(error),
+              err: error,
               rfcLocale,
             },
             'Error fetching translations'
