@@ -51,17 +51,16 @@ import { mapCartToResponse, type LineItemProducts } from '../mappers/cart'
 import { fetchLineItemProducts } from '../helpers/line-item-products'
 import { CART_TYPE_KEY, cartFields } from '../cart-fields'
 import { mapShippingMethodsToResponse } from '../mappers/shipping-method'
-import { buildInClause } from '../helpers/build-in-clause'
 import {
   findRejectedDiscountCode,
   toDiscountCodeError,
 } from '../helpers/discount-code'
-import { CART_INVENTORY_MODE } from '@config/constants'
 import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
 import { isNotFoundError } from '../helpers/is-not-found-error'
 import { isProductNotSoldError } from '../helpers/is-product-not-sold-error'
 import { offeredVariants } from '../helpers/assortment'
 import { toMaxQuantity, variantStock } from '../helpers/variant-stock'
+import { fetchStockByKey, toStockKey } from '../helpers/inventory-stock'
 import {
   CartUpdateActionSchema,
   ShopCartUpdateActionSchema,
@@ -69,6 +68,10 @@ import {
   type ShopCartUpdateAction,
 } from '../schemas/cart-update-action'
 import { CartShippingMode } from '../config/shipping-mode'
+import {
+  CartInventoryMode,
+  resolveInventoryMode,
+} from '../config/inventory-mode'
 import {
   currentEntries,
   rebuildShipping,
@@ -88,16 +91,19 @@ interface KnownCartVersion {
   reread: () => Promise<number | undefined>
 }
 
-function toStockKey(sku: string, supplyChannelId?: string): string {
-  return JSON.stringify([sku, supplyChannelId ?? null])
-}
-
 /** Every line in full, as a `Multiple` cart's one address takes them. */
 function allLines(cart: CartApiResponse) {
   return (cart.lineItems ?? []).map(({ id, quantity }) => ({
     lineItemId: id,
     quantity,
   }))
+}
+
+function removeDiscountCodeAction(id: string): CartUpdateAction {
+  return {
+    action: 'removeDiscountCode',
+    discountCode: { typeId: 'discount-code', id },
+  }
 }
 
 const ADDRESS_FIELDS = [
@@ -133,7 +139,6 @@ export class CartService {
     // Required to read the shopper-facing code; CT returns only a reference id otherwise.
     'discountCodes[*].discountCode',
   ] satisfies string[]
-  private static readonly INVENTORY_PAGE_LIMIT = 500
 
   constructor(
     private readonly userClientService: UserClientService,
@@ -141,7 +146,9 @@ export class CartService {
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
     private readonly stores: CommercetoolsStores,
     // Absent where a test builds the service by hand: carts are then created in `Single` mode
-    @Optional() private readonly shippingMode?: CartShippingMode
+    @Optional() private readonly shippingMode?: CartShippingMode,
+    // Absent where a test builds the service by hand: carts are then created in the default mode (`ReserveOnOrder`)
+    @Optional() private readonly inventoryMode?: CartInventoryMode
   ) {}
 
   get writableCartFields() {
@@ -284,7 +291,10 @@ export class CartService {
     }
 
     try {
-      const stockByKey = await this.getStockByKey([...skus])
+      const stockByKey = await fetchStockByKey(
+        this.serverClientService.getClient(),
+        [...skus]
+      )
       const maxQuantities = new Map<string, number>()
       for (const [lineItemId, stockKey] of stockKeyByLineItemId) {
         const availableQuantity = stockByKey.get(stockKey)
@@ -300,43 +310,6 @@ export class CartService {
         CartService.name
       )
       return undefined
-    }
-  }
-
-  private async getStockByKey(skus: string[]): Promise<Map<string, number>> {
-    const client = this.serverClientService.getClient()
-    const stockByKey = new Map<string, number>()
-    let offset = 0
-
-    while (true) {
-      const response = await client
-        .inventory()
-        .get({
-          queryArgs: {
-            where: buildInClause('sku', skus),
-            limit: CartService.INVENTORY_PAGE_LIMIT,
-            offset,
-          },
-        })
-        .execute()
-
-      const results = response.body.results ?? []
-
-      for (const entry of results) {
-        if (entry.sku == null || entry.availableQuantity == null) {
-          continue
-        }
-        stockByKey.set(
-          toStockKey(entry.sku, entry.supplyChannel?.id),
-          entry.availableQuantity
-        )
-      }
-
-      if (results.length < CartService.INVENTORY_PAGE_LIMIT) {
-        return stockByKey
-      }
-
-      offset += results.length
     }
   }
 
@@ -530,7 +503,8 @@ export class CartService {
         body: {
           currency,
           country,
-          inventoryMode: CART_INVENTORY_MODE,
+          inventoryMode:
+            this.inventoryMode?.mode ?? resolveInventoryMode(undefined),
           shippingMode: this.shippingMode?.mode ?? 'Single',
         },
       })
@@ -1103,12 +1077,7 @@ export class CartService {
     }: AddDiscountCodeOptions = {}
   ): Promise<CartResponse> {
     const actions: CartUpdateAction[] = [
-      ...replaceDiscountCodeIds.map(
-        (id): CartUpdateAction => ({
-          action: 'removeDiscountCode',
-          discountCode: { typeId: 'discount-code', id },
-        })
-      ),
+      ...replaceDiscountCodeIds.map(removeDiscountCodeAction),
       { action: 'addDiscountCode', code },
     ]
 
@@ -1130,7 +1099,10 @@ export class CartService {
     const rawCart = CartApiResponseSchema.parse(responseBody)
     const rejection = findRejectedDiscountCode(rawCart, code)
     if (rejection) {
-      await this.removeDiscountCode(cartId, rejection.id).catch((error) => {
+      // Its answer is dropped, so no stock is read for it
+      await this.updateCartWithActionsRaw(cartId, [
+        removeDiscountCodeAction(rejection.id),
+      ]).catch((error) => {
         // The code stays on the cart; it maps as not applied, so it can still be removed.
         Logger.warn(
           `Failed to roll back discount code ${rejection.id} on cart ${cartId}`,
@@ -1141,22 +1113,19 @@ export class CartService {
       throw new DiscountCodeError(rejection.reason)
     }
 
-    return this.mapCart(rawCart, await this.getCurrentLanguage())
+    // With stock, as after a quantity change: the answer replaces the cart the shopper sees
+    return this.mapCart(rawCart, await this.getCurrentLanguage(), true)
   }
 
   async removeDiscountCode(
     cartId: string,
     discountCodeId: string
   ): Promise<CartResponse> {
-    const actionData: CartUpdateAction = {
-      action: 'removeDiscountCode',
-      discountCode: {
-        typeId: 'discount-code',
-        id: discountCodeId,
-      },
-    }
-
-    return this.updateCartWithAction(cartId, actionData)
+    return this.updateCartWithAction(
+      cartId,
+      removeDiscountCodeAction(discountCodeId),
+      true
+    )
   }
 
   /** The first field on a cart without a custom Type sets the cart Type; null removes a field. */

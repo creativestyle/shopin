@@ -26,10 +26,24 @@ describe("Contentful's check at start", () => {
   })
 
   it('passes when Contentful answers', async () => {
+    const error = mock.method(Logger.prototype, 'error', () => {})
     mock.method(globalThis, 'fetch', async () =>
-      Response.json({ data: { __typename: 'Query' } })
+      Response.json({ data: { __type: { name: 'Page' } } })
     )
     assert.equal(await provider().check(), true)
+    assert.equal(error.mock.callCount(), 0)
+  })
+
+  it('names the demo-data command when the space has no SHOPin content types', async () => {
+    const error = mock.method(Logger.prototype, 'error', () => {})
+    mock.method(globalThis, 'fetch', async () =>
+      Response.json({ data: { __type: null } })
+    )
+    assert.equal(await provider().check(), true)
+    assert.match(
+      String(error.mock.calls[0]?.arguments[0]),
+      /npm run demo-data -w @integrations\/contentful-demo/
+    )
   })
 
   it('passes with a warning when no answer comes', async () => {
