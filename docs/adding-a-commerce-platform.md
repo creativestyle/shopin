@@ -67,8 +67,9 @@ discount is at most `subtotal` plus full shipping, and the rows add up to `grand
 Shipping one cart to several addresses is optional: a cart service that has `setShippingSplit`,
 `setSplitShippingMethod` and `removeShippingSplit` (all three) and answers `splittable: true` on a cart gets the
 checkout's "Ship to several addresses"; `getShippingMethods` with a split key answers that address's methods, and the
-cart and order carry `shippingSplit` (address, delivery method and the quantity of each line per address). One
-without them leaves all three out. The rules, which the mock's `cart.service.ts` follows:
+cart and order carry `shippingSplit` (address, delivery method and the quantity of each line per address). Each
+delivery of such an order names the address it went to in `shippingKey` (that address's `shippingSplit` key), so
+order detail lists it under that address. One without them leaves all three out. The rules, which the mock's `cart.service.ts` follows:
 
 - A split replaces the previous one, its delivery methods included, and unsets the cart's single method. Each new
   address starts with your default method for it, or none: the checkout preselects the default either way.
@@ -120,6 +121,15 @@ contract\\.spec\\.ts$"`, and exclude it from `test`: set the package's jest `tes
   return steps run on that delivered order. Without it the suite does not call `createReturn`, since a platform may
   refuse to return items of an order not delivered (the BFF never asks for that). The mock delivers through its
   test hooks.
+- **Give it a `limitedStockSlug`** if your test project has a product whose shown variant tracks stock with some
+  left, fewer than a cart line's maximum: the stock checks add up to that stock and leave it as they found it.
+  Without it they do not run.
+- **Give it a `currencyPriced`** collection, `{ slug, currency }`, if your test project has one whose few products
+  are priced otherwise in other currencies (another price order, another product discounted, another range), with
+  the currency the stand-in's language pays in: the price range, both price sorts and the sale filter must follow the
+  prices its cards show, in that currency. List its products unsorted in neither price order, and give one a discount
+  that moves it past another, so a sort that is not applied, or one by the regular price, shows. Run the suite once
+  per language whose currency differs, as the mock does in en-US and de-DE. Without it the price checks do not run.
 - **Run it against a test project** with its credentials in the environment and a `discountCode` it accepts:
 
 ```bash

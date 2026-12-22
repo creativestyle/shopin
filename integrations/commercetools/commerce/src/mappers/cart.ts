@@ -105,6 +105,9 @@ export function mapLineItems(
       const fractionDigits = cart.totalPrice.fractionDigits
 
       const productSlug = getLocalizedString(item.productSlug, language)
+      const slugByLocale = Object.fromEntries(
+        Object.entries(item.productSlug ?? {}).filter(([, slug]) => slug)
+      )
 
       const attributes: Record<string, string> = {}
       for (const attr of item.variant?.attributes ?? []) {
@@ -126,6 +129,7 @@ export function mapLineItems(
         id: item.id,
         productId: item.productId,
         productSlug,
+        ...(Object.keys(slugByLocale).length > 0 && { slugByLocale }),
         variantId: item.variant?.id?.toString(),
         sku: item.variant?.sku,
         quantity: item.quantity,
@@ -232,23 +236,30 @@ function paymentStatus(
 }
 
 /**
- * A payment attempt's state by its transactions: refund due once the shop marked it (markRefundDue: a Refund or
- * CancelAuthorization for the attempt's own provider id); else paid by a successful Charge or Authorization, whatever
- * refunds came later (a return of goods).
+ * The shop's refund-due mark (markRefundDue): a Refund or CancelAuthorization for the attempt's own provider id, not
+ * withdrawn (Failure: the payment paid the order after all).
+ */
+export function refundMark(payment: ApiPayment['obj']) {
+  return payment?.transactions?.find(
+    (t) =>
+      (t.type === 'Refund' || t.type === 'CancelAuthorization') &&
+      t.interactionId !== undefined &&
+      t.interactionId === payment.interfaceId &&
+      t.state !== 'Failure'
+  )
+}
+
+/**
+ * A payment attempt's state by its transactions: refund due once the shop marked it (refundMark), whatever its
+ * state; else paid by a successful Charge or Authorization, whatever refunds came later (a return of goods).
  */
 export function attemptState(
   payment: ApiPayment['obj']
 ): PaymentAttempt['state'] {
-  const transactions = payment?.transactions ?? []
-  const marked = transactions.some(
-    (t) =>
-      (t.type === 'Refund' || t.type === 'CancelAuthorization') &&
-      t.interactionId !== undefined &&
-      t.interactionId === payment?.interfaceId
-  )
-  if (marked) {
+  if (refundMark(payment)) {
     return 'refundDue'
   }
+  const transactions = payment?.transactions ?? []
   return transactions.some(
     (t) =>
       (t.type === 'Charge' || t.type === 'Authorization') &&

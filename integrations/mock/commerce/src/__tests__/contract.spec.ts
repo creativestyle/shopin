@@ -9,10 +9,13 @@ import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
 import { commerceContract } from '@core/integration-kit/testing'
 import { MockApiModule, deliverOrder, integration, shipOrder } from '..'
-import { STOCK_PRODUCTS } from '../generators'
+import { CURRENCY_PRICES, STOCK_PRODUCTS } from '../generators'
 import { orderStore } from '../services/order.service'
 
 let owner: CommerceOwner | undefined
+type Language = 'en-US' | 'de-DE'
+let language: Language = 'en-US'
+const CURRENCIES = { 'en-US': 'USD', 'de-DE': 'EUR' } as const
 const silent = () => undefined
 
 /** What the BFF provides every integration: the request's language, the session's owner and a logger */
@@ -21,7 +24,7 @@ const silent = () => undefined
   providers: [
     {
       provide: LANGUAGE_TOKEN,
-      useValue: { getCurrentLanguage: () => 'en-US' },
+      useValue: { getCurrentLanguage: () => language },
     },
     {
       provide: COMMERCE_SESSION_TOKEN,
@@ -44,7 +47,11 @@ class BffStandIn {}
 
 type Services = ReturnType<Port<'commerce'>['getServices']>
 
-async function contract(sabotage?: (services: Services) => void) {
+async function contract(
+  sabotage?: (services: Services) => void,
+  shopper: Language = 'en-US'
+) {
+  language = shopper
   const app = await Test.createTestingModule({
     imports: [BffStandIn, MockApiModule],
   }).compile()
@@ -56,6 +63,10 @@ async function contract(sabotage?: (services: Services) => void) {
     actAs: (next) => (owner = next),
     discountCode: 'SAVE10',
     limitedStockSlug: STOCK_PRODUCTS.partlySoldOut,
+    currencyPriced: {
+      slug: CURRENCY_PRICES.categorySlug,
+      currency: CURRENCIES[shopper],
+    },
     deliverOrder: async (orderId) => {
       shipOrder(orderId, 1)
       deliverOrder(orderId)
@@ -63,9 +74,11 @@ async function contract(sabotage?: (services: Services) => void) {
   })
 }
 
-it('holds the commerce contract', async () => {
-  assert.deepEqual(await contract(), [])
-})
+for (const shopper of ['en-US', 'de-DE'] as const) {
+  it(`holds the commerce contract in ${shopper}`, async () => {
+    assert.deepEqual(await contract(undefined, shopper), [])
+  })
+}
 
 for (const [name, answer] of [
   ['is no collection', () => Promise.reject(new Error('not found'))],
@@ -107,7 +120,8 @@ const storeConfig = (shippingCountries: string[]) => (s: Services) =>
     shippingCountries,
     projectCountries: ['US'],
   }))
-const sabotages: [string, (services: Services) => void, string?][] = [
+type Sabotage = [string, (services: Services) => void, string?, Language?]
+const sabotages: Sabotage[] = [
   [
     'getProductCollection',
     (s) => {
@@ -143,6 +157,188 @@ const sabotages: [string, (services: Services) => void, string?][] = [
       })
     },
     'a total below the products it lists',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      // as a range over every currency's prices reaches past the shopper's
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => {
+        const found = await getProductCollection.apply(collections, args)
+        return {
+          ...found,
+          priceRange: found.priceRange && {
+            ...found.priceRange,
+            maxPriceInCents: found.priceRange.maxPriceInCents + 3000,
+          },
+        }
+      }
+    },
+    'a price range past the prices the cards show',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = (slug, page, limit, _sort, ...rest) =>
+        getProductCollection.call(
+          collections,
+          slug,
+          page,
+          limit,
+          undefined,
+          ...rest
+        )
+    },
+    'ignores the price sort',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = (slug, page, limit, sort, filters) =>
+        getProductCollection.call(collections, slug, page, limit, sort, filters)
+    },
+    'ignores the sale filter',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      // as a sale filter on any currency's discount lists the product discounted elsewhere
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => {
+        const found = await getProductCollection.apply(collections, args)
+        if (!args[5]) {
+          return found
+        }
+        const all = await getProductCollection.call(
+          collections,
+          args[0],
+          1,
+          100
+        )
+        const other = all.productList.find(
+          (card) => !found.productList.some((listed) => listed.id === card.id)
+        )
+        return other
+          ? {
+              ...found,
+              productList: [...found.productList, other],
+              total: found.total + 1,
+            }
+          : found
+      }
+    },
+    'lists a product not discounted in the currency on sale',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      // as a platform that prices in USD whatever the shopper's currency
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => {
+        const found = await getProductCollection.apply(collections, args)
+        return {
+          ...found,
+          productList: found.productList.map((card) => ({
+            ...card,
+            price: card.price && { ...card.price, currency: 'USD' },
+          })),
+        }
+      }
+    },
+    "cards priced in USD in the de-DE shopper's listing",
+    'de-DE',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => {
+        const found = await getProductCollection.apply(collections, args)
+        return {
+          ...found,
+          priceRange: found.priceRange && {
+            ...found.priceRange,
+            currency: 'USD',
+          },
+        }
+      }
+    },
+    'a price range in another currency than the cards',
+    'de-DE',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => {
+        const found = await getProductCollection.apply(collections, args)
+        const regular = found.productList.map(
+          (card) => card.price?.regularPriceInCents ?? 0
+        )
+        return {
+          ...found,
+          priceRange: found.priceRange && {
+            ...found.priceRange,
+            minPriceInCents: Math.min(...regular),
+            maxPriceInCents: Math.max(...regular),
+          },
+        }
+      }
+    },
+    'a price range over the regular prices',
+    'de-DE',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => {
+        const found = await getProductCollection.apply(collections, args)
+        const sort = args[3]
+        if (sort !== 'price-asc' && sort !== 'price-desc') {
+          return found
+        }
+        const direction = sort === 'price-asc' ? 1 : -1
+        const regular = (card: (typeof found.productList)[number]) =>
+          card.price?.regularPriceInCents ?? 0
+        return {
+          ...found,
+          productList: [...found.productList].sort(
+            (a, b) => direction * (regular(a) - regular(b))
+          ),
+        }
+      }
+    },
+    'sorts by the regular price',
+    'de-DE',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => {
+        const found = await getProductCollection.apply(collections, args)
+        return {
+          ...found,
+          priceRange: found.priceRange && {
+            ...found.priceRange,
+            fractionDigits: (found.priceRange.fractionDigits ?? 2) + 1,
+          },
+        }
+      }
+    },
+    'a price range in other decimal places than the cards',
   ],
   [
     'getProduct',
@@ -335,9 +531,9 @@ const sabotages: [string, (services: Services) => void, string?][] = [
     'writes at any version',
   ],
 ]
-for (const [method, sabotage, label] of sabotages) {
+for (const [method, sabotage, label, shopper] of sabotages) {
   it(`names a ${method} that does nothing or the wrong thing${label ? `: ${label}` : ''}`, async () => {
-    const problems = await contract(sabotage)
+    const problems = await contract(sabotage, shopper)
     assert.ok(
       problems.some(
         (p) => p.startsWith(`${method}:`) || p.startsWith(`${method} threw`)

@@ -15,12 +15,12 @@ function trimSlashes(s: string): string {
 /** Hosts that may be listed with http: (the local and E2E stacks). */
 const PLAIN_HTTP_HOSTS = new Set(['localhost', '127.0.0.1'])
 
-/** One SITE_URLS entry as origin plus base path, no trailing slash; throws naming SITE_URLS and the entry. */
-function parseSiteUrl(entry: string): string {
+/** One site URL as origin plus base path, no trailing slash; throws naming its variable (`name`) and the value. */
+function parseSiteUrl(entry: string, name: string): string {
   // Shown without user info, query or hash: a secret in a mistyped entry stays out of the logs
   const shown = entry.replace(/^.*@/, '***@').replace(/[?#].*$/, '')
   const fail = (why: string): never => {
-    throw new Error(`SITE_URLS entry "${shown}" ${why}`)
+    throw new Error(`${name} "${shown}" ${why}`)
   }
   if (!URL.canParse(entry)) {
     fail('is not an absolute URL')
@@ -44,11 +44,13 @@ function parseSiteUrl(entry: string): string {
 function parseSiteUrls(): string[] {
   const list = process.env.SITE_URLS?.trim()
   if (!list) {
-    // Unset: one site, FRONTEND_URL, handled as before (it also feeds BFF CORS and the mock PSP).
-    const frontendUrl = process.env.FRONTEND_URL?.trim().replace(/\/$/, '')
-    return frontendUrl ? [frontendUrl] : []
+    // Unset: one site, FRONTEND_URL (it also feeds BFF CORS and the mock PSP), checked like a SITE_URLS entry
+    const frontendUrl = process.env.FRONTEND_URL?.trim()
+    return frontendUrl ? [parseSiteUrl(frontendUrl, 'FRONTEND_URL')] : []
   }
-  const urls = list.split(',').map((entry) => parseSiteUrl(entry.trim()))
+  const urls = list
+    .split(',')
+    .map((entry) => parseSiteUrl(entry.trim(), 'SITE_URLS entry'))
   const hosts = urls.map((url) => new URL(url).host)
   const duplicate = hosts.find((host, i) => hosts.indexOf(host) !== i)
   if (duplicate) {
@@ -64,9 +66,7 @@ function sites(): { urls: string[]; hosts: string[] } {
   const raw = `${process.env.SITE_URLS}|${process.env.FRONTEND_URL}`
   if (parsed?.raw !== raw) {
     const urls = parseSiteUrls()
-    const hosts = urls.map((url) =>
-      URL.canParse(url) ? new URL(url).host : ''
-    )
+    const hosts = urls.map((url) => new URL(url).host)
     parsed = { raw, urls, hosts }
   }
   return parsed
@@ -74,7 +74,7 @@ function sites(): { urls: string[]; hosts: string[] } {
 
 /**
  * The sites this storefront serves: SITE_URLS (comma-separated, first is the default), else FRONTEND_URL, else
- * none. An invalid SITE_URLS entry throws.
+ * none. An invalid SITE_URLS entry or FRONTEND_URL throws.
  */
 export function getSiteUrls(): string[] {
   return sites().urls

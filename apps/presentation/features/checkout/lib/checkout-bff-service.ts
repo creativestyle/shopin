@@ -27,6 +27,7 @@ import {
 import { BaseService } from '@/lib/bff/services/base-service'
 import { toPromoCodeError } from '@/features/cart/promo-code-error'
 import { throwShippingSplitError } from '../shipping-split-error'
+import { throwQuantityAboveStockError } from '../quantity-above-stock-error'
 
 /**
  * Service for checkout operations (shipping, addresses, payment).
@@ -141,11 +142,12 @@ export class CheckoutService extends BaseService {
       {},
       {
         // 400 with a code's reason: the code stopped applying; with a split's reason: a quantity or address is
-        // incomplete. Any other error takes the default handling.
+        // incomplete; quantityAboveStock: lines ask for more than their stock. Any other error: the default handling.
         onError: async (response) => {
           if (response.status !== 400) {
             return undefined
           }
+          await throwQuantityAboveStockError(response.clone())
           await throwShippingSplitError(response.clone())
           const error = await toPromoCodeError(response.clone())
           if (error.reason) {

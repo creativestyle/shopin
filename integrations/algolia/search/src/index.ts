@@ -28,7 +28,10 @@ export {
   mergeAlgoliaFacets,
 } from './mappers/algolia-facets'
 
-export { mapAlgoliaPriceRange } from './mappers/algolia-price-range'
+export {
+  algoliaPriceMoney,
+  mapAlgoliaPriceRange,
+} from './mappers/algolia-price-range'
 
 export {
   inferDisplayType,

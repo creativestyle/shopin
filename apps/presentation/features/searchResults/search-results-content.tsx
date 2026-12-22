@@ -95,6 +95,7 @@ export function SearchResultsContent({
         saleOnly={saleOnly}
         currentPriceMin={priceMin}
         currentPriceMax={priceMax}
+        priceRange={results?.priceRange}
       />
 
       {/* Always rendered, so screen readers announce the message when it appears */}

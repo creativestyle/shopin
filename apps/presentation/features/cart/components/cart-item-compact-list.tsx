@@ -1,6 +1,9 @@
 'use client'
 
-import type { LineItemResponse } from '@core/contracts/cart/cart'
+import {
+  linesAboveStock,
+  type LineItemResponse,
+} from '@core/contracts/cart/cart'
 import { CartItemCompact } from './cart-item/cart-item-compact'
 
 interface CartItemCompactListProps {
@@ -20,6 +23,8 @@ export function CartItemCompactList({
   const visibleItems =
     hasLimit && !isExpanded ? items.slice(0, visibleCount) : items
   const isCollapsed = hasLimit && !isExpanded
+  // Over every line, shown or not: lines of one variant count together
+  const aboveStock = linesAboveStock(items)
 
   return (
     <div>
@@ -27,6 +32,7 @@ export function CartItemCompactList({
         <CartItemCompact
           key={item.id}
           item={item}
+          stock={aboveStock.get(item.id)}
           preview
           isLast={isCollapsed && index === visibleItems.length - 1}
         />

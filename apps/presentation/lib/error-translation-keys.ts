@@ -28,41 +28,15 @@ export const COMMON_ERROR_KEYS = {
 export type CommonErrorTranslationKey =
   (typeof COMMON_ERROR_KEYS)[keyof typeof COMMON_ERROR_KEYS]
 
-/**
- * Returns the common translation key for a status code, or undefined if not in COMMON_ERROR_KEYS.
- * Use this in server components or any place you need a message for a known status (e.g. 429).
- */
-export function getCommonErrorTranslationKey(
-  statusCode: number
-): CommonErrorTranslationKey | undefined {
-  return statusCode in COMMON_ERROR_KEYS
-    ? (COMMON_ERROR_KEYS as Record<number, CommonErrorTranslationKey>)[
-        statusCode
-      ]
-    : undefined
-}
+/** Keys a page error can show, all in the `common` namespace. */
+type PageErrorTranslationKey =
+  | 'errors.tooManyRequests'
+  | 'errors.internalServerError'
+  | 'errors.loadFailed'
 
 /**
- * Server components: catch (err) { error = await getCommonErrorMessage(err, () => getTranslations('common')) }
- * 400/429/500 → common message; anything else → common.errors.internalServerError. One fallback only.
- */
-export async function getCommonErrorMessage(
-  error: unknown,
-  getTCommon: () => Promise<(key: CommonErrorTranslationKey) => string>
-): Promise<string> {
-  const statusCode = HttpError.getStatusCode(error)
-  const commonKey =
-    statusCode !== null ? getCommonErrorTranslationKey(statusCode) : undefined
-  const tCommon = await getTCommon()
-  return commonKey ? tCommon(commonKey) : tCommon('errors.internalServerError')
-}
-
-/** Keys a page error can show: the common ones, and a message for a refused request that does not ask to try again. */
-type PageErrorTranslationKey = CommonErrorTranslationKey | 'errors.loadFailed'
-
-/**
- * Server components with a retry: decides the message and whether a retry can help, in one place.
- * Retryable (no status: BFF unreachable; 429 or 5xx) → the common message, else errors.internalServerError.
+ * Server components: decides the message and whether a retry can help, in one place.
+ * Retryable: 429 → errors.tooManyRequests; no status (BFF unreachable) or 5xx → errors.internalServerError.
  * Not retryable (4xx, a ZodError) → errors.loadFailed whatever the status, which does not ask to try again.
  */
 export async function getPageError(
@@ -73,15 +47,11 @@ export async function getPageError(
   const retryable =
     !(error instanceof ZodError) &&
     (statusCode === null || statusCode === 429 || statusCode >= 500)
-  const commonKey =
-    statusCode !== null ? getCommonErrorTranslationKey(statusCode) : undefined
+  const retryKey =
+    statusCode === 429 ? 'errors.tooManyRequests' : 'errors.internalServerError'
   const tCommon = await getTCommon()
   return {
-    message: tCommon(
-      retryable
-        ? (commonKey ?? 'errors.internalServerError')
-        : 'errors.loadFailed'
-    ),
+    message: tCommon(retryable ? retryKey : 'errors.loadFailed'),
     retryable,
   }
 }

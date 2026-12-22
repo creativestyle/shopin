@@ -38,14 +38,16 @@ function mapParcel({
   }
 }
 
-/** The order's deliveries with their items among `lineItemIds` (no custom or empty lines) and their outgoing parcels. */
+/** The deliveries with their items among `lineItemIds` (no custom or empty lines) and their outgoing parcels. */
 export function mapDeliveries(
   deliveries: DeliveryApiResponse[] | undefined,
-  lineItemIds: ReadonlySet<string>
+  lineItemIds: ReadonlySet<string>,
+  shippingKey?: string
 ): DeliveryResponse[] {
   return (deliveries ?? []).map((delivery) => ({
     id: delivery.id,
     createdAt: delivery.createdAt,
+    ...(shippingKey && { shippingKey }),
     items: delivery.items
       .filter((item) => item.quantity > 0 && lineItemIds.has(item.id))
       .map((item) => ({ lineItemId: item.id, quantity: item.quantity })),

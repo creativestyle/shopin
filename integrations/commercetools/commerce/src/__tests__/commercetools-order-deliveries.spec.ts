@@ -41,9 +41,14 @@ function orderWith(deliveries?: unknown[]) {
   return OrderResponseSchema.parse(mapOrderToResponse(order, 'en-US'))
 }
 
-const delivery = (id: string, items: unknown[], parcels: unknown[] = []) => ({
+const delivery = (
+  id: string,
+  items: unknown[],
+  parcels: unknown[] = [],
+  createdAt = '2026-01-02T00:00:00.000Z'
+) => ({
   id,
-  createdAt: '2026-01-02T00:00:00.000Z',
+  createdAt,
   items,
   parcels,
 })
@@ -190,6 +195,154 @@ describe('mapOrderToResponse deliveries', () => {
     assert.deepEqual(
       deliveries[0].parcels.map((p) => p.id),
       ['p-1']
+    )
+  })
+})
+
+const BERLIN = {
+  firstName: 'Ada',
+  lastName: 'Lovelace',
+  streetName: 'Main Street 1',
+  postalCode: '10115',
+  city: 'Berlin',
+  country: 'DE',
+}
+
+const shipping = (key: string, city: string, deliveries: unknown[]) => ({
+  shippingKey: key,
+  shippingInfo: {
+    shippingMethodName: 'Standard',
+    price: { centAmount: 0, currencyCode: 'EUR', fractionDigits: 2 },
+    shippingMethod: { typeId: 'shipping-method', id: 'standard' },
+    deliveries,
+  },
+  shippingAddress: { ...BERLIN, city, key },
+})
+
+/** A `Multiple` order of line-1 and line-2 with `entries` as its methods and addresses. */
+function multipleOrder(entries: unknown[]) {
+  const order = OrderApiResponseSchema.parse({
+    id: 'order-1',
+    version: 1,
+    orderNumber: '1001',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    orderState: 'Confirmed',
+    shippingMode: 'Multiple',
+    totalPrice: { centAmount: 3000, currencyCode: 'EUR', fractionDigits: 2 },
+    lineItems: [line('line-1', 1), line('line-2', 2)],
+    shipping: entries,
+  })
+  return OrderResponseSchema.parse(mapOrderToResponse(order, 'en-US'))
+}
+
+describe('mapOrderToResponse deliveries of an order shipped to several addresses', () => {
+  it('maps the deliveries of every address, each keyed by its address', () => {
+    const order = multipleOrder([
+      shipping('home', 'Berlin', [
+        delivery(
+          'd-home',
+          [
+            { id: 'line-1', quantity: 1 },
+            { id: 'line-2', quantity: 1 },
+          ],
+          [parcel('p-1', { trackingId: '00340434', carrier: 'DHL' })]
+        ),
+      ]),
+      shipping('gift', 'Hamburg', [
+        delivery(
+          'd-gift',
+          [{ id: 'line-2', quantity: 1 }],
+          [parcel('p-2', { trackingId: 'GIFT1', carrier: 'UPS' })]
+        ),
+      ]),
+    ])
+
+    assert.deepEqual(
+      order.shippingSplit?.map(({ key }) => key),
+      ['home', 'gift']
+    )
+    assert.deepEqual(
+      order.deliveries.map(({ id, shippingKey, items, parcels }) => [
+        id,
+        shippingKey,
+        items,
+        parcels.map((p) => p.trackingNumber),
+      ]),
+      [
+        [
+          'd-home',
+          'home',
+          [
+            { lineItemId: 'line-1', quantity: 1 },
+            { lineItemId: 'line-2', quantity: 1 },
+          ],
+          ['00340434'],
+        ],
+        ['d-gift', 'gift', [{ lineItemId: 'line-2', quantity: 1 }], ['GIFT1']],
+      ]
+    )
+  })
+
+  it('lists the deliveries of all addresses in the order they were made', () => {
+    const order = multipleOrder([
+      shipping('home', 'Berlin', [
+        delivery(
+          'd-home',
+          [{ id: 'line-1', quantity: 1 }],
+          [],
+          '2026-01-05T00:00:00.000Z'
+        ),
+      ]),
+      shipping('gift', 'Hamburg', [
+        delivery(
+          'd-gift-1',
+          [{ id: 'line-2', quantity: 1 }],
+          [],
+          '2026-01-02T00:00:00.000Z'
+        ),
+        delivery(
+          'd-gift-2',
+          [{ id: 'line-2', quantity: 1 }],
+          [],
+          '2026-01-07T00:00:00.000Z'
+        ),
+      ]),
+    ])
+
+    assert.deepEqual(
+      order.deliveries.map(({ id, shippingKey }) => [id, shippingKey]),
+      [
+        ['d-gift-1', 'gift'],
+        ['d-home', 'home'],
+        ['d-gift-2', 'gift'],
+      ]
+    )
+  })
+
+  it('maps the deliveries of an order sent to its one address, with no key', () => {
+    const order = multipleOrder([
+      shipping('_single', 'Berlin', [
+        delivery('d-1', [
+          { id: 'line-1', quantity: 1 },
+          { id: 'line-2', quantity: 2 },
+        ]),
+      ]),
+    ])
+
+    assert.equal(order.shippingSplit, undefined)
+    assert.deepEqual(
+      order.deliveries.map(({ id, shippingKey }) => [id, shippingKey]),
+      [['d-1', undefined]]
+    )
+  })
+
+  it('has none while no address has shipped', () => {
+    assert.deepEqual(
+      multipleOrder([
+        shipping('home', 'Berlin', []),
+        shipping('gift', 'Hamburg', []),
+      ]).deliveries,
+      []
     )
   })
 })

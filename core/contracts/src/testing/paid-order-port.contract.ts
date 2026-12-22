@@ -28,6 +28,8 @@ export interface PaidOrderPortContractSetup {
   attemptState: (
     paymentId: string
   ) => Promise<PaymentAttempt['state'] | undefined>
+  /** Whether the payment's giving back is recorded (markRefunded), read from the payment itself. */
+  refundRecorded: (paymentId: string) => Promise<boolean>
 }
 
 /**
@@ -175,6 +177,61 @@ export function describePaidOrderPortContract(
       await paidOrder.markRefundDue(cartId, payment)
 
       assert.equal(await setup.attemptState(payment.id), 'refundDue')
+    })
+
+    it('leaves the attempt that ordered the cart alone: the order still names it', async () => {
+      const { cartPayment, paidOrder, cartId, total } = await start()
+      const payment = await startPaid(cartPayment, cartId, total)
+      const order = await paidOrder.createOrder(cartId, payment)
+
+      await paidOrder.markRefundDue(cartId, payment)
+
+      assert.equal(await setup.attemptState(payment.id), 'paid')
+      const found = await paidOrder.findOrder(cartId)
+      assert.equal(found?.order.id, order?.id)
+      assert.equal(found?.paymentId, payment.id)
+    })
+
+    it('records a refund-due payment as given back, once however often, and still never orders it', async () => {
+      const { cartPayment, paidOrder, cartId, total } = await start()
+      const payment = await startPaid(cartPayment, cartId, total)
+      await paidOrder.markRefundDue(cartId, payment)
+      assert.equal(await setup.refundRecorded(payment.id), false)
+
+      await paidOrder.markRefunded(cartId, payment)
+      await paidOrder.markRefunded(cartId, payment)
+
+      assert.equal(await setup.refundRecorded(payment.id), true)
+      assert.deepEqual(await cartPayment.getPaymentAttempts(cartId), [
+        { id: payment.id, state: 'refundDue' },
+      ])
+      await assert.rejects(paidOrder.createOrder(cartId, payment), {
+        status: 422,
+      })
+    })
+
+    it('records a payment as given back even when its cart is gone', async () => {
+      const { cartPayment, paidOrder, cartId, total } = await start()
+      const payment = await startPaid(cartPayment, cartId, total)
+      await paidOrder.markRefundDue(cartId, payment)
+      await setup.removeCart(cartId)
+
+      await paidOrder.markRefunded(cartId, payment)
+
+      assert.equal(await setup.refundRecorded(payment.id), true)
+    })
+
+    it('records nothing given back for a payment not marked refund due', async () => {
+      const { cartPayment, paidOrder, cartId, total } = await start()
+      const payment = await startPaid(cartPayment, cartId, total)
+
+      await paidOrder.markRefunded(cartId, payment)
+
+      assert.equal(await setup.refundRecorded(payment.id), false)
+      assert.deepEqual(await cartPayment.getPaymentAttempts(cartId), [
+        { id: payment.id, state: 'started' },
+      ])
+      assert.ok(await paidOrder.createOrder(cartId, payment))
     })
 
     it('reads a started attempt as started until it pays for the order', async () => {

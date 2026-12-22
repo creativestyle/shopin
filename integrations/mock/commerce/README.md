@@ -23,11 +23,13 @@ One product, `e2e-product-in-two-categories`, is listed first on two category pa
 
 Every product is still sold and tracks no stock, except two fixtures (`SHOPIN_STOCK` and the ids next to it), so tests can reorder an order holding lines the shop no longer sells: `e2e-discontinued-product` is no longer sold, and `e2e-limited-stock-product` has 5 of variant `1` and none of variant `2` (any other variant of it is gone). The mock cart checks neither, so an order can hold them. They stand for stock that ran out after the order.
 
-Two products show stock on their page, per variant (`STOCK_PRODUCTS` in `src/generators/shopin-sale-status.ts`), and their sale status answers the same: `e2e-partly-sold-out` has 2 of its default variant and every other variant sold out, so one of its sizes is sold out in every combination; every variant of `e2e-sold-out` is sold out. The cart refuses to add more of one of their variants than its stock, counting what the cart holds (`InsufficientStockError` with the stock; a 400 with `reason: 'insufficientStock'` and `availableQuantity` on the cart route), and adds none. A product id starting with `zzz` is no product: its sale status is not sold, and the cart refuses it (`LineItemNotSoldError`), adding none of the lines of an update that holds it.
+Two products show stock on their page, per variant (`STOCK_PRODUCTS` in `src/generators/shopin-sale-status.ts`), and their sale status answers the same: `e2e-partly-sold-out` has 2 of its default variant and every other variant sold out, so one of its sizes is sold out in every combination; every variant of `e2e-sold-out` is sold out. The cart refuses to add more of one of their variants than its stock, counting what the cart holds (`InsufficientStockError` with the stock; a 400 with `reason: 'insufficientStock'` and `availableQuantity` on the cart route), and adds none. Read with inventory (the default), their cart lines carry that stock as `maxQuantity`, and ordering a paid cart that holds more of one of their variants than its stock is refused by the rule the BFF checks before payment (`linesAboveStock`), with an `UnprocessableEntityException` whose body is `orderOutOfStockResponse(lines)` (a 422 with `reason: 'outOfStock'` naming each such line with the stock; read them with `outOfStockLines` from `@core/contracts/order/order-out-of-stock`), deducting nothing, so the fixtures stay the same for every run. A product id starting with `zzz` is no product: its sale status is not sold, and the cart refuses it (`LineItemNotSoldError`), adding none of the lines of an update that holds it.
 
 The store assortment (store = language) is `STORE_ASSORTMENT` in `src/generators/shopin-store-assortment.ts`: the de-DE store has an active exclusion Product Selection that hides `e2e-product-outside-assortment` (Electronic Steel Bike) and variant 2 of `e2e-product-with-excluded-variant` (Ergonomic Marble Pizza); the en-US store sells both. Both are listed first on `e2e-store-assortment` and found by a search for their name. In de-DE the first is missing from listings, search and suggestions, its product page is not found and the cart refuses it as no longer sold (400 on the cart route); the variant is missing from the product page and the cart refuses it. The rules (`isInStoreAssortment`, `@core/contracts/product/store-assortment`) follow commercetools. Its sale status (`getSaleStatus`) follows the same rules: outside the store's assortment, a product or variant is not sold.
 
 Store-specific product data is `STORE_PRODUCT_DATA` in `src/generators/shopin-store-product-data.ts`; both products are listed first on `e2e-store-product-data`. The en-US store has a published tailoring of `e2e-tailored-product` (Commuter Bike US Edition): its product page shows the tailored name, description, gallery and meta title, and its card the tailored name and image; the de-DE store shows the product's own data. `e2e-store-priced-product` (Incredible Steel Ball) costs 129.00 USD in the en-US store and 99.00 EUR in the de-DE store, without a discount, on its product page, its card and its cart line. Every other cart line costs 10.00.
+
+Prices per currency are `CURRENCY_PRICES` in `src/generators/shopin-currency-prices.ts`; its three products are the only ones listed on `e2e-currency-prices`, so its price range, price sort and sale filter are theirs (the commerce contract suite checks them there, in en-US and de-DE). In USD `e2e-currency-priced-lamp` costs 15.00, `e2e-currency-priced-chair` 49.00 reduced to 39.00 and `e2e-currency-priced-desk` 99.00; in EUR the lamp costs 129.00, the chair 45.00 and the desk 59.00 reduced to 19.00, a discount that moves it past the chair. So en-US ranges from 15.00 to 99.00, sorts lamp, chair, desk and has the chair on sale; de-DE ranges from 19.00 to 129.00, sorts desk, chair, lamp and has the desk on sale. Unsorted, both list chair, lamp, desk, in neither currency's price order. Their product pages show the same prices, the discounted one with its discount badge (-20% for the chair in USD, -68% for the desk in EUR); their cart lines cost 10.00, as every other.
 
 The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.service.ts`, matched exactly as written; any other code is refused as invalid. Each kind of discount comes off only what it names, at most all of it, as a commercetools cart discount's target does:
 
@@ -45,7 +47,9 @@ Category pages and search results sort by price (the price shown, discounted whe
 Orders are placed `Open` with no delivery. Shipping is a back-office step: with `MOCK_COMMERCE_TEST_HOOKS=true`,
 `POST /bff/mock-commerce/orders/<order id>/ship` with `{ "deliveries": 1 }` or `{ "deliveries": 2 }` ships the order
 (`shipOrder` in `src/test-hooks`): one delivery with all its items and a DHL parcel with a tracking link, or two, the
-second with a parcel whose carrier has no tracking page and one not tracked yet. Anyone could ship any order there, so
+second with a parcel whose carrier has no tracking page and one not tracked yet. An order shipped to several addresses
+ships in one delivery per address that receives items instead, whatever the count: each with the quantities sent
+there, the address's `shippingKey` and a DHL parcel with a tracking link. Anyone could ship any order there, so
 leave it off on any other BFF, a public demo above all. The route is always mounted and answers 404 unless the variable
 is `true`.
 
@@ -53,6 +57,10 @@ The same variable serves the rest of the back office. `POST /bff/mock-commerce/o
 `{ "daysAgo": 0 }` marks a shipped order delivered, its deliveries dated that many days back (past the return window,
 for example). `POST /bff/mock-commerce/orders/<order id>/returns/<return item id>` with `{ "status": "received" }`,
 `"refunded"` or `"notRefunded"` moves a returned item on (`deliverOrder` and `progressReturn` in `src/test-hooks`).
+`POST /bff/mock-commerce/stock/<slug>` with `{ "variantId": "<variant id>", "availableQuantity": 1 }` sets the stock of
+a variant of `e2e-partly-sold-out` or `e2e-sold-out` for every cart and page until `"availableQuantity": null` restores
+the fixture's, so a line can become short after it was added. It changes the whole BFF process: restore it after the
+test.
 
 ## Service Provider
 

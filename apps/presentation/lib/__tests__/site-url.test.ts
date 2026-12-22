@@ -31,11 +31,26 @@ function setEnv(siteUrls: string | undefined, frontendUrl?: string) {
 afterAll(() => setEnv(original.SITE_URLS, original.FRONTEND_URL))
 
 describe('getSiteUrls', () => {
-  it('falls back to FRONTEND_URL as before: trimmed, trailing slash dropped, http allowed', () => {
-    setEnv(undefined, ' http://shop.example/ ')
-    expect(getSiteUrls()).toEqual(['http://shop.example'])
+  it('falls back to FRONTEND_URL: trimmed, trailing slash dropped, http: on localhost', () => {
+    setEnv(undefined, ' http://localhost:3000/ ')
+    expect(getSiteUrls()).toEqual(['http://localhost:3000'])
     setEnv('  ', BASE)
     expect(getSiteUrls()).toEqual([BASE])
+  })
+
+  it.each([
+    ['http://shop.example', 'must use https:'],
+    ['https://user:secret@shop.example', 'must not carry user info'],
+    ['https://shop.example/?token=secret', 'must not carry a query or hash'],
+    ['shop.example', 'is not an absolute URL'],
+    ['not a url', 'is not an absolute URL'],
+  ])('throws naming FRONTEND_URL for %p without SITE_URLS', (value, why) => {
+    for (const siteUrls of [undefined, '  ']) {
+      setEnv(siteUrls, value)
+      expect(() => getSiteUrls()).toThrow(`FRONTEND_URL "`)
+      expect(() => getSiteUrls()).toThrow(why)
+      expect(() => getSiteUrls()).not.toThrow(/secret/)
+    }
   })
 
   it('is empty when neither is set', () => {

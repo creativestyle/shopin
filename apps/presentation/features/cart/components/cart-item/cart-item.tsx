@@ -6,6 +6,7 @@ import { imageProps } from '@/lib/image-loader'
 import type { LineItemResponse } from '@core/contracts/cart/cart'
 import { CartItemActions } from './cart-item-actions'
 import { CartItemQuantitySwitcher } from './cart-item-quantity-switcher'
+import { CartItemStockNote } from './cart-item-stock-note'
 import { useLocale, useTranslations } from 'next-intl'
 import { calculateItemPrices, getUnitPrice } from '@/lib/line-item-prices'
 import { labelForAttribute } from '@/lib/line-item-attributes'
@@ -17,9 +18,11 @@ import { useCartItemRemoval } from '../../hooks/use-cart-item-removal'
 
 interface CartItemProps {
   item: LineItemResponse
+  /** Its stock when the cart asks for more of its variant (linesAboveStock) */
+  stock?: number
 }
 
-export function CartItem({ item }: CartItemProps) {
+export function CartItem({ item, stock }: CartItemProps) {
   const locale = useLocale()
   const t = useTranslations('cart')
   const productHref = getProductHref(item.productSlug)
@@ -74,6 +77,10 @@ export function CartItem({ item }: CartItemProps) {
             {unitPriceFormatted}
             <span> {t('item.perUnit')}</span>
           </p>
+          <CartItemStockNote
+            stock={stock}
+            className='mt-1 md:text-sm/[1.6]'
+          />
         </div>
 
         {/* Mobile: Actions, Quantity, Price Row - single grid cell with flex layout, sticks to bottom */}

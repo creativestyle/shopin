@@ -14,6 +14,15 @@ import {
   InsufficientStockError,
 } from '@core/contracts/cart/cart'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
+import {
+  PaymentMethodsResponseSchema,
+  PaymentResultSchema,
+} from '@core/contracts/cart/payment-method'
+import {
+  isSameAmount,
+  type BasicPriceResponse,
+} from '@core/contracts/core/basic-price'
+import type { ConfirmedPayment } from '@core/contracts/core/data-source-interfaces'
 import { CustomerResponseSchema } from '@core/contracts/customer/customer'
 import {
   AddressResponseSchema,
@@ -47,6 +56,8 @@ export interface CommerceContractTarget {
   limitedStockSlug?: string
   /** Ships and delivers an order, as the back office does; without it, createReturn is not called */
   deliverOrder?(orderId: string): Promise<void>
+  /** A collection priced otherwise in other currencies, and the shopper's currency; without one, the price checks are skipped */
+  currencyPriced?: { slug: string; currency: string }
 }
 
 const REFUSED = Symbol('refused')
@@ -62,15 +73,18 @@ const VOID: Schema = {
         },
 }
 
-/** A refusal is an error carrying a 4xx status (Nest's `getStatus()`, or the platform's `statusCode`); anything else
- * is rethrown, so the call is reported */
-function refused(error: unknown): typeof REFUSED {
+/** The HTTP status an error carries: Nest's `getStatus()`, or the platform's `statusCode` */
+function statusOf(error: unknown): number | undefined {
   const { getStatus, statusCode } = (error ?? {}) as {
     getStatus?: () => number
     statusCode?: number
   }
-  const status =
-    typeof getStatus === 'function' ? getStatus.call(error) : statusCode
+  return typeof getStatus === 'function' ? getStatus.call(error) : statusCode
+}
+
+/** A refusal is an error carrying a 4xx status; anything else is rethrown, so the call is reported */
+function refused(error: unknown): typeof REFUSED {
+  const status = statusOf(error)
   if (typeof status === 'number' && status >= 400 && status < 500) {
     return REFUSED
   }
@@ -230,6 +244,98 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
 }
 
 const NO_PRODUCT = 'no navigation entry lists a product'
+
+/** More than the currency priced collection holds: all of it on one page */
+const WHOLE_COLLECTION = 100
+
+/** Whether `values` never go down, or never up when `descending` */
+const ordered = (values: number[], descending: boolean) =>
+  values.every(
+    (value, i) =>
+      i === 0 ||
+      (descending ? value <= values[i - 1]! : value >= values[i - 1]!)
+  )
+
+/** The collection's price range, price sort and sale filter follow the prices its cards show, in the shopper's currency */
+async function currencyPrices(
+  check: ReturnType<typeof checker>,
+  collections: CatalogServices['productCollectionService'],
+  { slug, currency }: { slug: string; currency: string }
+) {
+  const list = (sort?: 'price-asc' | 'price-desc', saleOnly = false) =>
+    collections.getProductCollection(
+      slug,
+      1,
+      WHOLE_COLLECTION,
+      sort,
+      undefined,
+      saleOnly
+    )
+  const all = await check('getProductCollection', undefined, async () => {
+    const found = await list()
+    const prices = found.productList.map((card) => card.price)
+    expect(
+      found.productList.length > 1 &&
+        found.total === found.productList.length &&
+        prices.every(Boolean),
+      'the currency priced collection is not listed whole, each card with a price'
+    )
+    expect(
+      prices.every((price) => price?.currency === currency),
+      `cards priced in another currency than ${currency}`
+    )
+    return found
+  })
+  const cards = all?.productList ?? []
+  if (!all || cards.length < 2) {
+    return
+  }
+  const shown = (card: (typeof cards)[number]) =>
+    card.price?.discountedPriceInCents ?? card.price?.regularPriceInCents ?? 0
+  await check('getProductCollection', undefined, async () => {
+    const range = all.priceRange
+    // A range without currency or decimal places takes the store's currency and its ISO 4217 ones
+    expect(
+      !!range &&
+        (range.currency ?? currency) === currency &&
+        range.minPriceInCents === Math.min(...cards.map(shown)) &&
+        range.maxPriceInCents === Math.max(...cards.map(shown)),
+      `a price range other than from the lowest to the highest price the cards show, in ${currency}`
+    )
+    expect(
+      cards.every(
+        (card) =>
+          range?.fractionDigits === undefined ||
+          card.price?.fractionDigits === undefined ||
+          card.price.fractionDigits === range.fractionDigits
+      ),
+      'a price range in other decimal places than the cards'
+    )
+  })
+  for (const sort of ['price-asc', 'price-desc'] as const) {
+    await check('getProductCollection', undefined, async () => {
+      const sorted = (await list(sort)).productList
+      expect(
+        sorted.length === cards.length &&
+          sorted.every((card) => card.price?.currency === currency) &&
+          ordered(sorted.map(shown), sort === 'price-desc'),
+        `${sort} does not order the cards by the price they show, in ${currency}`
+      )
+    })
+  }
+  await check('getProductCollection', undefined, async () => {
+    const onSale = (await list(undefined, true)).productList.map((c) => c.id)
+    const discounted = cards
+      .filter((card) => card.price?.discountedPriceInCents !== undefined)
+      .map((card) => card.id)
+    expect(
+      discounted.length > 0 &&
+        onSale.length === discounted.length &&
+        discounted.every((id) => onSale.includes(id)),
+      'the sale filter lists other products than those whose card shows a discount'
+    )
+  })
+}
 
 /**
  * A cart of 3 of the product, 2 to one address and 1 to another, each with its own delivery method, then on one
@@ -459,12 +565,16 @@ export async function commerceContract({
   discountCode,
   limitedStockSlug,
   deliverOrder,
+  currencyPriced,
 }: CommerceContractTarget): Promise<string[]> {
   const problems: string[] = []
   const check = checker(problems)
   const listed = await catalog(check, s)
   if (!listed) {
     return [...problems, NO_PRODUCT]
+  }
+  if (currencyPriced) {
+    await currencyPrices(check, s.productCollectionService, currencyPriced)
   }
 
   // A new guest and customer each run: the suite may run several times against one platform
@@ -975,5 +1085,146 @@ export async function commerceContract({
       })
       .catch(refused)
   )
+  return problems
+}
+
+/** A payment port's services; with `refunds`, a payment paid at the provider is given back too. */
+export interface PaymentContractTarget {
+  services: PortServices['psp']
+  refunds?: {
+    /** Pays the payment at the provider, as the shopper does on its page */
+    pay(paymentId: string): Promise<void>
+    /** How often the provider gave the payment back (voided or refunded), read from the provider itself */
+    givenBack(paymentId: string): Promise<number>
+  }
+}
+
+const PAYMENT_AMOUNT: BasicPriceResponse = {
+  regularPriceInCents: 1990,
+  currency: 'EUR',
+  fractionDigits: 2,
+}
+
+/**
+ * The payment contract: methods, a payment that is open until paid and closed when cancelled, and a paid one given
+ * back once however often it is asked, still reading as paid or authorized. Returns the problems; none when the port
+ * holds.
+ */
+export async function paymentContract({
+  services: { paymentService: payments },
+  refunds,
+}: PaymentContractTarget): Promise<string[]> {
+  const problems: string[] = []
+  const check = checker(problems)
+  const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const cartId = `contract-cart-${run}`
+
+  await check('getPaymentMethods', PaymentMethodsResponseSchema, async () => {
+    const methods = await payments.getPaymentMethods(cartId)
+    expect(methods.paymentMethods.length > 0, 'offers no payment method')
+    return methods
+  })
+  const newPayment = () =>
+    check('createPayment', undefined, async () => {
+      const { paymentId, paymentLink } = await payments.createPayment({
+        cartId,
+        amount: PAYMENT_AMOUNT,
+      })
+      expect(typeof paymentId === 'string' && paymentId !== '', 'no payment id')
+      expect(URL.canParse(paymentLink), 'the payment link is no URL')
+      return paymentId
+    })
+
+  const open = await newPayment()
+  if (!open) {
+    return problems
+  }
+  await check('getPaymentResult', PaymentResultSchema, async () => {
+    const result = await payments.getPaymentResult(open)
+    expect(result.cartId === cartId, 'not the cart the payment was made for')
+    expect(
+      isSameAmount(result.amount, PAYMENT_AMOUNT),
+      'not the amount the payment was made for'
+    )
+    expect(result.status === 'open', 'a new payment is not open')
+    return result
+  })
+  await check('getPaymentResult', undefined, async () => {
+    const status = await payments
+      .getPaymentResult(`contract-no-such-payment-${run}`)
+      .then(() => undefined, statusOf)
+    expect(status === 404, 'an unknown payment is not refused with 404')
+  })
+  await check('cancelOrRefundPayment', undefined, async () => {
+    const unpaid: ConfirmedPayment = {
+      id: open,
+      amount: PAYMENT_AMOUNT,
+      status: 'paid',
+    }
+    const answer = await payments.cancelOrRefundPayment(unpaid).catch(refused)
+    expect(answer === REFUSED, 'gave back a payment nobody paid')
+  })
+  await check('cancelPayment', undefined, async () => {
+    expect(await payments.cancelPayment(open), 'the open payment is not closed')
+    const { status } = await payments.getPaymentResult(open)
+    expect(
+      status === 'cancelled' || status === 'failed',
+      'the closed payment can still pay'
+    )
+  })
+
+  if (!refunds) {
+    return problems
+  }
+  const paid = await newPayment()
+  if (!paid) {
+    return problems
+  }
+  const confirmed = await check(
+    'getPaymentResult',
+    PaymentResultSchema,
+    async () => {
+      await refunds.pay(paid)
+      const result = await payments.getPaymentResult(paid)
+      expect(
+        result.status === 'paid' || result.status === 'authorized',
+        'the paid payment is neither paid nor authorized'
+      )
+      return result
+    }
+  )
+  if (confirmed?.status !== 'paid' && confirmed?.status !== 'authorized') {
+    return problems
+  }
+  const payment: ConfirmedPayment = {
+    id: paid,
+    amount: confirmed.amount,
+    status: confirmed.status,
+  }
+  const done = payment.status === 'paid' ? 'refunded' : 'cancelled'
+  await check('cancelOrRefundPayment', undefined, async () => {
+    // Once, then twice at the same moment: a return and a notification
+    const answers = [
+      await payments.cancelOrRefundPayment(payment),
+      ...(await Promise.all([
+        payments.cancelOrRefundPayment(payment),
+        payments.cancelOrRefundPayment(payment),
+      ])),
+    ]
+    expect(
+      answers.every((answer) => answer === done),
+      `a ${payment.status} payment is not answered ${done} every time`
+    )
+    const times = await refunds.givenBack(paid)
+    expect(times > 0, 'gave nothing back')
+    expect(times === 1, `gave the payment back ${times} times`)
+  })
+  await check('getPaymentResult', undefined, async () => {
+    const { status } = await payments.getPaymentResult(paid)
+    expect(
+      status === payment.status,
+      `a ${payment.status} payment given back reads as ${status}`
+    )
+  })
   return problems
 }
