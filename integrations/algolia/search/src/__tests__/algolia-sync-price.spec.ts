@@ -26,4 +26,45 @@ describe('mapPriceFields', () => {
       })
     })
   }
+
+  for (const [currencyCode, centAmount, fractionDigits] of [
+    ['JPY', 1200, 0],
+    ['KWD', 12345, 3],
+  ] as const) {
+    it(`indexes a centPrecision ${currencyCode} price in its own ${fractionDigits} digits`, () => {
+      const fields = mapPriceFields('price_de_DE', {
+        value: {
+          type: 'centPrecision',
+          currencyCode,
+          centAmount,
+          fractionDigits,
+        },
+      })
+
+      assert.equal(fields.price_de_DE_centAmount, centAmount)
+      assert.equal(fields.price_de_DE_fractionDigits, fractionDigits)
+    })
+  }
+
+  it('indexes the discounted, recommended and lowest recent amounts next to the price', () => {
+    const fields = mapPriceFields('price_de_DE', {
+      value: {
+        type: 'centPrecision',
+        currencyCode: 'EUR',
+        centAmount: 2000,
+        fractionDigits: 2,
+      },
+      discounted: { value: { centAmount: 1500 } },
+      custom: { fields: { recommendedRetailPrice: 2500, omnibusPrice: 1400 } },
+    })
+
+    assert.deepEqual(fields, {
+      price_de_DE_centAmount: 2000,
+      price_de_DE_currency: 'EUR',
+      price_de_DE_fractionDigits: 2,
+      price_de_DE_discountedCentAmount: 1500,
+      price_de_DE_rrpCentAmount: 2500,
+      price_de_DE_omnibusCentAmount: 1400,
+    })
+  })
 })
