@@ -18,7 +18,7 @@ import {
   SORT_OPTIONS,
   type SortOption,
 } from '@config/constants'
-import { STOREFRONT_URL } from '../../config'
+import { BFF_URL, STOREFRONT_URL } from '../../config'
 import { INJECTED_FAULT_MESSAGE } from '../../fault-proxy/server'
 import {
   gzippedBytes,
@@ -2447,4 +2447,21 @@ export async function dataLayerEvents(page: Page): Promise<unknown[]> {
 /** The value of a cookie of `context`, or undefined when it is not (or no longer) set. */
 export async function cookieValue(context: BrowserContext, name: string) {
   return (await context.cookies()).find((cookie) => cookie.name === name)?.value
+}
+
+/** Opens a route and waits until the header, hydrated, has asked the BFF who is signed in. The open consent banner hides the headings from roles, so none is checked. */
+export async function openAndAwaitCustomer(page: Page, path: string) {
+  const answer = page.waitForResponse(`${BFF_URL}/customer/me`)
+  await openRoute(page, path, { heading: false })
+  await answer
+}
+
+/** The names of all the browser keeps for the open page, each after its kind: `cookie`, `localStorage` or `sessionStorage`. */
+export async function storedNames(page: Page): Promise<string[]> {
+  const cookies = await page.context().cookies()
+  const stored = await page.evaluate(() => [
+    ...Object.keys(localStorage).map((key) => `localStorage ${key}`),
+    ...Object.keys(sessionStorage).map((key) => `sessionStorage ${key}`),
+  ])
+  return [...cookies.map(({ name }) => `cookie ${name}`), ...stored]
 }
