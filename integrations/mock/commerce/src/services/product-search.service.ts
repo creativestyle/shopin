@@ -115,7 +115,7 @@ export class ProductSearchService {
     }
 
     const currency = resolveCurrencyFromLanguage(language)
-    const priceRange = calculatePriceRange(allProducts)
+    const priceRange = calculatePriceRange(allProducts, currency)
     const filteredProducts = sortProductCards(
       filterProductCards(allProducts, {
         filters,

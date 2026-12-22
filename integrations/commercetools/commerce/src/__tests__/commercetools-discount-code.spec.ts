@@ -444,7 +444,14 @@ describe('CartService promo code answers', () => {
     name: { 'en-US': 'Shirt' },
     quantity: 2,
     variant: { id: 1, sku: 'sku-1' },
-    price: { value: { centAmount: 1000, currencyCode: 'EUR' } },
+    price: {
+      value: {
+        type: 'centPrecision',
+        centAmount: 1000,
+        currencyCode: 'EUR',
+        fractionDigits: 2,
+      },
+    },
     inventoryMode: 'TrackOnly',
   }
   const withLine = (cart: CartApiResponse) => ({

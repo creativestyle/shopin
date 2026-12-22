@@ -194,6 +194,8 @@
       "searchByName": "Nach Name suchen",
       "clearSearchByName": "Suche nach Namen löschen",
       "priceRange": "Preis",
+      "priceMin": "Min",
+      "priceMax": "Max",
       "color": "Farbe",
       "size": "Größe",
       "brand": "Marke",
