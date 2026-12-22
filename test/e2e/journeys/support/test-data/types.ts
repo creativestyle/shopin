@@ -74,6 +74,13 @@ export interface LocaleTestData {
   deliveryMethod: { option: string; name: string }
   /** A promo code that applies to any cart, and the discount it gives on a subtotal (amounts in cents). */
   discountCode: { code: string; discount: (subtotal: number) => number }
+  /** A promo code off the cart total, items and shipping together, and the discount it gives on a subtotal (in cents). */
+  orderDiscountCode: { code: string; discount: (subtotal: number) => number }
+  /** A promo code off shipping, and the shipping price it leaves of the delivery method's (in cents). */
+  shippingDiscountCode: {
+    code: string
+    shippingPrice: (price: number) => number
+  }
 }
 
 export type IntegrationTestData = Record<Locale, LocaleTestData>

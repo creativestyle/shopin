@@ -44,6 +44,7 @@ import {
   findLineItem,
   computeGrandTotal,
   fitShippingSplit,
+  shippingInCents,
 } from '../helpers/cart-helpers'
 import { isNoProduct } from '../helpers/no-product'
 import {
@@ -96,13 +97,22 @@ export const cartOwnerStore = new Map<string, string>()
  */
 export const MOCK_DISCOUNT_CODES: Record<
   string,
-  | { discountInCents: number; minSubtotalInCents?: number }
+  | {
+      discountInCents: number
+      // What it comes off, as a commercetools cart discount's target: lineItems, shipping or totalPrice
+      target?: 'items' | 'shipping' | 'total'
+      minSubtotalInCents?: number
+    }
   | { reason: NonNullable<DiscountCodeResponse['reason']> }
 > = {
   SAVE10: { discountInCents: 1000 },
   SAVE5: { discountInCents: 500 },
   // Applies while the items sum to 100.00 or more; fewer items make it stop applying
   OVER100: { discountInCents: 1000, minSubtotalInCents: 10000 },
+  // Off the shipping price, once a delivery method is chosen
+  SHIP2: { discountInCents: 200, target: 'shipping' },
+  // Off items and shipping together
+  ORDER5: { discountInCents: 500, target: 'total' },
   INACTIVE: { reason: 'inactive' },
   EXPIRED: { reason: 'outOfPeriod' },
   // commercetools refuses a code before its validFrom with reason "TimeRangeNonApplicable", and holds it as "NotValid"
@@ -117,12 +127,12 @@ const mockDiscountCode = (code: string) =>
     ? MOCK_DISCOUNT_CODES[code]
     : undefined
 
-/** The cart with these codes, each applied or not with its reason; the discount sums the applied ones, up to the subtotal. */
+/** The cart with these codes, each applied or not with its reason; each discount at most what it comes off. */
 function withDiscountCodes(
   cart: CartResponse,
   codes: Pick<DiscountCodeResponse, 'id' | 'code'>[]
 ): CartResponse {
-  let discountInCents = 0
+  const offered = { items: 0, shipping: 0, total: 0 }
   const evaluated = codes.map(({ id, code }): DiscountCodeResponse => {
     const fixture = mockDiscountCode(code)
     if (fixture && 'reason' in fixture) {
@@ -132,19 +142,36 @@ function withDiscountCodes(
     if (!fixture || cart.subtotal.regularPriceInCents < minSubtotal) {
       return { id, code, applied: false, reason: 'notApplicable' }
     }
-    discountInCents += fixture.discountInCents
+    offered[fixture.target ?? 'items'] += fixture.discountInCents
     return { id, code, applied: true }
   })
   // As on commercetools, where "negative values are rounded to zero" (https://docs.commercetools.com/api/projects/cartDiscounts)
-  discountInCents = Math.min(discountInCents, cart.subtotal.regularPriceInCents)
-  const discountAmount =
-    discountInCents > 0
-      ? createShopinPrice(discountInCents, cart.currency)
-      : undefined
+  const subtotal = cart.subtotal.regularPriceInCents
+  const shippingPrice = cart.shippingInfo?.price.regularPriceInCents ?? 0
+  const items = Math.min(offered.items, subtotal)
+  const shipping = Math.min(offered.shipping, shippingPrice)
+  // A split's shipping has no single price to reduce, but the total still covers it
+  const total = Math.min(
+    offered.total,
+    subtotal - items + shippingInCents(cart) - shipping
+  )
+  const priced = (cents: number) =>
+    cents > 0 ? createShopinPrice(cents, cart.currency) : undefined
+  const discountAmount = priced(items + shipping + total)
+  const shippingInfo = cart.shippingInfo && {
+    ...cart.shippingInfo,
+    price: {
+      ...cart.shippingInfo.price,
+      discountedPriceInCents:
+        shipping > 0 ? shippingPrice - shipping : undefined,
+    },
+  }
   return {
     ...cart,
     discountCodes: evaluated.length > 0 ? evaluated : undefined,
     discountAmount,
+    discountOnTotal: priced(total),
+    shippingInfo,
     grandTotal: computeGrandTotal({ ...cart, discountAmount }),
   }
 }
