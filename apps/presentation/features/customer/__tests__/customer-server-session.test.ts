@@ -5,7 +5,8 @@ jest.mock('next/headers', () => ({ cookies: jest.fn() }))
 jest.mock('@/lib/bff/core/bff-fetch-server-with-cookies', () => ({
   createBffFetchWithCookies: jest.fn(),
 }))
-jest.mock('@/lib/logger', () => ({ logger: { warn: jest.fn() } }))
+const mockLogger = { warn: jest.fn() }
+jest.mock('@/lib/logger', () => ({ getRequestLogger: async () => mockLogger }))
 // Not the wiring setup wrote for this checkout: each test below runs as the shop and as the demo
 let mockDemo: unknown = null
 jest.mock('@/lib/demo.generated', () => ({
@@ -16,7 +17,6 @@ jest.mock('@/lib/demo.generated', () => ({
 
 import { cookies } from 'next/headers'
 import { createBffFetchWithCookies } from '@/lib/bff/core/bff-fetch-server-with-cookies'
-import { logger } from '@/lib/logger'
 import { getServerSession } from '../customer-server-session'
 
 // The session cookie: `<access expiry in seconds>_<auth integration that wrote it>.<encrypted session>`
@@ -108,6 +108,6 @@ describe.each([
     respond(500)
 
     await expect(getServerSession()).resolves.toBe('unknown')
-    expect(logger.warn).toHaveBeenCalled()
+    expect(mockLogger.warn).toHaveBeenCalled()
   })
 })

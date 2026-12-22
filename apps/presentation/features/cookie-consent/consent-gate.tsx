@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import type { ConsentCategory } from './cookie-consent-config'
 import { useConsent } from './use-consent'
+import { isSyntheticBrowser } from './consent-cookie'
 
 /**
  * Returns whether the visitor has consented to a given non-essential category.
@@ -12,10 +13,11 @@ import { useConsent } from './use-consent'
  *   {analyticsAllowed && <Script src="https://…/gtag.js" />}
  *
  * Withdrawing a category reloads the page, so a tag that already ran stops.
+ * Synthetic traffic (probes, E2E runs) never passes, so it stays out of analytics.
  */
 export function useConsentGate(category: ConsentCategory): boolean {
   const { consentState } = useConsent()
-  return consentState?.categories[category] === true
+  return !isSyntheticBrowser() && consentState?.categories[category] === true
 }
 
 /** Renders its children only once the visitor has consented to `category`. */

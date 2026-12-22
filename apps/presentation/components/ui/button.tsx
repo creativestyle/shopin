@@ -4,14 +4,16 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-sm leading-tight font-bold transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-0 disabled:pointer-events-none disabled:cursor-default [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-sm leading-tight font-bold transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-0 disabled:pointer-events-none disabled:cursor-default aria-disabled:pointer-events-none aria-disabled:cursor-default [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        primary: 'text-white disabled:bg-gray-50 disabled:text-gray-400',
+        primary:
+          'text-white disabled:bg-gray-50 disabled:text-gray-400 aria-disabled:bg-gray-50 aria-disabled:text-gray-400',
         secondary:
-          'border-2 disabled:border-gray-300 disabled:bg-transparent disabled:text-gray-400',
-        tertiary: 'bg-transparent disabled:text-gray-400',
+          'border-2 disabled:border-gray-300 disabled:bg-transparent disabled:text-gray-400 aria-disabled:border-gray-300 aria-disabled:bg-transparent aria-disabled:text-gray-400',
+        tertiary:
+          'bg-transparent disabled:text-gray-400 aria-disabled:text-gray-400',
       },
       size: {
         'sm': 'h-8 min-w-8 gap-1.5 px-4 text-xs',

@@ -81,6 +81,8 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 | `npm run check-dependencies` | `npm audit --audit-level=critical`.                                                |
 | `npm run start:local`        | Run production builds locally (run `npm run build` first).                         |
 
+**Performance budgets** — CI fails on a client chunk or a page's first-load JavaScript over its budget, and runs Lighthouse on the shop build; see [test/e2e/README.md](test/e2e/README.md#performance-budgets). Per-route bundle breakdown: `npm run analyze -w @apps/presentation`.
+
 **Contentful migrations** — Run from the package: `npm run migrate -w @integrations/contentful-migration --` (from root) or `npm run migrate --` from [integrations/contentful/migration](integrations/contentful/migration/README.md). See that README for subcommands.
 
 ## Vendor and demo tests
@@ -148,6 +150,16 @@ What the storefront itself needs from an integration comes from two package entr
 - **A required variable unset or empty:** the BFF does not start, and names the variable; `npm run setup` names it first. In a demo (`demo: true`), an integration without its variables is left out instead, and its category's other integration (e.g. the mock) serves. `GET /bff/capabilities` lists it under `leftOut` (category → ids), and the storefront's `/setup` page shows it as not configured.
 - **Wrong credentials:** at start each integration asks its platform once (commercetools, Contentful, Algolia). A rejected one makes its category **unavailable**: `GET /bff/capabilities` lists it under `unavailable` with the reason `credentials-rejected`, its requests answer 503 with the code `<category>-unavailable`, and sign-out still works. Fix the credentials and restart the BFF. A platform that does not answer at start is no rejection: the BFF logs a warning and serves it. A wrong Algolia application id is such a case (it names hosts that do not answer), so it shows only as that warning at start.
 - **Check a running BFF:** `node scripts/checks/bff-capabilities.mjs [<bff-url>]` (default `http://localhost:4000/bff`) prints what serves each category and fails on an unavailable one; in a demo it also prints each left-out integration (`left out: <category> <id> (variables unset)`) without failing. Run it after each deployment. It checks the shop config's defaults (the deployed shop); in a demo, the integrations a visitor may choose instead are not checked.
+
+## Synthetic traffic
+
+Uptime probes, E2E runs and load tests send the header `x-synthetic-traffic: 1` (only the value `1` counts). The marker grants nothing: marked requests are rate-limited and logged like any other. It only tags them:
+
+- **Logs:** the BFF's request line carries `"synthetic": true` (also for the storefront's per-user server calls, which pass the header on; its cached calls do not). The storefront's own per-request server log calls (such as the checkout guard's) use `getRequestLogger()` and carry it too; cached and ISR code keeps `logger`, since its lines serve many requests. Leave marked traffic out of SLO numbers and dashboards with a filter such as `jsonPayload.synthetic != true`. Any client can send the header, so use that filter only for availability and business numbers; security monitoring and alerts (failed sign-ins, rate-limit refusals, error spikes) keep marked traffic in.
+- **Spans:** with `OTEL_EXPORTER_OTLP_ENDPOINT` set, every span of a marked request, in the BFF and in the storefront (server, render and fetch spans), carries the attribute `synthetic = true` (select traces with, e.g., `{ span.synthetic = true }`). Without it, tracing is off and nothing is exported. Exported spans carry no query strings, in their attributes or names, and no client address or user agent, like the request log.
+- **Analytics:** the storefront sets the session cookie `synthetic_traffic=1` on a marked page request; while it is set, no consent-gated tag runs, so nothing reaches the data layer. The storefront (`proxy.ts`) sets it only on requests that reach it, so a CDN in front must bypass its cache for `x-synthetic-traffic` or vary on it.
+
+The Playwright journey and smoke projects send the header on every request. An outside probe or load generator sends the header itself. Orders are never flagged by the header; see the commercetools README, "Synthetic orders".
 
 ## AI coding assistants
 

@@ -1,6 +1,11 @@
 /** Shared port/URL constants for the e2e harness.
  *  APP_PORT uses 3100 (not 3000) so the e2e server never conflicts with a
  *  co-running `next dev` or `next start` on the default dev port. */
+import {
+  SYNTHETIC_TRAFFIC_HEADER,
+  SYNTHETIC_TRAFFIC_VALUE,
+} from '@config/constants'
+
 export const APP_PORT = 3100
 export const MOCK_BFF_PORT = 3001
 export const FAKE_CMS_PORT = 3002
@@ -24,6 +29,11 @@ export const SECOND_SITE_URL = `http://127.0.0.1:${JOURNEY_APP_PORT}`
 export const USES_EXTERNAL_STACK = Boolean(
   process.env.E2E_STOREFRONT_URL && process.env.E2E_BFF_URL
 )
+
+/** Every journey and smoke request is synthetic traffic: tagged in logs and spans, kept out of analytics. */
+export const SYNTHETIC_TRAFFIC_HEADERS = {
+  [SYNTHETIC_TRAFFIC_HEADER]: SYNTHETIC_TRAFFIC_VALUE,
+}
 
 /** A second platform storefront, started in maintenance mode (MAINTENANCE_MODE is read at start). */
 export const MAINTENANCE_APP_PORT = 3300

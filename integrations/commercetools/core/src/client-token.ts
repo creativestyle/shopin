@@ -42,7 +42,8 @@ export async function requestClientToken(
     return { scope }
   } catch (error) {
     logger.warn(
-      `Could not check the commercetools credentials at start: ${error instanceof Error ? error.message : String(error)}`
+      { err: error },
+      'Could not check the commercetools credentials at start'
     )
     return undefined
   }

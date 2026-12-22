@@ -5,8 +5,22 @@ import {
   type ConsentCategories,
   type ConsentState,
 } from './cookie-consent-config'
+import {
+  SYNTHETIC_TRAFFIC_COOKIE,
+  SYNTHETIC_TRAFFIC_VALUE,
+} from '@config/constants'
 
 const COOKIE_MATCH = new RegExp(`(?:^|; )${CONSENT_COOKIE_NAME}=([^;]*)`)
+const SYNTHETIC_MATCH = new RegExp(
+  `(?:^|; )${SYNTHETIC_TRAFFIC_COOKIE}=${SYNTHETIC_TRAFFIC_VALUE}(?:;|$)`
+)
+
+/** Whether this browser is synthetic traffic (the proxy marks it): its tags stay off whatever consent says. */
+export function isSyntheticBrowser(): boolean {
+  return (
+    typeof document !== 'undefined' && SYNTHETIC_MATCH.test(document.cookie)
+  )
+}
 
 const CONSENT_EXPIRY_MS = CONSENT_EXPIRY_DAYS * 24 * 60 * 60 * 1000
 

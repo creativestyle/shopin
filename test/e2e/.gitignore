@@ -1,4 +1,6 @@
 node_modules/
 playwright-report/
 test-results/
+.lighthouseci/
+lighthouse-report/
 .tsc-out/
