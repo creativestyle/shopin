@@ -11,8 +11,9 @@ applications:
       flavor: none
     hooks:
       build: bash infra/upsun/build.sh storefront
-      # Runs before the new release accepts requests: no ISR or fetch data of the previous release is served
-      deploy: find apps/presentation/.next/standalone/apps/presentation/.next/cache -mindepth 1 -delete
+      # Runs before the new release accepts requests: no fetch data of the previous release is served. Kept beside
+      # pre_start, which Upsun does not wait for
+      deploy: find apps/presentation/.next/standalone/apps/presentation/.next/cache -ignore_readdir_race -type f -delete
     relationships:
       bff:
         service: bff
@@ -29,6 +30,8 @@ applications:
         source_path: next_cache
     web:
       commands:
+        # Also on a restart without a deploy. Files only, so instances starting together do not disturb each other
+        pre_start: find apps/presentation/.next/standalone/apps/presentation/.next/cache -ignore_readdir_race -type f -delete
         start: node apps/presentation/.next/standalone/apps/presentation/server.js
       upstream:
         socket_family: tcp

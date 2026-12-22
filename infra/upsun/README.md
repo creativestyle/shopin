@@ -13,6 +13,8 @@ shop config know nothing of it, and nothing here changes the apps.
    ```
 
 2. Create the Upsun project and add its git remote (`upsun project:create`, then `upsun project:set-remote`).
+   Attach the shop's domain now, before the variables that hold it: a `CNAME` record to the host that
+   `upsun environment:info edge_hostname` prints, then `upsun domain:add <your-domain>`. DNS can take up to 72 hours.
 3. Set the variables below, on the project or per environment as the table says. Secrets first, each on
    its own, the value typed at the prompt.
 4. Push. Each app's build hook runs `bash infra/upsun/build.sh <app>`: `npm ci` (with the devDependencies the build
@@ -37,24 +39,30 @@ values in these files.
 
 ## What the routes do
 
-- Only HTTPS, TLS 1.2 or newer; plain HTTP redirects to HTTPS.
+- Only HTTPS, TLS 1.2 or newer, with HSTS; plain HTTP redirects to HTTPS. `include_subdomains` and `preload` are left
+  to the project.
 - `/bff` goes to the BFF, everything else to the storefront. The storefront reaches the BFF through the `bff`
   relationship (`http://bff.internal/bff`), not the public route.
 - The edge caches only `/_next/static` (file names carry a content hash). Pages and `/bff` are never cached at the
   edge: the storefront picks the variant from a cookie, and BFF answers are per shopper. Next.js caches the
   data the pages fetch.
 - After a deploy no data of the previous release is served: the storefront's deploy hook empties the Next.js cache
-  mount before the new release takes requests, and the restart drops the in-memory cache.
+  mount before the new release takes requests, and the restart drops the in-memory cache. `pre_start` empties the
+  mount on every other start too. This counts on Upsun's default stop-start deployment: in a rolling one the old
+  release serves during the deploy, and may write to the mount after the hook.
 
 ## Variables
 
-Upsun project variables reach both apps. Create each with the `env:` prefix so the apps see it under its own name.
+Upsun project variables reach both apps unless `--app-scope` names one. It follows the App column: `--app-scope bff` or
+`--app-scope storefront` for a variable one app reads, no flag for `both`; do not create the `none` rows on the host.
+`COMMERCETOOLS_STORE_KEYS` stays without a scope: the build of both apps runs setup, which can need it.
+Create each with the `env:` prefix so the apps see it under its own name.
 
 A secret is a sensitive runtime variable, hidden from the build. Leave out `--value`: the CLI asks for it, so the
 value is in no printed command and no shell history.
 
 ```sh
-upsun variable:create --level project --name env:JWT_SIGNING_KEY --sensitive true --visible-build false --visible-runtime true
+upsun variable:create --level project --app-scope bff --name env:JWT_SIGNING_KEY --sensitive true --visible-build false --visible-runtime true
 ```
 
 Any other project variable (`--visible-build true` where the table says build):
@@ -65,11 +73,17 @@ upsun variable:create --level project --name env:LOG_LEVEL --value info --visibl
 
 A variable that holds the shop's own address differs per environment. Create it for the production environment, not
 inherited, so that a preview never uses production's address; each preview environment needs its own
-(`--visible-build true` for `NEXT_PUBLIC_BFF_EXTERNAL_URL`, which the build reads):
+(`--app-scope storefront --visible-build true` for `NEXT_PUBLIC_BFF_EXTERNAL_URL`, which the storefront's build reads):
 
 ```sh
 upsun variable:create --level environment --environment <production-environment> --inheritable false --name env:FRONTEND_URL --value https://<your-domain> --visible-build false --visible-runtime true
 ```
+
+`FRONTEND_URL` and `NEXT_PUBLIC_BFF_EXTERNAL_URL` must hold the URL the environment is really served on: the generated
+one until the domain is attached (Upsun then turns production's generated URL off). Changing the second needs a new build.
+
+After changing a variable only the BFF gets, such as `CONTENTFUL_ENVIRONMENT` or `COMMERCETOOLS_PROJECT_KEY`, redeploy
+or restart the storefront too: otherwise it can show the old store config and messages for an hour or longer.
 
 `.env.example` says what each one does and its format. "Build" means the build reads it too: `NEXT_PUBLIC_*` values
 are built into the storefront, so a change needs a new build.
@@ -129,14 +143,17 @@ are built into the storefront, so a change needs a new build.
 
 Leave `BFF_RATE_LIMIT_ENABLED` unset: the BFF counts requests by connection address, which behind Upsun's router is the
 router's, so all shoppers would share one limit. Unset, the BFF has no limit on sign-in, registration, discount codes
-and payment: a live shop needs one in front of it.
+and payment. Until the BFF reads the shopper's address, a live shop needs a CDN or WAF in front with a limit per client
+address, at least on sign-in, registration, password reset, discount codes and starting a payment
+(`POST /bff/payment/initiate`), and the shop must not be reachable around it. Keep the payment provider's notification
+(`/bff/payment/notify`) out of a tight limit: its calls come from few addresses.
 
 With `STOREFRONT_REVALIDATE_SECRET` set, run one storefront instance or give the storefront a shared `cacheHandler`:
-otherwise the other instances keep showing the stock from before an order. The cache mount they share does not change
-that: each keeps the expired pages' list in its own memory. A restart without a deploy also loses the list; only a
-shared `cacheHandler` that stores it avoids that. An environment with the secret also needs its own `FRONTEND_URL`:
-without it the BFF expires no page, and product pages keep the stock from before an order. With the secret unset,
-product pages are not cached.
+otherwise the other instances can show the stock from before an order. Once a page's entry is 60 seconds old, the next
+visit may still show it but refreshes it, and the visit after that is right. The cache mount they share does not change
+that: each keeps the expired pages' list in its own memory. An environment with the secret also needs its own
+`FRONTEND_URL`: without it the BFF expires no page, and product pages show the stock from before an order in the same
+way. With the secret unset, product pages are not cached.
 
 "With commercetools" and the like: set it when the shop config uses that integration (`config/shop/shopin.config.ts`);
 the integration's README names what each one needs.

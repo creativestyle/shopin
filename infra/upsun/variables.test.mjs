@@ -135,14 +135,25 @@ test("every secret is a sensitive runtime variable the config does not set", () 
   }
 });
 
+const commands =
+  read("infra/upsun/README.md").match(/upsun variable:create[^\n]*/g) ?? [];
+const nameIn = (command) => command.match(/--name[ =]env:(\w+)/)?.[1];
+
+test("each README command reaches only the apps its row names", () => {
+  assert.ok(commands.length > 0);
+  for (const command of commands) {
+    const app = rows.get(nameIn(command))?.[0];
+    assert.ok(["both", "bff", "storefront"].includes(app), command);
+    const scope = command.match(/--app-scope[ =](\S+)/)?.[1];
+    assert.equal(scope, app === "both" ? undefined : app, command);
+  }
+});
+
 test("the README creates secrets without a value on the command line", () => {
-  const commands =
-    read("infra/upsun/README.md").match(/upsun variable:create[^\n]*/g) ?? [];
   // By name, so that a secret created without the flag is found too
-  const secretCommands = commands.filter((command) => {
-    const name = command.match(/--name[ =]env:(\w+)/)?.[1];
-    return rows.get(name)?.[2] === "yes";
-  });
+  const secretCommands = commands.filter(
+    (command) => rows.get(nameIn(command))?.[2] === "yes",
+  );
   assert.ok(secretCommands.length > 0);
   for (const command of secretCommands) {
     assert.match(command, /--sensitive true/, command);

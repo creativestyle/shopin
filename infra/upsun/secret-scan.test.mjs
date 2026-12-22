@@ -32,8 +32,10 @@ const patterns = [
 ];
 
 function findSecrets(text) {
+  // A shell command wrapped with `\` is one line
+  const joined = text.replace(/\\\r?\n\s*/g, " ");
   return patterns
-    .filter(([, pattern]) => pattern.test(text))
+    .filter(([, pattern]) => pattern.test(joined))
     .map(([name]) => name);
 }
 
@@ -75,6 +77,9 @@ test("finds a planted secret of each kind", () => {
     `        JWT_SIGNING_KEY: >-\n          ${value}`,
     `upsun variable:create --name env:JWT_SIGNING_KEY --value ${value}`,
     `upsun variable:create --value ${value} --name env:JWT_SIGNING_KEY`,
+    `upsun variable:create --name env:JWT_SIGNING_KEY \\\n  --value ${value}`,
+    `upsun variable:create --value ${value} \\\n  --name env:JWT_SIGNING_KEY`,
+    `upsun variable:create --name env:JWT_SIGNING_KEY --value \\\n  ${value}`,
     `OTEL_EXPORTER_OTLP_HEADERS: authorization=Basic ${value}`,
     `OTEL_EXPORTER_OTLP_HEADERS="x-team=shop,authorization=Bearer%20${value}"`,
     `OTEL_EXPORTER_OTLP_HEADERS: x-team=shop, authorization=Basic ${value}`,
