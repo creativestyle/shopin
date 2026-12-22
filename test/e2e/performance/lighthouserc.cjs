@@ -49,6 +49,12 @@ const form = process.env.LH_FORM
 if (form !== 'mobile' && form !== 'desktop') {
   throw new Error(`LH_FORM must be mobile or desktop, got ${form}`)
 }
+// config.ts would point the measured URLs, and the cart line, at that shop
+if (process.env.E2E_STOREFRONT_URL !== undefined) {
+  throw new Error(
+    'Lighthouse measures only the local E2E build: unset E2E_STOREFRONT_URL and run it again'
+  )
+}
 const level = ENFORCE ? 'error' : 'warn'
 const median = (options) => [level, { ...options, aggregationMethod: 'median' }]
 

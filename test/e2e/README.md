@@ -120,11 +120,11 @@ The `e2e` job in `.github/workflows/ci.yml` runs on every pull request and push 
 
 ## Performance budgets
 
-| Check                                                                       | Command (after `npm run build` here)                                                       | Numbers and how to change them |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------ |
-| Every client chunk of the build ≤ 100 kB gzipped                            | `npm run budget:chunks`                                                                    | `performance/budgets.ts`       |
-| First-load JS of home, category, product, cart and the checkout review step | `smoke/js-budget.spec.ts`, part of `npm run e2e` (shop config only)                        | `performance/budgets.ts`       |
-| Lighthouse: performance score, LCP, CLS, TBT; median of three runs          | `npm run lighthouse:mobile`, `npm run lighthouse:desktop`; reports in `lighthouse-report/` | `performance/lighthouserc.cjs` |
+| Check                                                                                                                                           | Command (after `npm run build` here)                                                       | Numbers and how to change them |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------ |
+| Every client chunk of the build ≤ 100 kB gzipped                                                                                                | `npm run budget:chunks`                                                                    | `performance/budgets.ts`       |
+| First-load JS of home, category, product, cart and the checkout review step                                                                     | `smoke/js-budget.spec.ts`, part of `npm run e2e` (shop config only)                        | `performance/budgets.ts`       |
+| Lighthouse: performance score, LCP, CLS, TBT; median of three runs. Always measures the local E2E build; stops when `E2E_STOREFRONT_URL` is set | `npm run lighthouse:mobile`, `npm run lighthouse:desktop`; reports in `lighthouse-report/` | `performance/lighthouserc.cjs` |
 
 kB is 1000 bytes; sizes are gzipped by the check itself, so the server's compression does not change them. Each measured page has its own budget, its size today rounded up to the next 5 kB, so any page that grows fails; the target is 200 kB. Lighthouse reports but does not fail the build until `ENFORCE` in `lighthouserc.cjs` is set to `true` (the rule for when is written there). To see which modules a route loads: `npm run analyze -w @apps/presentation` (Next.js bundle analyzer).
 
