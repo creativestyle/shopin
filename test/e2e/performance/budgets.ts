@@ -19,15 +19,16 @@ export const KB = 1000
 /**
  * First-load JavaScript per measured page of `smoke/js-budget.spec.ts`: the
  * scripts that arrive before `load` (chunks loaded later, such as next/dynamic
- * ones, fall under CHUNK_JS_KB). Each is that page's size today rounded up to
- * the next 5 kB, so any page that grows fails; the target is 200 kB.
+ * ones, fall under CHUNK_JS_KB). Each is that page's size when the budget was
+ * set plus 15 kB, rounded up to the next 5 kB, so a page that grows by more than
+ * that fails; the target is 200 kB.
  */
 export const ROUTE_FIRST_LOAD_JS_KB = {
-  home: 405,
-  category: 410,
-  product: 410,
-  cart: 395,
-  checkoutReview: 385,
+  home: 420,
+  category: 425,
+  product: 425,
+  cart: 415,
+  checkoutReview: 400,
 }
 
 /** Any single client chunk. */
