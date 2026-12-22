@@ -1065,6 +1065,15 @@ export async function readPageHeadings(page: Page): Promise<string[]> {
   return layout.pageHeadings(page).allTextContents()
 }
 
+/** Checks `heading` is the page's only level-1 heading and holds the focus. */
+export async function expectOnlyPageHeadingFocused(
+  page: Page,
+  heading: Locator
+) {
+  await expect(layout.pageHeadings(page)).toHaveCount(1)
+  await expect(heading).toBeFocused()
+}
+
 /** Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these. */
 export async function expectHomePage(page: Page, headings?: string[]) {
   await expect(page).toHaveURL(atPath(ROUTES.home))
@@ -1474,8 +1483,8 @@ export const authPages = {
     }),
 }
 
-/** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
-export async function registerAndConfirm(page: Page, account: Account) {
+/** Fills and sends the sign-up form and waits for the page asking to confirm the e-mail. */
+export async function register(page: Page, account: Account) {
   const fields = {
     firstNameLabel: account.firstName,
     lastNameLabel: account.lastName,
@@ -1488,7 +1497,12 @@ export async function registerAndConfirm(page: Page, account: Account) {
   }
   await authPages.acceptTerms(page).check()
   await authPages.signUpButton(page).click()
+  await authPages.confirmEmail(page).waitFor()
+}
 
+/** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
+export async function registerAndConfirm(page: Page, account: Account) {
+  await register(page, account)
   await authPages.confirmEmail(page).click()
   await expect(page).toHaveURL(atPath(ROUTES.signIn))
   await expect(authPages.emailVerified(page)).toBeVisible()
@@ -2215,6 +2229,8 @@ export const authSubpages = {
     h1(page, t('account.forgotPassword.successTitle')),
   forgotPasswordSuccessDescription: (page: Page) =>
     page.getByText(t('account.forgotPassword.successDescription')),
+  registrationSuccess: (page: Page) =>
+    h1(page, t('account.registrationSuccess.title')),
   verifyEmailTokenRequired: (page: Page) =>
     page.getByText(t('account.registrationSuccess.errors.tokenRequired')),
 }

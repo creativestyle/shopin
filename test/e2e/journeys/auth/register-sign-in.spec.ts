@@ -3,18 +3,23 @@
  * stay in the guest's cart until sign-in, and are in the account at its first
  * sign-in, on the same device or another one; they join the customer's earlier
  * ones, a line both carts hold counted once; signing out takes the
- * customer's lines with it and closes the account pages.
+ * customer's lines with it and closes the account pages. The sign-up
+ * confirmation is titled by its one level-1 heading, which takes the focus on
+ * arrival.
  */
 
 import { addCartLineIn, addProductToCart } from '../support/checkout'
 import { expect, signedInTest, test } from '../support/fixtures'
 import {
+  authSubpages,
   cartPage,
   expectCartLines,
+  expectOnlyPageHeadingFocused,
   expectSignInRequired,
   findProductUrls,
   openRoute,
   readCartLineNames,
+  register,
   registerAndConfirm,
   signInAs,
   signOut,
@@ -58,6 +63,20 @@ test.describe('Register, sign in, guest cart kept', { tag: '@auth' }, () => {
       await signInAs(otherDevice, signUpAccount)
 
       await expectCartLines(otherDevice, names)
+    }
+  )
+
+  test(
+    'the sign-up confirmation has its title as its one level-1 heading, focused on arrival',
+    { tag: ['@desktop', '@priority-medium', '@unverified'] },
+    async ({ page, signUpAccount }) => {
+      await openRoute(page, ROUTES.signUp)
+      await register(page, signUpAccount)
+
+      await expectOnlyPageHeadingFocused(
+        page,
+        authSubpages.registrationSuccess(page)
+      )
     }
   )
 
