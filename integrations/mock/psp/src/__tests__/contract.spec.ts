@@ -79,6 +79,20 @@ const sabotages: [string, (services: Services) => void, string][] = [
     'cancelOrRefundPayment threw: gave back a payment nobody paid',
   ],
   [
+    'reads a payment given back as cancelled',
+    (s) => {
+      const payments = s.paymentService
+      const { getPaymentResult } = payments
+      payments.getPaymentResult = async (paymentId, params) => {
+        const result = await getPaymentResult.call(payments, paymentId, params)
+        return refundsOf(paymentId).length > 0
+          ? { ...result, status: 'cancelled' as const }
+          : result
+      }
+    },
+    'getPaymentResult threw: a paid payment given back reads as cancelled',
+  ],
+  [
     'closes nothing',
     (s) => (s.paymentService.cancelPayment = async () => true),
     'cancelPayment threw: the closed payment can still pay',

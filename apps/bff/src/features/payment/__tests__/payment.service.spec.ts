@@ -167,9 +167,47 @@ describe('PaymentService.settle', () => {
       new ServiceUnavailableException()
     )
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      givenBack: false,
+    })
     expect(paidOrderService.markRefunded).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['an outage (503)', new ServiceUnavailableException()],
+    ['no answer', new Error('timeout')],
+  ])(
+    'says the payment is not given back yet after %s, so the provider is asked to notify again',
+    async (_label, error) => {
+      const { service, paidOrderService, paymentService } = createService()
+      paidOrderService.createOrder.mockResolvedValue(null)
+      paymentService.cancelOrRefundPayment.mockRejectedValue(error)
+
+      expect(await service.settle('pay-1')).toEqual({
+        status: 'unordered',
+        givenBack: false,
+      })
+    }
+  )
+
+  it.each([
+    ['unknown to the provider (404)', new NotFoundException()],
+    ['not paid or authorized (422)', new UnprocessableEntityException()],
+  ])(
+    'leaves a payment %s to an operator: asking again would not change the refusal',
+    async (_label, error) => {
+      const { service, paidOrderService, paymentService } = createService()
+      paidOrderService.createOrder.mockResolvedValue(null)
+      paymentService.cancelOrRefundPayment.mockRejectedValue(error)
+
+      const settled = await service.settle('pay-1')
+
+      expect(settled).toEqual({ status: 'unordered' })
+      expect(settled).not.toHaveProperty('givenBack')
+      expect(paidOrderService.markRefunded).not.toHaveBeenCalled()
+    }
+  )
 
   it('records once more after a conflict, as a return and a notification recording at once do', async () => {
     const { service, paidOrderService } = createService()
@@ -355,7 +393,10 @@ describe('PaymentService.settle', () => {
       new ServiceUnavailableException()
     )
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      givenBack: false,
+    })
     expect(logged).toHaveBeenCalledWith(
       expect.objectContaining({
         paymentId: 'pay-1',
@@ -363,7 +404,7 @@ describe('PaymentService.settle', () => {
       }),
       expect.any(String)
     )
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).not.toHaveProperty('givenBack')
     expect(paymentService.cancelOrRefundPayment).toHaveBeenCalledTimes(2)
     expect(paymentService.cancelOrRefundPayment).toHaveBeenLastCalledWith({
       id: 'pay-1',
@@ -524,6 +565,32 @@ describe('PaymentService.settle', () => {
     expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
     expect(paidOrderService.createOrder).toHaveBeenCalledTimes(1)
     expect(paidOrderService.markRefundDue).not.toHaveBeenCalled()
+  })
+
+  it('has the storefront expire the product pages of the order an outage (503) answered for, once read', async () => {
+    const { service, paidOrderService, revalidator } = createService()
+    paidOrderService.createOrder.mockRejectedValue(
+      new ServiceUnavailableException()
+    )
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ order, paymentId: 'pay-1' })
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'paid', order })
+    expect(revalidator.productsOrdered).toHaveBeenCalledWith(order)
+  })
+
+  it("expires nothing when the order read after an outage is another payment's", async () => {
+    const { service, paidOrderService, revalidator } = createService()
+    paidOrderService.createOrder.mockRejectedValue(
+      new ServiceUnavailableException()
+    )
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({ order, paymentId: 'pay-0' })
+
+    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(revalidator.productsOrdered).not.toHaveBeenCalled()
   })
 
   it('reads after an outage (503): no order, so it is created exactly once more', async () => {

@@ -34,6 +34,14 @@ function ctError(code: string, reason?: string) {
 
 /** A CartService whose client answers the cart reads and, in turn, each POST with `postResults`. */
 function createService(...postResults: (() => Promise<unknown>)[]) {
+  return createServiceWithStock([], ...postResults)
+}
+
+/** As createService, its inventory holding `stock`. */
+function createServiceWithStock(
+  stock: unknown[],
+  ...postResults: (() => Promise<unknown>)[]
+) {
   const post =
     mock.fn<
       (request: {
@@ -55,13 +63,23 @@ function createService(...postResults: (() => Promise<unknown>)[]) {
       }),
     }),
   }
+  const inventoryQuery = mock.fn(() => ({
+    execute: async () => ({ body: { results: stock } }),
+  }))
   const service = new CartService(
     { getClient: async () => client } as never,
-    {} as never,
+    {
+      getClient: () => ({
+        productProjections: () => ({
+          get: () => ({ execute: async () => ({ body: { results: [] } }) }),
+        }),
+        inventory: () => ({ get: inventoryQuery }),
+      }),
+    } as never,
     { getCurrentLanguage: () => 'en-US' } as never,
     fakeStores()
   )
-  return { service, post, getVersion }
+  return { service, post, getVersion, inventoryQuery }
 }
 
 describe('findRejectedDiscountCode', () => {
@@ -415,5 +433,66 @@ describe('CartService.getCart with recalculate', () => {
     await service.getCart('cart-1', { withInventory: false })
 
     assert.equal(post.mock.callCount(), 0)
+  })
+})
+
+describe('CartService promo code answers', () => {
+  // A line that tracks stock, 2 of it in the cart
+  const stockedLine = {
+    id: 'line-1',
+    productId: 'product-1',
+    name: { 'en-US': 'Shirt' },
+    quantity: 2,
+    variant: { id: 1, sku: 'sku-1' },
+    price: { value: { centAmount: 1000, currencyCode: 'EUR' } },
+    inventoryMode: 'TrackOnly',
+  }
+  const withLine = (cart: CartApiResponse) => ({
+    body: { ...cart, lineItems: [stockedLine] },
+  })
+  const oneLeft = [{ sku: 'sku-1', availableQuantity: 1 }]
+
+  it('carries each line’s stock after a code is applied, so a line above it still shows its note', async () => {
+    const { service, inventoryQuery } = createServiceWithStock(oneLeft, () =>
+      Promise.resolve(
+        withLine(
+          apiCart([{ id: 'dc-1', code: 'SAVE10', state: 'MatchesCart' }])
+        )
+      )
+    )
+
+    const cart = await service.addDiscountCode('cart-1', 'SAVE10')
+
+    assert.equal(cart.lineItems[0]?.maxQuantity, 1)
+    assert.equal(inventoryQuery.mock.callCount(), 1)
+  })
+
+  it('carries each line’s stock after a code is removed', async () => {
+    const { service } = createServiceWithStock(oneLeft, () =>
+      Promise.resolve(withLine(apiCart()))
+    )
+
+    const cart = await service.removeDiscountCode('cart-1', 'dc-1')
+
+    assert.equal(cart.lineItems[0]?.maxQuantity, 1)
+  })
+
+  it('reads no stock for the rollback of a code CT did not apply', async () => {
+    const { service, inventoryQuery } = createServiceWithStock(
+      oneLeft,
+      () =>
+        Promise.resolve(
+          withLine(
+            apiCart([{ id: 'dc-1', code: 'SAVE10', state: 'DoesNotMatchCart' }])
+          )
+        ),
+      () => Promise.resolve(withLine(apiCart()))
+    )
+
+    await assert.rejects(
+      service.addDiscountCode('cart-1', 'SAVE10'),
+      DiscountCodeError
+    )
+    assert.equal(inventoryQuery.mock.callCount(), 0)
   })
 })

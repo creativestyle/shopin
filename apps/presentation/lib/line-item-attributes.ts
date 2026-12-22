@@ -1,3 +1,5 @@
+import type { LineItemResponse } from '@core/contracts/cart/cart'
+
 const KNOWN_ATTRIBUTE_KEYS = ['color', 'size'] as const
 
 type KnownAttributeKey = (typeof KNOWN_ATTRIBUTE_KEYS)[number]
@@ -17,4 +19,12 @@ export function labelForAttribute(
   return isKnownAttributeKey(normalizedKey)
     ? translate(`item.${normalizedKey}`)
     : key
+}
+
+/** A line as the shopper knows it: its name and the values that tell its variant apart (e.g. "Shirt (Blue, M)"). */
+export function lineItemLabel(
+  item: Pick<LineItemResponse, 'name' | 'variantAttributes'>
+): string {
+  const variant = item.variantAttributes?.map(({ value }) => value).join(', ')
+  return variant ? `${item.name} (${variant})` : item.name
 }

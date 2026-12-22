@@ -394,7 +394,9 @@ export interface PaymentService {
    * Gives a confirmed payment back in full, for a payment that ended in no order: voids an authorized one
    * (`cancelled`), refunds a paid one (`refunded`). Idempotent: asked again for the same payment (return and
    * notification, retries) it voids or refunds once and answers the same. A 4xx HttpException for a payment it does
-   * not know (NotFoundException) or that is not paid or authorized; anything else may be asked again later.
+   * not know (NotFoundException) or that is not paid or authorized; anything else may be asked again later. A payment
+   * given back still reads as it was confirmed (`paid` or `authorized`) in getPaymentResult: the BFF reads it again
+   * on a later return or notification, and any other status would tell the shopper the payment failed.
    */
   cancelOrRefundPayment(
     payment: ConfirmedPayment

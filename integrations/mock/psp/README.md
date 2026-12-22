@@ -33,9 +33,8 @@ The page imitates a foreign site, so its copy is not translated.
 read a real provider's notification (the provider's own body and signature); that comes with the first real provider.
 
 A paid payment the shop does not order (the cart changed after payment started, or the commerce integration refused
-the order) is refunded: the mock records one refund per payment and still reads it as paid. With
-`MOCK_PSP_TEST_HOOKS=true`, `GET /bff/mock-psp/payments/<payment id>/refunds` lists the payment's refund (none or one),
-for tests; anyone could read it there, so set it on test stacks only.
+the order) is refunded: the mock records one refund per payment and still reads it as paid. Tests read a payment's
+refunds (none or one) with `refundsOf` from `@integrations/mock-psp`.
 
 ## Replacing it with a real provider
 

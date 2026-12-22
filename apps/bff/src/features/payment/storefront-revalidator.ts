@@ -1,18 +1,26 @@
 import { Inject, Injectable, Logger } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { setTimeout as sleep } from 'timers/promises'
+import { I18N_CONFIG } from '@config/constants'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { OrderResponse } from '@core/contracts/order/order'
 
 const TIMEOUT_MS = 5000
-/** As many slugs as the storefront's route takes at once */
-const MAX_SLUGS = 100
+/** As many products as the storefront's route takes at once */
+const MAX_PRODUCTS = 100
+
+/** The slugs of one ordered product the storefront expires: its slug per RFC 5646 locale. */
+interface OrderedProductSlugs {
+  slugByLocale: Record<string, string>
+}
 
 /**
  * Has the storefront expire its cached product pages of an order's products (its /api/revalidate/products), so a page
- * opened after the order never shows stock from before it. Off without STOREFRONT_REVALIDATE_SECRET or FRONTEND_URL;
- * a call that keeps failing is logged, and those pages refresh within their revalidate window.
+ * opened after the order never shows stock from before it. Off without STOREFRONT_REVALIDATE_SECRET (the storefront
+ * then caches no product page) or FRONTEND_URL. A call that keeps failing is logged: those pages keep the stock from
+ * before the order past their revalidate window too, as Next serves a stale entry to the next visit while it reads
+ * it again.
  */
 @Injectable()
 export class StorefrontRevalidator {
@@ -29,14 +37,13 @@ export class StorefrontRevalidator {
   async productsOrdered(order: Pick<OrderResponse, 'id' | 'lineItems'>) {
     const secret = this.config.get<string>('STOREFRONT_REVALIDATE_SECRET')
     const frontend = this.config.get<string>('FRONTEND_URL')
-    // The order's slugs are in the request's language
-    const slugs = [
-      ...new Set(order.lineItems.flatMap((line) => line.productSlug ?? [])),
-    ].slice(0, MAX_SLUGS)
-    if (!secret || !frontend || slugs.length === 0) {
+    if (!secret || !frontend) {
       return
     }
-    const locale = this.languageProvider.getCurrentLanguage()
+    const products = this.orderedProducts(order)
+    if (products.length === 0) {
+      return
+    }
     let failure: unknown
     for (const wait of StorefrontRevalidator.TRIES_MS) {
       await sleep(wait)
@@ -49,7 +56,7 @@ export class StorefrontRevalidator {
               'authorization': `Bearer ${secret}`,
               'content-type': 'application/json',
             },
-            body: JSON.stringify({ locale, slugs }),
+            body: JSON.stringify({ products }),
             signal: AbortSignal.timeout(TIMEOUT_MS),
           }
         )
@@ -66,8 +73,33 @@ export class StorefrontRevalidator {
       }
     }
     this.logger.warn(
-      { orderId: order.id, slugs, failure },
-      'Product pages not revalidated after an order: they refresh within their revalidate window'
+      { orderId: order.id, products, failure },
+      'Product pages not revalidated after an order: they show the stock from before it until a visit after their revalidate window has them read again'
     )
+  }
+
+  /** Each product once, with its line's slug in every shop locale, else its slug in the order's language. */
+  private orderedProducts(
+    order: Pick<OrderResponse, 'lineItems'>
+  ): OrderedProductSlugs[] {
+    const locale = this.languageProvider.getCurrentLanguage()
+    const byProduct = new Map<string, OrderedProductSlugs>()
+    for (const line of order.lineItems) {
+      const slugByLocale = Object.fromEntries(
+        Object.entries(line.slugByLocale ?? {}).filter(([each]) =>
+          (I18N_CONFIG.supportedLocales as readonly string[]).includes(each)
+        )
+      )
+      if (Object.keys(slugByLocale).length === 0 && line.productSlug) {
+        slugByLocale[locale] = line.productSlug
+      }
+      if (
+        Object.keys(slugByLocale).length > 0 &&
+        !byProduct.has(line.productId)
+      ) {
+        byProduct.set(line.productId, { slugByLocale })
+      }
+    }
+    return [...byProduct.values()].slice(0, MAX_PRODUCTS)
   }
 }

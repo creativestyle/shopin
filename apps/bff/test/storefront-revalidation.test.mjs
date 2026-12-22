@@ -1,5 +1,5 @@
 // After an order on the built BFF, mock commerce and mock psp, the BFF has the storefront expire the ordered
-// products' cached pages: one call to its /api/revalidate/products with the shared secret, the slugs and the locale.
+// products' cached pages: one call to its /api/revalidate/products with the shared secret and each product's slugs per locale.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -68,9 +68,11 @@ test(
         method: 'POST',
         url: '/api/revalidate/products',
         authorization: 'Bearer shared-secret',
+        // The mock's slugs are the same in every locale: the line has the request language's
         body: {
-          locale: 'en-US',
-          slugs: [cart.lineItems[0].productSlug],
+          products: [
+            { slugByLocale: { 'en-US': cart.lineItems[0].productSlug } },
+          ],
         },
       },
     ])

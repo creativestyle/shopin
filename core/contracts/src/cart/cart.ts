@@ -20,6 +20,8 @@ export const LineItemResponseSchema = z.object({
   id: z.string(),
   productId: z.string(),
   productSlug: z.string().optional(),
+  /** Product slug per RFC 5646 locale, where it differs by language; productSlug is the request language's. */
+  slugByLocale: z.record(z.string(), z.string()).optional(),
   variantId: z.string().optional(),
   sku: z.string().optional(),
   quantity: z.number().int().positive(),

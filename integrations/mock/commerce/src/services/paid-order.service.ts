@@ -68,7 +68,7 @@ export class PaidOrderService implements PaidOrderPort {
       )
     }
     // Checked against the stock now, as commercetools does in ReserveOnOrder mode; nothing is deducted
-    const short = linesOutOfStock(() => this.mockApi.getFaker(), cart.lineItems)
+    const short = linesOutOfStock(() => this.mockApi.getFaker(), cart)
     if (short.length > 0) {
       throw new UnprocessableEntityException(orderOutOfStockResponse(short))
     }

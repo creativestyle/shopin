@@ -121,7 +121,8 @@ export class PaidOrderService implements PaidOrderPort {
   /**
    * Records what the provider took, if not yet, and a release of it in state Initial (a Refund, or a
    * CancelAuthorization for an authorization) until markRefunded records it given back; one left Initial is for an
-   * operator, a refund job or a connector. Then closes the cart to orders read before the mark (closeToOrders).
+   * operator, a refund job or a connector. Then closes the cart to orders read before the mark (closeToOrders), unless
+   * the payment was given back already. A mark still Initial on a cart ordered since is withdrawn (withdrawIfOrdered).
    */
   async markRefundDue(cartId: string, payment: ConfirmedPayment) {
     const { raw, attempt } = await this.attemptOf(cartId, payment.id)
@@ -132,8 +133,16 @@ export class PaidOrderService implements PaidOrderPort {
     ) {
       return
     }
-    const marking = state !== 'refundDue'
-    if (marking) {
+    if (state === 'refundDue') {
+      // Marked by an earlier call whose order may have landed after it
+      if (raw?.cartState === 'Ordered') {
+        await this.withdrawIfOrdered(cartId, payment)
+        return
+      }
+      if (refundMark(attempt.obj)?.state === 'Success') {
+        return
+      }
+    } else {
       const authorized = payment.status === 'authorized'
       try {
         await this.addTransactions(attempt.id, attempt.obj.version, payment, [
@@ -150,7 +159,7 @@ export class PaidOrderService implements PaidOrderPort {
       }
     }
     if (raw?.cartState === 'Active') {
-      await this.closeToOrders(cartId, raw.version, marking ? payment : null)
+      await this.closeToOrders(cartId, raw.version, payment)
     }
   }
 
@@ -171,12 +180,13 @@ export class PaidOrderService implements PaidOrderPort {
   /**
    * Changes the cart's version from the one read before the mark: commercetools refuses an order of an older version,
    * so an order already being created with this payment fails and its retry finds the mark. A cart ordered meanwhile
-   * whose order names no other payment was ordered by this one (`marked`): the mark just added is withdrawn.
+   * may have been ordered by this payment (withdrawIfOrdered). A cart still active that keeps refusing the
+   * recalculation (400) is left as it is: `settle` reads the order once more before it gives the payment back.
    */
   private async closeToOrders(
     cartId: string,
     version: number,
-    marked: ConfirmedPayment | null
+    payment: ConfirmedPayment
   ) {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -188,25 +198,41 @@ export class PaidOrderService implements PaidOrderPort {
           .execute()
         return
       } catch (error) {
-        // 409: changed since read; 400: no longer active (ordered)
-        const changed =
-          hasStatusCode(error) &&
-          (error.statusCode === 409 || error.statusCode === 400)
-        if (!changed || attempt >= 3) {
+        // 409: changed since read; 400: no longer active (ordered), or the recalculation refused
+        const status = hasStatusCode(error) ? error.statusCode : undefined
+        if (
+          (status !== 409 && status !== 400) ||
+          (attempt >= 3 && status === 409)
+        ) {
           throw refusal(error)
         }
       }
       const now = await this.cartOrNone(cartId)
       if (now?.cartState === 'Ordered') {
-        if (marked && !(await this.findOrder(cartId))?.paymentId) {
-          await this.changeMark(cartId, marked, 'Failure')
-        }
+        await this.withdrawIfOrdered(cartId, payment)
         return
       }
       if (now?.cartState !== 'Active') {
         return
       }
+      if (attempt >= 3) {
+        Logger.warn(
+          `Cart ${cartId} refused its recalculation: not closed to orders`,
+          PaidOrderService.name
+        )
+        return
+      }
       version = now.version
+    }
+  }
+
+  /**
+   * Withdraws the attempt's mark, if still Initial, when the cart's order names no payment: the mark hides the
+   * attempt that paid it, so that order is this payment's.
+   */
+  private async withdrawIfOrdered(cartId: string, payment: ConfirmedPayment) {
+    if (!(await this.findOrder(cartId))?.paymentId) {
+      await this.changeMark(cartId, payment, 'Failure')
     }
   }
 

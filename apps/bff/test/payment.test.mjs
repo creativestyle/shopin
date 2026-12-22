@@ -8,8 +8,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import request from 'supertest'
 import { nestApp } from './support/nest-app.mjs'
 import { browser as sharedBrowser } from './support/browser.mjs'
+import { refundsOf } from './support/mock-psp.mjs'
 
-process.env.MOCK_PSP_TEST_HOOKS = 'true'
 const { cases: CASES, server } = await nestApp()
 // The mock psp's pending payment turns paid after 3 s (PENDING_CONFIRMATION_MS)
 const CONFIRMED = 3500
@@ -67,15 +67,6 @@ async function startPayment(shopper, body) {
 
 const notify = (body) =>
   request(server()).post('/bff/payment/notify').send(body)
-
-/** What the mock psp gave back of the payment: its back office (MOCK_PSP_TEST_HOOKS). */
-async function refundsOf(paymentId) {
-  const response = await request(server()).get(
-    `/bff/mock-psp/payments/${encodeURIComponent(paymentId)}/refunds`
-  )
-  assert.equal(response.status, 200, JSON.stringify(response.body))
-  return response.body
-}
 
 /** Each turns the cart of a started payment into one the commerce integration will not order once it is paid. */
 const REFUSALS = {
@@ -139,7 +130,7 @@ test('a paid payment creates its order once', CASES, async () => {
   assert.deepEqual(await shopper.returnFrom(undefined, 'failed'), first)
 
   assert.equal(await shopper.orders(), 1)
-  assert.deepEqual(await refundsOf(paymentId), [])
+  assert.deepEqual(refundsOf(paymentId), [])
 })
 
 test(
@@ -308,7 +299,7 @@ for (const [refusal, refuse] of Object.entries(REFUSALS)) {
 
       assert.equal(await shopper.orders(), 0)
       assert.ok((await shopper.lineItems()) > 0, 'the cart stays')
-      assert.deepEqual(await refundsOf(paymentId), [
+      assert.deepEqual(refundsOf(paymentId), [
         { paymentId, cartId, amount: grandTotal, kind: 'refunded' },
       ])
     }
@@ -330,10 +321,10 @@ test(
 
     // The confirmation settles it in-process, with the shopper gone
     await sleep(CONFIRMED)
-    assert.equal((await refundsOf(paymentId)).length, 1)
+    assert.equal(refundsOf(paymentId).length, 1)
     assert.equal((await shopper.returnFrom(paymentId)).status, 'unordered')
 
     assert.equal(await shopper.orders(), 0)
-    assert.equal((await refundsOf(paymentId)).length, 1)
+    assert.equal(refundsOf(paymentId).length, 1)
   }
 )

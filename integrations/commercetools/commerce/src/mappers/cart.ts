@@ -103,6 +103,9 @@ export function mapLineItems(
       const currency = price?.value.currencyCode ?? cart.totalPrice.currencyCode
 
       const productSlug = getLocalizedString(item.productSlug, language)
+      const slugByLocale = Object.fromEntries(
+        Object.entries(item.productSlug ?? {}).filter(([, slug]) => slug)
+      )
 
       const attributes: Record<string, string> = {}
       for (const attr of item.variant?.attributes ?? []) {
@@ -124,6 +127,7 @@ export function mapLineItems(
         id: item.id,
         productId: item.productId,
         productSlug,
+        ...(Object.keys(slugByLocale).length > 0 && { slugByLocale }),
         variantId: item.variant?.id?.toString(),
         sku: item.variant?.sku,
         quantity: item.quantity,

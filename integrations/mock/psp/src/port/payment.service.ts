@@ -48,7 +48,7 @@ const confirmedListeners = new Set<(paymentId: string) => void>()
 /** Its refunds, oldest first: exported for the mock's own tests. */
 export const refundRecords: MockRefund[] = []
 
-/** The payment's refunds: none, or the one; what the test hook serves. */
+/** The payment's refunds: none, or the one; for tests (the BFF's boot tests read the instance the app loaded). */
 export const refundsOf = (paymentId: string) =>
   refundRecords.filter((refund) => refund.paymentId === paymentId)
 

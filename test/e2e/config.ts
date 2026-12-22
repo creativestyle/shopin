@@ -33,3 +33,6 @@ export const E2E_MAINTENANCE_BYPASS_SECRET =
 
 /** The draft secret used in .env.e2e and minted in test helpers. */
 export const E2E_DRAFT_SECRET = 'e2e-test-secret-do-not-use-in-prod'
+
+/** The storefront revalidation secret in .env.e2e, given to the journey stack's BFF too. */
+export const E2E_REVALIDATE_SECRET = 'e2e-revalidate-secret-do-not-use-in-prod'
