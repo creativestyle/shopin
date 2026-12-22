@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import { SALUTATION_OPTIONS } from '@config/constants'
 import { createPasswordSchema } from '../core/password'
+import { EmailSchema } from '../core/email'
 
 export const RegisterRequestSchema = z.object({
   salutation: z.enum([...SALUTATION_OPTIONS, '']).optional(),
   firstName: z.string().min(1, 'account.signUp.errors.firstNameRequired'),
   lastName: z.string().min(1, 'account.signUp.errors.lastNameRequired'),
-  email: z.email('account.signUp.errors.emailInvalid'),
+  email: EmailSchema,
   password: createPasswordSchema({
     minLength: 'account.signUp.errors.passwordMinLength',
     maxLength: 'account.signUp.errors.passwordMaxLength',

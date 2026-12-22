@@ -131,8 +131,19 @@ describe('mapOrderToResponse line slugs', () => {
             productId: 'p-1',
             quantity: 1,
             ...(productSlug && { productSlug }),
-            price: { value: { centAmount: 1000, currencyCode: 'EUR' } },
-            totalPrice: { centAmount: 1000, currencyCode: 'EUR' },
+            price: {
+              value: {
+                type: 'centPrecision',
+                centAmount: 1000,
+                currencyCode: 'EUR',
+                fractionDigits: 2,
+              },
+            },
+            totalPrice: {
+              centAmount: 1000,
+              currencyCode: 'EUR',
+              fractionDigits: 2,
+            },
           },
         ],
       },

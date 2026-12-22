@@ -1,4 +1,4 @@
-import { formatPrice } from '../price-formatter'
+import { formatPrice, formatPriceWithPrefix } from '../price-formatter'
 
 // Intl separates currency and amount with a no-break space
 const normalize = (value: string) => value.replace(/\s/g, ' ')
@@ -31,5 +31,27 @@ describe('formatPrice', () => {
     expect(normalize(formatPrice(50000, 'en-US', { currency: 'HUF' }))).toBe(
       'HUF 500'
     )
+  })
+
+  it("writes an amount in the URL prefix's language", () => {
+    expect(
+      normalize(
+        formatPriceWithPrefix(1200, 'de', {
+          currency: 'EUR',
+          fractionDigits: 2,
+        })
+      )
+    ).toBe('12,00 €')
+  })
+
+  it('shows the decimal places it is given, not those Intl knows', () => {
+    expect(
+      normalize(
+        formatPriceWithPrefix(129900, 'en', {
+          currency: 'HUF',
+          fractionDigits: 2,
+        })
+      )
+    ).toBe('HUF 1,299.00')
   })
 })

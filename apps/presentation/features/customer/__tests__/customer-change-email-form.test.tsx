@@ -163,13 +163,14 @@ describe('ChangeEmailForm', () => {
     expect(screen.queryByText(`${NS}.verifyNotice`)).not.toBeInTheDocument()
   })
 
-  it('blocks the submit for an invalid email', async () => {
+  it('blocks the submit for an invalid email with the shared message, not the browser one', async () => {
     const { user } = renderForm()
 
-    await submitForm(user, 'not-an-email')
+    await user.type(input('changeEmailCurrentPassword'), 'secret123')
+    await user.type(input('newEmail'), 'not-an-email{Enter}')
 
     expect(
-      await screen.findByText(`${NS}.errors.emailInvalid`)
+      await screen.findByText('common.errors.emailInvalid')
     ).toBeInTheDocument()
     expect(mockChangeEmail).not.toHaveBeenCalled()
   })

@@ -16,6 +16,7 @@ import {
   getSlugStock,
   isInMockAssortment,
   withStoreProductData,
+  withCurrencyProductPrice,
 } from '../generators'
 import { isProductIdInMockAssortment } from '../helpers/product-in-assortment'
 import { getMockStock } from '../helpers/product-stock'
@@ -51,7 +52,7 @@ export class ProductService {
     )
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const { product: storeProduct, seo } = withStoreProductData(
-      productBase,
+      withCurrencyProductPrice(productBase, productSlug, currency),
       productSlug,
       currentLanguage
     )
