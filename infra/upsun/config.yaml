@@ -1,0 +1,97 @@
+# Upsun hosting config for a SHOPin project: copy this file to .upsun/config.yaml at the repository root
+# (infra/upsun/README.md). It sets no secret: every secret is a sensitive project variable (README, Variables).
+
+applications:
+  storefront:
+    type: nodejs:24
+    source:
+      root: /
+    build:
+      # The default Node.js flavor runs `npm prune && npm install`; the build script installs instead
+      flavor: none
+    hooks:
+      build: bash infra/upsun/build.sh storefront
+      # Runs before the new release accepts requests: no ISR or fetch data of the previous release is served
+      deploy: find apps/presentation/.next/standalone/apps/presentation/.next/cache -mindepth 1 -delete
+    relationships:
+      bff:
+        service: bff
+        endpoint: http
+    variables:
+      env:
+        NODE_ENV: production
+        # The BFF through the relationship, not the public route
+        NEXT_BFF_INTERNAL_URL: http://bff.internal/bff
+    mounts:
+      # The only path Next.js writes to at runtime (fetch cache); the rest of the app disk is read-only
+      apps/presentation/.next/standalone/apps/presentation/.next/cache:
+        source: local
+        source_path: next_cache
+    web:
+      commands:
+        start: node apps/presentation/.next/standalone/apps/presentation/server.js
+      upstream:
+        socket_family: tcp
+        protocol: http
+      locations:
+        /:
+          passthru: true
+          allow: true
+
+  bff:
+    type: nodejs:24
+    source:
+      root: /
+    build:
+      flavor: none
+    hooks:
+      build: bash infra/upsun/build.sh bff
+      # Logs a failed check in the deploy log; it cannot roll back (README, Deploy step 5)
+      post_deploy: node scripts/checks/bff-capabilities.mjs "http://localhost:$PORT/bff"
+    variables:
+      env:
+        # Production also keeps the API docs (/api) unserved
+        NODE_ENV: production
+    web:
+      commands:
+        start: node apps/bff/dist/main.js
+      upstream:
+        socket_family: tcp
+        protocol: http
+      locations:
+        /bff:
+          passthru: true
+          allow: true
+
+routes:
+  # HTML is never cached at the edge: the storefront picks the variant from a cookie; Next.js caches the data pages fetch
+  https://{default}/:
+    type: upstream
+    upstream: storefront:http
+    tls:
+      min_version: TLSv1.2
+    cache:
+      enabled: false
+
+  # Content-hashed build files: a new release has new names, so the edge may keep them
+  https://{default}/_next/static:
+    type: upstream
+    upstream: storefront:http
+    tls:
+      min_version: TLSv1.2
+    cache:
+      enabled: true
+      cookies: []
+
+  # Per-shopper answers (cart, account, session): never cached at the edge
+  https://{default}/bff:
+    type: upstream
+    upstream: bff:http
+    tls:
+      min_version: TLSv1.2
+    cache:
+      enabled: false
+
+  http://{default}/:
+    type: redirect
+    to: https://{default}/
