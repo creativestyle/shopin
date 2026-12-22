@@ -29,11 +29,8 @@ export function PaymentPreview() {
       {paymentMethodId && description && (
         <div className='space-y-1 text-sm text-gray-700'>
           <div>{description}</div>
-          {provider && (
-            <div className='text-gray-600'>
-              {t('via', { interface: provider })}
-            </div>
-          )}
+          {/* No lighter grey: the preview card's 75% opacity takes gray-600 below 4.5:1 */}
+          {provider && <div>{t('via', { interface: provider })}</div>}
         </div>
       )}
     </>

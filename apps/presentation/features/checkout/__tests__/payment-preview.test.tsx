@@ -30,6 +30,7 @@ describe('PaymentPreview', () => {
         id: 'invoice',
         name: 'Invoice',
         method: 'invoice',
+        provider: 'psp',
         localizedDescription: { en: 'Invoice (14 days)' },
       },
     ]
@@ -41,7 +42,12 @@ describe('PaymentPreview', () => {
 
   it('still shows the cart’s method once it is no longer offered for the cart', () => {
     mockMethods = [
-      { id: 'prepayment', name: 'Prepayment', method: 'bank-transfer' },
+      {
+        id: 'prepayment',
+        name: 'Prepayment',
+        method: 'bank-transfer',
+        provider: 'psp',
+      },
     ]
 
     render(<PaymentPreview />)

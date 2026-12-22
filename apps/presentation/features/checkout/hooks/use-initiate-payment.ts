@@ -25,7 +25,7 @@ import { PaymentMethodNotOfferedRefusal } from '../payment-method-not-offered-er
  * every view. 423: an earlier payment of the cart may still pay. A promo code that stopped applying: the cart is
  * read again, so the order summary shows the code with its reason and Remove. Lines above their stock: read again, so
  * each shows its stock, and the toast names them. A payment method no longer offered for the cart (its billing country
- * or total changed): back to the payment step, which lists what is offered now.
+ * or total changed): back to the payment step, which says so and lists what is offered now.
  */
 export function useInitiatePayment() {
   const { checkoutService } = useCheckoutService()
@@ -82,10 +82,10 @@ export function useInitiatePayment() {
         return
       }
       if (error instanceof PaymentMethodNotOfferedRefusal) {
+        // No toast: the payment step takes focus, which would cut it off
         await queryClient.invalidateQueries({
           queryKey: paymentMethodsKeys.all,
         })
-        addToast({ type: 'info', children: t('paymentMethodNotOffered') })
         const payment = CHECKOUT_STEPS.find(({ id }) => id === 'payment')
         if (payment) {
           router.push(payment.route, { scroll: false })

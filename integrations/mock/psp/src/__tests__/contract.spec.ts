@@ -48,6 +48,14 @@ const METHODS = [
     ids: ['invoice', 'prepayment', 'direct-debit'],
   },
   { query: { country: 'CA', amount: price(1990, 'USD') }, ids: [] },
+  // Yen have no minor units: ¥10,000 is above invoice's limit
+  {
+    query: {
+      country: 'DE',
+      amount: { regularPriceInCents: 10000, currency: 'JPY' },
+    },
+    ids: ['prepayment'],
+  },
 ]
 
 function contract(sabotage?: (services: Services) => void) {
@@ -82,6 +90,23 @@ const sabotages: [string, (services: Services) => void, string][] = [
         getPaymentMethods.call(payments, { amount: price(1990) })
     },
     'getPaymentMethods threw: offers [invoice, prepayment, direct-debit] for US, 1990 USD, not [invoice, prepayment]',
+  ],
+  [
+    'offers a method without a provider',
+    (s) => {
+      const payments = s.paymentService
+      const { getPaymentMethods } = payments
+      payments.getPaymentMethods = async (query) => {
+        const answer = await getPaymentMethods.call(payments, query)
+        return {
+          paymentMethods: answer.paymentMethods.map((method) => ({
+            ...method,
+            provider: undefined as unknown as string,
+          })),
+        }
+      }
+    },
+    'getPaymentMethods: paymentMethods.0.provider Invalid input: expected string, received undefined',
   ],
   [
     "changes the provider's order",

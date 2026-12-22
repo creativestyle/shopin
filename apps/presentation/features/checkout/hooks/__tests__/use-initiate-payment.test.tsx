@@ -119,7 +119,7 @@ describe('useInitiatePayment', () => {
     })
   })
 
-  it('sends the shopper back to the payment step, which asks for the methods again, when the method is no longer offered', async () => {
+  it('sends the shopper back to the payment step, which asks for the methods again and says why, when the method is no longer offered', async () => {
     mockInitiatePayment.mockRejectedValue(new PaymentMethodNotOfferedRefusal())
     const queryClient = new QueryClient()
     const getMethods = jest.fn().mockResolvedValue({ paymentMethods: [] })
@@ -144,10 +144,8 @@ describe('useInitiatePayment', () => {
 
     expect(link).toBeNull()
     await waitFor(() => expect(getMethods).toHaveBeenCalledTimes(2))
-    expect(addToast).toHaveBeenCalledWith({
-      type: 'info',
-      children: 'checkout.paymentMethodNotOffered',
-    })
+    // The step it goes to takes focus, which would cut a toast off; the generic error handler is not reached
+    expect(addToast).not.toHaveBeenCalled()
     expect(mockPush).toHaveBeenCalledWith('/checkout/payment', {
       scroll: false,
     })

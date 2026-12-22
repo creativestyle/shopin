@@ -10,6 +10,7 @@ import { randomUUID } from 'crypto'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
+import { currencyMinorUnits } from '@core/contracts/core/currency-minor-units'
 import type { ConfirmedPayment } from '@core/contracts/core/data-source-interfaces'
 import type {
   PaymentMethodResponse,
@@ -172,7 +173,11 @@ export class PaymentService {
               (!country || !countries || countries.includes(country)) &&
               (!currencies || currencies.includes(amount.currency)) &&
               (!maxAmount ||
-                cents <= maxAmount * 10 ** (amount.fractionDigits ?? 2))
+                cents <=
+                  maxAmount *
+                    10 **
+                      (amount.fractionDigits ??
+                        currencyMinorUnits(amount.currency)))
           )
         : []
     // The schema leaves `offered` out of the answer

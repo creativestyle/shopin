@@ -753,8 +753,18 @@ describe('PaymentService.getPaymentMethods', () => {
     const { service, paymentService } = createService()
     paymentService.getPaymentMethods.mockResolvedValue({
       paymentMethods: [
-        { id: 'coins', name: 'Coins', method: 'crypto' },
-        { id: 'card', name: 'Card', method: 'card' },
+        {
+          id: 'coins',
+          name: 'Coins',
+          method: 'crypto',
+          provider: DEMO_PAYMENT_PROVIDER,
+        },
+        {
+          id: 'card',
+          name: 'Card',
+          method: 'card',
+          provider: DEMO_PAYMENT_PROVIDER,
+        },
       ],
     })
 
@@ -1033,6 +1043,7 @@ describe('PaymentService.initiatePayment', () => {
                   id: 'prepayment',
                   name: 'Prepayment',
                   method: 'bank-transfer',
+                  provider: DEMO_PAYMENT_PROVIDER,
                 },
               ]
             : [{ ...chosen, id: 'invoice', name: 'Invoice' }],

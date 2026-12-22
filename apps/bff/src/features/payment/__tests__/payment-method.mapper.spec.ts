@@ -27,6 +27,8 @@ describe('toPaymentMethods', () => {
     ['no name', { name: undefined }],
     ['an empty name', { name: '' }],
     ['no type', { method: undefined }],
+    ['no provider', { provider: undefined }],
+    ['an empty provider', { provider: '' }],
     ['a type the shop does not support', { method: 'crypto' }],
   ])('leaves out a method with %s', (_, change) => {
     const answer = {

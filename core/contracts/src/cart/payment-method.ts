@@ -27,7 +27,7 @@ export const PaymentMethodResponseSchema = z.object({
   method: PaymentMethodTypeSchema,
   // The method's logo: an image URL, or a data: URL
   logo: z.string().min(1).optional(),
-  provider: z.string().optional(), // who processes it, e.g. 'mocked'
+  provider: z.string().min(1), // who processes it, e.g. 'mocked'
   isDefault: z.boolean().optional(),
 })
 
