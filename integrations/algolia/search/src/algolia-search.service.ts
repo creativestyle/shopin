@@ -180,7 +180,8 @@ export class AlgoliaSearchService implements SearchProvider {
       searchParams: {
         query,
         hitsPerPage: limit,
-        page: page - 1, // Algolia is 0-indexed
+        // 0-indexed; Algolia refuses a page that starts past the window, so a later one is sent as the last with hits
+        page: Math.min(page, Math.ceil(PAGINATION_LIMITED_TO / limit)) - 1,
         restrictSearchableAttributes: searchAttrs,
         typoTolerance: false,
         facets: facetAttrNames,

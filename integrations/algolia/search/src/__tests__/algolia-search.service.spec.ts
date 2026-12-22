@@ -44,6 +44,14 @@ const restrictions = () =>
         ).restrictSearchableAttributes
     )
 
+/** The page index each results query sent asked for. */
+const pages = () =>
+  send.mock.calls
+    .map(({ arguments: [request] }) => request)
+    .filter((request) => request.url.includes('/query'))
+    .map((request) => (JSON.parse(bodyOf(request)) as { page?: number }).page)
+    .filter((page) => page !== undefined)
+
 const newService = () => {
   const { client, indexName } = createAlgoliaClient({
     appId: 'APP',
@@ -117,19 +125,29 @@ describe('AlgoliaSearchService.searchProducts', () => {
     }
   })
 
-  it('says that only the first 1,000 results can be paged', async () => {
-    answer = (request) =>
-      request.url.includes('/settings')
-        ? SETTINGS
-        : ok({ hits: [], nbHits: 50_000, page: 0, facets: {} })
+  for (const { limit, page, index } of [
+    { limit: 24, page: 3, index: 2 },
+    { limit: 24, page: 42, index: 41 },
+    { limit: 24, page: 3_000, index: 41 },
+    { limit: 100, page: 11, index: 9 },
+  ]) {
+    it(`says that 1,000 results can be paged, and asks for page index ${index} for page ${page} at ${limit} a page`, async () => {
+      answer = (request) =>
+        request.url.includes('/settings')
+          ? SETTINGS
+          : ok({ hits: [], nbHits: 50_000, page: 0, facets: {} })
 
-    const { total, maxPageableResults } = await newService().searchProducts({
-      query: 'shirt',
-      language: 'en-US',
+      const { total, maxPageableResults } = await newService().searchProducts({
+        query: 'shirt',
+        language: 'en-US',
+        limit,
+        page,
+      })
+
+      assert.deepEqual([total, maxPageableResults], [50_000, 1_000])
+      assert.deepEqual(pages(), [index])
     })
-
-    assert.deepEqual([total, maxPageableResults], [50_000, 1_000])
-  })
+  }
 
   it('searches the names alone in an index synced before it had keywords', async () => {
     answer = (request) => {

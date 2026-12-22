@@ -17,6 +17,7 @@ const SEARCH_MAX_LIMIT = 100
 const TERMS_PER_FACET = 200
 const MAX_FACETS = 50
 const QUERY_MAX_LIMIT = 500
+const PRICES = { priceCurrency: 'USD', priceCountry: 'US' }
 
 /** Runs a faceted search on a client that finds nothing; the Product Search bodies it was sent. */
 async function searchBodies(
@@ -36,7 +37,7 @@ async function searchBodies(
     facets,
     sortExpressions: [],
     language: 'en-US',
-    prices: {} as never,
+    prices: PRICES,
     storeKey: 'us-store',
     ...page,
     searchWindow: true,
@@ -236,7 +237,7 @@ describe('commercetools product types', () => {
 
     const attributes = await service.getFilterableAttributes()
 
-    assert.equal(buildFacets('en-US', attributes).length, MAX_FACETS)
+    assert.equal(buildFacets('en-US', attributes, PRICES).length, MAX_FACETS)
     assert.equal(attributes.at(-1)?.name, 'attr-48')
     assert.equal(warn.mock.callCount(), 1)
     assert.match(String(warn.mock.calls[0].arguments[0]), /attr-49\b.*attr-79/)
