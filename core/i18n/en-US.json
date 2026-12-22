@@ -652,6 +652,8 @@
     "shippingAddress": "Shipping Address",
     "billingAddress": "Billing Address",
     "deliveries": "Deliveries",
+    "deliveriesTo": "Deliveries to {address}",
+    "otherDeliveries": "Other deliveries",
     "deliveryNumber": "Delivery {number}",
     "deliveryShippedOn": "Shipped on {date}",
     "parcels": "Parcels",
@@ -982,7 +984,7 @@
     }
   },
   "shippingSplit": {
-    "heading": "Delivery {number}",
+    "heading": "Address {number}",
     "line": "{quantity} × {name}",
     "method": "Delivery method: {name}"
   }
