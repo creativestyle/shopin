@@ -99,7 +99,6 @@ export async function ProductCollectionPage({
         currentSort={sort}
         currentFilters={filters}
         currentPage={page}
-        total={productCollectionData.total}
         totalPages={totalPages}
         saleOnly={saleOnly}
         currentPriceMin={priceMin}
