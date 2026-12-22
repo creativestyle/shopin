@@ -16,7 +16,7 @@ interface CurrencyPrice {
   discounted?: number
 }
 
-// Minor units: each currency orders them otherwise, discounts another one and reaches past the other's range
+// Minor units: each currency orders them otherwise, discounts another one and reaches past the other's range; in EUR the desk's discount moves it past the chair
 const PRICES: Record<string, Record<string, CurrencyPrice>> = {
   [CURRENCY_PRICES.lamp]: { USD: { regular: 1500 }, EUR: { regular: 12900 } },
   [CURRENCY_PRICES.chair]: {
@@ -25,7 +25,7 @@ const PRICES: Record<string, Record<string, CurrencyPrice>> = {
   },
   [CURRENCY_PRICES.desk]: {
     USD: { regular: 9900 },
-    EUR: { regular: 2900, discounted: 1900 },
+    EUR: { regular: 5900, discounted: 1900 },
   },
 }
 

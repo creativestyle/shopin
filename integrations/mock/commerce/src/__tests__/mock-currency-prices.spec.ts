@@ -66,7 +66,7 @@ describe('mock currency prices', () => {
 
   for (const [language, discounted, badge, plain] of [
     ['en-US', chair, '-20%', desk],
-    ['de-DE', desk, '-34%', chair],
+    ['de-DE', desk, '-68%', chair],
   ] as const) {
     it(`gives the product discounted in ${language}'s currency its discount badge, and no other product one`, async () => {
       const onSale = await product(language, discounted)

@@ -40,16 +40,24 @@ describe('Algolia price range', () => {
     )
   })
 
-  it("takes the currency and decimal places of a hit's price in the language", () => {
+  it("takes the currency of a hit's price in the language, with its ISO 4217 decimal places", () => {
     assert.deepEqual(
       algoliaPriceMoney(
-        [
-          hit({}),
-          hit({ price_de_DE_currency: 'EUR', price_de_DE_fractionDigits: 3 }),
-        ],
+        [hit({}), hit({ price_de_DE_currency: 'JPY' })],
         'de-DE'
       ),
-      { currency: 'EUR', fractionDigits: 3 }
+      { currency: 'JPY', fractionDigits: 0 }
+    )
+  })
+
+  it("keeps a cent amount's decimal places for a hit synced from a high precision price", () => {
+    // The sync writes such a price's own decimal places, while its cent amount is in the currency's minor units
+    assert.deepEqual(
+      algoliaPriceMoney(
+        [hit({ price_de_DE_currency: 'EUR', price_de_DE_fractionDigits: 4 })],
+        'de-DE'
+      ),
+      { currency: 'EUR', fractionDigits: 2 }
     )
   })
 
@@ -58,9 +66,5 @@ describe('Algolia price range', () => {
       currency: 'USD',
       fractionDigits: 2,
     })
-    assert.deepEqual(
-      algoliaPriceMoney([hit({ price_de_DE_currency: 'JPY' })], 'de-DE'),
-      { currency: 'JPY', fractionDigits: 0 }
-    )
   })
 })

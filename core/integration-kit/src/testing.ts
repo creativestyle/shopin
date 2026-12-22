@@ -282,16 +282,22 @@ async function currencyPrices(
     card.price?.discountedPriceInCents ?? card.price?.regularPriceInCents ?? 0
   await check('getProductCollection', undefined, async () => {
     const range = all.priceRange
+    // A range without currency or decimal places takes the store's currency and its ISO 4217 ones
     expect(
-      range?.currency === currency &&
+      !!range &&
+        (range.currency ?? currency) === currency &&
         range.minPriceInCents === Math.min(...cards.map(shown)) &&
-        range.maxPriceInCents === Math.max(...cards.map(shown)) &&
-        cards.every(
-          (card) =>
-            card.price?.fractionDigits === undefined ||
-            card.price.fractionDigits === range.fractionDigits
-        ),
+        range.maxPriceInCents === Math.max(...cards.map(shown)),
       `a price range other than from the lowest to the highest price the cards show, in ${currency}`
+    )
+    expect(
+      cards.every(
+        (card) =>
+          range?.fractionDigits === undefined ||
+          card.price?.fractionDigits === undefined ||
+          card.price.fractionDigits === range.fractionDigits
+      ),
+      'a price range in other decimal places than the cards'
     )
   })
   for (const sort of ['price-asc', 'price-desc'] as const) {
@@ -299,8 +305,9 @@ async function currencyPrices(
       const sorted = (await list(sort)).productList
       expect(
         sorted.length === cards.length &&
+          sorted.every((card) => card.price?.currency === currency) &&
           ordered(sorted.map(shown), sort === 'price-desc'),
-        `${sort} does not order the cards by the price they show`
+        `${sort} does not order the cards by the price they show, in ${currency}`
       )
     })
   }

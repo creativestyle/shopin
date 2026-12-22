@@ -1,4 +1,10 @@
-import { fireEvent, render, renderHook, screen } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Accordion } from '@/components/ui/accordion'
 import { expectNoAxeViolations } from '@/test-utils/axe'
@@ -17,7 +23,20 @@ jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-beforeAll(stubObservers)
+beforeAll(() => {
+  stubObservers()
+  // jsdom has no pointer events or pointer capture, which the slider's track press uses
+  window.PointerEvent ??= class extends MouseEvent {
+    pointerId: number
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init)
+      this.pointerId = init.pointerId ?? 1
+    }
+  } as unknown as typeof PointerEvent
+  Element.prototype.setPointerCapture ??= () => undefined
+  Element.prototype.releasePointerCapture ??= () => undefined
+  Element.prototype.hasPointerCapture ??= () => true
+})
 beforeEach(() => {
   mockLocale = 'en'
 })
@@ -37,7 +56,7 @@ function renderFilter(
   current: [number?, number?] = []
 ) {
   const onApply = jest.fn()
-  const { container } = render(
+  const ui = (applied: [number?, number?]) => (
     <Accordion
       type='single'
       defaultValue='price'
@@ -48,12 +67,13 @@ function renderFilter(
           maxPriceInCents: range[1],
           ...MONEY[code],
         }}
-        currentPriceMin={current[0]}
-        currentPriceMax={current[1]}
+        currentPriceMin={applied[0]}
+        currentPriceMax={applied[1]}
         onPriceRangeApply={onApply}
       />
     </Accordion>
   )
+  const { container, rerender } = render(ui(current))
   const input = (name: string) =>
     screen.getByLabelText(
       `productCollection.filters.${name} (${code})`
@@ -63,6 +83,8 @@ function renderFilter(
   return {
     container,
     onApply,
+    /** The URL's price filter changed, as a navigation lands */
+    navigate: (applied: [number?, number?]) => rerender(ui(applied)),
     min: input('priceMin'),
     max: input('priceMax'),
     minThumb: thumb('priceMin'),
@@ -184,6 +206,59 @@ describe('PriceRangeAccordion', () => {
       expect(maxThumb).toHaveAttribute('aria-valuenow', String(range[1]))
     }
   )
+
+  it('keeps what is typed in one input while the other bound it applied lands', () => {
+    const { min, max, onApply, navigate } = renderFilter('EUR', [1200, 5000])
+    fireEvent.change(min, { target: { value: '20' } })
+    fireEvent.blur(min)
+    fireEvent.change(max, { target: { value: '45' } })
+    navigate([2000, undefined])
+    expect(max.value).toBe('45')
+    fireEvent.keyDown(max, { key: 'Enter' })
+    expect(onApply).toHaveBeenLastCalledWith(2000, 4500, 1200, 5000)
+  })
+
+  it('reaches both ends of a range that is no whole number of slider steps with Home and End', () => {
+    const range = [891, 1709100] as const
+    const { minThumb, maxThumb, onApply } = renderFilter(
+      'EUR',
+      [...range],
+      [200891, 1000000]
+    )
+    fireEvent.keyDown(maxThumb, { key: 'End' })
+    expect(onApply).toHaveBeenLastCalledWith(200891, 1709100, ...range)
+    expect(maxThumb).toHaveAttribute('aria-valuenow', '1709100')
+    fireEvent.keyDown(minThumb, { key: 'Home' })
+    expect(onApply).toHaveBeenLastCalledWith(891, 1709100, ...range)
+    expect(minThumb).toHaveAttribute('aria-valuenow', '891')
+    const calls = onApply.mock.calls.length
+    fireEvent.keyDown(maxThumb, { key: 'End' })
+    expect(onApply).toHaveBeenCalledTimes(calls)
+  })
+
+  it('keeps a bound typed and committed by a press on the slider track', () => {
+    const { min, onApply, container } = renderFilter('EUR', [1200, 5000])
+    act(() => min.focus())
+    fireEvent.change(min, { target: { value: '20' } })
+    const track = container.querySelector('[data-slot="slider"]') as HTMLElement
+    track.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 100,
+        height: 10,
+        right: 100,
+        bottom: 10,
+        x: 0,
+        y: 0,
+      }) as DOMRect
+    // Near the right end: the max thumb moves, and the press takes focus from the input
+    fireEvent.pointerDown(track, { clientX: 90, pointerId: 1 })
+    fireEvent.pointerUp(track, { clientX: 90, pointerId: 1 })
+    expect(onApply).toHaveBeenNthCalledWith(1, 2000, 5000, 1200, 5000)
+    expect(onApply).toHaveBeenLastCalledWith(2000, 4600, 1200, 5000)
+    expect(Number(min.value)).toBe(20)
+  })
 
   it('names the inputs and the slider thumbs, and has no axe violations', async () => {
     const { container, min, max } = renderFilter('JPY', [1200, 5000])

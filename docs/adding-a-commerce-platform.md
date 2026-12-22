@@ -126,8 +126,9 @@ contract\\.spec\\.ts$"`, and exclude it from `test`: set the package's jest `tes
 - **Give it a `currencyPriced`** collection, `{ slug, currency }`, if your test project has one whose few products
   are priced otherwise in other currencies (another price order, another product discounted, another range), with
   the currency the stand-in's language pays in: the price range, both price sorts and the sale filter must follow the
-  prices its cards show, in that currency. Run the suite once per language whose currency differs, as the mock does
-  in en-US and de-DE. Without it the price checks do not run.
+  prices its cards show, in that currency. List its products unsorted in neither price order, and give one a discount
+  that moves it past another, so a sort that is not applied, or one by the regular price, shows. Run the suite once
+  per language whose currency differs, as the mock does in en-US and de-DE. Without it the price checks do not run.
 - **Run it against a test project** with its credentials in the environment and a `discountCode` it accepts:
 
 ```bash
