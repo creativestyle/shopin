@@ -34,6 +34,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - customer edits a saved address and finds the change after a reload
   - customer makes a saved address the default shipping and billing address
   - customer deletes a saved address and it stays gone after a reload
+  - customer cancels deleting an address by keyboard: focus stays in the confirmation, then returns to its delete button
+  - customer deletes an address by keyboard and focus moves to the next address
+  - customer closes the address edit sheet with Escape and focus returns to its edit button
   - customer changes the password and signs in with the new one
   - a password reset request reads the same for a known and an unknown e-mail
   - shopper sets a new password through the reset link and signs in with it
@@ -271,8 +274,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `shipToBillingAddressAndContinueToPayment(page)` _(this file only)_ — On the shipping step: keeps "same as billing", then the test-data delivery method, on to the payment step.
 - `choosePaymentMethodAndReview(page, paymentMethod)` — On the payment step: picks `paymentMethod` and continues to the review step.
 - `ordersAfterSignIn(page, account)` — Signs the page's guest session in as `account` and lists its orders, the guest's included.
-- `testDataAddress(email)` _(this file only)_ — The test-data address with `email`, as the BFF takes it.
-- `saveAddress(page, email, { asDefault = false })` — Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address.
+- `testDataAddress(email, from)` _(this file only)_ — The test-data address (or `from`) with `email`, as the BFF takes it.
+- `saveAddress(page, email, { asDefault = false, address = TEST_DATA.address })` — Saves the test-data address (or `address`) with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address.
 - `prepareCheckout(page, { keepCart = false })` — A cart with a product and every checkout step completed, ready for review; `keepCart` checks out the cart's own lines instead.
 - `refuseOrderUnlessAllowed()` _(this file only)_ — Throws on a deployed stack without E2E_ALLOW_ORDERS=1, where the fixtures skip every test tagged `@places-order`.
 - `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
@@ -440,7 +443,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectName(page, name)` — Checks the contact data card shows this first and last name.
 - `savedAddressName(address)` _(this file only)_ — The name a saved address's card and buttons go by: its name and street lines.
 - `savedAddressEdit(scope, address)` _(this file only)_ — A saved address's edit button inside `scope`; the page itself when it serves as a card's `has` filter.
-- `addressBook`: `add`, `noAddresses`, `sheet`, `save`, `cards`, `card`, `edit`, `delete`, `confirmDelete`, `setDefault`, `isDefault` — My Data's address book: a card per saved address, added and edited in a sheet.
+- `addressBook`: `add`, `noAddresses`, `sheet`, `save`, `cards`, `card`, `edit`, `delete`, `removal`, `confirmDelete`, `cancelDelete`, `setDefault`, `isDefault` — My Data's address book: a card per saved address, added and edited in a sheet.
 - `addSavedAddress(page, email)` — Adds the test-data address with `email` through the add sheet and waits for its card.
 - `editSavedAddress(page, address, edited)` — Changes a saved address into `edited` through its edit sheet and waits for the card to show it.
 - `makeDefaultAddress(page, address)` — Makes a saved address the default shipping and billing address from its card, both clicks without waiting.

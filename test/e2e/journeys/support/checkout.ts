@@ -24,7 +24,7 @@ import {
   pickOtherVariant,
   readCartLineNames,
 } from './pages'
-import { ROUTES, TEST_DATA, uniqueEmail } from './test-data'
+import { ROUTES, TEST_DATA, uniqueEmail, type Address } from './test-data'
 
 /** Adds a product from its product page: the one at `href`, or one of the test-data category. */
 export async function addProductToCart(page: Page, href?: string) {
@@ -153,20 +153,20 @@ export async function ordersAfterSignIn(page: Page, account: Account) {
   return listOrders(api)
 }
 
-/** The test-data address with `email`, as the BFF takes it. */
-function testDataAddress(email: string) {
-  const { countryCode, ...address } = TEST_DATA.address
+/** The test-data address (or `from`) with `email`, as the BFF takes it. */
+function testDataAddress(email: string, from: Address = TEST_DATA.address) {
+  const { countryCode, ...address } = from
   return { ...address, country: countryCode, email }
 }
 
-/** Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address. */
+/** Saves the test-data address (or `address`) with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address. */
 export async function saveAddress(
   page: Page,
   email: string,
-  { asDefault = false } = {}
+  { asDefault = false, address = TEST_DATA.address } = {}
 ) {
   await bffApi(page.context().request).post('customer/me/addresses', {
-    ...testDataAddress(email),
+    ...testDataAddress(email, address),
     isDefaultBilling: asDefault,
     isDefaultShipping: asDefault,
   })

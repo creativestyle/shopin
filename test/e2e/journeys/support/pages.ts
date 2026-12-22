@@ -1702,15 +1702,24 @@ export const addressBook = {
       }),
       exact: true,
     }),
-  /** The card's confirmation of a delete. */
-  confirmDelete: (page: Page, address: Address) =>
-    addressBook
-      .card(page, address)
-      .getByRole('alertdialog')
-      .getByRole('button', {
-        name: t('account.myAccount.addresses.delete'),
-        exact: true,
+  /** The modal that asks to confirm a saved address's delete, named after the address. */
+  removal: (page: Page, address: Address) =>
+    page.getByRole('alertdialog', {
+      name: t('account.myAccount.addresses.deleteConfirmation', {
+        addressLabel: savedAddressName(address),
       }),
+      exact: true,
+    }),
+  confirmDelete: (page: Page, address: Address) =>
+    addressBook.removal(page, address).getByRole('button', {
+      name: t('account.myAccount.addresses.delete'),
+      exact: true,
+    }),
+  cancelDelete: (page: Page, address: Address) =>
+    addressBook.removal(page, address).getByRole('button', {
+      name: t('account.myAccount.cancel'),
+      exact: true,
+    }),
   /** The card's button that makes the address the default one of this kind. */
   setDefault: (page: Page, address: Address, kind: DefaultKind) =>
     addressBook.card(page, address).getByRole('button', {
