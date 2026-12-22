@@ -8,12 +8,12 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion'
 import { Slider } from '@/components/ui/range-slider'
+import { formatPriceWithPrefix } from '@/lib/price-formatter'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import { usePriceRange } from '../hooks/use-price-range'
 import {
   currencySymbol,
   formatPriceInput,
-  formatRangePrice,
   rangeMoney,
   sliderBounds,
   sliderStep,
@@ -90,8 +90,8 @@ export function PriceRangeAccordion({
           </span>
           {(currentPriceMin !== undefined || currentPriceMax !== undefined) && (
             <span className='font-normal text-gray-700'>
-              : {formatRangePrice(localPriceMin, money, locale)} —{' '}
-              {formatRangePrice(localPriceMax, money, locale)}
+              : {formatPriceWithPrefix(localPriceMin, locale, money)} —{' '}
+              {formatPriceWithPrefix(localPriceMax, locale, money)}
             </span>
           )}
         </span>
@@ -104,7 +104,9 @@ export function PriceRangeAccordion({
             step={step}
             value={[localPriceMin, localPriceMax]}
             thumbLabels={[minLabel, maxLabel]}
-            formatValueText={(value) => formatRangePrice(value, money, locale)}
+            formatValueText={(value) =>
+              formatPriceWithPrefix(value, locale, money)
+            }
             onValueChange={slide}
             onValueCommit={commitSlide}
           />

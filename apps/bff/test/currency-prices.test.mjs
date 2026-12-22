@@ -1,45 +1,18 @@
 // Price range, price sort and sale filter through the BFF on the mock follow the shopper's currency (shopin-currency-prices.ts)
-import { after, before, test } from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
-import { createRequire } from 'node:module'
-import { NestFactory } from '@nestjs/core'
 import request from 'supertest'
-import { onlyTheMock } from './support/mock-shop.mjs'
-
-const key = () => randomBytes(32).toString('base64')
-Object.assign(process.env, {
-  JWT_ENCRYPTION_KEY: key(),
-  JWT_SIGNING_KEY: key(),
-  CSRF_TOKEN_ENCRYPTION_KEY: key(),
-  CSRF_TOKEN_SIGNING_KEY: key(),
-  FRONTEND_URL: 'http://localhost:3000',
-  BFF_RATE_LIMIT_ENABLED: 'false',
-  LOG_LEVEL: 'silent',
-})
+import { nestApp } from './support/nest-app.mjs'
 
 const CATEGORY = 'e2e-currency-prices'
 const LAMP = 'e2e-currency-priced-lamp'
 const CHAIR = 'e2e-currency-priced-chair'
 const DESK = 'e2e-currency-priced-desk'
 
-const wiring = createRequire(import.meta.url)('@config/shop')
-const CASES = onlyTheMock(wiring, ['commerce'])
-const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
-
-let app
-before(async () => {
-  if (CASES.skip) {
-    return
-  }
-  app = await NestFactory.create(AppModule, { logger: false })
-  app.setGlobalPrefix('bff')
-  await app.init()
-})
-after(() => app?.close())
+const { cases: CASES, server } = await nestApp(['commerce'])
 
 async function listing(language, query = '') {
-  const { body } = await request(app.getHttpServer())
+  const { body } = await request(server())
     .get(`/bff/productCollection/slug/${CATEGORY}/page?limit=100${query}`)
     .set('Accept-Language', language)
     .expect(200)

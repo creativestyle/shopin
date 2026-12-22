@@ -1,7 +1,7 @@
 import { SORT_OPTIONS, type SortOption } from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
-import { currencyFractionDigits } from '@core/i18n'
+import { currencyMinorUnits } from '@core/contracts/core/currency-minor-units'
 import type { ProductCardWithAttributes } from '../generators'
 
 export interface ProductCardFilterOptions {
@@ -32,7 +32,7 @@ export function calculatePriceRange(
     .filter((price): price is number => price !== undefined)
   const fractionDigits =
     products.find((product) => product.price)?.price?.fractionDigits ??
-    currencyFractionDigits(currency)
+    currencyMinorUnits(currency)
   if (prices.length === 0) {
     return { minPriceInCents: 0, maxPriceInCents: 0, currency, fractionDigits }
   }

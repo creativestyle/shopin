@@ -3,7 +3,7 @@ import type {
   ProductSearchFacetResultStats,
 } from '@commercetools/platform-sdk'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
-import { currencyFractionDigits } from '@core/i18n/currency-utils'
+import { currencyMinorUnits } from '@core/contracts/core/currency-minor-units'
 import type { ProductProjectionApiResponse } from '../schemas/product-projection'
 
 /** The decimal places of the currency's cent amounts: a listed cent precision price's, else ISO 4217's */
@@ -18,7 +18,7 @@ export function centAmountDigits(
       (money) =>
         money?.type === 'centPrecision' && money.currencyCode === currency
     )
-  return value?.fractionDigits ?? currencyFractionDigits(currency)
+  return value?.fractionDigits ?? currencyMinorUnits(currency)
 }
 
 /** The range of the price stats facet, in `money`'s currency; none when no price is in scope */

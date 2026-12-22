@@ -1,5 +1,5 @@
 import { getLocale, urlPrefixToRfc } from '@config/constants'
-import { currencyFractionDigits } from '@core/i18n/currency-utils'
+import { currencyMinorUnits } from '@core/contracts/core/currency-minor-units'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 
 /** A price range's money: its currency and decimal places */
@@ -17,8 +17,7 @@ export function rangeMoney(
     priceRange?.currency ?? getLocale(urlPrefixToRfc(urlPrefix)).currency
   return {
     currency,
-    fractionDigits:
-      priceRange?.fractionDigits ?? currencyFractionDigits(currency),
+    fractionDigits: priceRange?.fractionDigits ?? currencyMinorUnits(currency),
   }
 }
 
@@ -49,20 +48,6 @@ export function parsePriceInput(
   return text === '' || !Number.isFinite(amount) || amount < 0
     ? undefined
     : Math.round(amount * 10 ** fractionDigits)
-}
-
-/** An amount in minor units with its currency, as `urlPrefix`'s language writes it: ¥1,200, 12,99 € */
-export function formatRangePrice(
-  minorUnits: number,
-  { currency, fractionDigits }: RangeMoney,
-  urlPrefix: string
-): string {
-  return new Intl.NumberFormat(urlPrefixToRfc(urlPrefix), {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  }).format(minorUnits / 10 ** fractionDigits)
 }
 
 /** The currency's symbol as `urlPrefix`'s language writes it: $, €, ¥, KWD */

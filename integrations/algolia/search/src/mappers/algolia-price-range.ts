@@ -1,5 +1,6 @@
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
-import { currencyFractionDigits, resolveCurrencyFromLanguage } from '@core/i18n'
+import { currencyMinorUnits } from '@core/contracts/core/currency-minor-units'
+import { resolveCurrencyFromLanguage } from '@core/i18n'
 import type { SearchResponse } from 'algoliasearch'
 import type { AlgoliaProductHit } from './algolia-hit-to-product'
 import { buildAlgoliaFieldNames } from './algolia-query-utils'
@@ -16,7 +17,7 @@ export function algoliaPriceMoney(
     (hits.find((hit) => typeof hit[field] === 'string')?.[field] as
       | string
       | undefined) ?? resolveCurrencyFromLanguage(language)
-  return { currency, fractionDigits: currencyFractionDigits(currency) }
+  return { currency, fractionDigits: currencyMinorUnits(currency) }
 }
 
 export function mapAlgoliaPriceRange(

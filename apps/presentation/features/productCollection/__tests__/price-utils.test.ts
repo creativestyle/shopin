@@ -1,14 +1,10 @@
 import {
   currencySymbol,
   formatPriceInput,
-  formatRangePrice,
   parsePriceInput,
   rangeMoney,
   sliderStep,
 } from '../lib/price-utils'
-
-// Intl separates a currency from its amount with a no-break space in some languages
-const plain = (text: string) => text.replace(/\s/g, ' ')
 
 const range = (currency: string, fractionDigits: number) => ({
   minPriceInCents: 0,
@@ -30,25 +26,8 @@ describe('price filter amounts', () => {
     }
   )
 
-  it.each([
-    ['EUR', 2, 'en', 1200, 5000, '€12.00', '€50.00'],
-    ['EUR', 2, 'de', 1200, 5000, '12,00 €', '50,00 €'],
-    ['JPY', 0, 'en', 1200, 5000, '¥1,200', '¥5,000'],
-    ['KWD', 3, 'en', 1250, 5000, 'KWD 1.250', 'KWD 5.000'],
-  ])(
-    'writes a %s range with %i decimal places in "%s"',
-    (currency, fractionDigits, urlPrefix, min, max, from, to) => {
-      const money = { currency, fractionDigits }
-      expect(plain(formatRangePrice(min, money, urlPrefix))).toBe(from)
-      expect(plain(formatRangePrice(max, money, urlPrefix))).toBe(to)
-    }
-  )
-
-  it('takes the decimal places the range gives, not those Intl knows', () => {
+  it('reads a typed amount in the decimal places the range gives, not those Intl knows', () => {
     // Intl writes HUF without decimals; ISO 4217 and the platform use 2
-    expect(plain(formatRangePrice(129900, range('HUF', 2), 'en'))).toBe(
-      'HUF 1,299.00'
-    )
     expect(parsePriceInput('1500', 2)).toBe(150000)
   })
 

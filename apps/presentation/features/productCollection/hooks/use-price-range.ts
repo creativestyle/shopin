@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState } from 'react'
 import { useLocale } from 'next-intl'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import { parsePriceInput, rangeMoney } from '../lib/price-utils'
@@ -47,13 +47,6 @@ export function usePriceRange(
     setLocalPriceMax(currentPriceMax ?? maxPrice)
   }
 
-  const applyPriceRange = useCallback(
-    (min: number = localPriceMin, max: number = localPriceMax) => {
-      onPriceRangeApply(min, max, minPrice, maxPrice)
-    },
-    [localPriceMin, localPriceMax, minPrice, maxPrice, onPriceRangeApply]
-  )
-
   const inRange = (value: number) =>
     Math.min(maxPrice, Math.max(minPrice, value))
 
@@ -72,7 +65,7 @@ export function usePriceRange(
     const [nextMin, nextMax] = [inRange(min), inRange(max)]
     const clamped = nextMin !== min || nextMax !== max
     if (!clamped || nextMin !== localPriceMin || nextMax !== localPriceMax) {
-      applyPriceRange(nextMin, nextMax)
+      onPriceRangeApply(nextMin, nextMax, minPrice, maxPrice)
     }
   }
 
@@ -101,7 +94,7 @@ export function usePriceRange(
     setLocalPriceMin(min)
     setLocalPriceMax(max)
     if (min !== localPriceMin || max !== localPriceMax) {
-      applyPriceRange(min, max)
+      onPriceRangeApply(min, max, minPrice, maxPrice)
     }
   }
 

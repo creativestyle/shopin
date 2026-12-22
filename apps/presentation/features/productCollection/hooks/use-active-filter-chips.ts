@@ -10,7 +10,8 @@ import {
   SEARCH_PARAM_PRICE_MIN,
 } from '@config/constants'
 import { parseFilters } from './use-filter-params'
-import { formatRangePrice, rangeMoney } from '../lib/price-utils'
+import { formatPriceWithPrefix } from '@/lib/price-formatter'
+import { rangeMoney } from '../lib/price-utils'
 
 export interface ActiveFilterChip {
   id: string
@@ -71,11 +72,11 @@ export function useActiveFilterChips({
     const money = rangeMoney(priceRange, locale)
     const min =
       currentPriceMin !== undefined
-        ? formatRangePrice(currentPriceMin, money, locale)
+        ? formatPriceWithPrefix(currentPriceMin, locale, money)
         : ''
     const max =
       currentPriceMax !== undefined
-        ? formatRangePrice(currentPriceMax, money, locale)
+        ? formatPriceWithPrefix(currentPriceMax, locale, money)
         : ''
     const rangeText = min && max ? `${min} — ${max}` : min || max
     chips.push({

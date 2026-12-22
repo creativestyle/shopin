@@ -30,7 +30,7 @@ const PRICES: Record<string, Record<string, CurrencyPrice>> = {
 }
 
 /** The product's own price in `currency`, if it has one */
-export function currencyPrice(
+function currencyPrice(
   slug: string,
   currency: string
 ): BasicPriceResponse | undefined {

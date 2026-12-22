@@ -51,7 +51,7 @@ describe('Algolia price range', () => {
   })
 
   it("keeps a cent amount's decimal places for a hit synced from a high precision price", () => {
-    // The sync writes such a price's own decimal places, while its cent amount is in the currency's minor units
+    // The cent amount is in the currency's minor units, whatever decimal places an older sync wrote
     assert.deepEqual(
       algoliaPriceMoney(
         [hit({ price_de_DE_currency: 'EUR', price_de_DE_fractionDigits: 4 })],
