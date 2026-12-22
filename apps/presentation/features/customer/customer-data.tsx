@@ -31,7 +31,7 @@ const CustomerFieldDisplay: FC<{
 }> = ({ field, value }) => {
   return (
     <div className='flex flex-col gap-x-1 max-sm:mb-2 sm:flex-row'>
-      <dt className='font-semibold text-gray-500'>{field.label}:</dt>
+      <dt className='font-semibold text-gray-600'>{field.label}:</dt>
       <dd className='text-gray-900'>
         {field.formatter ? field.formatter(value) : String(value)}
       </dd>
@@ -89,7 +89,7 @@ export const CustomerData: FC = () => {
         className='xl:w-1/2'
       >
         <div className='mb-2 flex items-center justify-between'>
-          <h2 className='text-lg font-bold'>{t('customerData.title')}</h2>
+          <h3 className='text-lg font-bold'>{t('customerData.title')}</h3>
           <Button
             ref={editButtonRef}
             variant='primary'
