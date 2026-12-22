@@ -3,7 +3,10 @@ import type { PriceSelection } from '../config/stores'
 
 const PRICES = 'variants.prices'
 
-const exact = (field: string, value: string): _SearchQuery => ({
+/** A price's amount as its card shows it: the discounted one when a product discount applies */
+export const SHOWN_AMOUNT = `${PRICES}.currentCentAmount`
+
+const exact = (field: string, value: string | boolean): _SearchQuery => ({
   exact: { field: `${PRICES}.${field}`, value },
 })
 
@@ -11,7 +14,7 @@ const unset = (field: string): _SearchQuery => ({
   not: [{ exists: { field: `${PRICES}.${field}` } }],
 })
 
-/** Conditions on one embedded price: those the cards' price selection can pick (commercetools matches them on the same price) */
+/** Conditions on one price the cards' price selection may pick; a variant with several such prices matches on any of them */
 export function priceScope({
   priceCurrency,
   priceCountry,
@@ -29,7 +32,5 @@ export function priceScope({
 
 /** Products with a discounted price in the scope */
 export function onSaleIn(prices: PriceSelection): _SearchQuery {
-  return {
-    and: [...priceScope(prices), { exists: { field: `${PRICES}.discounted` } }],
-  }
+  return { and: [...priceScope(prices), exact('discounted', true)] }
 }

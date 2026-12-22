@@ -6,7 +6,7 @@ import type { Filters } from '@core/contracts/product-collection/product-collect
 import { SORT_OPTIONS, type SortOption } from '@config/constants'
 import type { FilterableAttribute } from '../mappers/product-collection'
 import type { PriceSelection } from '../config/stores'
-import { onSaleIn, priceScope } from './price-scope'
+import { onSaleIn, priceScope, SHOWN_AMOUNT } from './price-scope'
 
 export function buildQueryFilters(
   categoryId: string,
@@ -93,7 +93,7 @@ export function buildPostFilters(
         ...priceScope(prices),
         {
           range: {
-            field: 'variants.prices.centAmount',
+            field: SHOWN_AMOUNT,
             ...(priceMin !== undefined && { gte: priceMin }),
             ...(priceMax !== undefined && { lte: priceMax }),
           },
@@ -135,11 +135,11 @@ export function buildFacets(
     }
   })
 
-  // The lowest and highest amount among the prices in scope
+  // The lowest and highest amount the prices in scope show
   facets.push({
     stats: {
       name: 'price-facet',
-      field: 'variants.prices.centAmount',
+      field: SHOWN_AMOUNT,
       filter: { and: priceScope(prices) },
     },
   })
@@ -157,7 +157,7 @@ export function buildSortExpressions(
   // Products without a price in scope come last; newest keeps their order across pages
   const byPrice = (order: SearchSortOrder): SearchSorting[] => [
     {
-      field: 'variants.prices.centAmount',
+      field: SHOWN_AMOUNT,
       order,
       filter: { and: priceScope(prices) },
     },

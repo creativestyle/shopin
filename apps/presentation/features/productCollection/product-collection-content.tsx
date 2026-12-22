@@ -26,6 +26,8 @@ interface ProductCollectionContentProps {
   currentSort: SortOption
   currentFilters?: Filters
   currentPage: number
+  /** The products the filters leave */
+  total: number
   totalPages: number
   saleOnly?: boolean
   currentPriceMin?: number
@@ -42,6 +44,7 @@ export function ProductCollectionContent({
   currentSort,
   currentFilters,
   currentPage,
+  total,
   totalPages,
   saleOnly,
   currentPriceMin,
@@ -74,6 +77,7 @@ export function ProductCollectionContent({
         priceRange={priceRange}
         currentPriceMin={currentPriceMin}
         currentPriceMax={currentPriceMax}
+        total={total}
         showCategoriesButton={!!categoryTree && categoryTree.length > 0}
         showCategories={showCategories}
         onToggleCategories={() => setShowCategories(!showCategories)}
@@ -92,6 +96,7 @@ export function ProductCollectionContent({
             saleOnly={saleOnly}
             currentPriceMin={currentPriceMin}
             currentPriceMax={currentPriceMax}
+            priceRange={priceRange}
           />
           {products.length === 0 ? (
             <div className='flex flex-col items-center justify-center py-24 text-center'>

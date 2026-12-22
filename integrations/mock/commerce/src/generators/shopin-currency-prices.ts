@@ -1,6 +1,7 @@
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
 import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
+import { discountBadge } from './shopin-badges'
 
 /** Products priced in each currency on their own, listed first on `categorySlug`; see the README. */
 export const CURRENCY_PRICES = {
@@ -55,19 +56,21 @@ export function withCurrencyCardPrice<T extends ProductCardResponse>(
   return price ? { ...card, price } : card
 }
 
-/** The product page's data with its price in `currency` over it */
+/** The product page's data with its price in `currency`, and that price's discount badge, over it */
 export function withCurrencyProductPrice(
   product: ProductDetailsResponse,
   slug: string,
   currency: string
 ): ProductDetailsResponse {
   const price = currencyPrice(slug, currency)
-  return price
-    ? {
-        ...product,
-        price,
-        // The generated badges belong to the generated price
-        badges: product.badges?.filter((b) => !b.text.startsWith('-')),
-      }
-    : product
+  if (!price) {
+    return product
+  }
+  const discount = discountBadge(price)
+  const others = product.badges?.filter((b) => !b.text.startsWith('-')) ?? []
+  return {
+    ...product,
+    price,
+    badges: discount ? [discount, ...others] : others,
+  }
 }

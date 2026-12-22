@@ -2,7 +2,10 @@ import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { SORT_OPTIONS, type SortOption } from '@config/constants'
 import type { CommercetoolsStores } from '../config/stores'
-import { extractPriceRange } from '../mappers/product-collection'
+import {
+  centAmountDigits,
+  extractPriceRange,
+} from '../mappers/product-collection'
 import { ProductCollectionService } from '../services/product-collection.service'
 import { ProductSearchService } from '../services/product-search.service'
 import { fakeStores } from './fake-stores'
@@ -34,6 +37,32 @@ function scope(currency: string, country: string, channel?: string) {
   ]
 }
 
+/** A published product whose master variant is priced in `currency` with `fractionDigits` */
+function projection(
+  currency: string,
+  fractionDigits: number,
+  type = 'centPrecision'
+) {
+  return {
+    id: 'p-1',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    name: { 'en-US': 'Shirt', 'de-DE': 'Hemd' },
+    slug: { 'en-US': 'shirt', 'de-DE': 'hemd' },
+    masterVariant: {
+      id: 1,
+      price: {
+        id: 'price-1',
+        value: {
+          type,
+          currencyCode: currency,
+          centAmount: 990,
+          fractionDigits,
+        },
+      },
+    },
+  } as never
+}
+
 interface SearchBody {
   query: unknown
   postFilter?: unknown
@@ -41,14 +70,19 @@ interface SearchBody {
   facets?: Record<string, { name: string; filter?: unknown }>[]
 }
 
-/** A client whose Product Search answers one product, recording the search bodies */
-function searchClient() {
+/** A client whose Product Search answers one product and `facets`, and its projections `projections`, recording the search bodies */
+function searchClient(
+  { facets = [], projections = [] } = {} as {
+    facets?: object[]
+    projections?: object[]
+  }
+) {
   const post = mock.fn<(request: { body: SearchBody }) => unknown>(() => ({
     execute: async () => ({
-      body: { results: [{ id: 'p-1' }], total: 1, facets: [] },
+      body: { results: [{ id: 'p-1' }], total: 1, facets },
     }),
   }))
-  const execute = async () => ({ body: { results: [] } })
+  const execute = async () => ({ body: { results: projections } })
   return {
     client: {
       products: () => ({ search: () => ({ post }) }),
@@ -138,7 +172,7 @@ for (const [name, request] of REQUESTS) {
         return { main, all: bodies() }
       }
 
-      it("facets the price as the lowest and highest amount of the store's prices only", async () => {
+      it("facets the price as the lowest and highest amount the store's prices show", async () => {
         const { all } = await run({})
         for (const body of all) {
           const price = body.facets?.find(
@@ -147,7 +181,7 @@ for (const [name, request] of REQUESTS) {
           assert.deepEqual(price, {
             stats: {
               name: 'price-facet',
-              field: `${P}.centAmount`,
+              field: `${P}.currentCentAmount`,
               filter: { and: inScope },
             },
           })
@@ -155,10 +189,10 @@ for (const [name, request] of REQUESTS) {
       })
 
       for (const sort of [SORT_OPTIONS.PRICE_ASC, SORT_OPTIONS.PRICE_DESC]) {
-        it(`sorts ${sort} by the store's prices only`, async () => {
+        it(`sorts ${sort} by the amount the store's prices show`, async () => {
           const { main } = await run({ sort })
           assert.deepEqual(main.sort?.[0], {
-            field: `${P}.centAmount`,
+            field: `${P}.currentCentAmount`,
             order: sort === SORT_OPTIONS.PRICE_ASC ? 'asc' : 'desc',
             filter: { and: inScope },
           })
@@ -168,28 +202,63 @@ for (const [name, request] of REQUESTS) {
       it("lists on sale only the products discounted in the store's prices", async () => {
         const { all } = await run({ saleOnly: true })
         const sale = {
-          and: [...inScope, { exists: { field: `${P}.discounted` } }],
+          and: [
+            ...inScope,
+            { exact: { field: `${P}.discounted`, value: true } },
+          ],
         }
         for (const body of all) {
           const query = JSON.stringify(body.query)
           assert.ok(query.includes(JSON.stringify(sale)), query)
           // no discount condition outside the store's prices
           assert.equal(
-            query.split('"exists":{"field":"variants.prices.discounted"')
-              .length,
+            query.split('"field":"variants.prices.discounted"').length,
             2,
             query
           )
         }
       })
 
-      it("filters the price range on the store's prices only", async () => {
+      it("filters the price range on the amount the store's prices show", async () => {
         const { main } = await run({ priceMin: 1000, priceMax: 5000 })
         assert.deepEqual(main.postFilter, {
           and: [
             ...inScope,
-            { range: { field: `${P}.centAmount`, gte: 1000, lte: 5000 } },
+            {
+              range: { field: `${P}.currentCentAmount`, gte: 1000, lte: 5000 },
+            },
           ],
+        })
+      })
+
+      it(`ranges in ${currency}, with the decimal places of a listed price`, async () => {
+        const { client } = searchClient({
+          facets: [{ name: 'price-facet', min: 990, max: 18990, count: 2 }],
+          projections: [projection(currency, 3)],
+        })
+        const answer = (await request(client, language, stores(), {})) as {
+          priceRange?: unknown
+        }
+        assert.deepEqual(answer.priceRange, {
+          minPriceInCents: 990,
+          maxPriceInCents: 18990,
+          currency,
+          fractionDigits: 3,
+        })
+      })
+
+      it(`ranges in ${currency} with its ISO 4217 decimal places when no product is listed`, async () => {
+        const { client } = searchClient({
+          facets: [{ name: 'price-facet', min: 990, max: 18990, count: 2 }],
+        })
+        const answer = (await request(client, language, stores(), {})) as {
+          priceRange?: unknown
+        }
+        assert.deepEqual(answer.priceRange, {
+          minPriceInCents: 990,
+          maxPriceInCents: 18990,
+          currency,
+          fractionDigits: 2,
         })
       })
     })
@@ -197,22 +266,52 @@ for (const [name, request] of REQUESTS) {
 }
 
 describe('commercetools extractPriceRange', () => {
-  it("is the price stats facet's lowest and highest amount", () => {
+  const EUR = { currency: 'EUR', fractionDigits: 2 }
+
+  it("is the price stats facet's lowest and highest amount, in the money given", () => {
     assert.deepEqual(
-      extractPriceRange([
-        { name: 'color-facet', buckets: [] } as never,
-        { name: 'price-facet', min: 1200, max: 5000, count: 4 } as never,
-      ]),
-      { minPriceInCents: 1200, maxPriceInCents: 5000 }
+      extractPriceRange(
+        [
+          { name: 'color-facet', buckets: [] } as never,
+          { name: 'price-facet', min: 1200, max: 5000, count: 4 } as never,
+        ],
+        EUR
+      ),
+      { minPriceInCents: 1200, maxPriceInCents: 5000, ...EUR }
     )
   })
 
   it('is none when no price is in scope', () => {
     assert.equal(
-      extractPriceRange([{ name: 'price-facet', count: 0, sum: 0 } as never]),
+      extractPriceRange(
+        [{ name: 'price-facet', count: 0, sum: 0 } as never],
+        EUR
+      ),
       undefined
     )
-    assert.equal(extractPriceRange([]), undefined)
-    assert.equal(extractPriceRange(undefined), undefined)
+    assert.equal(extractPriceRange([], EUR), undefined)
+    assert.equal(extractPriceRange(undefined, EUR), undefined)
+  })
+})
+
+describe('commercetools centAmountDigits', () => {
+  it("is a listed cent precision price's decimal places in the currency", () => {
+    assert.equal(
+      centAmountDigits([projection('USD', 2), projection('EUR', 3)], 'EUR'),
+      3
+    )
+  })
+
+  it("passes over a high precision price, whose decimal places are not its cent amount's", () => {
+    assert.equal(
+      centAmountDigits([projection('EUR', 5, 'highPrecision')], 'EUR'),
+      2
+    )
+  })
+
+  it("is the currency's ISO 4217 decimal places when no price in it is listed", () => {
+    assert.equal(centAmountDigits([], 'JPY'), 0)
+    assert.equal(centAmountDigits([projection('EUR', 2)], 'KWD'), 3)
+    assert.equal(centAmountDigits([], 'HUF'), 2)
   })
 })

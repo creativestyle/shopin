@@ -3,7 +3,6 @@ import {
   MIN_PAGE,
   DEFAULT_SUGGESTION_LIMIT,
 } from '@config/constants'
-import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import type {
   SearchProvider,
   SearchProductsOptions,
@@ -22,7 +21,10 @@ import {
   mapAlgoliaFacets,
   mergeAlgoliaFacets,
 } from './mappers/algolia-facets'
-import { mapAlgoliaPriceRange } from './mappers/algolia-price-range'
+import {
+  algoliaPriceMoney,
+  mapAlgoliaPriceRange,
+} from './mappers/algolia-price-range'
 import {
   type AlgoliaFieldNames,
   buildAlgoliaFieldNames,
@@ -198,10 +200,10 @@ export class AlgoliaSearchService implements SearchProvider {
         })
       : Promise.resolve(null)
 
-    const [response, unfiltered, priceRange] = await Promise.all([
+    const [response, unfiltered, priceStats] = await Promise.all([
       mainQuery,
       unfilteredQuery,
-      this.getPriceRange(
+      this.getPriceStats(
         query,
         searchAttrs,
         priceField,
@@ -209,6 +211,11 @@ export class AlgoliaSearchService implements SearchProvider {
         numericFilters
       ),
     ])
+    const priceRange = mapAlgoliaPriceRange(
+      priceStats,
+      priceField,
+      algoliaPriceMoney(response.hits, language)
+    )
 
     const allFacets =
       hasActiveFilters && unfiltered
@@ -228,33 +235,30 @@ export class AlgoliaSearchService implements SearchProvider {
     }
   }
 
-  private async getPriceRange(
+  private async getPriceStats(
     query: string,
     searchAttrs: string[],
     priceField: string,
     facetFilters: string[][],
     numericFilters: string[]
-  ): Promise<PriceRange | undefined> {
+  ): Promise<SearchResponse<AlgoliaProductHit>> {
     const priceNumericFilters = numericFilters.filter(
       (f) => !f.includes(priceField)
     )
 
-    const statsResponse: SearchResponse<AlgoliaProductHit> =
-      await this.client.searchSingleIndex({
-        indexName: this.indexName,
-        searchParams: {
-          query,
-          hitsPerPage: 0,
-          restrictSearchableAttributes: searchAttrs,
-          typoTolerance: false,
-          facets: [priceField],
-          ...(facetFilters.length > 0 && { facetFilters }),
-          ...(priceNumericFilters.length > 0 && {
-            numericFilters: priceNumericFilters,
-          }),
-        },
-      })
-
-    return mapAlgoliaPriceRange(statsResponse, priceField)
+    return this.client.searchSingleIndex<AlgoliaProductHit>({
+      indexName: this.indexName,
+      searchParams: {
+        query,
+        hitsPerPage: 0,
+        restrictSearchableAttributes: searchAttrs,
+        typoTolerance: false,
+        facets: [priceField],
+        ...(facetFilters.length > 0 && { facetFilters }),
+        ...(priceNumericFilters.length > 0 && {
+          numericFilters: priceNumericFilters,
+        }),
+      },
+    })
   }
 }

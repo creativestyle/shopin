@@ -1,6 +1,4 @@
-// A category page's price range, price sort and sale filter through the built BFF on the mock follow the shopper's
-// currency only: its products are priced in USD and EUR on their own (integrations/mock/commerce/src/generators/
-// shopin-currency-prices.ts), each currency with another order, another product on sale and another range.
+// Price range, price sort and sale filter through the BFF on the mock follow the shopper's currency (shopin-currency-prices.ts)
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -53,13 +51,23 @@ const slugs = (body) => body.productList.map((card) => card.slug)
 const STORES = {
   'en-US': {
     currency: 'USD',
-    range: { minPriceInCents: 1500, maxPriceInCents: 9900 },
+    range: {
+      minPriceInCents: 1500,
+      maxPriceInCents: 9900,
+      currency: 'USD',
+      fractionDigits: 2,
+    },
     ascending: [LAMP, CHAIR, DESK],
     onSale: [CHAIR],
   },
   'de-DE': {
     currency: 'EUR',
-    range: { minPriceInCents: 1900, maxPriceInCents: 12900 },
+    range: {
+      minPriceInCents: 1900,
+      maxPriceInCents: 12900,
+      currency: 'EUR',
+      fractionDigits: 2,
+    },
     ascending: [DESK, CHAIR, LAMP],
     onSale: [DESK],
   },

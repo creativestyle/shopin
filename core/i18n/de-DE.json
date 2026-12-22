@@ -216,6 +216,7 @@
       "removeChipAria": "Filter {name} entfernen",
       "noResultsTitle": "Keine Produkte gefunden",
       "noResultsMessage": "Versuche, deine Filter anzupassen oder zurückzusetzen, um das Gesuchte zu finden.",
+      "resultCount": "{count, plural, =0 {Keine Produkte} one {# Produkt} other {# Produkte}}",
       "sizeShowMore": "+{count} mehr",
       "sizeShowLess": "Weniger anzeigen",
       "resetAll": "Alle löschen",

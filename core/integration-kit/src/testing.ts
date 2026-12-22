@@ -47,11 +47,8 @@ export interface CommerceContractTarget {
   limitedStockSlug?: string
   /** Ships and delivers an order, as the back office does; without it, createReturn is not called */
   deliverOrder?(orderId: string): Promise<void>
-  /**
-   * A collection of a few products the platform prices otherwise in another currency (another order, another product
-   * discounted, a wider range); without one, the price range, price sort and sale filter checks are not run
-   */
-  currencyPricedSlug?: string
+  /** A collection priced otherwise in other currencies, and the shopper's currency; without one, the price checks are skipped */
+  currencyPriced?: { slug: string; currency: string }
 }
 
 const REFUSED = Symbol('refused')
@@ -247,14 +244,11 @@ const ordered = (values: number[], descending: boolean) =>
       (descending ? value <= values[i - 1]! : value >= values[i - 1]!)
   )
 
-/**
- * The collection's price range, price sort and sale filter follow the prices its cards show, those of the shopper's
- * currency. A platform may range and sort by the regular or the discounted price: either passes
- */
+/** The collection's price range, price sort and sale filter follow the prices its cards show, in the shopper's currency */
 async function currencyPrices(
   check: ReturnType<typeof checker>,
   collections: CatalogServices['productCollectionService'],
-  slug: string
+  { slug, currency }: { slug: string; currency: string }
 ) {
   const list = (sort?: 'price-asc' | 'price-desc', saleOnly = false) =>
     collections.getProductCollection(
@@ -275,8 +269,8 @@ async function currencyPrices(
       'the currency priced collection is not listed whole, each card with a price'
     )
     expect(
-      new Set(prices.map((price) => price?.currency)).size === 1,
-      'cards priced in more than one currency'
+      prices.every((price) => price?.currency === currency),
+      `cards priced in another currency than ${currency}`
     )
     return found
   })
@@ -284,31 +278,28 @@ async function currencyPrices(
   if (!all || cards.length < 2) {
     return
   }
-  const regular = (card: (typeof cards)[number]) =>
-    card.price?.regularPriceInCents ?? 0
   const shown = (card: (typeof cards)[number]) =>
-    card.price?.discountedPriceInCents ?? regular(card)
+    card.price?.discountedPriceInCents ?? card.price?.regularPriceInCents ?? 0
   await check('getProductCollection', undefined, async () => {
     const range = all.priceRange
-    const lowest = Math.min(...cards.map(shown))
-    const highest = Math.max(...cards.map(regular))
     expect(
-      !!range &&
-        range.minPriceInCents >= lowest &&
-        range.minPriceInCents <= Math.min(...cards.map(regular)) &&
-        range.maxPriceInCents >= Math.max(...cards.map(shown)) &&
-        range.maxPriceInCents <= highest,
-      'a price range other than from the lowest to the highest price the cards show'
+      range?.currency === currency &&
+        range.minPriceInCents === Math.min(...cards.map(shown)) &&
+        range.maxPriceInCents === Math.max(...cards.map(shown)) &&
+        cards.every(
+          (card) =>
+            card.price?.fractionDigits === undefined ||
+            card.price.fractionDigits === range.fractionDigits
+        ),
+      `a price range other than from the lowest to the highest price the cards show, in ${currency}`
     )
   })
   for (const sort of ['price-asc', 'price-desc'] as const) {
     await check('getProductCollection', undefined, async () => {
       const sorted = (await list(sort)).productList
-      const descending = sort === 'price-desc'
       expect(
         sorted.length === cards.length &&
-          (ordered(sorted.map(shown), descending) ||
-            ordered(sorted.map(regular), descending)),
+          ordered(sorted.map(shown), sort === 'price-desc'),
         `${sort} does not order the cards by the price they show`
       )
     })
@@ -555,7 +546,7 @@ export async function commerceContract({
   discountCode,
   limitedStockSlug,
   deliverOrder,
-  currencyPricedSlug,
+  currencyPriced,
 }: CommerceContractTarget): Promise<string[]> {
   const problems: string[] = []
   const check = checker(problems)
@@ -563,8 +554,8 @@ export async function commerceContract({
   if (!listed) {
     return [...problems, NO_PRODUCT]
   }
-  if (currencyPricedSlug) {
-    await currencyPrices(check, s.productCollectionService, currencyPricedSlug)
+  if (currencyPriced) {
+    await currencyPrices(check, s.productCollectionService, currencyPriced)
   }
 
   // A new guest and customer each run: the suite may run several times against one platform

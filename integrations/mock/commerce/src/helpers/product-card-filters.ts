@@ -1,5 +1,7 @@
 import { SORT_OPTIONS, type SortOption } from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
+import type { PriceRange } from '@core/contracts/product-collection/product-collection'
+import { currencyFractionDigits } from '@core/i18n'
 import type { ProductCardWithAttributes } from '../generators'
 
 export interface ProductCardFilterOptions {
@@ -20,19 +22,25 @@ function getEffectivePrice(
   )
 }
 
-export function calculatePriceRange(products: ProductCardWithAttributes[]): {
-  minPriceInCents: number
-  maxPriceInCents: number
-} {
+/** The lowest and highest price the cards show, in `currency` with the decimal places of the cards' prices */
+export function calculatePriceRange(
+  products: ProductCardWithAttributes[],
+  currency: string
+): PriceRange {
   const prices = products
     .map(getEffectivePrice)
     .filter((price): price is number => price !== undefined)
+  const fractionDigits =
+    products.find((product) => product.price)?.price?.fractionDigits ??
+    currencyFractionDigits(currency)
   if (prices.length === 0) {
-    return { minPriceInCents: 0, maxPriceInCents: 0 }
+    return { minPriceInCents: 0, maxPriceInCents: 0, currency, fractionDigits }
   }
   return {
     minPriceInCents: Math.min(...prices),
     maxPriceInCents: Math.max(...prices),
+    currency,
+    fractionDigits,
   }
 }
 

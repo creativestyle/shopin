@@ -2,7 +2,10 @@
 export type { TranslationValue, Translations } from './types'
 export { AcceptLanguageUtils } from './accept-language-utils'
 export { LanguageTagUtils } from './language-tag-utils'
-export { resolveCurrencyFromLanguage } from './currency-utils'
+export {
+  resolveCurrencyFromLanguage,
+  currencyFractionDigits,
+} from './currency-utils'
 export { getLocalizedString } from './localized-string-utils'
 
 // Header constants

@@ -86,6 +86,7 @@ export function SearchResultsContent({
         priceRange={results?.priceRange}
         currentPriceMin={priceMin}
         currentPriceMax={priceMax}
+        total={results?.total}
         showCategoriesButton={false}
         className='mb-4'
       />
@@ -95,6 +96,7 @@ export function SearchResultsContent({
         saleOnly={saleOnly}
         currentPriceMin={priceMin}
         currentPriceMax={priceMax}
+        priceRange={results?.priceRange}
       />
 
       {/* Always rendered, so screen readers announce the message when it appears */}

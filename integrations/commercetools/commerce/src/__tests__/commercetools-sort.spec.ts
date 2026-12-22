@@ -33,14 +33,22 @@ describe('commercetools buildSortExpressions', () => {
     [
       SORT_OPTIONS.PRICE_ASC,
       [
-        { field: 'variants.prices.centAmount', order: 'asc', filter: EUR_DE },
+        {
+          field: 'variants.prices.currentCentAmount',
+          order: 'asc',
+          filter: EUR_DE,
+        },
         NEWEST,
       ],
     ],
     [
       SORT_OPTIONS.PRICE_DESC,
       [
-        { field: 'variants.prices.centAmount', order: 'desc', filter: EUR_DE },
+        {
+          field: 'variants.prices.currentCentAmount',
+          order: 'desc',
+          filter: EUR_DE,
+        },
         NEWEST,
       ],
     ],

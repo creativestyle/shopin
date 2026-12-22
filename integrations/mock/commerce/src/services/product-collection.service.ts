@@ -84,7 +84,7 @@ export class ProductCollectionService {
         withCurrencyCardPrice(withStoreCardData(p, currentLanguage), currency)
       )
 
-    const priceRange = calculatePriceRange(allProducts)
+    const priceRange = calculatePriceRange(allProducts, currency)
     const filteredProducts = sortProductCards(
       filterProductCards(allProducts, {
         filters,
@@ -148,9 +148,10 @@ export class ProductCollectionService {
       ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
     }
     if (slug === CURRENCY_PRICES.categorySlug) {
+      // In neither currency's price order, so a sort that is not applied shows
       return [
-        CURRENCY_PRICES.lamp,
         CURRENCY_PRICES.chair,
+        CURRENCY_PRICES.lamp,
         CURRENCY_PRICES.desk,
       ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
     }
