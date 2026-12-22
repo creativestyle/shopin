@@ -550,6 +550,12 @@ export const productPage = {
       .buyBox(page)
       .getByRole('status')
       .filter({ hasText: t('product.buyBox.variantOutOfStock') }),
+  /** The buy box's message that no variant of the product is in stock. */
+  productSoldOutMessage: (page: Page) =>
+    productPage
+      .buyBox(page)
+      .getByRole('status')
+      .filter({ hasText: t('product.buyBox.productOutOfStock') }),
   // Every integration words its discount badge as the percentage off, e.g. -10%
   discountBadge: (page: Page) => productPage.buyBox(page).getByText(/^-\d+%$/),
   earlierPrice: (page: Page) => productPage.buyBox(page).getByRole('deletion'),
@@ -1883,6 +1889,89 @@ export const checkoutPages = {
   /** The reduced shipping price in the summary's discounted shipping row. */
   summaryReducedShipping: (page: Page) =>
     checkoutPages.summaryDiscountedShipping(page).getByRole('insertion'),
+  /** The toast naming the lines the cart asks for more of than there is in stock, after Buy now. */
+  quantityAboveStockMessage: (page: Page, items: string) =>
+    page
+      .getByRole('status')
+      .filter({ hasText: t('checkout.quantityAboveStock', { items }) }),
+}
+
+/** The shipping step's split over several addresses: per address, where it goes and how many of each line. */
+export const shippingSplitForm = {
+  toggle: (page: Page) =>
+    checkoutPages.activeStep(page, 'shipping').getByRole('checkbox', {
+      name: t('checkout.shipping.split.toggle'),
+      exact: true,
+    }),
+  /** Address `number` (from 1), a region named after it. */
+  address: (page: Page, number: number) =>
+    checkoutPages.activeStep(page, 'shipping').getByRole('region', {
+      name: t('checkout.shipping.split.addressHeading', { number }),
+      exact: true,
+    }),
+  enterAddress: (page: Page, number: number) =>
+    shippingSplitForm.address(page, number).getByRole('button', {
+      name: t('checkout.shipping.split.enterAddress'),
+      exact: true,
+    }),
+  /** The sheet the address form of address `number` opens in. */
+  addressSheet: (page: Page, number: number) =>
+    page.getByRole('dialog', {
+      name: t('checkout.shipping.split.addressFormTitle', { number }),
+      exact: true,
+    }),
+  useAddress: (page: Page, number: number) =>
+    shippingSplitForm.addressSheet(page, number).getByRole('button', {
+      name: t('checkout.shipping.split.useAddress'),
+      exact: true,
+    }),
+  /** The quantity switcher of the line `name` (as the form labels it) for address `number`. */
+  quantity: (page: Page, number: number, name: string) =>
+    shippingSplitForm.address(page, number).getByRole('group', {
+      name: t('checkout.shipping.split.quantityLabel', { name, number }),
+      exact: true,
+    }),
+  /** Every quantity switcher of address `number`, one per cart line. */
+  quantities: (page: Page, number: number) =>
+    shippingSplitForm.address(page, number).getByRole('group', {
+      name: tPattern('checkout.shipping.split.quantityLabel', { number }),
+    }),
+  /** The switcher's button that sets the line's quantity for that address to `to`. */
+  setQuantity: (
+    page: Page,
+    number: number,
+    name: string,
+    direction: 'increaseTo' | 'decreaseTo',
+    to: number
+  ) =>
+    shippingSplitForm.quantity(page, number, name).getByRole('button', {
+      name: t(`common.quantitySwitcher.${direction}`, {
+        label: t('checkout.shipping.split.quantityLabel', { name, number }),
+        value: to,
+      }),
+      exact: true,
+    }),
+  /** A delivery method of address `number` on the delivery step, by the label it starts with. */
+  deliveryMethod: (page: Page, number: number, option: string) =>
+    checkoutPages
+      .activeStep(page, 'deliveryMethod')
+      .getByRole('radiogroup', {
+        name: t('checkout.deliveryMethod.split.methodsLabel', { number }),
+        exact: true,
+      })
+      .getByRole('radio', { name: new RegExp(`^${escapeRegExp(option)}`) }),
+}
+
+/** Reads the name the split form gives the cart's only line, from its quantity switcher for address 1. */
+export async function readSplitLineName(page: Page): Promise<string> {
+  const switcher = shippingSplitForm.quantities(page, 1)
+  await expect(switcher).toHaveCount(1)
+  const label = (await switcher.getAttribute('aria-label')) ?? ''
+  const name = tCapture('checkout.shipping.split.quantityLabel', 'name', {
+    number: 1,
+  }).exec(label)?.[1]
+  expect(name, 'the line name in its quantity label').toBeTruthy()
+  return name ?? ''
 }
 
 /** Checks, retrying, that the checkout summary strikes through `price` and charges `reducedPrice` for shipping (cents). */
@@ -1927,6 +2016,42 @@ export const orderCompletePage = {
   /** A line of the order details, such as the delivery method or an address line. */
   detail: (page: Page, text: string) =>
     layout.main(page).getByText(text, { exact: true }),
+  /** Address `number` (from 1) of an order sent to several addresses: its lines, delivery method and items. */
+  splitAddress: (page: Page, number: number) =>
+    layout.main(page).getByRole('region', {
+      name: t('shippingSplit.heading', { number }),
+      exact: true,
+    }),
+}
+
+/** Checks the confirmation sends `quantity` of `itemName` to address `number`, at `address` by `deliveryMethod`. */
+export async function expectSplitAddressConfirmed(
+  page: Page,
+  number: number,
+  {
+    address,
+    deliveryMethod,
+    itemName,
+    quantity,
+  }: {
+    address: Address
+    deliveryMethod: string
+    itemName: string
+    quantity: number
+  }
+) {
+  const entry = orderCompletePage.splitAddress(page, number)
+  for (const line of addressLines(address)) {
+    await expect(entry.getByText(line, { exact: true })).toBeVisible()
+  }
+  await expect(
+    entry.getByText(t('shippingSplit.method', { name: deliveryMethod }), {
+      exact: true,
+    })
+  ).toBeVisible()
+  await expect(entry.getByRole('listitem')).toHaveText([
+    t('shippingSplit.line', { quantity, name: itemName }),
+  ])
 }
 
 /** Checks the done billing and shipping steps still show the test-data address. */
@@ -2027,9 +2152,13 @@ export async function fillAddressFields(
   }
 }
 
-/** Fills the address form inside `scope` with the test-data address and the e-mail. */
-export async function fillAddressForm(scope: Locator, email: string) {
-  const { countryCode, ...fields } = TEST_DATA.address
+/** Fills the address form inside `scope` with the test-data address (or `address`) and the e-mail. */
+export async function fillAddressForm(
+  scope: Locator,
+  email: string,
+  address: Address = TEST_DATA.address
+) {
+  const { countryCode, ...fields } = address
   await fillAddressFields(scope, { ...fields, email })
   await addressForm.country(scope).click()
   await addressForm.countryOption(scope.page(), countryCode).click()
@@ -2175,6 +2304,126 @@ export const orderDetailPage = {
           )}\\)\\s*${amountPattern(amount)}$`
         )
       ),
+}
+
+/** An address as the order detail names it in one line: its lines and its country, comma-separated. */
+const addressInOneLine = (address: Address) =>
+  [...addressLines(address), t(`common.countries.${address.countryCode}`)].join(
+    ', '
+  )
+
+/** The order detail's deliveries, and its returns: the dialog that requests one and the items returned. */
+export const orderDeliveries = {
+  /** The deliveries sent to `address`, listed under a heading naming it (an order sent to several addresses). */
+  to: (page: Page, address: Address) =>
+    layout
+      .main(page)
+      .getByRole('listitem')
+      .filter({
+        has: page.getByRole('heading', {
+          name: t('orderHistory.deliveriesTo', {
+            address: addressInOneLine(address),
+          }),
+          exact: true,
+        }),
+      }),
+  /** Each delivery inside `scope`, headed by its number. */
+  deliveries: (scope: Locator) =>
+    scope.getByRole('listitem').filter({
+      has: scope.page().getByRole('heading', {
+        name: tPattern('orderHistory.deliveryNumber'),
+      }),
+    }),
+  /** A delivery's item line: its name and the quantity in it. */
+  item: (scope: Locator, name: string, quantity: number) =>
+    scope.getByRole('listitem').filter({
+      has: scope.page().getByText(name, { exact: true }),
+      hasText: `${t('orderHistory.quantity')}: ${quantity}`,
+    }),
+  /** A parcel's tracking link, named after its tracking number. */
+  trackingLink: (scope: Locator) =>
+    scope.getByRole('link', {
+      name: tPattern('orderHistory.trackParcelLabel'),
+    }),
+}
+
+export const orderReturns = {
+  start: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('orderHistory.returns.start'),
+      exact: true,
+    }),
+  dialog: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('orderHistory.returns.dialogTitle'),
+      exact: true,
+    }),
+  item: (page: Page, name: string) =>
+    orderReturns.dialog(page).getByRole('checkbox', {
+      name: t('orderHistory.returns.selectItem', { name }),
+      exact: true,
+    }),
+  reason: (page: Page) =>
+    orderReturns.dialog(page).getByRole('combobox', {
+      name: t('orderHistory.returns.reason'),
+      exact: true,
+    }),
+  /** The select's options open in a portal, outside the dialog's content. */
+  reasonOption: (page: Page, reason: string) =>
+    page.getByRole('option', {
+      name: t(`orderHistory.returns.reasons.${reason}`),
+      exact: true,
+    }),
+  submit: (page: Page) =>
+    orderReturns.dialog(page).getByRole('button', {
+      name: t('orderHistory.returns.submit'),
+      exact: true,
+    }),
+  /** The items returned so far, one line each. */
+  returnedItems: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('list', {
+        name: t('orderHistory.returns.returnedItems'),
+        exact: true,
+      })
+      .getByRole('listitem'),
+}
+
+/** Checks the order detail lists one delivery to `address`, holding `quantity` of `itemName` and a tracking link. */
+export async function expectDeliveryTo(
+  page: Page,
+  address: Address,
+  { itemName, quantity }: { itemName: string; quantity: number }
+) {
+  const deliveries = orderDeliveries.deliveries(
+    orderDeliveries.to(page, address)
+  )
+  await expect(deliveries).toHaveCount(1)
+  await expect(
+    orderDeliveries.item(deliveries, itemName, quantity)
+  ).toBeVisible()
+  await expect(orderDeliveries.trackingLink(deliveries)).toBeVisible()
+}
+
+/** Requests the return of one piece of `itemName` for the reason `doesNotFit`, and waits for the dialog to close. */
+export async function requestReturnOfOne(page: Page, itemName: string) {
+  await orderReturns.start(page).click()
+  await orderReturns.item(page, itemName).check()
+  await orderReturns.reason(page).click()
+  await orderReturns.reasonOption(page, 'doesNotFit').click()
+  await orderReturns.submit(page).click()
+  await expect(orderReturns.dialog(page)).toBeHidden()
+}
+
+/** Checks the order detail lists one returned item: one piece of `itemName`, its return requested. */
+export async function expectReturnRequested(page: Page, itemName: string) {
+  const items = orderReturns.returnedItems(page)
+  await expect(items).toHaveCount(1)
+  await expect(items).toContainText(
+    t('orderHistory.returns.itemLine', { quantity: 1, name: itemName })
+  )
+  await expect(items).toContainText(t('orderHistory.returns.status.requested'))
 }
 
 /** Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing under more details, and its total. */
