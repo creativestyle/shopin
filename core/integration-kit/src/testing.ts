@@ -14,6 +14,15 @@ import {
   InsufficientStockError,
 } from '@core/contracts/cart/cart'
 import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-method'
+import {
+  PaymentMethodsResponseSchema,
+  PaymentResultSchema,
+} from '@core/contracts/cart/payment-method'
+import {
+  isSameAmount,
+  type BasicPriceResponse,
+} from '@core/contracts/core/basic-price'
+import type { ConfirmedPayment } from '@core/contracts/core/data-source-interfaces'
 import { CustomerResponseSchema } from '@core/contracts/customer/customer'
 import {
   AddressResponseSchema,
@@ -62,15 +71,18 @@ const VOID: Schema = {
         },
 }
 
-/** A refusal is an error carrying a 4xx status (Nest's `getStatus()`, or the platform's `statusCode`); anything else
- * is rethrown, so the call is reported */
-function refused(error: unknown): typeof REFUSED {
+/** The HTTP status an error carries: Nest's `getStatus()`, or the platform's `statusCode` */
+function statusOf(error: unknown): number | undefined {
   const { getStatus, statusCode } = (error ?? {}) as {
     getStatus?: () => number
     statusCode?: number
   }
-  const status =
-    typeof getStatus === 'function' ? getStatus.call(error) : statusCode
+  return typeof getStatus === 'function' ? getStatus.call(error) : statusCode
+}
+
+/** A refusal is an error carrying a 4xx status; anything else is rethrown, so the call is reported */
+function refused(error: unknown): typeof REFUSED {
+  const status = statusOf(error)
   if (typeof status === 'number' && status >= 400 && status < 500) {
     return REFUSED
   }
@@ -975,5 +987,146 @@ export async function commerceContract({
       })
       .catch(refused)
   )
+  return problems
+}
+
+/** A payment port's services; with `refunds`, a payment paid at the provider is given back too. */
+export interface PaymentContractTarget {
+  services: PortServices['psp']
+  refunds?: {
+    /** Pays the payment at the provider, as the shopper does on its page */
+    pay(paymentId: string): Promise<void>
+    /** How often the provider gave the payment back (voided or refunded), read from the provider itself */
+    givenBack(paymentId: string): Promise<number>
+  }
+}
+
+const PAYMENT_AMOUNT: BasicPriceResponse = {
+  regularPriceInCents: 1990,
+  currency: 'EUR',
+  fractionDigits: 2,
+}
+
+/**
+ * The payment contract: methods, a payment that is open until paid and closed when cancelled, and a paid one given
+ * back once however often it is asked, still reading as paid or authorized. Returns the problems; none when the port
+ * holds.
+ */
+export async function paymentContract({
+  services: { paymentService: payments },
+  refunds,
+}: PaymentContractTarget): Promise<string[]> {
+  const problems: string[] = []
+  const check = checker(problems)
+  const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const cartId = `contract-cart-${run}`
+
+  await check('getPaymentMethods', PaymentMethodsResponseSchema, async () => {
+    const methods = await payments.getPaymentMethods(cartId)
+    expect(methods.paymentMethods.length > 0, 'offers no payment method')
+    return methods
+  })
+  const newPayment = () =>
+    check('createPayment', undefined, async () => {
+      const { paymentId, paymentLink } = await payments.createPayment({
+        cartId,
+        amount: PAYMENT_AMOUNT,
+      })
+      expect(typeof paymentId === 'string' && paymentId !== '', 'no payment id')
+      expect(URL.canParse(paymentLink), 'the payment link is no URL')
+      return paymentId
+    })
+
+  const open = await newPayment()
+  if (!open) {
+    return problems
+  }
+  await check('getPaymentResult', PaymentResultSchema, async () => {
+    const result = await payments.getPaymentResult(open)
+    expect(result.cartId === cartId, 'not the cart the payment was made for')
+    expect(
+      isSameAmount(result.amount, PAYMENT_AMOUNT),
+      'not the amount the payment was made for'
+    )
+    expect(result.status === 'open', 'a new payment is not open')
+    return result
+  })
+  await check('getPaymentResult', undefined, async () => {
+    const status = await payments
+      .getPaymentResult(`contract-no-such-payment-${run}`)
+      .then(() => undefined, statusOf)
+    expect(status === 404, 'an unknown payment is not refused with 404')
+  })
+  await check('cancelOrRefundPayment', undefined, async () => {
+    const unpaid: ConfirmedPayment = {
+      id: open,
+      amount: PAYMENT_AMOUNT,
+      status: 'paid',
+    }
+    const answer = await payments.cancelOrRefundPayment(unpaid).catch(refused)
+    expect(answer === REFUSED, 'gave back a payment nobody paid')
+  })
+  await check('cancelPayment', undefined, async () => {
+    expect(await payments.cancelPayment(open), 'the open payment is not closed')
+    const { status } = await payments.getPaymentResult(open)
+    expect(
+      status === 'cancelled' || status === 'failed',
+      'the closed payment can still pay'
+    )
+  })
+
+  if (!refunds) {
+    return problems
+  }
+  const paid = await newPayment()
+  if (!paid) {
+    return problems
+  }
+  const confirmed = await check(
+    'getPaymentResult',
+    PaymentResultSchema,
+    async () => {
+      await refunds.pay(paid)
+      const result = await payments.getPaymentResult(paid)
+      expect(
+        result.status === 'paid' || result.status === 'authorized',
+        'the paid payment is neither paid nor authorized'
+      )
+      return result
+    }
+  )
+  if (confirmed?.status !== 'paid' && confirmed?.status !== 'authorized') {
+    return problems
+  }
+  const payment: ConfirmedPayment = {
+    id: paid,
+    amount: confirmed.amount,
+    status: confirmed.status,
+  }
+  const done = payment.status === 'paid' ? 'refunded' : 'cancelled'
+  await check('cancelOrRefundPayment', undefined, async () => {
+    // Once, then twice at the same moment: a return and a notification
+    const answers = [
+      await payments.cancelOrRefundPayment(payment),
+      ...(await Promise.all([
+        payments.cancelOrRefundPayment(payment),
+        payments.cancelOrRefundPayment(payment),
+      ])),
+    ]
+    expect(
+      answers.every((answer) => answer === done),
+      `a ${payment.status} payment is not answered ${done} every time`
+    )
+    const times = await refunds.givenBack(paid)
+    expect(times > 0, 'gave nothing back')
+    expect(times === 1, `gave the payment back ${times} times`)
+  })
+  await check('getPaymentResult', undefined, async () => {
+    const { status } = await payments.getPaymentResult(paid)
+    expect(
+      status === payment.status,
+      `a ${payment.status} payment given back reads as ${status}`
+    )
+  })
   return problems
 }

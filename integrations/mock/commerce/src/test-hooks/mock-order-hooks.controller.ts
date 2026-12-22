@@ -19,16 +19,20 @@ import { deliverOrder, progressReturn, RETURN_PROGRESS } from './deliver-order'
 /** Set to `true` to serve the mock's back-office hooks: for test stacks only, never a public demo. */
 export const MOCK_COMMERCE_TEST_HOOKS = 'MOCK_COMMERCE_TEST_HOOKS'
 
+/** Anyone could change any order or stock through a hook, so only the exact value true serves them; else 404. */
+export function assertTestHooksServed(config: ConfigService): void {
+  if (config.get<string>(MOCK_COMMERCE_TEST_HOOKS) !== 'true') {
+    throw new NotFoundException()
+  }
+}
+
 /** Back-office steps for tests; served only with mock commerce and MOCK_COMMERCE_TEST_HOOKS=true. */
 @Controller('mock-commerce/orders')
 export class MockOrderHooksController {
   constructor(private readonly config: ConfigService) {}
 
-  // Anyone could change any order here, so only the exact value true serves it
   private assertServed(): void {
-    if (this.config.get<string>(MOCK_COMMERCE_TEST_HOOKS) !== 'true') {
-      throw new NotFoundException()
-    }
+    assertTestHooksServed(this.config)
   }
 
   @Post(':orderId/ship')

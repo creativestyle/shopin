@@ -7,6 +7,7 @@ import { CommercetoolsCredentialsCheck } from './scope-check'
 import { CommercetoolsStores } from './config/stores'
 import { TailoredSlugs } from './config/tailored-slugs'
 import { CartShippingMode } from './config/shipping-mode'
+import { CartInventoryMode } from './config/inventory-mode'
 import { PORT } from './descriptor'
 
 @Global()
@@ -18,6 +19,7 @@ import { PORT } from './descriptor'
     CommercetoolsStores,
     TailoredSlugs,
     CartShippingMode,
+    CartInventoryMode,
     {
       provide: PORT,
       useClass: CommercetoolsServiceProviderImpl,

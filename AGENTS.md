@@ -30,7 +30,7 @@ core/
   typescript-config/ # Shared tsconfig bases
   logger-config/    # Pino logger configuration; OpenTelemetry tracing start (`/tracing`)
   draft-token/      # Draft mode utilities
-  integration-kit/  # Categories, descriptors, ports (author API); /core for setup and hosts; /testing: the commerce contract suite
+  integration-kit/  # Categories, descriptors, ports (author API); /core for setup and hosts; /testing: the commerce and payment contract suites
 config/
   constants/        # Shared primitive constants and derived types
   shop/             # The shop config (shopin.config.ts) and the wiring setup writes from it

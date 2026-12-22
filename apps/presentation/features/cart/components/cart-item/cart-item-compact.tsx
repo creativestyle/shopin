@@ -6,6 +6,7 @@ import { imageProps } from '@/lib/image-loader'
 import type { LineItemResponse } from '@core/contracts/cart/cart'
 import { CartItemActions } from './cart-item-actions'
 import { CartItemQuantitySwitcher } from './cart-item-quantity-switcher'
+import { CartItemStockNote } from './cart-item-stock-note'
 import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from 'next-intl'
 import { calculateItemPrices } from '@/lib/line-item-prices'
@@ -16,6 +17,8 @@ import { useCartItemRemoval } from '../../hooks/use-cart-item-removal'
 
 interface CartItemCompactProps {
   item: LineItemResponse
+  /** Its stock when the cart asks for more of its variant (linesAboveStock) */
+  stock?: number
   preview?: boolean
   /** Removes bottom border — use for the last item when list is collapsed. */
   isLast?: boolean
@@ -23,6 +26,7 @@ interface CartItemCompactProps {
 
 export function CartItemCompact({
   item,
+  stock,
   preview = false,
   isLast = false,
 }: CartItemCompactProps) {
@@ -125,12 +129,19 @@ export function CartItemCompact({
                     ))}
                   </dl>
                 )}
+                <CartItemStockNote
+                  stock={stock}
+                  className='mt-2'
+                />
               </div>
             )}
             <div className='flex w-full flex-row items-center justify-between gap-2'>
               {preview ? (
-                <div className='text-sm text-gray-700'>
-                  {t('item.quantity')}: {item.quantity}
+                <div>
+                  <div className='text-sm text-gray-700'>
+                    {t('item.quantity')}: {item.quantity}
+                  </div>
+                  <CartItemStockNote stock={stock} />
                 </div>
               ) : (
                 <CartItemQuantitySwitcher

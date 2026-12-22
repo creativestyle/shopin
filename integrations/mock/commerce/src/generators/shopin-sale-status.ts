@@ -46,12 +46,41 @@ export const STOCK_PRODUCTS = {
 /** Units left of the partly sold-out product's default variant */
 export const PARTLY_SOLD_OUT_STOCK = 2
 
+/** Whether the slug is one of STOCK_PRODUCTS. */
+export function isStockProductSlug(slug: string): boolean {
+  return (Object.values(STOCK_PRODUCTS) as string[]).includes(slug)
+}
+
+// Stock the test hook set, by slug and variant id; it wins over the fixture's until cleared
+const slugStockOverrides = new Map<string, number>()
+const overrideKey = (slug: string, variantId: string) =>
+  JSON.stringify([slug, variantId])
+
+/** Sets a stock fixture variant's stock (shared by every cart and page of the process); undefined restores the fixture's. */
+export function setSlugStock(
+  slug: string,
+  variantId: string,
+  availableQuantity: number | undefined
+): void {
+  if (availableQuantity === undefined) {
+    slugStockOverrides.delete(overrideKey(slug, variantId))
+  } else {
+    slugStockOverrides.set(overrideKey(slug, variantId), availableQuantity)
+  }
+}
+
 /** A variant's stock of a slug fixture; undefined for any other product (no stock tracked). */
 export function getSlugStock(
   slug: string,
   variantId: string,
   defaultVariantId: string
 ): number | undefined {
+  const overridden = isStockProductSlug(slug)
+    ? slugStockOverrides.get(overrideKey(slug, variantId))
+    : undefined
+  if (overridden !== undefined) {
+    return overridden
+  }
   if (slug === STOCK_PRODUCTS.soldOut) {
     return 0
   }

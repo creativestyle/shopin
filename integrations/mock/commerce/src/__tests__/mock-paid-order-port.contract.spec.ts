@@ -18,7 +18,7 @@ const carts = new CartService(
 describePaidOrderPortContract('mock', {
   services: async () => ({
     cartPayment: new CartPaymentService(carts),
-    paidOrder: new PaidOrderService(logger as never),
+    paidOrder: new PaidOrderService(logger as never, enUsMockApi),
   }),
   newCart: async (cartPayment) => {
     const { id } = await carts.addToCart(
@@ -37,4 +37,6 @@ describePaidOrderPortContract('mock', {
     (await carts.addToCart(cartId, 'p-2', '1')).grandTotal,
   removeCart: async (cartId) => void cartStore.delete(cartId),
   attemptState: async (paymentId) => paymentAttemptStore.get(paymentId)?.state,
+  refundRecorded: async (paymentId) =>
+    paymentAttemptStore.get(paymentId)?.refunded === true,
 })

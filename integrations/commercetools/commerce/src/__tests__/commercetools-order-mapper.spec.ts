@@ -119,3 +119,34 @@ describe('mapOrderToResponse gift lines', () => {
     assert.equal(OrderResponseSchema.safeParse(response).success, true)
   })
 })
+
+describe('mapOrderToResponse line slugs', () => {
+  const withSlug = (productSlug?: Record<string, string>) =>
+    mapOrderToResponse(
+      {
+        ...order({ orderState: 'Open' }),
+        lineItems: [
+          {
+            id: 'li-1',
+            productId: 'p-1',
+            quantity: 1,
+            ...(productSlug && { productSlug }),
+            price: { value: { centAmount: 1000, currencyCode: 'EUR' } },
+            totalPrice: { centAmount: 1000, currencyCode: 'EUR' },
+          },
+        ],
+      },
+      'de-DE'
+    ).lineItems[0]
+
+  it("keeps the line's slug in every language next to the request language's, so the storefront can expire each page", () => {
+    const line = withSlug({ 'en-US': 'shirt', 'de-DE': 'hemd' })
+
+    assert.equal(line?.productSlug, 'hemd')
+    assert.deepEqual(line?.slugByLocale, { 'en-US': 'shirt', 'de-DE': 'hemd' })
+  })
+
+  it('has no slug per locale for a line without a slug', () => {
+    assert.equal(withSlug()?.slugByLocale, undefined)
+  })
+})

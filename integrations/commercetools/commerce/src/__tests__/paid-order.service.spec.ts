@@ -6,7 +6,14 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common'
+import { outOfStockLines } from '@core/contracts/order/order-out-of-stock'
 import { PaidOrderService } from '../services/paid-order.service'
+
+/** The lines an order was refused for stock, read from its 422; undefined for any other refusal. */
+const linesOf = (error: unknown) =>
+  error instanceof UnprocessableEntityException
+    ? outOfStockLines(error.getResponse())
+    : undefined
 
 const money = (centAmount: number, currencyCode = 'EUR') => ({
   centAmount,
@@ -65,6 +72,8 @@ function createService({
   order = async (): Promise<unknown> => rawOrder,
   payment = async (): Promise<unknown> => ({}),
   payments = async (): Promise<unknown[]> => [],
+  inventory = async (): Promise<unknown[]> => [],
+  cartUpdate = async (): Promise<unknown> => ({}),
 } = {}) {
   /** The writes in the order they were made */
   const writes: string[] = []
@@ -79,6 +88,10 @@ function createService({
   const cartGet = mock.fn<(request: unknown) => unknown>(() => ({
     execute: async () => ({ body: await cart() }),
   }))
+  const cartPost = mock.fn<(request: unknown) => unknown>(() => {
+    writes.push('cart')
+    return { execute: async () => ({ body: await cartUpdate() }) }
+  })
   const ordersGet = mock.fn<(request: unknown) => unknown>(() => ({
     execute: async () => ({ body: { results: [await order()] } }),
   }))
@@ -88,10 +101,14 @@ function createService({
   const paymentsGet = mock.fn<(request: unknown) => unknown>(() => ({
     execute: async () => ({ body: { results: await payments() } }),
   }))
+  const inventoryGet = mock.fn<(request: unknown) => unknown>(() => ({
+    execute: async () => ({ body: { results: await inventory() } }),
+  }))
   const client = {
-    carts: () => ({ withId: () => ({ get: cartGet }) }),
+    carts: () => ({ withId: () => ({ get: cartGet, post: cartPost }) }),
     payments: () => ({ withId: paymentWithId, get: paymentsGet }),
     orders: () => ({ post, get: ordersGet }),
+    inventory: () => ({ get: inventoryGet }),
   }
   const service = new PaidOrderService(
     { getClient: () => client } as never,
@@ -104,7 +121,9 @@ function createService({
     paymentWithId,
     paymentsGet,
     cartGet,
+    cartPost,
     ordersGet,
+    inventoryGet,
     writes,
   }
 }
@@ -326,10 +345,140 @@ describe('commercetools PaidOrderService.createOrder', () => {
 
       await assert.rejects(
         service.createOrder('cart-1', paid),
-        UnprocessableEntityException
+        (error) =>
+          error instanceof UnprocessableEntityException &&
+          linesOf(error) === undefined
       )
     })
   }
+
+  describe('refused for stock', () => {
+    const line = (id: string, sku: string, supplyChannel?: string) => ({
+      id,
+      productId: 'product-1',
+      quantity: 3,
+      variant: { id: 1, sku },
+      ...(supplyChannel && { supplyChannel: { id: supplyChannel } }),
+    })
+    const stockCart = {
+      ...rawCart,
+      lineItems: [
+        line('line-1', 'sku-1'),
+        line('line-2', 'sku-2', 'channel-1'),
+        line('line-3', 'sku-3'),
+        line('line-4', 'sku-4'),
+      ],
+    }
+    const outOfStock = (lineItems: string[], skus: string[]) =>
+      Object.assign(httpError(400), {
+        body: {
+          statusCode: 400,
+          message: 'Some line items are out of stock.',
+          errors: [
+            {
+              code: 'OutOfStock',
+              message: 'Some line items are out of stock.',
+              lineItems,
+              skus,
+            },
+          ],
+        },
+      })
+    const entry = (
+      sku: string,
+      availableQuantity: number,
+      supplyChannel?: string
+    ) => ({
+      sku,
+      availableQuantity,
+      ...(supplyChannel && {
+        supplyChannel: { typeId: 'channel', id: supplyChannel },
+      }),
+    })
+
+    it('names each short line with its stock now, read by SKU and supply channel, and orders nothing', async () => {
+      const { service, inventoryGet } = createService({
+        cart: async () => stockCart,
+        order: async () => {
+          throw outOfStock(
+            ['line-1', 'line-2', 'line-3', 'line-4'],
+            ['sku-1', 'sku-2', 'sku-3', 'sku-4']
+          )
+        },
+        inventory: async () => [
+          entry('sku-1', 2),
+          entry('sku-1', 40, 'channel-9'),
+          entry('sku-2', 1, 'channel-1'),
+          entry('sku-2', 30),
+          entry('sku-3', 250),
+        ],
+      })
+
+      const error = await service
+        .createOrder('cart-1', paid)
+        .catch((caught: unknown) => caught)
+
+      // Still the refusal for good the BFF refunds
+      assert.ok(error instanceof UnprocessableEntityException)
+      assert.equal(error.getStatus(), 422)
+      assert.deepEqual(linesOf(error), [
+        { lineItemId: 'line-1', availableQuantity: 2 },
+        { lineItemId: 'line-2', availableQuantity: 1 },
+        // Capped as the cart's maxQuantity is
+        { lineItemId: 'line-3', availableQuantity: 99 },
+        // No inventory entry
+        { lineItemId: 'line-4', availableQuantity: 0 },
+      ])
+      assert.partialDeepStrictEqual(error.getResponse(), {
+        reason: 'outOfStock',
+        details: { lines: linesOf(error) },
+      })
+      const { queryArgs } = onlyArgument(inventoryGet) as {
+        queryArgs: { where: string }
+      }
+      assert.equal(
+        queryArgs.where,
+        'sku in ("sku-1", "sku-2", "sku-3", "sku-4")'
+      )
+    })
+
+    it('names only the lines commercetools refused', async () => {
+      const { service } = createService({
+        cart: async () => stockCart,
+        order: async () => {
+          throw outOfStock(['line-2'], ['sku-2'])
+        },
+        inventory: async () => [entry('sku-2', 0, 'channel-1')],
+      })
+
+      const error = await service
+        .createOrder('cart-1', paid)
+        .catch((caught: unknown) => caught)
+
+      assert.deepEqual(linesOf(error), [
+        { lineItemId: 'line-2', availableQuantity: 0 },
+      ])
+    })
+
+    it('falls back to the neutral refusal when the stock cannot be read', async () => {
+      const { service } = createService({
+        cart: async () => stockCart,
+        order: async () => {
+          throw outOfStock(['line-1'], ['sku-1'])
+        },
+        inventory: async () => {
+          throw httpError(503)
+        },
+      })
+
+      await assert.rejects(
+        service.createOrder('cart-1', paid),
+        (error) =>
+          error instanceof UnprocessableEntityException &&
+          linesOf(error) === undefined
+      )
+    })
+  })
 
   for (const [status, label] of [
     [503, 'a server error'],
@@ -368,6 +517,14 @@ describe('commercetools PaidOrderService.createOrder', () => {
 describe('commercetools PaidOrderService.markRefundDue', () => {
   it('marks its attempt refund due: a Refund of the amount paid, not yet accepted by the payment service', async () => {
     const { service, paymentPost, paymentWithId } = createService({
+      // Ordered by the other payment
+      order: async () => ({
+        ...rawOrder,
+        paymentInfo: paymentInfo(
+          { interfaceId: 'psp-0', transactions: [charged] },
+          { interfaceId: 'psp-1', transactions: [charged] }
+        ),
+      }),
       cart: async () => ({
         ...rawCart,
         cartState: 'Ordered',
@@ -553,5 +710,388 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
       service.markRefundDue('cart-1', paid),
       ConflictException
     )
+  })
+})
+
+describe('commercetools PaidOrderService.markRefunded', () => {
+  const markedCart = (mark: object) => ({
+    ...rawCart,
+    paymentInfo: paymentInfo({
+      interfaceId: 'psp-1',
+      transactions: [charged, mark],
+    }),
+  })
+
+  for (const release of ['Refund', 'CancelAuthorization']) {
+    it(`turns the attempt's ${release} mark Success, at the Payment's version`, async () => {
+      const { service, paymentPost, paymentWithId } = createService({
+        cart: async () => markedCart({ ...refundDue('psp-1'), type: release }),
+      })
+
+      await service.markRefunded('cart-1', paid)
+
+      assert.ok(calledWith(paymentWithId, { ID: 'ct-pay-1' }))
+      assert.deepEqual(onlyArgument(paymentPost), {
+        body: {
+          version: 3,
+          actions: [
+            {
+              action: 'changeTransactionState',
+              transactionId: 'tx-2',
+              state: 'Success',
+            },
+          ],
+        },
+      })
+    })
+  }
+
+  it('records the payment itself when its cart is gone', async () => {
+    const { service, paymentWithId, paymentPost } = createService({
+      cart: async () => {
+        throw httpError(404)
+      },
+      payments: async () => [
+        {
+          id: 'ct-pay-9',
+          version: 4,
+          interfaceId: 'psp-1',
+          transactions: [charged, refundDue('psp-1')],
+        },
+      ],
+    })
+
+    await service.markRefunded('cart-1', paid)
+
+    assert.ok(calledWith(paymentWithId, { ID: 'ct-pay-9' }))
+    assert.partialDeepStrictEqual(onlyArgument(paymentPost), {
+      body: { version: 4, actions: [{ transactionId: 'tx-2' }] },
+    })
+  })
+
+  for (const [label, cart] of [
+    [
+      'a mark already Success',
+      markedCart({ ...refundDue('psp-1'), state: 'Success' }),
+    ],
+    [
+      'an attempt not marked refund due',
+      {
+        ...rawCart,
+        paymentInfo: paymentInfo({
+          interfaceId: 'psp-1',
+          transactions: [charged],
+        }),
+      },
+    ],
+    [
+      'a Refund for another provider id (a return of goods)',
+      markedCart(refundDue('psp-0')),
+    ],
+    [
+      'a payment never started on the cart',
+      { ...rawCart, paymentInfo: paymentInfo({ interfaceId: 'psp-0' }) },
+    ],
+  ] as const) {
+    it(`leaves ${label} alone`, async () => {
+      const { service, paymentPost } = createService({ cart: async () => cart })
+
+      await service.markRefunded('cart-1', paid)
+
+      assert.equal(paymentPost.mock.callCount(), 0)
+    })
+  }
+
+  it('reports a payment changed since it was read as a conflict', async () => {
+    const { service } = createService({
+      cart: async () => markedCart(refundDue('psp-1')),
+      payment: async () => {
+        throw httpError(409)
+      },
+    })
+
+    await assert.rejects(
+      service.markRefunded('cart-1', paid),
+      ConflictException
+    )
+  })
+})
+
+describe('commercetools PaidOrderService.markRefundDue and an order being created', () => {
+  const started = { interfaceId: 'psp-1' }
+  const active = (version: number, ...attempts: object[]) => ({
+    ...rawCart,
+    version,
+    cartState: 'Active',
+    paymentInfo: paymentInfo(...(attempts.length > 0 ? attempts : [started])),
+  })
+  const ordered = (...attempts: object[]) => ({
+    ...rawCart,
+    version: 9,
+    cartState: 'Ordered',
+    paymentInfo: paymentInfo(...attempts),
+  })
+  const marked = {
+    interfaceId: 'psp-1',
+    transactions: [charged, refundDue('psp-1')],
+  }
+  /** Answers the reads in turn, the last one from then on */
+  const reads =
+    (...answers: object[]) =>
+    async () =>
+      answers.length > 1 ? answers.shift() : answers[0]
+
+  it('marks, then closes an active cart to orders read before: recalculate at the version read', async () => {
+    const { service, cartPost, writes } = createService({
+      cart: async () => active(7),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['payment', 'cart'])
+    assert.deepEqual(onlyArgument(cartPost), {
+      body: { version: 7, actions: [{ action: 'recalculate' }] },
+    })
+  })
+
+  it('closes an active cart again for an attempt already marked, without marking it twice', async () => {
+    const { service, writes } = createService({
+      cart: async () => active(7, marked),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['cart'])
+  })
+
+  it('leaves an attempt recorded paid alone once its cart is ordered: it paid that order', async () => {
+    const { service, writes } = createService({
+      cart: async () =>
+        ordered({ interfaceId: 'psp-1', transactions: [charged] }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, [])
+  })
+
+  for (const status of [409, 400]) {
+    it(`withdraws the mark it just added when the cart was ordered meanwhile (${status}): that order is this payment's`, async () => {
+      const { service, paymentPost, writes } = createService({
+        cart: reads(active(7), ordered(marked)),
+        order: async () => ({ ...rawOrder, paymentInfo: paymentInfo(marked) }),
+        cartUpdate: async () => {
+          throw httpError(status)
+        },
+      })
+
+      await service.markRefundDue('cart-1', paid)
+
+      assert.deepEqual(writes, ['payment', 'cart', 'payment'])
+      assert.deepEqual(paymentPost.mock.calls[1]?.arguments[0], {
+        body: {
+          version: 3,
+          actions: [
+            {
+              action: 'changeTransactionState',
+              transactionId: 'tx-2',
+              state: 'Failure',
+            },
+          ],
+        },
+      })
+    })
+  }
+
+  it('keeps the mark it just added when another payment ordered the cart meanwhile', async () => {
+    const other = { interfaceId: 'psp-0', transactions: [charged] }
+    const { service, writes } = createService({
+      cart: reads(active(7, other, started), ordered(other, marked)),
+      order: async () => ({
+        ...rawOrder,
+        paymentInfo: paymentInfo(other, marked),
+      }),
+      cartUpdate: async () => {
+        throw httpError(409)
+      },
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['payment', 'cart'])
+  })
+
+  it('closes the cart at its new version when it changed but is still active', async () => {
+    let tries = 0
+    const { service, cartPost, writes } = createService({
+      cart: reads(active(7), active(8)),
+      cartUpdate: async () => {
+        if (tries++ === 0) {
+          throw httpError(409)
+        }
+        return {}
+      },
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['payment', 'cart', 'cart'])
+    assert.partialDeepStrictEqual(cartPost.mock.calls[1]?.arguments[0], {
+      body: { version: 8 },
+    })
+  })
+
+  it("keeps a mark from before when the cart is ordered meanwhile: that order is another payment's", async () => {
+    const other = { interfaceId: 'psp-0', transactions: [charged] }
+    const { service, writes } = createService({
+      cart: reads(active(7, other, marked), ordered(other, marked)),
+      order: async () => ({
+        ...rawOrder,
+        paymentInfo: paymentInfo(other, marked),
+      }),
+      cartUpdate: async () => {
+        throw httpError(409)
+      },
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['cart'])
+  })
+
+  it("withdraws a mark from before when the cart is ordered meanwhile and its order names no payment: that order is this payment's", async () => {
+    const { service, writes } = createService({
+      cart: reads(active(7, marked), ordered(marked)),
+      order: async () => ({ ...rawOrder, paymentInfo: paymentInfo(marked) }),
+      cartUpdate: async () => {
+        throw httpError(409)
+      },
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['cart', 'payment'])
+  })
+
+  it("withdraws a mark from before, still Initial, on a cart ordered since whose order names no payment: that order is this payment's", async () => {
+    const { service, paymentPost, writes } = createService({
+      cart: async () => ordered(marked),
+      order: async () => ({ ...rawOrder, paymentInfo: paymentInfo(marked) }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['payment'])
+    assert.partialDeepStrictEqual(onlyArgument(paymentPost), {
+      body: {
+        actions: [
+          {
+            action: 'changeTransactionState',
+            transactionId: 'tx-2',
+            state: 'Failure',
+          },
+        ],
+      },
+    })
+  })
+
+  it('keeps a mark from before on a cart ordered since by another payment', async () => {
+    const other = { interfaceId: 'psp-0', transactions: [charged] }
+    const { service, writes } = createService({
+      cart: async () => ordered(other, marked),
+      order: async () => ({
+        ...rawOrder,
+        paymentInfo: paymentInfo(other, marked),
+      }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, [])
+  })
+
+  it('keeps a mark given back already on a cart ordered since', async () => {
+    const givenBack = {
+      interfaceId: 'psp-1',
+      transactions: [charged, { ...refundDue('psp-1'), state: 'Success' }],
+    }
+    const { service, writes } = createService({
+      cart: async () => ordered(givenBack),
+      order: async () => ({ ...rawOrder, paymentInfo: paymentInfo(givenBack) }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, [])
+  })
+
+  it('leaves an active cart alone for an attempt already given back: its recalculation would only change the cart', async () => {
+    const { service, writes } = createService({
+      cart: async () =>
+        active(7, {
+          interfaceId: 'psp-1',
+          transactions: [charged, { ...refundDue('psp-1'), state: 'Success' }],
+        }),
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, [])
+  })
+
+  it('leaves an active cart that keeps refusing its recalculation (400) as it is after three tries, so the payment can be given back', async () => {
+    const { service, writes } = createService({
+      cart: async () => active(7),
+      cartUpdate: async () => {
+        throw httpError(400)
+      },
+    })
+
+    await service.markRefundDue('cart-1', paid)
+
+    assert.deepEqual(writes, ['payment', 'cart', 'cart', 'cart'])
+  })
+
+  it('gives up after three changed carts, as a conflict', async () => {
+    const { service } = createService({
+      cart: async () => active(7),
+      cartUpdate: async () => {
+        throw httpError(409)
+      },
+    })
+
+    await assert.rejects(
+      service.markRefundDue('cart-1', paid),
+      ConflictException
+    )
+  })
+
+  it('reads a withdrawn mark as paid: the order names that payment', async () => {
+    const withdrawn = { ...refundDue('psp-1'), state: 'Failure' }
+    const { service } = createService({
+      order: async () => ({
+        ...rawOrder,
+        paymentInfo: paymentInfo({
+          interfaceId: 'psp-1',
+          transactions: [charged, withdrawn],
+        }),
+      }),
+    })
+
+    assert.equal((await service.findOrder('cart-1'))?.paymentId, 'psp-1')
+  })
+
+  it('records nothing given back for a withdrawn mark', async () => {
+    const { service, paymentPost } = createService({
+      cart: async () =>
+        ordered({
+          interfaceId: 'psp-1',
+          transactions: [charged, { ...refundDue('psp-1'), state: 'Failure' }],
+        }),
+    })
+
+    await service.markRefunded('cart-1', paid)
+
+    assert.equal(paymentPost.mock.callCount(), 0)
   })
 })

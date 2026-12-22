@@ -33,7 +33,7 @@ export const orderedCartStore = new Map<
 // Provider payment id -> its attempt on a cart (startPayment), in the order they started
 export const paymentAttemptStore = new Map<
   string,
-  { cartId: string; state: PaymentAttempt['state'] }
+  { cartId: string; state: PaymentAttempt['state']; refunded?: boolean }
 >()
 
 /** At sign-in, the guest's orders join the customer's history, as in commercetools. */
