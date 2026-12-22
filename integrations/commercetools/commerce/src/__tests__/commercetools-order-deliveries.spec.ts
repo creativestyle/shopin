@@ -212,7 +212,7 @@ const shipping = (key: string, city: string, deliveries: unknown[]) => ({
   shippingKey: key,
   shippingInfo: {
     shippingMethodName: 'Standard',
-    price: { centAmount: 0, currencyCode: 'EUR' },
+    price: { centAmount: 0, currencyCode: 'EUR', fractionDigits: 2 },
     shippingMethod: { typeId: 'shipping-method', id: 'standard' },
     deliveries,
   },
@@ -228,7 +228,7 @@ function multipleOrder(entries: unknown[]) {
     createdAt: '2026-01-01T00:00:00.000Z',
     orderState: 'Confirmed',
     shippingMode: 'Multiple',
-    totalPrice: { centAmount: 3000, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 3000, currencyCode: 'EUR', fractionDigits: 2 },
     lineItems: [line('line-1', 1), line('line-2', 2)],
     shipping: entries,
   })
