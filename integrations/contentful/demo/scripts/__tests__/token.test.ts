@@ -38,13 +38,19 @@ describe('the management token', () => {
       isTTY: true,
       setRawMode: (mode: boolean) => rawMode.push(mode),
     })
-    const output = new PassThrough()
+    let written = ''
+    const output = {
+      write: (text: string) => {
+        written += text
+        return true
+      },
+    }
     const answer = askHidden('token: ', input as unknown as ReadStream, output)
     input.write('ab\u007fc\r')
     assert.equal(await answer, 'ac')
     assert.deepEqual(rawMode, [true, false])
     assert.equal(input.listenerCount('data'), 0)
     assert.equal(input.isPaused(), true)
-    assert.equal(output.read().toString(), 'token: \n')
+    assert.equal(written, 'token: \n')
   })
 })
