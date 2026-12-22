@@ -1,13 +1,33 @@
 import { z } from 'zod'
-import { BasicPriceResponseSchema } from '../core/basic-price'
+import {
+  BasicPriceResponseSchema,
+  type BasicPriceResponse,
+} from '../core/basic-price'
+
+/** The kinds of payment method the shop shows; a provider's method of any other kind is left out. */
+export const PAYMENT_METHOD_TYPES = [
+  'card',
+  'wallet',
+  'bank-transfer',
+  'online-banking',
+  'direct-debit',
+  'invoice',
+  'pay-later',
+] as const
+
+export const PaymentMethodTypeSchema = z.enum(PAYMENT_METHOD_TYPES)
+
+export type PaymentMethodType = z.infer<typeof PaymentMethodTypeSchema>
 
 /** Payment method response schema */
 export const PaymentMethodResponseSchema = z.object({
-  id: z.string(),
-  name: z.string(),
+  id: z.string().min(1),
+  name: z.string().min(1),
   localizedDescription: z.record(z.string(), z.string()).optional(),
-  method: z.string().optional(), // e.g., 'credit-card', 'paypal', 'invoice', etc.
-  provider: z.string().optional(), // who processes it, e.g. 'mocked'
+  method: PaymentMethodTypeSchema,
+  // The method's logo: an image URL, or a data: URL
+  logo: z.string().min(1).optional(),
+  provider: z.string().min(1), // who processes it, e.g. 'mocked'
   isDefault: z.boolean().optional(),
 })
 
@@ -23,6 +43,17 @@ export const PaymentMethodsResponseSchema = z.object({
 export type PaymentMethodsResponse = z.infer<
   typeof PaymentMethodsResponseSchema
 >
+
+/** What the payment integration offers methods for: the cart's billing country (once known) and total, with its currency. */
+export interface PaymentMethodsQuery {
+  country?: string
+  amount: BasicPriceResponse
+}
+
+/** The BFF's 400 body for a payment refused to start: the cart's payment method is not offered for it (any more). */
+export const PaymentMethodNotOfferedResponseSchema = z.object({
+  reason: z.literal('paymentMethodNotOffered'),
+})
 
 /**
  * Set payment method request schema

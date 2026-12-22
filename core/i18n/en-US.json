@@ -848,12 +848,14 @@
     },
     "payment": {
       "title": "Payment Method",
-      "noMethodsAvailable": "No payment methods available. Please try again later.",
+      "noMethodsAvailable": "No payment method is available for your billing address and order total.",
+      "loadError": "Failed to load payment methods. Please try again.",
       "saveError": "Failed to save payment method. Please try again.",
       "via": "via {interface}"
     },
     "paymentInitiationError": "Failed to initiate payment. Please try again.",
     "promoCodeNoLongerApplies": "Your promo code no longer applies. Remove it in the order summary to continue.",
+    "paymentMethodNotOffered": "Your payment method is not available for this order any more. Please choose another one.",
     "paymentInProgress": "A payment for this cart is already being processed. If it does not go through, try again in a few minutes.",
     "processingOrder": "Processing your order...",
     "retry": "Retry",

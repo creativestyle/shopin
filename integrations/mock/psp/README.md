@@ -8,12 +8,26 @@ payment ends, and the provider returns them to the shop's one return route.
 ## What's included
 
 - `@integrations/mock-psp` — the psp port the BFF serves (`src/port`, built to CommonJS for the BFF): the mock payment
-  methods, `createPayment` (a payment for the cart's total and the link to the pretend page), `getPaymentResult`,
-  `cancelPayment` and `cancelOrRefundPayment` (a paid payment refunded once, however often it is asked). Payments and
-  refunds live in BFF memory.
+  methods (see below), `createPayment` (a payment for the cart's total and the link to the pretend page),
+  `getPaymentResult`, `cancelPayment` and `cancelOrRefundPayment` (a paid payment refunded once, however often it is
+  asked). Payments and refunds live in BFF memory.
 - `@integrations/mock-psp/page` — `PaymentPage`, the pretend provider page (a Server Component, `PaymentPageProps`).
   `npm run setup` re-exports it in the storefront's `lib/integrations.generated.ts`, and the storefront's route
   `/demo/payment/<payment id>` renders it.
+
+## Which methods it offers
+
+`getPaymentMethods` answers by the cart's billing country, currency and total, as a real provider does, in this order:
+
+| Method            | Type          | Offered                                                                        |
+| ----------------- | ------------- | ------------------------------------------------------------------------------ |
+| Invoice (default) | invoice       | billing country DE, AT, CH or US (any while the cart has none); up to 5,000.00 |
+| Prepayment        | bank-transfer | always                                                                         |
+| SEPA Direct Debit | direct-debit  | in EUR                                                                         |
+
+It serves billing countries in Europe and the US (`SERVED_COUNTRIES`), not Canada: a cart billed to Canada, which the
+mock commerce's en-US store offers, is offered no method. Billing country `XX` (`OUTAGE_COUNTRY`) fails like a provider
+outage, to show the storefront's load error; the shopper sees a generic error, never the provider's text.
 
 ## How a payment ends
 
@@ -43,8 +57,8 @@ for the cart's current total. A real provider implements the same psp port. The 
 payment whose amount no longer matches the cart (or whose method the shopper changes) only for the demo provider; for
 any other provider with a successful transaction they refuse with 409. A payment the shop does not order is given
 back through `cancelOrRefundPayment` (void an authorization, refund a charge), which the BFF may ask more than once:
-the provider gives it back once. `paymentContract` from `@core/integration-kit/testing` checks the port, as
-`src/__tests__/contract.spec.ts` does for the mock.
+the provider gives it back once. `paymentContract` from `@core/integration-kit/testing` checks the port, the methods
+offered for the queries its test names included, as `src/__tests__/contract.spec.ts` does for the mock.
 
 ## License
 

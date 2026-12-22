@@ -11,6 +11,8 @@ import { PromoCodeError } from '@/features/cart/promo-code-error'
 import { useInitiatePayment } from '../use-initiate-payment'
 import { ShippingSplitRefusal } from '../../shipping-split-error'
 import { QuantityAboveStockRefusal } from '../../quantity-above-stock-error'
+import { PaymentMethodNotOfferedRefusal } from '../../payment-method-not-offered-error'
+import { paymentMethodsKeys } from '../../checkout-keys'
 
 const mockInitiatePayment = jest.fn()
 
@@ -21,6 +23,12 @@ jest.mock('../use-checkout-service', () => ({
 }))
 
 jest.mock('@/components/ui/toast', () => ({ addToast: jest.fn() }))
+
+const mockPush = jest.fn()
+
+jest.mock('@/lib/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
+}))
 
 // The shared mock leaves values out; here they show, so a toast can be checked for the lines it names
 jest.mock('next-intl', () => ({
@@ -60,6 +68,7 @@ function renderInitiatePayment() {
 describe('useInitiatePayment', () => {
   beforeEach(() => {
     mockInitiatePayment.mockReset()
+    mockPush.mockReset()
     jest.mocked(addToast).mockReset()
   })
 
@@ -107,6 +116,38 @@ describe('useInitiatePayment', () => {
     expect(addToast).toHaveBeenCalledWith({
       type: 'info',
       children: 'checkout.shippingSplitIncomplete',
+    })
+  })
+
+  it('sends the shopper back to the payment step, which asks for the methods again and says why, when the method is no longer offered', async () => {
+    mockInitiatePayment.mockRejectedValue(new PaymentMethodNotOfferedRefusal())
+    const queryClient = new QueryClient()
+    const getMethods = jest.fn().mockResolvedValue({ paymentMethods: [] })
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    const payment = renderHook(() => useInitiatePayment(), { wrapper }).result
+    renderHook(
+      () =>
+        useQuery({
+          queryKey: [...paymentMethodsKeys.all, 'DE'],
+          queryFn: getMethods,
+        }),
+      { wrapper }
+    )
+    await waitFor(() => expect(getMethods).toHaveBeenCalledTimes(1))
+
+    let link: unknown
+    await act(async () => {
+      link = await payment.current.handleInitiatePayment()
+    })
+
+    expect(link).toBeNull()
+    await waitFor(() => expect(getMethods).toHaveBeenCalledTimes(2))
+    // The step it goes to takes focus, which would cut a toast off; the generic error handler is not reached
+    expect(addToast).not.toHaveBeenCalled()
+    expect(mockPush).toHaveBeenCalledWith('/checkout/payment', {
+      scroll: false,
     })
   })
 

@@ -848,12 +848,14 @@
     },
     "payment": {
       "title": "Zahlungsart",
-      "noMethodsAvailable": "Keine Zahlungsarten verfügbar. Bitte versuchen Sie es später erneut.",
+      "noMethodsAvailable": "Für Ihre Rechnungsadresse und Ihren Bestellwert ist keine Zahlungsart verfügbar.",
+      "loadError": "Fehler beim Laden der Zahlungsarten. Bitte versuchen Sie es erneut.",
       "saveError": "Fehler beim Speichern der Zahlungsart. Bitte versuchen Sie es erneut.",
       "via": "über {interface}"
     },
     "paymentInitiationError": "Fehler beim Initiieren der Zahlung. Bitte versuchen Sie es erneut.",
     "promoCodeNoLongerApplies": "Ihr Gutscheincode gilt nicht mehr. Entfernen Sie ihn in der Bestellübersicht, um fortzufahren.",
+    "paymentMethodNotOffered": "Ihre Zahlungsart ist für diese Bestellung nicht mehr verfügbar. Bitte wählen Sie eine andere.",
     "paymentInProgress": "Für diesen Warenkorb wird bereits eine Zahlung bearbeitet. Falls sie nicht durchgeht, versuchen Sie es in einigen Minuten erneut.",
     "processingOrder": "Ihre Bestellung wird verarbeitet...",
     "retry": "Erneut versuchen",
