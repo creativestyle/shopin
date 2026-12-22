@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { SALUTATION_OPTIONS } from '@config/constants'
 import { createPasswordSchema } from '../core/password'
+import { EmailSchema } from '../core/email'
 
 export const CustomerResponseSchema = z.object({
   id: z.string(),
@@ -52,7 +53,7 @@ export type ChangeCustomerPasswordRequest = z.infer<
 >
 
 export const ChangeCustomerEmailRequestSchema = z.object({
-  email: z.email('account.myAccount.changeEmail.errors.emailInvalid'),
+  email: EmailSchema,
   currentPassword: z
     .string()
     .min(1, 'account.myAccount.changeEmail.errors.currentPasswordRequired'),

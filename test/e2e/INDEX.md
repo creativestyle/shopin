@@ -132,6 +132,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a BFF error answer carries a correlation id too
   - browser code on the storefront reads the correlation id of a BFF answer
 
+#### journeys/forms/mistyped-email.spec.ts
+
+- **Mistyped e-mail address**
+  - sign-in shows the expected format and signs nobody in
+  - the billing step shows the expected format and sends no address
+
 #### journeys/locale/language-switch.spec.ts
 
 - **Language, store and currency switch**
@@ -472,9 +478,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `fieldName(labelKey)` _(this file only)_ — Label of a form field; the storefront marks required ones with a trailing `*`.
 - `addressFieldName(key)` _(this file only)_
 - `countryName(countryCode)` _(this file only)_
-- `addressForm`: `field`, `country`, `countryOption` _(this file only)_
+- `addressForm`: `field`, `country`, `countryOption` — The address form inside `scope`: its text fields by their keys under `address.form.fields`, and the country select.
 - `fillAddressFields(scope, fields)` — Fills these text fields of the address form inside `scope`, by their keys under `address.form.fields`.
 - `fillAddressForm(scope, email, address)` — Fills the address form inside `scope` with the test-data address (or `address`) and the e-mail.
+- `expectEmailFormatError(field)` — Checks an e-mail field is marked invalid and described by the message showing the expected format.
 - `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
 - `orderHistoryPage`: `list`, `orders`, `order`, `viewOrder`, `orderAgain`, `filters`, `orderNumberFilter`, `searchOrders` — The account's order list, newest first; each order is named by its number.
 - `filterOrdersByNumber(page, orderNumber)` — Filters the open order list by an order number and waits for the URL to carry it.
@@ -536,6 +543,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `PAYMENT_METHOD` — Non-default payment method, as the mock psp (the only payment integration) labels it.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
 - `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
+- `INVALID_EMAIL` — An e-mail address without its @: the shopper's typo.
 - `FORGED_HOST` — A host no site lists, sent as x-forwarded-host the way a client could forge it.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.

@@ -98,7 +98,8 @@
     "errors": {
       "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
       "internalServerError": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
-      "loadFailed": "Diese Seite konnte nicht geladen werden."
+      "loadFailed": "Diese Seite konnte nicht geladen werden.",
+      "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein, zum Beispiel name@example.com"
     }
   },
   "notFound": {
@@ -325,7 +326,6 @@
       "passwordReset": "Ihr Passwort wurde aktualisiert. Sie können sich jetzt anmelden.",
       "errors": {
         "emailRequired": "E-Mail ist erforderlich",
-        "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
         "passwordRequired": "Passwort ist erforderlich",
         "loginFailed": "Anmeldung fehlgeschlagen.",
         "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
@@ -370,7 +370,6 @@
       "errors": {
         "firstNameRequired": "Vorname ist erforderlich",
         "lastNameRequired": "Nachname ist erforderlich",
-        "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
         "dateOfBirthInvalid": "Bitte geben Sie ein gültiges Datum im Format TT-MM-JJJJ ein",
         "passwordMinLength": "Das Passwort muss mindestens {min} Zeichen lang sein",
         "passwordMaxLength": "Das Passwort darf höchstens {max} Zeichen lang sein",
@@ -425,7 +424,6 @@
       "successTitle": "E-Mail überprüfen",
       "successDescription": "Wenn ein Konto mit dieser E-Mail-Adresse existiert, erhalten Sie in Kürze einen Link zum Zurücksetzen des Passworts.",
       "errors": {
-        "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
         "forgotPasswordFailed": "Fehler beim Senden der Passwort-Zurücksetzen-E-Mail. Bitte versuchen Sie es erneut.",
         "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
         "internalServerError": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut"
@@ -534,7 +532,6 @@
         "verifyNotice": "Bitte bestätigen Sie Ihre neue E-Mail-Adresse. Sie können sich erst wieder anmelden, wenn sie bestätigt ist.",
         "verifyEmailButton": "E-Mail-Adresse bestätigen",
         "errors": {
-          "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
           "emailInUse": "Diese E-Mail-Adresse wird bereits verwendet",
           "emailUnchanged": "Das ist bereits Ihre E-Mail-Adresse",
           "currentPasswordRequired": "Aktuelles Passwort ist erforderlich",
@@ -591,8 +588,7 @@
       "postalCodeRequired": "Postleitzahl ist erforderlich",
       "cityRequired": "Stadt ist erforderlich",
       "countryRequired": "Land ist erforderlich",
-      "emailRequired": "E-Mail ist erforderlich",
-      "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein"
+      "emailRequired": "E-Mail ist erforderlich"
     },
     "form": {
       "fields": {

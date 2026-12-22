@@ -218,6 +218,7 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
             <TextInput
               {...field}
               id='email'
+              type='email'
               label={t('emailLabel')}
               required
               autoComplete='email'

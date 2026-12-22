@@ -717,7 +717,7 @@ async function sendsToBff(
 /** Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS. */
 export async function sendsNoBffRequest(
   page: Page,
-  method: 'POST' | 'DELETE',
+  method: 'POST' | 'PUT' | 'DELETE',
   route: string,
   act: () => Promise<void>
 ) {
@@ -2129,7 +2129,8 @@ const countryName = (countryCode: string) =>
   new Intl.DisplayNames([LOCALE], { type: 'region' }).of(countryCode) ??
   countryCode
 
-const addressForm = {
+/** The address form inside `scope`: its text fields by their keys under `address.form.fields`, and the country select. */
+export const addressForm = {
   field: (scope: Locator, key: string) =>
     scope.getByRole('textbox', { name: addressFieldName(key) }),
   country: (scope: Locator) =>
@@ -2164,6 +2165,14 @@ export async function fillAddressForm(
   await addressForm.countryOption(scope.page(), countryCode).click()
   await expect(addressForm.country(scope)).toContainText(
     countryName(countryCode)
+  )
+}
+
+/** Checks an e-mail field is marked invalid and described by the message showing the expected format. */
+export async function expectEmailFormatError(field: Locator) {
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(field).toHaveAccessibleDescription(
+    t('common.errors.emailInvalid')
   )
 }
 
