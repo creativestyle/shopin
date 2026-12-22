@@ -251,23 +251,24 @@ test(
       email: 'kay@example.com',
       password: 'Secret123!',
     })
+    const refreshed = refreshes.length
+
+    // past the one-second access token: the add itself refreshes it (its session cookie shows it was not the CSRF fetch)
+    await new Promise((resolve) => setTimeout(resolve, 1100))
     const added = await shopper.post('/bff/wishlist/items', {
       productId: 'kept-product',
     })
+
     assert.equal(added.status, 201)
-    const refreshed = refreshes.length
-
-    // past the one-second access token: the wishlist call itself refreshes it
-    await new Promise((resolve) => setTimeout(resolve, 1100))
-    const wishlist = await shopper.get('/bff/wishlist')
-
-    assert.equal(wishlist.status, 200)
     assert.equal(refreshes.length, refreshed + 1)
-    assert.equal(
-      sessionCookies(wishlist),
-      1,
-      'a refresh sends one session cookie'
+    assert.equal(sessionCookies(added), 1, 'a refresh sends one session cookie')
+    assert.ok(
+      !added.headers['set-cookie'].some((c) => c.startsWith('wishlist-')),
+      'the add uses the wishlist from sign-in, not a new one'
     )
+
+    const wishlist = await shopper.get('/bff/wishlist')
+    assert.equal(wishlist.status, 200)
     assert.equal(wishlist.body.id, added.body.id)
     assert.deepEqual(
       wishlist.body.items.map((i) => i.product.id),
