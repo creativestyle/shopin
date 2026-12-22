@@ -99,7 +99,6 @@
       "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
       "internalServerError": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
       "loadFailed": "Diese Seite konnte nicht geladen werden.",
-      "validationFailed": "Bitte überprüfen Sie Ihre Eingabe.",
       "emailInvalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein, zum Beispiel name@example.com"
     }
   },
@@ -195,6 +194,8 @@
       "searchByName": "Nach Name suchen",
       "clearSearchByName": "Suche nach Namen löschen",
       "priceRange": "Preis",
+      "priceMin": "Min",
+      "priceMax": "Max",
       "color": "Farbe",
       "size": "Größe",
       "brand": "Marke",

@@ -99,7 +99,6 @@
       "tooManyRequests": "Too many requests. Please wait a moment and try again.",
       "internalServerError": "Something went wrong. Please try again.",
       "loadFailed": "This page could not be loaded.",
-      "validationFailed": "Please check your input.",
       "emailInvalid": "Please enter a valid email address, for example name@example.com"
     }
   },
@@ -195,6 +194,8 @@
       "searchByName": "Search by name",
       "clearSearchByName": "Clear search by name",
       "priceRange": "Price",
+      "priceMin": "Min",
+      "priceMax": "Max",
       "color": "Color",
       "size": "Size",
       "brand": "Brand",

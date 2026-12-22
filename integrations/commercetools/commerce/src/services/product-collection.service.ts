@@ -121,7 +121,7 @@ export class ProductCollectionService {
       this.resolveCategory(productCollectionSlug, currentLanguage),
     ])
 
-    const queryFilters = buildQueryFilters(categoryId, saleOnly)
+    const queryFilters = buildQueryFilters(categoryId, prices, saleOnly)
     const attributeFilters = buildAttributeFilters(
       filters,
       currentLanguage,
@@ -131,12 +131,12 @@ export class ProductCollectionService {
       filters,
       currentLanguage,
       filterableAttributes,
-      prices.priceCurrency,
+      prices,
       priceMin,
       priceMax
     )
-    const sortExpressions = buildSortExpressions(sort, currentLanguage)
-    const facets = buildFacets(currentLanguage, filterableAttributes)
+    const sortExpressions = buildSortExpressions(sort, currentLanguage, prices)
+    const facets = buildFacets(currentLanguage, filterableAttributes, prices)
 
     const baseQuery =
       queryFilters.length === 1 ? queryFilters[0] : { and: queryFilters }
