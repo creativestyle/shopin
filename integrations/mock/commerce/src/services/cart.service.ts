@@ -68,6 +68,7 @@ import { MOCK_API, type MockApi } from '../client/client.module'
 import {
   MockSessionService,
   customerOwner,
+  getOwnerCustomer,
   guestOwner,
   onSignIn,
   onSignUp,
@@ -112,6 +113,8 @@ export const MOCK_DISCOUNT_CODES: Record<
       // What it comes off, as a commercetools cart discount's target: lineItems, shipping or totalPrice
       target?: 'items' | 'shipping' | 'total'
       minSubtotalInCents?: number
+      // Limited to members of this customer group
+      customerGroupId?: string
     }
   | { reason: NonNullable<DiscountCodeResponse['reason']> }
 > = {
@@ -119,6 +122,8 @@ export const MOCK_DISCOUNT_CODES: Record<
   SAVE5: { discountInCents: 500 },
   // Applies while the items sum to 100.00 or more; fewer items make it stop applying
   OVER100: { discountInCents: 1000, minSubtotalInCents: 10000 },
+  // For customers in this group only; leaving it makes the code stop applying at the next cart change
+  MEMBERS10: { discountInCents: 1000, customerGroupId: 'mock-members' },
   // Off the shipping price, once a delivery method is chosen
   SHIP2: { discountInCents: 200, target: 'shipping' },
   // Off items and shipping together
@@ -137,6 +142,12 @@ const mockDiscountCode = (code: string) =>
     ? MOCK_DISCOUNT_CODES[code]
     : undefined
 
+/** Whether the cart's owner is in the customer group; a guest is in none. */
+const isOwnerInGroup = (cartId: string, groupId: string) =>
+  getOwnerCustomer(cartOwnerStore.get(cartId))?.customerGroupIds?.includes(
+    groupId
+  ) ?? false
+
 /** The cart with these codes, each applied or not with its reason; each discount at most what it comes off. */
 function withDiscountCodes(
   cart: CartResponse,
@@ -149,7 +160,12 @@ function withDiscountCodes(
       return { id, code, applied: false, reason: fixture.reason }
     }
     const minSubtotal = fixture?.minSubtotalInCents ?? 0
-    if (!fixture || cart.subtotal.regularPriceInCents < minSubtotal) {
+    const groupId = fixture?.customerGroupId
+    if (
+      !fixture ||
+      cart.subtotal.regularPriceInCents < minSubtotal ||
+      (groupId && !isOwnerInGroup(cart.id, groupId))
+    ) {
       return { id, code, applied: false, reason: 'notApplicable' }
     }
     offered[fixture.target ?? 'items'] += fixture.discountInCents

@@ -1,3 +1,4 @@
+export * from './mock-customer-hooks.controller'
 export * from './mock-order-hooks.controller'
 export * from './mock-stock-hooks.controller'
 export * from './ship-order'

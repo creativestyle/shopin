@@ -160,6 +160,18 @@ What else the project lacks is named in one error before any test runs. The gues
 
 `npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections. It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock.
 
+## Customer groups
+
+`GET /bff/customer/me` returns the ids of every group the signed-in customer is assigned to as `customerGroupIds`, `[]` for none, and `null` instead of a customer for a guest. They come from the customer's `customerGroupAssignments`; the single legacy `customerGroup` is not read. commercetools recommends using [only the assignments](https://docs.commercetools.com/api/customers-apis-overview) in new projects.
+
+A cart discount for members needs no code: commercetools checks the cart's customer itself. Limit it with this cart predicate, with your group's key:
+
+```
+customer.customerGroupAssignments.customerGroup.key contains "members"
+```
+
+A predicate on `customer.customerGroup` reads the legacy field and misses customers who have only assignments ([migration guide](https://docs.commercetools.com/guides/migration-guides/multiple-customer-groups)).
+
 ## Synthetic orders
 
 An order a synthetic check places is flagged by its customer, never by the `x-synthetic-traffic` header (any client can send a header; that one only tags logs and spans). Synthetic checks that order on a real project sign in as a test account in the customer group `synthetic-checks`:
