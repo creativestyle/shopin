@@ -65,6 +65,15 @@ describe('mock stock on the product page', () => {
     assert.ok(product.variants.every((v) => v.availableQuantity === 0))
   })
 
+  it('has one unit of the last-unit product’s default variant and none of any other', async () => {
+    const { product } = await products().getProduct(STOCK_PRODUCTS.lastUnit)
+    const [first, ...rest] = product.variants ?? []
+
+    assert.equal(product.variantId, first?.id)
+    assert.equal(first?.availableQuantity, 1)
+    assert.ok(rest.every((v) => v.availableQuantity === 0))
+  })
+
   it('tracks no stock of any other product', async () => {
     const { product } = await products().getProduct('e2e-regular-product')
 
@@ -396,18 +405,55 @@ describe('mock paid order and stock', () => {
     ])
   })
 
-  it('orders a cart within the stock without deducting it, so the fixtures stay as they are', async () => {
+  it('takes an order off the stock, every line of the variant, so the next cart finds it sold out', async () => {
     const { productId, variantId } = await partlySoldOut()
     const { order } = await cartReadyToOrder([
-      { productId, variantId, quantity: PARTLY_SOLD_OUT_STOCK },
+      { productId, quantity: 1 },
+      { productId, variantId, quantity: PARTLY_SOLD_OUT_STOCK - 1 },
     ])
 
     assert.ok(await order())
     const { product } = await products().getProduct(
       STOCK_PRODUCTS.partlySoldOut
     )
+    assert.equal(product.variants?.[0]?.availableQuantity, 0)
+    const service = createCartService()
+    const { id } = await service.createCart()
+    await assert.rejects(
+      service.addToCart(id, productId, variantId, 1),
+      (error) =>
+        error instanceof InsufficientStockError && error.availableQuantity === 0
+    )
+  })
+
+  it('leaves the stock as it was when it refuses the order', async () => {
+    const { productId, variantId } = await partlySoldOut()
+    const { order } = await cartReadyToOrder([
+      { productId, variantId, quantity: PARTLY_SOLD_OUT_STOCK },
+    ])
+    setStock(variantId, 1)
+
+    await order().catch(() => undefined)
+
     assert.equal(
-      product.variants?.[0]?.availableQuantity,
+      (await products().getProduct(STOCK_PRODUCTS.partlySoldOut)).product
+        .variants?.[0]?.availableQuantity,
+      1
+    )
+  })
+
+  it('restores the fixture’s stock once the hook clears it', async () => {
+    const { productId, variantId } = await partlySoldOut()
+    const { order } = await cartReadyToOrder([
+      { productId, variantId, quantity: 1 },
+    ])
+    assert.ok(await order())
+
+    setStock(variantId)
+
+    assert.equal(
+      (await products().getProduct(STOCK_PRODUCTS.partlySoldOut)).product
+        .variants?.[0]?.availableQuantity,
       PARTLY_SOLD_OUT_STOCK
     )
   })

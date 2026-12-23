@@ -30,6 +30,8 @@ const MOCK_MULTI_VARIANT_PRODUCT = {
 
 // The mock's STOCK_PRODUCTS (integrations/mock/commerce): its default variant 1 has stock, every other one is sold out
 const MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH = '/p/e2e-partly-sold-out?variantId=1'
+// Its STOCK_PRODUCTS.lastUnit: one unit of its default variant, every other sold out; only one journey changes it
+const MOCK_LAST_UNIT_PRODUCT_PATH = '/p/e2e-last-unit'
 
 // The mock names products and slugs alike in every locale
 const MOCK_LOCALIZED_PRODUCT = {
@@ -73,6 +75,7 @@ export const MOCK_DATA: IntegrationTestData = {
     regularProductPath: '/p/e2e-regular-product',
     multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
     partlySoldOutProductPath: MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH,
+    lastUnitProductPath: MOCK_LAST_UNIT_PRODUCT_PATH,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
@@ -90,6 +93,10 @@ export const MOCK_DATA: IntegrationTestData = {
     deliveryMethod: {
       option: 'DHL Express Delivery',
       name: 'DHL Express Delivery',
+    },
+    otherDeliveryMethod: {
+      option: 'DHL Standard Delivery',
+      name: 'DHL Standard Delivery',
     },
     discountCode: MOCK_DISCOUNT_CODE,
     orderDiscountCode: MOCK_ORDER_DISCOUNT_CODE,
@@ -121,6 +128,7 @@ export const MOCK_DATA: IntegrationTestData = {
     regularProductPath: '/p/e2e-regular-product',
     multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
     partlySoldOutProductPath: MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH,
+    lastUnitProductPath: MOCK_LAST_UNIT_PRODUCT_PATH,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
@@ -138,6 +146,10 @@ export const MOCK_DATA: IntegrationTestData = {
     deliveryMethod: {
       option: 'DHL Expresslieferung',
       name: 'DHL Expresslieferung',
+    },
+    otherDeliveryMethod: {
+      option: 'DHL Standardlieferung',
+      name: 'DHL Standardlieferung',
     },
     discountCode: MOCK_DISCOUNT_CODE,
     orderDiscountCode: MOCK_ORDER_DISCOUNT_CODE,
