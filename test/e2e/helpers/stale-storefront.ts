@@ -1,8 +1,3 @@
-/**
- * A storefront of its own on the E2E build, in front of a BFF that can stop answering. Its clock runs a day ahead of
- * its Data Cache, so every cached read is stale at once, and none of its timeouts is longer than 3 s.
- */
-
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
@@ -23,6 +18,10 @@ const PRELOAD = `
   AbortSignal.timeout = (ms) => timeout(Math.min(ms, 3_000))
 `
 
+/**
+ * A storefront of its own on the E2E build, in front of a BFF that can stop answering. Its clock runs a day ahead of
+ * its Data Cache, so every cached read is stale at once, and none of its timeouts is longer than 3 s.
+ */
 export async function startStaleStorefront() {
   const answer = createHandler()
   let hanging = false
@@ -56,6 +55,8 @@ export async function startStaleStorefront() {
       },
     }
   )
+  // Listened for from the start: it may exit before stop(), e.g. when its port is taken
+  const exited = once(app, 'exit')
   return {
     /** The cart page's status, 0 while the server starts. Dynamic: every request renders it from the cached reads. */
     cartStatus: () =>
@@ -73,7 +74,6 @@ export async function startStaleStorefront() {
       bff.closeAllConnections()
       bff.close()
       // Its port must be free for a retry
-      const exited = once(app, 'exit')
       app.kill('SIGKILL')
       await exited
     },

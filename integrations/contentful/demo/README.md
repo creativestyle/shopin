@@ -2,6 +2,8 @@
 
 SHOPin's Contentful demo state: the content model (pages, teasers, top bar, footer), the locales and the demo pages, top bar and footer, as one space export in [snapshot/space.json](./snapshot/space.json). It loads with [Contentful's import tool](https://github.com/contentful/contentful-import) into an empty space, so `@integrations/contentful-cms` can serve pages and layout.
 
+The demo pages show and link to products and categories of the commercetools demo project: with the mock as commerce, their product carousels are empty and those links open the not-found page.
+
 ## Load the demo state
 
 ```bash
