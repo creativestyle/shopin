@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { CATEGORIES } from "@core/integration-kit";
 import { REQUIRED_CATEGORIES, SETTINGS } from "@core/integration-kit/core";
 import { ReturnsSettingsSchema } from "@core/contracts/order/return";
-import { findIntegrations } from "./setup.mjs";
+import { findIntegrations, loadConfig } from "./setup.mjs";
 import { REPO } from "./test-shop.mjs";
 
 const DOC = "docs/shop-config.md";
@@ -35,7 +35,10 @@ function documentedRows() {
 }
 
 async function rowsOfTheCode() {
-  const { available, errors } = await findIntegrations(REPO);
+  const { available, errors } = await findIntegrations(
+    REPO,
+    await loadConfig(REPO),
+  );
   assert.deepEqual(errors, []);
   return [
     ...Object.entries(SETTINGS).map(([key, setting]) =>

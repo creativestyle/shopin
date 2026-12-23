@@ -781,7 +781,10 @@ test("several integrations in one category need the demo", () => {
 // --- the repository's descriptors ---
 
 test("every descriptor in the repository loads and sits in the folder of its category", async () => {
-  const { available: found, errors } = await findIntegrations(REPO);
+  const { available: found, errors } = await findIntegrations(
+    REPO,
+    await loadConfig(REPO),
+  );
   assert.deepEqual(errors, []);
   assert.ok(found.length > 0);
   for (const { path, descriptor } of found) {
@@ -792,8 +795,11 @@ test("every descriptor in the repository loads and sits in the folder of its cat
   }
 });
 
-test("every descriptor marks its secrets, by names it declares, and the mock's mark it as one", async () => {
-  const { available: found } = await findIntegrations(REPO);
+test("every descriptor marks its secrets, by names it declares; the mock's are marked as a mock, and none with secrets is", async () => {
+  const { available: found } = await findIntegrations(
+    REPO,
+    await loadConfig(REPO),
+  );
   for (const { id, path, descriptor: d } of found) {
     const names = [...d.env, ...(d.optionalEnv ?? [])];
     const secrets = d.secrets ?? [];
@@ -805,7 +811,14 @@ test("every descriptor marks its secrets, by names it declares, and the mock's m
     )) {
       assert.ok(secrets.includes(name), `${path}: list ${name} in secrets`);
     }
-    assert.equal(d.mock === true, id === "mock", `${path}: mock`);
+    if (id === "mock") {
+      assert.equal(d.mock, true, `${path}: set mock: true`);
+    }
+    // a stand-in of the shop's own may be marked too; one that needs a secret serves a real platform
+    assert.ok(
+      !(d.mock && secrets.length),
+      `${path}: remove mock: true, it has secrets`,
+    );
   }
 });
 

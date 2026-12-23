@@ -18,8 +18,10 @@ In the copy:
   script are only for faker (an ESM package): drop them too.
 - `src/descriptor.ts`: your platform's `name` and `description`, the `env` names it reads (setup lists those
   missing from `.env`), which of them are `secrets` (the shop config refuses a key named like one), its `options`, each
-  with a row in [shop-config.md](shop-config.md). A stand-in that must not serve a real shop sets `mock: true`. Its variables go into `.env.example` in a block whose title names
-  `integrations/<vendor>`, so setup can drop the block when the vendor is removed and the setup test checks it.
+  with a row in [shop-config.md](shop-config.md). Remove `mock: true`: with it the BFF does not start in production.
+  Only a stand-in that must not serve a real shop, and needs no secrets, keeps it. Its variables go into
+  `.env.example` in a block whose title names `integrations/<vendor>`, so setup can drop the block when the vendor is
+  removed and the setup test checks it.
 - `src/index.ts`: export `integration` with your module, its port token and a `classifyError` that reads your
   platform's errors (`not-found`, `conflict`, `bad-request`, `bad-gateway`, `unavailable`, `timeout`,
   `rate-limited`: a 429, which the shopper gets as a 503 and the circuit breaker does not count; `PortErrorKind`).
