@@ -67,7 +67,12 @@ describe('commercetools buildSortExpressions', () => {
   }
 
   it('gives every offered sort option its own expression', () => {
-    const sorts = SORT_OPTIONS_BY_LISTING.search
+    const sorts = [
+      ...new Set([
+        ...SORT_OPTIONS_BY_LISTING.search,
+        ...SORT_OPTIONS_BY_LISTING.category,
+      ]),
+    ]
     const expressions = sorts.map((sort) =>
       JSON.stringify(buildSortExpressions(sort, 'en-US', PRICES))
     )

@@ -3,7 +3,11 @@ import type {
   SearchSortOrder,
 } from '@commercetools/platform-sdk'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
-import { SORT_OPTIONS, type SortOption } from '@config/constants'
+import {
+  OPTIONAL_SORT_OPTIONS,
+  SORT_OPTIONS,
+  type ListingSortOption,
+} from '@config/constants'
 import type { FilterableAttribute } from '../mappers/product-collection'
 import type { PriceSelection } from '../config/stores'
 import { onSaleIn, priceScope, SHOWN_AMOUNT } from './price-scope'
@@ -148,7 +152,7 @@ export function buildFacets(
 }
 
 export function buildSortExpressions(
-  sort: SortOption,
+  sort: ListingSortOption,
   language: string,
   prices: PriceSelection
 ): SearchSorting[] {
@@ -181,6 +185,12 @@ export function buildSortExpressions(
       return [{ field: 'name', language, order: desc }]
     case SORT_OPTIONS.NEWEST:
       return [{ field: 'createdAt', order: desc }]
+    case OPTIONAL_SORT_OPTIONS.BEST_SELLING:
+      // Best sellers lead by their units (bestSellingPage); the rest, and equal units, newest first, then by id
+      return [
+        { field: 'createdAt', order: desc },
+        { field: 'id', order: asc },
+      ]
     default: {
       // A new sort option fails to compile here until commercetools sorts by it
       const unsupported: never = sort

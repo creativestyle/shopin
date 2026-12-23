@@ -33,6 +33,10 @@ export const descriptor = defineIntegration({
         "The inventory mode of new carts: 'ReserveOnOrder' checks and deducts stock when the order is created, so an order for more than the available stock is refused; 'TrackOnly' deducts it without checking; 'None' leaves stock alone. A cart keeps the mode it was created with.",
       default: 'ReserveOnOrder',
     },
+    bestSellingDays: {
+      description:
+        'Offers the best-selling sort on category listings, by the units sold in this many days (1 to 365), counted from order messages and a scheduled reconciliation against orders (see the README). Left out, the sort is not offered.',
+    },
   },
   // The demo project's stores
   demo: { storeKeys: { 'en-US': 'us-store', 'de-DE': 'eu-store' } },

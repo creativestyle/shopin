@@ -8,8 +8,10 @@ import type { Filters } from '@core/contracts/product-collection/product-collect
 import {
   ITEMS_PER_PAGE,
   MIN_PAGE,
+  OPTIONAL_SORT_OPTIONS,
   defaultSort,
-  type SortOption,
+  type ListingSortOption,
+  type OptionalSortOption,
 } from '@config/constants'
 import type { Category, LocalizedString } from '@commercetools/platform-sdk'
 import { getLocalizedString } from '../helpers/get-localized-string'
@@ -21,6 +23,7 @@ import {
   buildAttributeFilters,
 } from '../helpers/product-collection-filters'
 import { CommercetoolsStores } from '../config/stores'
+import { BestSelling } from '../config/best-selling'
 import { assortmentFilter } from '../helpers/assortment'
 import { executeFacetedSearch } from '../helpers/faceted-search'
 import { mapCategoryTree } from '../mappers/product-collection'
@@ -30,12 +33,18 @@ import { FilterableAttributesCacheService } from './filterable-attributes-cache.
 
 @Injectable({ scope: Scope.REQUEST })
 export class ProductCollectionService {
+  /** Best-selling, while the shop config names `bestSellingDays` */
+  readonly sorts: readonly OptionalSortOption[]
+
   constructor(
     @Inject(COMMERCETOOLS_CLIENT) private readonly client: Client,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
     private readonly filterableAttributesCache: FilterableAttributesCacheService,
-    private readonly stores: CommercetoolsStores
-  ) {}
+    private readonly stores: CommercetoolsStores,
+    private readonly bestSelling: BestSelling = { counter: undefined }
+  ) {
+    this.sorts = bestSelling.counter ? [OPTIONAL_SORT_OPTIONS.BEST_SELLING] : []
+  }
 
   private async resolveCategory(
     slug: string,
@@ -101,7 +110,7 @@ export class ProductCollectionService {
     productCollectionSlug: string,
     page: number = MIN_PAGE,
     limit: number = ITEMS_PER_PAGE,
-    sort: SortOption = defaultSort('category'),
+    sort: ListingSortOption = defaultSort('category'),
     filters?: Filters,
     saleOnly: boolean = false,
     priceMin?: number,
@@ -114,11 +123,15 @@ export class ProductCollectionService {
       assortment,
       filterableAttributes,
       { category, categoryId, categoryTree, allCategories, slugByLocale },
+      bestSellers,
     ] = await Promise.all([
       this.stores.priceSelection(currentLanguage),
       this.stores.assortment(currentLanguage).then(assortmentFilter),
       this.filterableAttributesCache.getFilterableAttributes(),
       this.resolveCategory(productCollectionSlug, currentLanguage),
+      sort === OPTIONAL_SORT_OPTIONS.BEST_SELLING
+        ? this.bestSelling.counter?.bestSellers()
+        : undefined,
     ])
 
     const queryFilters = buildQueryFilters(categoryId, prices, saleOnly)
@@ -172,6 +185,7 @@ export class ProductCollectionService {
       offset,
       filterableAttributes,
       assortment,
+      bestSellers,
     })
 
     const breadcrumb = buildCategoryBreadcrumb(

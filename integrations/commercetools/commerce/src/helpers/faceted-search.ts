@@ -18,7 +18,9 @@ import {
 import { mapProjectionsToCards } from '../mappers/search-results'
 import { fetchProjectionsByIds } from './fetch-projections'
 import type { PriceSelection } from '../config/stores'
+import type { BestSeller } from '../sales/sales-counter'
 import { withAssortment } from './assortment'
+import { bestSellingPage, type IdSearch } from './best-selling-page'
 
 export interface FacetedSearchParams {
   client: Client
@@ -39,6 +41,8 @@ export interface FacetedSearchParams {
   filterableAttributes: FilterableAttribute[]
   /** The store's assortment criterion, when it has one */
   assortment?: _SearchQuery
+  /** Sorted best-selling: these lead the page (`bestSellingPage`), and `sortExpressions` order the rest */
+  bestSellers?: readonly BestSeller[]
 }
 
 export interface FacetedSearchResult {
@@ -88,29 +92,52 @@ export async function executeFacetedSearch(
     storeKey,
     filterableAttributes,
     assortment,
+    bestSellers,
   } = params
   const { offset, limit } = params.searchWindow
     ? withinSearchWindow(params.offset, params.limit)
     : params
   const facets = params.facets.map(withValueLimit)
+  const postFilter = postFilters.length > 0 && {
+    postFilter:
+      postFilters.length === 1 ? postFilters[0] : { and: postFilters },
+  }
 
+  // Best-selling: this search gives the facets and the total, bestSellingPage the page
   const mainSearchPromise = client
     .products()
     .search()
     .post({
       body: {
         query: withAssortment(baseQuery, assortment),
-        ...(postFilters.length > 0 && {
-          postFilter:
-            postFilters.length === 1 ? postFilters[0] : { and: postFilters },
-        }),
+        ...postFilter,
         facets,
         sort: sortExpressions,
-        limit,
-        offset,
+        limit: bestSellers ? 0 : limit,
+        offset: bestSellers ? 0 : offset,
       },
     })
     .execute()
+
+  const idSearch: IdSearch = async (query, from, size) => {
+    const { body } = await client
+      .products()
+      .search()
+      .post({
+        body: {
+          query: withAssortment(query, assortment),
+          ...postFilter,
+          sort: sortExpressions,
+          limit: size,
+          offset: from,
+        },
+      })
+      .execute()
+    return { ids: (body.results ?? []).map((r) => r.id), total: body.total }
+  }
+  const pagePromise = bestSellers
+    ? bestSellingPage(idSearch, baseQuery, bestSellers, offset, limit)
+    : Promise.resolve(undefined)
 
   const countsPromise = hasActiveFilters
     ? client
@@ -126,9 +153,10 @@ export async function executeFacetedSearch(
         .execute()
     : Promise.resolve(null)
 
-  const [searchResponse, countsResponse] = await Promise.all([
+  const [searchResponse, countsResponse, bestSellingIds] = await Promise.all([
     mainSearchPromise,
     countsPromise,
+    pagePromise,
   ])
 
   const facetResults = mergeFacetCounts(
@@ -138,7 +166,7 @@ export async function executeFacetedSearch(
 
   const results = searchResponse.body.results || []
   const total = searchResponse.body.total ?? 0
-  const ids = results.map((r) => r.id)
+  const ids = bestSellingIds ?? results.map((r) => r.id)
 
   const projections = ids.length
     ? await fetchProjectionsByIds(client, ids, language, prices, storeKey)
