@@ -48,6 +48,7 @@ serves the services in `AllAuthServices` (`core/contracts/src/core/data-source-i
 `integrations/mock/auth` is the smallest one to start from, but it is the mock's own sign-in. In a copy for an outside
 sign-in:
 
+- drop `mock: true` from the descriptor: with it the BFF does not start in production;
 - drop `requires` from the descriptor: without it, the sign-in is linked as above and works with any commerce whose
   `CustomerLinkService` finds and creates customers;
 - drop `@integrations/mock-core` (another vendor's core, which the boundary lint refuses) and its module: accounts

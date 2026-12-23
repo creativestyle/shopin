@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
@@ -336,8 +337,8 @@ export class PaymentService {
    * the provider's notification and the shopper's return may come in either order, and both end with the same order.
    * A payment the cart's order does not name (another paid it, or the order was refused) is marked refund due, logged,
    * then cancelled or refunded through the payment integration and recorded as given back: unordered (`givenBack`
-   * false while a failure other than a refusal leaves it to give back). `params`: the query of the shopper's return,
-   * if it is one.
+   * false while a failure other than a refusal leaves it to give back). A refused mark is logged and rejects with 503,
+   * so the provider sends the notification again. `params`: the query of the shopper's return, if it is one.
    */
   async settle(
     paymentId: string,
@@ -367,6 +368,24 @@ export class PaymentService {
             throw error
           }
           return paidOrderService.markRefundDue(result.cartId, confirmed)
+        })
+        .catch((error: unknown) => {
+          if (
+            error instanceof HttpException &&
+            error.getStatus() >= 400 &&
+            error.getStatus() < 500
+          ) {
+            // Neither ordered nor given back, and asking again won't mark it: an operator needs the ids
+            this.logger.error(
+              { paymentId, cartId: result.cartId, error },
+              'Payment not marked for a refund'
+            )
+            throw new ServiceUnavailableException(
+              'The payment is not marked for a refund yet',
+              { cause: error }
+            )
+          }
+          throw error
         })
       // Read once more: a settle of this payment racing the mark may have ordered the cart after all
       const now = await paidOrderService.findOrder(result.cartId)

@@ -17,8 +17,11 @@ In the copy:
   drop `@faker-js/faker` and `@integrations/mock-core`, add your platform's SDK. The `NODE_OPTIONS` in its `test`
   script are only for faker (an ESM package): drop them too.
 - `src/descriptor.ts`: your platform's `name` and `description`, the `env` names it reads (setup lists those
-  missing from `.env`), its `options`. Its variables go into `.env.example` in a block whose title names
-  `integrations/<vendor>`, so setup can drop the block when the vendor is removed and the setup test checks it.
+  missing from `.env`), which of them are `secrets` (the shop config refuses a key named like one), its `options`, each
+  with a row in [shop-config.md](shop-config.md). Remove `mock: true`: with it the BFF does not start in production.
+  Only a stand-in that must not serve a real shop, and needs no secrets, keeps it. Its variables go into
+  `.env.example` in a block whose title names `integrations/<vendor>`, so setup can drop the block when the vendor is
+  removed and the setup test checks it.
 - `src/index.ts`: export `integration` with your module, its port token and a `classifyError` that reads your
   platform's errors (`not-found`, `conflict`, `bad-request`, `bad-gateway`, `unavailable`, `timeout`,
   `rate-limited`: a 429, which the shopper gets as a 503 and the circuit breaker does not count; `PortErrorKind`).
@@ -104,7 +107,8 @@ removes it in turn without further setup.
 `commerceContract` from `@core/integration-kit/testing` walks a shopper's path through every method (catalog, a
 guest cart through checkout, a customer linked from an outside sign-in with addresses and a wishlist, an order and
 its return). It returns every answer that does not parse, every call that throws, and every write that did not take
-effect (a line not added, an address not stored, an order not listed). The mock runs it in
+effect (a line not added, an address not stored, an order not listed). An unknown product or category slug must
+answer 404, and a listed product must answer the slug its card links. The mock runs it in
 `integrations/mock/commerce/src/__tests__/contract.spec.ts`, which builds the module with Nest's testing module and
 stand-ins for what the BFF provides (language, the commerce session's owner, a logger).
 
