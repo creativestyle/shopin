@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { FC, useState } from 'react'
+import { FC, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useCustomerAddresses } from './customer-use-customer-addresses'
 import {
   sortAddresses,
@@ -30,6 +30,21 @@ import { AddressBase } from '@core/contracts/address/address-base'
 import PlusIcon from '@/public/icons/plus.svg'
 import { ErrorDisplay } from '@/components/ui/error-display'
 import { CustomerAddressesSkeleton } from './customer-addresses-skeleton'
+import { focusFellToPage } from '@/lib/focus'
+
+/** The address shown after the removed one, else the one before it, among those still listed. */
+function addressAfterRemoval(
+  shownOrder: string[],
+  removedId: string,
+  remainingIds: string[]
+) {
+  const index = shownOrder.indexOf(removedId)
+  const isRemaining = (id: string) => remainingIds.includes(id)
+  return (
+    shownOrder.slice(index + 1).find(isRemaining) ??
+    shownOrder.slice(0, index).reverse().find(isRemaining)
+  )
+}
 
 export const CustomerAddresses: FC = () => {
   const t = useTranslations('account.myAccount')
@@ -52,23 +67,78 @@ export const CustomerAddresses: FC = () => {
     AddressResponse | undefined
   >(undefined)
   const [formState, setFormState] = useState({ isDirty: false })
+  const sheetOpenerRef = useRef<HTMLElement | null>(null)
+  const addButtonRef = useRef<HTMLButtonElement>(null)
+  const deleteButtons = useRef(new Map<string, HTMLButtonElement>())
+  const removal = useRef<{ id: string; shownOrder: string[] } | null>(null)
 
-  const handleCreate = () => {
+  const sortedAddresses = sortAddresses(
+    addresses,
+    defaultShippingAddressId,
+    defaultBillingAddressId
+  )
+  const shownOrder = sortedAddresses.flatMap(({ id }) => (id ? [id] : []))
+
+  // Waits for the removed card to leave the list, so focus lands on what stays
+  useEffect(() => {
+    const pending = removal.current
+    if (!pending || shownOrder.includes(pending.id)) {
+      return
+    }
+    removal.current = null
+    if (!focusFellToPage()) {
+      return
+    }
+    const nextId = addressAfterRemoval(
+      pending.shownOrder,
+      pending.id,
+      shownOrder
+    )
+    const target = nextId
+      ? deleteButtons.current.get(nextId)
+      : addButtonRef.current
+    target?.focus()
+  }, [shownOrder])
+
+  const handleCreate = (event: MouseEvent<HTMLButtonElement>) => {
+    sheetOpenerRef.current = event.currentTarget
     setEditingAddress(undefined)
     setOpen(true)
   }
 
-  const handleEdit = (address: AddressResponse) => {
+  const handleEdit = (address: AddressResponse, opener: HTMLElement) => {
+    sheetOpenerRef.current = opener
     setEditingAddress(address)
     setOpen(true)
   }
+
+  const handleRemoved = (addressId: string) => {
+    removal.current = { id: addressId, shownOrder }
+  }
+
+  const registerDeleteButton =
+    (addressId?: string) => (button: HTMLButtonElement | null) => {
+      if (!button || !addressId) {
+        return
+      }
+      deleteButtons.current.set(addressId, button)
+      return () => {
+        deleteButtons.current.delete(addressId)
+      }
+    }
 
   const handleSuccess = () => {
     setOpen(false)
     setEditingAddress(undefined)
   }
 
+  const isSaving = isAddAddressPending || isUpdateAddressPending
+  const isUnchangedEdit = !!editingAddress && !formState.isDirty
+
   const handleFormSubmit = async (data: AddressBase) => {
+    if (isSaving || isUnchangedEdit) {
+      return
+    }
     const isEditing = !!editingAddress
     const addressData = {
       ...data,
@@ -93,12 +163,6 @@ export const CustomerAddresses: FC = () => {
     return <ErrorDisplay>{t('addresses.loadError')}</ErrorDisplay>
   }
 
-  const sortedAddresses = sortAddresses(
-    addresses,
-    defaultShippingAddressId,
-    defaultBillingAddressId
-  )
-
   return (
     <>
       <div className='grid grid-cols-1 gap-4 xl:grid-cols-2'>
@@ -113,11 +177,14 @@ export const CustomerAddresses: FC = () => {
               isDefaultShipping={address.id === defaultShippingAddressId}
               isDefaultBilling={address.id === defaultBillingAddressId}
               onEdit={handleEdit}
+              onRemoved={handleRemoved}
+              deleteButtonRef={registerDeleteButton(address.id)}
             />
           ))}
       </div>
       <div className='mt-8'>
         <Button
+          ref={addButtonRef}
           variant='secondary'
           className='w-full xl:w-auto'
           onClick={handleCreate}
@@ -138,6 +205,7 @@ export const CustomerAddresses: FC = () => {
         >
           <SheetContent
             className='w-full max-w-xl'
+            restoreFocusRef={sheetOpenerRef}
             onPointerDownOutside={(e) => e.preventDefault()}
             onInteractOutside={(e) => e.preventDefault()}
             aria-describedby={undefined}
@@ -175,19 +243,14 @@ export const CustomerAddresses: FC = () => {
               )}
             </SheetBody>
             <SheetFooter>
+              {/* aria-disabled keeps it focusable and announced; the submit handler ignores presses */}
               <Button
                 type='submit'
                 form='customer-address-form'
                 className='w-full'
-                disabled={
-                  isAddAddressPending ||
-                  isUpdateAddressPending ||
-                  (editingAddress && !formState.isDirty)
-                }
+                aria-disabled={isSaving || isUnchangedEdit || undefined}
               >
-                {isAddAddressPending || isUpdateAddressPending
-                  ? t('saving')
-                  : t('save')}
+                {isSaving ? t('saving') : t('save')}
               </Button>
             </SheetFooter>
           </SheetContent>

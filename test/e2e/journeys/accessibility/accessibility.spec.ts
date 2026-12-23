@@ -1,8 +1,9 @@
 /**
  * Accessibility: axe's WCAG 2.2 A and AA rules, and the contrast axe does not
- * measure, on the key pages and the account and order pages, with the main
- * menu, the search and the add-to-cart sheet open, and with form errors and a
- * refused promo code shown. Any violation fails.
+ * measure, on the key pages (the not-found page among them) and the account
+ * and order pages, with the main menu, the search and the add-to-cart sheet
+ * open, and with form errors and a refused promo code shown. Any violation
+ * fails.
  */
 
 import { expectNoAccessibilityViolations } from '../support/a11y'
@@ -32,6 +33,7 @@ import {
   expectEmailFormatError,
   expectOrderList,
   findProductUrl,
+  notFoundPage,
   openMainMenu,
   openRoute,
   openSearch,
@@ -51,8 +53,10 @@ import {
 } from '../support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
-/** A test that places an order through the BFF, paid on the mock psp. */
-const ORDER_TAGS = [...TAGS, '@mock-psp', '@places-order']
+/** A test that signs in. */
+const ACCOUNT_TAGS = [...TAGS, '@sign-in']
+/** A test that signs in and places an order through the BFF, paid on the mock psp. */
+const ORDER_TAGS = [...ACCOUNT_TAGS, '@mock-psp', '@places-order']
 
 test.describe('Accessibility', { tag: '@accessibility' }, () => {
   test('the home page breaks no rule', { tag: TAGS }, async ({ page }) => {
@@ -64,6 +68,14 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
   test('a category page breaks no rule', { tag: TAGS }, async ({ page }) => {
     await openRoute(page, ROUTES.category)
     await expect(productList.tiles(page)).not.toHaveCount(0)
+
+    await expectNoAccessibilityViolations(page)
+  })
+
+  test('the not-found page breaks no rule', { tag: TAGS }, async ({ page }) => {
+    // Where every sign-in and account URL of a shop without sign-in leads
+    await page.goto(ROUTES.unknownProduct)
+    await expect(notFoundPage.heading(page)).toBeVisible()
 
     await expectNoAccessibilityViolations(page)
   })
@@ -126,12 +138,16 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
     }
   )
 
-  test('the sign-in page breaks no rule', { tag: TAGS }, async ({ page }) => {
-    await openRoute(page, ROUTES.signIn)
-    await expect(authPages.signInButton(page)).toBeVisible()
+  test(
+    'the sign-in page breaks no rule',
+    { tag: [...TAGS, '@sign-in'] },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.signIn)
+      await expect(authPages.signInButton(page)).toBeVisible()
 
-    await expectNoAccessibilityViolations(page)
-  })
+      await expectNoAccessibilityViolations(page)
+    }
+  )
 
   freshAccountTest(
     'the account overview with an order breaks no rule',
@@ -147,7 +163,7 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
 
   signedInTest(
     'my data with errors in the e-mail form breaks no rule',
-    { tag: TAGS },
+    { tag: ACCOUNT_TAGS },
     async ({ page }) => {
       await openRoute(page, ROUTES.accountMyData)
       const email = changeEmailForm.field(page, 'newEmail')
@@ -161,7 +177,7 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
 
   freshAccountTest(
     'the address book with a default address breaks no rule',
-    { tag: TAGS },
+    { tag: ACCOUNT_TAGS },
     async ({ page, freshAccount }) => {
       await saveAddress(page, freshAccount.email, { asDefault: true })
       await openRoute(page, ROUTES.accountAddresses)

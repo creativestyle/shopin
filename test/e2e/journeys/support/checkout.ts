@@ -16,24 +16,37 @@ import {
   setMockStock,
   signInThroughBff,
 } from './bff-api'
-import { ALLOWS_ORDERS, PLACES_ORDER_TAG, type Account } from './fixtures'
+import {
+  ALLOWS_ORDERS,
+  PLACES_ORDER_TAG,
+  SIGNS_IN,
+  type Account,
+} from './fixtures'
 import {
   addToBasket,
   addToCartDialog,
   atPath,
   cartPage,
   checkoutPages,
+  declineOnDemoPaymentPage,
   demoPaymentPage,
+  expectAddressesKept,
   expireStorefrontCache,
   fillAddressForm,
   findProductUrl,
   openRoute,
+  payOnDemoPaymentPage,
   pickOtherVariant,
+  placeOrder,
   readCartLineNames,
+  readOneLineSummary,
   readSplitLineName,
   shippingSplitForm,
+  summaryTotal,
 } from './pages'
 import {
+  OTHER_PAYMENT_METHOD,
+  PAYMENT_METHOD,
   ROUTES,
   type Address,
   SECOND_ADDRESS,
@@ -120,6 +133,17 @@ export async function walkGuestCheckoutToReview(
   await choosePaymentMethodAndReview(page, paymentMethod)
 }
 
+/**
+ * From checkout's entry to billing as a guest: in a shop with sign-in, by its
+ * "order as guest" choice; in one without, checkout must have gone there itself.
+ */
+async function continueAsGuest(page: Page) {
+  if (SIGNS_IN) {
+    await checkoutPages.orderAsGuest(page).click()
+  }
+  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('billing')))
+}
+
 /** Walks a guest from an empty cart to the payment step with the test data, the delivery method chosen. */
 export async function walkGuestCheckoutToPayment(
   page: Page,
@@ -131,17 +155,60 @@ export async function walkGuestCheckoutToPayment(
   await shipToBillingAddressAndContinueToPayment(page)
 }
 
-/** On checkout's first step: orders as a guest, fills the billing address with the test data and `email`, on to the shipping step. */
+/** On checkout's first step: goes on as a guest (continueAsGuest), fills the billing address with the test data and `email`, on to the shipping step. */
 export async function orderAsGuestToShipping(
   page: Page,
   { email }: { email: string }
 ) {
-  await checkoutPages.orderAsGuest(page).click()
-  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('billing')))
+  await continueAsGuest(page)
 
   await fillAddressForm(checkoutPages.activeStep(page, 'billing'), email)
   await checkoutPages.continueTo(page, 'billing', 'shipping').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('shipping')))
+}
+
+/**
+ * A guest's payment declined on the test payment page, then paid with another
+ * method: walks to review with `PAYMENT_METHOD`, is declined, checks the payment
+ * step kept the line, the total, the addresses and the delivery method, and pays
+ * with `OTHER_PAYMENT_METHOD`. Ends on the order confirmation; returns the line
+ * and total it ordered.
+ */
+export async function declineThenPayWithOtherMethod(page: Page, email: string) {
+  await walkGuestCheckoutToReview(page, {
+    email,
+    paymentMethod: PAYMENT_METHOD,
+  })
+  const { itemName, total } = await readOneLineSummary(page)
+
+  await placeOrder(page)
+  await declineOnDemoPaymentPage(page)
+
+  await expect(checkoutPages.paymentFailedMessage(page)).toBeVisible()
+  await expect(checkoutPages.orderSummaryItems(page)).toHaveCount(1)
+  await expect(checkoutPages.orderSummaryItems(page)).toHaveText(itemName)
+  await expect(
+    summaryTotal(checkoutPages.orderSummary(page), total)
+  ).toBeVisible()
+  await expectAddressesKept(page)
+  await expect(
+    checkoutPages.doneStepDetail(
+      page,
+      'deliveryMethod',
+      TEST_DATA.deliveryMethod.option
+    )
+  ).toBeVisible()
+  await expect(checkoutPages.paymentMethod(page, PAYMENT_METHOD)).toBeChecked()
+  await choosePaymentMethodAndReview(page, OTHER_PAYMENT_METHOD)
+  await expect(
+    checkoutPages.doneStepDetail(page, 'payment', OTHER_PAYMENT_METHOD)
+  ).toBeVisible()
+  await expect(checkoutPages.orderSummaryItems(page)).toHaveText(itemName)
+  await expectAddressesKept(page)
+
+  await placeOrder(page)
+  await payOnDemoPaymentPage(page)
+  return { itemName, total }
 }
 
 /** On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step. */
@@ -242,14 +309,14 @@ function testDataAddress(email: string, address: Address = TEST_DATA.address) {
   return { ...fields, country: countryCode, email }
 }
 
-/** Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address. */
+/** Saves the test-data address (or `address`) with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address. */
 export async function saveAddress(
   page: Page,
   email: string,
-  { asDefault = false } = {}
+  { asDefault = false, address = TEST_DATA.address } = {}
 ) {
   await bffApi(page.context().request).post('customer/me/addresses', {
-    ...testDataAddress(email),
+    ...testDataAddress(email, address),
     isDefaultBilling: asDefault,
     isDefaultShipping: asDefault,
   })
