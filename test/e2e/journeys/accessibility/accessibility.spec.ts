@@ -1,6 +1,7 @@
 /**
- * Accessibility: axe's WCAG 2.2 A and AA rules on the key pages and with the
- * main menu, the search and the add-to-cart sheet open. Any violation fails.
+ * Accessibility: axe's WCAG 2.2 A and AA rules on the key pages, the not-found
+ * page among them, and with the main menu, the search and the add-to-cart sheet
+ * open. Any violation fails.
  */
 
 import { expectNoAccessibilityViolations } from '../support/a11y'
@@ -12,6 +13,7 @@ import {
   cartPage,
   checkoutPages,
   findProductUrl,
+  notFoundPage,
   openMainMenu,
   openRoute,
   openSearch,
@@ -34,6 +36,14 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
   test('a category page breaks no rule', { tag: TAGS }, async ({ page }) => {
     await openRoute(page, ROUTES.category)
     await expect(productList.tiles(page)).not.toHaveCount(0)
+
+    await expectNoAccessibilityViolations(page)
+  })
+
+  test('the not-found page breaks no rule', { tag: TAGS }, async ({ page }) => {
+    // Where every sign-in and account URL of a shop without sign-in leads
+    await page.goto(ROUTES.unknownProduct)
+    await expect(notFoundPage.heading(page)).toBeVisible()
 
     await expectNoAccessibilityViolations(page)
   })
@@ -69,12 +79,16 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
     }
   )
 
-  test('the sign-in page breaks no rule', { tag: TAGS }, async ({ page }) => {
-    await openRoute(page, ROUTES.signIn)
-    await expect(authPages.signInButton(page)).toBeVisible()
+  test(
+    'the sign-in page breaks no rule',
+    { tag: [...TAGS, '@sign-in'] },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.signIn)
+      await expect(authPages.signInButton(page)).toBeVisible()
 
-    await expectNoAccessibilityViolations(page)
-  })
+      await expectNoAccessibilityViolations(page)
+    }
+  )
 
   test(
     'the open main menu breaks no rule',

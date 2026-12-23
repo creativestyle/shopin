@@ -21,8 +21,20 @@ jest.mock('@/lib/navigation', () => ({
   redirect: (args: { href: string }) => mockRedirect(args),
 }))
 
+const mockGetServerSession = jest.fn(async () => mockSession)
 jest.mock('@/features/customer/customer-server-session', () => ({
-  getServerSession: async () => mockSession,
+  getServerSession: () => mockGetServerSession(),
+}))
+
+let mockSignIn = true
+jest.mock('@/features/store-config/get-store-config-server', () => ({
+  getStoreConfig: async () => ({ signIn: mockSignIn }),
+}))
+
+jest.mock('next/navigation', () => ({
+  notFound: jest.fn(() => {
+    throw new Error('NEXT_NOT_FOUND')
+  }),
 }))
 
 jest.mock('../protected-page-guard', () => ({
@@ -51,6 +63,16 @@ describe('Account layout', () => {
     mockSession = 'signed-in'
     mockRequestPath = '/account'
     mockGuardVerified = undefined
+    mockSignIn = true
+  })
+
+  it('answers 404 in a shop without sign-in, before looking for a session', async () => {
+    mockSignIn = false
+    mockSession = 'signed-out'
+
+    await expect(renderLayout()).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(mockRedirect).not.toHaveBeenCalled()
+    expect(mockGetServerSession).not.toHaveBeenCalled()
   })
 
   it('renders children for a signed-in customer', async () => {

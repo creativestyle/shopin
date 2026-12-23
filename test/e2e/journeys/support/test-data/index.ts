@@ -153,6 +153,12 @@ export const BFF_ROUTES = {
   contentFooter: 'content/footer',
   /** A route the BFF does not have: it answers 404. */
   noSuchRoute: 'e2e-no-such-route',
+  signIn: 'auth/login',
+  signUp: 'auth/register',
+  confirmEmail: 'auth/confirm-email',
+  forgotPassword: 'auth/forgot-password',
+  resetPassword: 'auth/reset-password',
+  signOut: 'auth/logout',
 }
 
 export const ROUTES = {
@@ -227,7 +233,27 @@ export const ROUTES = {
   signUpSuccess: (token: string) =>
     `${localePath('/sign-up/success')}?token=${encodeURIComponent(token)}`,
   verifyEmail: localePath('/sign-up/verify-email'),
+  /** Where a confirmation e-mail's link leads. */
+  verifyEmailLink: (token: string) =>
+    `${localePath('/sign-up/verify-email')}?token=${encodeURIComponent(token)}`,
 }
+
+/** The sign-in, sign-up, password and account pages: a shop without sign-in has none of them. */
+export const SIGN_IN_ROUTES = [
+  ROUTES.signIn,
+  ROUTES.signUp,
+  ROUTES.signUpSuccess(PLACEHOLDER_IDS.token),
+  ROUTES.verifyEmail,
+  ROUTES.forgotPassword,
+  ROUTES.forgotPasswordSuccess,
+  ROUTES.resetPassword,
+  ROUTES.account,
+  ROUTES.accountOrders,
+  ROUTES.accountOrder(PLACEHOLDER_IDS.order),
+  ROUTES.accountMyData,
+  ROUTES.accountAddresses,
+  ROUTES.accountChangePassword,
+]
 
 let counter = 0
 

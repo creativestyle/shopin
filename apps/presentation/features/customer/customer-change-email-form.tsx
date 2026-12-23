@@ -93,7 +93,7 @@ export const ChangeEmailForm: FC = () => {
       scheme='gray'
       className='xl:w-1/2'
     >
-      <h2 className='mb-4 text-lg font-bold'>{t('title')}</h2>
+      <h3 className='mb-4 text-lg font-bold'>{t('title')}</h3>
       <p className='mb-6 text-sm text-gray-600'>{t('description')}</p>
       <form
         method='post'
