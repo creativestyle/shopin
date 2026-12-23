@@ -54,7 +54,7 @@ const filledLayout: FooterResponse = {
   },
   customerService: {
     title: 'Customer service',
-    phone: '+49 (0) 30 123456789',
+    phone: '+49 (0) 30 23125 456',
     hours: 'Mon–Fri 9–17',
     contactUs: { label: 'Contact us', url: '/support' },
   },
@@ -121,7 +121,7 @@ describe('Footer', () => {
     await renderFooter(filledLayout)
     expect(screen.getByRole('link', { name: 'footer.callUs' })).toHaveAttribute(
       'href',
-      'tel:+4930123456789'
+      'tel:+493023125456'
     )
   })
 
@@ -135,14 +135,14 @@ describe('Footer', () => {
   it('renders customer service without a heading when it has no title', async () => {
     await renderFooter({
       ...filledLayout,
-      customerService: { title: '', phone: '+49 30 123456789' },
+      customerService: { title: '', phone: '+49 30 23125 456' },
     })
     expect(
       screen.queryByRole('heading', { name: 'Customer service' })
     ).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'footer.callUs' })).toHaveAttribute(
       'href',
-      'tel:+4930123456789'
+      'tel:+493023125456'
     )
   })
 
