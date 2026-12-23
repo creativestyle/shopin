@@ -35,7 +35,7 @@ export function TeaserVideoBlock({ teaser, imagePreload }: TeaserVideoProps) {
         {overlayLink && (
           <CmsLink
             link={overlayLink}
-            className='absolute inset-0 z-10'
+            className='absolute inset-0 z-10 rounded-lg outline-none focus-visible:focus-ring-inset'
             useLabelAsFallbackContent={false}
           />
         )}

@@ -129,7 +129,7 @@ function SelectTrigger({
         aria-invalid={effectiveInvalid || undefined}
         aria-describedby={effectiveAriaDescribedBy || undefined}
         className={cn(
-          "group relative grid h-14 w-fit grid-cols-[minmax(0,1fr)_auto] grid-rows-[18px_minmax(0,1fr)] items-center justify-between gap-x-4 rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 whitespace-nowrap transition-all outline-none hover:border-gray-500 hover:bg-white focus-visible:border focus-visible:border-gray-500 focus-visible:ring-1 focus-visible:ring-gray-100 disabled:cursor-not-allowed disabled:border-gray-100 disabled:bg-gray-100 has-[[data-slot=select-value]:empty]:grid-rows-[1fr_0fr] aria-invalid:border-red-600 aria-invalid:ring-red-600/20 data-[placeholder]:text-gray-500 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 data-[state=open]:border-gray-500 data-[state=open]:bg-white [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-gray-500",
+          "group relative grid h-14 w-fit grid-cols-[minmax(0,1fr)_auto] grid-rows-[18px_minmax(0,1fr)] items-center justify-between gap-x-4 rounded-lg border border-gray-300 bg-gray-50 px-4 py-2 whitespace-nowrap transition-all outline-none hover:border-gray-500 hover:bg-white focus-visible:border focus-visible:border-gray-500 focus-visible:focus-ring disabled:cursor-not-allowed disabled:border-gray-100 disabled:bg-gray-100 has-[[data-slot=select-value]:empty]:grid-rows-[1fr_0fr] aria-invalid:border-red-600 aria-invalid:ring-red-600/20 data-[placeholder]:text-gray-500 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 data-[state=open]:border-gray-500 data-[state=open]:bg-white [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-gray-500",
           !label && 'grid-rows-1',
           effectiveInvalid &&
             'border-red-600 hover:border-red-600 focus-visible:border-red-600',
@@ -229,7 +229,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot='select-item'
       className={cn(
-        "[&_svg:not([class*='text-'])]:text-text-950 relative flex min-h-12 w-full cursor-default items-center gap-2 py-2 pr-4 pl-11 outline-hidden select-none focus:bg-gray-50 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[state=checked]:font-bold data-[state=checked]:text-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "[&_svg:not([class*='text-'])]:text-text-950 relative flex min-h-12 w-full cursor-default items-center gap-2 py-2 pr-4 pl-11 outline-hidden select-none focus:bg-gray-50 focus-visible:focus-ring-inset data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[state=checked]:font-bold data-[state=checked]:text-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}

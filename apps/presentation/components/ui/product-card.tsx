@@ -45,7 +45,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     >
       <Link
         href={href}
-        className='absolute inset-0 z-2 lord-of-the-focus-ring'
+        // Inset: a carousel's scroller clips the card's edges
+        className='absolute inset-0 z-2 outline-none focus-visible:focus-ring-inset'
         aria-label={t('linkAriaLabel', { name: data.name })}
         {...props}
       />

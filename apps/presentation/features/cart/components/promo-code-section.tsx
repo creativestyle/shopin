@@ -219,7 +219,7 @@ export function PromoCodeSection({
                 type='submit'
                 variant='secondary'
                 scheme='black'
-                className='focus-visible:ring-inset'
+                className='focus-visible:focus-ring-inset'
                 disabled={isApplying || code.trim().length === 0}
               >
                 {t('apply')}

@@ -21,7 +21,7 @@ export async function Header({ isDraft = false }: { isDraft?: boolean } = {}) {
             <div className='flex items-center gap-2'>
               <NavigationMobileMenu isDraft={isDraft} />
               <MobileAccountLink
-                className='inline-flex items-center p-1 text-gray-900 hover:bg-gray-100 hover:text-primary'
+                className='inline-flex items-center lord-of-the-focus-ring p-1 text-gray-900 hover:bg-gray-100 hover:text-primary'
                 label={t('account')}
               />
             </div>

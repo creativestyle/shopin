@@ -75,6 +75,16 @@ export function AnalyticsTag() {
 - When a visitor withdraws a category, the page reloads, so a tag that has already run stops tracking.
 - List every cookie the tag sets in your cookie policy, and delete those cookies once the stored choice has been read (`isReady` from `useConsent()`) and the category isn't consented, like `@demo/mock-tracking-tags` does. Before `isReady` the choice is still unknown, so deleting then would wipe a consented visitor's cookie on every load.
 
+## Keyboard focus
+
+Every control shows the same focus indicator to keyboard users, defined in `app/globals.css`: a 2 px ring in `--color-focus-ring` between 2 px bands of `--color-focus-ring-halo`, so it keeps at least 3:1 against whatever lies behind it, an image included. Give a new control one of these utilities, never a ring of its own:
+
+- `focus-visible:focus-ring` draws the ring around the control. `lord-of-the-focus-ring` adds rounded corners and removes the browser's outline; `Button` has it already.
+- `focus-visible:focus-ring-inset` draws it inside the control's edge, for a control whose container clips overflow: a carousel, an accordion panel, a scrolling list, an image frame.
+- `focus-visible:focus-ring-overlay` draws the inset ring above the control's content, for a link around an image or a video. The control needs a position (`relative`).
+
+`cn()` keeps the last of the three it is given, so `className='focus-visible:focus-ring-inset'` replaces the ring a shared component such as `Button` brings.
+
 ## Learn more
 
 - [Next.js Documentation](https://nextjs.org/docs)

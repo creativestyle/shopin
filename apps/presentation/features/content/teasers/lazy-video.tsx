@@ -193,7 +193,8 @@ export function LazyVideo({
           {showPlayButton && (
             <button
               type='button'
-              className='absolute inset-0 flex cursor-pointer items-center justify-center'
+              // Inset: the rounded frame clips overflow
+              className='absolute inset-0 flex cursor-pointer items-center justify-center rounded-[inherit] outline-none focus-visible:focus-ring-inset'
               onClick={handlePlayClick}
               aria-label={
                 title ? t('video.playTitled', { title }) : t('video.play')
@@ -210,7 +211,7 @@ export function LazyVideo({
           {showToggle && (
             <button
               type='button'
-              className='absolute right-3 bottom-3 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm'
+              className='absolute right-3 bottom-3 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm outline-none focus-visible:focus-ring'
               onClick={handleToggleClick}
               aria-label={isPlaying ? t('video.pause') : t('video.play')}
             >

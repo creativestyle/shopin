@@ -33,7 +33,8 @@ export const GalleryImage: React.FC<GalleryImageProps> = ({
       className={cn(
         'relative aspect-square overflow-hidden rounded-lg',
         {
-          'group cursor-zoom-in': isInteractive,
+          'group cursor-zoom-in outline-none focus-visible:focus-ring-overlay':
+            isInteractive,
         },
         className
       )}

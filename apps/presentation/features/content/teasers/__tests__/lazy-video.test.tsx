@@ -66,6 +66,20 @@ describe('LazyVideo', () => {
       expect(play).not.toHaveBeenCalled()
     })
 
+    it("draws the play button's focus ring inside the rounded frame, which clips overflow", () => {
+      render(
+        <LazyVideo
+          src={SRC}
+          poster={POSTER}
+          eager
+        />
+      )
+
+      expect(
+        screen.getByRole('button', { name: 'teaser.video.play' })
+      ).toHaveClass('rounded-[inherit]', 'focus-visible:focus-ring-inset')
+    })
+
     it('plays on click, keeps the poster until playback starts, then shows controls', async () => {
       const { container } = render(
         <LazyVideo
