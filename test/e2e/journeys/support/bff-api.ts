@@ -15,7 +15,6 @@ import type { OrdersResponse } from '@core/contracts/order/order'
 import {
   CART_ID_COOKIE_PREFIX_GUEST,
   CORRELATION_ID_HEADER,
-  LOCALE_CONFIG,
 } from '@config/constants'
 import { BFF_URL } from '../../config'
 import { LOCALE, type Locale } from './i18n'
@@ -216,8 +215,8 @@ export async function readPasswordResetToken(
   return token
 }
 
-/** The guest cart cookie the BFF sets for the run's language (its currency): the cart's plain id. */
-const GUEST_CART_COOKIE = `${CART_ID_COOKIE_PREFIX_GUEST}-${LOCALE_CONFIG[LOCALE].currency}`
+/** The guest cart cookie the BFF sets for the run's language: the cart's plain id. */
+const GUEST_CART_COOKIE = `${CART_ID_COOKIE_PREFIX_GUEST}-${LOCALE}`
 
 /** The guest cart cookie's value, as the BFF last set it; undefined without one. */
 export async function readGuestCartCookie(context: BrowserContext) {

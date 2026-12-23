@@ -15,7 +15,7 @@ import {
 import { CartService } from '..'
 import { ownerScopedClient } from '../client/owner-scoped-client'
 import { prepareContractProject } from './cart-port-contract-setup'
-import { fakeStores } from './fake-stores'
+import { projectStores } from './fake-stores'
 
 // What a developer adds to CART_WRITABLE_FIELDS for the field the project's Type holds
 const writable = CART_WRITABLE_FIELDS as string[]
@@ -56,7 +56,7 @@ describeCartPortContract('commercetools', {
       { getClient: async () => client } as never,
       server,
       { getCurrentLanguage: () => language } as never,
-      fakeStores(),
+      projectStores(),
       // The integration's default: the split runs against the project, its shipping writes by the server client
       { mode: 'Multiple' }
     )

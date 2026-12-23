@@ -25,7 +25,7 @@ A handover from a sign-in that does not require the configured commerce is ignor
   has no commerce customer yet: the guest's cart is adopted at the first sign-in on that device.
 - **Between sign-up and sign-in**, the copy stays as it was made: a line the guest removes or lowers meanwhile is back
   at the first sign-in on that device, at the copy's quantity, as the rule below keeps the higher one.
-- **At every sign-in**, the guest's lines join the account's active cart of the same currency by the one rule
+- **At every sign-in**, the guest's lines join the account's active cart of the same store and currency by the one rule
   `mergeGuestCart` in `@core/integration-kit`: each cart's lines of a product and variant are added up, and the higher
   of the two totals is kept, never the two carts added together, so the copy made at sign-up and the guest's own cart
   make one line. commercetools' own sign-in asks for the same rule (`MergeWithExistingCustomerCart`); `adoptGuest` and

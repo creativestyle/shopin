@@ -24,6 +24,7 @@ function createService(options?: Record<string, unknown>) {
     }),
   }))
   const shopper = { me: () => ({ carts: () => ({ post: posts }) }) }
+  Object.assign(shopper, { inStoreKeyWithStoreKeyValue: () => shopper })
   const service = new CartService(
     { getClient: async () => shopper } as never,
     { getClient: () => ({}) } as never,

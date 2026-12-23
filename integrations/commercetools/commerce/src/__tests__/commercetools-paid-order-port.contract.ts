@@ -14,7 +14,7 @@ import { PaidOrderService } from '../services/paid-order.service'
 import { ownerScopedClient } from '../client/owner-scoped-client'
 import { attemptState, refundMark } from '../mappers/cart'
 import { prepareContractProject } from './cart-port-contract-setup'
-import { fakeStores } from './fake-stores'
+import { projectStores } from './fake-stores'
 
 const language = I18N_CONFIG.defaultLocale
 const languageProvider = { getCurrentLanguage: () => language } as never
@@ -50,7 +50,7 @@ describePaidOrderPortContract('commercetools', {
       anonymousId: randomUUID(),
     })
     const shopper = { getClient: async () => client } as never
-    carts = new CartService(shopper, server, languageProvider, fakeStores())
+    carts = new CartService(shopper, server, languageProvider, projectStores())
     return {
       cartPayment: new CartPaymentService(
         shopper,

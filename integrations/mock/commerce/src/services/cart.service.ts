@@ -98,6 +98,8 @@ export function saveCart(cart: CartResponse) {
 }
 // Cart id -> owner: the customer once known, the guest session before
 export const cartOwnerStore = new Map<string, string>()
+// Cart id -> its store, named by the language: each language has a store of its own here
+const cartStoreNames = new Map<string, string>()
 
 /**
  * Fixture codes covering each outcome. Anything unlisted is treated as invalid. As on commercetools, a code matches
@@ -222,7 +224,7 @@ function mergeLineItems(target: CartResponse, source: CartResponse) {
   return { ...merged, lineItems: [...merged.lineItems, ...add] }
 }
 
-/** The guest's carts join the customer's by the project's rule (`mergeGuestCart`); a cart in a new currency becomes theirs. */
+/** The guest's carts join the customer's by the project's rule (`mergeGuestCart`), store by store; one of a store they have no cart in becomes theirs. */
 export function moveGuestCartsToCustomer(
   guestSessionId: string,
   customerId: string
@@ -230,15 +232,16 @@ export function moveGuestCartsToCustomer(
   const owner = customerOwner(customerId)
   for (const guestCartId of ownCartIds(guestOwner(guestSessionId))) {
     const guestCart = cartStore.get(guestCartId)!
-    const customerCart = ownCartIds(owner)
-      .map((cartId) => cartStore.get(cartId)!)
-      .filter(({ currency }) => currency === guestCart.currency)
+    const customerCartId = ownCartIds(owner)
+      .filter(
+        (id) => cartStoreNames.get(id) === cartStoreNames.get(guestCartId)
+      )
       .at(-1)
-    if (!customerCart) {
+    if (!customerCartId) {
       cartOwnerStore.set(guestCartId, owner)
       continue
     }
-    saveCart(mergeLineItems(customerCart, guestCart))
+    saveCart(mergeLineItems(cartStore.get(customerCartId)!, guestCart))
     cartStore.delete(guestCartId)
     cartOwnerStore.delete(guestCartId)
   }
@@ -278,6 +281,7 @@ export function copyGuestCartsToCustomer(
       })
     )
     cartOwnerStore.set(cartId, customerOwner(customerId))
+    cartStoreNames.set(cartId, cartStoreNames.get(guestCartId)!)
   }
 }
 
@@ -345,12 +349,19 @@ export class CartService {
     { withInventory = true }: GetCartOptions = {}
   ): Promise<CartResponse> {
     const cart = cartStore.get(cartId)
-    if (!cart) {
+    // A cart of another store is not found, as on commercetools
+    if (!cart || !this.isOfThisStore(cartId)) {
       this.logger.warn({ cartId }, 'Cart not found')
       throw new NotFoundException(`Cart not found: ${cartId}`)
     }
     return CartResponseSchema.parse(
       withInventory ? withLineStock(() => this.mockApi.getFaker(), cart) : cart
+    )
+  }
+
+  private isOfThisStore(cartId: string): boolean {
+    return (
+      cartStoreNames.get(cartId) === this.languageProvider.getCurrentLanguage()
     )
   }
 
@@ -402,6 +413,7 @@ export class CartService {
       splittable: true,
     }
     cartStore.set(cartId, cart)
+    cartStoreNames.set(cartId, currentLanguage)
     const owner = await this.sessionService.getOwner()
     if (owner) {
       cartOwnerStore.set(cartId, owner)
@@ -593,8 +605,10 @@ export class CartService {
     if (!customerId) {
       return null
     }
-    // Newest cart the customer owns, as commercetools' activeCart
-    const activeCartId = ownCartIds(customerOwner(customerId)).at(-1)
+    // Newest cart the customer owns in this store, as commercetools' activeCart
+    const activeCartId = ownCartIds(customerOwner(customerId))
+      .filter((cartId) => this.isOfThisStore(cartId))
+      .at(-1)
     return activeCartId ? this.getCart(activeCartId) : null
   }
 

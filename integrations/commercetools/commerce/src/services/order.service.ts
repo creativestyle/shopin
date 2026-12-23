@@ -5,7 +5,10 @@ import {
   NotFoundException,
   Scope,
 } from '@nestjs/common'
-import { ServerClientService } from '@integrations/commercetools-core'
+import {
+  ServerClientService,
+  type Client,
+} from '@integrations/commercetools-core'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type {
@@ -59,6 +62,13 @@ export class OrderService {
   // commercetools queries take no offset above this
   private static readonly ORDER_LIST_MAX_OFFSET = 10_000
 
+  /** The orders API of the cart's or order's own Store, whatever the language; the project's for one without a Store. */
+  static ordersOf(client: Client, store?: { key: string }) {
+    return store
+      ? client.inStoreKeyWithStoreKeyValue({ storeKey: store.key }).orders()
+      : client.orders()
+  }
+
   constructor(
     private readonly userClientService: UserClientService,
     private readonly serverClientService: ServerClientService,
@@ -83,7 +93,14 @@ export class OrderService {
   }
 
   async getOrder(orderId: string): Promise<OrderResponse> {
-    const currentLanguage = this.getCurrentLanguage()
+    return this.processOrderResponse(
+      await this.readOrder(orderId),
+      this.getCurrentLanguage()
+    )
+  }
+
+  /** The customer's order in any Store, so the history opens those of every language and those without a Store. */
+  private async readOrder(orderId: string) {
     const client = await this.getClient()
 
     try {
@@ -98,7 +115,7 @@ export class OrderService {
         })
         .execute()
 
-      return this.processOrderResponse(orderResponse.body, currentLanguage)
+      return orderResponse.body
     } catch (error) {
       if (isNotFoundError(error)) {
         throw new NotFoundException(`Order not found: ${orderId}`)
@@ -107,17 +124,18 @@ export class OrderService {
     }
   }
 
-  /** Read as the customer's (another's is a 404), then written with project rights: /me/orders has no update. */
+  /** Read as the customer's (another's is a 404), then written with project rights in its own Store: /me/orders has no update. */
   async createReturn(
     orderId: string,
     version: number,
     request: CreateReturnRequest
   ): Promise<OrderResponse> {
-    await this.getOrder(orderId)
+    const { store } = await this.readOrder(orderId)
     try {
-      const response = await this.serverClientService
-        .getClient()
-        .orders()
+      const response = await OrderService.ordersOf(
+        this.serverClientService.getClient(),
+        store
+      )
         .withId({ ID: orderId })
         .post({
           body: {

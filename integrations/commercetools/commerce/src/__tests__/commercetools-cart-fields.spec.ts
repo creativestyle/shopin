@@ -120,6 +120,7 @@ describe('commercetools cart fields', () => {
         execute: async () => ({ body: current }),
       }))
       const client = {
+        inStoreKeyWithStoreKeyValue: (): unknown => client,
         me: () => ({
           carts: () => ({
             withId: () => ({

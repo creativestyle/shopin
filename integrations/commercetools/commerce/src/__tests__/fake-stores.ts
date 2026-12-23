@@ -1,3 +1,4 @@
+import { resolveStoreKeys } from '@integrations/commercetools-core'
 import { CommercetoolsStores } from '../config/stores'
 
 const STORE_KEYS = { 'en-US': 'us-store', 'de-DE': 'eu-store' }
@@ -38,3 +39,9 @@ export function fakeStoresOf(
     storeKeys
   )
 }
+
+/** For a run against a real project: its own store keys (COMMERCETOOLS_STORE_KEYS), without a channel */
+export const projectStores = () =>
+  fakeStoresOf(
+    resolveStoreKeys(undefined, process.env.COMMERCETOOLS_STORE_KEYS)
+  )

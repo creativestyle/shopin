@@ -336,9 +336,10 @@ export class PaidOrderService implements PaidOrderPort {
     try {
       await this.recordPayment(parsed, payment)
       // The version checked: commercetools refuses the order (409) if the cart changed since
-      const response = await this.serverClientService
-        .getClient()
-        .orders()
+      const response = await OrderService.ordersOf(
+        this.serverClientService.getClient(),
+        raw.store
+      )
         .post({
           body: { cart: { typeId: 'cart', id: cartId }, version: raw.version },
           queryArgs: { expand },
