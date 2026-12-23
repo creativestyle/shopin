@@ -236,6 +236,66 @@ describe('Carousel', () => {
     })
   })
 
+  describe('Keyboard focus in a slide partly out of view', () => {
+    const renderWithLinks = () => {
+      render(
+        <Carousel scrollbar={false}>
+          {[1, 2].map((i) => (
+            <CarouselSlide key={i}>
+              <a href={`/slide-${i}`}>Link {i}</a>
+            </CarouselSlide>
+          ))}
+        </Carousel>
+      )
+      const scroller = screen
+        .getByRole('region')
+        .querySelector<HTMLElement>('[role=group]')!
+      scroller.scrollTo = jest.fn()
+      jest
+        .spyOn(scroller, 'getBoundingClientRect')
+        .mockReturnValue({ left: 0, right: 400 } as DOMRect)
+      const [first, second] = screen.getAllByRole('group', {
+        name: /slideXofY/,
+      })
+      jest
+        .spyOn(first!, 'getBoundingClientRect')
+        .mockReturnValue({ left: 0, right: 320 } as DOMRect)
+      jest
+        .spyOn(second!, 'getBoundingClientRect')
+        .mockReturnValue({ left: 340, right: 660 } as DOMRect)
+      return scroller
+    }
+
+    const focusLink = (name: string, keyboard: boolean) => {
+      const link = screen.getByRole('link', { name })
+      jest
+        .spyOn(link, 'matches')
+        .mockImplementation((selector) =>
+          selector === ':focus-visible' ? keyboard : false
+        )
+      fireEvent.focus(link)
+    }
+
+    it('scrolls a slide reached by keyboard into view', () => {
+      const scroller = renderWithLinks()
+
+      focusLink('Link 2', true)
+
+      expect(scroller.scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ left: 340 })
+      )
+    })
+
+    it('leaves a slide in view, or one focused by the pointer, where it is', () => {
+      const scroller = renderWithLinks()
+
+      focusLink('Link 1', true)
+      focusLink('Link 2', false)
+
+      expect(scroller.scrollTo).not.toHaveBeenCalled()
+    })
+  })
+
   describe('Focus when navigation is no longer needed', () => {
     const renderCarousel = (slideCount: number, navigation = true) => (
       <Carousel

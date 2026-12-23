@@ -26,7 +26,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Keyboard focus indicator**
   - the header's links and buttons show a focus indicator
-  - the open language list shows a focus indicator on the option it is on
+  - the open language list shows a focus indicator on the option it is on, until Tab leaves the list
+  - the language list opened with the mouse shows no focus ring
   - the search field shows a focus indicator once the search opens
   - a product tile shows a focus indicator inside its frame
   - a white button on a product image shows a focus indicator against the button and the image
@@ -36,6 +37,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a product page's accordion trigger shows a focus indicator
   - a product's option selectors show a focus indicator
   - a product gallery's image and the full-screen gallery's close button show a focus indicator
+  - on the phone, Tab brings the gallery's next image into view with its focus indicator
   - the gallery's image cropped above Load more shows its focus indicator on its frame
   - the full-screen gallery's thumbnails show a focus indicator, the faded ones too
   - the sort dropdown and its options show a focus indicator
@@ -46,7 +48,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - an open phone-menu accordion's first and last links show a focus indicator
   - the cart's quantity buttons and promo code field show a focus indicator
   - an applied promo code's Remove button shows a focus indicator after a reload
-  - in forced colours, a ring over an image keeps two colours
+  - in forced colours, a ring over an image keeps two colours, in the light and the dark palette
   - in forced colours, a quantity button and a form field keep a focus indicator
   - a dialog's close button shows a focus indicator
   - a switch shows a focus indicator
@@ -478,6 +480,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `languageName(locale)` _(this file only)_ — A language as the switcher names it, in its own language: English, Deutsch.
 - `languageSwitcher`: `headerOpener`, `blockOpener`, `list`, `option` — The language switcher of the header (desktop) and of the Region & Language block (phone menu, footer).
 - `expectStorefrontLanguage(page, locale)` — Checks the page's document language is `locale`.
+- `openLanguageList(page, locale)` — Opens the header's language list (desktop) with a click, on a page shown in `locale`.
 - `switchLanguage(page, { from, to, path }, isMobile)` — Switches the page from `from` to `to` through the header's switcher on desktop, the menu's on the phone, and waits for `path` in `to`.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_

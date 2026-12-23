@@ -83,6 +83,8 @@ export const MOCK_DATA: IntegrationTestData = {
     lastUnitProductPath: MOCK_LAST_UNIT_PRODUCT_PATH,
     severalImagesProductPath: MOCK_SEVERAL_IMAGES_PRODUCT_PATH,
     croppedPreviewProductPath: MOCK_CROPPED_PREVIEW_PRODUCT_PATH,
+    // Its categories' names fill more than the header holds
+    navigationOverflows: true,
     // The first two entries of every third level open a fourth
     menuHasFourthLevel: true,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
@@ -140,6 +142,8 @@ export const MOCK_DATA: IntegrationTestData = {
     lastUnitProductPath: MOCK_LAST_UNIT_PRODUCT_PATH,
     severalImagesProductPath: MOCK_SEVERAL_IMAGES_PRODUCT_PATH,
     croppedPreviewProductPath: MOCK_CROPPED_PREVIEW_PRODUCT_PATH,
+    // Its categories' names fill more than the header holds
+    navigationOverflows: true,
     // The first two entries of every third level open a fourth
     menuHasFourthLevel: true,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,

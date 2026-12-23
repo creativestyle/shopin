@@ -41,7 +41,7 @@ export function LanguageListbox({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       className={cn(
-        'absolute top-full z-50 mt-1 w-48 rounded-md border border-gray-200 bg-white shadow-lg',
+        'group absolute top-full z-50 mt-1 w-48 rounded-md border border-gray-200 bg-white shadow-lg',
         { 'right-0': align === 'right', 'left-0': align === 'left' }
       )}
     >
@@ -59,8 +59,8 @@ export function LanguageListbox({
               'flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm transition-colors first:rounded-t-md last:rounded-b-md hover:bg-gray-100',
               {
                 'bg-gray-50 font-medium': isActive,
-                // The list keeps focus (aria-activedescendant): its active option shows the ring
-                'bg-blue-50 text-blue-700 focus-ring-inset':
+                // The list keeps focus (aria-activedescendant): its active option shows the ring while the keyboard is on it
+                'bg-blue-50 text-blue-700 group-focus-visible:focus-ring-inset':
                   index === focusedIndex,
               }
             )}

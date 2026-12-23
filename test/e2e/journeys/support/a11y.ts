@@ -267,31 +267,62 @@ function readFocusRing(
       : -offset - width > 0
         ? -(-offset - width) / 2
         : 1
-  const middleX = (edge.left + edge.right) / 2
-  const middleY = (edge.top + edge.bottom) / 2
-  const sides = {
-    top: (at: number): [number, number] => [middleX, edge.top - at],
-    bottom: (at: number): [number, number] => [middleX, edge.bottom + at],
-    left: (at: number): [number, number] => [edge.left - at, middleY],
-    right: (at: number): [number, number] => [edge.right + at, middleY],
+  // Five points along each straight stretch of a side, clear of the rounded corners: a ring partly covered fails
+  const boxWidth = edge.right - edge.left
+  const boxHeight = edge.bottom - edge.top
+  const radius = Math.min(
+    Math.max(
+      px(ring.borderTopLeftRadius),
+      px(ring.borderTopRightRadius),
+      px(ring.borderBottomLeftRadius),
+      px(ring.borderBottomRightRadius)
+    ),
+    boxWidth / 2,
+    boxHeight / 2
+  )
+  const along = (from: number, to: number) => {
+    const start = from + radius
+    const length = to - radius - start
+    return length < 4
+      ? [(from + to) / 2]
+      : [0.1, 0.3, 0.5, 0.7, 0.9].map((share) => start + share * length)
   }
+  const sides = {
+    top: along(edge.left, edge.right).map(
+      (x) =>
+        (at: number): [number, number] => [x, edge.top - at]
+    ),
+    bottom: along(edge.left, edge.right).map(
+      (x) =>
+        (at: number): [number, number] => [x, edge.bottom + at]
+    ),
+    left: along(edge.top, edge.bottom).map(
+      (y) =>
+        (at: number): [number, number] => [edge.left - at, y]
+    ),
+    right: along(edge.top, edge.bottom).map(
+      (y) =>
+        (at: number): [number, number] => [edge.right + at, y]
+    ),
+  }
+  // Only a control larger than the screen on that axis may have its ring run off it there
+  const offScreen = ([x, y]: [number, number]) =>
+    ((x < 0 || x >= innerWidth) && box.width < innerWidth) ||
+    ((y < 0 || y >= innerHeight) && box.height < innerHeight)
+  const onScreen = ([x, y]: [number, number]) =>
+    x >= 0 && y >= 0 && x < innerWidth && y < innerHeight
   const samples: RingSample[] = []
-  for (const [side, at] of Object.entries(sides)) {
-    const [x, y] = at(ringAt)
-    if (x >= 0 && y >= 0 && x < innerWidth && y < innerHeight) {
+  for (const [side, points] of Object.entries(sides)) {
+    if (points.some((at) => offScreen(at(ringAt)))) {
+      problems.push(`the ring's ${side} side runs off screen`)
+    }
+    for (const at of points.filter((point) => onScreen(point(ringAt)))) {
       samples.push({
         side,
-        ring: [x, y],
+        ring: at(ringAt),
         inside: at(insideAt),
         outside: at(outsideAt),
       })
-    } else if (
-      side === 'left' || side === 'right'
-        ? box.width < innerWidth
-        : box.height < innerHeight
-    ) {
-      // Only a control larger than the screen may have a side of its ring off it
-      problems.push(`the ring's ${side} side lies off screen`)
     }
   }
   return { problems, samples }

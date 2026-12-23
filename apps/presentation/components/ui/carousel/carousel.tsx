@@ -119,6 +119,22 @@ export const Carousel = ({
     }
   }
 
+  // Tab into a slide only partly in view brings it in; a pointer's focus leaves the slide where it is pressed
+  const handleSlideFocus = (
+    event: React.FocusEvent<HTMLDivElement>,
+    index: number
+  ) => {
+    const scroller = scrollerRef.current
+    if (!scroller || !(event.target as Element).matches(':focus-visible')) {
+      return
+    }
+    const view = scroller.getBoundingClientRect()
+    const slide = event.currentTarget.getBoundingClientRect()
+    if (slide.left < view.left || slide.right > view.right) {
+      scrollToSlide(index)
+    }
+  }
+
   // Derive minimum slides rendered amount from maxSlidesPerView
   // Ensure we always render enough slides for smooth scrolling
   const minSlidesRenderedAmount = Math.min(slides.length, maxSlidesPerView * 3)
@@ -188,6 +204,7 @@ export const Carousel = ({
                 }
               }}
               className='flex snap-center place-items-start sm:snap-start'
+              onFocus={(event) => handleSlideFocus(event, index)}
               role='group'
               aria-roledescription='slide'
               aria-label={t('slideXofY', {

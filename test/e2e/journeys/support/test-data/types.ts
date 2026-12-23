@@ -40,6 +40,8 @@ export interface LocaleTestData {
   severalImagesProductPath?: string
   /** A product page whose desktop gallery shows more images than its first rows hold, the next cropped to a strip above "Load more photos", without the locale prefix; undefined while the integration's data has none. */
   croppedPreviewProductPath?: string
+  /** Whether the desktop navigation's entries overflow the header at 1280 px, so it shows its scroll button. */
+  navigationOverflows?: boolean
   /** Whether the phone menu's third level holds entries that open an accordion of a fourth. */
   menuHasFourthLevel?: boolean
   /** A product assigned to two categories, neither inside the other; undefined while the integration's data has none. */

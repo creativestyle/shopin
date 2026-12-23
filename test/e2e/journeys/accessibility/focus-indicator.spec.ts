@@ -29,6 +29,7 @@ import {
   layout,
   mainNavigation,
   openCookiePreferences,
+  openLanguageList,
   openPhoneMenu,
   openRoute,
   openSearch,
@@ -79,6 +80,10 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
           ]
         : [
             mainNavigation.logo(page),
+            // Shown while entries lie out of view: right after the logo, before other steps scroll them in
+            ...(TEST_DATA.navigationOverflows
+              ? [mainNavigation.scrollRight(page)]
+              : []),
             searchPopup.opener(page),
             languageSwitcher.headerOpener(page),
             ...account,
@@ -87,28 +92,39 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
           ]
 
       for (const control of controls) {
+        await expect(control).toBeVisible()
         await tabTo(control)
         await expectVisibleFocusIndicator(control)
-      }
-      // The desktop navigation shows its scroll button only while entries lie out of view
-      if (!isMobile && (await mainNavigation.scrollRight(page).isVisible())) {
-        await tabTo(mainNavigation.scrollRight(page))
-        await expectVisibleFocusIndicator(mainNavigation.scrollRight(page))
       }
     }
   )
 
   test(
-    'the open language list shows a focus indicator on the option it is on',
+    'the open language list shows a focus indicator on the option it is on, until Tab leaves the list',
     { tag: DESKTOP_TAGS },
     async ({ page }) => {
       await openRoute(page, ROUTES.home)
+      const option = languageSwitcher.option(layout.header(page), LOCALE)
       await tabTo(languageSwitcher.headerOpener(page))
       await languageSwitcher.headerOpener(page).press('Enter')
+      await expectVisibleActiveOption(option)
+      // The list stays open: only the control Tab moves to may show a ring
+      await page.keyboard.press('Tab')
 
-      await expectVisibleActiveOption(
+      await expect(option).toHaveCSS('outline-style', 'none')
+    }
+  )
+
+  test(
+    'the language list opened with the mouse shows no focus ring',
+    { tag: DESKTOP_TAGS },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.home)
+      await openLanguageList(page)
+
+      await expect(
         languageSwitcher.option(layout.header(page), LOCALE)
-      )
+      ).toHaveCSS('outline-style', 'none')
     }
   )
 
@@ -243,6 +259,25 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
       await tabTo(galleryDialog.close(page))
 
       await expectVisibleFocusIndicator(galleryDialog.close(page))
+    }
+  )
+
+  test(
+    "on the phone, Tab brings the gallery's next image into view with its focus indicator",
+    { tag: PHONE_TAGS },
+    async ({ page }) => {
+      test.skip(
+        !ROUTES.severalImagesProduct,
+        'the integration names no product with several images'
+      )
+      await openRoute(page, ROUTES.severalImagesProduct ?? '')
+      // The image named once is the first: Tab goes on to the second, mostly out of view
+      await tabTo(
+        productPage.imageOpener(page, await readUniqueGalleryAlt(page))
+      )
+      await page.keyboard.press('Tab')
+
+      await expectVisibleFocusIndicator(focusedIn(layout.main(page)))
     }
   )
 
@@ -454,19 +489,21 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
   )
 
   test(
-    'in forced colours, a ring over an image keeps two colours',
+    'in forced colours, a ring over an image keeps two colours, in the light and the dark palette',
     { tag: TAGS },
     async ({ page }) => {
       test.skip(!ROUTES.multiVariantProductShown, NO_VARIANTS)
-      await page.emulateMedia({ forcedColors: 'active' })
       await openRoute(page, ROUTES.multiVariantProductShown ?? '')
       const image = productPage.imageOpener(
         page,
         await readUniqueGalleryAlt(page)
       )
-      await tabTo(image)
 
-      await expectVisibleFocusIndicator(image)
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ forcedColors: 'active', colorScheme })
+        await tabTo(image)
+        await expectVisibleFocusIndicator(image)
+      }
     }
   )
 

@@ -420,6 +420,14 @@ export async function expectStorefrontLanguage(page: Page, locale: Locale) {
   await expect(page.locator('html')).toHaveAttribute('lang', locale)
 }
 
+/** Opens the header's language list (desktop) with a click, on a page shown in `locale`. */
+export async function openLanguageList(page: Page, locale: Locale = LOCALE) {
+  await clickUntilVisible(
+    languageSwitcher.headerOpener(page, locale),
+    languageSwitcher.list(layout.header(page), locale)
+  )
+}
+
 /** Switches the page from `from` to `to` through the header's switcher on desktop, the menu's on the phone, and waits for `path` in `to`. */
 export async function switchLanguage(
   page: Page,
@@ -435,12 +443,8 @@ export async function switchLanguage(
     )
     await languageSwitcher.option(menu, to, from).click()
   } else {
-    const header = layout.header(page)
-    await clickUntilVisible(
-      languageSwitcher.headerOpener(page, from),
-      languageSwitcher.list(header, from)
-    )
-    await languageSwitcher.option(header, to, from).click()
+    await openLanguageList(page, from)
+    await languageSwitcher.option(layout.header(page), to, from).click()
   }
   // A hard navigation after a slug lookup: the navigation timeout, not the expect one
   await page.waitForURL(atPath(path))
