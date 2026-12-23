@@ -56,6 +56,18 @@ export const layout = {
         `^${escapeRegExp(t('userMenu.cart', {}, locale))}( \\S+)?$`
       ),
     }),
+  /** The header's wishlist link (desktop), named "Wishlist" and the badge's item count. */
+  wishlistLink: (page: Page) =>
+    layout.header(page).getByRole('link', {
+      name: new RegExp(`^${escapeRegExp(t('userMenu.wishlist'))}( \\S+)?$`),
+    }),
+  /** The header's account link, named "Account" and, once signed in, "Signed in". */
+  accountLink: (page: Page) =>
+    layout.header(page).getByRole('link', {
+      name: new RegExp(
+        `^${escapeRegExp(t('userMenu.account'))}( ${escapeRegExp(t('userMenu.signedIn'))})?$`
+      ),
+    }),
   /** Every level-1 heading: CMS pages can hold more than one. */
   pageHeadings: (page: Page) => page.getByRole('heading', { level: 1 }),
   /** The page's canonical link in the head: no role reaches head elements, so an attribute. */
@@ -170,6 +182,9 @@ export async function readProductHref(link: Locator): Promise<string> {
 // Playwright's role selectors ignore `inert`; the phone menu keeps its other levels in the DOM as inert
 const outsideInert = (page: Page) => page.locator(':not([inert], [inert] *)')
 
+/** The element inside `scope` that has focus: what a menu or list focused itself on opening, by no name the test knows. */
+export const focusedIn = (scope: Locator) => scope.locator(':focus')
+
 /** The main navigation: links in the header on desktop, a menu sheet on the phone. */
 export const mainNavigation = {
   link: (page: Page, name: string) =>
@@ -205,6 +220,11 @@ export const mainNavigation = {
   /** The desktop mega menu: subcategories of the hovered entry, a navigation named after it. */
   megaMenu: (page: Page, name: string) =>
     page.getByRole('navigation', { name, exact: true }),
+  /** The phone menu's close button, in its header. */
+  close: (page: Page) =>
+    mainNavigation
+      .menu(page)
+      .getByRole('button', { name: t('common.close'), exact: true }),
 }
 
 /** Opens the phone menu. */
@@ -220,6 +240,61 @@ export const siteFrame = {
   logo: mainNavigation.logo,
   fallbackCopyright: (page: Page) =>
     layout.footer(page).getByText(t('legalBar.copyright'), { exact: true }),
+}
+
+/** A carousel holding the link `slide`: its arrows, and its slide list, which takes focus for the arrow keys. */
+export const carousel = {
+  region: (page: Page, slide: string) =>
+    layout
+      .main(page)
+      .getByRole('region', { name: t('carousel.ariaLabel'), exact: true })
+      .filter({ has: page.getByRole('link', { name: slide, exact: true }) }),
+  next: (page: Page, slide: string) =>
+    carousel
+      .region(page, slide)
+      .getByRole('button', { name: t('carousel.nextSlide'), exact: true }),
+  slides: (page: Page, slide: string) =>
+    carousel
+      .region(page, slide)
+      .getByRole('group', { name: t('carousel.ariaLabel'), exact: true }),
+}
+
+/** Links of the CMS teasers on a content page, named by the image, title and caption they hold. */
+export const contentTeasers = {
+  link: (page: Page, name: string) =>
+    layout.main(page).getByRole('link', { name, exact: true }),
+}
+
+/** The cookie preferences dialog, opened from the footer: a switch per optional category. */
+export const cookiePreferences = {
+  opener: (page: Page) =>
+    layout.footer(page).getByRole('button', {
+      name: t('cookieConsent.footerLink'),
+      exact: true,
+    }),
+  dialog: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('cookieConsent.preferences.title'),
+      exact: true,
+    }),
+  close: (page: Page) =>
+    cookiePreferences
+      .dialog(page)
+      .getByRole('button', { name: t('common.close'), exact: true }),
+  /** The switch of a category (`analytics`, `marketing`) under `cookieConsent.categories`. */
+  category: (page: Page, category: string) =>
+    cookiePreferences.dialog(page).getByRole('switch', {
+      name: t(`cookieConsent.categories.${category}.name`),
+      exact: true,
+    }),
+}
+
+/** Opens the cookie preferences from the footer. */
+export async function openCookiePreferences(page: Page) {
+  await clickUntilVisible(
+    cookiePreferences.opener(page),
+    cookiePreferences.dialog(page)
+  )
 }
 
 /** Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing. */
@@ -403,6 +478,31 @@ export const categoryPage = {
       }),
       exact: true,
     }),
+  /** The drawer's sort section, named after the sort order shown; once open, a radio button per order. */
+  drawerSort: (page: Page) =>
+    categoryPage.filterDrawer(page).getByRole('button', {
+      name: startsWith(t('productCollection.topbar.sortBy')),
+    }),
+  /** The drawer's radio button of the sort order shown. */
+  drawerSortChoice: (page: Page) =>
+    categoryPage.filterDrawer(page).getByRole('radio', { checked: true }),
+  /** The toolbar's menu of a facet (desktop), named by the facet's label. */
+  filterMenuOpener: (page: Page, facet: string) =>
+    layout.main(page).getByRole('button', { name: facet, exact: true }),
+  /** An open facet menu: the page's only menu while it is open. */
+  filterMenu: (page: Page) => page.getByRole('menu'),
+}
+
+/** The facet label of the toolbar's first menu (desktop): test data, not a check. */
+export async function readFilterMenuName(page: Page): Promise<string> {
+  // No role sets the toolbar's facet menus apart from its other buttons: their popup attribute does
+  const openers = layout.main(page).locator('button[aria-haspopup="menu"]')
+  await expect(openers).not.toHaveCount(0)
+  const [name] = await openers.evaluateAll((buttons) =>
+    buttons.map((button) => button.getAttribute('aria-label') ?? '')
+  )
+  expect(name, 'the label of a facet menu').toBeTruthy()
+  return name ?? ''
 }
 
 const facetOptionLabel = (option: string) =>
@@ -537,6 +637,26 @@ export const productPage = {
       .main(page)
       .getByRole('img', { name: alt, exact: true })
       .filter({ visible: true }),
+  /** The gallery's buttons that open an image full screen, all named alike. */
+  imageOpeners: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('button', {
+        name: t('product.gallery.openLightbox'),
+        exact: true,
+      })
+      .filter({ visible: true }),
+  /** The button that opens the gallery image of this alt text full screen. */
+  imageOpener: (page: Page, alt: string) =>
+    productPage
+      .imageOpeners(page)
+      .filter({ has: page.getByRole('img', { name: alt, exact: true }) }),
+  /** The trigger of the details section, which shows and hides it. */
+  detailsToggle: (page: Page, locale: Locale = LOCALE) =>
+    layout.main(page).getByRole('button', {
+      name: t('product.details', {}, locale),
+      exact: true,
+    }),
   /** One per option the variants differ by (color, size, …), named by its label. */
   optionGroups: (page: Page) => productPage.buyBox(page).getByRole('group'),
   option: (page: Page, group: string, option: string) =>
@@ -636,6 +756,60 @@ export async function expectReducedBelowEarlier(page: Page) {
     .toBe(true)
 }
 
+/** The product page's options, each with its group's label and whether it is selected and enabled: test data, not a check. */
+export async function readOptions(page: Page) {
+  await expect(productPage.optionGroups(page)).not.toHaveCount(0)
+  return productPage.optionGroups(page).evaluateAll((groups) =>
+    groups.flatMap((group) => {
+      const name =
+        document
+          .getElementById(group.getAttribute('aria-labelledby') ?? '')
+          ?.textContent?.trim() ?? ''
+      return Array.from(group.querySelectorAll('button[aria-pressed]')).map(
+        (button) => ({
+          group: name,
+          option:
+            button.getAttribute('aria-label') ??
+            button.textContent?.trim() ??
+            '',
+          selected: button.getAttribute('aria-pressed') === 'true',
+          enabled: !(button as HTMLButtonElement).disabled,
+        })
+      )
+    })
+  )
+}
+
+/** An enabled option of each of the product page's option groups: test data, not a check. */
+export async function readOptionPerGroup(page: Page) {
+  const byGroup = new Map<string, string>()
+  for (const { group, option, enabled } of await readOptions(page)) {
+    if (enabled && !byGroup.has(group)) {
+      byGroup.set(group, option)
+    }
+  }
+  return [...byGroup].map(([group, option]) => ({ group, option }))
+}
+
+/** The alt text of a gallery image the page shows once, to open that image: test data, not a check. */
+export async function readUniqueGalleryAlt(page: Page): Promise<string> {
+  await expect(productPage.imageOpeners(page)).not.toHaveCount(0)
+  const alts = await productPage
+    .imageOpeners(page)
+    .evaluateAll((openers) =>
+      openers.map((opener) => opener.querySelector('img')?.alt ?? '')
+    )
+  const alt = alts.find(
+    (candidate) =>
+      candidate && alts.indexOf(candidate) === alts.lastIndexOf(candidate)
+  )
+  expect(
+    alt,
+    `a gallery image alt text used once among ${alts.join(', ')}`
+  ).toBeTruthy()
+  return alt ?? ''
+}
+
 /**
  * Picks a variant other than the one the product page shows, through its
  * options, and waits for the page to show it. Returns the new variant's id.
@@ -647,28 +821,10 @@ export async function pickOtherVariant(
 ): Promise<string> {
   const shown = new URL(page.url()).searchParams.get('variantId')
   expect(shown, 'the product page shows a variant').toBeTruthy()
-  await expect(productPage.optionGroups(page)).not.toHaveCount(0)
   // Test data, not a check: any option that leads to another variant will do.
   // With every option of the shown variant selected, an enabled unselected one does.
-  const choices = await productPage.optionGroups(page).evaluateAll((groups) =>
-    groups.flatMap((group) => {
-      const name =
-        document
-          .getElementById(group.getAttribute('aria-labelledby') ?? '')
-          ?.textContent?.trim() ?? ''
-      return Array.from(group.querySelectorAll('button'))
-        .filter(
-          (button) =>
-            !button.disabled && button.getAttribute('aria-pressed') === 'false'
-        )
-        .map((button) => ({
-          group: name,
-          option:
-            button.getAttribute('aria-label') ??
-            button.textContent?.trim() ??
-            '',
-        }))
-    })
+  const choices = (await readOptions(page)).filter(
+    ({ enabled, selected }) => enabled && !selected
   )
   const soldOut = tPattern('product.optionOutOfStock')
   const choice = choices.find(
@@ -813,6 +969,23 @@ export const addToCartDialog = {
     addToCartDialog
       .dialog(page)
       .getByRole('link', { name: t('cart.addToCartModal.goToCart') }),
+}
+
+/** The product gallery full screen: the image shown, a thumbnail per image and a close button. */
+export const galleryDialog = {
+  dialog: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('product.gallery.dialogTitle'),
+      exact: true,
+    }),
+  close: (page: Page) =>
+    galleryDialog.dialog(page).getByRole('button', {
+      name: t('product.gallery.closeButtonAria'),
+      exact: true,
+    }),
+  /** The thumbnail of the image shown: the one pressed. */
+  shownThumbnail: (page: Page) =>
+    galleryDialog.dialog(page).getByRole('button', { pressed: true }),
 }
 
 /** The header search: a bar on desktop, an icon button on the phone; both open the same dialog. */
@@ -1478,6 +1651,14 @@ export const authPages = {
       name: t('account.resetPassword.submitButton'),
       exact: true,
     }),
+  /** The message, in the page's corner, that sign-in worked. */
+  signedInMessage: (page: Page) =>
+    page.getByRole('status').filter({ hasText: t('account.signIn.success') }),
+  /** The close button of that message. */
+  closeSignedInMessage: (page: Page) =>
+    authPages
+      .signedInMessage(page)
+      .getByRole('button', { name: t('common.close'), exact: true }),
 }
 
 /** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
@@ -1587,6 +1768,12 @@ export const accountPages = {
     page.getByRole('tab', {
       name: t(`account.myAccount.${labelKey}`),
       selected: true,
+    }),
+  /** The panel of that tab, named after it. */
+  myDataPanel: (page: Page, labelKey: string) =>
+    page.getByRole('tabpanel', {
+      name: t(`account.myAccount.${labelKey}`),
+      exact: true,
     }),
 }
 

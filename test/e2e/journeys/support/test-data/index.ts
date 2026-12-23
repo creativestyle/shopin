@@ -112,6 +112,18 @@ export const OTHER_PAYMENT_METHOD = {
   'de-DE': 'Rechnung (Zahlung innerhalb von 14 Tagen)',
 }[LOCALE]
 
+/**
+ * Links of the home page's teasers, as the mock CMS serves them in every language: a linked image teaser and a tile
+ * of a carousel of linked images, each named by its image, title and caption. Undefined on another CMS.
+ */
+export const HOME_TEASERS =
+  resolveIntegrations().serves.cms === 'mock'
+    ? {
+        imageLink: 'New in New in Discover the latest trends.',
+        carouselTileLink: 'Summer essentials Summer essentials',
+      }
+    : undefined
+
 /** A promo code no integration knows: the shopper's typo. */
 export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
 
