@@ -99,6 +99,7 @@ test.describe(
           '@priority-medium',
           '@mock-only',
           '@places-order',
+          '@sign-in',
           '@unverified',
         ],
       },

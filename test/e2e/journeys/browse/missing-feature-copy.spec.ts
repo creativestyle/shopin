@@ -44,7 +44,9 @@ test.describe('Missing feature copy', { tag: '@browse' }, () => {
 
   test(
     'the sign-in page promises no points',
-    { tag: ['@desktop', '@mobile', '@priority-low', '@unverified'] },
+    {
+      tag: ['@desktop', '@mobile', '@priority-low', '@sign-in', '@unverified'],
+    },
     async ({ page }) => {
       await openRoute(page, ROUTES.signIn)
       await expect(authPages.signInButton(page)).toBeVisible()
@@ -57,7 +59,9 @@ test.describe('Missing feature copy', { tag: '@browse' }, () => {
 
   test(
     'the sign-up terms name no loyalty club',
-    { tag: ['@desktop', '@mobile', '@priority-low', '@unverified'] },
+    {
+      tag: ['@desktop', '@mobile', '@priority-low', '@sign-in', '@unverified'],
+    },
     async ({ page }) => {
       await openRoute(page, ROUTES.signUp)
       await expect(authPages.acceptTerms(page)).toBeVisible()

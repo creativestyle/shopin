@@ -9,6 +9,7 @@ import type {
 } from '@core/contracts/order/return'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { RETURNS_SETTINGS } from '../../shop/returns-settings'
+import { SIGN_IN } from '../../shop/sign-in'
 import { returnCost } from '../order/return-rule'
 
 @Injectable({ scope: Scope.REQUEST })
@@ -17,7 +18,8 @@ export class StoreConfigService {
     private readonly dataSourceFactory: DataSourceFactory,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
     @Inject(RETURNS_SETTINGS)
-    private readonly returnsSettings: ReturnsSettings | undefined
+    private readonly returnsSettings: ReturnsSettings | undefined,
+    @Inject(SIGN_IN) private readonly signIn: boolean
   ) {}
 
   async getStoreConfig(): Promise<StoreConfigResponse> {
@@ -25,6 +27,7 @@ export class StoreConfigService {
     return {
       ...(await storeConfigService.getStoreConfig()),
       returns: this.returnPolicy(),
+      signIn: this.signIn,
     }
   }
 

@@ -339,7 +339,8 @@
         "emailNotVerified": "Bitte bestätigen Sie Ihre E-Mail-Adresse, bevor Sie sich anmelden. Überprüfen Sie Ihren Posteingang auf eine Bestätigungs-E-Mail.",
         "resendFailed": "Bestätigungs-E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
         "forbidden": "Zugriff verweigert. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-        "internalServerError": "Interner Serverfehler"
+        "internalServerError": "Interner Serverfehler",
+        "accountsUnavailable": "Kundenkonten sind in diesem Shop nicht verfügbar."
       },
       "resendButton": "Bestätigungs-E-Mail erneut senden",
       "resendPending": "Wird gesendet...",
@@ -388,7 +389,8 @@
         "internalServerError": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut",
         "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
         "registerFailed": "Registrierung fehlgeschlagen",
-        "autoLoginFailed": "Registrierung erfolgreich, aber automatische Anmeldung fehlgeschlagen. Bitte melden Sie sich manuell an."
+        "autoLoginFailed": "Registrierung erfolgreich, aber automatische Anmeldung fehlgeschlagen. Bitte melden Sie sich manuell an.",
+        "accountsUnavailable": "Kundenkonten sind in diesem Shop nicht verfügbar."
       }
     },
     "registrationSuccess": {
@@ -415,7 +417,8 @@
         "unauthorized": "Ungültiger Bestätigungstoken",
         "forbidden": "Zugriff verweigert. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
         "internalServerError": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut",
-        "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut."
+        "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
+        "accountsUnavailable": "Kundenkonten sind in diesem Shop nicht verfügbar."
       }
     },
     "forgotPassword": {
@@ -430,7 +433,8 @@
       "errors": {
         "forgotPasswordFailed": "Fehler beim Senden der Passwort-Zurücksetzen-E-Mail. Bitte versuchen Sie es erneut.",
         "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
-        "internalServerError": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut"
+        "internalServerError": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut",
+        "accountsUnavailable": "Kundenkonten sind in diesem Shop nicht verfügbar."
       }
     },
     "resetPassword": {
@@ -453,7 +457,8 @@
         "newPasswordMaxLength": "Das Passwort darf höchstens {max} Zeichen lang sein",
         "newPasswordRequiresLetter": "Das Passwort muss mindestens 1 Buchstaben enthalten",
         "tooManyRequests": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
-        "internalServerError": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut"
+        "internalServerError": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut",
+        "accountsUnavailable": "Kundenkonten sind in diesem Shop nicht verfügbar."
       }
     },
     "myAccount": {
@@ -462,6 +467,7 @@
       "logout": "Abmelden",
       "logoutSuccess": "Sie wurden erfolgreich abgemeldet.",
       "logoutError": "Fehler beim Abmelden. Bitte versuchen Sie es erneut.",
+      "accountsUnavailable": "Kundenkonten sind in diesem Shop nicht verfügbar.",
       "noCustomerData": "Keine Kundendaten verfügbar.",
       "customerLoadError": "Ihre Kontodaten konnten nicht geladen werden.",
       "customerLoadRetry": "Erneut versuchen",
