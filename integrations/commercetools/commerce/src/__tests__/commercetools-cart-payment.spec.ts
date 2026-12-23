@@ -150,6 +150,24 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
     assert.equal(cartService.updateCartWithActions.mock.callCount(), 0)
   })
 
+  it('replaces an open payment of the same method from another provider', async () => {
+    const { service, cartService } = createService(
+      cart([{ method: 'invoice' }])
+    )
+
+    await service.setPaymentMethod('cart-1', { ...request, provider: 'other' })
+
+    assert.ok(
+      calledWith(cartService.updateCartWithActions, 'cart-1', [
+        {
+          action: 'removePayment',
+          payment: { typeId: 'payment', id: 'pay-1' },
+        },
+        addNew,
+      ])
+    )
+  })
+
   it('replaces an open payment of another method', async () => {
     const { service, cartService } = createService(cart([{ method: 'card' }]))
 

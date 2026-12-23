@@ -78,9 +78,10 @@ export class CartPaymentService {
     const validatedRequest = SetPaymentMethodRequestSchema.parse(request)
     const { cart, raw, payments } = await this.getCartWithPayments(cartId)
     const latest = payments.at(-1)
+    const info = latest?.obj?.paymentMethodInfo
     if (
-      latest?.obj?.paymentMethodInfo?.method ===
-      validatedRequest.paymentMethodId
+      info?.method === validatedRequest.paymentMethodId &&
+      info.paymentInterface === validatedRequest.provider
     ) {
       return this.cartService.mapCart(
         raw,

@@ -7,13 +7,13 @@ import { AccountIconBadge } from './account-icon-badge'
 import { useAccountHref } from '@/features/account/use-account-href'
 
 interface MobileAccountLinkProps {
-  'className'?: string
-  'aria-label': string
+  className?: string
+  label: string
 }
 
 export function MobileAccountLink({
   className,
-  'aria-label': ariaLabel,
+  label,
 }: MobileAccountLinkProps) {
   // Determine href based on login status
   const accountHref = useAccountHref()
@@ -22,8 +22,9 @@ export function MobileAccountLink({
     <Link
       href={accountHref}
       className={cn('relative', className)}
-      aria-label={ariaLabel}
     >
+      {/* Text, not aria-label, so the badge's signed-in text joins the name */}
+      <span className='sr-only'>{label}</span>
       <AccountIconBadge>
         <AccountIcon className='size-6' />
       </AccountIconBadge>
