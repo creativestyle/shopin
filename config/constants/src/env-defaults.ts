@@ -5,6 +5,8 @@
 export const ENV_DEFAULTS = {
   BFF_ERROR_DETAILS: 'false',
   BFF_RATE_LIMIT_ENABLED: 'false',
+  /** The mock payment provider's only: CORS and the storefront have no default. */
+  FRONTEND_URL: 'http://localhost:3000',
   LOG_LEVEL: 'info',
   LOG_PRETTY_PRINT: 'false',
   MAINTENANCE_RETRY_AFTER: '3600',

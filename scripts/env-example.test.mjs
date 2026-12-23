@@ -65,8 +65,6 @@ test(".env.example states every declared default, and no other", () => {
       .map((o) => [o.env, String(o.default)]),
   ]);
   const names = new Set([...declared.keys(), ...NOTES.keys()]);
-  // Its default stands in the mock psp's own code: that package does not depend on @config/constants.
-  names.delete("FRONTEND_URL");
   for (const name of names) {
     assert.deepEqual(
       statedDefaults(NOTES.get(name) ?? ""),
