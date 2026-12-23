@@ -172,7 +172,7 @@ locator group they share, file-private ones included, with each one's first doc-
    - A new helper gets a doc comment: its first paragraph is the helper's line in the index.
 3. **After** changing, run `npm run test-index` and commit the updated INDEX.md with the change. Check
    its diff lists what the change added and drops what it removed. INDEX.md is generated, never edited
-   by hand; `npm run lint` (the pre-commit hook and CI) fails while it is out of date.
+   by hand; CI's `npm run lint` fails while it is out of date (locally `npm run lint -w @test/e2e`).
 
 ### Shared code
 
