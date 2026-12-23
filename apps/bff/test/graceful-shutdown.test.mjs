@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { Agent, request } from 'node:http'
 import { text } from 'node:stream/consumers'
+import shop from '@config/shop'
 import { browser } from './support/browser.mjs'
 import { skip, startBff } from './support/start-bff.mjs'
 
@@ -84,7 +85,8 @@ test(
 
 test(
   'a large answer is sent whole while another request finishes',
-  { skip },
+  // Only a signed-in customer's addresses make an answer this large
+  { skip: skip || (!shop.config.auth && 'needs a shop with sign-in') },
   async (t) => {
     const { url, stop } = await startBff({ BFF_RATE_LIMIT_ENABLED: 'false' })
     t.after(stop)
