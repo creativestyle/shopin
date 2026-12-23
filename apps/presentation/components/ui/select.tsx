@@ -229,7 +229,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot='select-item'
       className={cn(
-        "[&_svg:not([class*='text-'])]:text-text-950 relative flex min-h-12 w-full cursor-default items-center gap-2 py-2 pr-4 pl-11 outline-hidden select-none focus:bg-gray-50 focus-visible:focus-ring-inset data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[state=checked]:font-bold data-[state=checked]:text-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "[&_svg:not([class*='text-'])]:text-text-950 relative flex min-h-12 w-full cursor-default items-center gap-2 py-2 pr-4 pl-11 outline-hidden select-none focus:bg-gray-50 data-highlighted:focus-ring-inset data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[state=checked]:font-bold data-[state=checked]:text-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}

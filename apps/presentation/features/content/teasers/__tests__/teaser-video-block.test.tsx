@@ -55,7 +55,7 @@ describe('TeaserVideoBlock', () => {
     expect(link.closest('figcaption')).not.toBeInTheDocument()
   })
 
-  it("draws the whole-block link's focus ring inside the video frame", () => {
+  it("draws the whole-block link's focus ring inside the video frame, above the video", () => {
     render(
       <TeaserVideoBlock
         teaser={{ ...baseTeaser, autoplay: true, controls: false }}
@@ -65,6 +65,6 @@ describe('TeaserVideoBlock', () => {
 
     expect(
       screen.getByRole('link', { name: 'Shop the collection' })
-    ).toHaveClass('rounded-lg', 'focus-visible:focus-ring-inset')
+    ).toHaveClass('rounded-lg', 'focus-visible:focus-ring-overlay')
   })
 })

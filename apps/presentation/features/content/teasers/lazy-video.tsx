@@ -1,11 +1,18 @@
 'use client'
 
-import { useRef, useState, useEffect, useSyncExternalStore } from 'react'
+import {
+  useRef,
+  useState,
+  useEffect,
+  useSyncExternalStore,
+  type MouseEvent,
+} from 'react'
 import Image from 'next/image'
 import { imageProps } from '@/lib/image-loader'
 import PlayIcon from '@/public/icons/play.svg'
 import PauseIcon from '@/public/icons/pause.svg'
 import { cn } from '@/lib/utils'
+import { focusFellToPage } from '@/lib/focus'
 import { useLocale, useTranslations } from 'next-intl'
 
 interface LazyVideoProps {
@@ -66,10 +73,23 @@ export function LazyVideo({
   // Ambient mode: muted loop that starts on its own; otherwise click-to-play
   const ambient = autoPlay && !reducedMotion && !autoplayBlocked
 
-  const handlePlayClick = () => {
+  const playButtonHadFocus = useRef(false)
+
+  const handlePlayClick = (event: MouseEvent<HTMLButtonElement>) => {
+    playButtonHadFocus.current = event.currentTarget === document.activeElement
     setInView(true)
     setStatus('loading')
   }
+
+  // The play button goes once playback starts: its focus moves to the video, whose controls take over
+  useEffect(() => {
+    if (status !== 'idle' && playButtonHadFocus.current) {
+      playButtonHadFocus.current = false
+      if (focusFellToPage()) {
+        ref.current?.focus()
+      }
+    }
+  }, [status])
 
   const handleToggleClick = () => {
     const el = ref.current
@@ -193,8 +213,8 @@ export function LazyVideo({
           {showPlayButton && (
             <button
               type='button'
-              // Inset: the rounded frame clips overflow
-              className='absolute inset-0 flex cursor-pointer items-center justify-center rounded-[inherit] outline-none focus-visible:focus-ring-inset'
+              // Inside the rounded frame, which clips overflow, and above the poster
+              className='absolute inset-0 flex cursor-pointer items-center justify-center rounded-[inherit] outline-none focus-visible:focus-ring-overlay'
               onClick={handlePlayClick}
               aria-label={
                 title ? t('video.playTitled', { title }) : t('video.play')

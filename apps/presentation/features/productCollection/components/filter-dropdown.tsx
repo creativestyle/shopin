@@ -52,7 +52,7 @@ export function FilterDropdown({
                 return (
                   <DropdownMenu.Item
                     key={term.term}
-                    className='flex cursor-pointer flex-col items-center gap-1 rounded outline-none focus:bg-gray-50 focus-visible:focus-ring'
+                    className='flex cursor-pointer flex-col items-center gap-1 rounded outline-none focus:bg-gray-50 data-highlighted:focus-ring'
                     onSelect={(e) => {
                       e.preventDefault()
                       onToggle(facet.name, term.term)
@@ -79,7 +79,7 @@ export function FilterDropdown({
                 return (
                   <DropdownMenu.Item
                     key={term.term}
-                    className='rounded outline-none focus-visible:focus-ring'
+                    className='rounded outline-none data-highlighted:focus-ring'
                     onSelect={(e) => {
                       e.preventDefault()
                       onToggle(facet.name, term.term)
@@ -105,7 +105,7 @@ export function FilterDropdown({
               return (
                 <DropdownMenu.Item
                   key={term.term}
-                  className='relative flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none select-none hover:bg-gray-100 focus:bg-gray-100 focus-visible:focus-ring'
+                  className='relative flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none select-none hover:bg-gray-100 focus:bg-gray-100 data-highlighted:focus-ring'
                   onSelect={(e) => {
                     e.preventDefault()
                     onToggle(facet.name, term.term)

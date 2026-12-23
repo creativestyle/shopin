@@ -1,16 +1,25 @@
 /**
  * Keyboard focus indicator: each group of controls, reached with Tab, shows a
- * ring a keyboard user sees, measured in the browser: at least 2 px, 3:1
- * against the colours beside it, not cut off by its container. Carousel
- * arrows appear once they have focus.
+ * ring a keyboard user sees, measured in the browser and on the screen: 2 px
+ * around a control or 3 px inside it, 3:1 against the colours beside it, not
+ * cut off, in forced colours too. Carousel arrows appear once they have focus.
  */
 
-import { expectVisibleFocusIndicator, tabTo } from '../support/a11y'
+import {
+  expectVisibleActiveOption,
+  expectVisibleFocusIndicator,
+  expectVisibleHighlight,
+  tabTo,
+} from '../support/a11y'
+import { addProductToCart } from '../support/checkout'
 import { expect, SIGNS_IN, signedInTest, test } from '../support/fixtures'
+import { LOCALE } from '../support/i18n'
 import {
   accountPages,
+  applyPromoCode,
   authPages,
   carousel,
+  cartPage,
   categoryPage,
   contentTeasers,
   cookiePreferences,
@@ -23,17 +32,26 @@ import {
   openPhoneMenu,
   openRoute,
   openSearch,
+  openSortMenu,
   productCards,
   productList,
   productPage,
-  readFilterMenuName,
+  promoCodeSection,
+  readFilterMenuNames,
+  readNames,
+  readOnlyCartLine,
   readOptionPerGroup,
   readUniqueGalleryAlt,
   readUniqueProductName,
   searchPopup,
   signInAs,
 } from '../support/pages'
-import { HOME_TEASERS, ROUTES, TEST_DATA } from '../support/test-data'
+import {
+  HOME_TEASERS,
+  INVALID_DISCOUNT_CODE,
+  ROUTES,
+  TEST_DATA,
+} from '../support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
 const DESKTOP_TAGS = ['@desktop', '@priority-high', '@unverified']
@@ -41,6 +59,7 @@ const PHONE_TAGS = ['@mobile', '@priority-high', '@unverified']
 const SIGN_IN_TAGS = [...TAGS, '@sign-in']
 const NO_HOME_TEASERS =
   'only the English home page of the mock CMS shows the teaser showcase'
+const NO_VARIANTS = 'the integration names no product with several variants'
 
 test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
   test(
@@ -71,6 +90,25 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
         await tabTo(control)
         await expectVisibleFocusIndicator(control)
       }
+      // The desktop navigation shows its scroll button only while entries lie out of view
+      if (!isMobile && (await mainNavigation.scrollRight(page).isVisible())) {
+        await tabTo(mainNavigation.scrollRight(page))
+        await expectVisibleFocusIndicator(mainNavigation.scrollRight(page))
+      }
+    }
+  )
+
+  test(
+    'the open language list shows a focus indicator on the option it is on',
+    { tag: DESKTOP_TAGS },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.home)
+      await tabTo(languageSwitcher.headerOpener(page))
+      await languageSwitcher.headerOpener(page).press('Enter')
+
+      await expectVisibleActiveOption(
+        languageSwitcher.option(layout.header(page), LOCALE)
+      )
     }
   )
 
@@ -152,6 +190,7 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
       for (const name of [
         HOME_TEASERS?.imageLink ?? '',
         HOME_TEASERS?.carouselTileLink ?? '',
+        HOME_TEASERS?.brandLink ?? '',
       ]) {
         await tabTo(contentTeasers.link(page, name))
         await expectVisibleFocusIndicator(contentTeasers.link(page, name))
@@ -163,10 +202,7 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
     "a product page's accordion trigger shows a focus indicator",
     { tag: TAGS },
     async ({ page }) => {
-      test.skip(
-        !ROUTES.multiVariantProductShown,
-        'the integration names no product with several variants'
-      )
+      test.skip(!ROUTES.multiVariantProductShown, NO_VARIANTS)
       await openRoute(page, ROUTES.multiVariantProductShown ?? '')
       await tabTo(productPage.detailsToggle(page))
 
@@ -178,10 +214,7 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
     "a product's option selectors show a focus indicator",
     { tag: TAGS },
     async ({ page }) => {
-      test.skip(
-        !ROUTES.multiVariantProductShown,
-        'the integration names no product with several variants'
-      )
+      test.skip(!ROUTES.multiVariantProductShown, NO_VARIANTS)
       await openRoute(page, ROUTES.multiVariantProductShown ?? '')
 
       for (const { group, option } of await readOptionPerGroup(page)) {
@@ -197,10 +230,7 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
     "a product gallery's image and the full-screen gallery's close button show a focus indicator",
     { tag: TAGS },
     async ({ page }) => {
-      test.skip(
-        !ROUTES.multiVariantProductShown,
-        'the integration names no product with several variants'
-      )
+      test.skip(!ROUTES.multiVariantProductShown, NO_VARIANTS)
       await openRoute(page, ROUTES.multiVariantProductShown ?? '')
       const image = productPage.imageOpener(
         page,
@@ -217,7 +247,24 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
   )
 
   test(
-    "the full-screen gallery's thumbnails show a focus indicator",
+    "the gallery's image cropped above Load more shows its focus indicator on its frame",
+    { tag: DESKTOP_TAGS },
+    async ({ page }) => {
+      test.skip(
+        !ROUTES.croppedPreviewProduct,
+        'the integration names no product with more images than the gallery shows at first'
+      )
+      await openRoute(page, ROUTES.croppedPreviewProduct ?? '')
+      await tabTo(productPage.loadMorePhotos(page))
+      // The cropped image comes just before Load more
+      await page.keyboard.press('Shift+Tab')
+
+      await expectVisibleFocusIndicator(focusedIn(layout.main(page)))
+    }
+  )
+
+  test(
+    "the full-screen gallery's thumbnails show a focus indicator, the faded ones too",
     { tag: TAGS },
     async ({ page }) => {
       test.skip(
@@ -225,13 +272,21 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
         'the integration names no product with several images'
       )
       await openRoute(page, ROUTES.severalImagesProduct ?? '')
-      await productPage
-        .imageOpener(page, await readUniqueGalleryAlt(page))
-        .press('Enter')
+      const alt = await readUniqueGalleryAlt(page)
+      await productPage.imageOpener(page, alt).press('Enter')
       await expect(galleryDialog.dialog(page)).toBeVisible()
-      await tabTo(galleryDialog.shownThumbnail(page))
+      await tabTo(galleryDialog.thumbnail(page, alt))
+      await expectVisibleFocusIndicator(galleryDialog.thumbnail(page, alt))
+      // Shows the next image: the first one's thumbnail fades
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Enter')
+      await expect(galleryDialog.thumbnail(page, alt)).toHaveAttribute(
+        'aria-pressed',
+        'false'
+      )
+      await tabTo(galleryDialog.thumbnail(page, alt))
 
-      await expectVisibleFocusIndicator(galleryDialog.shownThumbnail(page))
+      await expectVisibleFocusIndicator(galleryDialog.thumbnail(page, alt))
     }
   )
 
@@ -249,21 +304,40 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
   )
 
   test(
+    "the sort dropdown marks the option under the pointer as it marks the keyboard's",
+    { tag: DESKTOP_TAGS },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.category)
+      // After a click on the page, focus moved by script no longer matches :focus-visible, as for any mouse user
+      await layout.footer(page).click({ position: { x: 1, y: 1 } })
+      await openSortMenu(page)
+      const labels = await readNames(categoryPage.sortOptions(page))
+      const option = categoryPage.sortOptionLabelled(page, labels.at(-1) ?? '')
+      await option.hover()
+
+      await expectVisibleHighlight(option)
+    }
+  )
+
+  test(
     'the filter menus and their options show a focus indicator',
     { tag: DESKTOP_TAGS },
     async ({ page }) => {
       await openRoute(page, ROUTES.category)
-      const opener = categoryPage.filterMenuOpener(
-        page,
-        await readFilterMenuName(page)
-      )
-      await tabTo(opener)
-      await expectVisibleFocusIndicator(opener)
-      await opener.press('Enter')
 
-      await expectVisibleFocusIndicator(
-        focusedIn(categoryPage.filterMenu(page))
-      )
+      // One menu per facet the toolbar shows: colours, sizes and plain lists
+      for (const facet of await readFilterMenuNames(page)) {
+        const opener = categoryPage.filterMenuOpener(page, facet)
+        await tabTo(opener)
+        await expectVisibleFocusIndicator(opener)
+        await opener.press('Enter')
+        await expectVisibleFocusIndicator(
+          focusedIn(categoryPage.filterMenu(page))
+        )
+        await page.keyboard.press('Escape')
+        // The menu hands focus back to its opener once it closed
+        await expect(opener).toBeFocused()
+      }
     }
   )
 
@@ -299,6 +373,116 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
         mainNavigation.close(page),
         mainNavigation.menuEntry(page, TEST_DATA.browse.navigationItem),
         languageSwitcher.blockOpener(mainNavigation.menu(page)),
+      ]) {
+        await tabTo(control)
+        await expectVisibleFocusIndicator(control)
+      }
+    }
+  )
+
+  test(
+    "an open phone-menu accordion's first and last links show a focus indicator",
+    { tag: PHONE_TAGS },
+    async ({ page }) => {
+      test.skip(
+        !TEST_DATA.menuHasFourthLevel,
+        "the integration's categories open no accordion in the phone menu"
+      )
+      await openRoute(page, ROUTES.home)
+      await openPhoneMenu(page)
+      await mainNavigation
+        .menuEntry(page, TEST_DATA.browse.navigationItem)
+        .click()
+      const [subcategory = ''] = await readNames(
+        mainNavigation.levelEntries(page)
+      )
+      await mainNavigation.menuEntry(page, subcategory).click()
+      const [accordion = ''] = await readNames(
+        mainNavigation.closedAccordions(page)
+      )
+      await mainNavigation.menuEntry(page, accordion).click()
+      const links = await readNames(
+        mainNavigation.accordionLinks(page, accordion)
+      )
+
+      for (const name of [links[0] ?? '', links.at(-1) ?? '']) {
+        await tabTo(mainNavigation.accordionLink(page, accordion, name))
+        await expectVisibleFocusIndicator(
+          mainNavigation.accordionLink(page, accordion, name)
+        )
+      }
+    }
+  )
+
+  test(
+    "the cart's quantity buttons and promo code field show a focus indicator",
+    { tag: TAGS },
+    async ({ page }) => {
+      await addProductToCart(page)
+      await openRoute(page, ROUTES.cart)
+      const name = await readOnlyCartLine(layout.main(page))
+      await promoCodeSection.opener(page).click()
+      // Apply waits for a code
+      await promoCodeSection.input(page).fill(INVALID_DISCOUNT_CODE)
+
+      for (const control of [
+        cartPage.increaseLineQuantity(page, name, 2),
+        promoCodeSection.input(page),
+        promoCodeSection.apply(page),
+      ]) {
+        await tabTo(control)
+        await expectVisibleFocusIndicator(control)
+      }
+    }
+  )
+
+  test(
+    "an applied promo code's Remove button shows a focus indicator after a reload",
+    { tag: TAGS },
+    async ({ page }) => {
+      const { code } = TEST_DATA.discountCode
+      await addProductToCart(page)
+      await openRoute(page, ROUTES.cart)
+      await applyPromoCode(page, code)
+      await expect(promoCodeSection.applied(page, code)).toBeVisible()
+      // Without the message a code just applied shows, the button ends the panel
+      await openRoute(page, ROUTES.cart)
+      await tabTo(promoCodeSection.remove(page, code))
+
+      await expectVisibleFocusIndicator(promoCodeSection.remove(page, code))
+    }
+  )
+
+  test(
+    'in forced colours, a ring over an image keeps two colours',
+    { tag: TAGS },
+    async ({ page }) => {
+      test.skip(!ROUTES.multiVariantProductShown, NO_VARIANTS)
+      await page.emulateMedia({ forcedColors: 'active' })
+      await openRoute(page, ROUTES.multiVariantProductShown ?? '')
+      const image = productPage.imageOpener(
+        page,
+        await readUniqueGalleryAlt(page)
+      )
+      await tabTo(image)
+
+      await expectVisibleFocusIndicator(image)
+    }
+  )
+
+  test(
+    'in forced colours, a quantity button and a form field keep a focus indicator',
+    { tag: TAGS },
+    async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' })
+      await addProductToCart(page)
+      await openRoute(page, ROUTES.cart)
+      const name = await readOnlyCartLine(layout.main(page))
+      await promoCodeSection.opener(page).click()
+
+      for (const control of [
+        cartPage.increaseLineQuantity(page, name, 2),
+        promoCodeSection.input(page),
       ]) {
         await tabTo(control)
         await expectVisibleFocusIndicator(control)

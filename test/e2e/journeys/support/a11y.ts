@@ -63,13 +63,26 @@ export async function tabTo(control: Locator) {
   await expect(control).toBeFocused()
 }
 
+/** How a keyboard user is on a control: it has focus, the list that has focus points at it, or the pointer is on it. */
+type Reach = 'focus' | 'activeDescendant' | 'pointer'
+
+/** A point on one side of a ring, and a point on each band beside it, in CSS pixels of the viewport. */
+interface RingSample {
+  side: string
+  ring: [number, number]
+  inside: [number, number]
+  outside: [number, number]
+}
+
 /**
- * What keeps a keyboard user from seeing the focus indicator of `element`, which has focus; none when nothing does.
- * Runs in the browser: reads the ring from computed styles (the outline of the element, of its ::after, or of the
- * frame around a focused field) and the colours on both sides of it, and the containers that could cut it off.
+ * Reads the focus ring a keyboard user sees on `element` from computed styles (the outline of the element, of its
+ * ::after, or of the frame around a focused field) and checks it keeps the shared style's terms: what breaks them, and
+ * where on the screen to read each side of the ring and the bands beside it. Runs in the browser.
  */
-function focusIndicatorProblems(element: Element): string[] {
-  type Rgba = [number, number, number, number]
+function readFocusRing(
+  element: Element,
+  { reach }: { reach: Reach }
+): { problems: string[]; samples: RingSample[] } {
   const problems: string[] = []
   const px = (value: string) => parseFloat(value) || 0
   const describe = (node: Element) =>
@@ -78,54 +91,21 @@ function focusIndicatorProblems(element: Element): string[] {
         ? ` data-slot="${node.getAttribute('data-slot')}"`
         : ''
     }>`
-
-  // The canvas turns any computed colour syntax into sRGB channels
-  const canvas = document.createElement('canvas').getContext('2d', {
-    willReadFrequently: true,
-  })
-  const toRgba = (colour: string): Rgba => {
+  const opaque = (colour: string) => {
+    const canvas = document.createElement('canvas').getContext('2d')
     if (!canvas) {
-      return [0, 0, 0, 0]
+      return false
     }
-    canvas.clearRect(0, 0, 1, 1)
     canvas.fillStyle = colour
     canvas.fillRect(0, 0, 1, 1)
-    const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data
-    return [r, g, b, a / 255]
+    return canvas.getImageData(0, 0, 1, 1).data[3] === 255
   }
-  const over = (top: Rgba, below: Rgba): Rgba => {
-    const alpha = top[3] + below[3] * (1 - top[3])
-    const channel = (i: number) =>
-      alpha && (top[i] * top[3] + below[i] * below[3] * (1 - top[3])) / alpha
-    return [channel(0), channel(1), channel(2), alpha]
-  }
-  const luminance = ([r, g, b]: Rgba) => {
-    const linear = (value: number) =>
-      value / 255 <= 0.04045
-        ? value / 255 / 12.92
-        : ((value / 255 + 0.055) / 1.055) ** 2.4
-    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-  }
-  const contrast = (a: Rgba, b: Rgba) => {
-    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-    return (light + 0.05) / (dark + 0.05)
-  }
-  const css = (colour: Rgba) =>
-    `rgb(${colour.slice(0, 3).map(Math.round).join(' ')}${colour[3] < 1 ? ` / ${colour[3].toFixed(2)}` : ''})`
-  /** The colour at `node` and behind it: the backgrounds from there up, laid over white. */
-  const backdrop = (node: Element | null): Rgba => {
-    const layers: Rgba[] = []
-    for (let current = node; current; current = current.parentElement) {
-      const layer = toRgba(getComputedStyle(current).backgroundColor)
-      layers.push(layer)
-      if (layer[3] >= 1) {
-        break
-      }
-    }
-    return layers.reduceRight<Rgba>(
-      (below, layer) => over(layer, below),
-      [255, 255, 255, 1]
-    )
+  // Forced colours drop box-shadows: an outset ring then lies on the forced canvas alone
+  const forced = matchMedia('(forced-colors: active)').matches
+
+  const focused = document.activeElement
+  if (reach !== 'pointer' && !focused?.matches(':focus-visible')) {
+    problems.push('focus does not match :focus-visible')
   }
 
   // The ring: the element's outline, its ::after's, or, for a field without a frame of its own, the frame's
@@ -143,14 +123,14 @@ function focusIndicatorProblems(element: Element): string[] {
       }
     }
   }
-  if (!element.matches(':focus-visible')) {
-    problems.push('focus does not match :focus-visible')
-  }
   if (!host) {
-    return [
-      ...problems,
-      'no ring: no outline on the element, its ::after or the 3 elements around it',
-    ]
+    return {
+      problems: [
+        ...problems,
+        'no ring: no outline on the element, its ::after or the 3 elements around it',
+      ],
+      samples: [],
+    }
   }
 
   // Mid-transition a ring can pass for a moment (a halo still translucent): judge it once it settled
@@ -164,100 +144,63 @@ function focusIndicatorProblems(element: Element): string[] {
       )
   )
   if (settling) {
-    return [...problems, 'the ring is still changing: a transition runs on it']
+    return {
+      problems: [
+        ...problems,
+        'the ring is still changing: a transition runs on it',
+      ],
+      samples: [],
+    }
   }
 
   const ring = getComputedStyle(host, pseudo)
   const hostStyle = getComputedStyle(host)
   const width = px(ring.outlineWidth)
   const offset = px(ring.outlineOffset)
-  const ringColour = toRgba(ring.outlineColor)
+  const border = pseudo ? 0 : px(hostStyle.borderTopWidth)
+  // An inset ring off the edge covers less than an outline: it needs 3px for the area of a 2px one (WCAG 2.4.13)
+  const minWidth = offset < 0 && -offset - width > 0 ? 3 : 2
   if (ring.outlineStyle !== 'solid') {
     problems.push(`ring is ${ring.outlineStyle}, not solid`)
   }
-  if (width < 2) {
-    problems.push(`ring is ${width}px wide, under 2px`)
+  if (width < minWidth) {
+    problems.push(`ring is ${width}px wide, under ${minWidth}px`)
   }
-  if (ringColour[3] < 1) {
-    problems.push(`ring colour ${css(ringColour)} is not opaque`)
+  // In forced colours the browser picks the colour: the screen check judges it
+  if (!forced && !opaque(ring.outlineColor)) {
+    problems.push(`ring colour ${ring.outlineColor} is not opaque`)
   }
 
-  // The halo: a solid box-shadow band under the ring, the light colour of a two-colour indicator
-  const shadows =
-    ring.boxShadow === 'none'
-      ? []
-      : ring.boxShadow.split(/,(?![^(]*\))/).map((shadow) => {
-          const value = shadow.trim()
-          const colour = /^[a-z-]+\([^)]*\)|^\S+/i.exec(value)?.[0] ?? ''
-          const [x = 0, y = 0, blur = 0, spread = 0] = value
-            .slice(colour.length)
-            .replace('inset', '')
-            .trim()
-            .split(/\s+/)
-            .map(px)
-          return {
-            inset: /\binset\b/.test(value),
-            colour: toRgba(colour),
-            spread: x || y || blur ? 0 : spread,
-          }
-        })
-  const halo = shadows
+  // The halo: a solid box-shadow band on both sides of the ring, the light colour of the two-colour indicator
+  const halo = (
+    ring.boxShadow === 'none' ? [] : ring.boxShadow.split(/,(?![^(]*\))/)
+  )
+    .map((shadow) => {
+      const value = shadow.trim()
+      const colour = /^[a-z-]+\([^)]*\)|^\S+/i.exec(value)?.[0] ?? ''
+      const [x = 0, y = 0, blur = 0, spread = 0] = value
+        .slice(colour.length)
+        .replace('inset', '')
+        .trim()
+        .split(/\s+/)
+        .map(px)
+      return {
+        inset: /\binset\b/.test(value),
+        solid: opaque(colour),
+        spread: x || y || blur ? 0 : spread,
+      }
+    })
     .filter(
       (shadow) =>
-        shadow.inset === offset < 0 &&
-        shadow.spread > 0 &&
-        shadow.colour[3] >= 1
+        shadow.inset === offset < 0 && shadow.solid && shadow.spread > 0
     )
     .sort((a, b) => b.spread - a.spread)[0]
   const spread = halo?.spread ?? 0
-  const behind = backdrop(host.parentElement)
-  const fill = backdrop(host)
-  const border = pseudo ? 0 : px(hostStyle.borderTopWidth)
-  const borderColour = over(toRgba(hostStyle.borderTopColor), fill)
-
-  // The colours on both sides of the ring, from its geometry
-  let inside: Rgba
-  let outside: Rgba
-  if (offset >= 0) {
-    inside =
-      offset === 0
-        ? border
-          ? borderColour
-          : fill
-        : halo && spread >= offset
-          ? halo.colour
-          : behind
-    outside = halo && spread > offset + width ? halo.colour : behind
-    const standsOut = Math.max(
-      contrast(ringColour, behind),
-      halo ? contrast(halo.colour, behind) : 0
-    )
-    if (standsOut < 3) {
+  if (!forced) {
+    const needed = offset >= 0 ? offset + width + 2 : -offset + 2 - border
+    if (spread < needed) {
       problems.push(
-        `ring and halo against the background ${css(behind)}: ${standsOut.toFixed(2)}:1, under 3:1`
-      )
-    }
-  } else {
-    // An inset ring lies -offset - width to -offset inside the element's edge
-    const near = -offset - width
-    outside =
-      near <= 0
-        ? behind
-        : near <= border
-          ? borderColour
-          : halo && border + spread >= near
-            ? halo.colour
-            : fill
-    inside = halo && border + spread > -offset ? halo.colour : fill
-  }
-  for (const [side, colour] of [
-    ['inside', inside],
-    ['outside', outside],
-  ] as const) {
-    const ratio = contrast(ringColour, colour)
-    if (ratio < 3) {
-      problems.push(
-        `ring ${css(ringColour)} against ${css(colour)} ${side} it: ${ratio.toFixed(2)}:1, under 3:1`
+        `no halo on both sides of the ring: a solid ${offset >= 0 ? '' : 'inset '}box-shadow of ${needed}px, not ${spread}px`
       )
     }
   }
@@ -282,17 +225,15 @@ function focusIndicatorProblems(element: Element): string[] {
     node = node.parentElement
   ) {
     const style = getComputedStyle(node)
-    const clipsX = style.overflowX !== 'visible'
-    const clipsY = style.overflowY !== 'visible'
     const frame = node.getBoundingClientRect()
     const left = frame.left + node.clientLeft
     const top = frame.top + node.clientTop
     const cutX =
-      clipsX &&
+      style.overflowX !== 'visible' &&
       (box.left - extent < left - 0.5 ||
         box.right + extent > left + node.clientWidth + 0.5)
     const cutY =
-      clipsY &&
+      style.overflowY !== 'visible' &&
       (box.top - extent < top - 0.5 ||
         box.bottom + extent > top + node.clientHeight + 0.5)
     if (cutX || cutY) {
@@ -300,36 +241,180 @@ function focusIndicatorProblems(element: Element): string[] {
     }
   }
 
-  const target = element.getBoundingClientRect()
-  if (
-    target.bottom <= 0 ||
-    target.right <= 0 ||
-    target.top >= innerHeight ||
-    target.left >= innerWidth
-  ) {
-    problems.push('off screen')
-  } else {
-    const hit = document.elementFromPoint(
-      Math.min(Math.max(target.left + target.width / 2, 0), innerWidth - 1),
-      Math.min(Math.max(target.top + target.height / 2, 0), innerHeight - 1)
-    )
-    if (hit && !element.contains(hit) && !hit.contains(element)) {
-      problems.push(`covered by ${describe(hit)}`)
+  // Where to read each side: the middle of the ring, and of the band inside and outside it (outward distances)
+  const edge = pseudo
+    ? {
+        left: box.left + px(hostStyle.borderLeftWidth),
+        top: box.top + px(hostStyle.borderTopWidth),
+        right: box.right - px(hostStyle.borderRightWidth),
+        bottom: box.bottom - px(hostStyle.borderBottomWidth),
+      }
+    : box
+  const ringAt = offset + width / 2
+  const insideAt =
+    offset >= 0
+      ? offset > 0
+        ? offset / 2
+        : -1
+      : border + spread > -offset
+        ? -(-offset + border + spread) / 2
+        : offset - 1
+  const outsideAt =
+    offset >= 0
+      ? spread > offset + width
+        ? (offset + width + spread) / 2
+        : offset + width + 1
+      : -offset - width > 0
+        ? -(-offset - width) / 2
+        : 1
+  const middleX = (edge.left + edge.right) / 2
+  const middleY = (edge.top + edge.bottom) / 2
+  const sides = {
+    top: (at: number): [number, number] => [middleX, edge.top - at],
+    bottom: (at: number): [number, number] => [middleX, edge.bottom + at],
+    left: (at: number): [number, number] => [edge.left - at, middleY],
+    right: (at: number): [number, number] => [edge.right + at, middleY],
+  }
+  const samples: RingSample[] = []
+  for (const [side, at] of Object.entries(sides)) {
+    const [x, y] = at(ringAt)
+    if (x >= 0 && y >= 0 && x < innerWidth && y < innerHeight) {
+      samples.push({
+        side,
+        ring: [x, y],
+        inside: at(insideAt),
+        outside: at(outsideAt),
+      })
+    } else if (
+      side === 'left' || side === 'right'
+        ? box.width < innerWidth
+        : box.height < innerHeight
+    ) {
+      // Only a control larger than the screen may have a side of its ring off it
+      problems.push(`the ring's ${side} side lies off screen`)
     }
   }
-  return problems
+  return { problems, samples }
+}
+
+/** The colours of the screenshot `png` (the viewport) at `points` in CSS pixels, as RGBA. Runs in the browser. */
+async function readPixels({
+  png,
+  points,
+}: {
+  png: string
+  points: [number, number][]
+}): Promise<number[][]> {
+  const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+  const bitmap = await createImageBitmap(
+    new Blob([bytes], { type: 'image/png' })
+  )
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+  const context = canvas.getContext('2d')
+  if (!context) {
+    return []
+  }
+  context.drawImage(bitmap, 0, 0)
+  const scale = bitmap.width / innerWidth
+  return points.map(([x, y]) =>
+    Array.from(
+      context.getImageData(Math.floor(x * scale), Math.floor(y * scale), 1, 1)
+        .data
+    )
+  )
+}
+
+/** The WCAG contrast ratio of two sRGB colours, as channels 0 to 255. */
+function contrast(a: number[], b: number[]) {
+  const luminance = ([r = 0, g = 0, b = 0]: number[]) => {
+    const linear = (value: number) =>
+      value / 255 <= 0.04045
+        ? value / 255 / 12.92
+        : ((value / 255 + 0.055) / 1.055) ** 2.4
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+  }
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (light + 0.05) / (dark + 0.05)
 }
 
 /**
- * Checks the focused `control` shows a focus indicator a keyboard user sees (WCAG 2.4.7, 1.4.11, 2.4.13): a solid ring
- * at least 2 px wide, 3:1 against the colours on both sides of it and against the background, fully opaque, on screen
- * and not cut off by a container that clips its overflow.
+ * What keeps a keyboard user from seeing the focus ring on `control`; none when nothing does. The terms from the
+ * computed styles, then the screen: on each side the ring has 3:1 against the band inside and outside it, as drawn,
+ * whatever lies under or over it.
  */
-export async function expectVisibleFocusIndicator(control: Locator) {
-  await expect(control).toBeFocused()
+async function focusRingProblems(
+  control: Locator,
+  reach: Reach
+): Promise<string[]> {
+  const { problems, samples } = await control.evaluate(readFocusRing, {
+    reach,
+  })
+  if (problems.length) {
+    return problems
+  }
+  const page = control.page()
+  const screenshot = await page.screenshot({ scale: 'device' })
+  const colours = await page.evaluate(readPixels, {
+    png: screenshot.toString('base64'),
+    points: samples.flatMap(({ ring, inside, outside }) => [
+      ring,
+      inside,
+      outside,
+    ]),
+  })
+  const css = (colour: number[] = []) => `rgb(${colour.slice(0, 3).join(' ')})`
+  return samples.flatMap(({ side }, index) => {
+    const [ring = [], inside = [], outside = []] = colours.slice(
+      index * 3,
+      index * 3 + 3
+    )
+    return (
+      [
+        ['inside', inside],
+        ['outside', outside],
+      ] as const
+    )
+      .map(([band, colour]) => [band, colour, contrast(ring, colour)] as const)
+      .filter(([, , ratio]) => ratio < 3)
+      .map(
+        ([band, colour, ratio]) =>
+          `${side} side: ring ${css(ring)} against ${css(colour)} ${band} it: ${ratio.toFixed(2)}:1, under 3:1`
+      )
+  })
+}
+
+async function expectFocusRing(control: Locator, reach: Reach) {
+  if (reach === 'activeDescendant') {
+    await expect(control.page().locator(':focus')).toHaveAttribute(
+      'aria-activedescendant',
+      (await control.getAttribute('id')) ?? ''
+    )
+  } else {
+    await expect(control).toBeFocused()
+  }
   await expect
-    .poll(() => control.evaluate(focusIndicatorProblems), {
-      message: `what keeps the focus indicator of ${control} from showing`,
+    .poll(() => focusRingProblems(control, reach), {
+      message: `what keeps the focus ring of ${control} from showing`,
     })
     .toEqual([])
+}
+
+/**
+ * Checks the focused `control` shows the focus ring a keyboard user sees (WCAG 2.4.7, 1.4.11, 2.4.13): solid, 2 px
+ * wide around the control or 3 px inside its edge, with a halo, opaque, not cut off by a container or the screen, and
+ * on the screen 3:1 against the bands on both sides of it. A control larger than the screen may have sides of its
+ * ring off it.
+ */
+export async function expectVisibleFocusIndicator(control: Locator) {
+  await expectFocusRing(control, 'focus')
+}
+
+/** Checks the option a focused list points at (aria-activedescendant) shows the focus ring, as expectVisibleFocusIndicator() does. */
+export async function expectVisibleActiveOption(option: Locator) {
+  await expectFocusRing(option, 'activeDescendant')
+}
+
+/** Checks the option under the pointer, which the menu or list focused, shows the same ring as one reached by keyboard. */
+export async function expectVisibleHighlight(option: Locator) {
+  await expectFocusRing(option, 'pointer')
 }

@@ -14,6 +14,8 @@ export interface GalleryImageProps {
   loading?: 'lazy' | 'eager'
   preload?: boolean
   sizes?: string
+  /** The frame around the image draws the focus ring (a frame that crops the image would cut off its own). */
+  focusRingOnFrame?: boolean
 }
 
 export const GalleryImage: React.FC<GalleryImageProps> = ({
@@ -24,6 +26,7 @@ export const GalleryImage: React.FC<GalleryImageProps> = ({
   loading,
   preload,
   sizes,
+  focusRingOnFrame = false,
 }) => {
   const t = useTranslations('product.gallery')
   const isInteractive = Boolean(onZoom)
@@ -33,8 +36,9 @@ export const GalleryImage: React.FC<GalleryImageProps> = ({
       className={cn(
         'relative aspect-square overflow-hidden rounded-lg',
         {
-          'group cursor-zoom-in outline-none focus-visible:focus-ring-overlay':
-            isInteractive,
+          'group cursor-zoom-in outline-none': isInteractive,
+          'focus-visible:focus-ring-overlay':
+            isInteractive && !focusRingOnFrame,
         },
         className
       )}

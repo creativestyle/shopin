@@ -48,7 +48,7 @@ function getHomepageComponents(
       type: 'banner',
       backgroundImage: placeholder(1200, 400),
       headline: 'Welcome to the Teaser Showcase',
-      body: 'This homepage demonstrates all teaser types: hero, banner, headline, image, carousel, slider, text, rich text, product carousel, section, regular, accordion.',
+      body: 'This homepage demonstrates the teaser types: hero, banner, headline, image, brand, carousel, slider, text, rich text, product carousel, section, regular, accordion.',
       cta: { link: { label: 'Explore', url: '/new' } },
     },
     {
@@ -107,6 +107,22 @@ function getHomepageComponents(
       },
       caption: 'Discover the latest trends.',
       link: { label: 'New in', url: '/new' },
+    },
+    {
+      type: 'brand',
+      title: 'Brands',
+      items: [
+        'Northwind',
+        'Fabrikam',
+        'Contoso',
+        'Tailspin',
+        'Litware',
+        'Proseware',
+        'Wingtip',
+      ].map((brand) => ({
+        image: placeholder(200, 150, brand),
+        link: { label: brand, url: '/c' },
+      })),
     },
     {
       type: 'carousel',

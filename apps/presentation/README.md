@@ -77,11 +77,11 @@ export function AnalyticsTag() {
 
 ## Keyboard focus
 
-Every control shows the same focus indicator to keyboard users, defined in `app/globals.css`: a 2 px ring in `--color-focus-ring` between 2 px bands of `--color-focus-ring-halo`, so it keeps at least 3:1 against whatever lies behind it, an image included. Give a new control one of these utilities, never a ring of its own:
+The shared components show one focus indicator to keyboard users, defined in `app/globals.css`: a dark ring in `--color-focus-ring` between bands of `--color-focus-ring-halo`, so it keeps at least 3:1 against whatever lies behind it, an image included. Plain links and buttons without a style of their own keep the browser's ring. A new shared component or control takes one of these utilities instead of a ring of its own:
 
-- `focus-visible:focus-ring` draws the ring around the control. `lord-of-the-focus-ring` adds rounded corners and removes the browser's outline; `Button` has it already.
-- `focus-visible:focus-ring-inset` draws it inside the control's edge, for a control whose container clips overflow: a carousel, an accordion panel, a scrolling list, an image frame.
-- `focus-visible:focus-ring-overlay` draws the inset ring above the control's content, for a link around an image or a video. The control needs a position (`relative`).
+- `focus-visible:focus-ring` draws a 2 px ring around the control, 2 px off its edge. `Button` has it. `lord-of-the-focus-ring` adds rounded corners and removes the browser's outline.
+- `focus-visible:focus-ring-inset` draws a 3 px ring inside the control's edge (a ring off the edge needs the extra pixel to cover as much as a 2 px outline), for a control whose container clips overflow: a carousel, an accordion panel, a scrolling list, an image frame. Leave 8 px between the edge and the label.
+- `focus-visible:focus-ring-overlay` draws the inset ring above the control's content, for a control that covers an image or a video. The control needs a position (`relative`). In forced colours it keeps two colours, the shopper's own.
 
 `cn()` keeps the last of the three it is given, so `className='focus-visible:focus-ring-inset'` replaces the ring a shared component such as `Button` brings.
 

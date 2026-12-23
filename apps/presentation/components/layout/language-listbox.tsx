@@ -59,7 +59,9 @@ export function LanguageListbox({
               'flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm transition-colors first:rounded-t-md last:rounded-b-md hover:bg-gray-100',
               {
                 'bg-gray-50 font-medium': isActive,
-                'bg-blue-50 text-blue-700': index === focusedIndex,
+                // The list keeps focus (aria-activedescendant): its active option shows the ring
+                'bg-blue-50 text-blue-700 focus-ring-inset':
+                  index === focusedIndex,
               }
             )}
           >

@@ -225,6 +225,43 @@ export const mainNavigation = {
     mainNavigation
       .menu(page)
       .getByRole('button', { name: t('common.close'), exact: true }),
+  /** The open phone-menu level's entries that open a level of their own. */
+  levelEntries: (page: Page) =>
+    mainNavigation
+      .menu(page)
+      .getByRole('list')
+      .getByRole('button')
+      .and(outsideInert(page)),
+  /** The open phone-menu level's closed accordions, each a button named after its entry. */
+  closedAccordions: (page: Page) =>
+    mainNavigation
+      .menu(page)
+      .getByRole('button', { expanded: false })
+      .and(outsideInert(page)),
+  /** The links of an open phone-menu accordion, a region named after its entry. */
+  accordionLinks: (page: Page, accordion: string) =>
+    mainNavigation
+      .menu(page)
+      .getByRole('region', { name: accordion, exact: true })
+      .getByRole('link'),
+  accordionLink: (page: Page, accordion: string, name: string) =>
+    mainNavigation
+      .menu(page)
+      .getByRole('region', { name: accordion, exact: true })
+      .getByRole('link', { name, exact: true }),
+  /** The desktop navigation's button that scrolls its entries, shown while some lie out of view. */
+  scrollRight: (page: Page) =>
+    layout
+      .header(page)
+      .getByRole('button', { name: t('common.scrollRight'), exact: true }),
+}
+
+/** The text of each of `controls`, in page order: test data, not a check. */
+export async function readNames(controls: Locator): Promise<string[]> {
+  await expect(controls).not.toHaveCount(0)
+  return controls.evaluateAll((elements) =>
+    elements.map((element) => element.textContent?.trim() ?? '')
+  )
 }
 
 /** Opens the phone menu. */
@@ -443,6 +480,11 @@ export const categoryPage = {
   sortOptions: (page: Page) => categoryPage.sortMenu(page).getByRole('option'),
   sortOption: (page: Page, option: SortOption) =>
     page.getByRole('option', { name: sortLabel(option), exact: true }),
+  /** An option of the open sort menu by the label it shows. */
+  sortOptionLabelled: (page: Page, label: string) =>
+    categoryPage
+      .sortMenu(page)
+      .getByRole('option', { name: label, exact: true }),
   allFilters: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('productCollection.topbar.allFilters'),
@@ -493,16 +535,16 @@ export const categoryPage = {
   filterMenu: (page: Page) => page.getByRole('menu'),
 }
 
-/** The facet label of the toolbar's first menu (desktop): test data, not a check. */
-export async function readFilterMenuName(page: Page): Promise<string> {
+/** The facet labels of the toolbar's menus (desktop), one per facet it shows: test data, not a check. */
+export async function readFilterMenuNames(page: Page): Promise<string[]> {
   // No role sets the toolbar's facet menus apart from its other buttons: their popup attribute does
   const openers = layout.main(page).locator('button[aria-haspopup="menu"]')
   await expect(openers).not.toHaveCount(0)
-  const [name] = await openers.evaluateAll((buttons) =>
+  const names = await openers.evaluateAll((buttons) =>
     buttons.map((button) => button.getAttribute('aria-label') ?? '')
   )
-  expect(name, 'the label of a facet menu').toBeTruthy()
-  return name ?? ''
+  expect(names, 'the labels of the facet menus').not.toContain('')
+  return names
 }
 
 const facetOptionLabel = (option: string) =>
@@ -651,6 +693,12 @@ export const productPage = {
     productPage
       .imageOpeners(page)
       .filter({ has: page.getByRole('img', { name: alt, exact: true }) }),
+  /** The desktop gallery's button that shows the images past its first rows. */
+  loadMorePhotos: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('product.gallery.loadMore'),
+      exact: true,
+    }),
   /** The trigger of the details section, which shows and hides it. */
   detailsToggle: (page: Page, locale: Locale = LOCALE) =>
     layout.main(page).getByRole('button', {
@@ -986,6 +1034,9 @@ export const galleryDialog = {
   /** The thumbnail of the image shown: the one pressed. */
   shownThumbnail: (page: Page) =>
     galleryDialog.dialog(page).getByRole('button', { pressed: true }),
+  /** A thumbnail, named after its image's alt text. */
+  thumbnail: (page: Page, alt: string) =>
+    galleryDialog.dialog(page).getByRole('button', { name: alt, exact: true }),
 }
 
 /** The header search: a bar on desktop, an icon button on the phone; both open the same dialog. */
