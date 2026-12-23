@@ -44,6 +44,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - customer closes the address edit sheet with Escape and focus returns to its edit button
   - customer changes the password and signs in with the new one
   - a password reset request reads the same for a known and an unknown e-mail
+  - the password reset confirmation has its title as its one level-1 heading, focused on arrival
   - shopper sets a new password through the reset link and signs in with it
 
 #### journeys/auth/register-sign-in.spec.ts
@@ -51,6 +52,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Register, sign in, guest cart kept**
   - guest registers and keeps both cart lines, before signing in and after
   - guest registers and finds both cart lines at the first sign-in on another device
+  - the sign-up confirmation has its title as its one level-1 heading, focused on arrival
   - customer signs in with a guest line and keeps it beside their earlier line, a line both hold counted once
   - signing out leaves no customer lines in the cart
   - after sign-out the account and orders lead to sign-in without customer data
@@ -460,6 +462,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `retryWithoutReload(page, faults, route, rendered)` — Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear.
 - `expectNoTechnicalDetail(page, status)` — Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id.
 - `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
+- `expectOnlyPageHeadingFocused(page, heading)` — Checks `heading` is the page's only level-1 heading and holds the focus.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these.
 - `expectProductPage(page, href)` — Checks the shopper is on the product page a product link led to.
 - `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
@@ -492,6 +495,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `addWishlistItemToCart(page, name)` — Adds a product of the open wishlist to the cart from its card.
 - `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`, `passwordReset`, `accountsUnavailable`, `resetPasswordButton`
 - `sendSignUpForm(page, account)` — Fills and sends the sign-up form, terms accepted.
+- `register(page, account)` — Fills and sends the sign-up form and waits for the page asking to confirm the e-mail.
 - `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.
 - `sendSignInForm(page, { email, password })` — Fills and sends the sign-in form with an e-mail and a password.
 - `signInAs(page, account)` — Fills and sends the sign-in form and waits for the account overview it leads to.
@@ -548,7 +552,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `requestReturn(page, itemName, quantity)` — Requests the return of `quantity` pieces of `itemName` for the reason `doesNotFit`, and waits for the dialog to close.
 - `expectReturnRequested(page, itemName, quantity)` — Checks the order detail lists one returned item: `quantity` pieces of `itemName`, its return requested.
 - `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing under more details, and its total.
-- `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `verifyEmailTokenRequired`
+- `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `registrationSuccess`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
 - `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.
 - `payOnDemoPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.

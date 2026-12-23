@@ -2,7 +2,8 @@
  * Account: profile, addresses, password. A customer renames themselves, keeps
  * an address book, changes the password, and resets a forgotten one through
  * the reset link; each change is checked where it shows next, not only in the
- * form that made it.
+ * form that made it. The reset request's confirmation is titled by its one
+ * level-1 heading, which takes the focus on arrival.
  */
 
 import { saveAddress } from '../support/checkout'
@@ -15,6 +16,7 @@ import {
 import {
   addressBook,
   addSavedAddress,
+  authSubpages,
   changeName,
   changePassword,
   contactData,
@@ -23,6 +25,7 @@ import {
   expectDefaultAddress,
   expectMyDataSection,
   expectName,
+  expectOnlyPageHeadingFocused,
   expectResetLinkMessage,
   expectSignInRequired,
   makeDefaultAddress,
@@ -266,6 +269,19 @@ test.describe(
 
         await requestPasswordReset(page, uniqueEmail('unknown'))
         await expectResetLinkMessage(page)
+      }
+    )
+
+    test(
+      'the password reset confirmation has its title as its one level-1 heading, focused on arrival',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page }) => {
+        await requestPasswordReset(page, uniqueEmail('unknown'))
+
+        await expectOnlyPageHeadingFocused(
+          page,
+          authSubpages.forgotPasswordSuccess(page)
+        )
       }
     )
 
