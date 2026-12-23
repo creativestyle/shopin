@@ -410,6 +410,47 @@ export const categoryPage = {
       }),
       exact: true,
     }),
+  /** The drawer's field narrowing the brand facet's options by name. */
+  brandSearch: (page: Page) =>
+    categoryPage.filterDrawer(page).getByRole('textbox', {
+      name: t('productCollection.filters.searchByName'),
+      exact: true,
+    }),
+  clearBrandSearch: (page: Page) =>
+    categoryPage.filterDrawer(page).getByRole('button', {
+      name: t('productCollection.filters.clearSearchByName'),
+      exact: true,
+    }),
+  /** A facet's dropdown in the toolbar (desktop only), by the facet's label. */
+  facetDropdown: (page: Page, facet: string) =>
+    layout.main(page).getByRole('button', { name: facet, exact: true }),
+  /** The open facet dropdown: the page's only menu while it is open. */
+  facetMenu: (page: Page) => page.getByRole('menu'),
+}
+
+/** Opens the filter drawer with every section expanded: the sort order, each facet and the price range. */
+export async function openExpandedFilterDrawer(page: Page) {
+  const drawer = categoryPage.filterDrawer(page)
+  await clickUntilVisible(categoryPage.allFilters(page), drawer)
+  const collapsed = drawer.getByRole('button', { expanded: false })
+  // Test data, not a check: the sections depend on the catalog
+  const sections = await collapsed.evaluateAll((triggers) =>
+    triggers.map((trigger) => trigger.textContent?.trim() ?? '')
+  )
+  for (const section of sections) {
+    await drawer
+      .getByRole('button', { name: section, exact: true, expanded: false })
+      .click()
+  }
+  await expect(collapsed).toHaveCount(0)
+}
+
+/** Opens a facet's dropdown in the toolbar (desktop only), by the facet's label. */
+export async function openFacetDropdown(page: Page, facet: string) {
+  await clickUntilVisible(
+    categoryPage.facetDropdown(page, facet),
+    categoryPage.facetMenu(page)
+  )
 }
 
 const facetOptionLabel = (option: string) =>
@@ -1688,6 +1729,9 @@ export const accountPages = {
       .main(page)
       .getByRole('heading', { level: 1 })
       .or(layout.main(page).getByRole('heading', { level: 2 })),
+  /** The overview's summary of the latest order, by its number. */
+  latestOrder: (page: Page, orderNumber: string) =>
+    layout.main(page).getByText(orderNumber, { exact: true }),
 }
 
 /** My Data's sections, by their label key: the route each one opens and a control only its content shows. */
@@ -1731,6 +1775,29 @@ export async function expectMyDataSection(page: Page, section: MyDataSection) {
     t('account.myAccount.myDataLabel'),
     label,
   ])
+}
+
+/** My Data's form that changes the password. */
+export const changePasswordForm = {
+  /** A field by its key under `account.myAccount.changePassword`: currentPassword, newPassword or confirmNewPassword. */
+  field: (page: Page, key: string) =>
+    layout
+      .main(page)
+      .getByLabel(fieldName(`account.myAccount.changePassword.${key}`)),
+}
+
+/** My Data's form that changes the e-mail address the customer signs in with. */
+export const changeEmailForm = {
+  /** A field by its key under `account.myAccount.changeEmail`: newEmail or currentPassword. */
+  field: (page: Page, key: string) =>
+    layout
+      .main(page)
+      .getByLabel(fieldName(`account.myAccount.changeEmail.${key}`)),
+  submit: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.changeEmail.submitButtonLabel'),
+      exact: true,
+    }),
 }
 
 /** My Data's contact data: a card listing the customer's details, edited in a sheet. */
@@ -2451,6 +2518,15 @@ export const orderDetailPage = {
     orderDetailPage
       .lines(page)
       .filter({ has: page.getByText(name, { exact: true }) }),
+  /** The summary's struck-through price, such as the shipping a promo code reduced. */
+  earlierPrice: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('region', {
+        name: t('orderHistory.orderSummary'),
+        exact: true,
+      })
+      .getByRole('deletion'),
   moreDetails: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('orderHistory.moreDetails'),

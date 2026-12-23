@@ -128,7 +128,7 @@ export function SearchResultsContent({
           <p className='text-[36px] font-normal text-gray-950'>
             {t('emptyTitle', { query })}
           </p>
-          <p className='text-base text-gray-300'>{t('emptyMessage')}</p>
+          <p className='text-base text-gray-500'>{t('emptyMessage')}</p>
           <Button
             variant='secondary'
             scheme='black'

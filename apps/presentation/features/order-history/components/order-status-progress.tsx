@@ -52,7 +52,7 @@ const VARIANT_CONFIG: Record<StepVariant, VariantConfig> = {
   },
   upcoming: {
     circle: 'border-gray-300 bg-white text-gray-400',
-    label: 'text-gray-400',
+    label: 'text-gray-500',
     icon: null,
     isActive: false,
     connectorSource: { solid: 'bg-gray-300', gradient: 'from-gray-300' },
@@ -60,7 +60,7 @@ const VARIANT_CONFIG: Record<StepVariant, VariantConfig> = {
   },
   cancelled: {
     circle: 'border-red-400 bg-red-400 text-white',
-    label: 'font-medium text-red-500',
+    label: 'font-medium text-red-600',
     icon: <CloseIcon className='h-4 w-4' />,
     isActive: false,
     connectorSource: { solid: 'bg-red-400', gradient: 'from-red-400' },

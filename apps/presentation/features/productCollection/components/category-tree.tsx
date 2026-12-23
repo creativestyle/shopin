@@ -50,7 +50,7 @@ function CategoryTreeItem({
           'block font-bold transition-colors',
           level === 0 ? 'text-base' : 'text-sm',
           level > 0 && 'pl-3',
-          isActive ? 'text-[#030712]' : 'text-[#6B7280]'
+          isActive ? 'text-gray-950' : 'text-gray-500'
         )}
       >
         {category.name}

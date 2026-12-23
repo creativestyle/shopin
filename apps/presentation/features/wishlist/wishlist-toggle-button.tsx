@@ -76,7 +76,7 @@ export function WishlistToggleButton({
         size={showText ? 'auto' : 'icon'}
         scheme='white'
         className={cn(
-          'absolute top-1 right-1 z-2 flex size-8 cursor-pointer border border-gray-100',
+          'absolute top-1 right-1 z-2 flex size-8 cursor-pointer border border-gray-400',
           className
         )}
         onClick={handleClick}

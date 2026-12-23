@@ -282,7 +282,7 @@ export function DemoDisclaimerModal() {
                 onCheckedChange={(checked) =>
                   setDontShowAgain(checked === true)
                 }
-                className='size-5 shrink-0 cursor-pointer rounded border border-gray-300 bg-white outline-none transition-colors duration-150 hover:border-primary focus-visible:ring-1 focus-visible:ring-primary/30 data-[state=checked]:border-primary data-[state=checked]:bg-primary'
+                className='size-5 shrink-0 cursor-pointer rounded border border-gray-400 bg-white outline-none transition-colors duration-150 hover:border-primary focus-visible:ring-1 focus-visible:ring-primary/30 data-[state=checked]:border-primary data-[state=checked]:bg-primary'
               >
                 <CheckboxPrimitive.Indicator className='flex items-center justify-center text-white'>
                   <svg

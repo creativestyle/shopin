@@ -13,14 +13,42 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Accessibility**
   - the home page breaks no rule
   - a category page breaks no rule
+  - the filter drawer, every section open and a brand searched, breaks no rule
+  - an open filter dropdown breaks no rule
   - the not-found page breaks no rule
   - a product page breaks no rule
   - the cart with a line breaks no rule
+  - the cart with a refused promo code breaks no rule
   - the billing step of checkout breaks no rule
+  - the review step of checkout breaks no rule
   - the sign-in page breaks no rule
+  - the account overview with an order breaks no rule
+  - my data with errors in the e-mail form breaks no rule
+  - the change-password form with an error breaks no rule
+  - the address book with a default address breaks no rule
+  - the order history breaks no rule
+  - the detail of an order with reduced shipping breaks no rule
   - the open main menu breaks no rule
   - the open search with suggestions breaks no rule
   - the open add-to-cart sheet breaks no rule
+
+#### journeys/accessibility/page-check.spec.ts
+
+- **Page-level accessibility check**
+  - passes the fixture page without a flaw
+  - fails a pale field border, at rest only
+  - fails a field drawn only by a pale underline, at rest only
+  - fails a field drawn only by a pale ring, at rest only
+  - fails a field with no edge or fill to show it, at rest only
+  - fails a field shown only by a pale fill, at rest only
+  - fails a pale placeholder, at rest only
+  - fails a placeholder pale only in a focused field
+  - fails a button outline pale only on hover
+  - fails button text pale only on hover
+  - fails a menu option with a pale outline, at rest only
+  - fails a menu option whose box inside is pale, at rest only
+  - fails pale text of a card under a stretched link
+  - fails text over an image that is too dark for some image behind it
 
 #### journeys/account/find-and-reorder.spec.ts
 
@@ -285,12 +313,40 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 ### Helpers
 
+#### journeys/support/a11y.test.ts
+
+- `layer(background, opacity, image)` _(this file only)_ — An element's background, at `opacity`, with or without a background image.
+- `ratio(value)` _(this file only)_ — A ratio to two decimals, as the check prints it.
+
 #### journeys/support/a11y.ts
 
 - `EXCLUDED_RULES` _(this file only)_ — Rules the check leaves out, by axe rule id, each with its reason. The one place for them.
 - `EXCLUDED_ELEMENTS` _(this file only)_ — Elements the check leaves out, by CSS selector, each with its reason. The one place for them.
+- `MIN_CONTRAST`: `text`, `largeText`, `boundary` — WCAG 2.2 minimum contrast ratios: 1.4.3 for text and placeholders, 1.4.11 for the edges of controls.
+- `composite(top, bottom)` — `top` painted over `bottom`.
+- `painted(colour, layers)` — The colour `colour` shows on screen, painted in the first layer: each layer's background under it, each layer's opacity over it, then the white canvas. Undefined where a background image shows through.
+- `contrastRatio(a, b)` — The WCAG contrast ratio of two opaque colours, from 1 to 21.
+- `edgeContrast({ kind, layers, border, })` — How an edge stands out from what surrounds it: its border's contrast or, when stronger, its fill's. A field or toggle without a border of its own colour is measured by its fill; a button without one draws no outline, so undefined, as behind a background image.
+- `placeholderContrast({ layers, placeholder, })` — A placeholder's contrast on its field; undefined while it is not drawn or over a background image.
+- `contrastBehind({ text, stack, })` — The lowest contrast a text keeps over what lies under it: over each grey from black to white where an image does.
+- `minimumFor(large)` _(this file only)_ — The minimum ratio of a text: 4.5:1, 3:1 in large text.
+- `unmeasuredTextFails(text)` — Whether a text axe could not measure fails: below its minimum at worst, or measured by nothing.
+- `violation(rule, help, elements)` _(this file only)_ — One violation in `state` listing `elements`, or none without any.
+- `edgeViolations(readings, state)` — The edges below 3:1, as one violation in `state`.
+- `placeholderViolations(readings, state)` — The placeholders below 4.5:1 (3:1 in large text), as one violation in `state`.
+- `unmeasuredTextViolations(texts, state)` — The texts axe could not measure, measured here, as one violation in `state`: a text below 4.5:1 (3:1 large) at its worst over what lies under it, or one nothing measures.
 - `waitForAnimations(page)` _(this file only)_ — Waits until every finite animation and transition has finished: contrast read mid-fade is wrong.
-- `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule; lists each violation with its elements.
+- `runAxe(page, { rules, excluded = [] })` _(this file only)_ — axe's results of `rules` (else of every WCAG 2.2 A and AA rule but text contrast and the rules that leave elements out), with `excluded` left out too.
+- `asViolations(violations)` _(this file only)_ — Violations as the check lists them: rule, impact, help and the elements' selectors.
+- `axeViolations(page)` _(this file only)_ — axe's violations of every WCAG 2.2 A and AA rule but text contrast, each rule leaving out the elements it exempts.
+- `textContrast(page, alreadyFailing)` _(this file only)_ — axe's text contrast with the stretched links hidden: the texts below 4.5:1 (3:1 large), and the ones it could not measure, read for measuring over images. Elements failing in `alreadyFailing` are left out.
+- `readUnmeasured(page, texts)` _(this file only)_ — Reads what lies under each text axe could not measure: the elements the middle of one of its lines hits below it, pointer events forced on so none is skipped. Images count as unknown colours; a pseudo-element big enough to be a background leaves the text unmeasured. Elements over the text are left out.
+- `readControls(page)` _(this file only)_ — Reads the edges of shown, enabled fields, toggles and outlined buttons and the placeholders of shown, enabled fields, outside excluded elements. Marks each frame drawing a borderless field's edge with `data-a11y-frame`, so the hover pass hovers it too.
+- `withForcedState(page, selector, pseudoClasses, measure)` _(this file only)_ — Runs `measure` with `pseudoClasses` forced on every element `selector` matches, then lets the page go back.
+- `readAccessibilityViolations(page)` — Every WCAG 2.2 A and AA violation of the page as it is now, contrast axe does not measure included, each with its elements.
+- `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule, contrast axe does not measure included; lists each violation with its elements.
+- `CONTRAST_FLAWS`: `paleBorder`, `paleUnderline`, `paleRing`, `bareField`, `paleFill`, `palePlaceholder`, `palePlaceholderOnFocus`, `paleBorderOnHover`, `paleTextOnHover`, `paleMenuItemOutline`, `paleBoxInMenuItem`, `paleTextUnderStretchedLink`, `darkTextOverImage` — The check's own test data: each a flaw it must catch, as CSS laid over the contrast fixture page.
+- `openContrastFixture(page, css)` — Opens a page in colours the check passes, `css` laid over them: a field with a placeholder, an outlined button, menu options outlined by themselves or by a box inside them, a card under a link stretched over it, and a text with a link wrapped over two lines on a dark panel over an image.
 
 #### journeys/support/bff-api.ts
 
@@ -336,13 +392,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `ordersAfterSignIn(page, account)` — Signs the page's guest session in as `account` and lists its orders, the guest's included.
 - `testDataAddress(email, address)` _(this file only)_ — The test-data address (or `address`) with `email`, as the BFF takes it.
 - `saveAddress(page, email, { asDefault = false, address = TEST_DATA.address })` — Saves the test-data address (or `address`) with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address.
-- `prepareCheckout(page, { keepCart = false })` — A cart with a product and every checkout step completed, ready for review; `keepCart` checks out the cart's own lines instead.
-- `defaultShippingMethodId(api, splitKey)` _(this file only)_ — The default delivery method (else the first) the BFF offers the cart, or one address of its split (`splitKey`).
+- `prepareCheckout(page, { keepCart = false, deliveryMethod, })` — A cart with a product and every checkout step completed, ready for review; `keepCart` checks out the cart's own lines instead, `deliveryMethod` (a name) ships by that method instead of the default.
+- `shippingMethodId(api, { name, splitKey })` _(this file only)_ — A delivery method the BFF offers the cart, or one address of its split (`splitKey`): the one named `name`, else the default (else the first).
 - `choosePaymentMethodThroughBff(api)` _(this file only)_ — Chooses the payment service's default method (else its first) for the session's cart.
 - `refuseOrderUnlessAllowed()` _(this file only)_ — Throws on a deployed stack without E2E_ALLOW_ORDERS=1, where the fixtures skip every test tagged `@places-order`.
 - `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
 - `startPaymentThroughBff(page)` — Starts the payment of the session's prepared cart on the mock payment provider, through the BFF; returns its id.
 - `placeOrderThroughBff(page, { keepCart = false })` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number. `keepCart` orders the cart's own lines instead.
+- `placeReducedShippingOrderThroughBff(page)` — Places an order of one product through the BFF, shipped by the test-data delivery method at the price the test data's shipping promo code leaves, paid on the mock payment provider; returns the order.
 - `payThroughBff(page)` _(this file only)_ — Pays the session's prepared cart on the mock payment provider, through the BFF; returns the order it places.
 - `placeSplitOrderThroughBff(page, quantities)` — Places an order of one product through the BFF, `quantities[0]` pieces sent to the test-data address and `quantities[1]` to SECOND_ADDRESS, each by its default delivery method, paid on the mock payment provider.
 
@@ -436,7 +493,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_
 - `h1(page, name)` _(this file only)_
-- `categoryPage`: `sortBy`, `sortMenu`, `sortOptions`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`
+- `categoryPage`: `sortBy`, `sortMenu`, `sortOptions`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`, `brandSearch`, `clearBrandSearch`, `facetDropdown`, `facetMenu`
+- `openExpandedFilterDrawer(page)` — Opens the filter drawer with every section expanded: the sort order, each facet and the price range.
+- `openFacetDropdown(page, facet)` — Opens a facet's dropdown in the toolbar (desktop only), by the facet's label.
 - `facetOptionLabel(option)` _(this file only)_
 - `applyFilter(page, { facet, option })` — Applies one facet option in the filter drawer.
 - `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
@@ -521,9 +580,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectResetLinkMessage(page)` — Checks the forgot-password success page: the same words whether or not the address has an account.
 - `sendResetPasswordForm(page, token, password)` — Opens a password reset link and sends its form with `password`.
 - `resetPasswordThroughLink(page, token, password)` — Opens a password reset link, sets `password` and waits for sign-in to confirm the reset.
-- `accountPages`: `overviewHeading`, `ordersHeading`, `accountsUnavailable`, `logout`, `myDataHeading`, `changePassword`, `myDataSection`, `myDataOutline`
+- `accountPages`: `overviewHeading`, `ordersHeading`, `accountsUnavailable`, `logout`, `myDataHeading`, `changePassword`, `myDataSection`, `myDataOutline`, `latestOrder`
 - `openMyDataSection(page, section)` — Opens a My Data section from My Data's navigation and waits for its route.
 - `expectMyDataSection(page, section)` — Checks My Data shows `section`: its content and title, its link alone marked as the current page, and the outline "My Data" then the section's heading.
+- `changePasswordForm`: `field` — My Data's form that changes the password.
+- `changeEmailForm`: `field`, `submit` — My Data's form that changes the e-mail address the customer signs in with.
 - `contactData`: `edit`, `sheet`, `field`, `save`, `close`, `value` — My Data's contact data: a card listing the customer's details, edited in a sheet.
 - `changeName(page, name)` — Changes the customer's first and last name in the contact data sheet and waits for the card to show them.
 - `expectName(page, name)` — Checks the contact data card shows this first and last name.
@@ -559,7 +620,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `filterOrdersByNumber(page, orderNumber)` — Filters the open order list by an order number and waits for the URL to carry it.
 - `expectReorderedSheet(page, lines)` — Checks the cart sheet "Order again" opened says every line was added, and holds exactly these lines at these quantities.
 - `expectOrderList(page, orderNumbers)` — Checks the order list shows exactly these orders, in this order.
-- `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `moreDetails`, `address`, `total`
+- `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `earlierPrice`, `moreDetails`, `address`, `total`
 - `addressInOneLine(address)` _(this file only)_ — An address as the order detail names it in one line: its lines and its country, comma-separated.
 - `orderDeliveries`: `to`, `deliveries`, `item`, `trackingLink` — The order detail's deliveries, and its returns: the dialog that requests one and the items returned.
 - `orderReturns`: `start`, `dialog`, `item`, `reason`, `reasonOption`, `increaseQuantity`, `submit`, `returnedItems`
@@ -619,6 +680,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
 - `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
 - `INVALID_EMAIL` — An e-mail address without its @: the shopper's typo.
+- `TOO_SHORT_PASSWORD` — A new password shorter than any the storefront accepts.
 - `FORGED_HOST` — A host no site lists, sent as x-forwarded-host the way a client could forge it.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.

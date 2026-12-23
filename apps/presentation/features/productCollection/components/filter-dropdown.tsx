@@ -1,8 +1,8 @@
 'use client'
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
+import CheckIcon from '@/public/icons/checkmark.svg'
 import ChevronDownIcon from '@/public/icons/chevron-down.svg'
 import type { Facet } from '@core/contracts/product-collection/facet'
 
@@ -23,7 +23,8 @@ export function FilterDropdown({
   const isSizeFacet = facet.displayType === 'size'
 
   return (
-    <DropdownMenu.Root>
+    // Not modal: a modal menu hides the page from screen readers while its links stay focusable
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button
           className={cn(
@@ -50,8 +51,9 @@ export function FilterDropdown({
                 const isSelected = selectedValues.includes(term.term)
                 const swatch = term.colorHex ?? '#888'
                 return (
-                  <DropdownMenu.Item
+                  <DropdownMenu.CheckboxItem
                     key={term.term}
+                    checked={isSelected}
                     className='flex cursor-pointer flex-col items-center gap-1 rounded outline-none focus:bg-gray-50'
                     onSelect={(e) => {
                       e.preventDefault()
@@ -59,16 +61,17 @@ export function FilterDropdown({
                     }}
                   >
                     <div
+                      aria-hidden='true'
                       className={cn(
                         'size-7 rounded-full border transition-all',
                         isSelected
                           ? 'border-2 border-gray-950'
-                          : 'border-gray-300 hover:scale-105 hover:border-gray-950'
+                          : 'border-gray-400 hover:scale-105 hover:border-gray-950'
                       )}
                       style={{ backgroundColor: swatch }}
                     />
                     <span className='text-xs text-gray-700'>{term.label}</span>
-                  </DropdownMenu.Item>
+                  </DropdownMenu.CheckboxItem>
                 )
               })}
             </div>
@@ -77,25 +80,22 @@ export function FilterDropdown({
               {facet.terms.map((term) => {
                 const isSelected = selectedValues.includes(term.term)
                 return (
-                  <DropdownMenu.Item
+                  <DropdownMenu.CheckboxItem
                     key={term.term}
-                    className='outline-none'
+                    checked={isSelected}
+                    className={cn(
+                      'flex h-10 min-w-12 cursor-pointer items-center justify-center rounded border px-3 text-sm transition-all outline-none',
+                      isSelected
+                        ? 'border-2 border-gray-950 bg-white font-medium text-gray-950'
+                        : 'border-gray-400 text-gray-700 hover:scale-[1.02] hover:border-gray-950'
+                    )}
                     onSelect={(e) => {
                       e.preventDefault()
                       onToggle(facet.name, term.term)
                     }}
                   >
-                    <div
-                      className={cn(
-                        'flex h-10 min-w-12 cursor-pointer items-center justify-center rounded border px-3 text-sm transition-all',
-                        isSelected
-                          ? 'border-2 border-gray-950 bg-white font-medium text-gray-950'
-                          : 'border-gray-200 text-gray-700 hover:scale-[1.02] hover:border-gray-950'
-                      )}
-                    >
-                      {term.label}
-                    </div>
-                  </DropdownMenu.Item>
+                    {term.label}
+                  </DropdownMenu.CheckboxItem>
                 )
               })}
             </div>
@@ -103,22 +103,26 @@ export function FilterDropdown({
             facet.terms.map((term) => {
               const isChecked = selectedValues.includes(term.term)
               return (
-                <DropdownMenu.Item
+                <DropdownMenu.CheckboxItem
                   key={term.term}
+                  checked={isChecked}
                   className='relative flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none select-none hover:bg-gray-100 focus:bg-gray-100'
                   onSelect={(e) => {
                     e.preventDefault()
                     onToggle(facet.name, term.term)
                   }}
                 >
-                  <Checkbox
-                    checked={isChecked}
-                    className='pointer-events-none'
-                  />
+                  {/* Drawn like the checkbox: the item itself is the checkbox to assistive tech */}
+                  <span
+                    aria-hidden='true'
+                    className='flex size-5 shrink-0 items-center justify-center rounded border border-gray-400 bg-white'
+                  >
+                    {isChecked && <CheckIcon className='size-4.5' />}
+                  </span>
                   <span>
                     {term.label} ({term.count})
                   </span>
-                </DropdownMenu.Item>
+                </DropdownMenu.CheckboxItem>
               )
             })
           )}
