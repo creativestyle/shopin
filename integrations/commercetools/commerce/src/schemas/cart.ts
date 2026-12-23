@@ -9,7 +9,11 @@ const TypedMoneyApiResponseSchema = z.object({
   centAmount: z.number(),
   currencyCode: z.string(),
   fractionDigits: z.number(),
+  // highPrecision: the unrounded amount, in units of 10^-fractionDigits
+  preciseAmount: z.number().optional(),
 })
+
+export type TypedMoneyApiResponse = z.infer<typeof TypedMoneyApiResponseSchema>
 
 /** What to expand for the discounts' names, wherever a cart or an order reports a discount. */
 export const DISCOUNT_EXPAND = [
@@ -120,8 +124,6 @@ export const CartLineItemApiResponseSchema = z.object({
     .object({
       value: TypedMoneyApiResponseSchema.extend({
         type: z.enum(['centPrecision', 'highPrecision']),
-        // highPrecision: the unrounded amount, in units of 10^-fractionDigits
-        preciseAmount: z.number().optional(),
       }),
       discounted: z
         .object({

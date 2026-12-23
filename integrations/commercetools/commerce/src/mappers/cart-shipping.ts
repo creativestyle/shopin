@@ -11,6 +11,7 @@ import type {
   AddressApiResponse,
   CartApiResponse,
   DiscountedPortionApiResponse,
+  TypedMoneyApiResponse,
 } from '../schemas/cart'
 
 /** The key of a `Multiple` cart's one address and method while it ships to one address only. */
@@ -78,16 +79,40 @@ export function calculateShippingDiscount(cart: CartApiResponse): number {
   )
 }
 
+/** A unit amount times the quantity, in cents. A highPrecision one is rounded once, for all units, as commercetools does. */
+export function centsFor(
+  unitAmount: TypedMoneyApiResponse,
+  quantity: number,
+  { totalPrice, priceRoundingMode = 'HalfEven' }: CartApiResponse
+): number {
+  if (unitAmount.preciseAmount === undefined) {
+    return unitAmount.centAmount * quantity
+  }
+  // BigInt: the product can pass the largest safe integer
+  const precise = BigInt(unitAmount.preciseAmount) * BigInt(quantity)
+  // totalPrice is always centPrecision
+  const unit =
+    10n ** BigInt(unitAmount.fractionDigits - totalPrice.fractionDigits)
+  const cents = precise / unit
+  const twiceRest = (precise % unit) * 2n
+  const halfUp =
+    priceRoundingMode === 'HalfUp' ||
+    (priceRoundingMode === 'HalfEven' && cents % 2n === 1n)
+  const up = twiceRest > unit || (twiceRest === unit && halfUp)
+  return Number(up ? cents + 1n : cents)
+}
+
 export const discountPortion = (
   { discount, discountedAmount }: DiscountedPortionApiResponse,
+  cart: CartApiResponse,
   quantity = 1
-) => ({ discount, cents: discountedAmount.centAmount * quantity })
+) => ({ discount, cents: centsFor(discountedAmount, quantity, cart) })
 
 /** The discounts on the cart's shipping: its one method's, or every method's of a `Multiple` cart. */
 export const shippingPortions = (cart: CartApiResponse) =>
   [cart, ...(cart.shipping ?? [])]
     .flatMap((s) => s.shippingInfo?.discountedPrice?.includedDiscounts ?? [])
-    .map((d) => discountPortion(d))
+    .map((d) => discountPortion(d, cart))
 
 /** Addresses by key: a method's own address wins over the item address of the same key. */
 function addressesByKey(cart: CartApiResponse) {

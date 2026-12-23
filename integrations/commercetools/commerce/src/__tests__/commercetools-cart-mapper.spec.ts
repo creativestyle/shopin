@@ -496,6 +496,37 @@ describe('mapCartToResponse discount names', () => {
     assert.equal(discountAmount?.regularPriceInCents, 400 + 50 + 200 + 250)
   })
 
+  it('counts a discount below a cent a unit, rounded once for all units', () => {
+    const precise = (preciseAmount: number, centAmount: number) => ({
+      ...{ ...money(centAmount), type: 'highPrecision' as const },
+      ...{ preciseAmount, fractionDigits: 6 },
+    })
+    const share = { ...off('A', 0), discountedAmount: precise(1234, 0) }
+    const cart = expanded(
+      {
+        lineItems: [
+          lineItem({
+            quantity: 12500,
+            price: { value: precise(12345, 1) },
+            totalPrice: money(13889),
+            discountedPricePerQuantity: [perUnit(12500, share)],
+          }),
+        ],
+      },
+      () => ({ 'en-US': 'Bulk offer' })
+    )
+
+    assert.deepEqual(discountsOf(cart), [['A', 'Bulk offer', 'items', 1542]])
+    const { lineItems, subtotal, discountAmount } = mapped(cart)
+    assert.equal(lineItems[0]?.total.regularPriceInCents, 15431)
+    assert.equal(subtotal.regularPriceInCents, 15431)
+    assert.equal(discountAmount?.regularPriceInCents, 1542)
+    // 15.425 is a tie: the cart's own mode decides
+    const halfUp = { ...cart, priceRoundingMode: 'HalfUp' }
+    assert.equal(mapped(halfUp).discountAmount?.regularPriceInCents, 1543)
+    assert.equal(discountsOf(halfUp)?.[0]?.[3], 1543)
+  })
+
   it("adds one shipping discount up over a split cart's methods, in the request's language or else another", () => {
     const split = {
       shippingMode: 'Multiple',

@@ -27,6 +27,7 @@ import { parseColorPair } from '../helpers/color-utils'
 import { cartFields } from '../cart-fields'
 import {
   calculateShippingDiscount,
+  centsFor,
   discountPortion,
   mapCartShipping,
   shippingPortions,
@@ -88,42 +89,23 @@ function mapBillingAddress(
 }
 
 /** The cart discounts on a line. Without totalPrice nothing is deducted yet. */
-function linePortions(item: CartLineItemApiResponse) {
+function linePortions(item: CartLineItemApiResponse, cart: CartApiResponse) {
   return (
     item.totalPrice ? (item.discountedPricePerQuantity ?? []) : []
   ).flatMap(({ quantity, discountedPrice }) =>
-    discountedPrice.includedDiscounts.map((d) => discountPortion(d, quantity))
+    discountedPrice.includedDiscounts.map((d) =>
+      discountPortion(d, cart, quantity)
+    )
   )
-}
-
-/** The line at its full unit price. A highPrecision one is rounded once, for the whole line, as commercetools does. */
-function fullLineCents(
-  { price, quantity }: CartLineItemApiResponse,
-  fractionDigits: number,
-  roundingMode = 'HalfEven'
-): number {
-  if (price?.value.preciseAmount === undefined) {
-    return (price?.value.centAmount ?? 0) * quantity
-  }
-  // BigInt: the product can pass the largest safe integer
-  const precise = BigInt(price.value.preciseAmount) * BigInt(quantity)
-  const unit = 10n ** BigInt(price.value.fractionDigits - fractionDigits)
-  const cents = precise / unit
-  const twiceRest = (precise % unit) * 2n
-  const halfUp =
-    roundingMode === 'HalfUp' ||
-    (roundingMode === 'HalfEven' && cents % 2n === 1n)
-  const up = twiceRest > unit || (twiceRest === unit && halfUp)
-  return Number(up ? cents + 1n : cents)
 }
 
 /** What the platform charges for the line, next to the full price of its units when that is more. */
 function mapLineTotal(
   item: CartLineItemApiResponse,
   money: { currency: string; fractionDigits: number },
-  roundingMode?: string
+  cart: CartApiResponse
 ): BasicPriceResponse {
-  const full = fullLineCents(item, money.fractionDigits, roundingMode)
+  const full = item.price ? centsFor(item.price.value, item.quantity, cart) : 0
   const charged = item.totalPrice?.centAmount ?? full
   return charged < full
     ? createBasicPrice(full, { ...money, discountedPriceInCents: charged })!
@@ -151,7 +133,7 @@ export function mapLineItems(
       // Where the cart discount won over the product discount, the line is not charged the product discount's price
       const discountedCents =
         cart.discountTypeCombination?.chosenDiscountType === 'CartDiscount' &&
-        linePortions(item).length > 0
+        linePortions(item, cart).length > 0
           ? undefined
           : price?.discounted?.value.centAmount
       const currency = price?.value.currencyCode ?? cart.totalPrice.currencyCode
@@ -192,11 +174,7 @@ export function mapLineItems(
           fractionDigits,
           discountedPriceInCents: discountedCents,
         })!,
-        total: mapLineTotal(
-          item,
-          { currency, fractionDigits },
-          cart.priceRoundingMode
-        ),
+        total: mapLineTotal(item, { currency, fractionDigits }, cart),
         imageUrl: item.variant?.images?.[0]?.url,
         name,
         attributes: Object.keys(attributes).length > 0 ? attributes : undefined,
@@ -228,11 +206,9 @@ export function calculateLineItemsSubtotal(
 }
 
 /** Sum of cart discounts CT has already deducted from line item totals. */
-export function calculateLineItemsDiscount(
-  lineItems: CartApiResponse['lineItems']
-): number {
-  return (lineItems ?? [])
-    .flatMap(linePortions)
+export function calculateLineItemsDiscount(cart: CartApiResponse): number {
+  return (cart.lineItems ?? [])
+    .flatMap((item) => linePortions(item, cart))
     .reduce((sum, { cents }) => sum + cents, 0)
 }
 
@@ -243,10 +219,10 @@ function mapDiscounts(
 ): AppliedDiscountResponse[] | undefined {
   const { currencyCode: currency, fractionDigits } = cart.totalPrice
   const portions = {
-    items: (cart.lineItems ?? []).flatMap(linePortions),
+    items: (cart.lineItems ?? []).flatMap((item) => linePortions(item, cart)),
     shipping: shippingPortions(cart),
     total: (cart.discountOnTotalPrice?.includedDiscounts ?? []).map((d) =>
-      discountPortion(d)
+      discountPortion(d, cart)
     ),
   }
   const discounts = (['items', 'shipping', 'total'] as const).flatMap(
@@ -411,7 +387,7 @@ export function mapCartToResponse(
     cart.customLineItems
   )
   // Line item totals are net of cart discounts; add them back so subtotal − discount + shipping = total.
-  const lineItemsDiscountCents = calculateLineItemsDiscount(cart.lineItems)
+  const lineItemsDiscountCents = calculateLineItemsDiscount(cart)
   const subtotalCents =
     lineItemsSubtotalCents +
     lineItemsDiscountCents +
