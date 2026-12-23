@@ -11,6 +11,14 @@ over the storefront before building. These notes are what each deploy needs from
    committed shop config has the demo off, so a pruned tree without this step carries no demo package and none of
    the other integrations the provider switch offers. `npm run use demo` writes the config, the workspaces and the
    apps' dependencies; prune and `npm ci` then work from those.
+   Before that command, add `allowDemoInProduction: true,` below the `demo` line of `config/shop/shopin.config.ts`:
+   the demo's BFF runs with `NODE_ENV=production` (step 3) and does not start without it. `npm run use demo` keeps the
+   key but never sets it. With GNU sed:
+
+   ```bash
+   sed -i 's/^  demo: .*/&\n  allowDemoInProduction: true,/' config/shop/shopin.config.ts
+   ```
+
 2. **Re-derive the overrides from this release.** The deployment replaces `apps/presentation/next.config.ts` (base
    path, build worker, image hosts) and `apps/presentation/app/layout.tsx` with its own copies. Each deploy of a new
    release starts those copies again from this release's files and applies the deployment's changes on top: a stale

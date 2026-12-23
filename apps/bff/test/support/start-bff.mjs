@@ -25,12 +25,12 @@ const freePort = () =>
 /**
  * Resolves, once it listens, with its `url`, the lines it wrote, a `stop` and `exited`, its exit code and signal;
  * `env` adds to the start's env. Tracing is off unless `env` names an endpoint: a collector on the machine would get
- * the tests' spans.
+ * the tests' spans. `args` go to node.
  */
-export async function startBff(env = {}) {
+export async function startBff(env = {}, args = []) {
   const port = env.PORT ?? String(await freePort())
   const key = () => randomBytes(32).toString('base64')
-  const bff = spawn(process.execPath, ['dist/main.js'], {
+  const bff = spawn(process.execPath, [...args, 'dist/main.js'], {
     cwd: new URL('../..', import.meta.url),
     env: {
       ...process.env,
