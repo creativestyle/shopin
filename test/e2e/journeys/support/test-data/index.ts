@@ -113,11 +113,12 @@ export const OTHER_PAYMENT_METHOD = {
 }[LOCALE]
 
 /**
- * Links of the home page's teasers, as the mock CMS serves them in every language: a linked image teaser and a tile
- * of a carousel of linked images, each named by its image, title and caption. Undefined on another CMS.
+ * Links of the teaser showcase the mock CMS serves as the English home page (the German one is its plain default
+ * page): a linked image teaser and a tile of a carousel of linked images, each named by its image, title and caption.
+ * Undefined on another CMS and in another language.
  */
 export const HOME_TEASERS =
-  resolveIntegrations().serves.cms === 'mock'
+  resolveIntegrations().serves.cms === 'mock' && LOCALE === 'en-US'
     ? {
         imageLink: 'New in New in Discover the latest trends.',
         carouselTileLink: 'Summer essentials Summer essentials',
@@ -190,6 +191,9 @@ export const ROUTES = {
     localePath(TEST_DATA.partlySoldOutProductPath),
   lastUnitProduct:
     TEST_DATA.lastUnitProductPath && localePath(TEST_DATA.lastUnitProductPath),
+  severalImagesProduct:
+    TEST_DATA.severalImagesProductPath &&
+    localePath(TEST_DATA.severalImagesProductPath),
   /** Pages of `OTHER_LOCALE`, where a language switch leads. */
   otherLocale: {
     category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),

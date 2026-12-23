@@ -33,7 +33,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - linked images show a focus indicator inside their rounded frame
   - a product page's accordion trigger shows a focus indicator
   - a product's option selectors show a focus indicator
-  - a product gallery's images, thumbnails and close button show a focus indicator
+  - a product gallery's image and the full-screen gallery's close button show a focus indicator
+  - the full-screen gallery's thumbnails show a focus indicator
   - the sort dropdown and its options show a focus indicator
   - the filter menus and their options show a focus indicator
   - the filters' radio buttons and checkboxes show a focus indicator
@@ -584,14 +585,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `SEARCH_PREFIX` — The shortest start of the search term the search popup answers.
 - `PAYMENT_METHOD` — Non-default payment method, as the mock psp (the only payment integration) labels it.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
-- `HOME_TEASERS` — Links of the home page's teasers, as the mock CMS serves them in every language: a linked image teaser and a tile of a carousel of linked images, each named by its image, title and caption. Undefined on another CMS.
+- `HOME_TEASERS` — Links of the teaser showcase the mock CMS serves as the English home page (the German one is its plain default page): a linked image teaser and a tile of a carousel of linked images, each named by its image, title and caption. Undefined on another CMS and in another language.
 - `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
 - `INVALID_EMAIL` — An e-mail address without its @: the shopper's typo.
 - `FORGED_HOST` — A host no site lists, sent as x-forwarded-host the way a client could forge it.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `partlySoldOutProduct`, `lastUnitProduct`, `severalImagesProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
 - `DEMO_INTEGRATIONS` — The demo config's integrations by the name their descriptors declare (not translated: the /setup switcher shows them as declared). Only what the demo e2e specs switch between.

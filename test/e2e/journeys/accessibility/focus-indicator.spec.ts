@@ -38,7 +38,8 @@ import { HOME_TEASERS, ROUTES, TEST_DATA } from '../support/test-data'
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
 const DESKTOP_TAGS = ['@desktop', '@priority-high', '@unverified']
 const PHONE_TAGS = ['@mobile', '@priority-high', '@unverified']
-const NO_HOME_TEASERS = 'the home page teasers are the mock CMS content'
+const NO_HOME_TEASERS =
+  'only the English home page of the mock CMS shows the teaser showcase'
 
 test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
   test(
@@ -190,7 +191,7 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
   )
 
   test(
-    "a product gallery's images, thumbnails and close button show a focus indicator",
+    "a product gallery's image and the full-screen gallery's close button show a focus indicator",
     { tag: TAGS },
     async ({ page }) => {
       test.skip(
@@ -206,14 +207,28 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
       await expectVisibleFocusIndicator(image)
       await image.press('Enter')
       await expect(galleryDialog.dialog(page)).toBeVisible()
+      await tabTo(galleryDialog.close(page))
 
-      for (const control of [
-        galleryDialog.shownThumbnail(page),
-        galleryDialog.close(page),
-      ]) {
-        await tabTo(control)
-        await expectVisibleFocusIndicator(control)
-      }
+      await expectVisibleFocusIndicator(galleryDialog.close(page))
+    }
+  )
+
+  test(
+    "the full-screen gallery's thumbnails show a focus indicator",
+    { tag: TAGS },
+    async ({ page }) => {
+      test.skip(
+        !ROUTES.severalImagesProduct,
+        'the integration names no product with several images'
+      )
+      await openRoute(page, ROUTES.severalImagesProduct ?? '')
+      await productPage
+        .imageOpener(page, await readUniqueGalleryAlt(page))
+        .press('Enter')
+      await expect(galleryDialog.dialog(page)).toBeVisible()
+      await tabTo(galleryDialog.shownThumbnail(page))
+
+      await expectVisibleFocusIndicator(galleryDialog.shownThumbnail(page))
     }
   )
 
