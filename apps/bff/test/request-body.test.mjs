@@ -19,7 +19,7 @@ test('a JSON body over the 100 KB limit is answered 413', CASES, async () => {
       JSON.stringify({ paymentId: 'pay-1', padding: 'x'.repeat(150 * 1024) })
     )
     .expect(413)
-  assert.deepEqual(body, { statusCode: 413, message: 'Payload too large' })
+  assert.deepEqual(body, { statusCode: 413, message: 'Payload Too Large' })
 })
 
 test('a body that is no JSON is answered 400', CASES, async () => {

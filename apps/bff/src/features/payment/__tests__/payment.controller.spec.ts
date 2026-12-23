@@ -33,4 +33,15 @@ describe('PaymentNotifyController.notify', () => {
       controller.notify({ paymentId: 'pay-1' })
     ).rejects.toBeInstanceOf(ServiceUnavailableException)
   })
+
+  it('answers 503 for a payment whose refund-due mark was refused', async () => {
+    const settle = jest.fn(async () => {
+      throw new ServiceUnavailableException()
+    })
+    const controller = new PaymentNotifyController({ settle } as never)
+
+    await expect(
+      controller.notify({ paymentId: 'pay-1' })
+    ).rejects.toBeInstanceOf(ServiceUnavailableException)
+  })
 })
