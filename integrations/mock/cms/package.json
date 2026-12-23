@@ -1,6 +1,6 @@
 {
   "name": "@integrations/mock-cms",
-  "description": "Mock CMS pages, header and footer.",
+  "description": "Mock CMS pages, header, footer and product media.",
   "author": "creativestyle GmbH",
   "private": true,
   "exports": {

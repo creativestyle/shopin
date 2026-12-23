@@ -5,6 +5,7 @@ import { NotFoundException } from '@nestjs/common'
 import type { ConfigService } from '@nestjs/config'
 import type { ProductTailoring } from '@commercetools/platform-sdk'
 import type { ProductResponse } from '@core/contracts/product/product'
+import { galleryImages } from '@core/contracts/product/product-gallery'
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
 import { I18N_CONFIG, type SupportedLocale } from '@config/constants'
 import { getLocalizedString } from '@core/i18n'
@@ -211,7 +212,7 @@ describe('commercetools product tailoring', () => {
     name: product.name,
     slug: product.slug,
     description: product.description,
-    images: product.gallery.images.map((i) => i.src),
+    images: galleryImages(product.gallery.media).map((i) => i.src),
   })
 
   it('never returns an unpublished tailoring', async (t) => {

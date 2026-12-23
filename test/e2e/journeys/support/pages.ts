@@ -544,6 +544,32 @@ export const productPage = {
       .main(page)
       .getByRole('img', { name: alt, exact: true })
       .filter({ visible: true }),
+  /** A gallery video, named by its alt text; only the visible copy, as `image`. */
+  video: (page: Page, alt: string) =>
+    layout
+      .main(page)
+      // A video has no role to find it by
+      .locator('video')
+      .and(page.getByLabel(alt, { exact: true }))
+      .filter({ visible: true }),
+  /** The button that opens a gallery's 360° view in place. */
+  openSpin: (page: Page, locale: Locale = LOCALE) =>
+    layout
+      .main(page)
+      .getByRole('button', {
+        name: t('product.gallery.spin.open', {}, locale),
+        exact: true,
+      })
+      .filter({ visible: true }),
+  /** An opened 360° view, the slider that turns it, named after the alt text of the view. */
+  spin: (page: Page, alt: string, locale: Locale = LOCALE) =>
+    layout
+      .main(page)
+      .getByRole('slider', {
+        name: t('product.gallery.spin.label', { alt }, locale),
+        exact: true,
+      })
+      .filter({ visible: true }),
   /** One per option the variants differ by (color, size, …), named by its label. */
   optionGroups: (page: Page) => productPage.buyBox(page).getByRole('group'),
   option: (page: Page, group: string, option: string) =>
@@ -571,6 +597,18 @@ export const productPage = {
     productPage
       .buyBox(page)
       .getByText(startsWith(t('product.buyBox.omnibusPrice'))),
+}
+
+/** Starts a video from the keyboard, as the browser's controls take it, and checks it plays: its time moves on. */
+export async function playVideo(video: Locator) {
+  await video.focus()
+  await video.press('Space')
+  await expect
+    .poll(
+      () => video.evaluate((element: HTMLVideoElement) => element.currentTime),
+      { message: 'the video plays' }
+    )
+    .toBeGreaterThan(0)
 }
 
 /** An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents. */

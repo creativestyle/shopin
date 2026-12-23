@@ -74,6 +74,15 @@ A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,d
 
 If a Store has **no countries configured** or the Store fetch fails, the storefront logs a warning and `shippingCountries` is `[]` — the shipping country dropdown in checkout will be empty. Likewise, if the commercetools project fetch fails or returns no countries, `projectCountries` is `[]` and billing address forms and customer account address management will render with an empty country dropdown. A sensible fallback varies per project; callers that need a guaranteed non-empty list should pass an explicit `countries` prop to `AddressForm`.
 
+## Videos and 360° views
+
+The product gallery shows the shown variant's images, then its **assets** in their order. An asset with a source of
+content type `video/*` is a video: its first `image/*` source is the poster and a `text/vtt` source the captions. An
+asset tagged `360` is a 360° view: its `image/*` sources, at least two, are the frames in turning order. Any other
+asset with an `image/*` source is an image; one without a known content type (a PDF, a source without a content type)
+is left out. The asset's name in the language, else its description, names it for screen readers. Tailored assets are
+not read: assets stay the product's own.
+
 ## Product Tailoring
 
 A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, attributes and categories, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is. A tailoring read that fails is logged and the original data is shown; a tailored slug the BFF already knows still opens the product.

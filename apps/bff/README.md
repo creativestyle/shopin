@@ -37,6 +37,11 @@ The BFF serves each category (commerce, search, cms, psp, auth) from the integra
 - No search integration: search is the commerce integration's own product search through
   [`CommerceSearchAdapter`](src/shop/commerce-search.adapter.ts).
 - A category the config leaves out mounts no routes ([`app.module.ts`](src/app.module.ts): auth, payment, content).
+- The product route's gallery (`product.gallery.media`) is the commerce integration's media, then the media the CMS
+  links to the product (`productMediaService`, by the product's id) in the CMS's order. An item of a type the
+  contract does not know is left out and logged. Without a CMS, or with one that links no media, the gallery is the
+  commerce's; a CMS read that fails is logged and leaves it so too
+  ([`product.service.ts`](src/features/product/product.service.ts)).
 
 Tests: `npm test` runs Jest and then `test:boot`, which builds the BFF and boots it on the committed config
 ([`test/modes.test.mjs`](test/modes.test.mjs)).

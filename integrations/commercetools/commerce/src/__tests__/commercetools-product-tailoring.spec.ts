@@ -325,7 +325,9 @@ describe('the product page', () => {
       slugByLocale: { 'en-US': 'shirt', 'de-DE': 'hemd-berlin' },
       seoText: 'Das Berliner Hemd',
       gallery: {
-        images: [{ src: image('berlin-1').url, alt: 'Hemd Berlin 1' }],
+        media: [
+          { type: 'image', src: image('berlin-1').url, alt: 'Hemd Berlin 1' },
+        ],
       },
     })
     assert.deepEqual(breadcrumb.at(-1), {
@@ -399,7 +401,9 @@ describe('the product page', () => {
     assert.partialDeepStrictEqual(product, {
       name: 'Hemd',
       slug: 'hemd',
-      gallery: { images: [{ src: image('shirt-1').url, alt: 'Hemd 1' }] },
+      gallery: {
+        media: [{ type: 'image', src: image('shirt-1').url, alt: 'Hemd 1' }],
+      },
     })
   })
 

@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { ProductGallery } from '@/components/ui/product-gallery'
 
+const image = (n: number) => ({
+  type: 'image' as const,
+  src: './product-image.png',
+  alt: `Product image ${n}`,
+})
+
 const meta: Meta<typeof ProductGallery> = {
   title: 'UI/ProductGallery',
   component: ProductGallery,
@@ -15,18 +21,31 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {
   args: {
-    images: [
-      { src: './product-image.png', alt: 'Product image 1' },
-      { src: './product-image.png', alt: 'Product image 2' },
-      { src: './product-image.png', alt: 'Product image 3' },
-      { src: './product-image.png', alt: 'Product image 4' },
-      { src: './product-image.png', alt: 'Product image 5' },
-      { src: './product-image.png', alt: 'Product image 6' },
-      { src: './product-image.png', alt: 'Product image 7' },
-      { src: './product-image.png', alt: 'Product image 8' },
-      { src: './product-image.png', alt: 'Product image 9' },
-      { src: './product-image.png', alt: 'Product image 10' },
-    ],
+    media: Array.from({ length: 10 }, (_, i) => image(i + 1)),
     initialVisible: 6,
+  },
+}
+
+export const WithVideoAnd360View: Story = {
+  args: {
+    media: [
+      image(1),
+      {
+        type: 'video',
+        src: './videos/product-media.webm',
+        poster: './images/product-media/video-poster.svg',
+        alt: 'Metal table turning on the spot',
+      },
+      {
+        type: 'spin',
+        frames: Array.from(
+          { length: 24 },
+          (_, i) =>
+            `./images/product-media/spin-${String(i + 1).padStart(2, '0')}.svg`
+        ),
+        alt: 'Metal table',
+      },
+      image(2),
+    ],
   },
 }

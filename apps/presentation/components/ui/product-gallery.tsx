@@ -1,9 +1,15 @@
 'use client'
 
 import React from 'react'
-import type { ProductGalleryResponse } from '@core/contracts/product/product-gallery'
+import {
+  galleryImages,
+  type ProductGalleryMedia,
+  type ProductGalleryResponse,
+} from '@core/contracts/product/product-gallery'
 import { cn } from '@/lib/utils'
 import { GalleryImage } from '@/components/ui/gallery-image'
+import { GallerySpin } from '@/components/ui/gallery-spin'
+import { GalleryVideo } from '@/components/ui/gallery-video'
 import { GradientOverlay } from '@/components/ui/gradient-overlay'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
@@ -14,8 +20,6 @@ import { GalleryDialog } from '@/components/ui/gallery-dialog'
 export interface ProductGalleryProps extends ProductGalleryResponse {
   className?: string
   initialVisible?: number
-  hasVideo?: boolean
-  video?: { src: string; poster: string; alt?: string }
 }
 
 // Desktop grid is hidden below 1024px; 1px fallback tells the browser to pick the
@@ -28,54 +32,116 @@ const CAROUSEL_SIZES =
   '(max-width: 639px) 83vw, (max-width: 767px) 67vw, (max-width: 1023px) 31vw, 1px'
 
 export const ProductGallery: React.FC<ProductGalleryProps> = ({
-  images,
+  media,
   className,
   initialVisible = 6,
-  // hasVideo and video are intentionally ignored for now
 }) => {
   const t = useTranslations('product.gallery')
   const [visibleCount, setVisibleCount] = React.useState(initialVisible)
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [dialogIndex, setDialogIndex] = React.useState(0)
 
-  const canShowMore = images.length > visibleCount
+  const canShowMore = media.length > visibleCount
+  // The lightbox shows the images only
+  const images = galleryImages(media)
 
-  const openDialog = (index: number) => {
-    setDialogIndex(index)
+  const openDialog = (mediaIndex: number) => {
+    setDialogIndex(
+      media.slice(0, mediaIndex).filter(({ type }) => type === 'image').length
+    )
     setDialogOpen(true)
   }
 
-  // Prepare tiles: images only
-  const tiles = images.map((img, idx) => (
-    <GalleryImage
-      key={idx}
-      src={img.src}
-      alt={img.alt}
-      onZoom={() => openDialog(idx)}
-      sizes={DESKTOP_GRID_SIZES}
-      loading={idx < visibleCount ? 'eager' : undefined}
-      preload={idx === 0}
-    />
+  const renderTile = (
+    item: ProductGalleryMedia,
+    idx: number,
+    {
+      sizes,
+      className,
+      eager,
+    }: { sizes: string; className?: string; eager: boolean }
+  ) => {
+    switch (item.type) {
+      case 'image':
+        return (
+          <GalleryImage
+            src={item.src}
+            alt={item.alt}
+            onZoom={() => openDialog(idx)}
+            sizes={sizes}
+            className={className}
+            loading={eager ? 'eager' : undefined}
+            preload={idx === 0}
+          />
+        )
+      case 'video':
+        return (
+          <GalleryVideo
+            src={item.src}
+            alt={item.alt}
+            poster={item.poster}
+            captionsUrl={item.captionsUrl}
+            className={className}
+          />
+        )
+      case 'spin':
+        return (
+          <GallerySpin
+            frames={item.frames}
+            alt={item.alt}
+            sizes={sizes}
+            className={className}
+            preload={idx === 0}
+          />
+        )
+      default:
+        // A type this storefront does not know yet
+        return null
+    }
+  }
+
+  const tiles = media.map((item, idx) => (
+    <React.Fragment key={idx}>
+      {renderTile(item, idx, {
+        sizes: DESKTOP_GRID_SIZES,
+        eager: idx < visibleCount,
+      })}
+    </React.Fragment>
   ))
 
   const visibleTiles = tiles.slice(0, visibleCount)
-  const truncatedTiles = tiles.slice(visibleCount, visibleCount + 2)
+  // Previews only: a video or 360° view shows its still, not its player
+  const truncatedTiles = media
+    .slice(visibleCount, visibleCount + 2)
+    .map((item, i) => {
+      const still =
+        item.type === 'video'
+          ? item.poster
+          : item.type === 'spin'
+            ? item.frames[0]
+            : undefined
+      return still ? (
+        <GalleryImage
+          src={still}
+          alt={item.alt}
+          sizes={DESKTOP_GRID_SIZES}
+        />
+      ) : (
+        tiles[visibleCount + i]
+      )
+    })
 
-  // All images for mobile carousel
-  const carouselSlides = images.map((img, idx) => (
+  // All media for mobile carousel
+  const carouselSlides = media.map((item, idx) => (
     <CarouselSlide
       key={`carousel-${idx}`}
       className='h-84 lg:h-auto'
     >
-      <GalleryImage
-        src={img.src}
-        alt={img.alt}
-        onZoom={() => openDialog(idx)}
-        sizes={CAROUSEL_SIZES}
-        className='h-full lg:aspect-square lg:h-auto'
-        loading={idx === 0 ? 'eager' : undefined}
-        preload={idx === 0}
-      />
+      {renderTile(item, idx, {
+        sizes: CAROUSEL_SIZES,
+        className: 'h-full lg:aspect-square lg:h-auto',
+        eager: idx === 0,
+      })}
     </CarouselSlide>
   ))
 
@@ -90,8 +156,8 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
             md: 3.2,
           }}
           style={{ '--carousel-gap': '8px' } as React.CSSProperties}
-          navigation={images.length > 1}
-          scrollbar={images.length > 1}
+          navigation={media.length > 1}
+          scrollbar={media.length > 1}
         >
           {carouselSlides}
         </Carousel>
@@ -125,7 +191,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
                     variant='tertiary'
                     scheme='black'
                     data-testid='load-more-photos'
-                    onClick={() => setVisibleCount(images.length)}
+                    onClick={() => setVisibleCount(media.length)}
                   >
                     <PlusIcon
                       className='size-4'

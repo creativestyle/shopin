@@ -15,6 +15,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a category page breaks no rule
   - the not-found page breaks no rule
   - a product page breaks no rule
+  - a product gallery with an opened 360° view breaks no rule
   - the cart with a line breaks no rule
   - the billing step of checkout breaks no rule
   - the sign-in page breaks no rule
@@ -91,6 +92,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - the phone menu links to no store locator or loyalty club
   - the sign-in page promises no points
   - the sign-up terms name no loyalty club
+
+#### journeys/browse/product-gallery.spec.ts
+
+- **Product gallery**
+  - the product video plays in the gallery, with controls and a poster
+  - the 360° view opens in place and turns with the arrow keys
 
 #### journeys/browse/sorting.spec.ts
 
@@ -445,7 +452,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
-- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `optionGroups`, `option`, `soldOutMessage`, `productSoldOutMessage`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
+- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `video`, `openSpin`, `spin`, `optionGroups`, `option`, `soldOutMessage`, `productSoldOutMessage`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
+- `playVideo(video)` — Starts a video, as its play control does, and checks it plays: its time moves on.
 - `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
 - `amountOf(price)` _(this file only)_ — The amount of a price element's text, in cents.
 - `formatPrice(priceInCents, locale)` _(this file only)_ — A price in minor units as the storefront prints it in `locale` and its store's currency, e.g. 12,34 € in de-DE.
@@ -609,6 +617,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `LOCALE_TEST_DATA` — Test data of each storefront language, for a test that visits both stores.
 - `storePair(is, other)` _(this file only)_ — The store whose test data `is` describes and another whose data `other` does; undefined when no two stores fit.
 - `STORE_CATALOG`: `assortment`, `tailoring` — The stores of the store-specific catalog journey, as the test data names them.
+- `PRODUCT_MEDIA` — The product page whose gallery has a 360° view and, where the mock CMS links it, a video; undefined while the integration's data has none.
 - `addressLines(address)` — An address as the storefront prints it, line by line, without its country.
 - `ADDRESS_LINES` — The test-data address as the storefront prints it, line by line.
 - `EDITED_ADDRESS`: `streetNumber` — The test-data address with another street number, for editing a saved address.

@@ -79,7 +79,11 @@ export function makeProbeProduct(
       name: `${label} — ${slug}`,
       slug,
       price: { regularPriceInCents: 999, currency: 'EUR' },
-      gallery: { images: [{ src: 'https://placehold.co/400x400', alt: slug }] },
+      gallery: {
+        media: [
+          { type: 'image', src: 'https://placehold.co/400x400', alt: slug },
+        ],
+      },
       description: `Probe product for ${dataSource}`,
       slugByLocale: { 'en-US': slug, 'de-DE': `de-${slug}` },
     },
@@ -139,7 +143,11 @@ function makeProduct(
       name: draft ? `DRAFT: ${name}` : name,
       slug,
       price: { regularPriceInCents: 4999, currency: 'EUR' },
-      gallery: { images: [{ src: 'https://placehold.co/400x400', alt: name }] },
+      gallery: {
+        media: [
+          { type: 'image', src: 'https://placehold.co/400x400', alt: name },
+        ],
+      },
       description: `${slug} — ${draft ? 'draft' : 'live'} description`,
       slugByLocale,
     },

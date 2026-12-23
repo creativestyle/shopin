@@ -140,6 +140,15 @@
     "errorFetching": "Failed to fetch data",
     "gallery": {
       "loadMore": "Load more photos",
+      "captions": "Captions",
+      "spin": {
+        "open": "Open 360° view",
+        "label": "360° view: {alt}",
+        "angle": "Turned {degrees}°",
+        "hint": "Drag or use the arrow keys to turn",
+        "turnLeft": "Turn left",
+        "turnRight": "Turn right"
+      },
       "dialogTitle": "Image Gallery",
       "dialogDescription": "Browse through product images",
       "openLightbox": "Open image in lightbox",

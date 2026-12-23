@@ -51,7 +51,7 @@ describe('mock store product data', () => {
       assert.equal(found.name, TAILORED_NAME)
       assert.match(found.description, /^The US store edition/)
       assert.deepEqual(
-        found.gallery.images.map((i) => i.src),
+        found.gallery.media.map((i) => i.type === 'image' && i.src),
         ['/images/placeholder.svg']
       )
       assert.equal(
@@ -66,7 +66,9 @@ describe('mock store product data', () => {
       assert.notEqual(found.name, TAILORED_NAME)
       assert.doesNotMatch(found.description, /US store/)
       assert.ok(
-        found.gallery.images.every((i) => i.src !== '/images/placeholder.svg')
+        found.gallery.media.every(
+          (i) => i.type === 'image' && i.src !== '/images/placeholder.svg'
+        )
       )
       assert.equal(seo, undefined)
     })

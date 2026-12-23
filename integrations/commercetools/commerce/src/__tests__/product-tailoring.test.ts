@@ -4,6 +4,7 @@ import { NotFoundException } from '@nestjs/common'
 import type { ConfigService } from '@nestjs/config'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
+import { galleryImages } from '@core/contracts/product/product-gallery'
 import { buildProductPath, type SupportedLocale } from '@config/constants'
 import { ServerClientService } from '@integrations/commercetools-core'
 import { CommercetoolsStores } from '../config/stores'
@@ -76,7 +77,7 @@ describe('product tailoring in a store with a published tailoring (en-US)', () =
     assert.equal(product.name, 'Tailored Shirt 2')
     assert.equal(product.slug, 'tailored-shirt-2')
     assert.equal(product.description, 'Shirt 2 description')
-    assert.deepEqual(product.gallery.images, [
+    assert.deepEqual(galleryImages(product.gallery.media), [
       { src: imageUrl('tailored-shirt-2'), alt: 'Tailored Shirt 2 front' },
       { src: imageUrl('tailored-shirt-2-back'), alt: 'Tailored Shirt 2 2' },
     ])
@@ -115,7 +116,7 @@ describe('product tailoring in a store with a published tailoring (en-US)', () =
     assert.equal(product.description, 'Tailored Shirt 1 description')
     assert.equal(product.name, 'Shirt 1')
     assert.equal(product.slug, 'shirt-1')
-    assert.deepEqual(product.gallery.images, [
+    assert.deepEqual(galleryImages(product.gallery.media), [
       { src: imageUrl('shirt-1'), alt: 'Shirt 1 1' },
     ])
     assert.deepEqual(seo, {
@@ -129,7 +130,7 @@ describe('product tailoring in a store with a published tailoring (en-US)', () =
 
     assert.equal(product.name, 'Shirt 3')
     assert.equal(product.slug, 'shirt-3')
-    assert.deepEqual(product.gallery.images, [
+    assert.deepEqual(galleryImages(product.gallery.media), [
       { src: imageUrl('shirt-3'), alt: 'Shirt 3 1' },
     ])
     assert.deepEqual(seo, {
@@ -166,7 +167,7 @@ describe('product tailoring in another store (de-DE)', () => {
     assert.equal(product.name, 'Hemd 2')
     assert.equal(product.slug, 'hemd-2')
     assert.equal(product.description, 'Hemd 2 Beschreibung')
-    assert.deepEqual(product.gallery.images, [
+    assert.deepEqual(galleryImages(product.gallery.media), [
       { src: imageUrl('shirt-2'), alt: 'Hemd 2 1' },
     ])
     assert.deepEqual(seo, {
@@ -188,7 +189,7 @@ describe('product tailoring in another store (de-DE)', () => {
     assert.equal(product.name, 'Hemd 1')
     assert.equal(product.slug, 'hemd-1')
     assert.equal(product.description, 'Hemd 1 Beschreibung')
-    assert.deepEqual(product.gallery.images, [
+    assert.deepEqual(galleryImages(product.gallery.media), [
       { src: imageUrl('shirt-1'), alt: 'Hemd 1 1' },
     ])
     assert.deepEqual(seo, {

@@ -102,7 +102,12 @@ export function withStoreProductData(
       ...(tailoring && {
         name: tailoring.name,
         description: tailoring.description,
-        gallery: { images: tailoring.images },
+        gallery: {
+          media: tailoring.images.map((image) => ({
+            type: 'image' as const,
+            ...image,
+          })),
+        },
       }),
       ...(priceInCents !== undefined && {
         price: storePrice(product.price, priceInCents),
