@@ -1,6 +1,7 @@
-import type { Request } from 'express'
+import type { Request, RequestHandler } from 'express'
 import type { Params } from 'nestjs-pino'
 import type { LoggerOptions } from 'pino'
+import { pinoHttp, type Options } from 'pino-http'
 import {
   CORRELATION_ID_HEADER,
   SYNTHETIC_TRAFFIC_HEADER,
@@ -75,63 +76,78 @@ export type NestExceptionForLog = {
  * - Redaction, GCP formatters, health-path skip: see @core/logger-config.
  */
 export function createLoggerConfig(): Params {
+  return { pinoHttp: createRequestLogOptions() }
+}
+
+function createRequestLogOptions(): Options {
   return {
-    pinoHttp: {
-      ...createBaseLoggerOptions(),
-      genReqId: (req, res) => {
-        const id = getCorrelationId(req as Request)
-        res.setHeader(CORRELATION_ID_HEADER, id)
-        return id
-      },
+    ...createBaseLoggerOptions(),
+    genReqId: (req, res) => {
+      const id = getCorrelationId(req as Request)
+      res.setHeader(CORRELATION_ID_HEADER, id)
+      return id
+    },
 
-      serializers: {
-        req: (req) => ({
-          id: req.id,
-          method: req.method,
-          // Path only (no query string) to avoid logging tokens, OAuth codes, API keys, etc.
-          path: (req.url ?? '').split('?')[0],
-        }),
-        res: (res) => ({
-          statusCode: res.statusCode,
-        }),
-      },
+    serializers: {
+      req: (req) => ({
+        id: req.id,
+        method: req.method,
+        // Path only (no query string) to avoid logging tokens, OAuth codes, API keys, etc.
+        path: (req.url ?? '').split('?')[0],
+      }),
+      res: (res) => ({
+        statusCode: res.statusCode,
+      }),
+    },
 
-      customLogLevel: (_req, res, err) => {
-        if (res.statusCode >= 500 || err) {
-          return 'error'
-        }
-        if (res.statusCode >= 400) {
-          return 'warn'
-        }
-        return 'info'
-      },
+    customLogLevel: (_req, res, err) => {
+      if (res.statusCode >= 500 || err) {
+        return 'error'
+      }
+      if (res.statusCode >= 400) {
+        return 'warn'
+      }
+      return 'info'
+    },
 
-      autoLogging: { ignore: (req) => shouldSkipRequestLog(req as Request) },
+    autoLogging: { ignore: (req) => shouldSkipRequestLog(req as Request) },
 
-      customSuccessMessage: (_req, res, responseTime) =>
-        `request completed ${res.statusCode} (${responseTime}ms)`,
+    customSuccessMessage: (_req, res, responseTime) =>
+      `request completed ${res.statusCode} (${responseTime}ms)`,
 
-      customProps: (req) => {
-        const request = req as Request & {
-          id?: string
-          __nestException?: NestExceptionForLog
-        }
-        const props: Record<string, unknown> = {
-          correlationId: request.id,
-        }
-        if (request.__nestException) {
-          props.layer = BFF_LAYER
-          // Child bindings skip the scrub formatter: only fields already reduced to safe values may go here
-          props.exception = request.__nestException
-        }
-        // Lets dashboards and SLOs leave synthetic traffic out; grants nothing
-        if (
-          request.headers[SYNTHETIC_TRAFFIC_HEADER] === SYNTHETIC_TRAFFIC_VALUE
-        ) {
-          props.synthetic = true
-        }
-        return props
-      },
+    customProps: (req) => {
+      const request = req as Request & {
+        id?: string
+        __nestException?: NestExceptionForLog
+      }
+      const props: Record<string, unknown> = {
+        correlationId: request.id,
+      }
+      if (request.__nestException) {
+        props.layer = BFF_LAYER
+        // Child bindings skip the scrub formatter: only fields already reduced to safe values may go here
+        props.exception = request.__nestException
+      }
+      // Lets dashboards and SLOs leave synthetic traffic out; grants nothing
+      if (
+        request.headers[SYNTHETIC_TRAFFIC_HEADER] === SYNTHETIC_TRAFFIC_VALUE
+      ) {
+        props.synthetic = true
+      }
+      return props
     },
   }
+}
+
+/**
+ * The request logger for main.ts to register before Nest's body parsers, so a body they refuse (413, 415) is logged
+ * too. Logs only requests under the global prefix, like the module middleware it replaces.
+ */
+export function createRequestLogger(prefix: string): RequestHandler {
+  const logger = pinoHttp(createRequestLogOptions())
+  const base = `/${prefix}`
+  return (req, res, next) =>
+    req.path === base || req.path.startsWith(`${base}/`)
+      ? logger(req, res, next)
+      : next()
 }
