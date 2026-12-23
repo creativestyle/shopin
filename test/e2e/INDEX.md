@@ -21,6 +21,23 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - the open search with suggestions breaks no rule
   - the open add-to-cart sheet breaks no rule
 
+#### journeys/accessibility/reduced-motion.spec.ts
+
+- **Reduced motion requested**
+  - the search dialog opens and closes without animation, focus going into its field
+  - the filter drawer opens and closes without animation, focus going in and back
+  - the add-to-cart sheet opens and closes without animation, focus going in and back
+  - the product details accordion expands without animation
+  - the message after saving to the wishlist shows without animation
+  - a carousel moves on without animation
+- **Reduced motion not requested**
+  - the search dialog animates opening and closing
+  - the filter drawer animates opening and closing
+  - the add-to-cart sheet animates opening and closing
+  - the product details accordion animates expanding
+  - the message after saving to the wishlist animates in
+  - a carousel scrolls smoothly to its next slides
+
 #### journeys/account/find-and-reorder.spec.ts
 
 - **Find and reorder a past order**
@@ -246,8 +263,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `EXCLUDED_RULES` _(this file only)_ — Rules the check leaves out, by axe rule id, each with its reason. The one place for them.
 - `EXCLUDED_ELEMENTS` _(this file only)_ — Elements the check leaves out, by CSS selector, each with its reason. The one place for them.
-- `waitForAnimations(page)` _(this file only)_ — Waits until every finite animation and transition has finished: contrast read mid-fade is wrong.
+- `waitForAnimations(page)` _(this file only)_ — Waits until nothing has moved for two frames: no finite animation or transition runs, nothing scrolls. Contrast read mid-fade is wrong.
 - `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule; lists each violation with its elements.
+- `expectFocusInside(scope)` — Checks keyboard focus is inside `scope`, as it is in a dialog that has just opened.
+- `watchMotion()` _(this file only)_ — In the page: notes every animation and transition each frame, and every run of scroll events (it ends at scrollend or after a pause); `stop()` returns them.
+- `recordMotion(page, element, step)` — Takes a step and returns every animation, transition and scroll the page ran until nothing moved any more. `element` is what the step shows, hides or moves: there before the step or after it.
+- `expectNoMotion(motions)` — Checks nothing moved longer than reduced motion allows (0.01 s): the step's element or anything else on the page.
+- `expectMotion(motions)` — Checks the step's element still moves without reduced motion: one of its animations, transitions or scrolls ran longer than 0.01 s.
 
 #### journeys/support/bff-api.ts
 
@@ -368,6 +390,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `openPhoneMenu(page)` — Opens the phone menu.
 - `siteFrame`: `logo`, `fallbackCopyright` — The frame around every page: the header's logo, and the copyright the footer shows without CMS data.
 - `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
+- `closeWithEscape(page, dialog)` — Closes an open dialog, sheet or drawer with Escape, as a keyboard user does, and waits for it to go.
 - `openMegaMenu(page, name)` _(this file only)_ — Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it.
 - `openMainMenu(page, isMobile)` — Opens the main menu: the test-data entry's mega menu on desktop, the menu sheet on the phone.
 - `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
@@ -380,6 +403,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `h1(page, name)` _(this file only)_
 - `categoryPage`: `sortBy`, `sortMenu`, `sortOptions`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`
 - `facetOptionLabel(option)` _(this file only)_
+- `openFilterDrawer(page)` — Opens the filter drawer of a category or search page with its "All filters" button.
 - `applyFilter(page, { facet, option })` — Applies one facet option in the filter drawer.
 - `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
 - `sortLabel(option)` — A sort order's label, as the sort menu shows it.
@@ -387,13 +411,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
-- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `optionGroups`, `option`, `soldOutMessage`, `productSoldOutMessage`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
+- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `detailsToggle`, `image`, `optionGroups`, `option`, `soldOutMessage`, `productSoldOutMessage`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
 - `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
 - `amountOf(price)` _(this file only)_ — The amount of a price element's text, in cents.
 - `formatPrice(priceInCents, locale)` _(this file only)_ — A price in minor units as the storefront prints it in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectPricesIn(prices, locale)` — Checks every price inside `prices` reads in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectPrice(prices, priceInCents, locale)` — Checks `prices` shows one price, of this amount in minor units, in `locale` and its store's currency.
 - `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
+- `collapseProductDetails(page)` — Collapses the product page's details section and waits for its description to go.
+- `expandProductDetails(page)` — Expands the product page's collapsed details section and waits for its description.
 - `pickOtherVariant(page, stock)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id. Picks an option in stock, or one named out of stock with `stock: 'outOfStock'`.
 - `sendsToBff(page, method, route, act)` _(this file only)_ — Runs `act` and checks the BFF answered the first request it sends (`method` to a route ending in `route`); returns that request.
 - `sendsNoBffRequest(page, method, route, act)` — Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS.
@@ -402,6 +428,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
 - `readOnlyCartLine(scope)` — The product name of the only line of the cart shown inside `scope`.
 - `addToCartDialog`: `dialog`, `goToCart` — The sheet that opens after adding to the cart, titled with the cart's item count.
+- `addToBasketAndOpenSheet(page)` — Adds the variant a product page shows to an empty cart and waits for the add-to-cart sheet it opens.
 - `searchPopup`: `opener`, `dialog`, `input`, `suggestions`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
 - `openSearch(page, locale)` — Opens the header search.
 - `typeInSearch(page, text, locale)` — Types into the open search key by key, as a shopper does.
@@ -420,6 +447,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectNoTechnicalDetail(page, status)` — Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id.
 - `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these.
+- `carousel`: `region`, `slides`, `position` — A carousel of the page, found by a link on one of its slides: a region whose slides sit in a group of the same name.
+- `moveCarousel(region)` — Moves a carousel on to its next slides with the right arrow key, as a keyboard user does, and waits until it has moved.
 - `expectProductPage(page, href)` — Checks the shopper is on the product page a product link led to.
 - `readSearchResultCount(page, term)` — Reads the result count from the search page's heading.
 - `readSearchResults(page, term)` — Reads the open search page's result count and first-page product names: test data, not a check.
@@ -444,6 +473,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `wishlistPage`: `heading`, `items`, `item` — The wishlist: a product card per item, titled with the item count.
 - `waitForWishlistQuery(page)` _(this file only)_ — Waits until React runs on the page: the wishlist hearts and badge ask the BFF for the wishlist once they mount.
 - `saveToWishlist(page, name)` — Taps the heart of a product the page lists and waits until the wishlist holds it.
+- `globalMessage(page, text)` — A global message (a toast) saying `text`, announced as a status.
 - `readWishlistNames(page, count)` — Opens the wishlist, checks it has `count` items and returns their product names, as the wishlist shows them.
 - `expectWishlist(page, names)` — Opens the wishlist and checks it holds exactly these products.
 - `removeFromWishlist(page, name)` — Takes a product off the open wishlist with its heart and waits for its card to go.

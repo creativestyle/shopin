@@ -33,6 +33,10 @@ const MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH = '/p/e2e-partly-sold-out?variantId=1'
 // Its STOCK_PRODUCTS.lastUnit: one unit of its default variant, every other sold out; only one journey changes it
 const MOCK_LAST_UNIT_PRODUCT_PATH = '/p/e2e-last-unit'
 
+// A slide of the "Featured" carousel on the mock CMS home page (integrations/mock/cms). Only en-US has it: the
+// de-DE home page (slug startseite) is the mock's default page, without a carousel
+const MOCK_HOME_CAROUSEL_LINK = 'Summer essentials'
+
 // The mock names products and slugs alike in every locale
 const MOCK_LOCALIZED_PRODUCT = {
   path: '/p/e2e-regular-product',
@@ -68,6 +72,7 @@ export const MOCK_DATA: IntegrationTestData = {
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
     searchSynonym: { term: 'pants', synonym: 'trousers' },
     cmsPagePath: '/about',
+    homeCarouselLink: MOCK_HOME_CAROUSEL_LINK,
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,
     wishlistShowsProductName: false,

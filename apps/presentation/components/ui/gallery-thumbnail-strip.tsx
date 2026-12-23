@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { imageProps } from '@/lib/image-loader'
+import { preferredScrollBehavior } from '@/lib/reduced-motion'
 import { cn } from '@/lib/utils'
 import { Carousel, CarouselSlide } from '@/components/ui/carousel'
 import type { CarouselRef } from '@/types/carousel'
@@ -74,11 +75,8 @@ export function GalleryThumbnailStrip({
       const selectedThumb = thumbnailsRef.current.children[selectedIndex] as
         | HTMLElement
         | undefined
-      const prefersReducedMotion = window.matchMedia?.(
-        '(prefers-reduced-motion: reduce)'
-      ).matches
       selectedThumb?.scrollIntoView?.({
-        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        behavior: preferredScrollBehavior(),
         block: 'nearest',
         inline: 'center',
       })

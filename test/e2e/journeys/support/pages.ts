@@ -232,6 +232,12 @@ async function clickUntilVisible(opener: Locator, opened: Locator) {
   }).toPass()
 }
 
+/** Closes an open dialog, sheet or drawer with Escape, as a keyboard user does, and waits for it to go. */
+export async function closeWithEscape(page: Page, dialog: Locator) {
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+}
+
 /** Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it. */
 async function openMegaMenu(page: Page, name: string) {
   await expect(async () => {
@@ -415,6 +421,14 @@ export interface AppliedFilter {
   optionCount: number
 }
 
+/** Opens the filter drawer of a category or search page with its "All filters" button. */
+export async function openFilterDrawer(page: Page) {
+  await clickUntilVisible(
+    categoryPage.allFilters(page),
+    categoryPage.filterDrawer(page)
+  )
+}
+
 /** Applies one facet option in the filter drawer. */
 export async function applyFilter(
   page: Page,
@@ -423,8 +437,7 @@ export async function applyFilter(
   await expect(productList.tiles(page)).not.toHaveCount(0)
   // Test data, not a check: what the list shows depends on the catalog
   const listedBefore = await productList.tiles(page).count()
-  await categoryPage.allFilters(page).click()
-  await expect(categoryPage.filterDrawer(page)).toBeVisible()
+  await openFilterDrawer(page)
   await categoryPage.facet(page, facet).click()
   const count = await readMatch(
     categoryPage.facetOptionText(page, option),
@@ -531,6 +544,13 @@ export const productPage = {
       name: t('product.details', {}, locale),
       exact: true,
     }),
+  /** The accordion button of the details section, open on arrival; with `expanded`, only while in that state. */
+  detailsToggle: (page: Page, expanded?: boolean) =>
+    layout.main(page).getByRole('button', {
+      name: t('product.details'),
+      exact: true,
+      expanded,
+    }),
   /** A gallery image, named by its alt text; the phone carousel's copy is hidden on desktop and the grid's on the phone. */
   image: (page: Page, alt: string) =>
     layout
@@ -634,6 +654,21 @@ export async function expectReducedBelowEarlier(page: Page) {
       { message: 'reduced price below the earlier one' }
     )
     .toBe(true)
+}
+
+/** Collapses the product page's details section and waits for its description to go. */
+export async function collapseProductDetails(page: Page) {
+  await clickUntilVisible(
+    productPage.detailsToggle(page),
+    productPage.detailsToggle(page, false)
+  )
+  await expect(productPage.details(page)).toBeHidden()
+}
+
+/** Expands the product page's collapsed details section and waits for its description. */
+export async function expandProductDetails(page: Page) {
+  await productPage.detailsToggle(page, false).click()
+  await expect(productPage.details(page)).toBeVisible()
 }
 
 /**
@@ -813,6 +848,12 @@ export const addToCartDialog = {
     addToCartDialog
       .dialog(page)
       .getByRole('link', { name: t('cart.addToCartModal.goToCart') }),
+}
+
+/** Adds the variant a product page shows to an empty cart and waits for the add-to-cart sheet it opens. */
+export async function addToBasketAndOpenSheet(page: Page) {
+  await addToBasket(page)
+  await expect(addToCartDialog.dialog(page, 1)).toBeVisible()
 }
 
 /** The header search: a bar on desktop, an icon button on the phone; both open the same dialog. */
@@ -1080,6 +1121,33 @@ export async function expectHomePage(page: Page, headings?: string[]) {
     await expect(layout.pageHeadings(page)).not.toHaveCount(0)
   }
   await expect(notFoundPage.heading(page)).toBeHidden()
+}
+
+/** A carousel of the page, found by a link on one of its slides: a region whose slides sit in a group of the same name. */
+export const carousel = {
+  region: (page: Page, link: string) =>
+    layout
+      .main(page)
+      .getByRole('region', { name: t('carousel.ariaLabel'), exact: true })
+      .filter({ has: page.getByRole('link', { name: link }) }),
+  /** The scrolling group of slides; the arrow keys move it while it has focus. */
+  slides: (region: Locator) =>
+    region.getByRole('group', { name: t('carousel.ariaLabel'), exact: true }),
+  /** How far it has scrolled, in percent. */
+  position: (region: Locator) => region.getByRole('progressbar'),
+}
+
+/** Moves a carousel on to its next slides with the right arrow key, as a keyboard user does, and waits until it has moved. */
+export async function moveCarousel(region: Locator) {
+  await expect(async () => {
+    // A key pressed before hydration does nothing
+    await carousel.slides(region).press('ArrowRight')
+    await expect(carousel.position(region)).not.toHaveAttribute(
+      'aria-valuenow',
+      '0',
+      { timeout: 1_000 }
+    )
+  }).toPass()
 }
 
 /** Checks the shopper is on the product page a product link led to. */
@@ -1400,6 +1468,10 @@ export async function saveToWishlist(page: Page, name: string) {
   await sendsToBff(page, 'POST', '/wishlist/items', () => heart.click())
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
 }
+
+/** A global message (a toast) saying `text`, announced as a status. */
+export const globalMessage = (page: Page, text: string) =>
+  page.getByRole('status').filter({ hasText: text })
 
 /** Opens the wishlist, checks it has `count` items and returns their product names, as the wishlist shows them. */
 export async function readWishlistNames(

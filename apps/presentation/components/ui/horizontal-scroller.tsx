@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 
 import { cn } from '@/lib/utils'
 import { throttle } from '@/lib/throttle'
+import { preferredScrollBehavior } from '@/lib/reduced-motion'
 
 import { ScrollButton } from './scroll-button'
 
@@ -84,7 +85,7 @@ export function HorizontalScroller({
 
       container.scrollTo({
         left: newScrollLeft,
-        behavior: 'smooth',
+        behavior: preferredScrollBehavior(),
       })
     },
     [scrollAmount]

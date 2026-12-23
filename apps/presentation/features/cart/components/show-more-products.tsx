@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useTranslations } from 'next-intl'
 import ChevronDownIcon from '@/public/icons/chevron-down.svg'
 import { Button } from '@/components/ui/button'
+import { preferredScrollBehavior } from '@/lib/reduced-motion'
 
 interface ShowMoreProductsProps {
   scrollRef: React.RefObject<HTMLDivElement | null>
@@ -114,7 +115,7 @@ export function ShowMoreProducts({
             if (scrollRef.current) {
               scrollRef.current.scrollTo({
                 top: scrollRef.current.scrollHeight,
-                behavior: 'smooth',
+                behavior: preferredScrollBehavior(),
               })
             }
           }}

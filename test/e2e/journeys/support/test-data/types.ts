@@ -11,6 +11,8 @@ export interface LocaleTestData {
   searchSynonym?: { term: string; synonym: string }
   /** A CMS page, without the locale prefix; undefined when the integration names none. */
   cmsPagePath?: string
+  /** A link on a slide of a carousel the home page shows, to find that carousel by; undefined when the integration names none. */
+  homeCarouselLink?: string
   /** The browse-to-cart journey: a main-navigation entry with subcategories, a filter on its category page, and a product it then lists with more than one variant. */
   browse: {
     navigationItem: string

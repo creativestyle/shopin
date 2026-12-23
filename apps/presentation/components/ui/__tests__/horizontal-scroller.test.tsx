@@ -151,4 +151,60 @@ describe('HorizontalScroller', () => {
 
     expect(mockScrollTo).toHaveBeenCalledTimes(2)
   })
+
+  describe('scrolling with a button', () => {
+    const scrollTo = jest.fn()
+
+    beforeEach(() => {
+      Element.prototype.scrollTo = scrollTo
+      Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+        configurable: true,
+        value: 0,
+      })
+      Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+        configurable: true,
+        value: 100,
+      })
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        value: 50,
+      })
+    })
+
+    afterEach(() => {
+      scrollTo.mockClear()
+      Reflect.deleteProperty(window, 'matchMedia')
+    })
+
+    const scrollRight = async () => {
+      render(
+        <HorizontalScroller>
+          <div>Wide content</div>
+        </HorizontalScroller>
+      )
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'common.scrollRight' })
+      )
+    }
+
+    it('scrolls smoothly by default', async () => {
+      await scrollRight()
+
+      expect(scrollTo).toHaveBeenCalledWith({ left: 200, behavior: 'smooth' })
+    })
+
+    it('scrolls at once when the user asks for reduced motion', async () => {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: (query: string) => ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+        }),
+      })
+
+      await scrollRight()
+
+      expect(scrollTo).toHaveBeenCalledWith({ left: 200, behavior: 'auto' })
+    })
+  })
 })
