@@ -40,3 +40,20 @@ describeCartPortContract('mock, shipping and total codes', {
   ...setup,
   discountCodes: { ...setup.discountCodes, valid: ['SHIP2', 'ORDER5'] },
 })
+
+// A platform may give a discount no name: the suite passes, and the amount still counts
+describeCartPortContract('mock, discounts without a name', {
+  ...setup,
+  service: () => {
+    const service = createCartService()
+    const addDiscountCode = service.addDiscountCode.bind(service)
+    service.addDiscountCode = async (...args) => {
+      const cart = await addDiscountCode(...args)
+      return {
+        ...cart,
+        discounts: cart.discounts?.map((d) => ({ ...d, name: undefined })),
+      }
+    }
+    return service
+  },
+})

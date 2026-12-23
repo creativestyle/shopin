@@ -74,7 +74,7 @@ export function describeCartPortContract(
       'subtotal - discountAmount + full shipping is not the grand total'
     )
   }
-  // The lines and the named discounts behind those rows
+  // The lines and the listed discounts behind those rows
   const assertDiscountsAddUp = (cart: CartResponse) => {
     const shipping = cart.shippingInfo?.price
     const rows = {
@@ -96,13 +96,13 @@ export function describeCartPortContract(
       cart.subtotal.regularPriceInCents - rows.items,
       'the lines do not add up to the subtotal minus the item discount'
     )
-    const named = { items: 0, shipping: 0, total: 0 }
-    for (const { id, name: label, target, amount } of cart.discounts ?? []) {
-      assert.ok(label, `discount ${id} has no name`)
+    const listed = { items: 0, shipping: 0, total: 0 }
+    // A name is optional; the amount counts either way
+    for (const { id, target, amount } of cart.discounts ?? []) {
       assert.ok(amount.regularPriceInCents > 0, `discount ${id} takes nothing`)
-      named[target] += amount.regularPriceInCents
+      listed[target] += amount.regularPriceInCents
     }
-    assert.deepEqual(named, rows, 'the discounts do not add up to their rows')
+    assert.deepEqual(listed, rows, 'the discounts do not add up to their rows')
   }
 
   describe(`${name} cart port: discount codes`, () => {

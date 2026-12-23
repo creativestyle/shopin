@@ -336,7 +336,13 @@ const mapped = (cart: object, language = 'en-US') =>
 describe('mapCartToResponse line totals', () => {
   const price = { value: { ...money(1000), type: 'centPrecision' as const } }
   const onSale = { ...price, discounted: { value: money(800) } }
-  const precise = { value: { ...price.value, type: 'highPrecision' as const } }
+  // 9.995 a unit, so centAmount is a rounded 10.00
+  const precise = {
+    value: {
+      ...{ ...money(1000), type: 'highPrecision' as const },
+      ...{ preciseAmount: 9995, fractionDigits: 3 },
+    },
+  }
   const discountedPricePerQuantity = [perUnit(2, off('cd-1', 100))]
 
   // Two units at 10.00 each
@@ -363,7 +369,12 @@ describe('mapCartToResponse line totals', () => {
     [
       'a cart discount on a highPrecision unit price',
       { price: precise, totalPrice: money(1799), discountedPricePerQuantity },
-      [2000, 1799],
+      [1999, 1799],
+    ],
+    [
+      'a tier price on a highPrecision unit price',
+      { price: precise, totalPrice: money(1700) },
+      [1999, 1700],
     ],
   ] as [string, Partial<LineItem>, unknown[]][]) {
     it(`takes the platform's total: ${name}`, () => {
@@ -373,6 +384,30 @@ describe('mapCartToResponse line totals', () => {
         [line?.total.regularPriceInCents, line?.total.discountedPriceInCents],
         total
       )
+    })
+  }
+
+  // Each amount has six digits, as 0.012345
+  for (const [preciseAmount, quantity, priceRoundingMode, cents] of [
+    [12345, 12500, undefined, 15431],
+    [5000, 1, undefined, 0],
+    [15000, 1, undefined, 2],
+    [15001, 1, 'HalfDown', 2],
+    [5000, 1, 'HalfUp', 1],
+    [15000, 1, 'HalfDown', 1],
+  ] as const) {
+    it(`rounds ${quantity} x ${preciseAmount} once to ${cents} cents, ${priceRoundingMode ?? 'HalfEven by default'}`, () => {
+      const value = {
+        ...{ ...money(1), type: 'highPrecision' as const },
+        ...{ preciseAmount, fractionDigits: 6 },
+      }
+      const item = { price: { value }, quantity, totalPrice: money(0) }
+      const [line] = mapped({
+        priceRoundingMode,
+        lineItems: [lineItem(item)],
+      }).lineItems
+
+      assert.equal(line?.total.regularPriceInCents, cents)
     })
   }
 

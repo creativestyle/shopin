@@ -120,6 +120,8 @@ export const CartLineItemApiResponseSchema = z.object({
     .object({
       value: TypedMoneyApiResponseSchema.extend({
         type: z.enum(['centPrecision', 'highPrecision']),
+        // highPrecision: the unrounded amount, in units of 10^-fractionDigits
+        preciseAmount: z.number().optional(),
       }),
       discounted: z
         .object({
@@ -297,6 +299,8 @@ export const CartApiResponseSchema = z.object({
   lineItems: z.array(CartLineItemApiResponseSchema).optional(),
   customLineItems: z.array(CustomLineItemApiResponseSchema).optional(),
   inventoryMode: InventoryModeApiResponseSchema.optional(),
+  // How the total of a line with a highPrecision price is rounded to cents
+  priceRoundingMode: z.string().optional(),
   totalPrice: TypedMoneyApiResponseSchema,
   taxedPrice: z
     .object({

@@ -96,19 +96,36 @@ function linePortions(item: CartLineItemApiResponse) {
   )
 }
 
+/** The line at its full unit price. A highPrecision one is rounded once, for the whole line, as commercetools does. */
+function fullLineCents(
+  { price, quantity }: CartLineItemApiResponse,
+  fractionDigits: number,
+  roundingMode = 'HalfEven'
+): number {
+  if (price?.value.preciseAmount === undefined) {
+    return (price?.value.centAmount ?? 0) * quantity
+  }
+  // BigInt: the product can pass the largest safe integer
+  const precise = BigInt(price.value.preciseAmount) * BigInt(quantity)
+  const unit = 10n ** BigInt(price.value.fractionDigits - fractionDigits)
+  const cents = precise / unit
+  const twiceRest = (precise % unit) * 2n
+  const halfUp =
+    roundingMode === 'HalfUp' ||
+    (roundingMode === 'HalfEven' && cents % 2n === 1n)
+  const up = twiceRest > unit || (twiceRest === unit && halfUp)
+  return Number(up ? cents + 1n : cents)
+}
+
 /** What the platform charges for the line, next to the full price of its units when that is more. */
 function mapLineTotal(
   item: CartLineItemApiResponse,
-  money: { currency: string; fractionDigits: number }
+  money: { currency: string; fractionDigits: number },
+  roundingMode?: string
 ): BasicPriceResponse {
-  const full = (item.price?.value.centAmount ?? 0) * item.quantity
+  const full = fullLineCents(item, money.fractionDigits, roundingMode)
   const charged = item.totalPrice?.centAmount ?? full
-  // A highPrecision unit price is rounded in centAmount: without a discount the difference is only that rounding
-  const exact =
-    item.price?.value.type !== 'highPrecision' ||
-    item.price.discounted !== undefined ||
-    linePortions(item).length > 0
-  return charged < full && exact
+  return charged < full
     ? createBasicPrice(full, { ...money, discountedPriceInCents: charged })!
     : createBasicPrice(charged, money)!
 }
@@ -175,7 +192,11 @@ export function mapLineItems(
           fractionDigits,
           discountedPriceInCents: discountedCents,
         })!,
-        total: mapLineTotal(item, { currency, fractionDigits }),
+        total: mapLineTotal(
+          item,
+          { currency, fractionDigits },
+          cart.priceRoundingMode
+        ),
         imageUrl: item.variant?.images?.[0]?.url,
         name,
         attributes: Object.keys(attributes).length > 0 ? attributes : undefined,

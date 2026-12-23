@@ -57,11 +57,22 @@ The cart and order summary shows the money fields as rows that add up to `grandT
 `shippingInfo.price.regularPriceInCents` (full shipping). It splits the discount by what it reduces: a shipping
 discount goes into `shippingInfo.price.discountedPriceInCents` (the shipping to pay, at most the full price) and
 shows on the shipping row, `discountOnTotal` (a part of `discountAmount`) gets its own row, and the rest stays on
-the items. Leave both out and the whole discount shows on the items. commercetools: tax rates must be included in
+the items. Leave both out and the whole discount shows on the items.
+
+Each cart and order line carries `total`, for all its units: `regularPriceInCents` is the full price (before sale prices
+and cart discounts), `discountedPriceInCents` what the platform charges, set only when that is lower. Take the charged
+total from your platform, never unit price times quantity: tier prices and rounding make them differ. `discounts` lists
+what is behind `discountAmount`, one entry per discount and `target` (`items`, `shipping` or `total`), with the `amount`
+it took off there. Its `name`, in the request's language, is optional: without one the storefront shows the amount only
+in its row.
+
+commercetools: tax rates must be included in
 the price, since its rows come from the cart's prices and `grandTotal` from `taxedPrice.totalGross`; with net prices
 the rows do not add up to the total. The cart port contract
 (`core/contracts/src/testing/cart-port.contract.ts`) checks these: the parts fit inside `discountAmount`, the
-discount is at most `subtotal` plus full shipping, and the rows add up to `grandTotal`. Give its setup a
+discount is at most `subtotal` plus full shipping, and the rows add up to `grandTotal`. It also checks that the charged
+line totals add up to `subtotal` minus the items' part of the discount, and that `discounts` add up to the items,
+shipping and total rows, each entry taking something off; an entry without a name passes. Give its setup a
 `shippingAddress` your platform ships to, so shipping is in the sum.
 
 Shipping one cart to several addresses is optional: a cart service that has `setShippingSplit`,
