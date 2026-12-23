@@ -35,6 +35,8 @@ export async function emailContract({
   const problems: string[] = []
   // In every address and value below, so an error text that repeats one is seen
   const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  // The ids' own: an error may name the message id
+  const idRun = crypto.randomUUID()
   const check = async (name: string, call: () => Promise<void>) => {
     try {
       await call()
@@ -63,7 +65,7 @@ export async function emailContract({
 
   const to = `contract-${run}@example.com`
   const message = (id: string): EmailMessage => ({
-    id: `${id}-${run}`,
+    id: `${id}-${idRun}`,
     to,
     locale: 'de-DE',
     templateId: 'contract',

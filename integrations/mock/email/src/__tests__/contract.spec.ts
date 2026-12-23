@@ -93,6 +93,11 @@ const sabotages: [string, string, ...Parameters<typeof contract>][] = [
     refuseWith(({ to }) => to),
   ],
   [
+    'names a value of the data in its error',
+    'sendMessage to no address: the error repeats an address or a value',
+    refuseWith(({ data }) => String(data.link)),
+  ],
+  [
     'keeps no subscription',
     'subscribeToList: recorded on [], not once on each of 2 lists',
     () => ({ subscribeToList: async () => {} }),
@@ -150,6 +155,10 @@ for (const [label, problem, ...args] of sabotages) {
     assert.ok(problems.includes(problem), problems.join('\n'))
   })
 }
+
+it('holds for an integration that names the message id in its error', async () => {
+  assert.deepEqual(await contract(refuseWith(({ id }) => id)), [])
+})
 
 it('holds for an integration that keeps no lists', async () => {
   assert.deepEqual(await contract(NO_LISTS, { subscriptions: undefined }), [])
