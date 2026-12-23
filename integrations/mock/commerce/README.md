@@ -42,7 +42,7 @@ The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.
 | `SHIP2`                                   | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
 | `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
 
-Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
+Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways; category pages also by units sold (`best-selling`: `unitsSold` in `src/generators/shopin-currency-prices.ts`). The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
 
 Orders are placed `Open` with no delivery. Shipping is a back-office step: with `MOCK_COMMERCE_TEST_HOOKS=true`,
 `POST /bff/mock-commerce/orders/<order id>/ship` with `{ "deliveries": 1 }` or `{ "deliveries": 2 }` ships the order

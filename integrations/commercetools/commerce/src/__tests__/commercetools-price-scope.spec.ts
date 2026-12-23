@@ -8,6 +8,7 @@ import {
 } from '../mappers/product-collection'
 import { ProductCollectionService } from '../services/product-collection.service'
 import { ProductSearchService } from '../services/product-search.service'
+import { noAttributes } from './fake-attributes'
 import { fakeStores } from './fake-stores'
 
 const P = 'variants.prices'
@@ -110,8 +111,6 @@ interface Listing {
   priceMin?: number
   priceMax?: number
 }
-
-const noAttributes = { getFilterableAttributes: async () => [] }
 
 const REQUESTS: [
   string,

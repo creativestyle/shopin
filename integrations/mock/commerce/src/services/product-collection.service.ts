@@ -126,6 +126,7 @@ export class ProductCollectionService {
       priceRange,
       categoryTree,
       currentCategoryId,
+      bestSelling: true,
       ...(productCollectionSlug ===
         LOCALIZED_CATEGORY.slugByLocale['en-US'] && {
         slugByLocale: LOCALIZED_CATEGORY.slugByLocale,

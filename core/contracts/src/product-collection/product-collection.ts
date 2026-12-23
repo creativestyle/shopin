@@ -44,6 +44,8 @@ export const ProductCollectionResponseSchema = z.object({
    */
   slugByLocale: z.record(z.string(), z.string()).optional(),
   seo: PageSeoSchema.optional(),
+  /** Whether the listing can be sorted by `best-selling` now; an integration that counts no sales leaves it out */
+  bestSelling: z.boolean().optional(),
 })
 
 export type ProductCollectionResponse = z.infer<

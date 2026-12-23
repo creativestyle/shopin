@@ -170,6 +170,34 @@ An order a synthetic check places is flagged by its customer, never by the `x-sy
 
 commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account missing from the group, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
 
+## Best-selling sort
+
+Category pages sort by units sold in the last 30 days once a scheduled command has counted them:
+
+```sh
+npm run sales:count -w @integrations/commercetools-commerce
+```
+
+Run it nightly from your scheduler, for example `0 3 * * *` in cron, in a checkout with its dependencies installed (`npm ci`): the command builds the packages it needs. It exits 1 on any failure, with the reason on stderr: let the scheduler raise the alarm. A run that fails while reading writes nothing; one that fails while writing keeps the counts written so far, and the next good run completes them.
+
+**Set up:**
+
+1. Create an API client for this job alone, with the scopes `view_products`, `manage_products`, `manage_product_types`, `view_orders` and `view_customer_groups`.
+2. Give the job `COMMERCETOOLS_SALES_CLIENT_ID` and `COMMERCETOOLS_SALES_CLIENT_SECRET`, next to `COMMERCETOOLS_PROJECT_KEY`, `COMMERCETOOLS_API_URL` and `COMMERCETOOLS_AUTH_URL`. The client can write products: never give its keys to the BFF or the storefront, which start without them.
+3. Run it once, wait until Product Search has indexed the products, then restart the BFF: it reads the product types once per process. "Best-selling" is then in the sort menu. A shop that never ran the command does not offer it.
+
+**What a run does:**
+
+- It reads the product types, every published product and the period's orders, by the order's `createdAt`. Each order counts once; cancelled orders, those of the group `synthetic-checks` and gifts a discount adds do not count. Returned items stay counted. The count is one for the whole project, not per store.
+- It adds the variant attribute `units-sold` (a searchable number, constraint `SameForAll`) to each product type without it. A product type with another attribute of that name stops the run before any write.
+- It writes the number to the products whose count changed, and removes it from those without a sale in the period. The write sets the current and the staged data and does not publish: unpublished edits stay unpublished.
+- Every write raises the product's version. Someone who has that product open in the Merchant Center can get a version conflict when saving, and has to reload.
+- A product changed or deleted during the run is skipped and named in the log; the next run counts it. The log holds counts and product keys only.
+
+**No orders in the period:** when it reads none while products have a count, it writes nothing and exits 1, so a wrong setup cannot wipe the ranking. A shop that really sells nothing for 30 days keeps its last ranking, and the job fails until the next order.
+
+To drop the sort, first remove the scheduled job: its next run would add `units-sold` again. Then remove `units-sold` from every product type and restart the BFF.
+
 ## Search keywords
 
 Product search (the header search and the search results page) finds a product by a word of its name or of one of its **search keywords** in the shopper's language, as they type: "trou" finds a product with the keyword "trousers". commercetools has no synonym list, so the other words shoppers use for a product go into its search keywords: in the **Merchant Center**, open the product and add them per language under its search keywords. They are searched as soon as the product is saved (published, for the live catalog), without a deploy, and only in their language: an `en-US` keyword finds nothing on the `de-DE` storefront. With Algolia as the shop's search integration, the [index sync](../../algolia/search/README.md#search-keywords-and-synonyms) copies them into the index.

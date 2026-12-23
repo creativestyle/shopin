@@ -17,6 +17,9 @@ type Language = 'en-US' | 'de-DE'
 let language: Language = 'en-US'
 const CURRENCIES = { 'en-US': 'USD', 'de-DE': 'EUR' } as const
 const silent = () => undefined
+const { desk, lamp, chair } = CURRENCY_PRICES
+const BEST_SELLING = [desk, lamp, chair]
+let bestSellingOrder: string[] | undefined = BEST_SELLING
 
 /** What the BFF provides every integration: the request's language, the session's owner and a logger */
 @Global()
@@ -67,6 +70,12 @@ async function contract(
       slug: CURRENCY_PRICES.categorySlug,
       currency: CURRENCIES[shopper],
     },
+    ...(bestSellingOrder && {
+      bestSelling: {
+        slug: CURRENCY_PRICES.categorySlug,
+        order: bestSellingOrder,
+      },
+    }),
     deliverOrder: async (orderId) => {
       shipOrder(orderId, 1)
       deliverOrder(orderId)
@@ -114,6 +123,15 @@ for (const [name, answer] of [
   })
 }
 
+it('names an offered best-selling whose order the test does not give', async () => {
+  bestSellingOrder = undefined
+  const [problem, ...others] = await contract().finally(
+    () => (bestSellingOrder = BEST_SELLING)
+  )
+  assert.match(problem ?? '', /^getProductCollection threw: .*names no/)
+  assert.deepEqual(others, [])
+})
+
 // The suite itself: a write that answers a valid shape but does nothing is named
 const storeConfig = (shippingCountries: string[]) => (s: Services) =>
   (s.storeConfigService.getStoreConfig = async () => ({
@@ -122,6 +140,35 @@ const storeConfig = (shippingCountries: string[]) => (s: Services) =>
   }))
 type Sabotage = [string, (services: Services) => void, string?, Language?]
 const sabotages: Sabotage[] = [
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = (slug, page, limit, sort, ...rest) =>
+        getProductCollection.call(
+          collections,
+          slug,
+          page,
+          limit,
+          sort === 'best-selling' ? 'newest' : sort,
+          ...rest
+        )
+    },
+    'ignores best-selling',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (...args) => ({
+        ...(await getProductCollection.apply(collections, args)),
+        bestSelling: undefined,
+      })
+    },
+    'offers no best-selling, though the test names its order',
+  ],
   [
     'getProductCollection',
     (s) => {

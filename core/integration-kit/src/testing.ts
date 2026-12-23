@@ -59,6 +59,8 @@ export interface CommerceContractTarget {
   deliverOrder?(orderId: string): Promise<void>
   /** A collection priced otherwise in other currencies, and the shopper's currency; without one, the price checks are skipped */
   currencyPriced?: { slug: string; currency: string }
+  /** A collection and its products' slugs, most units sold first; required when the port offers best-selling */
+  bestSelling?: { slug: string; order: string[] }
 }
 
 const REFUSED = Symbol('refused')
@@ -240,6 +242,8 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
     await check('searchProducts', ProductSearchResponseSchema, () =>
       s.productSearchService.searchProducts({ query: listed.name, limit: PAGE })
     )
+    // with whether the listing it is from offers best-selling
+    return { ...listed, bestSelling: collection?.bestSelling }
   }
   return listed
 }
@@ -334,6 +338,39 @@ async function currencyPrices(
         onSale.length === discounted.length &&
         discounted.every((id) => onSale.includes(id)),
       'the sale filter lists other products than those whose card shows a discount'
+    )
+  })
+}
+
+/** A port that offers best-selling lists the collection the test names by units sold */
+async function bestSellingOrder(
+  check: ReturnType<typeof checker>,
+  collections: CatalogServices['productCollectionService'],
+  offered: boolean,
+  expected: CommerceContractTarget['bestSelling']
+) {
+  await check('getProductCollection', undefined, async () =>
+    expect(
+      offered === !!expected,
+      offered
+        ? 'best-selling is offered, but the test names no `bestSelling` collection to check it on'
+        : 'the test names a `bestSelling` collection, but best-selling is not offered'
+    )
+  )
+  if (!expected) {
+    return
+  }
+  await check('getProductCollection', undefined, async () => {
+    const { productList } = await collections.getProductCollection(
+      expected.slug,
+      1,
+      WHOLE_COLLECTION,
+      'best-selling'
+    )
+    const listed = productList.map((card) => card.slug).join(', ')
+    expect(
+      listed === expected.order.join(', '),
+      `best-selling does not order the products by units sold: ${listed}`
     )
   })
 }
@@ -567,6 +604,7 @@ export async function commerceContract({
   limitedStockSlug,
   deliverOrder,
   currencyPriced,
+  bestSelling,
 }: CommerceContractTarget): Promise<string[]> {
   const problems: string[] = []
   const check = checker(problems)
@@ -577,6 +615,12 @@ export async function commerceContract({
   if (currencyPriced) {
     await currencyPrices(check, s.productCollectionService, currencyPriced)
   }
+  await bestSellingOrder(
+    check,
+    s.productCollectionService,
+    !!listed.bestSelling,
+    bestSelling
+  )
 
   // A new guest and customer each run: the suite may run several times against one platform
   const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`

@@ -120,6 +120,8 @@ for (const listing of Object.keys(LISTINGS)) {
   const fallbacks = ['sort=top-sellers', 'sort=bogus', 'sort=a&sort=b']
   if (listing === 'collection') {
     fallbacks.push(`sort=${SORT_OPTIONS.BEST_MATCH}`)
+  } else {
+    fallbacks.push(`sort=${SORT_OPTIONS.BEST_SELLING}`)
   }
   for (const query of fallbacks) {
     test(
@@ -134,6 +136,24 @@ for (const listing of Object.keys(LISTINGS)) {
     )
   }
 }
+
+test(
+  'collection: sort=best-selling lists by units sold in the mock, and the page offers it',
+  CASES,
+  async () => {
+    const { body } = await request(app.getHttpServer())
+      .get(
+        `/bff/productCollection/slug/e2e-currency-prices/page?sort=${SORT_OPTIONS.BEST_SELLING}`
+      )
+      .expect(200)
+    // The mock sold 40 desks, 25 lamps and 10 chairs; unsorted it lists chair, lamp, desk
+    assert.deepEqual(
+      body.productList.map(({ slug }) => slug.split('-').at(-1)),
+      ['desk', 'lamp', 'chair']
+    )
+    assert.ok(body.sortOptions.includes(SORT_OPTIONS.BEST_SELLING))
+  }
+)
 
 test(
   'search: no sort sorts by best match, a category by newest, a chosen newest stays newest',
