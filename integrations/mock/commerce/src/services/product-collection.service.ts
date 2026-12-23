@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common'
+import { Injectable, Inject, NotFoundException } from '@nestjs/common'
 import { MOCK_API, MockApi } from '../client/client.module'
 import { LANGUAGE_TOKEN, resolveCurrencyFromLanguage } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
@@ -12,6 +12,7 @@ import {
   type SortOption,
 } from '@config/constants'
 import { generateSeed } from '../helpers/generateSeed'
+import { isInMainNavigation } from './navigation.service'
 import {
   createShopinProductCardForSlug,
   createShopinProductCardList,
@@ -22,6 +23,7 @@ import {
   buildFacetsFromProducts,
   withShopinVariantSummary,
   isInMockAssortment,
+  isMockCategorySlug,
   STORE_ASSORTMENT,
   STORE_PRODUCT_DATA,
   withStoreCardData,
@@ -54,18 +56,28 @@ export class ProductCollectionService {
   ): Promise<ProductCollectionResponse> {
     const productCollectionSlug = canonicalCategorySlug(requestedSlug)
     const faker = this.mockApi.getFaker()
+    if (
+      !isMockCategorySlug(faker, productCollectionSlug) &&
+      !isInMainNavigation(faker, productCollectionSlug)
+    ) {
+      throw new NotFoundException(
+        `Category not found for slug: ${requestedSlug}`
+      )
+    }
     faker.seed(generateSeed(productCollectionSlug))
     const category = faker.commerce.department()
-    const generatedCategorySlug = faker.helpers
-      .slugify(category)
-      .toLocaleLowerCase()
     const currentLanguage = this.languageProvider.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
+    const slugByLocale =
+      productCollectionSlug === LOCALIZED_CATEGORY.slugByLocale['en-US']
+        ? LOCALIZED_CATEGORY.slugByLocale
+        : undefined
+    const linkedSlug = slugByLocale?.[currentLanguage] ?? productCollectionSlug
 
     faker.seed(generateSeed(`${productCollectionSlug}-categories`))
     const { categoryTree, currentCategoryId } = generateMockCategoryTree(
       faker,
-      generatedCategorySlug,
+      linkedSlug,
       category
     )
 
@@ -118,18 +130,13 @@ export class ProductCollectionService {
 
     return {
       productList,
-      breadcrumb: [
-        { label: category, path: buildCategoryPath(generatedCategorySlug) },
-      ],
+      breadcrumb: [{ label: category, path: buildCategoryPath(linkedSlug) }],
       total,
       facets,
       priceRange,
       categoryTree,
       currentCategoryId,
-      ...(productCollectionSlug ===
-        LOCALIZED_CATEGORY.slugByLocale['en-US'] && {
-        slugByLocale: LOCALIZED_CATEGORY.slugByLocale,
-      }),
+      ...(slugByLocale && { slugByLocale }),
     }
   }
 
