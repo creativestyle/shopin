@@ -5,7 +5,14 @@ import type {
 import type { ReturnsSettings } from '@core/contracts/order/return'
 
 /** SHOPin's integration categories. `commerce` is required (`REQUIRED_CATEGORIES` in `./core`), every other one is optional. */
-export const CATEGORIES = ['commerce', 'search', 'cms', 'psp', 'auth'] as const
+export const CATEGORIES = [
+  'commerce',
+  'search',
+  'cms',
+  'psp',
+  'auth',
+  'email',
+] as const
 
 export type Category = (typeof CATEGORIES)[number]
 
@@ -65,6 +72,7 @@ export interface PortServices {
   cms: Pick<AllServices, 'pageService' | 'layoutService'>
   psp: Pick<AllServices, 'paymentService'>
   auth: AllAuthServices
+  email: Pick<AllServices, 'emailService'>
 }
 
 /** A category's port: the provider an integration's module exports under its port token. */

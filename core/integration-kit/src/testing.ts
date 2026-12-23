@@ -35,6 +35,7 @@ import {
 } from '@core/contracts/order/order'
 import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
 import type { PortServices } from './index'
+export { emailContract, type EmailContractTarget } from './testing/email'
 
 interface Schema {
   safeParse(value: unknown): {

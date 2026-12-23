@@ -92,7 +92,7 @@ test('a client cannot choose integrations the shop does not offer: header and co
 
   const response = await request(app.getHttpServer())
     .get('/bff/capabilities')
-    .set('X-Integrations', 'acme_finder_pages_mock_acme')
+    .set('X-Integrations', 'acme_finder_pages_mock_acme_none')
     .set('Cookie', 'integrations=acme.finder.pages.mock.acme')
     .expect(200)
   // no integration of these names is installed: the defaults serve

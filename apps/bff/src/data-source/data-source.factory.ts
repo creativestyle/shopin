@@ -108,6 +108,9 @@ export class DataSourceFactory {
       layoutService: cms?.layoutService ?? notConfigured('cms'),
       paymentService:
         this.port('psp')?.getServices().paymentService ?? notConfigured('psp'),
+      emailService:
+        this.port('email')?.getServices().emailService ??
+        notConfigured('email'),
     }
   }
 
@@ -136,6 +139,7 @@ export class DataSourceFactory {
         cms: id('cms'),
         psp: id('psp'),
         auth: id('auth'),
+        email: id('email'),
       },
       unavailable: Object.fromEntries(
         CATEGORIES.filter((category) => !this.isAvailable(category)).map(

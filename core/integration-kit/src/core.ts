@@ -332,7 +332,7 @@ export type Selection = Partial<Record<Category, string>>
 
 const NONE = 'none'
 
-/** A selection as one URL-safe value (`commerce_search_cms_psp_auth`; no dots: the storefront's proxy skips paths with a dot), for the demo cookie, header and variant. */
+/** A selection as one URL-safe value (`commerce_search_cms_psp_auth_email`; no dots: the storefront's proxy skips paths with a dot), for the demo cookie, header and variant. */
 export function encodeSelection(selection: Selection): string {
   return CATEGORIES.map((category) => selection[category] ?? NONE).join('_')
 }

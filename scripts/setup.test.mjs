@@ -144,6 +144,7 @@ test("a valid config resolves; a category left out is empty", () => {
         cms: [],
         psp: [],
         auth: ["mock"],
+        email: [],
       },
       own: {},
       options: {},
@@ -295,7 +296,7 @@ test("an unknown category is refused with the known ones", () => {
     available,
   );
   assert.deepEqual(result.errors, [
-    "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
+    "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth, email. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
   ]);
 });
 
@@ -309,7 +310,7 @@ test("a shop's own category, once declared, resolves next to SHOPin's; undeclare
   ]);
   assert.deepEqual(declared.ok && declared.shop.own, { reviews: ["acme"] });
   assert.deepEqual(resolveShop(config, [...available, reviews]).errors, [
-    "Unknown category \"reviews\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['reviews'].",
+    "Unknown category \"reviews\". Known categories: commerce, search, cms, psp, auth, email. Fix: use one of them, or declare it in the shop config: categories: ['reviews'].",
   ]);
 });
 
@@ -326,7 +327,7 @@ test("a shop cannot declare one of SHOPin's categories, or a name that cannot be
     result.errors,
     ["search", "Reviews", "my-reviews", 3].map(
       (name) =>
-        `categories: "${name}" cannot be a shop's own category; name it in lowercase letters and digits, starting with a letter (it is a key in generated code), and not commerce, search, cms, psp, auth, demo, categories or returns.`,
+        `categories: "${name}" cannot be a shop's own category; name it in lowercase letters and digits, starting with a letter (it is a key in generated code), and not commerce, search, cms, psp, auth, email, demo, categories or returns.`,
     ),
   );
   assert.deepEqual(
@@ -452,7 +453,7 @@ test(
     {},
     async (root) => {
       const known =
-        "Known categories: commerce, search, cms, psp, auth, reviews.";
+        "Known categories: commerce, search, cms, psp, auth, email, reviews.";
       assert.deepEqual((await use(root, ["payments", "mock"])).errors, [
         `Unknown category "payments". ${known} Fix: use one of them, or declare it in the shop config: categories: ['payments'].`,
       ]);
@@ -510,7 +511,7 @@ test(
 
     assert.equal(result.ok, false);
     assert.deepEqual(result.errors, [
-      "integrations/acme/payments/src/descriptor.ts declares the unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
+      "integrations/acme/payments/src/descriptor.ts declares the unknown category \"payments\". Known categories: commerce, search, cms, psp, auth, email. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
     ]);
     assert.deepEqual(changed(before, snapshot(root)), []);
   }),
@@ -826,7 +827,7 @@ test(
       const result = await setup(root, { install: false });
       assert.equal(result.ok, false);
       assert.deepEqual(result.errors, [
-        "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
+        "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth, email. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
       ]);
       assert.deepEqual(changed(before, snapshot(root)), []);
     },
@@ -1054,7 +1055,7 @@ test(
   withShop("  demo: false,\n  commerce: 'mock',", {}, async (root) => {
     const result = await use(root, ["payments", "mock"]);
     assert.deepEqual(result.errors, [
-      "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
+      "Unknown category \"payments\". Known categories: commerce, search, cms, psp, auth, email. Fix: use one of them, or declare it in the shop config: categories: ['payments'].",
     ]);
   }),
 );
@@ -1186,7 +1187,14 @@ test("the mock is one package per category plus its core, with no mock search", 
   const packages = subfolders("integrations/mock").filter((f) =>
     existsSync(join(REPO, "integrations/mock", f, "package.json")),
   );
-  assert.deepEqual(packages, ["auth", "cms", "commerce", "core", "psp"]);
+  assert.deepEqual(packages, [
+    "auth",
+    "cms",
+    "commerce",
+    "core",
+    "email",
+    "psp",
+  ]);
 });
 
 test(
@@ -1233,6 +1241,24 @@ test(
       assert.deepEqual(changed(before, snapshot(root)), []);
     },
   ),
+);
+
+test(
+  "use email mock adds the mock email to the committed shop, and none gives every file back byte for byte",
+  withShop(COMMITTED, {}, async (root) => {
+    await setup(root, { install: false });
+    const before = snapshot(root);
+    assert.deepEqual(await use(root, ["email", "mock"]), { ok: true });
+    assert.equal((await setup(root, { install: false })).ok, true);
+    assert.ok(integrationWorkspaces(root).includes("integrations/mock/email"));
+    assert.match(
+      readFileSync(join(root, GENERATED), "utf8"),
+      /integration: mockEmail\b/,
+    );
+    assert.deepEqual(await use(root, ["email", "none"]), { ok: true });
+    assert.equal((await setup(root, { install: false })).ok, true);
+    assert.deepEqual(changed(before, snapshot(root)), []);
+  }),
 );
 
 test(
@@ -1459,13 +1485,13 @@ test(
       assert.match(switcher, /accounts kept in BFF memory/);
       // each sign-in requires its own commerce: the two coupled selections, never a mixed one
       const selections = [
-        ...switcher.matchAll(/"([a-z-]+(?:_[a-z-]+){4})"/g),
+        ...switcher.matchAll(/"([a-z-]+(?:_[a-z-]+){5})"/g),
       ].map((m) => m[1]);
       assert.deepEqual(
         new Set(selections),
         new Set([
-          "mock_none_none_mock_mock",
-          "commercetools_none_none_mock_commercetools",
+          "mock_none_none_mock_mock_none",
+          "commercetools_none_none_mock_commercetools_none",
         ]),
       );
     },

@@ -9,7 +9,7 @@ Everything else is internal and may change in any release without notice.
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | The contracts: Zod schemas and service interfaces | [`core/contracts`](../core/contracts) (`@core/contracts/*`), the services in `core/contracts/src/core/data-source-interfaces.ts`                                                                                                                                                                                                                                                                      | integrations, BFF, storefront |
 | The kit's author API                              | [`core/integration-kit/src/index.ts`](../core/integration-kit/src/index.ts) (`@core/integration-kit`): `CATEGORIES`, `defineIntegration`, `IntegrationDescriptor`, `IntegrationPackage`, `Port`, `PortServices`, `PortErrorKind`, `ClassifyError`, `ImageSource`, `ImageLoader`, `matchesImageHost`, `CmsPreview`, `CmsPreviewEntry`, `ShopConfig`, `retryingFetch`, `retryAfterMs`, `mergeGuestCart` | integrations, the shop config |
-| The contract suite                                | [`core/integration-kit/src/testing.ts`](../core/integration-kit/src/testing.ts) (`@core/integration-kit/testing`): `commerceContract`, `paymentContract`                                                                                                                                                                                                                                              | integrations' own tests       |
+| The contract suite                                | [`core/integration-kit/src/testing.ts`](../core/integration-kit/src/testing.ts) (`@core/integration-kit/testing`): `commerceContract`, `paymentContract`, `emailContract`                                                                                                                                                                                                                             | integrations' own tests       |
 | The descriptor                                    | `src/descriptor.ts` in each integration: category, name, description, `env`, `options`, `requires`                                                                                                                                                                                                                                                                                                    | setup, the BFF, the demo      |
 | A package's entries                               | `exports` in its `package.json`: `.` (its `integration`), `./images`, `./preview` (CMS), `./page` (psp)                                                                                                                                                                                                                                                                                               | setup, the storefront         |
 | What the BFF provides an integration              | Nest providers under the tokens in [`config/constants`](../config/constants) (`LANGUAGE_TOKEN` comes from `@core/i18n`): the request's language, access token, the commerce session's owner; the environment through `ConfigService`                                                                                                                                                                  | integrations                  |
@@ -18,6 +18,25 @@ Everything else is internal and may change in any release without notice.
 Not extension points: the kit's `/core` entry (setup, the BFF, the storefront and the demo only; an integration
 importing it fails the lint and the type check), the files setup writes (`*.generated.ts`), BFF and storefront
 internals.
+
+## Email
+
+The `email` category sends the shop's mail. Its port (`EmailService` in `@core/contracts/email/email`) has two members:
+
+- `sendMessage` takes an `id`, the recipient, the locale, a template id and the template's data. The caller makes the
+  `id` once, so a retry with the same `id` sends one message.
+- `subscribeToList` is optional: the provider confirms the address (double opt-in) and keeps the list. An integration that
+  keeps no lists leaves it out, and a caller checks that it is there.
+
+A feature gets it as `getServices().emailService` from the BFF's `DataSourceFactory`, never from a provider's SDK.
+
+Email is optional, and the committed shop config leaves it out. Check `serves('email')` (`apps/bff/src/shop/shop.ts`)
+before using the port: without an email integration, reading any member of `emailService` throws, `subscribeToList`
+included.
+
+**A shop with its own `email` category:** the name is SHOPin's now, so setup and the BFF refuse it in `categories`.
+Either rename the category and its folder (e.g. `mail`), or remove it from `categories` and implement this port. Without
+the port, requests fail.
 
 ## Images
 
