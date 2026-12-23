@@ -47,6 +47,13 @@ In the copy:
 
 The types guide each method: the service interfaces in `core/contracts` say what is called with what, and each
 answer must parse with its schema. Optional schema fields may stay empty; the storefront then leaves that part out.
+
+Order and address ids come back in route paths, so the BFF checks them (`PathIdSchema`,
+`core/contracts/src/core/path-params.ts`): at most 256 letters, digits and `_ - . : = + ~`, the first a letter, a
+digit, `_` or `-`. If your platform's ids have other characters, such as the `/` in `gid://…`, map them to such an id
+in your integration and back. The highest page, page sizes and price a request may ask for are the `MAX_…` constants in
+`config/constants/src/pagination.ts`; a request above one is answered with 400 and never reaches your services.
+
 The storefront offers every sort in `SORT_OPTIONS` (`config/constants/src/sorting.ts`; `best-match` is relevance to the
 search query, offered only by search, see `SORT_OPTIONS_BY_LISTING`): implement each one, in
 an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort.

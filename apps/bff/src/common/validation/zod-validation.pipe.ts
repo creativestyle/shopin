@@ -15,12 +15,12 @@ export class ZodValidationPipe implements PipeTransform {
 
     const result = this.schema.safeParse(valueToValidate)
     if (!result.success) {
-      // Enhance errors with field name in path if provided
-      const enhancedIssues = result.error.issues.map((issue) => ({
-        ...issue,
-        path: this.fieldName ? [this.fieldName, ...issue.path] : issue.path,
+      // Only the code and the top-level field: a deeper path or Zod's message can repeat what the visitor sent
+      const issues = result.error.issues.map(({ code, path }) => ({
+        code,
+        path: this.fieldName ? [this.fieldName] : path.slice(0, 1),
       }))
-      throw new FrontendInputValidationException(enhancedIssues)
+      throw new FrontendInputValidationException(issues)
     }
     return result.data
   }

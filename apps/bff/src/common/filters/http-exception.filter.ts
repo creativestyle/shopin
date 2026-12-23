@@ -6,11 +6,13 @@ import {
   HttpStatus,
 } from '@nestjs/common'
 import type { Request } from 'express'
-import type { ZodError } from 'zod'
 import { PUBLIC_ERROR_CODES } from '@core/contracts/core/error-codes'
 import { scrubLog } from '@core/logger-config'
 import { BFF_LAYER, type NestExceptionForLog } from '../logger/logger.config'
-import { FrontendInputValidationException } from '../validation/frontend-input-validation.exception'
+import {
+  FrontendInputValidationException,
+  type InputIssue,
+} from '../validation/frontend-input-validation.exception'
 import { FrontendSafeException } from '../errors/frontend-safe.exception'
 
 /** Machine-readable discriminator our own exceptions may attach to any status. */
@@ -18,7 +20,7 @@ type ErrorCode = { code?: string }
 
 type ErrorBody = ErrorCode &
   (
-    | { statusCode: 400; message: string; issues?: ZodError['issues'] }
+    | { statusCode: 400; message: string; issues?: InputIssue[] }
     | {
         statusCode: 400
         message: string

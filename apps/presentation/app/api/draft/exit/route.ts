@@ -2,16 +2,15 @@ import { NextRequest } from 'next/server'
 import {
   I18N_CONFIG,
   getLocale,
-  listLocales,
   PREVIEW_ACTIVE_COOKIE,
   PREVIEW_TOKEN_COOKIE,
   PREVIEW_TOKEN_INTERNAL_PARAM,
 } from '@config/constants'
-import { isSafeDraftRedirectPath, isSiteHttps } from '@/lib/draft-mode'
+import { isSiteHttps } from '@/lib/draft-mode'
+import { DraftTargetSchema } from '@/lib/draft-target'
 import { encodePathSegments, relativeRedirect } from '@/lib/relative-redirect'
 
 const defaultLocalePrefix = getLocale(I18N_CONFIG.defaultLocale).urlPrefix
-const localePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
 
 /**
  * Exit draft preview: clears the preview_token cookie and 307-redirects to a clean path.
@@ -24,7 +23,7 @@ const localePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
  * action for editors.
  *
  * Query params: `locale` and `slug` are control params describing where to return. `locale` must be
- * a configured URL prefix and the slug passes isSafeDraftRedirectPath; anything else falls back to
+ * a configured URL prefix and the slug passes DraftTargetSchema; anything else falls back to
  * the site root. Slug segments are percent-encoded and relativeRedirect rejects any off-host
  * target. The default locale prefix is omitted to match intlMiddleware's localePrefix:'as-needed'
  * and avoid a needless extra redirect hop.
@@ -38,11 +37,14 @@ const localePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
  */
 export function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
-  const locale = searchParams.get('locale') ?? ''
-  const slug = (searchParams.get('slug') ?? '').replace(/^\/+|\/+$/g, '')
+  const { data } = DraftTargetSchema.safeParse({
+    locale: searchParams.get('locale'),
+    slug: searchParams.get('slug') ?? '',
+  })
 
   let target = '/'
-  if (localePrefixes.has(locale) && isSafeDraftRedirectPath(locale, slug)) {
+  if (data) {
+    const { locale, slug } = data
     const path = slug ? `/${encodePathSegments(slug)}` : ''
     target = locale === defaultLocalePrefix ? path || '/' : `/${locale}${path}`
   }

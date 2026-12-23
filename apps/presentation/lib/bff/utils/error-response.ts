@@ -12,14 +12,6 @@ export async function parseValidationErrorMessage(
 ): Promise<string | undefined> {
   try {
     const errorBody = await response.json()
-    if (errorBody.issues && Array.isArray(errorBody.issues)) {
-      const issueMessages = errorBody.issues
-        .map((issue: { message?: string }) => issue.message)
-        .filter(Boolean)
-      if (issueMessages.length > 0) {
-        return issueMessages.join('. ')
-      }
-    }
     return errorBody.message
   } catch {
     return undefined

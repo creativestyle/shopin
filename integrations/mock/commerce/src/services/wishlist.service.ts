@@ -30,7 +30,7 @@ export function wishlistProduct(
 ): ProductCardResponse {
   return {
     ...card,
-    id: productId!,
+    id: productId,
     ...(variantId && { variantId }),
     variantCount: undefined,
     price: card.price && { ...card.price, currency },
@@ -88,7 +88,7 @@ export class WishlistService {
     request: AddToWishlistRequest
   ): Promise<WishlistResponse> {
     const wishlist = await this.getWishlist(wishlistId)
-    const productId = request.productId!
+    const productId = request.productId
 
     // Generate product data using faker with deterministic seed
     const faker = this.mockApi.getFaker()

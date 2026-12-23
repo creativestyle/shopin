@@ -8,7 +8,6 @@ import {
   HttpException,
   HttpStatus,
   Logger,
-  Param,
   Post,
   Put,
   Req,
@@ -42,11 +41,12 @@ import {
 } from '@core/contracts/customer/customer'
 import { TokenRefreshInterceptor } from '../../common/token-management/token-refresh.interceptor'
 import { TokenProvider } from '../../common/token-management/token-provider'
-import { ZodBody } from '../../common/validation/decorators/zod-body.decorator'
+import { ZodBody, ZodParam } from '../../common/validation'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
 import { CartIdService } from '../cart-id/cart-id.service'
 import { WishlistIdService } from '../wishlist-id/wishlist-id.service'
+import { PathIdSchema } from '@core/contracts/core/path-params'
 import {
   AddAddressRequest,
   AddAddressRequestSchema,
@@ -298,7 +298,7 @@ export class CustomerController {
     description: 'The customer has no address with this id',
   })
   async updateAddress(
-    @Param('addressId') addressId: string,
+    @ZodParam(PathIdSchema, 'addressId') addressId: string,
     @ZodBody(UpdateAddressRequestSchema)
     updateAddressRequest: UpdateAddressRequest
   ): Promise<AddressResponse> {
@@ -322,7 +322,9 @@ export class CustomerController {
   @ApiUnauthorizedResponse({
     description: 'Not authenticated',
   })
-  async deleteAddress(@Param('addressId') addressId: string): Promise<void> {
+  async deleteAddress(
+    @ZodParam(PathIdSchema, 'addressId') addressId: string
+  ): Promise<void> {
     await this.customerService.deleteAddress(addressId)
   }
 
@@ -339,7 +341,7 @@ export class CustomerController {
     description: 'Not authenticated',
   })
   async setDefaultShippingAddress(
-    @Param('addressId') addressId: string
+    @ZodParam(PathIdSchema, 'addressId') addressId: string
   ): Promise<{ success: true }> {
     await this.customerService.setDefaultShippingAddress(addressId)
     return { success: true }
@@ -358,7 +360,7 @@ export class CustomerController {
     description: 'Not authenticated',
   })
   async setDefaultBillingAddress(
-    @Param('addressId') addressId: string
+    @ZodParam(PathIdSchema, 'addressId') addressId: string
   ): Promise<{ success: true }> {
     await this.customerService.setDefaultBillingAddress(addressId)
     return { success: true }

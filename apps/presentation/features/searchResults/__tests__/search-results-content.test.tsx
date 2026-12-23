@@ -246,4 +246,19 @@ describe('SearchResultsContent', () => {
       expect(mockGoToPage).toHaveBeenCalledWith(lastPage - 1)
     }
   )
+
+  it('reads a page the search would refuse as page 1', () => {
+    mockTotal = 50_000
+    mockSearchParams = new URLSearchParams('page=10001')
+    render(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
+    )
+
+    expect(mockPagination).toHaveBeenLastCalledWith(
+      expect.objectContaining({ currentPage: 1 })
+    )
+  })
 })
