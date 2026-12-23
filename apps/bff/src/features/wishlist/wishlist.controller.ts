@@ -5,8 +5,6 @@ import {
   Delete,
   HttpCode,
   HttpStatus,
-  Query,
-  ParseIntPipe,
   UseInterceptors,
 } from '@nestjs/common'
 import {
@@ -20,6 +18,8 @@ import { WishlistService } from './wishlist.service'
 import {
   AddToWishlistRequestSchema,
   RemoveFromWishlistRequestSchema,
+  WishlistLimitSchema,
+  WishlistPageSchema,
   WishlistResponseSchema,
 } from '@core/contracts/wishlist/wishlist'
 import type {
@@ -27,7 +27,7 @@ import type {
   AddToWishlistRequest,
   RemoveFromWishlistRequest,
 } from '@core/contracts/wishlist/wishlist'
-import { ZodBody } from '../../common/validation'
+import { ZodBody, ZodQuery } from '../../common/validation'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
 import { TokenRefreshInterceptor } from '../../common/token-management/token-refresh.interceptor'
 
@@ -47,8 +47,8 @@ export class WishlistController {
     description: 'Internal server error',
   })
   async getWishlist(
-    @Query('page', new ParseIntPipe({ optional: true })) page?: number,
-    @Query('limit', new ParseIntPipe({ optional: true })) limit?: number
+    @ZodQuery(WishlistPageSchema, 'page') page?: number,
+    @ZodQuery(WishlistLimitSchema, 'limit') limit?: number
   ): Promise<WishlistResponse | null> {
     const wishlist = await this.wishlistService.getWishlist(page, limit)
     if (!wishlist) {

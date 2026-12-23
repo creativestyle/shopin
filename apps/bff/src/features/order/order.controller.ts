@@ -6,7 +6,6 @@ import {
   HttpStatus,
   Post,
   UseInterceptors,
-  Param,
 } from '@nestjs/common'
 import {
   ApiTags,
@@ -39,14 +38,17 @@ import {
   RETURN_ERROR_CODES,
   type CreateReturnRequest,
 } from '@core/contracts/order/return'
+import { PathIdSchema } from '@core/contracts/core/path-params'
 import { z } from 'zod'
-import { ZodBody, ZodQuery } from '../../common/validation'
+import { ZodBody, ZodParam, ZodQuery } from '../../common/validation'
 import { CartTokenRefreshInterceptor } from '../cart/cart-token-refresh.interceptor'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
 
+const { limit, offset } = GetOrdersRequestSchema.shape
+
 const GetOrdersQuerySchema = GetOrdersRequestSchema.extend({
-  limit: z.coerce.number().int().positive().optional(),
-  offset: z.coerce.number().int().nonnegative().optional(),
+  limit: z.coerce.number().pipe(limit.unwrap()).optional(),
+  offset: z.coerce.number().pipe(offset.unwrap()).optional(),
   withReturns: z
     .enum(['true', 'false'])
     .transform((value) => value === 'true')
@@ -96,7 +98,9 @@ export class OrderController {
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
   })
-  async getOrder(@Param('orderId') orderId: string): Promise<OrderResponse> {
+  async getOrder(
+    @ZodParam(PathIdSchema, 'orderId') orderId: string
+  ): Promise<OrderResponse> {
     const order = await this.orderService.getOrder(orderId)
     return OrderResponseSchema.parse(order)
   }
@@ -120,7 +124,7 @@ export class OrderController {
       'The order changed again while the return was checked; try again',
   })
   async createReturn(
-    @Param('orderId') orderId: string,
+    @ZodParam(PathIdSchema, 'orderId') orderId: string,
     @ZodBody(CreateReturnRequestSchema) request: CreateReturnRequest
   ): Promise<OrderResponse> {
     const order = await this.orderService.createReturn(orderId, request)
@@ -140,7 +144,9 @@ export class OrderController {
   @ApiInternalServerErrorResponse({
     description: 'Internal server error',
   })
-  async reorder(@Param('orderId') orderId: string): Promise<ReorderResponse> {
+  async reorder(
+    @ZodParam(PathIdSchema, 'orderId') orderId: string
+  ): Promise<ReorderResponse> {
     return ReorderResponseSchema.parse(
       await this.reorderService.reorder(orderId)
     )

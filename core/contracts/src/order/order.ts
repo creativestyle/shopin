@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MAX_ORDERS_OFFSET, MAX_ORDERS_PER_REQUEST } from '@config/constants'
 import { BasicPriceResponseSchema } from '../core/basic-price'
 import {
   LineItemResponseSchema,
@@ -123,8 +124,8 @@ export type OrderSummaryResponse = z.infer<typeof OrderSummaryResponseSchema>
  * Get orders request schema - pagination and filters
  */
 export const GetOrdersRequestSchema = z.object({
-  limit: z.number().int().positive().optional(),
-  offset: z.number().int().nonnegative().optional(),
+  limit: z.number().int().positive().max(MAX_ORDERS_PER_REQUEST).optional(),
+  offset: z.number().int().nonnegative().max(MAX_ORDERS_OFFSET).optional(),
   // Exact match on the number the list shows; no control characters, which a backend's query text may not take
   orderNumber: z
     .string()

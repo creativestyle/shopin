@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { MAX_WISHLIST_ITEMS_PER_PAGE } from '@config/constants'
 import { ProductCardResponseSchema } from '../product-collection/product-card'
+import { PageSchema } from '../product-collection/product-collection-page'
 
 export const WishlistItemResponseSchema = z.object({
   id: z.string(), // Line item ID in shopping list (for remove operations)
@@ -17,9 +19,18 @@ export const WishlistResponseSchema = z.object({
 
 export type WishlistResponse = z.infer<typeof WishlistResponseSchema>
 
+/** Query params; without both, the whole wishlist is answered. */
+export const WishlistPageSchema = PageSchema.unwrap()
+export const WishlistLimitSchema = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(MAX_WISHLIST_ITEMS_PER_PAGE)
+  .optional()
+
 export const AddToWishlistRequestSchema = z.object({
-  productId: z.string().optional(),
-  variantId: z.string().optional(),
+  productId: z.string().min(1).max(256),
+  variantId: z.string().max(255).optional(),
 })
 
 export type AddToWishlistRequest = z.infer<typeof AddToWishlistRequestSchema>

@@ -212,8 +212,8 @@ export type CartResponse = z.infer<typeof CartResponseSchema>
 const CartVersionSchema = z.number().int().nonnegative().optional()
 
 export const AddToCartRequestSchema = z.object({
-  productId: z.string(),
-  variantId: z.string().optional(),
+  productId: z.string().max(256),
+  variantId: z.string().max(255).optional(),
   quantity: z
     .number()
     .int()
