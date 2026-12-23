@@ -2451,7 +2451,11 @@ export async function cookieValue(context: BrowserContext, name: string) {
 
 /** Opens a route and waits until the header, hydrated, has asked the BFF who is signed in. The open consent banner hides the headings from roles, so none is checked. */
 export async function openAndAwaitCustomer(page: Page, path: string) {
-  const answer = page.waitForResponse(`${BFF_URL}/customer/me`)
+  const answer = page.waitForResponse(
+    (r) =>
+      r.ok() &&
+      r.url() === `${STOREFRONT_URL}${new URL(BFF_URL).pathname}/customer/me`
+  )
   await openRoute(page, path, { heading: false })
   await answer
 }

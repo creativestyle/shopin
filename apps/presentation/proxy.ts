@@ -442,9 +442,9 @@ export default function proxy(request: NextRequest) {
 
 export const config = {
   // Match internationalized pathnames and variant-key URLs (redirected to clean path).
-  // Excludes static assets and API routes.
+  // Excludes static assets, API routes and the BFF's paths.
   matcher: [
     '/',
-    '/((?!api|_next/static|_next/image|favicon.ico|images|.*\\.).*)',
+    '/((?!api|bff/|_next/static|_next/image|favicon.ico|images|.*\\.).*)',
   ],
 }

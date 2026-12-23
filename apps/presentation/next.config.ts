@@ -22,6 +22,22 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname, '../../'),
   reactCompiler: true,
+  // The browser calls the BFF under /bff on this origin. Development sends it there; in production the ingress does,
+  // because `next build` writes the target into the build. NEXT_BFF_REWRITE_URL puts it in, for a build run locally.
+  rewrites: async () => {
+    const bff =
+      process.env.NEXT_BFF_REWRITE_URL ||
+      (process.env.NODE_ENV === 'development' &&
+        process.env.NEXT_BFF_INTERNAL_URL)
+    return bff
+      ? [
+          {
+            source: '/bff/:path*',
+            destination: `${bff.replace(/\/+$/, '')}/:path*`,
+          },
+        ]
+      : []
+  },
   turbopack: {
     rules: {
       '*.svg': {

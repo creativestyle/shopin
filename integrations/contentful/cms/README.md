@@ -13,6 +13,7 @@ All env are set in the **repo root `.env`**. See [root `.env.example`](../../../
 - `CONTENTFUL_ACCESS_TOKEN` — Delivery API (published content)
 - `CONTENTFUL_PREVIEW_ACCESS_TOKEN` — Preview API (draft content; optional)
 - `CONTENTFUL_SPACE`, `CONTENTFUL_ENVIRONMENT`
+- `CONTENTFUL_API_HOST` — host of the GraphQL API (optional; default `graphql.contentful.com`), e.g. `graphql.eu.contentful.com` for a space with EU data residency. The option `apiHost` in the shop config wins: `cms: { use: 'contentful', options: { apiHost: '…' } }`. A value that is not a plain host name stops the BFF at start. Image resizing and the live preview still know Contentful's global hosts only.
 
 ## Service Provider
 

@@ -883,6 +883,14 @@ describe('proxy matcher', () => {
       expect(matchers.some((matcher) => matcher.test(path))).toBe(true)
     }
   })
+
+  it("skips the BFF's paths, not a page whose name starts with bff", () => {
+    const matchers = proxyConfig.matcher.map((m) => new RegExp(`^${m}$`))
+    const reaches = (path: string) => matchers.some((m) => m.test(path))
+
+    expect(reaches('/bff/cart')).toBe(false)
+    expect(reaches('/bff-news')).toBe(true)
+  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────────

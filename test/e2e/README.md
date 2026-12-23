@@ -54,7 +54,7 @@ Playwright starts everything it needs (recording mock BFF, the three storefronts
 | `phone`                            | `journeys/`, `smoke/` | Pixel 7 on Chromium; runs tests tagged `@mobile`                                                                        |
 | `faults`                           | `**/*.fault.spec.ts`  | One worker, in the second pass of `npm run e2e`: fault rules and cache expiry reach every server                        |
 
-All three storefronts run from the same `build:e2e` output and share its on-disk cache. The browser's BFF URL is baked into that build and points at the journey fault proxy, so browser-side BFF calls from the platform storefront (`:3100`) never reach the recording mock BFF (the real BFF also refuses them by CORS). Platform specs therefore assert only the BFF calls the storefront server makes.
+All three storefronts run from the same `build:e2e` output and share its on-disk cache. The browser calls the BFF on the storefront's own origin, under `/bff`; that build sends those calls on to the journey fault proxy (`NEXT_BFF_REWRITE_URL` in `apps/presentation/.env.e2e`, read at build), so browser-side BFF calls from the platform storefront (`:3100`) reach the journey stack's BFF, never the recording mock BFF. Platform specs therefore assert only the BFF calls the storefront server makes.
 
 ### Integrations
 
@@ -73,10 +73,10 @@ Tests tagged `@mock-only` cover steps only the mock can serve (a reset-token inb
 
 ### Against a deployed stack
 
-Journey and smoke specs read only two URLs. Set both and no journey stack is started:
+Journey and smoke specs read only two URLs. Set both and no journey stack is started. The BFF's is the storefront's own `/bff`, where the browser keeps the BFF's cookies:
 
 ```bash
-E2E_STOREFRONT_URL=https://staging.example.com E2E_BFF_URL=https://staging-bff.example.com/bff npm run e2e -- --project desktop
+E2E_STOREFRONT_URL=https://staging.example.com E2E_BFF_URL=https://staging.example.com/bff npm run e2e -- --project desktop
 ```
 
 Fault specs need the local proxy and are skipped there.

@@ -217,6 +217,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Storefront routes**
   - home
+  - the browser calls the BFF on the storefront's own origin
   - CMS page
   - category page lists products
   - product page

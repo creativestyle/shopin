@@ -7,10 +7,7 @@ export function isPrettyPrintEnabled(): boolean {
 
 /** Log level from LOG_LEVEL env or 'info'. */
 export function getLogLevel(): LogLevel {
-  if (process.env.LOG_LEVEL) {
-    return process.env.LOG_LEVEL as LogLevel;
-  }
-  return "info";
+  return (process.env.LOG_LEVEL || "info") as LogLevel;
 }
 
 /**
