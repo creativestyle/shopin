@@ -189,6 +189,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - payment return
   - order complete without an order sends the shopper home
 
+#### smoke/console-errors.spec.ts
+
+- platform console errors
+- journey console errors
+- second browser's console errors
+
 #### smoke/fault-proxy.fault.spec.ts
 
 - **Fault proxy**
@@ -283,6 +289,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
 - `startPaymentThroughBff(page)` — Starts the payment of the session's prepared cart on the mock payment provider, through the BFF; returns its id.
 - `placeOrderThroughBff(page, { keepCart = false })` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number. `keepCart` orders the cart's own lines instead.
+
+#### journeys/support/console-errors.test.ts
+
+- `FROM`: `page`, `location` _(this file only)_
+- `logged(text, type)` _(this file only)_
+- `uncaught(error)` _(this file only)_
+- `reported(events)` _(this file only)_ — What the report holds after the browser sent these events.
 
 #### journeys/support/cookies.ts
 
@@ -540,6 +553,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `MOCK_DATA`: `'en-US'`, `'de-DE'`
 - `MOCK_PSP_PAGE`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page: an imitation of a foreign page, so the same in every locale.
 
+#### console-errors.ts
+
+- `collectConsoleErrors(context)` — Collects the context's `console.error` messages, except missing translations, and its uncaught errors; the returned function attaches them to the test's report. It fails no test: some cause errors on purpose.
+- `contextWithConsoleErrors({ context }, use, testInfo)` — The `context` fixture of both suites: the test's own browser, its console errors attached at the end.
+
 ## Platform
 
 ### Tests
@@ -698,7 +716,6 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### fixtures.ts
 
-- `isTranslationError(text)` _(this file only)_
 - `test`
 
 #### mock-bff/fixtures.ts
