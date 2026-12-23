@@ -147,7 +147,8 @@ export function createRequestLogger(prefix: string): RequestHandler {
   const logger = pinoHttp(createRequestLogOptions())
   const base = `/${prefix}`
   return (req, res, next) =>
-    req.path === base || req.path.startsWith(`${base}/`)
+    // Express matches routes in any letter case: so does this
+    `${req.path.toLowerCase()}/`.startsWith(`${base}/`)
       ? logger(req, res, next)
       : next()
 }

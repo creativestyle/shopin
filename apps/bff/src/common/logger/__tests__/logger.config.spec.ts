@@ -95,7 +95,7 @@ describe('createRequestLogger', () => {
     return { next, correlationId: res.getHeader(CORRELATION_ID_HEADER) }
   }
 
-  it.each(['/bff', '/bff/cart/items'])('logs %s', (path) => {
+  it.each(['/bff', '/bff/cart/items', '/BFF/cart/items'])('logs %s', (path) => {
     const { next, correlationId } = send(path)
     expect(correlationId).toMatch(UUID_V4)
     expect(next).toHaveBeenCalledTimes(1)

@@ -487,6 +487,36 @@ describe('PaymentService.settle', () => {
     expect(paidOrderService.markRefundDue).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['refused (422)', [new UnprocessableEntityException()]],
+    [
+      'refused again after a 409',
+      [new ConflictException(), new ConflictException()],
+    ],
+  ])(
+    'logs the ids and rejects with 503 when the mark is %s, so the provider sends it again',
+    async (_label, errors) => {
+      const { service, paidOrderService, paymentService } = createService()
+      const logged = jest.spyOn(Logger.prototype, 'error')
+      paidOrderService.createOrder.mockResolvedValue(null)
+      for (const error of errors) {
+        paidOrderService.markRefundDue.mockRejectedValueOnce(error)
+      }
+      const refusal = errors[errors.length - 1]
+
+      const rejected = await service.settle('pay-1').catch((e: unknown) => e)
+
+      expect(rejected).toBeInstanceOf(ServiceUnavailableException)
+      expect((rejected as Error).cause).toBe(refusal)
+      expect(logged).toHaveBeenCalledTimes(1)
+      expect(logged).toHaveBeenCalledWith(
+        { paymentId: 'pay-1', cartId: 'cart-1', error: refusal },
+        'Payment not marked for a refund'
+      )
+      expect(paymentService.cancelOrRefundPayment).not.toHaveBeenCalled()
+    }
+  )
+
   it('marks once more when a return and a notification of the payment marked it at once (409)', async () => {
     const { service, paidOrderService } = createService()
     paidOrderService.createOrder.mockResolvedValue(null)
