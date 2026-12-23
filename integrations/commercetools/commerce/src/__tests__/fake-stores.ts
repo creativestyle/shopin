@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { resolveStoreKeys } from '@integrations/commercetools-core'
 import { CommercetoolsStores } from '../config/stores'
 
@@ -40,8 +42,17 @@ export function fakeStoresOf(
   )
 }
 
-/** For a run against a real project: its own store keys (COMMERCETOOLS_STORE_KEYS), without a channel */
-export const projectStores = () =>
-  fakeStoresOf(
-    resolveStoreKeys(undefined, process.env.COMMERCETOOLS_STORE_KEYS)
+/** For a run against a real project: its own store keys (the shop config's, else COMMERCETOOLS_STORE_KEYS), without a channel */
+export async function projectStores() {
+  const file = join(__dirname, '../../../../../config/shop/shopin.config.ts')
+  const { default: shop } = await import(pathToFileURL(file).href)
+  const commerce = [shop.commerce]
+    .flat()
+    .find((choice) => choice?.use === 'commercetools')
+  return fakeStoresOf(
+    resolveStoreKeys(
+      commerce?.options?.storeKeys,
+      process.env.COMMERCETOOLS_STORE_KEYS
+    )
   )
+}

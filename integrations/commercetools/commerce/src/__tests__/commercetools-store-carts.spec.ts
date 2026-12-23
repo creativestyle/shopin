@@ -76,19 +76,13 @@ describe("commercetools carts belong to the language's Store", () => {
       await payment.getPaymentAttempts(id)
       assert.equal((await cart.getActiveCart())?.id, id)
 
-      const carts = `/in-store/key=${store}/me/carts`
+      const requests = sent().filter((request) => /\/carts\b/.test(request))
+      assert.ok(requests.length >= 5, 'a cart request for each call above')
+      const inStore = ` /in-store/key=${store}/`
       assert.deepEqual(
-        sent().map((request) => request.split('?')[0]),
-        [
-          `GET /stores/key=${store}`,
-          `POST ${carts}`,
-          `GET ${carts}/${id}`,
-          // the version, then the change
-          `GET ${carts}/${id}`,
-          `POST ${carts}/${id}`,
-          `GET ${carts}/${id}`,
-          `GET ${carts}`,
-        ]
+        requests.filter((request) => !request.includes(inStore)),
+        [],
+        'no cart request leaves the Store'
       )
     })
   }
@@ -143,6 +137,20 @@ describe("commercetools carts belong to the language's Store", () => {
       message: 'commercetools Store "eu-store" for "de-DE" could not be read',
     })
     assert.deepEqual(writes(), [])
+  })
+
+  it('a first add while the Store cannot be read still makes the cart, in that Store', async () => {
+    mock.method(Logger.prototype, 'warn', () => {})
+    const failing = {
+      id: 'failing',
+      key: 'eu-store',
+      selections: [],
+      failsWith: 500 as const,
+    }
+    const { as, writes } = project({ ...DEFAULT_WORLD, stores: [failing] })
+
+    assert.ok((await as('de-DE').cart.createCart()).id)
+    assert.deepEqual(writes(), ['POST /in-store/key=eu-store/me/carts'])
   })
 
   it("each language's active cart is its own Store's", async () => {

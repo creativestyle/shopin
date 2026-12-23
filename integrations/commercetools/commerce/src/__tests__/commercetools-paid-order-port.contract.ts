@@ -21,8 +21,10 @@ const languageProvider = { getCurrentLanguage: () => language } as never
 const server = new ServerClientService(new ConfigService(process.env))
 let productId = ''
 let carts: CartService
+let stores: Awaited<ReturnType<typeof projectStores>>
 
 before(async () => {
+  stores = await projectStores()
   const project = await prepareContractProject(server.getClient(), {
     codes: [],
     currency: resolveCurrencyFromLanguage(language),
@@ -50,7 +52,7 @@ describePaidOrderPortContract('commercetools', {
       anonymousId: randomUUID(),
     })
     const shopper = { getClient: async () => client } as never
-    carts = new CartService(shopper, server, languageProvider, projectStores())
+    carts = new CartService(shopper, server, languageProvider, stores)
     return {
       cartPayment: new CartPaymentService(
         shopper,

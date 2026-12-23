@@ -503,8 +503,13 @@ export class CartService {
     const currentLanguage = await this.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const country = resolveCountryFromLanguage(currentLanguage)
-    // Before the cart is made, so a key that names no Store fails naming the key and the language
-    await this.stores.getStore(currentLanguage, true)
+    // Before the cart is made, so a key that names no Store fails naming the key and the language; a read that fails
+    // otherwise leaves it to the cart call
+    await this.stores.getStore(currentLanguage, true).catch((error) => {
+      if (isNotFoundError(error.cause)) {
+        throw error
+      }
+    })
     const carts = await this.myCarts()
 
     const response = await carts

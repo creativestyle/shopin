@@ -28,8 +28,13 @@ A handover from a sign-in that does not require the configured commerce is ignor
 - **At every sign-in**, the guest's lines join the account's active cart of the same store and currency by the one rule
   `mergeGuestCart` in `@core/integration-kit`: each cart's lines of a product and variant are added up, and the higher
   of the two totals is kept, never the two carts added together, so the copy made at sign-up and the guest's own cart
-  make one line. commercetools' own sign-in asks for the same rule (`MergeWithExistingCustomerCart`); `adoptGuest` and
-  the mock apply the function. The commerce contract (`@core/integration-kit/testing`) checks it.
+  make one line. `adoptGuest` and the mock apply the function. The commerce contract
+  (`@core/integration-kit/testing`) checks it.
+- **The exception is commercetools' own sign-in**: it merges by the same quantity rule
+  (`MergeWithExistingCustomerCart`), but only the guest's and the account's latest carts, and only when both have the
+  same store and currency. A guest cart it does not merge becomes the account's beside its own, so the account can
+  end up with two active carts in one store: see "Carts and orders" in the
+  [commercetools README](../integrations/commercetools/commerce/README.md#configuring-stores-and-shipping-destinations).
 - **Only lines join** an account cart that already exists: the guest cart's discount codes, cart fields and addresses
   stay behind, as in commercetools' own merge. A guest cart the platform refuses to merge (a line no longer sold, say)
   becomes the customer's as it is, beside their cart, so it never blocks the sign-in.

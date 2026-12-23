@@ -170,7 +170,10 @@ export interface CartLineInput {
 }
 
 export interface CartService {
-  /** NotFoundException also for a cart that already has its order: for the shop it is gone (no second payment). */
+  /**
+   * A cart is found only in the language that made it: NotFoundException for a cart of another language's store. Also
+   * for a cart that already has its order: for the shop it is gone (no second payment).
+   */
   getCart(cartId: string, options?: GetCartOptions): Promise<CartResponse>
   createCart(): Promise<CartResponse>
   /**
@@ -247,6 +250,7 @@ export interface CartService {
     cartId: string,
     discountCodeId: string
   ): Promise<CartResponse>
+  /** The shopper's newest active cart of the language's store, never another store's. */
   getActiveCart(): Promise<CartResponse | null>
   /** Names `setCartFields` accepts from the shopper; the BFF checks every request against them. */
   readonly writableCartFields: readonly string[]

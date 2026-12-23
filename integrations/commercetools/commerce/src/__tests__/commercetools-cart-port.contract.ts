@@ -31,8 +31,10 @@ const codes: [string, string] = [
 const notYetValid = `SHOPIN-CONTRACT-${run}-LATER`
 const server = new ServerClientService(new ConfigService(process.env))
 let project: Awaited<ReturnType<typeof prepareContractProject>> | undefined
+let stores: Awaited<ReturnType<typeof projectStores>>
 
 before(async () => {
+  stores = await projectStores()
   project = await prepareContractProject(server.getClient(), {
     codes,
     notYetValid,
@@ -51,12 +53,12 @@ describeCartPortContract('commercetools', {
     const client = ownerScopedClient(server.getClient(), {
       anonymousId: randomUUID(),
     })
-    // A store without a distribution channel: the lines are priced as the product found has them, needing no Store
+    // The project's own Stores, read as without a channel: the lines are priced as the product found has them
     return new CartService(
       { getClient: async () => client } as never,
       server,
       { getCurrentLanguage: () => language } as never,
-      projectStores(),
+      stores,
       // The integration's default: the split runs against the project, its shipping writes by the server client
       { mode: 'Multiple' }
     )
