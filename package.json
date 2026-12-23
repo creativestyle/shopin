@@ -19,7 +19,8 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "start:local": "turbo run start:local",
-    "lint": "turbo run lint && npm run lint:boundaries",
+    "lint": "turbo run lint -- --no-fix --max-warnings=0 && npm run lint:boundaries",
+    "lint:fix": "turbo run lint --force",
     "lint:boundaries": "eslint --config eslint.boundaries.config.mjs --no-inline-config .",
     "format": "turbo run format",
     "format:check": "turbo run format:check",
@@ -67,14 +68,5 @@
     "integrations/mock/commerce",
     "integrations/mock/core",
     "integrations/mock/psp"
-  ],
-  "lint-staged": {
-    "*.{js,ts,tsx}": [
-      "turbo run lint",
-      "turbo run format"
-    ],
-    "*.{json,css,md}": [
-      "turbo run format"
-    ]
-  }
+  ]
 }

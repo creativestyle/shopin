@@ -74,12 +74,15 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 | `npm run build`              | Production build for apps.                                                         |
 | `npm run test`               | Run the apps' and scripts' tests (vendor and demo tests: see below).               |
 | `npm run integrations:check` | Type-check, lint and test every installed integration and demo package.            |
-| `npm run lint`               | Lint the codebase.                                                                 |
+| `npm run lint`               | Lint the codebase, as CI does: warnings fail, no file is changed.                  |
+| `npm run lint:fix`           | Lint the workspaces and repair what ESLint can.                                    |
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)             |
 | `npm run format`             | Format the codebase.                                                               |
 | `npm run check-types`        | Type-check TypeScript.                                                             |
 | `npm run check-dependencies` | `npm audit --audit-level=critical`.                                                |
 | `npm run start:local`        | Run production builds locally (run `npm run build` first).                         |
+
+**Git hooks** — before a commit, lint-staged runs Prettier on the staged JSON, CSS and Markdown files, and, in each workspace that has a `.lintstagedrc`, ESLint with `--fix` and Prettier on the staged `.js`, `.ts` and `.tsx` files. Then `npm run format`, `npm run check-types` and `npm run test` run, not limited to the staged files. `commit-msg` checks the message format (`<type>(<scope>): <summary>`).
 
 **Performance budgets** — CI fails on a client chunk or a page's first-load JavaScript over its budget, and runs Lighthouse on the shop build; see [test/e2e/README.md](test/e2e/README.md#performance-budgets). Per-route bundle breakdown: `npm run analyze -w @apps/presentation`.
 
