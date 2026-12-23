@@ -47,7 +47,9 @@
     "homepage": "Home",
     "logoHomeLink": "SHOPIN - Home",
     "close": "Close",
+    "goBack": "Go back",
     "searchPlaceholder": "What are you looking for?",
+    "search": "Search",
     "submitSearch": "Submit search",
     "searchKeyboardHint": "Use the arrow keys to move through suggestions and products.",
     "suggestions": "Suggestions",
@@ -68,6 +70,7 @@
     "hidePassword": "Hide password",
     "showPassword": "Show password",
     "viewAll": "View all",
+    "moreInformation": "More information",
     "temporaryEmailServiceNotice": "Button and link are temporary until email service provider is set up",
     "logoAlt": "Shopin logo",
     "navigation": "Navigation",
@@ -98,7 +101,8 @@
     "errors": {
       "tooManyRequests": "Too many requests. Please wait a moment and try again.",
       "internalServerError": "Something went wrong. Please try again.",
-      "loadFailed": "This page could not be loaded."
+      "loadFailed": "This page could not be loaded.",
+      "emailInvalid": "Please enter a valid email address, for example name@example.com"
     }
   },
   "notFound": {
@@ -126,6 +130,7 @@
   },
   "userMenu": {
     "account": "Account",
+    "signedIn": "Signed in",
     "wishlist": "Wishlist",
     "cart": "Cart",
     "search": "Search"
@@ -137,6 +142,7 @@
       "loadMore": "Load more photos",
       "dialogTitle": "Image Gallery",
       "dialogDescription": "Browse through product images",
+      "openLightbox": "Open image in lightbox",
       "closeButtonAria": "Close gallery",
       "thumbnailAria": "Image {current} of {total}"
     },
@@ -325,7 +331,6 @@
       "passwordReset": "Your password has been updated. You can now sign in.",
       "errors": {
         "emailRequired": "Email is required",
-        "emailInvalid": "Please enter a valid email address",
         "passwordRequired": "Password is required",
         "loginFailed": "Login failed.",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
@@ -334,7 +339,8 @@
         "emailNotVerified": "Please verify your email address before logging in. Check your inbox for a confirmation email.",
         "resendFailed": "Failed to resend verification email. Please try again.",
         "forbidden": "Access denied. Please refresh the page and try again.",
-        "internalServerError": "Internal server error"
+        "internalServerError": "Internal server error",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       },
       "resendButton": "Resend verification email",
       "resendPending": "Sending...",
@@ -370,7 +376,6 @@
       "errors": {
         "firstNameRequired": "First name is required",
         "lastNameRequired": "Last name is required",
-        "emailInvalid": "Please enter a valid email address",
         "dateOfBirthInvalid": "Please enter a valid date in DD-MM-YYYY format",
         "passwordMinLength": "Password must be at least {min} characters",
         "passwordMaxLength": "Password must be at most {max} characters",
@@ -385,7 +390,8 @@
         "internalServerError": "An error occurred. Please try again later",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
         "registerFailed": "Registration failed",
-        "autoLoginFailed": "Registration successful, but automatic login failed. Please sign in manually."
+        "autoLoginFailed": "Registration successful, but automatic login failed. Please sign in manually.",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "registrationSuccess": {
@@ -412,7 +418,8 @@
         "unauthorized": "Invalid verification token",
         "forbidden": "Access denied. Please refresh the page and try again.",
         "internalServerError": "An error occurred. Please try again later",
-        "tooManyRequests": "Too many requests. Please wait a moment and try again."
+        "tooManyRequests": "Too many requests. Please wait a moment and try again.",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "forgotPassword": {
@@ -425,10 +432,10 @@
       "successTitle": "Check Your Email",
       "successDescription": "If an account with this email exists, you will receive a password reset link shortly.",
       "errors": {
-        "emailInvalid": "Please enter a valid email address",
         "forgotPasswordFailed": "Failed to send password reset email. Please try again.",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
-        "internalServerError": "An error occurred. Please try again later"
+        "internalServerError": "An error occurred. Please try again later",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "resetPassword": {
@@ -451,7 +458,8 @@
         "newPasswordMaxLength": "Password must be at most {max} characters",
         "newPasswordRequiresLetter": "Password must contain at least 1 letter",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
-        "internalServerError": "An error occurred. Please try again later"
+        "internalServerError": "An error occurred. Please try again later",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "myAccount": {
@@ -460,6 +468,7 @@
       "logout": "Logout",
       "logoutSuccess": "You have been logged out successfully.",
       "logoutError": "Logout failed. Please try again.",
+      "accountsUnavailable": "Customer accounts are not available in this shop.",
       "noCustomerData": "No customer data available.",
       "customerLoadError": "We couldn't load your account details.",
       "customerLoadRetry": "Try again",
@@ -534,7 +543,6 @@
         "verifyNotice": "Please confirm your new email address. You cannot sign in again until it is confirmed.",
         "verifyEmailButton": "Confirm email address",
         "errors": {
-          "emailInvalid": "Please enter a valid email address",
           "emailInUse": "This email address is already in use",
           "emailUnchanged": "This is already your email address",
           "currentPasswordRequired": "Current password is required",
@@ -591,8 +599,7 @@
       "postalCodeRequired": "Postal code is required",
       "cityRequired": "City is required",
       "countryRequired": "Country is required",
-      "emailRequired": "Email is required",
-      "emailInvalid": "Please enter a valid email address"
+      "emailRequired": "Email is required"
     },
     "form": {
       "fields": {
@@ -852,12 +859,14 @@
     },
     "payment": {
       "title": "Payment Method",
-      "noMethodsAvailable": "No payment methods available. Please try again later.",
+      "noMethodsAvailable": "No payment method is available for your billing address and order total.",
+      "loadError": "Failed to load payment methods. Please try again.",
       "saveError": "Failed to save payment method. Please try again.",
       "via": "via {interface}"
     },
     "paymentInitiationError": "Failed to initiate payment. Please try again.",
     "promoCodeNoLongerApplies": "Your promo code no longer applies. Remove it in the order summary to continue.",
+    "paymentMethodNotOffered": "Your payment method is not available for this order any more. Please choose another one.",
     "paymentInProgress": "A payment for this cart is already being processed. If it does not go through, try again in a few minutes.",
     "processingOrder": "Processing your order...",
     "retry": "Retry",
