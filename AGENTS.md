@@ -72,7 +72,7 @@ demo/               # Optional demo packages (removable for production)
 | `npm run format`             | Prettier across all packages                                                      |
 | `npm run format:check`       | Prettier check (non-mutating, CI gate)                                            |
 | `npm run check-types`        | TypeScript type checking                                                          |
-| `npm run check-dependencies` | `npm audit --audit-level=critical`                                                |
+| `npm run check-dependencies` | Fail on open High and Critical advisories without an exception                    |
 | `npm run start:local`        | Run production builds locally (build first)                                       |
 | `npm run e2e`                | Playwright E2E suite (see test/e2e/README)                                        |
 

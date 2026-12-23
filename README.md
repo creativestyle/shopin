@@ -78,7 +78,7 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)             |
 | `npm run format`             | Format the codebase.                                                               |
 | `npm run check-types`        | Type-check TypeScript.                                                             |
-| `npm run check-dependencies` | `npm audit --audit-level=critical`.                                                |
+| `npm run check-dependencies` | Fail on open High and Critical advisories without an exception.                    |
 | `npm run start:local`        | Run production builds locally (run `npm run build` first).                         |
 
 **Performance budgets** — CI fails on a client chunk or a page's first-load JavaScript over its budget, and runs Lighthouse on the shop build; see [test/e2e/README.md](test/e2e/README.md#performance-budgets). Per-route bundle breakdown: `npm run analyze -w @apps/presentation`.

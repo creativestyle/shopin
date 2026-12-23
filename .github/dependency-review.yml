@@ -1,0 +1,9 @@
+# What a pull request may not add, read by the "Dependency review" check. SECURITY.md has the policy.
+fail-on-severity: high
+fail-on-scopes: [runtime, development, unknown]
+
+# The one list of accepted advisories, also read by `npm run check-dependencies`. Each line needs a reason and a date:
+#   - <advisory id> # <reason>; review by YYYY-MM-DD
+allow-ghsas:
+  - GHSA-42h4-gpjh-8xhf # domutils: Storybook and SVG import only, reads our own files; the fixed version breaks webpack's error page; review by 2027-03-31
+  - GHSA-67qx-9g9r-35qr # domutils: same as above; review by 2027-03-31

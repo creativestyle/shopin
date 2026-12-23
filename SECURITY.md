@@ -16,6 +16,33 @@ We will acknowledge your report and work on a fix. We appreciate your help in di
 
 Use `.env.example` as a template and keep real values only in local or CI secrets.
 
+## Dependency, code and secret scanning
+
+[security.yml](.github/workflows/security.yml) runs on every pull request, on `main` and weekly. [Dependabot](.github/dependabot.yml) opens the updates.
+
+| Check                         | Fails on                                                                                        | Accept a finding                                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Dependency review             | A package the pull request adds or updates that has a High or Critical advisory                 | A line with reason and date in [dependency-review.yml](.github/dependency-review.yml)                                      |
+| Open advisories (weekly)      | A High or Critical advisory in any installed package, or an exception past its date             | The same line. By hand: `npm run check-dependencies`                                                                       |
+| Code scanning results, CodeQL | A High or Critical finding in the lines a pull request changes; older ones are alerts on `main` | Dismiss the alert in GitHub as a false positive, with the reason                                                           |
+| Secret scan                   | A credential in any commit of the branch, also one removed again                                | `gitleaks:allow` and the reason in a comment on the line; if it is already committed, its fingerprint in `.gitleaksignore` |
+
+A real credential that was committed is revoked first; deleting the commit is not enough.
+
+An advisory is fixed within this time after it shows up here:
+
+| Found in          | Severity                                       | Fix within                           |
+| ----------------- | ---------------------------------------------- | ------------------------------------ |
+| Production        | Critical, or any that is known to be exploited | 3 days                               |
+| Production        | High                                           | 14 days                              |
+| Production        | Moderate                                       | 60 days                              |
+| Development tools | Critical, High                                 | 60 days, or an exception with a date |
+| Anywhere          | Low; Moderate in development tools             | With the next update                 |
+
+The times are those of CISA's [BOD 26-04](https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk); matching them to severities is our own choice. If a fix is younger than the 7 days `.npmrc` asks for, install that one with `--min-release-age=0` and give the reason in the pull request.
+
+In a private copy of this repository the CodeQL and dependency review jobs need GitHub's paid licence; without it, remove them.
+
 ## Personal data
 
 What SHOPin processes about a shopper. The BFF keeps no database: records live in the platforms the shop config chooses. How long those keep them is set there, by the shop; SHOPin sets no retention for them and deletes no accounts or orders (delete those in the platform).
