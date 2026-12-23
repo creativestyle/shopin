@@ -13,9 +13,9 @@ import { mapCustomerToResponse } from '../mappers/customer'
 import {
   isConcurrentModificationError,
   isDuplicateEmailError,
+  isInvalidCredentialsError,
 } from '@integrations/commercetools-core'
 import { isInvalidCurrentPasswordError } from '../helpers/is-invalid-current-password-error'
-import { isInvalidCredentialsError } from '../helpers/is-invalid-credentials-error'
 import { hasStatusCode } from '../helpers/has-status-code'
 import { InvalidCurrentPasswordException } from '../exceptions/invalid-current-password.exception'
 import { EmailInUseException } from '../exceptions/email-in-use.exception'

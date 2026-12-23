@@ -32,6 +32,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [emailNotVerified, setEmailNotVerified] = useState(false)
   const [verifyEmailHref, setVerifyEmailHref] = useState<string | null>(null)
+  const [resent, setResent] = useState(false)
 
   const form = useForm<LoginRequest>({
     mode: 'onTouched',
@@ -49,6 +50,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
     setErrorMessage(null)
     setEmailNotVerified(false)
     setVerifyEmailHref(null)
+    setResent(false)
     const result = await loginMutation.mutateAsync(data)
     if (!result.success) {
       setErrorMessage(
@@ -77,6 +79,11 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   }
 
   async function onResendVerificationEmail() {
+    // The button stays focusable while sending, so a second press is refused here
+    if (resendVerificationEmailMutation.isPending) {
+      return
+    }
+    setResent(false)
     const email = form.getValues('email')
     const result = await resendVerificationEmailMutation.mutateAsync({ email })
     if (!result.success) {
@@ -103,11 +110,12 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         `/sign-up/verify-email?token=${result.data.emailToken}`
       )
     }
+    setResent(true)
   }
 
   return (
     <div className='flex w-full flex-col content-stretch gap-6'>
-      {/* Mounted before any refusal, so screen readers announce its message when it appears */}
+      {/* Mounted before any refusal or resend, so screen readers announce their messages when they appear */}
       <div className={errorMessage ? 'flex flex-col gap-3' : 'sr-only'}>
         <Toast
           type='error'
@@ -117,26 +125,34 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         >
           {errorMessage}
         </Toast>
-        {emailNotVerified &&
-          (verifyEmailHref ? (
-            <TemporaryVerifyEmailButton
-              href={verifyEmailHref}
-              label={t('verifyEmailButton')}
-            />
-          ) : (
-            <Button
-              type='button'
-              variant='tertiary'
-              size='auto'
-              className='h-auto justify-start p-0 text-sm underline'
-              disabled={resendVerificationEmailMutation.isPending}
-              onClick={onResendVerificationEmail}
-            >
-              {resendVerificationEmailMutation.isPending
-                ? t('resendPending')
-                : t('resendButton')}
-            </Button>
-          ))}
+        {emailNotVerified && (
+          <Button
+            type='button'
+            variant='tertiary'
+            size='auto'
+            className='h-auto justify-start p-0 text-sm underline'
+            // aria-disabled, not disabled, so the pressed button keeps keyboard focus
+            aria-disabled={resendVerificationEmailMutation.isPending}
+            aria-busy={resendVerificationEmailMutation.isPending}
+            onClick={onResendVerificationEmail}
+          >
+            {resendVerificationEmailMutation.isPending
+              ? t('resendPending')
+              : t('resendButton')}
+          </Button>
+        )}
+        <p
+          role='status'
+          className='text-sm text-gray-700 empty:-mt-3'
+        >
+          {resent ? t('resendSuccess') : null}
+        </p>
+        {verifyEmailHref && (
+          <TemporaryVerifyEmailButton
+            href={verifyEmailHref}
+            label={t('verifyEmailButton')}
+          />
+        )}
       </div>
       <form
         method='post'

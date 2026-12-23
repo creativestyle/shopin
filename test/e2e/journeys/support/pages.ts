@@ -747,9 +747,12 @@ export async function sendsNoBffRequest(
 /** How long sendsNoBffRequest() watches for a request that should not come. */
 const NO_REQUEST_WINDOW_MS = 1000
 
+/** An alert region marked as held by the page before an action, by a property that a region mounted again loses. */
+type MarkedRegion = HTMLElement & { mountedBefore?: boolean }
+
 /**
- * Runs `act` and checks `message` then shows in an alert region the main content held before: `act` adds none, as a
- * region inserted together with its text is often not read out.
+ * Runs `act` and checks `message` then shows in an alert region the main content held before, the same element and
+ * not one mounted again: `act` adds none, as a region inserted together with its text is often not read out.
  */
 export async function announcesInMountedRegion(
   page: Page,
@@ -758,8 +761,21 @@ export async function announcesInMountedRegion(
 ) {
   const regions = layout.main(page).getByRole('alert')
   const mounted = await regions.count()
+  await regions.evaluateAll((elements) =>
+    elements.forEach((element) =>
+      Object.assign(element, { mountedBefore: true })
+    )
+  )
   await act()
   await expect(message).toBeVisible()
+  expect(
+    await message.evaluate(
+      (element) =>
+        (element.closest('[role="alert"]') as MarkedRegion | null)
+          ?.mountedBefore === true
+    ),
+    "the message's alert region was there before"
+  ).toBe(true)
   await expect(regions, 'alert regions once the message shows').toHaveCount(
     mounted
   )

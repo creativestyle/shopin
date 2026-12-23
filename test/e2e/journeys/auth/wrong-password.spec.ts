@@ -15,6 +15,7 @@ import {
   findProductUrls,
   openRoute,
   readCartLineNames,
+  sendSignInForm,
 } from '../support/pages'
 import { ROUTES, newPassword } from '../support/test-data'
 
@@ -27,17 +28,15 @@ test.describe('Wrong password', { tag: ['@auth', '@sign-in'] }, () => {
       await addProductToCart(page, href)
       const names = await readCartLineNames(page, 1)
       await openRoute(page, ROUTES.signIn)
-      await authPages
-        .field(page, 'account.signIn.emailLabel')
-        .fill(newAccount.email)
-      await authPages
-        .field(page, 'account.signIn.passwordLabel')
-        .fill(newPassword())
 
       await announcesInMountedRegion(
         page,
         authPages.invalidCredentials(page),
-        () => authPages.signInButton(page).click()
+        () =>
+          sendSignInForm(page, {
+            email: newAccount.email,
+            password: newPassword(),
+          })
       )
 
       await expect(authPages.signInButton(page)).toBeFocused()

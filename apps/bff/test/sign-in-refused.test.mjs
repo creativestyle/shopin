@@ -1,6 +1,6 @@
 // A refused sign-in on the built BFF and mock commerce and auth, answered as main.ts answers clients: a wrong e-mail
-// or password is 401 with or without a guest cart and leaves that cart as it was; an account whose e-mail is not
-// verified hears so (403) only after the right password.
+// or password is 401 with or without a guest cart, leaves that cart as it was and hands the account none of it; an
+// account whose e-mail is not verified hears so (403) only after the right password.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -15,7 +15,13 @@ const PASSWORD = 'Secret123!'
 const WRONG_PASSWORD = 'Wrong123!'
 const newEmail = () => `sign-in-${randomBytes(4).toString('hex')}@example.com`
 
-/** A registered account's e-mail; `verified: false` leaves the e-mail unconfirmed. */
+const signIn = (shopper, email, password) =>
+  shopper.send('post', '/bff/auth/login', { email, password })
+
+/**
+ * A registered account; `verified: false` leaves its e-mail unconfirmed until `confirm()`. `cartLines()` reads the
+ * products in the account's cart from a browser of its own, signed in with the right password.
+ */
 async function account({ verified = true } = {}) {
   const email = newEmail()
   const visitor = browser(server)
@@ -26,12 +32,21 @@ async function account({ verified = true } = {}) {
     password: PASSWORD,
     acceptTerms: true,
   })
-  if (verified) {
-    await visitor.send('post', '/bff/auth/confirm-email', {
+  const confirm = () =>
+    visitor.send('post', '/bff/auth/confirm-email', {
       tokenValue: body.emailToken,
     })
+  if (verified) {
+    await confirm()
   }
-  return email
+  const cartLines = async () => {
+    const elsewhere = browser(server)
+    const signedIn = await signIn(elsewhere, email, PASSWORD)
+    assert.equal(signedIn.status, 200, JSON.stringify(signedIn.body))
+    const { body: cart } = await elsewhere.send('get', '/bff/cart')
+    return (cart?.lineItems ?? []).map(({ productId }) => productId)
+  }
+  return { email, confirm, cartLines }
 }
 
 /** A guest, with one cart line if `withCart`. `cart()` reads the cart the guest holds: its cookies, id and lines. */
@@ -56,22 +71,20 @@ async function guest({ withCart }) {
   return { ...shopper, cart }
 }
 
-const signIn = (shopper, email, password) =>
-  shopper.send('post', '/bff/auth/login', { email, password })
-
 for (const withCart of [false, true]) {
   test(
-    `a wrong password ${withCart ? 'with' : 'without'} a guest cart answers 401 and leaves the cart as it was`,
+    `a wrong password ${withCart ? 'with' : 'without'} a guest cart answers 401, leaves the cart as it was and hands the account none of it`,
     CASES,
     async () => {
-      const email = await account()
+      const owner = await account()
       const shopper = await guest({ withCart })
       const before = await shopper.cart()
 
-      const response = await signIn(shopper, email, WRONG_PASSWORD)
+      const response = await signIn(shopper, owner.email, WRONG_PASSWORD)
 
       assert.equal(response.status, 401, JSON.stringify(response.body))
       assert.deepEqual(await shopper.cart(), before)
+      assert.deepEqual(await owner.cartLines(), [])
     }
   )
 }
@@ -91,18 +104,20 @@ test(
 )
 
 test(
-  'a wrong password for an account whose e-mail is not verified answers 401, the right one 403, and the cart stays as it was',
+  'a wrong password for an account whose e-mail is not verified answers 401, the right one 403; the cart stays as it was and the account gets none of it',
   CASES,
   async () => {
-    const email = await account({ verified: false })
+    const owner = await account({ verified: false })
     const shopper = await guest({ withCart: true })
     const before = await shopper.cart()
 
-    const wrong = await signIn(shopper, email, WRONG_PASSWORD)
-    const right = await signIn(shopper, email, PASSWORD)
+    const wrong = await signIn(shopper, owner.email, WRONG_PASSWORD)
+    const right = await signIn(shopper, owner.email, PASSWORD)
 
     assert.equal(wrong.status, 401, JSON.stringify(wrong.body))
     assert.equal(right.status, 403, JSON.stringify(right.body))
     assert.deepEqual(await shopper.cart(), before)
+    await owner.confirm()
+    assert.deepEqual(await owner.cartLines(), [])
   }
 )
