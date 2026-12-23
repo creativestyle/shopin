@@ -68,6 +68,14 @@ describe('ChangeEmailForm', () => {
     expect(input('newEmail')).toHaveAttribute('type', 'email')
   })
 
+  it('titles its card one level below the section heading', () => {
+    renderForm()
+
+    expect(
+      screen.getByRole('heading', { level: 3, name: `${NS}.title` })
+    ).toBeInTheDocument()
+  })
+
   it('shows a taken email on the field, focuses it and shows no toast', async () => {
     mockChangeEmail.mockRejectedValue(new EmailInUseError())
     const { user } = renderForm()
