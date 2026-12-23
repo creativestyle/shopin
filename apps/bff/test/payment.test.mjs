@@ -10,13 +10,15 @@ import { nestApp } from './support/nest-app.mjs'
 import { browser as sharedBrowser } from './support/browser.mjs'
 import { refundsOf } from './support/mock-psp.mjs'
 
-const { cases: CASES, server } = await nestApp()
+const { cases: CASES, server } = await nestApp(['commerce', 'psp', 'auth'], {
+  errorFilter: true,
+})
 // The mock psp's pending payment turns paid after 3 s (PENDING_CONFIRMATION_MS)
 const CONFIRMED = 3500
 
-/** A browser with its own cookies. */
-function browser() {
-  const { jar, send } = sharedBrowser(server)
+/** A browser with its own cookies; `headers` go with every request. */
+function browser(headers) {
+  const { jar, send } = sharedBrowser(server, undefined, headers)
   return {
     jar,
     send,
@@ -51,6 +53,24 @@ function browser() {
     },
   }
 }
+
+/** The ids of the methods the payment step lists for the shopper's cart. */
+async function offered(shopper) {
+  const response = await shopper.send('get', '/bff/payment/methods')
+  assert.equal(response.status, 200, JSON.stringify(response.body))
+  return response.body.paymentMethods.map(({ id }) => id)
+}
+
+const billTo = (shopper, country) =>
+  shopper.send('put', '/bff/cart/billing-address', {
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    email: 'ada@example.com',
+    streetName: 'Main Street',
+    postalCode: '10115',
+    city: 'Berlin',
+    country,
+  })
 
 /** A cart with one item and a payment method, payment started: the payment id from the link. */
 async function startPayment(shopper, body) {
@@ -326,5 +346,136 @@ test(
 
     assert.equal(await shopper.orders(), 0)
     assert.equal(refundsOf(paymentId).length, 1)
+  }
+)
+
+test(
+  "the methods offered follow the cart's billing country, each with its name and logo",
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.addItem()
+    assert.deepEqual(await offered(shopper), ['invoice', 'prepayment'])
+
+    await billTo(shopper, 'FR')
+    assert.deepEqual(await offered(shopper), ['prepayment'])
+
+    await billTo(shopper, 'DE')
+    const { body } = await shopper.send('get', '/bff/payment/methods')
+    assert.deepEqual(
+      body.paymentMethods.map(({ id }) => id),
+      ['invoice', 'prepayment']
+    )
+    for (const { name, logo } of body.paymentMethods) {
+      assert.ok(name && logo?.startsWith('data:image/svg+xml,'), name)
+    }
+  }
+)
+
+test("the methods offered follow the cart's currency", CASES, async () => {
+  const dollars = browser({ 'Accept-Language': 'en-US' })
+  const euros = browser({ 'Accept-Language': 'de-DE' })
+  for (const shopper of [dollars, euros]) {
+    await shopper.addItem()
+    await billTo(shopper, 'DE')
+  }
+
+  assert.deepEqual(await offered(dollars), ['invoice', 'prepayment'])
+  assert.deepEqual(await offered(euros), [
+    'invoice',
+    'prepayment',
+    'direct-debit',
+  ])
+})
+
+test(
+  'no cart, or one billed to a country the provider does not serve, is offered no method',
+  CASES,
+  async () => {
+    const shopper = browser()
+    assert.deepEqual(await offered(shopper), [])
+
+    await shopper.addItem()
+    // The mock psp serves Europe and the US, not Canada
+    await billTo(shopper, 'CA')
+    assert.deepEqual(await offered(shopper), [])
+  }
+)
+
+test(
+  "a provider error is answered as a generic error, without the provider's text",
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.addItem()
+    // The mock psp fails for billing country XX (OUTAGE_COUNTRY)
+    await billTo(shopper, 'XX')
+
+    const response = await shopper.send('get', '/bff/payment/methods')
+    assert.equal(response.status, 502)
+    assert.deepEqual(response.body, { statusCode: 502, message: 'Bad gateway' })
+  }
+)
+
+test(
+  'a method not offered for the cart is refused with 400 and not set',
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.addItem()
+    await billTo(shopper, 'FR')
+    const setMethod = (paymentMethodId, paymentMethodName) =>
+      shopper.send('put', '/bff/payment/method', {
+        paymentMethodId,
+        provider: 'mocked',
+        paymentMethodName,
+      })
+
+    assert.equal((await setMethod('invoice', 'Invoice')).status, 400)
+    // Direct debit takes euros only; this cart is in dollars
+    assert.equal(
+      (await setMethod('direct-debit', 'SEPA Direct Debit')).status,
+      400
+    )
+    const cart = (await shopper.send('get', '/bff/cart')).body
+    assert.equal(cart.paymentInfo?.method, undefined)
+
+    assert.equal((await setMethod('prepayment', 'Prepayment')).status, 200)
+  }
+)
+
+test(
+  'payment does not start with a method no longer offered for the cart, nor without one',
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.addItem()
+    const initiate = () => shopper.send('post', '/bff/payment/initiate')
+    const refusal = {
+      statusCode: 400,
+      message: 'Bad request',
+      reason: 'paymentMethodNotOffered',
+    }
+    assert.deepEqual((await initiate()).body, refusal)
+
+    await billTo(shopper, 'DE')
+    const chosen = await shopper.send('put', '/bff/payment/method', {
+      paymentMethodId: 'invoice',
+      provider: 'mocked',
+      paymentMethodName: 'Invoice',
+    })
+    assert.equal(chosen.status, 200, JSON.stringify(chosen.body))
+    // Invoice is not offered for France
+    await billTo(shopper, 'FR')
+    const refused = await initiate()
+    assert.equal(refused.status, 400)
+    assert.deepEqual(refused.body, refusal)
+
+    await shopper.send('put', '/bff/payment/method', {
+      paymentMethodId: 'prepayment',
+      provider: 'mocked',
+      paymentMethodName: 'Prepayment',
+    })
+    assert.equal((await initiate()).status, 201)
   }
 )

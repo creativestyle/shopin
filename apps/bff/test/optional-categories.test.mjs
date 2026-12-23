@@ -1,6 +1,6 @@
 // A shop of the mock's commerce alone, leaving out cms, psp, auth and email (patched into the built wiring before it
-// loads):
-// their routes are not mounted, and capabilities report no integration for them.
+// loads): their routes are not mounted, capabilities report no integration for them, and the store config offers no
+// sign-in.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -72,3 +72,10 @@ test(
     })
   }
 )
+
+test('the store config offers no sign-in without auth', CASES, async () => {
+  const { body } = await request(app.getHttpServer())
+    .get('/bff/store-config')
+    .expect(200)
+  assert.equal(body.signIn, false)
+})

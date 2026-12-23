@@ -11,6 +11,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Toast } from '@/components/ui/toast'
 import { HttpError } from '@/lib/error-utils'
 import { useForgotPassword } from './hooks/use-forgot-password'
+import { isSignInUnavailable } from './lib/error-translations'
 import { z } from 'zod'
 
 type ForgotPasswordFormData = z.infer<typeof ForgotPasswordRequestSchema>
@@ -49,6 +50,12 @@ export const ForgotPasswordForm: FC<ForgotPasswordFormProps> = ({
       return
     }
 
+    if (isSignInUnavailable(result.data.statusCode)) {
+      setErrorMessage(t('errors.accountsUnavailable'))
+      setShowErrorToast(true)
+      return
+    }
+
     // Always navigate to success regardless of whether the email was found.
     // Prevents email enumeration — success page says "If an account exists, you'll receive a link."
     onSuccess?.()
@@ -79,6 +86,7 @@ export const ForgotPasswordForm: FC<ForgotPasswordFormProps> = ({
             <TextInput
               {...field}
               id='email'
+              type='email'
               label={t('emailLabel')}
               required
               autoComplete='email'

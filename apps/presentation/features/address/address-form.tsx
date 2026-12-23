@@ -97,6 +97,7 @@ export function AddressForm({
       onSubmit={onSubmit ? form.handleSubmit(onSubmit) : undefined}
       className='w-full space-y-4'
       id={formId}
+      noValidate
     >
       {/* Salutation/Gender Selection */}
       <Field>

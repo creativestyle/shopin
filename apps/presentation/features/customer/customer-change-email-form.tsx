@@ -99,6 +99,7 @@ export const ChangeEmailForm: FC = () => {
         method='post'
         onSubmit={form.handleSubmit(onSubmit)}
         className='space-y-4'
+        noValidate
       >
         <FormField
           name='email'

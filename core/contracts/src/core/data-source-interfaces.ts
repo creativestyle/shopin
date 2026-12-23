@@ -55,6 +55,7 @@ import type {
   SetShippingMethodRequest,
 } from '@core/contracts/cart/shipping-method'
 import type {
+  PaymentMethodsQuery,
   PaymentMethodsResponse,
   PaymentResult,
   SetPaymentMethodRequest,
@@ -375,7 +376,8 @@ export interface LayoutService {
 }
 
 export interface PaymentService {
-  getPaymentMethods(cartId?: string): Promise<PaymentMethodsResponse>
+  /** The methods the provider offers for the billing country, currency and amount, in its order; none is no error. */
+  getPaymentMethods(query: PaymentMethodsQuery): Promise<PaymentMethodsResponse>
   /** A payment of `amount` (minor units of its currency) for the cart; the link hands the shopper to the provider's page. */
   createPayment(payment: {
     cartId: string

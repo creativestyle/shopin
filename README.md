@@ -180,7 +180,7 @@ This repo ships with guidance for AI coding agents (Claude Code, Codex, Cursor, 
 ## Documentation and community
 
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — How to set up for development and submit changes.
-- **[SECURITY.md](SECURITY.md)** — How to report vulnerabilities and what not to commit.
+- **[SECURITY.md](SECURITY.md)** — How to report vulnerabilities, what not to commit, which personal data SHOPin processes and the access each part needs.
 - **License** — [OSL-3.0](LICENSE). See [LICENSE](LICENSE) for the full text.
 
 ---

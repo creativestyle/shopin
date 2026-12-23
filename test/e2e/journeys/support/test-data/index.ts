@@ -84,6 +84,13 @@ export const EDITED_ADDRESS: Address = {
   streetNumber: `${TEST_DATA.address.streetNumber}A`,
 }
 
+/** A second shipping address of the store, for a cart sent to two addresses: another name and street number. */
+export const SECOND_ADDRESS: Address = {
+  ...TEST_DATA.address,
+  firstName: 'Second',
+  streetNumber: `${TEST_DATA.address.streetNumber}B`,
+}
+
 /** A name to give a customer: neither part is one an account starts with. */
 export const NEW_CUSTOMER_NAME = { firstName: 'Renamed', lastName: 'Customer' }
 
@@ -107,6 +114,9 @@ export const OTHER_PAYMENT_METHOD = {
 
 /** A promo code no integration knows: the shopper's typo. */
 export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
+
+/** An e-mail address without its @: the shopper's typo. */
+export const INVALID_EMAIL = 'shopper.example.com'
 
 /** A host no site lists, sent as x-forwarded-host the way a client could forge it. */
 export const FORGED_HOST = 'evil.example'
@@ -143,6 +153,12 @@ export const BFF_ROUTES = {
   contentFooter: 'content/footer',
   /** A route the BFF does not have: it answers 404. */
   noSuchRoute: 'e2e-no-such-route',
+  signIn: 'auth/login',
+  signUp: 'auth/register',
+  confirmEmail: 'auth/confirm-email',
+  forgotPassword: 'auth/forgot-password',
+  resetPassword: 'auth/reset-password',
+  signOut: 'auth/logout',
 }
 
 export const ROUTES = {
@@ -166,6 +182,8 @@ export const ROUTES = {
   partlySoldOutProduct:
     TEST_DATA.partlySoldOutProductPath &&
     localePath(TEST_DATA.partlySoldOutProductPath),
+  lastUnitProduct:
+    TEST_DATA.lastUnitProductPath && localePath(TEST_DATA.lastUnitProductPath),
   /** Pages of `OTHER_LOCALE`, where a language switch leads. */
   otherLocale: {
     category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),
@@ -215,7 +233,27 @@ export const ROUTES = {
   signUpSuccess: (token: string) =>
     `${localePath('/sign-up/success')}?token=${encodeURIComponent(token)}`,
   verifyEmail: localePath('/sign-up/verify-email'),
+  /** Where a confirmation e-mail's link leads. */
+  verifyEmailLink: (token: string) =>
+    `${localePath('/sign-up/verify-email')}?token=${encodeURIComponent(token)}`,
 }
+
+/** The sign-in, sign-up, password and account pages: a shop without sign-in has none of them. */
+export const SIGN_IN_ROUTES = [
+  ROUTES.signIn,
+  ROUTES.signUp,
+  ROUTES.signUpSuccess(PLACEHOLDER_IDS.token),
+  ROUTES.verifyEmail,
+  ROUTES.forgotPassword,
+  ROUTES.forgotPasswordSuccess,
+  ROUTES.resetPassword,
+  ROUTES.account,
+  ROUTES.accountOrders,
+  ROUTES.accountOrder(PLACEHOLDER_IDS.order),
+  ROUTES.accountMyData,
+  ROUTES.accountAddresses,
+  ROUTES.accountChangePassword,
+]
 
 let counter = 0
 

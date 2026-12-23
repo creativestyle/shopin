@@ -6,7 +6,11 @@ import { linesAboveStock, type CartResponse } from '@core/contracts/cart/cart'
 import type { OutOfStockLine } from '@core/contracts/order/order-out-of-stock'
 import { createShopinProductCardForSlug } from '../generators/shopin-product-cards'
 import { getShopinProductVariantSummary } from '../generators/shopin-product-details'
-import { getSlugStock, STOCK_PRODUCTS } from '../generators/shopin-sale-status'
+import {
+  getSlugStock,
+  setSlugStock,
+  STOCK_PRODUCTS,
+} from '../generators/shopin-sale-status'
 
 /** The slug of a stock fixture, by its product id; carts know only the id. */
 export function stockProductSlug(
@@ -83,4 +87,19 @@ export function linesOutOfStock(
   return [...linesAboveStock(withLineStock(getFaker, cart).lineItems)].map(
     ([lineItemId, availableQuantity]) => ({ lineItemId, availableQuantity })
   )
+}
+
+/** Takes the cart's lines off their variant's stock, as commercetools does in ReserveOnOrder mode. */
+export function deductStock(getFaker: () => Faker, cart: CartResponse): void {
+  for (const line of cart.lineItems) {
+    const slug = stockProductSlug(getFaker, line.productId)
+    const stock = getMockStock(getFaker, line.productId, line.variantId)
+    if (slug && stock) {
+      setSlugStock(
+        slug,
+        stock.variantId,
+        Math.max(0, stock.availableQuantity - line.quantity)
+      )
+    }
+  }
 }
