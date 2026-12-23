@@ -48,6 +48,10 @@
     "logoHomeLink": "SHOPIN - Home",
     "close": "Close",
     "goBack": "Go back",
+    "messages": {
+      "region": "Messages ({shortcut})",
+      "shortcutHint": "Press {shortcut} to go to messages"
+    },
     "searchPlaceholder": "What are you looking for?",
     "search": "Search",
     "submitSearch": "Submit search",

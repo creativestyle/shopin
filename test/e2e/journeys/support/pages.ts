@@ -62,6 +62,47 @@ export const layout = {
   canonical: (page: Page) => page.locator('link[rel="canonical"]'),
 }
 
+/** The global messages, bottom right: a region named with its shortcut, each message a list item that takes focus. */
+export const globalMessages = {
+  region: (page: Page) =>
+    page.getByRole('region', { name: tPattern('common.messages.region') }),
+  message: (page: Page, text: string) =>
+    globalMessages.region(page).getByRole('listitem').filter({ hasText: text }),
+  close: (page: Page, text: string) =>
+    globalMessages
+      .message(page, text)
+      .getByRole('button', { name: t('common.close'), exact: true }),
+  /** The line naming the shortcut, shown to a keyboard user. */
+  shortcutHint: (page: Page, text: string) =>
+    globalMessages
+      .message(page, text)
+      .getByText(tPattern('common.messages.shortcutHint')),
+}
+
+/** Longer than any global message stays by itself: an error's 15 s. */
+const MESSAGE_TIME_MS = 16_000
+
+/** Presses the shortcut that moves focus to the newest global message. */
+export async function goToNewestMessage(page: Page) {
+  await page.keyboard.press('Alt+T')
+}
+
+/** Lets more time pass than a global message stays by itself, on the clock the test installed before the message showed (page.clock.install()). */
+export async function outlastMessages(page: Page) {
+  await page.clock.fastForward(MESSAGE_TIME_MS)
+}
+
+/** Moves the mouse to the page's top left corner, off the global messages. */
+export async function movePointerOffMessages(page: Page) {
+  await page.mouse.move(0, 0)
+}
+
+/** Checks focus is on an element of the page, not dropped to the document's body as a removed control leaves it. */
+export async function expectFocusKept(page: Page) {
+  // The body has no role to find it by
+  await expect(page.locator('body')).not.toBeFocused()
+}
+
 /** Opens a route with `x-forwarded-host` set to `host` on every request, as openRoute does, and returns the page response's headers. */
 export async function openForwardedFor(page: Page, path: string, host: string) {
   await page.setExtraHTTPHeaders({ 'x-forwarded-host': host })
@@ -1391,13 +1432,23 @@ async function waitForWishlistQuery(page: Page) {
     .toBe(true)
 }
 
-/** Taps the heart of a product the page lists and waits until the wishlist holds it. */
-export async function saveToWishlist(page: Page, name: string) {
+/** Taps the heart of a product the page lists (`withKeyboard`: presses Enter on it), running `beforePress` first once the page is ready, and waits until the wishlist holds it. */
+export async function saveToWishlist(
+  page: Page,
+  name: string,
+  {
+    withKeyboard = false,
+    beforePress,
+  }: { withKeyboard?: boolean; beforePress?: () => Promise<void> } = {}
+) {
   const heart = productCards.wishlistToggle(layout.main(page), name)
   await expect(heart).toHaveAttribute('aria-pressed', 'false')
   // The heart is server-rendered: a tap before React runs is lost, one after it is handled or replayed
   await waitForWishlistQuery(page)
-  await sendsToBff(page, 'POST', '/wishlist/items', () => heart.click())
+  await beforePress?.()
+  await sendsToBff(page, 'POST', '/wishlist/items', () =>
+    withKeyboard ? heart.press('Enter') : heart.click()
+  )
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
 }
 
@@ -1869,11 +1920,9 @@ export const checkoutPages = {
       name: `${t('checkout.complete.edit')} ${t(`checkout.steps.${step}.title`)}`,
       exact: true,
     }),
-  /** The error toast the payment step shows after a declined or cancelled payment. */
+  /** The error message the payment step shows after a declined or cancelled payment. */
   paymentFailedMessage: (page: Page) =>
-    page.getByRole('alert').filter({
-      has: page.getByText(t('checkout.paymentFailure'), { exact: true }),
-    }),
+    globalMessages.message(page, t('checkout.paymentFailure')),
   /** The cart summary beside the steps. */
   orderSummary: (page: Page) =>
     page.getByRole('region', { name: t('cart.summary.title'), exact: true }),
@@ -1889,11 +1938,9 @@ export const checkoutPages = {
   /** The reduced shipping price in the summary's discounted shipping row. */
   summaryReducedShipping: (page: Page) =>
     checkoutPages.summaryDiscountedShipping(page).getByRole('insertion'),
-  /** The toast naming the lines the cart asks for more of than there is in stock, after Buy now. */
+  /** The message naming the lines the cart asks for more of than there is in stock, after Buy now. */
   quantityAboveStockMessage: (page: Page, items: string) =>
-    page
-      .getByRole('status')
-      .filter({ hasText: t('checkout.quantityAboveStock', { items }) }),
+    globalMessages.message(page, t('checkout.quantityAboveStock', { items })),
 }
 
 /** The shipping step's split over several addresses: per address, where it goes and how many of each line. */

@@ -21,6 +21,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - the open search with suggestions breaks no rule
   - the open add-to-cart sheet breaks no rule
 
+#### journeys/accessibility/global-messages.spec.ts
+
+- **Global messages**
+  - a keyboard user reaches a message with its shortcut and closes it before it disappears
+  - a message stays while the pointer is over it and closes by itself once the pointer leaves
+
 #### journeys/account/find-and-reorder.spec.ts
 
 - **Find and reorder a past order**
@@ -353,6 +359,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 #### journeys/support/pages.ts
 
 - `layout`: `header`, `main`, `footer`, `cartLink`, `pageHeadings`, `canonical`
+- `globalMessages`: `region`, `message`, `close`, `shortcutHint` — The global messages, bottom right: a region named with its shortcut, each message a list item that takes focus.
+- `goToNewestMessage(page)` — Presses the shortcut that moves focus to the newest global message.
+- `outlastMessages(page)` — Lets more time pass than a global message stays by itself, on the clock the test installed before the message showed (page.clock.install()).
+- `movePointerOffMessages(page)` — Moves the mouse to the page's top left corner, off the global messages.
+- `expectFocusKept(page)` — Checks focus is on an element of the page, not dropped to the document's body as a removed control leaves it.
 - `openForwardedFor(page, path, host)` — Opens a route with `x-forwarded-host` set to `host` on every request, as openRoute does, and returns the page response's headers.
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
 - `productLinks(scope, locale)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
@@ -443,7 +454,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `applyPromoCode(page, code)` — On a cart without a code (the field starts closed): opens it and applies `code`; the outcome is left to the test.
 - `wishlistPage`: `heading`, `items`, `item` — The wishlist: a product card per item, titled with the item count.
 - `waitForWishlistQuery(page)` _(this file only)_ — Waits until React runs on the page: the wishlist hearts and badge ask the BFF for the wishlist once they mount.
-- `saveToWishlist(page, name)` — Taps the heart of a product the page lists and waits until the wishlist holds it.
+- `saveToWishlist(page, name, { withKeyboard = false, beforePress, })` — Taps the heart of a product the page lists (`withKeyboard`: presses Enter on it), running `beforePress` first once the page is ready, and waits until the wishlist holds it.
 - `readWishlistNames(page, count)` — Opens the wishlist, checks it has `count` items and returns their product names, as the wishlist shows them.
 - `expectWishlist(page, names)` — Opens the wishlist and checks it holds exactly these products.
 - `removeFromWishlist(page, name)` — Takes a product off the open wishlist with its heart and waits for its card to go.
