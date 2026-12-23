@@ -9,6 +9,7 @@ import { FilterableAttributesCacheService } from '../services/filterable-attribu
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductCollectionService } from '../services/product-collection.service'
 import { fakeStores } from './fake-stores'
+import { noBestSelling } from './support/fake-sales-project'
 
 // The commercetools limits the guards keep: docs.commercetools.com/api/limits and /api/search-query-language.
 // MAX_FACETS is our own cap; commercetools documents none.
@@ -113,7 +114,8 @@ describe('commercetools search window, by caller', () => {
   it('sends a category page past the window as asked', async () => {
     const { offsets, deps } = catalogClient()
     const service = new ProductCollectionService(
-      ...(deps as never as [never, never, never, never])
+      ...(deps as never as [never, never, never, never]),
+      noBestSelling
     )
 
     await service.getProductCollection('shirts', 501, 24)

@@ -21,6 +21,7 @@ import {
   type FakeSelection,
   type FakeStore,
 } from './support/fake-commercetools'
+import { noBestSelling } from './support/fake-sales-project'
 
 const inclusion: FakeSelection = {
   id: 'sel-in',
@@ -93,7 +94,8 @@ function shop(fakeStore: FakeStore) {
       client,
       language,
       noAttributes as never,
-      stores
+      stores,
+      noBestSelling
     ),
     cart: new CartService(
       { getClient: async () => client } as never,

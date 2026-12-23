@@ -1,7 +1,7 @@
 import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import type { _SearchQuery } from '@commercetools/platform-sdk'
-import { OPTIONAL_SORT_OPTIONS } from '@config/constants'
+import { OPTIONAL_SORT_OPTIONS, SORT_OPTIONS } from '@config/constants'
 import { bestSellingPage, type IdSearch } from '../helpers/best-selling-page'
 import { executeFacetedSearch } from '../helpers/faceted-search'
 import { buildSortExpressions } from '../helpers/product-collection-filters'
@@ -17,10 +17,7 @@ type IdCriterion = { exact: { values: string[] } } | { or: IdCriterion[] }
 const idsIn = (criterion: IdCriterion): string[] =>
   'or' in criterion ? criterion.or.flatMap(idsIn) : criterion.exact.values
 
-/**
- * The listing as Product Search answers bestSellingPage: its products (id, days since created) newest first, then by
- * id, narrowed by the best sellers' ids or their absence; the offsets and limits it was asked for.
- */
+/** The listing's products (id, days since created) as bestSellingPage's searches find them, and what they asked */
 function listing(...products: [string, number][]) {
   const sorted = [...products]
     .sort(([a, x], [b, y]) => x - y || (a < b ? -1 : 1))
@@ -230,17 +227,107 @@ describe('a best-selling category search', () => {
 })
 
 describe('the commercetools collection service', () => {
-  const service = (counter?: object) =>
-    new ProductCollectionService(
-      {} as never,
+  /** Category `c-1` of p-1, p-2 and p-3, whose Product Search records each body; the counter's best seller is p-2 */
+  function catalog() {
+    const bodies: { query: object; limit: number }[] = []
+    const post = ({ body }: { body: { query: object; limit: number } }) => ({
+      execute: async () => {
+        bodies.push(body)
+        const query = JSON.stringify(body.query)
+        const ids = query.includes('"not"')
+          ? ['p-1', 'p-3']
+          : query.includes('"values"')
+            ? ['p-2']
+            : ['p-1', 'p-2', 'p-3']
+        const results = ids.slice(0, body.limit).map((id) => ({ id }))
+        return { body: { results, total: ids.length, facets: [] } }
+      },
+    })
+    const projections = mock.fn<
+      (request: { queryArgs: { where: string } }) => unknown
+    >(() => ({ execute: async () => ({ body: { results: [] } }) }))
+    const client = {
+      products: () => ({ search: () => ({ post }) }),
+      productProjections: () => ({ get: projections }),
+      inStoreKeyWithStoreKeyValue: () => ({
+        productTailoring: () => ({
+          get: () => ({ execute: async () => ({ body: { results: [] } }) }),
+        }),
+      }),
+      categories: () => ({
+        get: () => ({
+          execute: async () => ({
+            body: { results: [{ id: 'c-1', slug: { 'en-US': 'shirts' } }] },
+          }),
+        }),
+      }),
+    }
+    const bestSellers = mock.fn(async () => sold(['p-2', 5]))
+    const collections = new ProductCollectionService(
+      client as never,
       { getCurrentLanguage: () => 'en-US' } as never,
       { getFilterableAttributes: async () => [] } as never,
       fakeStores(),
-      { counter } as never
+      { counter: { bestSellers } } as never
     )
+    return {
+      collections,
+      bodies,
+      bestSellers,
+      cardsAskedFor: () =>
+        projections.mock.calls[0]?.arguments[0].queryArgs.where,
+    }
+  }
 
   it('offers best-selling only with the shop config’s bestSellingDays', () => {
-    assert.deepEqual(service().sorts, [])
-    assert.deepEqual(service({}).sorts, [OPTIONAL_SORT_OPTIONS.BEST_SELLING])
+    assert.deepEqual(
+      new ProductCollectionService(...offered(undefined)).sorts,
+      []
+    )
+    assert.deepEqual(new ProductCollectionService(...offered({})).sorts, [
+      OPTIONAL_SORT_OPTIONS.BEST_SELLING,
+    ])
+  })
+
+  it("lists the counter's best sellers first when sorted best-selling", async () => {
+    const { collections, bodies, bestSellers, cardsAskedFor } = catalog()
+
+    await collections.getProductCollection(
+      'shirts',
+      1,
+      24,
+      OPTIONAL_SORT_OPTIONS.BEST_SELLING
+    )
+
+    assert.equal(bestSellers.mock.callCount(), 1)
+    assert.equal(bodies[0]!.limit, 0)
+    assert.match(cardsAskedFor() ?? '', /"p-2", "p-1", "p-3"/)
+  })
+
+  it('never asks the counter for another sort, whose search pages itself', async () => {
+    const { collections, bodies, bestSellers } = catalog()
+
+    await collections.getProductCollection(
+      'shirts',
+      1,
+      24,
+      SORT_OPTIONS.PRICE_ASC
+    )
+
+    assert.equal(bestSellers.mock.callCount(), 0)
+    assert.deepEqual(
+      bodies.map(({ limit }) => limit),
+      [24]
+    )
   })
 })
+
+/** The service's arguments, with best-selling on (a counter) or off */
+const offered = (counter: object | undefined) =>
+  [
+    {},
+    { getCurrentLanguage: () => 'en-US' },
+    { getFilterableAttributes: async () => [] },
+    fakeStores(),
+    { counter },
+  ] as unknown as ConstructorParameters<typeof ProductCollectionService>

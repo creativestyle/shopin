@@ -22,11 +22,7 @@ function byId(ids: readonly string[]): _SearchQuery {
   return chunks.length === 1 ? chunks[0]! : { or: chunks }
 }
 
-/**
- * The ids of a best-selling page. The listing's best sellers come first, most units first; equal ones keep the
- * search's order (newest first, then by id). The listing's other products follow in that order. Product Search sorts
- * by product data only, so the best sellers are looked up among the listing by their ids.
- */
+/** A best-selling page's ids: the listing's best sellers by units, ties as the search sorts, then its other products */
 export async function bestSellingPage(
   search: IdSearch,
   query: _SearchQuery,

@@ -17,6 +17,7 @@ import {
   FAKE_STORES,
   fakeCommercetoolsFetch,
 } from './support/fake-commercetools'
+import { noBestSelling } from './support/fake-sales-project'
 
 // Tailoring through the services over the fake API: see its seeded tailorings
 globalThis.fetch = fakeCommercetoolsFetch
@@ -36,7 +37,13 @@ const languageOf = (language: SupportedLocale): LanguageProvider => ({
 const productService = (language: SupportedLocale) =>
   new ProductService(client, languageOf(language), stores, tailoredSlugs)
 const collectionService = (language: SupportedLocale) =>
-  new ProductCollectionService(client, languageOf(language), attributes, stores)
+  new ProductCollectionService(
+    client,
+    languageOf(language),
+    attributes,
+    stores,
+    noBestSelling
+  )
 const searchService = (language: SupportedLocale) =>
   new ProductSearchService(client, languageOf(language), attributes, stores)
 

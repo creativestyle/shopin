@@ -1,6 +1,10 @@
 // A commercetools project in memory for the sales counter: orders, customer groups and custom objects, queried with
 // the predicates the counter writes; an unexpected call fails loudly
 import type { Client } from '@integrations/commercetools-core'
+import type { BestSelling } from '../../config/best-selling'
+
+/** A shop config that names no bestSellingDays: no best-selling */
+export const noBestSelling: BestSelling = { counter: undefined }
 
 const failure = (statusCode: number, code: string) =>
   Object.assign(new Error(code), { statusCode, body: { errors: [{ code }] } })
@@ -10,6 +14,7 @@ export const notFound = () => failure(404, 'ResourceNotFound')
 const noSuchObject = () => failure(404, 'InvalidSubject')
 export const concurrentModification = () =>
   failure(409, 'ConcurrentModification')
+const invalidOperation = () => failure(400, 'InvalidOperation')
 
 export interface FakeOrder {
   id: string
@@ -24,6 +29,12 @@ interface QueryArgs {
   where?: string | string[]
   sort?: string
   limit?: number
+}
+
+interface Stored {
+  key: string
+  value: unknown
+  version: number
 }
 
 /** `field op literal`, or `value(field op literal)`: the only predicates the counter writes */
@@ -65,21 +76,56 @@ function query<T>(
 export function fakeSalesProject() {
   const orders = new Map<string, FakeOrder>()
   const groups = new Map<string, { id: string }>()
-  const objects = new Map<
-    string,
-    Map<string, { key: string; value: unknown }>
-  >()
-  const calls = { orderReads: 0, writes: 0, deletes: 0 }
+  const objects = new Map<string, Map<string, Stored>>()
+  const calls = { orderReads: 0, objectReads: 0, writes: 0, deletes: 0 }
   /** Keys whose next write answers 409, as when another instance writes them at the same time */
   const conflictOnce = new Set<string>()
+  /** Awaited before the next write of a key: another client acting between this one's read and its write */
+  const beforeWrite = new Map<string, () => Promise<unknown>>()
   /** An error every order read throws, as when commercetools fails */
   let orderReadFailure: (() => Error) | undefined
+  /** An error every read of one custom object throws */
+  let objectReadFailure: (() => Error) | undefined
 
   const container = (name: string) => {
     if (!objects.has(name)) {
       objects.set(name, new Map())
     }
     return objects.get(name)!
+  }
+
+  /** As commercetools writes: a version must be the stored one, and 0 creates only; an equal value stays as it is */
+  async function write(body: {
+    container: string
+    key: string
+    value: unknown
+    version?: number
+  }) {
+    const hook = beforeWrite.get(body.key)
+    if (hook) {
+      beforeWrite.delete(body.key)
+      await hook()
+    }
+    if (conflictOnce.delete(body.key)) {
+      throw concurrentModification()
+    }
+    const stored = container(body.container).get(body.key)
+    if (
+      body.version !== undefined &&
+      (stored ? stored.version !== body.version : body.version !== 0)
+    ) {
+      throw stored ? concurrentModification() : invalidOperation()
+    }
+    const value = JSON.parse(JSON.stringify(body.value)) as unknown
+    if (JSON.stringify(stored?.value) !== JSON.stringify(value)) {
+      calls.writes++
+      container(body.container).set(body.key, {
+        key: body.key,
+        value,
+        version: (stored?.version ?? 0) + 1,
+      })
+    }
+    return { body: container(body.container).get(body.key) }
   }
 
   const client = {
@@ -125,22 +171,8 @@ export function fakeSalesProject() {
       }),
     }),
     customObjects: () => ({
-      post: ({
-        body,
-      }: {
-        body: { container: string; key: string; value: unknown }
-      }) => ({
-        execute: async () => {
-          if (conflictOnce.delete(body.key)) {
-            throw concurrentModification()
-          }
-          calls.writes++
-          container(body.container).set(body.key, {
-            key: body.key,
-            value: JSON.parse(JSON.stringify(body.value)),
-          })
-          return { body }
-        },
+      post: ({ body }: { body: Parameters<typeof write>[0] }) => ({
+        execute: () => write(body),
       }),
       withContainerAndKey: ({
         container: name,
@@ -148,6 +180,10 @@ export function fakeSalesProject() {
       }: Record<string, string>) => ({
         get: () => ({
           execute: async () => {
+            calls.objectReads++
+            if (objectReadFailure) {
+              throw objectReadFailure()
+            }
             const stored = container(name!).get(key!)
             if (!stored) {
               throw noSuchObject()
@@ -188,6 +224,8 @@ export function fakeSalesProject() {
     objects: container,
     calls,
     conflictOnce,
+    beforeWrite,
     failOrderReads: (error?: () => Error) => (orderReadFailure = error),
+    failObjectReads: (error?: () => Error) => (objectReadFailure = error),
   }
 }

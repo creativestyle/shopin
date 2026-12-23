@@ -11,6 +11,7 @@ import {
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductCollectionService } from '../services/product-collection.service'
 import { fakeStores, fakeStoresAnswering } from './fake-stores'
+import { noBestSelling } from './support/fake-sales-project'
 
 const selection = (id: string, mode: string, active: boolean) => ({
   productSelection: { typeId: 'product-selection', id, obj: { id, mode } },
@@ -215,7 +216,8 @@ const REQUESTS: [
         client as never,
         language as never,
         noAttributes as never,
-        stores
+        stores,
+        noBestSelling
       ).getProductCollection('shirts', 1, 24, undefined, undefined, true),
   ],
   [

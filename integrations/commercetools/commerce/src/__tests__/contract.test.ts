@@ -15,6 +15,7 @@ import { ProductService } from '../services/product.service'
 import { StoreConfigService } from '../services/store-config.service'
 import { FAKE_ENV, fakeCommercetoolsFetch } from './support/fake-commercetools'
 import { recordBackend, replayBackend } from './support/recording'
+import { noBestSelling } from './support/fake-sales-project'
 
 /**
  * The catalog part of the commerce contract against commercetools. CONTRACT_MODE picks the backend: unset, a fake
@@ -78,7 +79,8 @@ it(`holds the commerce catalog contract (${mode ?? 'fake client'})`, async () =>
       client,
       language,
       attributes,
-      stores
+      stores,
+      noBestSelling
     ),
     productService: new ProductService(
       client,

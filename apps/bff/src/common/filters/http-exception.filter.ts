@@ -29,6 +29,8 @@ type ErrorBody = ErrorCode &
     | { statusCode: 403; message: string }
     | { statusCode: 404; message: string }
     | { statusCode: 409; message: string }
+    | { statusCode: 413; message: string }
+    | { statusCode: 415; message: string }
     | { statusCode: 429; message: string }
     | { statusCode: 500; message: string }
     | { statusCode: 502; message: string }
@@ -48,6 +50,14 @@ const STATUS_BODY_MAP: Record<number, ErrorBody> = {
   },
   [HttpStatus.NOT_FOUND]: { statusCode: 404, message: 'Not Found' },
   [HttpStatus.CONFLICT]: { statusCode: 409, message: 'Conflict' },
+  [HttpStatus.PAYLOAD_TOO_LARGE]: {
+    statusCode: 413,
+    message: 'Payload too large',
+  },
+  [HttpStatus.UNSUPPORTED_MEDIA_TYPE]: {
+    statusCode: 415,
+    message: 'Unsupported media type',
+  },
   [HttpStatus.TOO_MANY_REQUESTS]: {
     statusCode: 429,
     message: 'Too many requests',
@@ -64,6 +74,18 @@ const STATUS_BODY_MAP: Record<number, ErrorBody> = {
 const DEFAULT_ERROR_BODY: ErrorBody = {
   statusCode: 500,
   message: 'Internal server error',
+}
+
+/** The status the body parser refused a request with (an exposed 4xx, e.g. 413 over its limit), else undefined */
+function refusedBodyStatus(exception: unknown): number | undefined {
+  const { expose, status } = exception as { expose?: unknown; status?: unknown }
+  return exception instanceof Error &&
+    expose === true &&
+    typeof status === 'number' &&
+    status >= 400 &&
+    status < 500
+    ? status
+    : undefined
 }
 
 /** Set on 5xx bodies only when BFF_ERROR_DETAILS is true; off by default. */
@@ -123,6 +145,10 @@ export class HttpErrorFilter implements ExceptionFilter {
 
     if (exception instanceof HttpException) {
       return exception.getStatus()
+    }
+    const refused = refusedBodyStatus(exception)
+    if (refused) {
+      return STATUS_BODY_MAP[refused] ? refused : HttpStatus.BAD_REQUEST
     }
     if (exception instanceof Error && exception.message === 'invalid_token') {
       return HttpStatus.UNAUTHORIZED
@@ -188,7 +214,8 @@ export class HttpErrorFilter implements ExceptionFilter {
    * status and a code (the public code, else the class name). No message: it can carry the platform's data. An
    * HttpException with a cause (a translated platform error) adds that cause's status and code as `upstream` when it
    * has either, and so does an error passed through raw (a platform error no classifier mapped) when it has a status or
-   * a code of its own. Our own bugs (anything not an HttpException) add the stack frames, without the message line.
+   * a code of its own. Our own bugs (anything not an HttpException or a refused body) add the stack frames, without the
+   * message line.
    */
   private attachExceptionForLog(
     exception: unknown,
@@ -218,6 +245,7 @@ export class HttpErrorFilter implements ExceptionFilter {
           upstream,
         }),
       ...(!isHttp &&
+        refusedBodyStatus(exception) === undefined &&
         stack && {
           frames: stack
             .split('\n')

@@ -59,7 +59,7 @@ export interface CommerceContractTarget {
   deliverOrder?(orderId: string): Promise<void>
   /** A collection priced otherwise in other currencies, and the shopper's currency; without one, the price checks are skipped */
   currencyPriced?: { slug: string; currency: string }
-  /** A collection whose products sold different numbers of units, and the slugs best-selling lists first, most sold first; without one, best-selling is not checked */
+  /** A collection whose products sold different numbers of units, and the slugs best-selling lists first; without one, that order is not checked */
   bestSellers?: { slug: string; slugs: string[] }
 }
 
@@ -177,6 +177,7 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
     () => s.navigationService.getNavigation()
   )
   // the first navigation entry that lists a product
+  let slugListed: string | undefined
   const collection = await check(
     'getProductCollection',
     ProductCollectionResponseSchema,
@@ -194,6 +195,7 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
             COLLECTION_PAGE
           )
           if (found.productList.length) {
+            slugListed = slug
             return found
           }
           last = found
@@ -215,6 +217,9 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
         `a page of more than ${COLLECTION_PAGE} products, or more than its total`
       )
     )
+  }
+  if (slugListed && s.productCollectionService.sorts?.includes(BEST_SELLING)) {
+    await bestSellingPages(check, s.productCollectionService, slugListed)
   }
   const listed = collection?.productList[0]
   if (listed) {
@@ -342,21 +347,58 @@ async function currencyPrices(
 
 const BEST_SELLING = 'best-selling'
 
-/** Best-selling lists the collection's best sellers first, in their order, and its pages neither repeat nor skip one */
+/** Best-selling lists the collection's own products and total, and its pages neither repeat nor skip one */
+async function bestSellingPages(
+  check: ReturnType<typeof checker>,
+  collections: CatalogServices['productCollectionService'],
+  slug: string
+) {
+  const ids = (found: ProductCollectionResponse) =>
+    found.productList.map((card) => card.id)
+  await check('getProductCollection', undefined, async () => {
+    const [sorted, unsorted] = await Promise.all([
+      collections.getProductCollection(slug, 1, WHOLE_COLLECTION, BEST_SELLING),
+      collections.getProductCollection(slug, 1, WHOLE_COLLECTION),
+    ])
+    expect(
+      sorted.total === unsorted.total &&
+        (sorted.total > WHOLE_COLLECTION ||
+          ids(sorted).sort().join() === ids(unsorted).sort().join()),
+      'best-selling lists other products than unsorted'
+    )
+    const paged: string[] = []
+    for (let page = 1; page <= 3; page++) {
+      paged.push(
+        ...ids(
+          await collections.getProductCollection(
+            slug,
+            page,
+            COLLECTION_PAGE,
+            BEST_SELLING
+          )
+        )
+      )
+    }
+    expect(
+      paged.join() === ids(sorted).slice(0, paged.length).join(),
+      `best-selling pages of ${COLLECTION_PAGE} repeat or skip a product`
+    )
+  })
+}
+
+/** Best-selling lists the best-seller collection's products first, most sold first */
 async function bestSelling(
   check: ReturnType<typeof checker>,
   collections: CatalogServices['productCollectionService'],
   { slug, slugs }: { slug: string; slugs: string[] }
 ) {
-  const list = (page: number, limit: number) =>
-    collections.getProductCollection(slug, page, limit, BEST_SELLING)
-  const whole = await check('getProductCollection', undefined, async () => {
+  await check('getProductCollection', undefined, async () => {
     expect(
       collections.sorts?.includes(BEST_SELLING),
       'a best-selling collection is named, but the port does not offer best-selling'
     )
     const [sorted, unsorted] = await Promise.all([
-      list(1, WHOLE_COLLECTION),
+      collections.getProductCollection(slug, 1, WHOLE_COLLECTION, BEST_SELLING),
       collections.getProductCollection(slug, 1, WHOLE_COLLECTION),
     ])
     const order = sorted.productList.map((card) => card.slug)
@@ -367,24 +409,6 @@ async function bestSelling(
     expect(
       unsorted.productList.map((card) => card.slug).join() !== order.join(),
       'the collection lists unsorted in its best-selling order, so the sort cannot show'
-    )
-    return order
-  })
-  if (!whole) {
-    return
-  }
-  await check('getProductCollection', undefined, async () => {
-    const paged: string[] = []
-    for (let page = 1; paged.length < whole.length; page++) {
-      const cards = (await list(page, COLLECTION_PAGE)).productList
-      if (!cards.length) {
-        break
-      }
-      paged.push(...cards.map((card) => card.slug))
-    }
-    expect(
-      paged.join() === whole.join(),
-      `best-selling pages of ${COLLECTION_PAGE} repeat or skip a product`
     )
   })
 }

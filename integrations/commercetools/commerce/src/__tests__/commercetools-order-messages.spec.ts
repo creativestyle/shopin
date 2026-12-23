@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common'
 import {
   OrderMessagesController,
-  createdOrderId,
+  readNotification,
 } from '../sales/order-messages.controller'
 import { COUNTED_ORDERS, SalesCounter } from '../sales/sales-counter'
 import { fakeSalesProject } from './support/fake-sales-project'
@@ -60,7 +60,7 @@ describe('an order notification', () => {
     ['a message in a Pub/Sub push envelope', pushed(message())],
   ] as const) {
     it(`names the new order: ${name}`, () => {
-      assert.equal(createdOrderId(body), ORDER_ID)
+      assert.equal(readNotification(body)?.createdOrderId, ORDER_ID)
     })
   }
 
@@ -73,6 +73,13 @@ describe('an order notification', () => {
         resource: { typeId: 'order', id: ORDER_ID },
       },
     ],
+  ] as const) {
+    it(`is an order notification that creates none: ${name}`, () => {
+      assert.deepEqual(readNotification(body), {})
+    })
+  }
+
+  for (const [name, body] of [
     [
       'a message of another resource',
       message({ resource: { typeId: 'customer', id: ORDER_ID } }),
@@ -81,11 +88,16 @@ describe('an order notification', () => {
       'an id that is no commercetools id',
       message({ resource: { typeId: 'order', id: '../carts' } }),
     ],
+    [
+      'an EventBridge event posted whole, without the input transformer',
+      { 'version': '0', 'detail-type': 'OrderCreated', 'detail': message() },
+    ],
     ['an envelope without JSON', { message: { data: 'bm90IGpzb24=' } }],
+    ['an empty body', {}],
     ['no body', undefined],
   ] as const) {
-    it(`names none for ${name}`, () => {
-      assert.equal(createdOrderId(body), undefined)
+    it(`is no order notification: ${name}`, () => {
+      assert.equal(readNotification(body), undefined)
     })
   }
 })
@@ -150,6 +162,8 @@ describe('the order messages route', () => {
     [503, 'ServiceUnavailable'],
     [429, 'TooManyRequests'],
     [504, 'GatewayTimeout'],
+    [502, 'BadGateway'],
+    [409, 'ConcurrentModification'],
   ] as const) {
     it(`answers 503 while commercetools answers ${status}, so the queue sends it again`, async () => {
       const { fake, counter } = project()
@@ -161,6 +175,22 @@ describe('the order messages route', () => {
       )
     })
   }
+
+  it('warns once of bodies that are no order notification, as from a misconfigured queue, and takes them', async () => {
+    const { fake, counter } = project()
+    const warned = mock.method(Logger.prototype, 'warn', () => undefined)
+    try {
+      const orders = route(counter)
+      await orders.receive({})
+      await orders.receive({ detail: message() })
+      await orders.receive(message({ type: 'OrderStateChanged' }))
+
+      assert.equal(warned.mock.callCount(), 1)
+      assert.equal(fake.calls.orderReads, 0)
+    } finally {
+      warned.mock.restore()
+    }
+  })
 
   it('logs a refusal no later delivery gets past, and takes the message', async () => {
     const { fake, counter } = project()

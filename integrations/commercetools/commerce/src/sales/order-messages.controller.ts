@@ -20,9 +20,14 @@ const ORDER_CREATIONS = [
   'OrderCreatedFromRecurringOrder',
 ]
 
-/** A Subscription's notification (platform format): a message, or a change of a `changes` subscription */
+/** A Subscription's order notification (platform format): a message, or a change of a `changes` subscription */
 const NotificationSchema = z.object({
-  notificationType: z.enum(['Message', 'ResourceCreated']),
+  notificationType: z.enum([
+    'Message',
+    'ResourceCreated',
+    'ResourceUpdated',
+    'ResourceDeleted',
+  ]),
   resource: z.object({ typeId: z.literal('order'), id: z.guid() }),
   type: z.string().optional(),
   // A message too large for the queue names its type here instead
@@ -40,8 +45,10 @@ function decoded(data: string): unknown {
   }
 }
 
-/** The id of the order a notification announces as new, as posted or in a Pub/Sub envelope; undefined for any other */
-export function createdOrderId(body: unknown): string | undefined {
+/** An order notification, as posted or in a Pub/Sub envelope, with the order it creates; undefined for another body */
+export function readNotification(
+  body: unknown
+): { createdOrderId?: string } | undefined {
   const pushed = PubSubPushSchema.safeParse(body)
   const notification = NotificationSchema.safeParse(
     pushed.success ? decoded(pushed.data.message.data) : body
@@ -53,8 +60,9 @@ export function createdOrderId(body: unknown): string | undefined {
     notification.data
   const created =
     notificationType === 'ResourceCreated' ||
-    ORDER_CREATIONS.includes(type ?? payloadNotIncluded?.payloadType ?? '')
-  return created ? resource.id : undefined
+    (notificationType === 'Message' &&
+      ORDER_CREATIONS.includes(type ?? payloadNotIncluded?.payloadType ?? ''))
+  return created ? { createdOrderId: resource.id } : {}
 }
 
 /** commercetools failures a later delivery may get past */
@@ -66,14 +74,14 @@ const TRANSIENT = new Set<PortErrorKind>([
   'conflict',
 ])
 
-/**
- * The order notifications of the commercetools Subscription, as its queue posts them (see the README). Only the
- * order's id is read; the counter reads the order itself, so a forged one can only count a real order once. 204 for
- * anything it will never count, so the queue does not send it again; 503 when a later delivery may succeed.
- */
+/** How often at most a body that is no order notification is logged */
+const WARN_EVERY_MS = 10 * 60_000
+
+/** The Subscription's order notifications, as its queue posts them: 204 unless a later delivery may succeed (README) */
 @Controller('commercetools-commerce/order-messages')
 export class OrderMessagesController {
   private readonly logger = new Logger(OrderMessagesController.name)
+  private warnedAt = -Infinity
 
   constructor(private readonly bestSelling: BestSelling) {}
 
@@ -84,7 +92,12 @@ export class OrderMessagesController {
     if (!counter) {
       throw new NotFoundException()
     }
-    const orderId = createdOrderId(body)
+    const notification = readNotification(body)
+    if (!notification) {
+      this.warnOfUnknownBody()
+      return
+    }
+    const orderId = notification.createdOrderId
     if (!orderId) {
       return
     }
@@ -100,6 +113,17 @@ export class OrderMessagesController {
       this.logger.error(
         { orderId, error },
         'Order message not counted: the next reconciliation counts the order'
+      )
+    }
+  }
+
+  /** A misconfigured queue shows in the log; junk posted to the route cannot flood it */
+  private warnOfUnknownBody() {
+    const now = Date.now()
+    if (now - this.warnedAt >= WARN_EVERY_MS) {
+      this.warnedAt = now
+      this.logger.warn(
+        "A post to the order messages route is no commercetools order notification: check the queue's setup (README: Best-selling sort)"
       )
     }
   }

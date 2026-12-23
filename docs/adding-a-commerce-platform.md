@@ -133,6 +133,11 @@ contract\\.spec\\.ts$"`, and exclude it from `test`: set the package's jest `tes
   prices its cards show, in that currency. List its products unsorted in neither price order, and give one a discount
   that moves it past another, so a sort that is not applied, or one by the regular price, shows. Run the suite once
   per language whose currency differs, as the mock does in en-US and de-DE. Without it the price checks do not run.
+- **Give it `bestSellers`**, `{ slug, slugs }`, if your collection service offers best-selling (`sorts`) and your test
+  project has a collection whose products sold different numbers of units in the period: the slugs best-selling must
+  list first, most sold first, in an order the collection does not list unsorted. Without it the suite checks only
+  what needs no sales data: best-selling lists the first collection's products and total, and its pages neither repeat
+  nor skip one.
 - **Run it against a test project** with its credentials in the environment and a `discountCode` it accepts:
 
 ```bash

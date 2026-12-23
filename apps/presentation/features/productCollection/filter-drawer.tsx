@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import {
@@ -75,6 +76,7 @@ export function FilterDrawer({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const t = useTranslations('productCollection')
+  const sortLabelId = useId()
 
   const handleResetAll = () => {
     const params = new URLSearchParams(searchParams?.toString() ?? '')
@@ -117,7 +119,12 @@ export function FilterDrawer({
                 withArrow
               >
                 <span>
-                  <span className='font-bold'>{t('topbar.sortBy')}</span>
+                  <span
+                    id={sortLabelId}
+                    className='font-bold'
+                  >
+                    {t('topbar.sortBy')}
+                  </span>
                   <span className='font-normal text-gray-700'>
                     : {currentSortLabel}
                   </span>
@@ -125,6 +132,7 @@ export function FilterDrawer({
               </AccordionTrigger>
               <AccordionContent className='pt-2 pb-4'>
                 <RadioGroup
+                  aria-labelledby={sortLabelId}
                   value={currentSort}
                   onValueChange={onSortChange}
                   className='flex flex-col gap-3'

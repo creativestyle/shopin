@@ -9,6 +9,7 @@ import {
 import { ProductCollectionService } from '../services/product-collection.service'
 import { ProductSearchService } from '../services/product-search.service'
 import { fakeStores } from './fake-stores'
+import { noBestSelling } from './support/fake-sales-project'
 
 const P = 'variants.prices'
 const none = (field: string) => ({
@@ -129,7 +130,8 @@ const REQUESTS: [
         client as never,
         { getCurrentLanguage: () => language } as never,
         noAttributes as never,
-        stores
+        stores,
+        noBestSelling
       ).getProductCollection(
         language === 'de-DE' ? 'hemden' : 'shirts',
         1,

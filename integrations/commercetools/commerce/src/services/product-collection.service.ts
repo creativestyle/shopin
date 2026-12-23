@@ -41,7 +41,7 @@ export class ProductCollectionService {
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
     private readonly filterableAttributesCache: FilterableAttributesCacheService,
     private readonly stores: CommercetoolsStores,
-    private readonly bestSelling: BestSelling = { counter: undefined }
+    private readonly bestSelling: BestSelling
   ) {
     this.sorts = bestSelling.counter ? [OPTIONAL_SORT_OPTIONS.BEST_SELLING] : []
   }

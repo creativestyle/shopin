@@ -7,7 +7,10 @@ import { COMMERCE_SESSION_TOKEN } from '@config/constants'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
-import { commerceContract } from '@core/integration-kit/testing'
+import {
+  commerceContract,
+  type CommerceContractTarget,
+} from '@core/integration-kit/testing'
 import { MockApiModule, deliverOrder, integration, shipOrder } from '..'
 import { BEST_SELLERS, CURRENCY_PRICES, STOCK_PRODUCTS } from '../generators'
 import { orderStore } from '../services/order.service'
@@ -49,7 +52,8 @@ type Services = ReturnType<Port<'commerce'>['getServices']>
 
 async function contract(
   sabotage?: (services: Services) => void,
-  shopper: Language = 'en-US'
+  shopper: Language = 'en-US',
+  target: Partial<CommerceContractTarget> = {}
 ) {
   language = shopper
   const app = await Test.createTestingModule({
@@ -80,6 +84,7 @@ async function contract(
       shipOrder(orderId, 1)
       deliverOrder(orderId)
     },
+    ...target,
   })
 }
 
@@ -88,6 +93,45 @@ for (const shopper of ['en-US', 'de-DE'] as const) {
     assert.deepEqual(await contract(undefined, shopper), [])
   })
 }
+
+it('holds the contract without a best-seller collection, best-selling checked on its own collection', async () => {
+  assert.deepEqual(
+    await contract(undefined, 'en-US', { bestSellers: undefined }),
+    []
+  )
+})
+
+it('names best-selling pages that repeat a product without a best-seller collection', async () => {
+  const problems = await contract(
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (slug, page, limit, ...rest) => {
+        const found = await getProductCollection.call(
+          collections,
+          slug,
+          page,
+          limit,
+          ...rest
+        )
+        return rest[0] === 'best-selling' && page === 2
+          ? {
+              ...found,
+              productList: found.productList
+                .slice(0, 1)
+                .concat(found.productList.slice(0, 1)),
+            }
+          : found
+      }
+    },
+    'en-US',
+    { bestSellers: undefined }
+  )
+  assert.ok(
+    problems.some((p) => p.includes('best-selling pages of 2 repeat or skip')),
+    problems.join('\n')
+  )
+})
 
 for (const [name, answer] of [
   ['is no collection', () => Promise.reject(new Error('not found'))],

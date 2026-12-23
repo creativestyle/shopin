@@ -21,10 +21,7 @@ export const SORT_OPTIONS = {
 
 export type SortOption = (typeof SORT_OPTIONS)[keyof typeof SORT_OPTIONS]
 
-/**
- * Sorts a commerce integration implements only when it says so (`sorts` of its product collection service): a
- * category listing offers one only then, and the integration is never asked for one it does not name.
- */
+/** Sorts a category offers only where its integration names them in `sorts`; it is never asked for another */
 export const OPTIONAL_SORT_OPTIONS = {
   /** Sort by units sold in a recent period, most first */
   BEST_SELLING: 'best-selling',

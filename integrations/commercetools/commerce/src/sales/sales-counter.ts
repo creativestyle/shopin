@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common'
 import type { Order } from '@commercetools/platform-sdk'
 import {
   isConcurrentModificationError,
@@ -15,6 +16,8 @@ export const RANKED = 400
 /** The customer group of synthetic checks, whose orders no order consumer counts (README: Synthetic orders) */
 export const SYNTHETIC_CHECKS = 'synthetic-checks'
 const RANKING_TTL_MS = 60_000
+/** No new read of the ranking is tried this long after a failed one */
+const RETRY_AFTER_FAILURE_MS = 30_000
 const GROUP_TTL_MS = 5 * 60_000
 /** The reconciliation leaves the last minutes' orders to their messages: one may still be committing */
 const SETTLE_MS = 5 * 60_000
@@ -66,12 +69,12 @@ const unlessMissing = <T>(read: Promise<{ body: T }>) =>
     }
   )
 
-/**
- * Units sold per product in the last `days`, kept in commercetools custom objects, so every BFF instance and restart
- * sees the same: the totals of the last reconciliation, and one object per order counted since.
- */
+/** Units sold per product in the last `days`, in custom objects: the totals, and an object per order counted since */
 export class SalesCounter {
-  private ranking?: { bestSellers: BestSeller[]; expires: number }
+  private readonly logger = new Logger(SalesCounter.name)
+  private ranking?: { bestSellers: BestSeller[]; builtAt: number }
+  private failedAt?: number
+  private refreshing?: Promise<BestSeller[]>
   private syntheticGroup?: { id: string | undefined; expires: number }
 
   constructor(
@@ -80,10 +83,7 @@ export class SalesCounter {
     private readonly now: () => number = Date.now
   ) {}
 
-  /**
-   * Counts the order once, under its id: a repeated or late notification writes the same object again. Nothing for an
-   * order commercetools does not know, one placed before the period, a cancelled one or a synthetic check's.
-   */
+  /** Counts the order once, under its id; nothing for an unknown, earlier, cancelled or synthetic check's order */
   async count(orderId: string): Promise<void> {
     const order = await unlessMissing(
       this.client.orders().withId({ ID: orderId }).get().execute()
@@ -99,12 +99,39 @@ export class SalesCounter {
     await this.write(COUNTED_ORDERS, order.id, value)
   }
 
-  /** The period's best sellers, most units first (equal ones by id), at most RANKED; each instance keeps them a minute */
+  /** The period's best sellers, most units first (equal ones by id), at most RANKED; read again each minute */
   async bestSellers(): Promise<BestSeller[]> {
     const now = this.now()
-    if (this.ranking && this.ranking.expires > now) {
-      return this.ranking.bestSellers
+    const { ranking, failedAt } = this
+    if (
+      ranking &&
+      (now - ranking.builtAt < RANKING_TTL_MS ||
+        (failedAt !== undefined && now - failedAt < RETRY_AFTER_FAILURE_MS))
+    ) {
+      return ranking.bestSellers
     }
+    this.refreshing ??= this.rank(now)
+      .then((bestSellers) => {
+        this.ranking = { bestSellers, builtAt: now }
+        this.failedAt = undefined
+        return bestSellers
+      })
+      .catch((err: unknown) => {
+        this.failedAt = this.now()
+        if (!this.ranking) {
+          throw err
+        }
+        this.logger.warn({ err }, 'Best sellers not read again: the last stay')
+        return this.ranking.bestSellers
+      })
+      .finally(() => {
+        this.refreshing = undefined
+      })
+    // The ranking at hand answers while the next is read
+    return ranking?.bestSellers ?? this.refreshing
+  }
+
+  private async rank(now: number): Promise<BestSeller[]> {
     const start = now - this.days * DAY_MS
     const totals = await unlessMissing(
       this.client.customObjects().withContainerAndKey(TOTALS).get().execute()
@@ -119,22 +146,23 @@ export class SalesCounter {
     for await (const counted of this.countedSince(current?.to ?? start)) {
       add(units, counted.units)
     }
-    const bestSellers = [...units]
+    return [...units]
       .filter(([, sold]) => sold > 0)
       .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0))
       .slice(0, RANKED)
       .map(([id, sold]) => ({ id, units: sold }))
-    this.ranking = { bestSellers, expires: now + RANKING_TTL_MS }
-    return bestSellers
   }
 
-  /**
-   * Replaces the totals with the units of the orders placed in the period up to a few minutes ago, then deletes the
-   * orders counted before then, which the totals now hold. Run on a schedule; see the README.
-   */
-  async reconcile(): Promise<{ orders: number; products: number }> {
+  /** Totals the period's orders up to a few minutes ago; undefined when another run's totals got there first */
+  async reconcile(): Promise<{ orders: number; products: number } | undefined> {
     const to = this.now() - SETTLE_MS
     const from = to - this.days * DAY_MS
+    const stored = await unlessMissing(
+      this.client.customObjects().withContainerAndKey(TOTALS).get().execute()
+    )
+    if (stored && (stored.value as Totals).to >= to) {
+      return undefined
+    }
     const units = new Map<string, number>()
     let orders = 0
     for await (const order of this.ordersCreatedSince(from)) {
@@ -144,11 +172,19 @@ export class SalesCounter {
         orders++
       }
     }
-    await this.write(TOTALS.container, TOTALS.key, {
-      from,
-      to,
-      units: Object.fromEntries(units),
-    } satisfies Totals)
+    const value: Totals = { from, to, units: Object.fromEntries(units) }
+    try {
+      // At the version read, 0 to create: another run's totals written meanwhile answer 409
+      await this.client
+        .customObjects()
+        .post({ body: { ...TOTALS, value, version: stored?.version ?? 0 } })
+        .execute()
+    } catch (error) {
+      if (isConcurrentModificationError(error)) {
+        return undefined
+      }
+      throw error
+    }
     await this.deleteCountedBefore(to)
     this.ranking = undefined
     return { orders, products: units.size }

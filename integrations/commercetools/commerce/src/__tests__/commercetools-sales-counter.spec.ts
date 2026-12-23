@@ -1,11 +1,13 @@
-import { describe, it } from 'node:test'
+import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
+import { Logger } from '@nestjs/common'
 import {
   COUNTED_ORDERS,
   RANKED,
   SalesCounter,
   SYNTHETIC_CHECKS,
   TOTALS,
+  type Totals,
 } from '../sales/sales-counter'
 import {
   bestSellingDaysOf,
@@ -34,6 +36,8 @@ const order = (
   ...more,
 })
 
+type Project = ReturnType<typeof fakeSalesProject>
+
 /** A project holding `orders`, its counter, and a clock to move */
 function counterOver(...orders: FakeOrder[]) {
   const project = fakeSalesProject()
@@ -43,6 +47,27 @@ function counterOver(...orders: FakeOrder[]) {
   let now = NOW
   const counter = new SalesCounter(project.client, DAYS, () => now)
   return { project, counter, pass: (ms: number) => (now += ms) }
+}
+
+/** Another BFF instance's counter: nothing cached */
+const fresh = (project: Project) =>
+  new SalesCounter(project.client, DAYS, () => NOW)
+
+/** A reconciliation that started an hour after NOW */
+const later = (project: Project) =>
+  new SalesCounter(project.client, DAYS, () => NOW + 60 * 60_000)
+
+const unavailable = () =>
+  Object.assign(new Error('ServiceUnavailable'), {
+    statusCode: 503,
+    body: { errors: [{ code: 'ServiceUnavailable' }] },
+  })
+
+/** Lets the reads a call started in the background finish */
+async function settled() {
+  for (let i = 0; i < 20; i++) {
+    await new Promise((resolve) => setImmediate(resolve))
+  }
 }
 
 describe('the sales counter', () => {
@@ -161,7 +186,7 @@ describe('the sales counter', () => {
     )
   })
 
-  it('keeps the ranking a minute, then reads the counts again', async () => {
+  it('keeps the ranking a minute, then answers with it while reading the counts again', async () => {
     const { project, counter, pass } = counterOver(
       order('o-1', 1, { 'prod-a': 1 })
     )
@@ -169,9 +194,66 @@ describe('the sales counter', () => {
     await counter.count('o-1')
 
     assert.deepEqual(await counter.bestSellers(), [])
+    assert.equal(project.calls.objectReads, 1)
     pass(60_000)
+    assert.deepEqual(await counter.bestSellers(), [])
+    await settled()
     assert.deepEqual(await counter.bestSellers(), [{ id: 'prod-a', units: 1 }])
-    assert.ok(project.calls.orderReads > 0)
+    assert.equal(project.calls.objectReads, 2)
+  })
+
+  it('reads the first ranking once for requests that come at the same time', async () => {
+    const { project, counter } = counterOver(order('o-1', 1, { 'prod-a': 1 }))
+    await counter.count('o-1')
+
+    const answers = await Promise.all(
+      Array.from({ length: 20 }, () => counter.bestSellers())
+    )
+
+    assert.equal(project.calls.objectReads, 1)
+    assert.ok(answers.every((ranked) => ranked.length === 1))
+  })
+
+  it('answers with the last ranking while the next is read, and keeps it while reads fail', async () => {
+    const { project, counter, pass } = counterOver(
+      order('o-1', 1, { 'prod-a': 1 }),
+      order('o-2', 1, { 'prod-b': 5 })
+    )
+    await counter.count('o-1')
+    const last = await counter.bestSellers()
+    await counter.count('o-2')
+    const warned = mock.method(Logger.prototype, 'warn', () => undefined)
+    try {
+      pass(60_000)
+      project.failObjectReads(unavailable)
+      assert.deepEqual(await counter.bestSellers(), last)
+      await settled()
+      assert.equal(warned.mock.callCount(), 1)
+
+      // No read again until the back-off has passed
+      const reads = project.calls.objectReads
+      pass(10_000)
+      assert.deepEqual(await counter.bestSellers(), last)
+      assert.equal(project.calls.objectReads, reads)
+
+      project.failObjectReads()
+      pass(30_000)
+      assert.deepEqual(await counter.bestSellers(), last)
+      await settled()
+      assert.deepEqual(await counter.bestSellers(), [
+        { id: 'prod-b', units: 5 },
+        { id: 'prod-a', units: 1 },
+      ])
+    } finally {
+      warned.mock.restore()
+    }
+  })
+
+  it('fails while it has no ranking yet and the read fails', async () => {
+    const { project, counter } = counterOver()
+    project.failObjectReads(unavailable)
+
+    await assert.rejects(counter.bestSellers(), /ServiceUnavailable/)
   })
 })
 
@@ -190,6 +272,7 @@ describe('the reconciliation', () => {
     project.objects(COUNTED_ORDERS).set('gone', {
       key: 'gone',
       value: { at: NOW - DAY, units: { 'prod-x': 9 } },
+      version: 1,
     })
 
     assert.deepEqual(await counter.reconcile(), { orders: 2, products: 2 })
@@ -206,6 +289,42 @@ describe('the reconciliation', () => {
       { id: 'prod-b', units: 2 },
       { id: 'prod-a', units: 1 },
       { id: 'prod-c', units: 1 },
+    ])
+  })
+
+  it("leaves a later run's totals alone, so no order drops out of the sort", async () => {
+    const { project, counter } = counterOver(
+      order('o-1', 1 / (24 * 60), { 'prod-a': 2 })
+    )
+    await counter.count('o-1')
+    await later(project).reconcile()
+
+    assert.equal(await counter.reconcile(), undefined)
+
+    assert.equal(
+      (project.objects(TOTALS.container).get(TOTALS.key)?.value as Totals).to,
+      NOW + 55 * 60_000
+    )
+    assert.deepEqual(await fresh(project).bestSellers(), [
+      { id: 'prod-a', units: 2 },
+    ])
+  })
+
+  it('stops without deleting when another run writes its totals between its read and its write', async () => {
+    const { project, counter } = counterOver(
+      order('o-1', 1 / (24 * 60), { 'prod-a': 2 })
+    )
+    await counter.count('o-1')
+    project.beforeWrite.set(TOTALS.key, () => later(project).reconcile())
+
+    assert.equal(await counter.reconcile(), undefined)
+
+    assert.equal(
+      (project.objects(TOTALS.container).get(TOTALS.key)?.value as Totals).to,
+      NOW + 55 * 60_000
+    )
+    assert.deepEqual(await fresh(project).bestSellers(), [
+      { id: 'prod-a', units: 2 },
     ])
   })
 
@@ -227,6 +346,7 @@ describe('the reconciliation', () => {
         to: NOW - (DAYS + 1) * DAY,
         units: { 'prod-a': 5 },
       },
+      version: 1,
     })
 
     assert.deepEqual(await counter.bestSellers(), [])

@@ -12,8 +12,13 @@ describe('Algolia sort indices', () => {
   const replicas = buildAlgoliaSortReplicas('products', LANGUAGES)
   const replicaNames = replicas.map((replica) => replica.indexName)
 
+  // The sorts search offers but best match, which ranks on the primary index
+  const replicaSorts = SORT_OPTIONS_BY_LISTING.search.filter(
+    (sort) => sort !== SORT_OPTIONS.BEST_MATCH
+  )
+
   for (const language of LANGUAGES) {
-    for (const sort of SORT_OPTIONS_BY_LISTING.category) {
+    for (const sort of replicaSorts) {
       it(`sorts ${sort} in ${language} on a replica the sync script creates`, () => {
         const indexName = resolveAlgoliaSortIndex('products', sort, language)
         assert.ok(replicaNames.includes(indexName), indexName)

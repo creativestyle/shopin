@@ -243,6 +243,64 @@ describe('HttpErrorFilter', () => {
     expect(request.__nestException).not.toHaveProperty('upstream')
   })
 
+  describe('a request body the body parser refused', () => {
+    /** As body-parser throws them: http-errors, exposed, with their status */
+    const refused = (status: number, name: string, type: string) =>
+      Object.assign(new Error(type), {
+        name,
+        status,
+        statusCode: status,
+        expose: true,
+        type,
+      })
+
+    it('answers one over the limit with 413 and logs no stack frames', () => {
+      const { host, getStatus, getJson, request } = createHttpHostMock()
+
+      new HttpErrorFilter().catch(
+        refused(413, 'PayloadTooLargeError', 'entity.too.large'),
+        host
+      )
+
+      expect(getStatus()).toBe(413)
+      expect(getJson()).toEqual({
+        statusCode: 413,
+        message: 'Payload too large',
+      })
+      expect(request.__nestException).toMatchObject({
+        status: 413,
+        code: 'PayloadTooLargeError',
+      })
+      expect(request.__nestException).not.toHaveProperty('frames')
+    })
+
+    it('answers one that is no JSON with 400', () => {
+      const { host, getStatus, getJson } = createHttpHostMock()
+
+      new HttpErrorFilter().catch(
+        refused(400, 'BadRequestError', 'entity.parse.failed'),
+        host
+      )
+
+      expect(getStatus()).toBe(400)
+      expect(getJson()).toEqual({ statusCode: 400, message: 'Bad request' })
+    })
+
+    it('answers an error it does not expose as 500', () => {
+      const { host, getStatus } = createHttpHostMock()
+
+      new HttpErrorFilter().catch(
+        Object.assign(new Error('stream.encoding.set'), {
+          status: 500,
+          expose: false,
+        }),
+        host
+      )
+
+      expect(getStatus()).toBe(500)
+    })
+  })
+
   it('returns 500 for generic Error', () => {
     const { host, getStatus, getJson, request } = createHttpHostMock()
     const filter = new HttpErrorFilter()

@@ -12,6 +12,7 @@ import { CartService } from '../services/cart.service'
 import { descriptor } from '../descriptor'
 import { fakeStores } from './fake-stores'
 import { fakeTailoredSlugs, tailoringApi } from './fake-tailoring'
+import { noBestSelling } from './support/fake-sales-project'
 
 describe('store keys', () => {
   it('are read by the provider from COMMERCETOOLS_STORE_KEYS when the shop config gives none', () => {
@@ -410,7 +411,8 @@ describe('listing prices', () => {
       client as never,
       languageProvider as never,
       noAttributes as never,
-      fakeStores('eu-channel')
+      fakeStores('eu-channel'),
+      noBestSelling
     )
 
     await service.getProductCollection('shirts')

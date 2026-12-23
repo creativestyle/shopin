@@ -38,9 +38,11 @@ async function main() {
     )
   }
   const client = new ServerClientService(new ConfigService()).getClient()
-  const { orders, products } = await new SalesCounter(client, days).reconcile()
+  const reconciled = await new SalesCounter(client, days).reconcile()
   console.log(
-    `Units sold in the last ${days} days reconciled: ${orders} orders, ${products} products.`
+    reconciled
+      ? `Units sold in the last ${days} days reconciled: ${reconciled.orders} orders, ${reconciled.products} products.`
+      : 'Another reconciliation wrote later totals: nothing changed.'
   )
 }
 
