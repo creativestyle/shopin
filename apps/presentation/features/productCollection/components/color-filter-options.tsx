@@ -30,6 +30,7 @@ export function ColorFilterOptions({
             className='flex cursor-pointer flex-col items-center gap-1'
           >
             <div
+              aria-hidden='true'
               className={cn(
                 'size-7 rounded-full border transition-all',
                 isSelected

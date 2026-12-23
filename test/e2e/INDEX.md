@@ -45,6 +45,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - fails a placeholder pale only in a focused field
   - fails a button outline pale only on hover
   - fails button text pale only on hover
+  - fails a menu option with a pale outline, at rest only
+  - fails a menu option whose box inside is pale, at rest only
   - fails pale text of a card under a stretched link
   - fails text over an image that is too dark for some image behind it
 
@@ -330,8 +332,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `withForcedState(page, selector, pseudoClasses, measure)` _(this file only)_ — Runs `measure` with `pseudoClasses` forced on every element `selector` matches, then lets the page go back.
 - `readAccessibilityViolations(page)` — Every WCAG 2.2 A and AA violation of the page as it is now, contrast axe does not measure included, each with its elements.
 - `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule, contrast axe does not measure included; lists each violation with its elements.
-- `CONTRAST_FLAWS`: `paleBorder`, `paleUnderline`, `paleRing`, `bareField`, `paleFill`, `palePlaceholder`, `palePlaceholderOnFocus`, `paleBorderOnHover`, `paleTextOnHover`, `paleTextUnderStretchedLink`, `darkTextOverImage` — The check's own test data: each a flaw it must catch, as CSS laid over the contrast fixture page.
-- `openContrastFixture(page, css)` — Opens a page in colours the check passes, `css` laid over them: a field with a placeholder, an outlined button, a card under a link stretched over it, and a text on a dark panel over an image.
+- `CONTRAST_FLAWS`: `paleBorder`, `paleUnderline`, `paleRing`, `bareField`, `paleFill`, `palePlaceholder`, `palePlaceholderOnFocus`, `paleBorderOnHover`, `paleTextOnHover`, `paleMenuItemOutline`, `paleBoxInMenuItem`, `paleTextUnderStretchedLink`, `darkTextOverImage` — The check's own test data: each a flaw it must catch, as CSS laid over the contrast fixture page.
+- `openContrastFixture(page, css)` — Opens a page in colours the check passes, `css` laid over them: a field with a placeholder, an outlined button, menu options outlined by themselves or by a box inside them, a card under a link stretched over it, and a text on a dark panel over an image.
 
 #### journeys/support/bff-api.ts
 

@@ -61,6 +61,7 @@ export function FilterDropdown({
                     }}
                   >
                     <div
+                      aria-hidden='true'
                       className={cn(
                         'size-7 rounded-full border transition-all',
                         isSelected
@@ -82,22 +83,18 @@ export function FilterDropdown({
                   <DropdownMenu.CheckboxItem
                     key={term.term}
                     checked={isSelected}
-                    className='outline-none'
+                    className={cn(
+                      'flex h-10 min-w-12 cursor-pointer items-center justify-center rounded border px-3 text-sm transition-all outline-none',
+                      isSelected
+                        ? 'border-2 border-gray-950 bg-white font-medium text-gray-950'
+                        : 'border-gray-400 text-gray-700 hover:scale-[1.02] hover:border-gray-950'
+                    )}
                     onSelect={(e) => {
                       e.preventDefault()
                       onToggle(facet.name, term.term)
                     }}
                   >
-                    <div
-                      className={cn(
-                        'flex h-10 min-w-12 cursor-pointer items-center justify-center rounded border px-3 text-sm transition-all',
-                        isSelected
-                          ? 'border-2 border-gray-950 bg-white font-medium text-gray-950'
-                          : 'border-gray-400 text-gray-700 hover:scale-[1.02] hover:border-gray-950'
-                      )}
-                    >
-                      {term.label}
-                    </div>
+                    {term.label}
                   </DropdownMenu.CheckboxItem>
                 )
               })}

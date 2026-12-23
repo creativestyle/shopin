@@ -40,9 +40,9 @@ const TEXT_FIELDS = [
 const TOGGLES =
   'input[type="checkbox"], input[type="radio"], [role="checkbox"], [role="radio"], [role="switch"], [role="slider"]'
 
-/** Buttons, links and dropdown triggers: their edge is checked where they draw an outline. */
+/** Buttons, links, dropdown triggers and menu options: their edge is checked where they, or a decorative box inside them, draw an outline. */
 const BUTTONS =
-  'button, [role="button"], [role="combobox"], a[href], select, input[type="submit"], input[type="button"], input[type="reset"]'
+  'button, [role="button"], [role="combobox"], [role="menuitemcheckbox"], [role="menuitemradio"], a[href], select, input[type="submit"], input[type="button"], input[type="reset"]'
 
 /** The hover pass hovers every control a pointer can rest on, and the frames around fields. */
 const HOVERED = `${TEXT_FIELDS}, ${TOGGLES}, ${BUTTONS}, label, summary, [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [data-a11y-frame]`
@@ -675,12 +675,24 @@ async function readControls(
         }
       }
       for (const button of document.querySelectorAll(buttons)) {
-        if (
-          !button.matches(`${textFields}, ${toggles}`) &&
-          inScope(button) &&
-          edgeOf(button, 'button')
-        ) {
+        if (button.matches(`${textFields}, ${toggles}`) || !inScope(button)) {
+          continue
+        }
+        if (edgeOf(button, 'button')) {
           read(button, 'button')
+          continue
+        }
+        // A decorative box inside it draws the outline, such as a swatch or a checkbox item's box
+        for (const box of button.querySelectorAll('[aria-hidden="true"]')) {
+          if (
+            box.checkVisibility({
+              opacityProperty: true,
+              visibilityProperty: true,
+            }) &&
+            edgeOf(box, 'button')
+          ) {
+            read(box, 'button', `${describe(box)} in ${describe(button)}`)
+          }
         }
       }
 
@@ -846,6 +858,8 @@ export const CONTRAST_FLAWS = {
   palePlaceholderOnFocus: 'input:focus::placeholder { color: #9ca3af }',
   paleBorderOnHover: 'button:hover { border-color: #d1d5db }',
   paleTextOnHover: 'button:hover { color: #d1d5db }',
+  paleMenuItemOutline: '.chip { border-color: #e5e7eb }',
+  paleBoxInMenuItem: '.box { border-color: #e5e7eb }',
   paleTextUnderStretchedLink: 'article p { color: #d1d5db }',
   darkTextOverImage: '.over-image { color: #333 }',
 }
@@ -857,8 +871,9 @@ const FIXTURE_IMAGE = `data:image/svg+xml,${encodeURIComponent(
 
 /**
  * Opens a page in colours the check passes, `css` laid over them: a field with
- * a placeholder, an outlined button, a card under a link stretched over it,
- * and a text on a dark panel over an image.
+ * a placeholder, an outlined button, menu options outlined by themselves or
+ * by a box inside them, a card under a link stretched over it, and a text on a
+ * dark panel over an image.
  */
 export async function openContrastFixture(page: Page, css = '') {
   await page.setContent(`<!doctype html>
@@ -874,6 +889,11 @@ export async function openContrastFixture(page: Page, css = '') {
       button { border: 2px solid #111; background: #fff; color: #111; padding: 8px 16px }
       button:hover { border-color: #111; color: #111 }
       article { position: relative; width: 320px; margin-top: 16px }
+      [role='menuitemcheckbox'] { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 4px 8px; width: fit-content }
+      .chip { border: 1px solid #767676 }
+      .chip:hover { border-color: #111 }
+      .box { width: 16px; height: 16px; border: 1px solid #767676; background: #fff }
+      [role='menuitemcheckbox']:hover .box { border-color: #111 }
       article a { position: absolute; inset: 0 }
       .teaser { position: relative; width: 320px; height: 120px; margin-top: 16px }
       .teaser img { position: absolute; inset: 0 }
@@ -886,6 +906,10 @@ export async function openContrastFixture(page: Page, css = '') {
       <h1>Contrast fixture</h1>
       <label>Promo code <input placeholder="Enter your code"></label>
       <button type="button">Apply</button>
+      <div role="menu" aria-label="Filters">
+        <div role="menuitemcheckbox" aria-checked="false" tabindex="-1" class="chip">M</div>
+        <div role="menuitemcheckbox" aria-checked="true" tabindex="-1"><span class="box" aria-hidden="true"></span>Cotton</div>
+      </div>
       <article><a href="#card" data-stretched-link aria-label="Product card"></a><p>Product name</p></article>
       <div class="teaser"><img src="${FIXTURE_IMAGE}" alt="" width="320" height="120"><p class="over-image">Spring sale</p></div>
     </main>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import CloseIcon from '@/public/icons/close.svg'
@@ -14,11 +14,13 @@ interface BrandSearchInputProps {
 export function BrandSearchInput({ value, onChange }: BrandSearchInputProps) {
   const t = useTranslations('productCollection')
   const id = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
 
   return (
     <div className='relative mb-4'>
       <SearchIcon className='absolute top-1/2 left-3 z-10 h-4 w-4 -translate-y-1/2 text-gray-400' />
       <input
+        ref={inputRef}
         id={id}
         type='text'
         value={value}
@@ -40,7 +42,11 @@ export function BrandSearchInput({ value, onChange }: BrandSearchInputProps) {
       {value && (
         <button
           type='button'
-          onClick={() => onChange('')}
+          onClick={() => {
+            onChange('')
+            // The button unmounts once the field is empty: keep focus in the field
+            inputRef.current?.focus()
+          }}
           aria-label={t('filters.clearSearchByName' as Parameters<typeof t>[0])}
           className='absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center text-gray-400 hover:text-gray-600'
         >

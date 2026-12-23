@@ -1,8 +1,8 @@
 /**
  * The page-level accessibility check, checked: on a page of a field, its
- * placeholder, an outlined button, a card under a stretched link and a text
- * over an image, each flaw the check exists to catch fails it with its own
- * rule, and the page without a flaw passes.
+ * placeholder, an outlined button, outlined menu options, a card under a
+ * stretched link and a text over an image, each flaw the check exists to
+ * catch fails it with its own rule, and the page without a flaw passes.
  */
 
 import {
@@ -134,6 +134,30 @@ test.describe(
         expect(
           (await readAccessibilityViolations(page)).map(({ rule }) => rule)
         ).toEqual(['color-contrast (hover)'])
+      }
+    )
+
+    test(
+      'fails a menu option with a pale outline, at rest only',
+      { tag: TAGS },
+      async ({ page }) => {
+        await openContrastFixture(page, CONTRAST_FLAWS.paleMenuItemOutline)
+
+        expect(
+          (await readAccessibilityViolations(page)).map(({ rule }) => rule)
+        ).toEqual(['boundary-contrast (at rest)'])
+      }
+    )
+
+    test(
+      'fails a menu option whose box inside is pale, at rest only',
+      { tag: TAGS },
+      async ({ page }) => {
+        await openContrastFixture(page, CONTRAST_FLAWS.paleBoxInMenuItem)
+
+        expect(
+          (await readAccessibilityViolations(page)).map(({ rule }) => rule)
+        ).toEqual(['boundary-contrast (at rest)'])
       }
     )
 
