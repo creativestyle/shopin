@@ -29,6 +29,7 @@ export async function register() {
     const shutdownTracing = startTracing('shopin-storefront')
     const { subscribe } = await import('node:diagnostics_channel')
     // Next's own SIGTERM handler closes the server, waits for open requests without a limit, then exits with 143
+    // Known limit: that close comes first and cuts an answer that has ended but is still on its way to a slow client
     process.once('SIGTERM', () => {
       // Best effort: the flush races that exit, and spans of requests still running then are lost
       void shutdownTracing?.()

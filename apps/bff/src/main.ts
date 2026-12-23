@@ -15,7 +15,7 @@ import {
   DEFAULT_CORS_HEADERS,
 } from '@config/constants'
 import cookieParser from 'cookie-parser'
-import type { ServerResponse } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 
 async function bootstrap() {
   // The scrubbing JSON logger from the first line: the start-up checks' lines go through it, also when the start fails
@@ -28,11 +28,15 @@ async function bootstrap() {
   app.useLogger(app.get(Logger))
   // SIGTERM closes the server, then AppModule's shutdown hook flushes the spans
   app.enableShutdownHooks(['SIGTERM', 'SIGINT'])
-  // A closing server still serves its busy keep-alive connections: without this, one client can hold up the exit
-  app.use((_req: unknown, res: ServerResponse, next: () => void) => {
-    if (!app.getHttpServer().listening) {
-      res.setHeader('Connection', 'close')
-    }
+  // Once the server is closing, a connection ends with its answer: kept alive, it would hold up the exit.
+  // This one only: `closeIdleConnections()` would also cut an answer that is still being sent.
+  // Known limits: `server.close()` cuts an ended answer still on its way; a second pipelined request is dropped
+  app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    res.on('finish', () => {
+      if (!app.getHttpServer().listening) {
+        req.socket.destroySoon()
+      }
+    })
     next()
   })
   app.useGlobalFilters(new HttpErrorFilter())
