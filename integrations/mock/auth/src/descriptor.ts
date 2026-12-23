@@ -5,6 +5,7 @@ export const descriptor = defineIntegration({
   name: 'Mock sign-in',
   description:
     'Sign-in, sign-up and password reset with accounts kept in BFF memory. No account needed.',
+  mock: true,
   env: [],
   optionalEnv: ['MOCK_AUTH_TEST_INBOX'],
   options: {},
