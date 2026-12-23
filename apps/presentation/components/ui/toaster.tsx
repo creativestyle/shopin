@@ -70,6 +70,15 @@ const subscribeToModalLayers = (onChange: () => void) => {
   return () => observer.disconnect()
 }
 
+// A phone's on-screen keyboard types into fields only: a key there other than Tab says nothing about a keyboard
+const isKeyboardUse = (event: KeyboardEvent) =>
+  event.key === 'Tab' ||
+  !(
+    event.target instanceof HTMLElement &&
+    (event.target.isContentEditable ||
+      event.target.matches('input, textarea, select'))
+  )
+
 const isShortcut = (event: KeyboardEvent) =>
   event.altKey &&
   !event.ctrlKey &&
@@ -137,7 +146,9 @@ export function Toaster() {
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      usedKeyboard.current = true
+      if (isKeyboardUse(event)) {
+        usedKeyboard.current = true
+      }
       if (event.key === 'Tab') {
         tabBack(event)
         return

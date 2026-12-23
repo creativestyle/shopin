@@ -17,6 +17,7 @@ function Page() {
   return (
     <>
       {hasTrigger && <button type='button'>Save</button>}
+      <input aria-label='E-mail' />
       <button
         type='button'
         onClick={() => setHasTrigger(false)}
@@ -498,6 +499,19 @@ describe('Toaster', () => {
       expect(messageItem()).toHaveFocus()
     })
 
+    it('lets the messages time out again once focus leaves them for the page itself', () => {
+      renderPage()
+      show({ children: TEXT, duration: 7000 })
+      pressShortcut()
+
+      // A click on plain text: focus goes to no element, and no focusin follows
+      act(() => messageItem()!.blur())
+      advance(7000)
+      settle()
+
+      expect(messageItem()).toBeUndefined()
+    })
+
     it('leaves focus where the shopper clicks after a message had it', () => {
       renderPage()
       focus(trigger())
@@ -541,6 +555,29 @@ describe('Toaster', () => {
       show({ children: TEXT })
 
       expect(shortcutLine()).not.toBeInTheDocument()
+    })
+
+    it('shows no shortcut after keys typed into a field, as a phone keyboard sends them', () => {
+      renderPage()
+      const field = screen.getByRole('textbox', { name: 'E-mail' })
+      fireEvent.pointerDown(field)
+      fireEvent.keyDown(field, { key: 'a' })
+
+      fireEvent.keyDown(field, { key: 'Enter' })
+      show({ children: TEXT })
+
+      expect(shortcutLine()).not.toBeInTheDocument()
+    })
+
+    it('names the shortcut after Tab in a field', () => {
+      renderPage()
+      const field = screen.getByRole('textbox', { name: 'E-mail' })
+      fireEvent.pointerDown(field)
+
+      fireEvent.keyDown(field, { key: 'Tab' })
+      show({ children: TEXT })
+
+      expect(shortcutLine()).toBeInTheDocument()
     })
 
     it('shows no shortcut after a pointer press', () => {
