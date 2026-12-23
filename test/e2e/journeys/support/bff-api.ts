@@ -189,6 +189,43 @@ export async function readProductId(
   return product.id
 }
 
+/** Sets the stock of the variant a mock stock fixture's page (`/p/<slug>`) shows, through the mock's back office. */
+export async function setMockStock(
+  api: ReturnType<typeof bffApi>,
+  path: string,
+  availableQuantity: number
+) {
+  const slug = new URL(path, 'http://x').pathname.replace(/^\/p\//, '')
+  const { product } = await api.get<{ product: { variantId: string } }>(
+    `product/slug/${encodeURIComponent(slug)}/page`
+  )
+  await api.post(`mock-commerce/stock/${encodeURIComponent(slug)}`, {
+    variantId: product.variantId,
+    availableQuantity,
+  })
+}
+
+/** Ships an order through the mock's back office: one delivery per address it goes to, each with a tracked parcel. */
+export async function shipMockOrder(
+  api: ReturnType<typeof bffApi>,
+  orderId: string
+) {
+  await api.post(`mock-commerce/orders/${encodeURIComponent(orderId)}/ship`, {
+    deliveries: 1,
+  })
+}
+
+/** Marks a shipped order delivered today through the mock's back office, so its items can be returned. */
+export async function deliverMockOrder(
+  api: ReturnType<typeof bffApi>,
+  orderId: string
+) {
+  await api.post(
+    `mock-commerce/orders/${encodeURIComponent(orderId)}/deliver`,
+    { daysAgo: 0 }
+  )
+}
+
 /** Status of adding one piece of a product to the session's cart, as a product card does: no variant, the store's first. */
 export async function addToCartStatus(
   api: ReturnType<typeof bffApi>,
