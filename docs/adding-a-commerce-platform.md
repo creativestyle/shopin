@@ -24,7 +24,9 @@ In the copy:
   `rate-limited`: a 429, which the shopper gets as a 503 and the circuit breaker does not count; `PortErrorKind`).
   The commercetools one is in `integrations/commercetools/commerce/src/index.ts`. Send your platform's reads through
   `retryingFetch` from `@core/integration-kit`, which retries a network error, 502, 503 and a short 429; pass the
-  name of the header that carries a 429's wait when it is not `Retry-After`.
+  name of the header that carries a 429's wait when it is not `Retry-After`. It sets no timeout: give every call one by
+  its type (a read by id, a query, a write, a token request) in your client, with the values documented next to it, as
+  `integrations/commercetools/core/src/client.ts` does.
 - `src/generators/` and `src/helpers/generateSeed.ts` build the mock's invented data: delete them once nothing
   uses them.
 - `src/__tests__/`: delete `mock-*.spec.ts`, which test the mock's own data. Keep `contract.spec.ts`, with its
@@ -107,6 +109,10 @@ its return). It returns every answer that does not parse, every call that throws
 effect (a line not added, an address not stored, an order not listed). The mock runs it in
 `integrations/mock/commerce/src/__tests__/contract.spec.ts`, which builds the module with Nest's testing module and
 stand-ins for what the BFF provides (language, the commerce session's owner, a logger).
+
+`hungCallContract`, from the same entry, checks your timeouts: a platform that never answers ends the call exactly at
+its timeout, as the kind `timeout`. It is not part of `commerceContract`, so run it once per call type on fake timers,
+as `integrations/commercetools/core/src/__tests__/timeout.spec.ts` does. It needs no account and stays in `test`.
 
 The mock needs no account, so its run is part of `npm run test`. Against a real platform:
 

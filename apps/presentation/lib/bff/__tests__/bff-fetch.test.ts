@@ -41,12 +41,7 @@ describe('bffFetch', () => {
   const originalFetch = global.fetch
 
   beforeEach(() => {
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({}),
-      text: async () => '{}',
-    }) as unknown as typeof fetch
+    global.fetch = jest.fn(async () => new Response('{}'))
   })
 
   afterEach(() => {
@@ -200,6 +195,21 @@ describe('bffFetch', () => {
       const call = bffFetch('http://bff', 'nav').catch((e: unknown) => e)
       end()
       expect(getNetworkErrorCode(await call)).toBe('ETIMEDOUT')
+    })
+
+    it('ends a body that stalls after the headers as a connection timeout', async () => {
+      const { end } = clock()
+      mockFetch().mockResolvedValue(new Response(new ReadableStream()))
+      const call = bffFetch('http://bff', 'nav').catch((e: unknown) => e)
+      await new Promise(setImmediate)
+      end()
+      expect(getNetworkErrorCode(await call)).toBe('ETIMEDOUT')
+    })
+
+    it('leaves the body for the caller to read', async () => {
+      mockFetch().mockResolvedValue(new Response('{"id":"cart"}'))
+      const response = await bffFetch('http://bff', 'cart')
+      expect(await response.json()).toEqual({ id: 'cart' })
     })
 
     it('aborts the request itself at the timeout', async () => {

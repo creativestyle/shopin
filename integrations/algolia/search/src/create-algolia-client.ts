@@ -16,7 +16,8 @@ type Requester = ReturnType<typeof createHttpRequester>
 /**
  * How long one host may take: until its response starts, then until its body is complete. 2 s is the library's
  * default wait for a response on Node, and for a body in its browser build. A host that ran out of time is followed
- * by the next of the four, so a search nobody answers ends after 8 s. Every call here is a read.
+ * by the next of the four, so a search nobody answers ends after 8 s, or 16 s when it first reads the index settings.
+ * Every call here is a read.
  */
 export const ALGOLIA_HOST_TIMEOUT_MS = 2_000
 

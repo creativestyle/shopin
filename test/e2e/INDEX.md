@@ -599,6 +599,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - draft collection BFF calls carry x-next-draft-mode header
   - draft product renders DRAFT: prefixed title (fixture divergence visible)
 
+#### specs/isr/stale-refresh-timeout.spec.ts
+
+- **Refresh of a stale cached read**
+  - closes its connection to a BFF that never answers
+
 #### specs/maintenance/maintenance.spec.ts
 
 - **Maintenance mode**
@@ -695,6 +700,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `maintenanceHeading(page, locale)` — The maintenance page's headline in `locale`.
 - `pageLanguage(page)` — The page's language tag: `<html lang>`, the one element that carries it.
 - `withBypass(path, secret)` — `path` with the bypass secret, as an operator opens it once.
+
+#### helpers/stale-storefront.ts
+
+- `startStaleStorefront()`
 
 #### fixtures.ts
 

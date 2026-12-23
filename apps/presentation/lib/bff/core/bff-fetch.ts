@@ -27,7 +27,7 @@ export type BffFetchOptions = RequestInit & {
 export const BFF_READ_TIMEOUT_MS = 20_000
 /**
  * A BFF write. Longer than the slowest cart write (39 s): giving up first would tell the shopper it failed while it
- * still goes through.
+ * still goes through. A payment start is the exception: when nearly every platform call in it hangs, it can take longer.
  */
 export const BFF_WRITE_TIMEOUT_MS = 60_000
 
@@ -64,6 +64,13 @@ function isSafeOrigin(url: string): boolean {
   } catch {
     return false
   }
+}
+
+/** Waits for the body too: one that stalls after the headers must meet the timeout, not the caller's `json()`. */
+async function fetchWhole(input: Request, init: RequestInit) {
+  const response = await fetch(input, init)
+  await response.clone().arrayBuffer()
+  return response
 }
 
 /**
@@ -126,13 +133,13 @@ export async function bffFetch(
     ? { ...defaultOptions, signal: AbortSignal.any([options.signal, timeout]) }
     : defaultOptions
   const request = new Request(url, { ...init, signal: timeout })
-  // Node holds a Request's signal weakly: garbage collected during the wait, it never aborts the fetch. The wait
-  // ends here either way.
+  // Node holds a Request's signal weakly: garbage collected during the wait, it never aborts the fetch or its body.
+  // The wait for both ends here either way.
   const timedOut = new Promise<never>((_, reject) =>
     timeout.addEventListener('abort', () => reject(request.signal.reason))
   )
   try {
-    return await Promise.race([fetch(request, init), timedOut])
+    return await Promise.race([fetchWhole(request, init), timedOut])
   } catch (error) {
     // Read as a BFF that cannot be reached (bff-unreachable-error.ts), like a connection that times out
     throw timeout.aborted
