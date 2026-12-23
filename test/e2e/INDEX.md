@@ -296,6 +296,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `logged(text, type)` _(this file only)_
 - `uncaught(error)` _(this file only)_
 - `reported(events)` _(this file only)_ — What the report holds after the browser sent these events.
+- `summarised(tests)` _(this file only)_ — The lines of the CI summary's section on console errors, if any, for tests given as what each attempt attached.
 
 #### journeys/support/cookies.ts
 
@@ -557,6 +558,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `collectConsoleErrors(context)` — Collects the context's `console.error` messages, except missing translations, and its uncaught errors; the returned function attaches them to the test's report. It fails no test: some cause errors on purpose.
 - `contextWithConsoleErrors({ context }, use, testInfo)` — The `context` fixture of both suites: the test's own browser, its console errors attached at the end.
+- `LOG_ERRORS` — A browser script that logs an error, a missing translation as next-intl reports it, and an uncaught error. Run it on a blank page, where the shop logs nothing; it is done once the uncaught error is thrown.
+- `storageStateExpectingLoggedErrors({ storageState }, use, { attachments })` — A `storageState` fixture that checks, after the test, that its report holds the errors of `LOG_ERRORS` and not the missing translation. `context` attaches them when it ends, and it depends on `storageState`, which ends later.
 
 ## Platform
 

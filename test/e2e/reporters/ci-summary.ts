@@ -1,7 +1,8 @@
 /**
  * Writes a run summary to the GitHub job summary ($GITHUB_STEP_SUMMARY):
  * counts per outcome, and every flaky, failed or not-run test by name, so a
- * test that passed only on retry is visible instead of looking green.
+ * test that passed only on retry is visible instead of looking green. Then the
+ * errors the browser logged (console-errors.ts), which fail no test.
  */
 
 import { appendFileSync } from 'node:fs'
@@ -21,6 +22,54 @@ const HEADINGS: Record<Outcome, string> = {
   expected: 'Passed',
 }
 
+const MAX_ERRORS = 20
+const MAX_ERROR_LENGTH = 200
+
+/** One entry of a `console errors` attachment: the error's text, then the addresses it came from. */
+const LOGGED_ERROR = /([^]*?)\n {2}page: .*\n {2}source: .*(?:\n\n|$)/g
+
+const title = (test: TestCase) => test.titlePath().filter(Boolean).join(' › ')
+
+/**
+ * An error's first line as Markdown code. The summary is public and the text comes from a page: addresses lose
+ * their query and fragment, which can carry tokens, and no backtick can end the code.
+ */
+function errorLine(text: string) {
+  const line = text
+    .trim()
+    .split(/[\r\n]/)[0]
+    .replace(/(\/[^\s?#]*)[?#]\S*/g, '$1')
+    .replaceAll('`', "'")
+  const cut = line.length > MAX_ERROR_LENGTH
+  return `\`${line.slice(0, MAX_ERROR_LENGTH) || '(no text)'}${cut ? '…' : ''}\``
+}
+
+/** The section on console errors: each error once, with how many tests logged it in any attempt; most tests first. */
+function consoleErrorSection(tests: Iterable<TestCase>) {
+  const testsByError = new Map<string, TestCase[]>()
+  for (const test of tests) {
+    const logged = test.results
+      .flatMap(({ attachments }) => attachments)
+      .filter(({ name }) => name.startsWith('console errors'))
+      .flatMap(({ body }) => [...String(body).matchAll(LOGGED_ERROR)])
+    for (const error of new Set(logged.map(([, text]) => errorLine(text)))) {
+      testsByError.set(error, [...(testsByError.get(error) ?? []), test])
+    }
+  }
+  const lines = [...testsByError]
+    .sort(([, a], [, b]) => b.length - a.length)
+    .map(
+      ([error, on]) =>
+        `- ${error} — tests: ${on.length}, such as ${title(on[0])}`
+    )
+  if (lines.length > MAX_ERRORS) {
+    lines.push(`- Left out: ${lines.splice(MAX_ERRORS).length} more`)
+  }
+  return lines.length
+    ? ['', '### Console errors (no test fails for them)', '', ...lines]
+    : []
+}
+
 export default class CiSummaryReporter implements Reporter {
   private readonly tests = new Map<TestCase, TestResult>()
 
@@ -35,8 +84,6 @@ export default class CiSummaryReporter implements Reporter {
       byOutcome.set(outcome, [...(byOutcome.get(outcome) ?? []), test])
     }
 
-    const title = (test: TestCase) =>
-      test.titlePath().filter(Boolean).join(' › ')
     const skipReason = (test: TestCase) =>
       test.annotations.find((a) => a.type === 'skip')?.description
 
@@ -59,6 +106,8 @@ export default class CiSummaryReporter implements Reporter {
         lines.push(`- ${title(test)}${reason ? ` — ${reason}` : ''}`)
       }
     }
+
+    lines.push(...consoleErrorSection(this.tests.keys()))
 
     const summary = `${lines.join('\n')}\n`
     if (process.env.GITHUB_STEP_SUMMARY) {

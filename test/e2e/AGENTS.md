@@ -194,7 +194,8 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 Platform shared code is `helpers/`, `fixtures.ts` and `mock-bff/fixtures.ts`.
 
 Both suites attach the errors the browser logs to the test's report as `console errors`, and never fail
-a test for them (`console-errors.ts`).
+a test for them (`console-errors.ts`). The CI job summary lists each error's first line with the number
+of tests that logged it (`reporters/ci-summary.ts`).
 
 ### Selectors
 
