@@ -128,6 +128,34 @@ describe('CartSummary', () => {
     expect(screen.queryByText('cart.summary.discount')).not.toBeInTheDocument()
   })
 
+  it("shows the cart's tax, in its currency, after the order discount", () => {
+    render(
+      <CartSummary
+        cart={createCart({
+          tax: eur(479),
+          discountAmount: eur(350),
+          discountOnTotal: eur(350),
+        })}
+      />
+    )
+
+    const tax = screen.getByText('cart.summary.tax')
+    expect(tax.parentElement).toHaveTextContent('€4.79')
+    expect(screen.getByText('cart.summary.orderDiscount')).toAppearBefore(tax)
+  })
+
+  it('shows a tax of 0', () => {
+    render(<CartSummary cart={createCart({ tax: eur(0) })} />)
+
+    expect(rowOf('cart.summary.tax')).toHaveTextContent('€0.00')
+  })
+
+  it('hides the tax row without a tax', () => {
+    render(<CartSummary cart={createCart()} />)
+
+    expect(screen.queryByText('cart.summary.tax')).not.toBeInTheDocument()
+  })
+
   it('shows a placeholder for shipping until a method is chosen', () => {
     render(<CartSummary cart={createCart()} />)
 
