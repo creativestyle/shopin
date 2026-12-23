@@ -35,7 +35,7 @@ import type {
 } from '@core/contracts/auth/forgot-password'
 import type {
   ResetPasswordRequest,
-  ResetPasswordResponse,
+  ResetPasswordResult,
 } from '@core/contracts/auth/reset-password'
 import type {
   ChangeCustomerEmailRequest,
@@ -291,6 +291,7 @@ export interface CustomerService {
   updateCustomer(
     updateCustomerRequest: UpdateCustomerRequest
   ): Promise<CustomerResponse>
+  /** Also ends every session the platform's own sign-in opened for this customer, on every device. */
   changeCustomerPassword(
     changeCustomerPasswordRequest: ChangeCustomerPasswordRequest
   ): Promise<void>
@@ -310,6 +311,14 @@ export interface CustomerAddressService {
   setDefaultBillingAddress(addressId: string): Promise<void>
 }
 
+/** One sign-in, as the list of ended sessions knows it (times in ms since epoch). */
+export interface SignInSession {
+  id: string
+  startedAt: number
+  /** Past this the BFF refuses the session under any configured lifetime, so the list need not keep it any longer */
+  expiresAt: number
+}
+
 /**
  * Finds or creates the commerce customer for a signed-in identity from an outside identity provider (a platform's
  * own sign-in hands its customer over instead). The external id is `<provider>|<subject>`.
@@ -327,6 +336,13 @@ export interface CustomerLinkService {
    * the customer's active cart by `mergeGuestCart` (`@core/integration-kit`).
    */
   adoptGuest(anonymousId: string, customerId: string): Promise<void>
+  /**
+   * Puts a session on the customer's list of ended sessions; without `session`, every one started until now. Two at
+   * once both count. Only for outside sign-ins: a platform's own ends its tokens instead.
+   */
+  endSessions(customerId: string, session?: SignInSession): Promise<void>
+  /** Asked on each signed-in request; an error, never `false`, when the list can't be read. */
+  isSessionEnded(customerId: string, session: SignInSession): Promise<boolean>
 }
 
 export interface LoginService {
@@ -342,10 +358,12 @@ export interface RegisterService {
 }
 
 export interface LogoutService {
+  /** Throws when the provider did not revoke the tokens: the BFF logs it and signs the shopper out anyway. */
   logout(logoutRequest: LogoutRequest): Promise<void>
 }
 
 export interface RefreshTokenService {
+  /** UnauthorizedException when the provider refuses the refresh token: the BFF then ends the session. */
   refreshToken(
     refreshTokenRequest: RefreshTokenRequest
   ): Promise<RefreshTokenResponse>
@@ -499,9 +517,13 @@ export interface ForgotPasswordService {
 }
 
 export interface ResetPasswordService {
+  /**
+   * A platform's own sign-in also ends every session of the customer. An outside one names the person (`externalId`),
+   * and the BFF ends them.
+   */
   resetPassword(
     resetPasswordRequest: ResetPasswordRequest
-  ): Promise<ResetPasswordResponse>
+  ): Promise<ResetPasswordResult>
 }
 
 // All main services record - add new services here and they'll be available to all providers

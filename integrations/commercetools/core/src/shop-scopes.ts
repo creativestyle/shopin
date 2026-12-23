@@ -27,6 +27,8 @@ const OUTSIDE_SIGN_IN: readonly Need[] = [
   'manage_shopping_lists',
   // shipping methods for a cart
   ['view_shipping_methods', 'view_orders'],
+  // the list of ended sessions, a Custom Object per customer
+  'manage_key_value_documents',
 ]
 
 /**

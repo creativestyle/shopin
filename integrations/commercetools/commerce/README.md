@@ -34,10 +34,11 @@ Each payment the shopper starts is a commercetools Payment of the cart, by the p
 
 Only when the shop can serve a request without commercetools' own sign-in (an outside sign-in provider, or no sign-in at all), since commerce then acts for the shopper through the project API:
 
-| Scopes                                   | Used for                    |
-| ---------------------------------------- | --------------------------- |
-| `manage_shopping_lists`                  | Wishlists                   |
-| `view_shipping_methods` or `view_orders` | Shipping methods for a cart |
+| Scopes                                   | Used for                                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `manage_shopping_lists`                  | Wishlists                                                                                        |
+| `view_shipping_methods` or `view_orders` | Shipping methods for a cart                                                                      |
+| `manage_key_value_documents`             | The list of ended sessions, a Custom Object per customer ([Sessions](../../../docs/sessions.md)) |
 
 Only when `CART_WRITABLE_FIELDS` names a field (see [Cart fields](#cart-fields)):
 
@@ -192,6 +193,15 @@ SHOPin has no service tool of its own: service staff find a customer in the comm
 [Customer Search](https://docs.commercetools.com/api/customers-overview) is off by default. Turn it on in the customer list with **Index my customers now** ([Index Customers for search](https://docs.commercetools.com/merchant-center/customers#index-customers-for-search)), or through the Project API with the [Change Customer Search Status](https://docs.commercetools.com/api/projects/project) update action, which needs the `manage_project_settings` scope: use an API client of its own for it, never the client the BFF uses. Indexing runs in the background and takes a few minutes; searches fail until it is done. It switches itself off after 30 days without a customer search; turn it on again the same way. Check its status with [Get indexing status of Customer Search](https://docs.commercetools.com/api/projects/customer-search) (`GET /{projectKey}/customers/search/indexing-status`).
 
 commercetools meant Customer Search for the back office, not for the storefront, so SHOPin offers shoppers no customer search and the BFF never calls it.
+
+## Password change
+
+A password change checks the current password, then sets the new one through commercetools' password reset flow, which is documented to end the customer's access and refresh tokens on every device. For a shop that sends mails on commercetools messages:
+
+- `CustomerPasswordUpdated` arrives with `reset: true`, as after a reset by e-mail.
+- `CustomerPasswordTokenCreated` arrives too, without the token's `value`: the token lives 61 minutes, and commercetools includes the value only up to 60. Send no reset link for a message without a `value`.
+
+A customer limited to specific stores (`Customer.stores`) is not covered: the shop signs in, and changes passwords, through commercetools' endpoints for global customers only.
 
 ## commercetools limits
 

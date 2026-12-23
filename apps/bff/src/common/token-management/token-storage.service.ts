@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import { Inject, Injectable, Logger, Scope } from '@nestjs/common'
 import { z } from 'zod'
 import type { TokenFields } from '@core/contracts/auth/login'
+import type { SignInSession } from '@core/contracts/core/data-source-interfaces'
 import {
   formatSessionCookie,
   parseSessionCookie,
@@ -11,6 +12,7 @@ import {
 import { TokenEncryptionService } from './token-encryption.service'
 import { CookieService } from '../storage/cookie.service'
 import { SELECTION, type RequestSelection } from '../../shop/shop'
+import { SESSION_MAX_LIFETIME, sessionMaxLifetime } from './session-lifetime'
 
 /** One auth integration's provider tokens: only ever inside the encrypted session cookie. */
 const VaultSchema = z.object({
@@ -25,14 +27,25 @@ const VaultSchema = z.object({
 /** The commerce customer linked at sign-in, per commerce integration, and the auth integration it came from. */
 const LinkSchema = z.object({ customerId: z.string(), via: z.string() })
 
+/** A sign-in's id and start, which a refresh keeps: what ends it after the maximum lifetime, or by its id */
+const SignInSchema = z.object({ id: z.string(), startedAt: z.number() })
+
 const SessionSchema = z.object({
   vault: z.record(z.string(), VaultSchema),
+  signIns: z.record(z.string(), SignInSchema).default({}),
   customers: z.record(z.string(), LinkSchema).default({}),
   /** A guest's anonymous id per commerce integration, for a sign-in that is not the platform's own */
   guests: z.record(z.string(), z.string()).default({}),
 })
 
 type Session = z.infer<typeof SessionSchema>
+
+const emptySession = (): Session => ({
+  vault: {},
+  signIns: {},
+  customers: {},
+  guests: {},
+})
 
 /** What a browser keeps per cookie, name, value and attributes together. */
 export const SESSION_COOKIE_MAX_BYTES = 4096
@@ -52,6 +65,7 @@ const cookieBytes = (value: string) =>
 /** Ends one sign-in: its tokens, and the customers it linked. */
 function dropSignIn(session: Session, authId: string) {
   delete session.vault[authId]
+  delete session.signIns[authId]
   for (const [commerce, link] of Object.entries(session.customers)) {
     if (link.via === authId) {
       delete session.customers[commerce]
@@ -77,13 +91,18 @@ export class TokenStorageService {
   constructor(
     private readonly cookieService: CookieService,
     private readonly tokenEncryptionService: TokenEncryptionService,
-    @Inject(SELECTION) { selection }: RequestSelection
+    @Inject(SELECTION) { selection }: RequestSelection,
+    @Inject(SESSION_MAX_LIFETIME)
+    private readonly maxLifetime = sessionMaxLifetime(undefined)
   ) {
     this.authId = selection.auth ?? 'none'
     this.commerceId = selection.commerce!
   }
 
-  /** Read once per request; a missing, tampered or old-format cookie is an empty session. */
+  /**
+   * Read once per request; a missing, tampered or old-format cookie is an empty session, and the active sign-in is
+   * gone once past the maximum lifetime (or without a start: from before sign-ins had one).
+   */
   private load(): Promise<Session> {
     this.session ??= (async () => {
       for (const name of OLD_TOKEN_COOKIES) {
@@ -94,19 +113,27 @@ export class TokenStorageService {
       const value = this.cookieService.getCookie(SESSION_COOKIE_NAME)
       const parsed = value && parseSessionCookie(value)
       if (!parsed) {
-        return { vault: {}, customers: {}, guests: {} }
+        return emptySession()
       }
       try {
-        return SessionSchema.parse(
+        const session = SessionSchema.parse(
           await this.tokenEncryptionService.decrypt(parsed.encrypted)
         )
+        const startedAt = session.signIns[this.authId]?.startedAt ?? 0
+        if (
+          session.vault[this.authId]?.isAuthenticated &&
+          startedAt + this.maxLifetime <= Date.now()
+        ) {
+          dropSignIn(session, this.authId)
+        }
+        return session
       } catch (error) {
         // The reason only: the cookie value stays out of the logs
         this.logger.warn(
           `Session cookie cleared: decryption or validation failed (${error instanceof Error ? error.message : 'unknown error'})`
         )
         this.cookieService.clearCookie(SESSION_COOKIE_NAME)
-        return { vault: {}, customers: {}, guests: {} }
+        return emptySession()
       }
     })()
     return this.session
@@ -202,10 +229,17 @@ export class TokenStorageService {
     }))
   }
 
+  /** A new session: signed in, its lifetime starts now. */
   async setTokens(
     tokens: TokenFields,
     isAuthenticated: boolean
   ): Promise<void> {
+    const { signIns } = await this.load()
+    if (isAuthenticated) {
+      signIns[this.authId] = { id: randomUUID(), startedAt: Date.now() }
+    } else {
+      delete signIns[this.authId]
+    }
     // A failed encryption writes nothing: the session stays as it was
     await this.update(() => ({
       accessToken: tokens.accessToken,
@@ -222,7 +256,7 @@ export class TokenStorageService {
 
   /** Sign-out: ends the session of every integration. */
   clearAllTokens(): void {
-    this.session = Promise.resolve({ vault: {}, customers: {}, guests: {} })
+    this.session = Promise.resolve(emptySession())
     this.cookieService.clearCookie(SESSION_COOKIE_NAME)
   }
 
@@ -239,6 +273,23 @@ export class TokenStorageService {
   async getLinkedCustomerId(): Promise<string | undefined> {
     const link = (await this.load()).customers[this.commerceId]
     return link?.via === this.authId ? link.customerId : undefined
+  }
+
+  /** The active sign-in with its linked customer, as the list of ended sessions names it; none for a guest. */
+  async getSignIn(): Promise<
+    { customerId: string; session: SignInSession } | undefined
+  > {
+    const signIn = (await this.load()).signIns[this.authId]
+    const customerId = await this.getLinkedCustomerId()
+    return signIn && customerId
+      ? {
+          customerId,
+          session: {
+            ...signIn,
+            expiresAt: signIn.startedAt + REFRESH_TOKEN_MAX_AGE,
+          },
+        }
+      : undefined
   }
 
   /** The guest's anonymous id for the active commerce integration, if any. */

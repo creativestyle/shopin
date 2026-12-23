@@ -93,6 +93,7 @@ describe('TokenStorageService: one session cookie', () => {
   it('drops an expired access token but keeps the refresh token and the signed-in status', async () => {
     const { service } = createService(
       sessionCookie({
+        signIns: { mock: { id: 's1', startedAt: Date.now() } },
         vault: {
           mock: {
             accessToken: 'a1',
@@ -255,5 +256,90 @@ describe('TokenStorageService: one session cookie', () => {
     await expect(
       createService(cookie).service.getLinkedCustomerId()
     ).resolves.toBe('mock-customer-1')
+  })
+})
+
+describe('TokenStorageService: the maximum lifetime of a sign-in', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const START = Date.now()
+  const at = (days: number) =>
+    jest.spyOn(Date, 'now').mockReturnValue(START + days * DAY)
+  afterEach(() => jest.restoreAllMocks())
+
+  async function signedInCookie() {
+    at(0)
+    const { service, jar } = createService()
+    await service.setTokens(
+      { accessToken: 'a1', refreshToken: 'r1', expiresIn: 60 },
+      true
+    )
+    await service.linkCustomer('c1')
+    return jar.get('session')!
+  }
+
+  it('ends it 30 days after the sign-in: no tokens, no customer, a guest', async () => {
+    const cookie = await signedInCookie()
+
+    at(29.9)
+    await expect(createService(cookie).service.getAuthStatus()).resolves.toBe(
+      true
+    )
+    at(30)
+    const { service } = createService(cookie)
+    await expect(service.getAuthStatus()).resolves.toBeUndefined()
+    await expect(service.getRefreshToken()).resolves.toBeUndefined()
+    await expect(service.getLinkedCustomerId()).resolves.toBeUndefined()
+    await expect(service.getSignIn()).resolves.toBeUndefined()
+  })
+
+  it('counts from the sign-in, whatever was refreshed since', async () => {
+    const cookie = await signedInCookie()
+    at(29)
+    const refreshed = createService(cookie)
+    const signIn = await refreshed.service.getSignIn()
+    await refreshed.service.setAccessToken('a2', 60, true)
+    await refreshed.service.setRefreshToken('r2')
+
+    const { service } = createService(refreshed.jar.get('session'))
+    await expect(service.getSignIn()).resolves.toEqual(signIn)
+    at(30)
+    await expect(
+      createService(refreshed.jar.get('session')).service.getAuthStatus()
+    ).resolves.toBeUndefined()
+  })
+
+  it('gives each sign-in an id of its own, with its start and end', async () => {
+    const [a, b] = [await signedInCookie(), await signedInCookie()]
+    const [first, second] = await Promise.all(
+      [a, b].map((cookie) => createService(cookie).service.getSignIn())
+    )
+    expect(first).toEqual({
+      customerId: 'c1',
+      session: {
+        id: expect.any(String),
+        startedAt: START,
+        expiresAt: START + 200 * DAY, // the longest lifetime a shop can set, not its own
+      },
+    })
+    expect(second!.session.id).not.toBe(first!.session.id)
+  })
+
+  it('leaves nothing of an ended sign-in in a cookie that lives on', async () => {
+    const { service, jar } = createService(await signedInCookie())
+    await service.ensureAnonymousId()
+    await service.clearTokens()
+    expect(sessionOf(jar).signIns).toEqual({})
+  })
+
+  it('refuses a signed-in cookie without a start; a guest has none and stays', async () => {
+    const vault = (isAuthenticated: boolean) => ({
+      vault: { mock: { refreshToken: 'r1', isAuthenticated } },
+    })
+    const old = createService(sessionCookie(vault(true))).service
+    await expect(old.getRefreshToken()).resolves.toBeUndefined()
+
+    const guest = createService(sessionCookie(vault(false))).service
+    await expect(guest.getRefreshToken()).resolves.toBe('r1')
+    await expect(guest.getSignIn()).resolves.toBeUndefined()
   })
 })

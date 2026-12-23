@@ -66,6 +66,14 @@ export const CSRF_TOKEN_HEADER_NAME = 'X-CSRF-Token'
 export const REFRESH_TOKEN_MAX_AGE = 200 * 24 * 60 * 60 * 1000
 
 /**
+ * How long a sign-in lasts at most, counted from the sign-in (SESSION_MAX_LIFETIME_HOURS): 30 days unless set, and
+ * never longer than the session cookie
+ */
+export const SESSION_MAX_LIFETIME_DEFAULT_HOURS = 30 * 24
+export const SESSION_MAX_LIFETIME_LIMIT_HOURS =
+  REFRESH_TOKEN_MAX_AGE / (60 * 60 * 1000)
+
+/**
  * CSRF token configuration
  */
 export const CSRF_TOKEN_SIZE_BYTES = 32

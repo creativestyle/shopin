@@ -50,4 +50,8 @@ one to start from, but it is the mock's own sign-in. In a copy for an outside si
 - drop `@integrations/mock-core` (another vendor's core, which the boundary lint refuses) and its module: accounts
   live at your provider;
 - send no `handover`: the BFF ignores it from a sign-in that does not require the configured commerce;
-- report `emailVerified` as your provider knows it: the BFF links by e-mail only when it is verified.
+- report `emailVerified` as your provider knows it: the BFF links by e-mail only when it is verified;
+- throw from `logout` when the provider did not revoke the tokens (the BFF logs it and signs the shopper out anyway),
+  and throw `UnauthorizedException` from `refreshToken` when it refuses the token (the BFF ends the session);
+- answer `externalId`, `<provider>|<subject>`, from `resetPassword`: the BFF then ends that person's sessions on every
+  device, and never sends it to the browser. [Sessions](sessions.md) has the whole model.

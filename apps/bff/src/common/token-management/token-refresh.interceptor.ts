@@ -32,15 +32,41 @@ export class TokenRefreshInterceptor implements NestInterceptor<
     context: ExecutionContext,
     next: CallHandler<unknown>
   ): Observable<unknown> | Promise<Observable<unknown>> {
-    return from(this.proactiveRefresh(context)).pipe(
-      switchMap(() => next.handle() as unknown as Observable<unknown>),
-      catchError((error) => {
-        if (this.isUnauthorizedError(error)) {
-          return this.handleUnauthorizedError(context, error, next)
-        }
-        return throwError(() => error)
-      })
+    const handled = () =>
+      from(this.proactiveRefresh(context)).pipe(
+        switchMap(() => next.handle() as unknown as Observable<unknown>),
+        catchError((error) => {
+          if (this.isUnauthorizedError(error)) {
+            return this.handleUnauthorizedError(context, error, next)
+          }
+          return throwError(() => error)
+        })
+      )
+    // Outside the catch above: a failed check fails the request, and is never refreshed and replayed past it
+    return from(this.dropEndedSession()).pipe(
+      switchMap(handled)
     ) as unknown as Observable<unknown>
+  }
+
+  /**
+   * An outside sign-in's tokens say nothing to commerce, so commerce's list says whether its session was ended: one
+   * read per request. A platform's own sign-in needs none, its platform refuses the revoked tokens.
+   */
+  private async dropEndedSession(): Promise<void> {
+    const signIn = await this.tokenStorageService.getSignIn()
+    if (!signIn || this.dataSourceFactory.isPlatformSignIn()) {
+      return
+    }
+    const { customerLinkService } = this.dataSourceFactory.getServices()
+    if (
+      await customerLinkService.isSessionEnded(
+        signIn.customerId,
+        signIn.session
+      )
+    ) {
+      await this.tokenStorageService.clearTokens()
+      await this.cartIdService.deleteAllCartIds()
+    }
   }
 
   protected async proactiveRefresh(context?: ExecutionContext): Promise<void> {

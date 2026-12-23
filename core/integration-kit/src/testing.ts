@@ -748,6 +748,30 @@ export async function commerceContract({
     const found = await links.findByExternalId(`contract|${run}-second`)
     expect(found?.id === customer.id, 'the second id finds no customer')
   })
+  // The list of ended sessions: one by its id, then every one started until now
+  await check('endSessions', undefined, async () => {
+    const session = (id: string, startedAt = Date.now() - 1000) => ({
+      id: `${id}-${run}`,
+      startedAt,
+      expiresAt: Date.now() + 60_000,
+    })
+    const ended = (s: ReturnType<typeof session>) =>
+      links.isSessionEnded(customer.id, s)
+    const [first, second] = [session('first'), session('second')]
+    expect(!(await ended(first)), 'a session is ended before anyone ended it')
+    await links.endSessions(customer.id, first)
+    expect(await ended(first), 'the ended session is not ended')
+    expect(!(await ended(second)), 'another session is ended too')
+    await links.endSessions(customer.id)
+    expect(
+      (await ended(first)) && (await ended(second)),
+      'not every session is ended'
+    )
+    expect(
+      !(await ended(session('later', Date.now() + 60_000))),
+      'a session started afterwards is ended'
+    )
+  })
   await check('adoptGuest', undefined, () =>
     links.adoptGuest(`contract-guest-${run}`, customer.id)
   )

@@ -1,11 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { randomUUID } from 'crypto'
 import type { Identity } from '@core/contracts/auth/identity'
-import type { CustomerLinkService as CustomerLinkPort } from '@core/contracts/core/data-source-interfaces'
+import type {
+  CustomerLinkService as CustomerLinkPort,
+  SignInSession,
+} from '@core/contracts/core/data-source-interfaces'
 import {
   findCustomerByEmail,
   findCustomerByExternalId,
   getCustomer,
+  isSessionEnded,
+  markSessionEnded,
   saveCustomer,
   signedIn,
 } from '@integrations/mock-core'
@@ -54,5 +59,13 @@ export class CustomerLinkService implements CustomerLinkPort {
     }
     // One external id per customer, as on commercetools: linking another provider replaces the first
     saveCustomer({ ...customer, externalId })
+  }
+
+  async endSessions(customerId: string, session?: SignInSession) {
+    markSessionEnded(customerId, session)
+  }
+
+  async isSessionEnded(customerId: string, session: SignInSession) {
+    return isSessionEnded(customerId, session)
   }
 }

@@ -10,16 +10,28 @@ import { ServerClientService } from '@integrations/commercetools-core'
 import { MyCustomerApiResponseSchema } from '../schemas/customer'
 import { mapUpdateCustomerRequestToActions } from '../helpers/customer-update-actions'
 import { mapCustomerToResponse } from '../mappers/customer'
-import {
-  isConcurrentModificationError,
-  isDuplicateEmailError,
-} from '@integrations/commercetools-core'
-import { isInvalidCurrentPasswordError } from '../helpers/is-invalid-current-password-error'
+import { isDuplicateEmailError } from '@integrations/commercetools-core'
 import { isInvalidCredentialsError } from '../helpers/is-invalid-credentials-error'
 import { hasStatusCode } from '../helpers/has-status-code'
 import { InvalidCurrentPasswordException } from '../exceptions/invalid-current-password.exception'
 import { EmailInUseException } from '../exceptions/email-in-use.exception'
 import { EmailUnchangedException } from '../exceptions/email-unchanged.exception'
+
+/**
+ * commercetools puts a password token's value into the CustomerPasswordTokenCreated message when the token lives 60
+ * minutes or less; this one is for the shop's own use, at once, so no mailer may see it.
+ */
+const OWN_PASSWORD_TOKEN_TTL_MINUTES = 61
+
+/** The error without the request it carries, whose body holds a password or a token. */
+function withoutRequest(error: unknown): unknown {
+  for (const e of [error, (error as { error?: unknown } | null)?.error]) {
+    if (typeof e === 'object' && e !== null) {
+      delete (e as { originalRequest?: unknown }).originalRequest
+    }
+  }
+  return error
+}
 
 @Injectable({ scope: Scope.REQUEST })
 export class CommercetoolsCustomerService {
@@ -122,44 +134,30 @@ export class CommercetoolsCustomerService {
     )
   }
 
-  async changeCustomerPassword(
-    changeCustomerPasswordRequest: ChangeCustomerPasswordRequest
-  ): Promise<void> {
+  /**
+   * Checks the current password, then sets the new one through the reset flow: commercetools documents only for a
+   * reset that it ends every access and refresh token of the customer. A step that fails leaves the old password.
+   */
+  async changeCustomerPassword({
+    currentPassword,
+    newPassword,
+  }: ChangeCustomerPasswordRequest): Promise<void> {
+    const { email } = await this.getCurrentCustomer()
+    await this.verifyPassword(email, currentPassword)
+
+    const customers = this.serverClientService.getClient().customers()
     try {
-      await this.postPasswordChange(changeCustomerPasswordRequest).catch(
-        (error: unknown) => {
-          if (!isConcurrentModificationError(error)) {
-            throw error
-          }
-          // Customer changed since its version was read; retry once with a fresh one
-          return this.postPasswordChange(changeCustomerPasswordRequest)
-        }
-      )
-    } catch (error) {
-      if (isInvalidCurrentPasswordError(error)) {
-        throw new InvalidCurrentPasswordException()
-      }
-      throw error
+      const { body: token } = await customers
+        .passwordToken()
+        .post({ body: { email, ttlMinutes: OWN_PASSWORD_TOKEN_TTL_MINUTES } })
+        .execute()
+      await customers
+        .passwordReset()
+        .post({ body: { tokenValue: token.value, newPassword } })
+        .execute()
+    } catch (error: unknown) {
+      throw withoutRequest(error)
     }
-  }
-
-  private async postPasswordChange(
-    changeCustomerPasswordRequest: ChangeCustomerPasswordRequest
-  ): Promise<void> {
-    const client = await this.userClientService.getClient()
-    const currentCustomer = await this.getCurrentCustomer()
-
-    await client
-      .me()
-      .password()
-      .post({
-        body: {
-          currentPassword: changeCustomerPasswordRequest.currentPassword,
-          newPassword: changeCustomerPasswordRequest.newPassword,
-          version: currentCustomer.version,
-        },
-      })
-      .execute()
   }
 
   private async verifyPassword(email: string, password: string): Promise<void> {
@@ -173,7 +171,7 @@ export class CommercetoolsCustomerService {
       if (isInvalidCredentialsError(error)) {
         throw new InvalidCurrentPasswordException()
       }
-      throw error
+      throw withoutRequest(error)
     }
   }
 }

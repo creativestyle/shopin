@@ -1,9 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { Identity } from '@core/contracts/auth/identity'
-import type { CustomerLinkService as CustomerLinkPort } from '@core/contracts/core/data-source-interfaces'
+import type {
+  CustomerLinkService as CustomerLinkPort,
+  SignInSession,
+} from '@core/contracts/core/data-source-interfaces'
 import type { Cart, CartUpdateAction } from '@commercetools/platform-sdk'
 import { mergeGuestCart } from '@core/integration-kit'
-import { ServerClientService } from '@integrations/commercetools-core'
+import {
+  isConcurrentModificationError,
+  ServerClientService,
+} from '@integrations/commercetools-core'
+import { hasStatusCode } from '../helpers/has-status-code'
 
 /** A cart's own lines (not gifts a discount adds), as the guest-cart rule compares them, with their channels. */
 const mergeableLines = (cart: Cart) =>
@@ -26,6 +33,15 @@ const mergeableLines = (cart: Cart) =>
         supplyChannel,
       })
     )
+
+/** One Custom Object per customer (its key), written for outside sign-ins only. */
+const ENDED_SESSIONS_CONTAINER = 'shopin-ended-sessions'
+type EndedSessions = {
+  /** Each ended session's id, with the time it would have expired anyway */
+  sessions: Record<string, number>
+  /** Every session started until then is ended */
+  allUntil?: number
+}
 
 const channel = ({ id }: { id: string }) => ({ typeId: 'channel' as const, id })
 
@@ -259,5 +275,73 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
         },
       })
       .execute()
+  }
+
+  private async endedSessions(customerId: string) {
+    try {
+      const { body } = await this.serverClientService
+        .getClient()
+        .customObjects()
+        .withContainerAndKey({
+          container: ENDED_SESSIONS_CONTAINER,
+          key: customerId,
+        })
+        .get()
+        .execute()
+      return { version: body.version, value: body.value as EndedSessions }
+    } catch (error) {
+      if (hasStatusCode(error) && error.statusCode === 404) {
+        return undefined
+      }
+      throw error
+    }
+  }
+
+  async isSessionEnded(customerId: string, session: SignInSession) {
+    const ended = (await this.endedSessions(customerId))?.value
+    return (
+      !!ended &&
+      (session.id in ended.sessions ||
+        session.startedAt <= (ended.allUntil ?? 0))
+    )
+  }
+
+  /** Written at the version read, so two at once both count: the later one is refused and writes on a fresh read. */
+  async endSessions(customerId: string, session?: SignInSession) {
+    const now = Date.now()
+    for (let attempt = 1; ; attempt++) {
+      const current = await this.endedSessions(customerId)
+      const value: EndedSessions = {
+        ...current?.value,
+        sessions: Object.fromEntries([
+          ...Object.entries(current?.value.sessions ?? {}).filter(
+            ([, expiresAt]) => expiresAt > now
+          ),
+          ...(session ? [[session.id, session.expiresAt]] : []),
+        ]),
+        ...(!session && { allUntil: now }),
+      }
+      try {
+        await this.serverClientService
+          .getClient()
+          .customObjects()
+          .post({
+            body: {
+              container: ENDED_SESSIONS_CONTAINER,
+              key: customerId,
+              value,
+              // 0: none yet, so one written meanwhile is a conflict and not replaced. commercetools doesn't document
+              // a version on a new object: should it answer 0 with a conflict, the next attempt sends none
+              version: current?.version ?? (attempt === 1 ? 0 : undefined),
+            },
+          })
+          .execute()
+        return
+      } catch (error) {
+        if (attempt === 3 || !isConcurrentModificationError(error)) {
+          throw error
+        }
+      }
+    }
   }
 }
