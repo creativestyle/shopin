@@ -2,6 +2,8 @@
 // machine, so none reaches a vendor.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
+import http from 'node:http'
+import https from 'node:https'
 import net from 'node:net'
 import { nestApp } from './support/nest-app.mjs'
 import { browser } from './support/browser.mjs'
@@ -26,10 +28,6 @@ net.Socket.prototype.connect = function (...args) {
   return connect.apply(this, args)
 }
 
-// No tracing: a collector named in the root .env would count as an outside host
-process.env.OTEL_EXPORTER_OTLP_ENDPOINT = ''
-process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = ''
-
 // Imports the built app, so the guard above also sees requests at start
 const { cases: CASES, server } = await nestApp()
 after(() => {
@@ -45,6 +43,34 @@ const ADDRESS = {
   country: 'DE',
   email: 'ada@example.com',
 }
+
+// Without CASES: the guard needs no mock, so this runs on every shop
+test('the guard refuses and records fetch, node:http and node:https', async () => {
+  const get = (client, url) =>
+    new Promise((resolve, reject) => {
+      client.get(url, resolve).on('error', reject)
+    })
+  const calls = {
+    'fetch.invalid': () => fetch('https://fetch.invalid'),
+    'http.invalid': () => get(http, 'http://http.invalid'),
+    'https.invalid': () => get(https, 'https://https.invalid'),
+  }
+  // Hosts recorded while the app started stay for the case below
+  const atStart = outside.length
+  try {
+    for (const [host, call] of Object.entries(calls)) {
+      // The guard's own message, as DNS fails on `.invalid` too; `fetch` carries it in `cause`
+      await assert.rejects(call, (error) => {
+        const { message } = error.cause ?? error
+        assert.equal(message, `Request to an outside host: ${host}`)
+        return true
+      })
+    }
+    assert.deepEqual(outside.slice(atStart), Object.keys(calls))
+  } finally {
+    outside.length = atStart
+  }
+})
 
 test(
   'a guest searches, adds a found product, pays and gets an order, with no request to an outside host',

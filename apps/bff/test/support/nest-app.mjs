@@ -20,6 +20,9 @@ export async function nestApp(categories = ['commerce', 'psp', 'auth']) {
     CSRF_TOKEN_SIGNING_KEY: key(),
     FRONTEND_URL: 'http://localhost:3000',
     BFF_RATE_LIMIT_ENABLED: 'false',
+    // No tracing: a collector named in the root .env would get the tests' spans
+    OTEL_EXPORTER_OTLP_ENDPOINT: '',
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: '',
     LOG_LEVEL: 'silent',
   })
   const wiring = createRequire(import.meta.url)('@config/shop')
