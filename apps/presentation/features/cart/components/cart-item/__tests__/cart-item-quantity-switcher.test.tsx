@@ -17,6 +17,7 @@ function createItem(quantity: number): LineItemResponse {
     name: 'Shirt',
     quantity,
     price: { regularPriceInCents: 2000, currency: 'EUR' },
+    total: { regularPriceInCents: 2000 * quantity, currency: 'EUR' },
   }
 }
 

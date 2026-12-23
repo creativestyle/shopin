@@ -11,6 +11,33 @@ const TypedMoneyApiResponseSchema = z.object({
   fractionDigits: z.number(),
 })
 
+/** What to expand for the discounts' names, wherever a cart or an order reports a discount. */
+export const DISCOUNT_EXPAND = [
+  'lineItems[*].discountedPricePerQuantity[*].discountedPrice.includedDiscounts[*].discount',
+  'shippingInfo.discountedPrice.includedDiscounts[*].discount',
+  'shipping[*].shippingInfo.discountedPrice.includedDiscounts[*].discount',
+  'discountOnTotalPrice.includedDiscounts[*].discount',
+]
+
+/** One discount's part of a reduced price. */
+const DiscountedPortionApiResponseSchema = z.object({
+  discount: z
+    .object({
+      id: z.string(),
+      // Only when expanded; a Direct Discount has no name. An unreadable one costs the name, never the cart
+      obj: z
+        .object({ name: LocalizedStringApiResponseSchema.optional() })
+        .optional()
+        .catch(undefined),
+    })
+    .optional(),
+  discountedAmount: TypedMoneyApiResponseSchema,
+})
+
+export type DiscountedPortionApiResponse = z.infer<
+  typeof DiscountedPortionApiResponseSchema
+>
+
 export const CartLineItemVariantApiResponseSchema =
   ProductVariantApiResponseSchema.extend({
     images: z
@@ -84,9 +111,7 @@ export const CartLineItemApiResponseSchema = z.object({
       z.object({
         quantity: z.number(),
         discountedPrice: z.object({
-          includedDiscounts: z.array(
-            z.object({ discountedAmount: TypedMoneyApiResponseSchema })
-          ),
+          includedDiscounts: z.array(DiscountedPortionApiResponseSchema),
         }),
       })
     )
@@ -153,7 +178,12 @@ const ShippingInfoApiResponseSchema = z
     price: TypedMoneyApiResponseSchema,
     // Set only when a cart discount reduces shipping; `price` stays undiscounted.
     discountedPrice: z
-      .object({ value: TypedMoneyApiResponseSchema })
+      .object({
+        value: TypedMoneyApiResponseSchema,
+        includedDiscounts: z
+          .array(DiscountedPortionApiResponseSchema)
+          .optional(),
+      })
       .optional(),
     shippingMethod: z
       .object({
@@ -277,7 +307,12 @@ export const CartApiResponseSchema = z.object({
   discountOnTotalPrice: z
     .object({
       discountedAmount: TypedMoneyApiResponseSchema,
+      includedDiscounts: z.array(DiscountedPortionApiResponseSchema).optional(),
     })
+    .optional(),
+  // Set when product and cart discounts compete instead of adding up ("best deal"): the kind that won
+  discountTypeCombination: z
+    .object({ chosenDiscountType: z.string().optional() })
     .optional(),
   discountCodes: z.array(DiscountCodeInfoApiResponseSchema).optional(),
   billingAddress: AddressApiResponseSchema.optional(),

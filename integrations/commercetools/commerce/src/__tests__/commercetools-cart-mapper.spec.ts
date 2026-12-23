@@ -7,6 +7,7 @@ import {
   mapDiscountCodes,
   type CartApiResponse,
 } from '..'
+import { DISCOUNT_EXPAND } from '../schemas/cart'
 
 const money = (centAmount: number) => ({
   centAmount,
@@ -311,6 +312,192 @@ describe('mapCartToResponse discounts', () => {
 
     assert.equal(result.discountAmount, undefined)
     assert.equal(result.discountOnTotal, undefined)
+  })
+})
+
+/** A discount's part of a price, its CartDiscount not expanded. */
+const off = (id: string, cents: number) => ({
+  discount: { typeId: 'cart-discount', id },
+  discountedAmount: money(cents),
+})
+const perUnit = (quantity: number, ...includedDiscounts: object[]) =>
+  ({ quantity, discountedPrice: { includedDiscounts } }) as never
+
+/** The cart as the services map it: parsed first, so a field the schema drops is missing here too. */
+const mapped = (cart: object, language = 'en-US') =>
+  mapCartToResponse(
+    CartApiResponseSchema.parse({
+      ...{ id: 'cart-1', version: 1, totalPrice: money(2000) },
+      ...cart,
+    }),
+    language
+  )
+
+describe('mapCartToResponse line totals', () => {
+  const price = { value: { ...money(1000), type: 'centPrecision' as const } }
+  const onSale = { ...price, discounted: { value: money(800) } }
+  const precise = { value: { ...price.value, type: 'highPrecision' as const } }
+  const discountedPricePerQuantity = [perUnit(2, off('cd-1', 100))]
+
+  // Two units at 10.00 each
+  for (const [name, item, total] of [
+    ['no discount', { totalPrice: money(2000) }, [2000, undefined]],
+    [
+      'a cart discount',
+      { totalPrice: money(1800), discountedPricePerQuantity },
+      [2000, 1800],
+    ],
+    ['a sale price', { price: onSale, totalPrice: money(1600) }, [2000, 1600]],
+    [
+      'a cart discount on a sale price',
+      { price: onSale, totalPrice: money(1400), discountedPricePerQuantity },
+      [2000, 1400],
+    ],
+    ['a tier price', { totalPrice: money(1700) }, [2000, 1700]],
+    ['a free line', { totalPrice: money(0) }, [2000, 0]],
+    [
+      'only the rounding of a highPrecision unit price',
+      { price: precise, totalPrice: money(1999) },
+      [1999, undefined],
+    ],
+    [
+      'a cart discount on a highPrecision unit price',
+      { price: precise, totalPrice: money(1799), discountedPricePerQuantity },
+      [2000, 1799],
+    ],
+  ] as [string, Partial<LineItem>, unknown[]][]) {
+    it(`takes the platform's total: ${name}`, () => {
+      const [line] = mapped({ lineItems: [lineItem(item)] }).lineItems
+
+      assert.deepEqual(
+        [line?.total.regularPriceInCents, line?.total.discountedPriceInCents],
+        total
+      )
+    })
+  }
+
+  it('shows the price of the discount that won where product and cart discounts compete', () => {
+    const line = (item: Partial<LineItem>, chosenDiscountType?: string) => {
+      const [won] = mapped({
+        discountTypeCombination: { type: 'BestDeal', chosenDiscountType },
+        lineItems: [lineItem({ price: onSale, ...item })],
+      }).lineItems
+      return [won?.price, won?.total].map((p) => p?.discountedPriceInCents)
+    }
+    const both = { totalPrice: money(1400), discountedPricePerQuantity }
+    const sold = { totalPrice: money(1600) }
+
+    assert.deepEqual(line(both, 'CartDiscount'), [undefined, 1400])
+    // A line no cart discount matches keeps its sale price, as one where the two add up
+    assert.deepEqual(line(sold, 'CartDiscount'), [800, 1600])
+    assert.deepEqual(line(sold, 'ProductDiscount'), [800, 1600])
+    assert.deepEqual(line(both), [800, 1400])
+  })
+})
+
+describe('mapCartToResponse discount names', () => {
+  type Json = { [key: string]: Json & Json[] }
+  const at = (node: Json | undefined, [key, ...rest]: string[]): Json[] => {
+    if (!node || !key) {
+      return node ? [node] : []
+    }
+    const next = node[key.replace('[*]', '')]
+    return (key.endsWith('[*]') ? (next ?? []) : [next]).flatMap((n) =>
+      at(n, rest)
+    )
+  }
+  /** As commercetools: only a reference at an expanded path gets its discount. */
+  const expanded = (cart: object, name: (id: string) => unknown) => {
+    const copy = structuredClone(cart) as Json
+    DISCOUNT_EXPAND.flatMap((path) => at(copy, path.split('.'))).forEach(
+      (ref) => Object.assign(ref, { obj: { name: name(String(ref.id)) } })
+    )
+    return copy
+  }
+  const shippingInfo = (...includedDiscounts: object[]) => ({
+    shippingMethodName: 'Express',
+    price: money(500),
+    discountedPrice: { value: money(300), includedDiscounts },
+  })
+  const discountsOf = (cart: object, language?: string) =>
+    mapped(cart, language).discounts?.map(({ id, name, target, amount }) => [
+      ...[id, name, target, amount.regularPriceInCents],
+    ])
+
+  it('names item, shipping and total discounts with all each took off, the subtotal undiscounted', () => {
+    const cart = expanded(
+      {
+        lineItems: [
+          lineItem({
+            totalPrice: money(1750),
+            // 1.00 off both units, another 0.50 off one of them
+            discountedPricePerQuantity: [
+              perUnit(1, off('A', 100)),
+              perUnit(1, off('A', 100), off('B', 50)),
+            ],
+          }),
+          lineItem({
+            totalPrice: money(1800),
+            discountedPricePerQuantity: [perUnit(2, off('A', 100))],
+          }),
+        ],
+        shippingInfo: shippingInfo(off('C', 200)),
+        discountOnTotalPrice: {
+          discountedAmount: money(250),
+          includedDiscounts: [off('D', 250)],
+        },
+      },
+      (id) => ({ 'en-US': `Offer ${id}` })
+    )
+
+    assert.deepEqual(discountsOf(cart), [
+      ['A', 'Offer A', 'items', 400],
+      ['B', 'Offer B', 'items', 50],
+      ['C', 'Offer C', 'shipping', 200],
+      ['D', 'Offer D', 'total', 250],
+    ])
+    const { subtotal, discountAmount } = mapped(cart)
+    assert.equal(subtotal.regularPriceInCents, 4000)
+    assert.equal(discountAmount?.regularPriceInCents, 400 + 50 + 200 + 250)
+  })
+
+  it("adds one shipping discount up over a split cart's methods, in the request's language or else another", () => {
+    const split = {
+      shippingMode: 'Multiple',
+      shipping: ['home', 'gift'].map((shippingKey) => ({
+        shippingKey,
+        shippingAddress: {},
+        shippingInfo: shippingInfo(off('C', 200)),
+      })),
+    }
+    const names = { 'en-US': 'Sale', 'de-DE': 'Rabatt' }
+
+    assert.deepEqual(
+      discountsOf(
+        expanded(split, () => names),
+        'de-DE'
+      ),
+      [['C', 'Rabatt', 'shipping', 400]]
+    )
+    assert.deepEqual(discountsOf(expanded(split, () => ({ fr: 'Soldes' }))), [
+      ['C', 'Soldes', 'shipping', 400],
+    ])
+  })
+
+  it('keeps the amount without a name when the discount is not expanded or its name cannot be read', () => {
+    const cart = { shippingInfo: shippingInfo(off('C', 200)) }
+    const unnamed = [['C', undefined, 'shipping', 200]]
+
+    assert.deepEqual(discountsOf(cart), unnamed)
+    assert.deepEqual(discountsOf(expanded(cart, () => undefined)), unnamed)
+    assert.deepEqual(discountsOf(expanded(cart, () => 'no language')), unnamed)
+    assert.equal(mapped(cart).discountAmount?.regularPriceInCents, 200)
+  })
+
+  it('lists no discount that takes nothing off', () => {
+    const cart = { shippingInfo: shippingInfo(off('C', 0)) }
+
+    assert.equal(mapped(cart).discounts, undefined)
   })
 })
 

@@ -7,7 +7,11 @@ import { AddressBaseSchema } from '@core/contracts/address/address-base'
 import { SHIPPING_METHOD_DELIVERY_TIME_FIELD } from '../schemas/shipping-method-custom'
 import { getLocalizedString } from '../helpers/get-localized-string'
 import { createBasicPrice } from '../helpers/create-basic-price'
-import type { AddressApiResponse, CartApiResponse } from '../schemas/cart'
+import type {
+  AddressApiResponse,
+  CartApiResponse,
+  DiscountedPortionApiResponse,
+} from '../schemas/cart'
 
 /** The key of a `Multiple` cart's one address and method while it ships to one address only. */
 export const SINGLE_SHIPPING_KEY = '_single'
@@ -73,6 +77,17 @@ export function calculateShippingDiscount(cart: CartApiResponse): number {
     )
   )
 }
+
+export const discountPortion = (
+  { discount, discountedAmount }: DiscountedPortionApiResponse,
+  quantity = 1
+) => ({ discount, cents: discountedAmount.centAmount * quantity })
+
+/** The discounts on the cart's shipping: its one method's, or every method's of a `Multiple` cart. */
+export const shippingPortions = (cart: CartApiResponse) =>
+  [cart, ...(cart.shipping ?? [])]
+    .flatMap((s) => s.shippingInfo?.discountedPrice?.includedDiscounts ?? [])
+    .map((d) => discountPortion(d))
 
 /** Addresses by key: a method's own address wins over the item address of the same key. */
 function addressesByKey(cart: CartApiResponse) {

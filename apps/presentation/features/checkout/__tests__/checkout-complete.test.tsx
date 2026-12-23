@@ -19,6 +19,7 @@ jest.mock('@/features/address/use-format-address-lines', () => ({
 }))
 
 const price = { regularPriceInCents: 2000, currency: 'EUR' }
+const priced = { price, total: price }
 const payment = {
   method: 'invoice',
   provider: 'psp',
@@ -77,7 +78,13 @@ describe('CheckoutComplete shipped to several addresses', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
       orderState: 'Open',
       lineItems: [
-        { id: 'line-1', productId: 'p-1', quantity: 3, name: 'Shirt', price },
+        {
+          id: 'line-1',
+          productId: 'p-1',
+          quantity: 3,
+          name: 'Shirt',
+          ...priced,
+        },
       ],
       subtotal: price,
       grandTotal: price,
