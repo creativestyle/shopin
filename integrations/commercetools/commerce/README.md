@@ -193,6 +193,17 @@ SHOPin has no service tool of its own: service staff find a customer in the comm
 
 commercetools meant Customer Search for the back office, not for the storefront, so SHOPin offers shoppers no customer search and the BFF never calls it.
 
+## Blocked and deleted customers
+
+commercetools has no flag that blocks a customer, so SHOPin reads a Boolean custom field named `blocked` on the customer, whatever its Type. A customer the back office deleted, or whose `blocked` is true, is gone for the shop: the next read of that customer (the account, the address book, the storefront's signed-in check, the refresh of a session) answers `CustomerGoneError`, and the BFF signs them out on every device ([Swapping the sign-in](../../../docs/swapping-sign-in.md)). With commercetools' own sign-in, a deleted customer's tokens stop working at commercetools itself, so their next refresh is refused and they are signed out.
+
+How a project gets the field: custom fields are created through the Types API only, and a customer has one Type at a time.
+
+- **A project set up with the bootstrap command** ([`@integrations/commercetools-bootstrap`](../bootstrap/README.md)) has the Type `shopin-customer` with the field.
+- **A project whose customers have a Type of their own** adds a Boolean field `blocked` to that Type, with the Types API's `addFieldDefinition` update action (an API client with `manage_types`, never the BFF's).
+
+To block a customer, open them in the Merchant Center (**Customers > Customer list**), give them the Type in their custom fields if they have none yet, and set `blocked` to yes; set it back to no to unblock them. Signing in is not refused for a blocked customer: they are signed out again at their next read of the customer.
+
 ## commercetools limits
 
 The [API limits](https://docs.commercetools.com/api/limits) and the [Product Search limits](https://docs.commercetools.com/api/search-query-language) the storefront can reach, and what keeps each request within them:

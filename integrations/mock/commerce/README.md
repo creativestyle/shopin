@@ -57,6 +57,10 @@ The same variable serves the rest of the back office. `POST /bff/mock-commerce/o
 `{ "daysAgo": 0 }` marks a shipped order delivered, its deliveries dated that many days back (past the return window,
 for example). `POST /bff/mock-commerce/orders/<order id>/returns/<return item id>` with `{ "status": "received" }`,
 `"refunded"` or `"notRefunded"` moves a returned item on (`deliverOrder` and `progressReturn` in `src/test-hooks`).
+`DELETE /bff/mock-commerce/customers/<customer id>` deletes a customer and
+`POST /bff/mock-commerce/customers/<customer id>/block` blocks one (`removeCustomer` in `src/test-hooks`); the id is the
+`id` of `GET /bff/customer/me`. Their next read of the customer answers `CustomerGoneError`, and the BFF signs them out
+on every device.
 `POST /bff/mock-commerce/stock/<slug>` with `{ "variantId": "<variant id>", "availableQuantity": 1 }` sets the stock of
 a variant of a `STOCK_PRODUCTS` fixture for every cart and page until `"availableQuantity": null` restores
 the fixture's, so a line can become short after it was added, and clears what orders took off. It changes the whole BFF

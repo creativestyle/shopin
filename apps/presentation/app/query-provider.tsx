@@ -32,7 +32,7 @@ const ReactQueryDevtools =
 
 type AuthEventData = { success?: boolean }
 
-const forgetSignedInCustomer = (qc: QueryClient) => {
+export const forgetSignedInCustomer = (qc: QueryClient) => {
   qc.setQueryData(customerKeys.me(), null)
   qc.removeQueries({ queryKey: customerKeys.me() })
   qc.setQueryData(cartKeys.all, null)

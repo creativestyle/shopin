@@ -327,6 +327,7 @@
       "noAccount": "Don't have an account?",
       "signUp": "Sign up",
       "success": "You have been logged in successfully.",
+      "signedOut": "You have been signed out.",
       "emailVerified": "Your email has been confirmed. You can now sign in.",
       "passwordReset": "Your password has been updated. You can now sign in.",
       "errors": {

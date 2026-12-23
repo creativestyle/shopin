@@ -10,6 +10,7 @@ import { StoreConfigProvider } from '@/features/store-config/store-config-provid
 import { getStoreConfig } from '@/features/store-config/get-store-config-server'
 import { SkipToContent } from '@/components/layout/skip-to-content'
 import { QueryProvider } from '../../query-provider'
+import { SignedOutNotice } from '../../signed-out-notice'
 import { DemoDisclaimerModalWrapper } from './demo-disclaimer-modal-wrapper'
 import { ConsentProvider } from '@/features/cookie-consent/consent-provider'
 import { CookieConsent } from '@/features/cookie-consent/cookie-consent'
@@ -119,6 +120,7 @@ export default async function LocaleLayout({
                     {children}
                   </div>
                   <Toaster position='bottom-right' />
+                  <SignedOutNotice />
                   <DemoDisclaimerModalWrapper />
                   <CookieConsent />
                   <DemoTrackingTagsWrapper />

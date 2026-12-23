@@ -4,6 +4,7 @@ import type { Port } from '@core/integration-kit'
 import {
   MockAnonymousSessionService,
   MockConfirmEmailService,
+  MockEndSignInService,
   MockForgotPasswordService,
   MockGenerateEmailTokenService,
   MockLoginService,
@@ -24,7 +25,8 @@ export class MockAuthServiceProviderImpl implements Port<'auth'> {
     private readonly generateEmailTokenService: MockGenerateEmailTokenService,
     private readonly confirmEmailService: MockConfirmEmailService,
     private readonly forgotPasswordService: MockForgotPasswordService,
-    private readonly resetPasswordService: MockResetPasswordService
+    private readonly resetPasswordService: MockResetPasswordService,
+    private readonly endSignInService: MockEndSignInService
   ) {}
 
   getAuthServices(): AllAuthServices {
@@ -38,6 +40,7 @@ export class MockAuthServiceProviderImpl implements Port<'auth'> {
       confirmEmailService: this.confirmEmailService,
       forgotPasswordService: this.forgotPasswordService,
       resetPasswordService: this.resetPasswordService,
+      endSignInService: this.endSignInService,
     }
   }
 }

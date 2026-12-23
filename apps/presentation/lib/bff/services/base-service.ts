@@ -5,6 +5,11 @@ import {
 } from '@config/constants'
 import { getCsrfToken } from '../utils/csrf-token'
 import { RateLimitError } from '../utils/rate-limit-error'
+import {
+  SignedOutError,
+  isSignedOutResponse,
+  notifySignedOut,
+} from '../utils/signed-out'
 
 type ServiceRequestOptions = Omit<RequestInit, 'body' | 'method'> & {
   next?: {
@@ -111,6 +116,12 @@ export abstract class BaseService {
     options?: ServiceRequestOptions
   ): Promise<T> {
     if (!res.ok) {
+      // Before onError: a caller that answers a 401 as signed out still lets the page say so
+      const signedOut = await isSignedOutResponse(res)
+      if (signedOut) {
+        notifySignedOut()
+      }
+
       if (options?.onError) {
         const handled = await options.onError(res)
         if (handled !== undefined) {
@@ -125,9 +136,8 @@ export abstract class BaseService {
       // Status must stay first: HttpError.getStatusCode parses it from the message
       const correlationId = res.headers.get(CORRELATION_ID_HEADER)
       const path = url.split('?')[0]
-      throw new Error(
-        `${res.status} ${res.statusText} (BFF ${method} ${path}${correlationId ? `, correlationId: ${correlationId}` : ''})`
-      )
+      const message = `${res.status} ${res.statusText} (BFF ${method} ${path}${correlationId ? `, correlationId: ${correlationId}` : ''})`
+      throw signedOut ? new SignedOutError(message) : new Error(message)
     }
 
     if (options?.allowEmpty) {

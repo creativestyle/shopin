@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common'
 import { ACCESS_TOKEN_TOKEN, COMMERCE_SESSION_TOKEN } from '@config/constants'
+import { CustomerGoneError } from '@core/contracts/customer/customer'
 import type {
   CommerceSession,
   TokenProvider,
@@ -65,10 +66,15 @@ export class MockSessionService {
       : guestOwner(owner.anonymousId)
   }
 
+  /** CustomerGoneError for a customer the back office deleted or blocked. */
   async requireCustomer(): Promise<MockCustomer> {
-    const customer = getCustomer(await this.getCustomerId())
-    if (!customer) {
+    const customerId = await this.getCustomerId()
+    if (!customerId) {
       throw new UnauthorizedException('No customer session')
+    }
+    const customer = getCustomer(customerId)
+    if (!customer || customer.blocked) {
+      throw new CustomerGoneError()
     }
     return customer
   }

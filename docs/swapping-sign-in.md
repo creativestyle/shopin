@@ -50,4 +50,31 @@ one to start from, but it is the mock's own sign-in. In a copy for an outside si
 - drop `@integrations/mock-core` (another vendor's core, which the boundary lint refuses) and its module: accounts
   live at your provider;
 - send no `handover`: the BFF ignores it from a sign-in that does not require the configured commerce;
-- report `emailVerified` as your provider knows it: the BFF links by e-mail only when it is verified.
+- report `emailVerified` as your provider knows it: the BFF links by e-mail only when it is verified;
+- make `endSignInService` end the user's sessions at your provider (below): the copied one ends mock sessions only.
+
+## A customer the commerce platform removed
+
+When the commerce platform has deleted or blocked the customer a session acts for, the commerce port answers
+`CustomerGoneError` (`core/contracts/src/customer/customer.ts`) on every read of that customer: the profile, the
+address book, the storefront's signed-in check. The BFF (`TokenRefreshInterceptor`) then:
+
+1. **Asks the auth integration to end the identity's sign-in, once per identity.** It first refreshes this session: a
+   refused refresh means another device's request ended the sign-in already, so the integration is not asked again.
+   Otherwise it calls `endSignInService.endSignIn` with the newest tokens. No server-side session list is involved.
+2. **Ends this browser's session** (the sign-in's tokens and linked customer, this data source's cart ids, the
+   signed-in wishlist id) and answers 401 with the public code `SIGNED_OUT`. The storefront shows the signed-out state
+   with the message "You have been signed out.", never a server error.
+
+Every other device of the customer is signed out at its next read of the customer, and no later than its next token
+refresh: the provider refuses that refresh, or, when it succeeds, the BFF reads the customer once more and signs a
+gone one out. A blocked customer who signs in again is signed out at the first read of the customer; refusing the
+sign-in itself is not built.
+
+`endSignIn(tokens)` is part of every auth integration's port (`AllAuthServices`). It ends every session of the
+identity the tokens belong to, so that the provider refuses to refresh any of them: an identity provider ends the
+user's sessions and refresh tokens; the mock ends every session of the customer. A provider that can only revoke the
+tokens it is given, such as commercetools, revokes those, and the BFF's refresh check ends the other devices' sessions.
+Asked again for an identity already ended, it changes nothing; a failure is logged, and the shopper is signed out
+anyway. How each commerce platform marks a customer blocked is its integration's to say: commercetools reads a custom
+field (its [README](../integrations/commercetools/commerce/README.md)), the mock a back-office hook.

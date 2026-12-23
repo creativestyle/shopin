@@ -327,6 +327,7 @@
       "noAccount": "Noch kein Konto?",
       "signUp": "Registrieren",
       "success": "Sie wurden erfolgreich angemeldet.",
+      "signedOut": "Sie wurden abgemeldet.",
       "emailVerified": "Ihre E-Mail-Adresse wurde bestätigt. Sie können sich jetzt anmelden.",
       "passwordReset": "Ihr Passwort wurde aktualisiert. Sie können sich jetzt anmelden.",
       "errors": {

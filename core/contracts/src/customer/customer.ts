@@ -84,3 +84,11 @@ export const EMAIL_IN_USE_CODE = 'EMAIL_IN_USE'
 
 /** Machine-readable code the BFF returns (with 400) when the new email is the current one. */
 export const EMAIL_UNCHANGED_CODE = 'EMAIL_UNCHANGED'
+
+/** Thrown by a commerce port acting for a customer the platform has deleted or blocked: signed out everywhere. */
+export class CustomerGoneError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('The customer is no longer available', options)
+    this.name = 'CustomerGoneError'
+  }
+}

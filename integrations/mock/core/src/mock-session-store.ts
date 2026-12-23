@@ -26,6 +26,8 @@ export interface MockCustomer extends Omit<
   passwordHash: string
   version: number
   isEmailVerified: boolean
+  /** Set by the back office only: the customer is kept, but gone for the shop */
+  blocked?: boolean
   addresses: MockAddress[]
   defaultShippingAddressId?: string
   defaultBillingAddressId?: string
@@ -173,6 +175,28 @@ export function endSession(sessionId: string) {
     }
   }
   sessions.delete(sessionId)
+}
+
+/** Ends every session of the customer these tokens belong to (a guest's: only its own), the tokens included. */
+export function endCustomerSessions(
+  accessToken?: string,
+  refreshToken?: string
+) {
+  const sessionId =
+    getSessionId(accessToken) ??
+    (refreshToken ? readLive(refreshTokens, refreshToken) : undefined)
+  const customerId = getSessionCustomerId(sessionId)
+  for (const [id, session] of sessions) {
+    if (id === sessionId || (customerId && session.customerId === customerId)) {
+      endSession(id)
+    }
+  }
+  revokeTokens(accessToken, refreshToken)
+}
+
+/** Deletes a customer, as the back office does; their sessions stay until they next read the customer. */
+export function deleteCustomer(customerId: string): boolean {
+  return customers.delete(customerId)
 }
 
 export function refreshSession(refreshToken: string) {

@@ -57,6 +57,8 @@ export interface CommerceContractTarget {
   limitedStockSlug?: string
   /** Ships and delivers an order, as the back office does; without it, createReturn is not called */
   deliverOrder?(orderId: string): Promise<void>
+  /** Deletes or blocks a customer, as the back office does; without it, the customer-gone checks are not run */
+  removeCustomer?(customerId: string, as: 'deleted' | 'blocked'): Promise<void>
   /** A collection priced otherwise in other currencies, and the shopper's currency; without one, the price checks are skipped */
   currencyPriced?: { slug: string; currency: string }
 }
@@ -555,6 +557,46 @@ async function returns(
   })
 }
 
+/** A linked customer the platform deleted or blocked is gone: reading them answers CustomerGoneError, never them */
+async function customerGone(
+  check: ReturnType<typeof checker>,
+  s: PortServices['commerce'],
+  {
+    actAs,
+    removeCustomer,
+  }: Required<Pick<CommerceContractTarget, 'actAs' | 'removeCustomer'>>,
+  run: string
+): Promise<void> {
+  for (const as of ['deleted', 'blocked'] as const) {
+    const removed = await check('create', undefined, () =>
+      s.customerLinkService.create(
+        {
+          provider: 'contract',
+          subject: `contract-${run}-${as}`,
+          email: `${as}-contract-${run}@example.com`,
+          emailVerified: true,
+        },
+        `contract|${run}-${as}`
+      )
+    )
+    if (!removed) {
+      continue
+    }
+    actAs({ customerId: removed.id })
+    await removeCustomer(removed.id, as)
+    await check('getCurrentCustomer', undefined, async () => {
+      const answer = await s.customerService.getCurrentCustomer().then(
+        () => undefined,
+        (error: unknown) => error
+      )
+      expect(
+        (answer as Error | undefined)?.name === 'CustomerGoneError',
+        `a ${as} customer is not answered with CustomerGoneError`
+      )
+    })
+  }
+}
+
 /**
  * The commerce contract: a shopper's path through every method of the port (catalog, a guest cart, a customer
  * linked from an outside sign-in with addresses, wishlist and an order), each answer parsed with its contract
@@ -566,6 +608,7 @@ export async function commerceContract({
   discountCode,
   limitedStockSlug,
   deliverOrder,
+  removeCustomer,
   currencyPriced,
 }: CommerceContractTarget): Promise<string[]> {
   const problems: string[] = []
@@ -1086,6 +1129,9 @@ export async function commerceContract({
       })
       .catch(refused)
   )
+  if (removeCustomer) {
+    await customerGone(check, s, { actAs, removeCustomer }, run)
+  }
   return problems
 }
 
