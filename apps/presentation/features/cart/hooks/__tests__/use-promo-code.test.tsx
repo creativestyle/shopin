@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cartKeys } from '../../cart-keys'
 import { PromoCodeError } from '../../promo-code-error'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
+import { SignedOutError } from '@/lib/bff/utils/signed-out'
 import { usePromoCode } from '../use-promo-code'
 
 const applyDiscountCode = jest.fn()
@@ -107,6 +108,26 @@ describe('usePromoCode applyCode', () => {
       message: 'cart.promoCode.errors.generic',
     })
   })
+
+  it.each([
+    ['an apply', 'applyCode'],
+    ['a remove', 'removeCode'],
+  ] as const)(
+    'shows no inline error for %s the BFF answers signed out: the signed-out notice says so',
+    async (_, method) => {
+      applyDiscountCode.mockRejectedValue(new SignedOutError())
+      removeDiscountCode.mockRejectedValue(new SignedOutError())
+      const { result } = renderWithCart()
+
+      await act(() =>
+        method === 'applyCode'
+          ? result.current.applyCode({ code: 'X' })
+          : result.current.removeCode({ discountCodeId: 'dc-1' })
+      )
+
+      expect(result.current.feedback).toBeNull()
+    }
+  )
 
   it('shows the too-many-requests message when rate limited', async () => {
     applyDiscountCode.mockRejectedValue(new RateLimitError())

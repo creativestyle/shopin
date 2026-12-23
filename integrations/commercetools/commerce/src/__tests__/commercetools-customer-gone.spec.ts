@@ -10,6 +10,15 @@ const CUSTOMER = {
   addresses: [],
 }
 const customerType = { typeId: 'type', id: 'customer-type' }
+const ADDRESS = {
+  firstName: 'Ada',
+  lastName: 'Lovelace',
+  email: 'ada@example.com',
+  streetName: 'Main Street 1',
+  postalCode: '10115',
+  city: 'Berlin',
+  country: 'DE',
+}
 
 /** What the commercetools client throws for a customer id it does not have, e.g. one the back office deleted. */
 const notFound = (code: string) =>
@@ -48,15 +57,18 @@ describe('a customer commercetools no longer has, or the back office blocked', (
       },
     ],
   ] as const) {
-    it(`is gone for the profile and the address book when ${how}`, async () => {
+    it(`is gone for the profile and the address book, reads and writes, when ${how}`, async () => {
       const { customers, addresses } = services(answer)
 
-      await assert.rejects(customers.getCurrentCustomer(), {
-        name: 'CustomerGoneError',
-      })
-      await assert.rejects(addresses.getAddresses(), {
-        name: 'CustomerGoneError',
-      })
+      for (const call of [
+        () => customers.getCurrentCustomer(),
+        () => addresses.getAddresses(),
+        // a write reads the customer's version first: a blocked customer's write would succeed on commercetools
+        () => addresses.addAddress(ADDRESS),
+        () => addresses.deleteAddress('address-1'),
+      ]) {
+        await assert.rejects(call(), { name: 'CustomerGoneError' })
+      }
     })
   }
 

@@ -131,12 +131,13 @@ export class TokenRefreshInterceptor implements NestInterceptor<
         const refreshToken = await this.tokenStorageService.getRefreshToken()
 
         if (request[this.REFRESH_ATTEMPTED_KEY] || !refreshToken) {
-          const signedIn = await this.isSignedIn()
+          if (await this.isSignedIn()) {
+            await this.endSignedInSession()
+            throw signedOut()
+          }
           await this.tokenStorageService.clearTokens()
           await this.cartIdService.deleteAllCartIds()
-          throw signedIn
-            ? signedOut()
-            : new UnauthorizedException('Authentication failed')
+          throw new UnauthorizedException('Authentication failed')
         }
 
         request[this.REFRESH_ATTEMPTED_KEY] = true
@@ -194,11 +195,12 @@ export class TokenRefreshInterceptor implements NestInterceptor<
           })
           return from(
             (async () => {
-              const signedIn = await this.isSignedIn()
+              if (await this.isSignedIn()) {
+                await this.endSignedInSession()
+                throw signedOut()
+              }
               await this.tokenStorageService.clearTokens()
-              throw signedIn
-                ? signedOut()
-                : new UnauthorizedException('Authentication failed')
+              throw new UnauthorizedException('Authentication failed')
             })()
           )
         }
@@ -224,6 +226,13 @@ export class TokenRefreshInterceptor implements NestInterceptor<
     return (await this.tokenStorageService.getAuthStatus()) === true
   }
 
+  /** A signed-in session ends: its tokens and linked customer, this data source's cart ids, the signed-in wishlist. */
+  private async endSignedInSession(): Promise<void> {
+    await this.tokenStorageService.clearTokens()
+    await this.cartIdService.deleteAllCartIds()
+    await this.wishlistIdService.deleteLoggedInWishlistId()
+  }
+
   /** The refresh check: a signed-in customer the platform removed is signed out; any other answer keeps the refresh. */
   private async checkCustomer(context?: ExecutionContext): Promise<void> {
     try {
@@ -243,9 +252,7 @@ export class TokenRefreshInterceptor implements NestInterceptor<
     justRefreshed = false
   ): Promise<never> {
     await this.endSignIn(justRefreshed)
-    await this.tokenStorageService.clearTokens()
-    await this.cartIdService.deleteAllCartIds()
-    await this.wishlistIdService.deleteLoggedInWishlistId()
+    await this.endSignedInSession()
     this.authLogger.log({
       action: 'logout',
       outcome: 'success',
@@ -259,10 +266,11 @@ export class TokenRefreshInterceptor implements NestInterceptor<
   /** Once per identity: a refused refresh means another device's request ended the sign-in already. */
   private async endSignIn(justRefreshed: boolean): Promise<void> {
     try {
-      const { refreshTokenService, endSignInService } =
+      const { refreshTokenService, endSignInService, logoutService } =
         this.dataSourceFactory.getAuthServices()
-      let session: LogoutRequest = await this.tokenStorageService.getTokens()
+      const session: LogoutRequest = await this.tokenStorageService.getTokens()
       const refreshToken = session.refreshToken
+      let checkToken: string | undefined
       if (!justRefreshed && refreshToken) {
         // any other failure leaves it unclear: the sign-in is ended with the tokens at hand
         const live = await refreshTokenService
@@ -274,13 +282,17 @@ export class TokenRefreshInterceptor implements NestInterceptor<
           return
         }
         if (live) {
-          session = {
-            accessToken: live.accessToken,
-            refreshToken: live.refreshToken || refreshToken,
-          }
+          // the session's own access token while it lives: a provider that revokes only what it is given ends that one
+          session.accessToken ??= live.accessToken
+          session.refreshToken = live.refreshToken || refreshToken
+          checkToken = live.accessToken
         }
       }
       await endSignInService.endSignIn(session)
+      // nothing stores the refresh check's own access token: it is revoked as well
+      if (checkToken && checkToken !== session.accessToken) {
+        await logoutService.logout({ accessToken: checkToken })
+      }
     } catch (error) {
       this.logger.warn(
         { err: error },

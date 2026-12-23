@@ -16,6 +16,7 @@ import {
   getSessionCustomerId,
   getSessionId,
   guestOwner,
+  wasDeleted,
   type MockCustomer,
 } from './mock-session-store'
 
@@ -66,15 +67,18 @@ export class MockSessionService {
       : guestOwner(owner.anonymousId)
   }
 
-  /** CustomerGoneError for a customer the back office deleted or blocked. */
+  /** CustomerGoneError for a customer the back office deleted or blocked; an id the store lost is no session. */
   async requireCustomer(): Promise<MockCustomer> {
     const customerId = await this.getCustomerId()
-    if (!customerId) {
-      throw new UnauthorizedException('No customer session')
-    }
     const customer = getCustomer(customerId)
-    if (!customer || customer.blocked) {
+    if (
+      customer?.blocked ||
+      (!customer && customerId && wasDeleted(customerId))
+    ) {
       throw new CustomerGoneError()
+    }
+    if (!customer) {
+      throw new UnauthorizedException('No customer session')
     }
     return customer
   }

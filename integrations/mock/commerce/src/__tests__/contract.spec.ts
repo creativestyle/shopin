@@ -497,6 +497,16 @@ const sabotages: Sabotage[] = [
     'answers a removed customer',
   ],
   [
+    'getAddresses',
+    (s) => {
+      const addresses = s.customerAddressService
+      const { getAddresses } = addresses
+      addresses.getAddresses = () =>
+        getAddresses.call(addresses).catch(() => ({ addresses: [] }))
+    },
+    "answers a removed customer's address book",
+  ],
+  [
     'changeCustomerEmail',
     (s) =>
       (s.customerService.changeCustomerEmail = () =>

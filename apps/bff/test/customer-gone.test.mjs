@@ -41,26 +41,42 @@ const REMOVE = {
     browser(server).send('post', `/bff/mock-commerce/customers/${id}/block`),
 }
 
-/** A confirmed customer signed in on two browsers. */
-async function signedInTwice() {
+/** A confirmed account; the function it answers signs it in on a browser. */
+async function account() {
   const email = `gone-${randomBytes(4).toString('hex')}@example.com`
-  const signIn = (shopper) =>
-    shopper.send('post', '/bff/auth/login', { email, password: PASSWORD })
-  const first = browser(server)
-  const { body } = await first.send('post', '/bff/auth/register', {
+  const { body } = await browser(server).send('post', '/bff/auth/register', {
     firstName: 'Ada',
     lastName: 'Lovelace',
     email,
     password: PASSWORD,
     acceptTerms: true,
   })
-  await first.send('post', '/bff/auth/confirm-email', {
+  await browser(server).send('post', '/bff/auth/confirm-email', {
     tokenValue: body.emailToken,
   })
+  return (shopper) =>
+    shopper.send('post', '/bff/auth/login', { email, password: PASSWORD })
+}
+
+/** The signed-in cart and wishlist cookies a browser holds. */
+const signedInIds = (shopper) =>
+  [...shopper.jar]
+    .filter(
+      ([name, value]) => /^(cart|wishlist)-logged/.test(name) && value !== ''
+    )
+    .map(([name]) => name)
+
+/** A customer signed in on two browsers; the second holds their cart and wishlist. */
+async function signedInTwice() {
+  const signIn = await account()
+  const first = browser(server)
   const second = browser(server)
   for (const shopper of [first, second]) {
     assert.equal((await signIn(shopper)).status, 200)
   }
+  await second.send('post', '/bff/cart/items', { productId: 'p-1' })
+  await second.send('post', '/bff/wishlist/items', { productId: 'p-2' })
+  assert.equal(signedInIds(second).length, 2)
   const { id } = (await first.send('get', '/bff/customer/me')).body
   assert.ok(id)
   return { first, second, id, signIn }
@@ -98,11 +114,17 @@ for (const how of ['deleted', 'blocked']) {
 
       for (const shopper of [first, second]) {
         assertSignedOut(await shopper.send('get', '/bff/customer/me'))
+        assert.deepEqual(signedInIds(shopper), [])
       }
+      // the mock ended the second browser's session with the first's: once per identity is pinned in auth-swap.test.mjs
       assert.equal(ended.length - before, 1)
       for (const shopper of [first, second]) {
         await assertGuest(shopper)
       }
+      // the next account to sign in there starts without the gone customer's cart
+      assert.equal((await (await account())(second)).status, 200)
+      const cart = await second.send('get', '/bff/cart')
+      assert.deepEqual(cart.body?.lineItems ?? [], [])
     }
   )
 }

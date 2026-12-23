@@ -60,6 +60,18 @@ describe('requireCustomer', () => {
     })
   }
 
+  it('answers an id the store does not know (lost with the BFF memory) as no customer session, not as gone', async () => {
+    const lost = `mock-customer-${randomUUID()}`
+    const { tokens } = openSession(lost)
+
+    for (const session of [
+      sessionWith(tokens.accessToken),
+      sessionWith(undefined, lost),
+    ]) {
+      await assert.rejects(session.requireCustomer(), UnauthorizedException)
+    }
+  })
+
   it('answers the customer the session names, and no customer session without one', async () => {
     const id = customer()
     const { tokens } = openSession(id)

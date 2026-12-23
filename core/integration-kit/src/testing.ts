@@ -584,16 +584,21 @@ async function customerGone(
     }
     actAs({ customerId: removed.id })
     await removeCustomer(removed.id, as)
-    await check('getCurrentCustomer', undefined, async () => {
-      const answer = await s.customerService.getCurrentCustomer().then(
-        () => undefined,
-        (error: unknown) => error
-      )
-      expect(
-        (answer as Error | undefined)?.name === 'CustomerGoneError',
-        `a ${as} customer is not answered with CustomerGoneError`
-      )
-    })
+    for (const [name, read] of [
+      ['getCurrentCustomer', () => s.customerService.getCurrentCustomer()],
+      ['getAddresses', () => s.customerAddressService.getAddresses()],
+    ] as const) {
+      await check(name, undefined, async () => {
+        const answer = await read().then(
+          () => undefined,
+          (error: unknown) => error
+        )
+        expect(
+          (answer as Error | undefined)?.name === 'CustomerGoneError',
+          `a ${as} customer is not answered with CustomerGoneError`
+        )
+      })
+    }
   }
 }
 

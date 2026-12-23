@@ -52,6 +52,8 @@ const accessTokens = new Map<string, ExpiringEntry<string>>()
 const refreshTokens = new Map<string, ExpiringEntry<string>>()
 const emailTokens = new Map<string, ExpiringEntry<string>>()
 const passwordTokens = new Map<string, ExpiringEntry<string>>()
+// The ids the back office deleted: an id the store merely lost (a BFF restart, an eviction) is no such customer
+const deletedCustomers = new Map<string, true>()
 
 let lastSweep = 0
 
@@ -196,7 +198,16 @@ export function endCustomerSessions(
 
 /** Deletes a customer, as the back office does; their sessions stay until they next read the customer. */
 export function deleteCustomer(customerId: string): boolean {
-  return customers.delete(customerId)
+  const deleted = customers.delete(customerId)
+  if (deleted) {
+    setCapped(deletedCustomers, customerId, true)
+  }
+  return deleted
+}
+
+/** Whether the back office deleted this customer. */
+export function wasDeleted(customerId: string): boolean {
+  return deletedCustomers.has(customerId)
 }
 
 export function refreshSession(refreshToken: string) {

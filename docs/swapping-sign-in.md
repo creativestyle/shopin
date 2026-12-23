@@ -64,14 +64,17 @@ address book, the storefront's signed-in check. The BFF (`TokenRefreshIntercepto
 
 1. **Asks the auth integration to end the identity's sign-in, once per identity.** It first refreshes this session: a
    refused refresh means another device's request ended the sign-in already, so the integration is not asked again.
-   Otherwise it calls `endSignInService.endSignIn` with the newest tokens. No server-side session list is involved.
+   Otherwise it calls `endSignInService.endSignIn` with the session's own tokens (the access token while it lives, the
+   newest refresh token), and revokes the access token the refresh got through `logoutService`. No server-side session
+   list is involved.
 2. **Ends this browser's session** (the sign-in's tokens and linked customer, this data source's cart ids, the
    signed-in wishlist id) and answers 401 with the public code `SIGNED_OUT`. The storefront shows the signed-out state
    with the message "You have been signed out.", never a server error.
 
 Every other device of the customer is signed out at its next read of the customer, and no later than its next token
 refresh: the provider refuses that refresh, or, when it succeeds, the BFF reads the customer once more and signs a
-gone one out. A blocked customer who signs in again is signed out at the first read of the customer; refusing the
+gone one out. Each device's session ends as in 2, its cart and wishlist ids included, and so does any signed-in
+session whose refresh is refused. A blocked customer who signs in again is signed out at the first read of the customer; refusing the
 sign-in itself is not built.
 
 `endSignIn(tokens)` is part of every auth integration's port (`AllAuthServices`). It ends every session of the

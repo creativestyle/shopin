@@ -20,12 +20,15 @@ export function AuthPageGuard({
   isVerifiedOnServer = false,
 }: AuthPageGuardProps) {
   const searchParams = useSearchParams()
-  const { isLoggedIn, isLoading } = useCustomer()
+  // The server saw a guest: a customer cached before (signed out since) counts only once read again
+  const { isLoggedIn, isLoading, isFetchedAfterMount } = useCustomer(
+    isVerifiedOnServer ? { refetchOnMount: 'always' } : undefined
+  )
   const redirectTo = getReturnTo(searchParams) ?? '/account'
 
   return (
     <RedirectWhen
-      when={isLoggedIn}
+      when={isLoggedIn && (!isVerifiedOnServer || isFetchedAfterMount)}
       redirectTo={redirectTo}
       isLoading={isLoading && !isVerifiedOnServer}
     >

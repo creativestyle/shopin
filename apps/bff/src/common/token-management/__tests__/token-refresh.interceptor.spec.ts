@@ -24,6 +24,7 @@ function setup({ signedIn = true, expired = false } = {}) {
     }),
   }
   const endSignInService = { endSignIn: jest.fn().mockResolvedValue(undefined) }
+  const logoutService = { logout: jest.fn().mockResolvedValue(undefined) }
   const customerService = {
     getCurrentCustomer: jest.fn().mockResolvedValue({ id: 'customer-1' }),
   }
@@ -46,7 +47,11 @@ function setup({ signedIn = true, expired = false } = {}) {
   const wishlistIdService = { deleteLoggedInWishlistId: jest.fn() }
   const interceptor = new TokenRefreshInterceptor(
     {
-      getAuthServices: () => ({ refreshTokenService, endSignInService }),
+      getAuthServices: () => ({
+        refreshTokenService,
+        endSignInService,
+        logoutService,
+      }),
       getServices: () => ({ customerService }),
     } as never,
     tokenStorageService as never,
@@ -65,6 +70,7 @@ function setup({ signedIn = true, expired = false } = {}) {
     context,
     refreshTokenService,
     endSignInService,
+    logoutService,
     customerService,
     tokenStorageService,
     cartIdService,
@@ -141,17 +147,48 @@ describe('TokenRefreshInterceptor.intercept', () => {
     expect(next.handle).toHaveBeenCalledTimes(1)
   })
 
-  it.each([
-    ['a signed-in session answers the signed-out code', true, SIGNED_OUT_CODE],
-    ["a guest's session answers none", false, undefined],
-  ])(
-    'ends a session whose refresh is refused: %s',
-    async (_, signedIn, code) => {
-      const { interceptor, context, refreshTokenService, tokenStorageService } =
-        setup({ signedIn })
-      refreshTokenService.refreshToken.mockRejectedValue(
-        new UnauthorizedException()
+  describe.each([
+    ['its refresh is refused', 'refused'],
+    ['it has no refresh token', 'none'],
+  ] as const)('ends a session when %s', (_, refresh) => {
+    function refusedSetup(signedIn: boolean) {
+      const found = setup({ signedIn })
+      if (refresh === 'refused') {
+        found.refreshTokenService.refreshToken.mockRejectedValue(
+          new UnauthorizedException()
+        )
+      } else {
+        found.tokenStorageService.getRefreshToken.mockResolvedValue(undefined)
+      }
+      return found
+    }
+
+    it('signed in: with the signed-out code, its cart and signed-in wishlist cookies gone too', async () => {
+      const {
+        interceptor,
+        context,
+        tokenStorageService,
+        cartIdService,
+        wishlistIdService,
+      } = refusedSetup(true)
+
+      const error = await failure(
+        interceptor,
+        context,
+        failingHandler(new UnauthorizedException())
       )
+
+      expect(codeOf(error)).toBe(SIGNED_OUT_CODE)
+      expect(tokenStorageService.clearTokens).toHaveBeenCalledTimes(1)
+      expect(cartIdService.deleteAllCartIds).toHaveBeenCalledTimes(1)
+      expect(wishlistIdService.deleteLoggedInWishlistId).toHaveBeenCalledTimes(
+        1
+      )
+    })
+
+    it("a guest's: with no code, its wishlist cookie kept", async () => {
+      const { interceptor, context, tokenStorageService, wishlistIdService } =
+        refusedSetup(false)
 
       const error = await failure(
         interceptor,
@@ -160,19 +197,21 @@ describe('TokenRefreshInterceptor.intercept', () => {
       )
 
       expect(error).toBeInstanceOf(UnauthorizedException)
-      expect(codeOf(error)).toBe(code)
-      expect(tokenStorageService.clearTokens).toHaveBeenCalledTimes(1)
-    }
-  )
+      expect(codeOf(error)).toBeUndefined()
+      expect(tokenStorageService.clearTokens).toHaveBeenCalled()
+      expect(wishlistIdService.deleteLoggedInWishlistId).not.toHaveBeenCalled()
+    })
+  })
 })
 
 describe('TokenRefreshInterceptor and a customer the platform removed', () => {
-  it("ends the identity's sign-in once, with the tokens a refresh check gets, then this session, with the signed-out 401", async () => {
+  it("ends the identity's sign-in once with the session's own tokens, revokes the refresh check's, then ends this session with the signed-out 401", async () => {
     const {
       interceptor,
       context,
       refreshTokenService,
       endSignInService,
+      logoutService,
       tokenStorageService,
       cartIdService,
       wishlistIdService,
@@ -187,14 +226,40 @@ describe('TokenRefreshInterceptor and a customer the platform removed', () => {
       refreshToken: 'refresh',
     })
     expect(endSignInService.endSignIn).toHaveBeenCalledTimes(1)
+    // the session's access token, still live: one the check rotated the refresh token of
     expect(endSignInService.endSignIn).toHaveBeenCalledWith({
-      accessToken: 'new-access',
+      accessToken: 'access',
       refreshToken: 'new-refresh',
+    })
+    expect(logoutService.logout).toHaveBeenCalledWith({
+      accessToken: 'new-access',
     })
     expect(tokenStorageService.clearTokens).toHaveBeenCalledTimes(1)
     expect(cartIdService.deleteAllCartIds).toHaveBeenCalledTimes(1)
     expect(wishlistIdService.deleteLoggedInWishlistId).toHaveBeenCalledTimes(1)
     expect(next.handle).toHaveBeenCalledTimes(1)
+  })
+
+  it("ends the sign-in with the refresh check's token when the session's own has expired", async () => {
+    const {
+      interceptor,
+      context,
+      endSignInService,
+      logoutService,
+      tokenStorageService,
+    } = setup()
+    tokenStorageService.getTokens.mockResolvedValueOnce({
+      accessToken: undefined,
+      refreshToken: 'refresh',
+    })
+
+    await failure(interceptor, context, failingHandler(new CustomerGoneError()))
+
+    expect(endSignInService.endSignIn).toHaveBeenCalledWith({
+      accessToken: 'new-access',
+      refreshToken: 'new-refresh',
+    })
+    expect(logoutService.logout).not.toHaveBeenCalled()
   })
 
   it('does not ask the auth integration again when the refresh check is refused: another device ended the sign-in', async () => {
@@ -233,6 +298,31 @@ describe('TokenRefreshInterceptor and a customer the platform removed', () => {
       accessToken: 'access',
       refreshToken: 'refresh',
     })
+  })
+
+  it('signs a signed-in customer the platform removed out at the refresh after a 401, without replaying the request', async () => {
+    const {
+      interceptor,
+      context,
+      refreshTokenService,
+      endSignInService,
+      customerService,
+    } = setup()
+    customerService.getCurrentCustomer.mockRejectedValue(
+      new CustomerGoneError()
+    )
+    const next = failingHandler(new UnauthorizedException())
+
+    const error = await failure(interceptor, context, next)
+
+    expect(codeOf(error)).toBe(SIGNED_OUT_CODE)
+    expect(refreshTokenService.refreshToken).toHaveBeenCalledTimes(1)
+    expect(endSignInService.endSignIn).toHaveBeenCalledTimes(1)
+    expect(endSignInService.endSignIn).toHaveBeenCalledWith({
+      accessToken: 'new-access',
+      refreshToken: 'new-refresh',
+    })
+    expect(next.handle).toHaveBeenCalledTimes(1)
   })
 
   it('signs the shopper out even when the auth integration fails to end the sign-in', async () => {
