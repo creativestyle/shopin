@@ -227,6 +227,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - payment return
   - order complete without an order sends the shopper home
 
+#### smoke/console-errors.spec.ts
+
+- platform console errors
+- journey console errors
+- second browser's console errors
+
 #### smoke/fault-proxy.fault.spec.ts
 
 - **Fault proxy**
@@ -338,6 +344,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `placeOrderThroughBff(page, { keepCart = false })` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number. `keepCart` orders the cart's own lines instead.
 - `payThroughBff(page)` _(this file only)_ — Pays the session's prepared cart on the mock payment provider, through the BFF; returns the order it places.
 - `placeSplitOrderThroughBff(page, quantities)` — Places an order of one product through the BFF, `quantities[0]` pieces sent to the test-data address and `quantities[1]` to SECOND_ADDRESS, each by its default delivery method, paid on the mock payment provider.
+
+#### journeys/support/console-errors.test.ts
+
+- `FROM`: `page`, `location` _(this file only)_
+- `logged(text, type)` _(this file only)_
+- `uncaught(error)` _(this file only)_
+- `reported(events)` _(this file only)_ — What the report holds after the browser sent these events.
+- `summarised(tests)` _(this file only)_ — The lines of the CI summary's section on console errors, if any, for tests given as what each attempt attached.
 
 #### journeys/support/cookies.ts
 
@@ -621,6 +635,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `MOCK_DATA`: `'en-US'`, `'de-DE'`
 - `MOCK_PSP_PAGE`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page: an imitation of a foreign page, so the same in every locale.
 
+#### console-errors.ts
+
+- `collectConsoleErrors(context)` — Collects the context's `console.error` messages, except missing translations, and its uncaught errors; the returned function attaches them to the test's report. It fails no test: some cause errors on purpose.
+- `contextWithConsoleErrors({ context }, use, testInfo)` — The `context` fixture of both suites: the test's own browser, its console errors attached at the end.
+- `LOG_ERRORS` — A browser script that logs an error, a missing translation as next-intl reports it, and an uncaught error. Run it on a blank page, where the shop logs nothing; it is done once the uncaught error is thrown.
+- `storageStateExpectingLoggedErrors({ storageState }, use, { attachments })` — A `storageState` fixture that checks, after the test, that its report holds the errors of `LOG_ERRORS` and not the missing translation. `context` attaches them when it ends, and it depends on `storageState`, which ends later.
+
 ## Platform
 
 ### Tests
@@ -794,7 +815,6 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### fixtures.ts
 
-- `isTranslationError(text)` _(this file only)_
 - `test`
 
 #### mock-bff/fixtures.ts

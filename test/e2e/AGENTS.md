@@ -193,6 +193,10 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 
 Platform shared code is `helpers/`, `fixtures.ts` and `mock-bff/fixtures.ts`.
 
+Both suites attach the errors the browser logs to the test's report as `console errors`, and never fail
+a test for them (`console-errors.ts`). The CI job summary lists each error's first line with the number
+of tests that logged it (`reporters/ci-summary.ts`).
+
 ### Selectors
 
 The storefront runs in English and German, so a selector never contains English copy:
@@ -277,5 +281,3 @@ Found when these rules were adopted. They are left for a person to decide (secti
 - Paths are passed straight to `page.goto` in 7 specs instead of coming from one data file.
 - 6 position-based locators (`first()`, `nth()`, `last()`) in specs.
 - No test has device, priority or `@unverified` tags.
-- The `console` listener in `fixtures.ts` returns early for translation errors but does nothing for
-  any other message, so it filters nothing.
