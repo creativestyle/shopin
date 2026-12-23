@@ -7,7 +7,7 @@ export default async function NotFound() {
 
   return (
     <div className='flex min-h-[50vh] flex-col items-center justify-center gap-6 px-4 text-center'>
-      <p className='text-8xl font-bold text-gray-400'>404</p>
+      <p className='text-8xl font-bold text-gray-500'>404</p>
       <h1 className='text-2xl font-bold text-gray-900'>{t('title')}</h1>
       <p className='max-w-md text-gray-500'>{t('description')}</p>
       <Link
