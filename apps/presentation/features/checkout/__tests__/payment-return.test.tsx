@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { addToast } from '@/components/ui/toast'
 import {
   PaymentReturn,
@@ -218,17 +218,29 @@ describe('PaymentReturn', () => {
       expect(cartLink()).toHaveAttribute('href', '/cart')
     })
 
-    it('says stock is short without names when the cart cannot be read, but not while it is being read', async () => {
-      mockUseCart.mockReturnValue({ cart: null, isLoading: true })
-      const status = await refusedWith(outOfStock)
-      expect(status).not.toHaveTextContent('quantityAboveStock')
-      cleanup()
+    it.each([
+      ['read', cart, 'checkout.quantityAboveStock {"items":"Cap"}'],
+      ['failed to read', null, 'checkout.quantityAboveStockUnnamed'],
+    ])(
+      'stays busy with nothing new said until the cart is %s, then says it all at once',
+      async (_, read, reason) => {
+        mockUseCart.mockReturnValue({ cart: null, isLoading: true })
+        const answer = { status: 'unordered', refusal: outOfStock }
+        mockReturnPayment.mockResolvedValue(answer)
+        const { rerender } = render(<PaymentReturn />)
+        await waitFor(() => expect(mockUseCart).toHaveBeenCalled())
+        const status = screen.getAllByRole('status')[0]
+        expect(status).toHaveAttribute('aria-busy', 'true')
+        expect(status).not.toHaveTextContent('paymentUnordered')
+        expect(cartLink()).not.toBeInTheDocument()
 
-      mockUseCart.mockReturnValue({ cart: null, isLoading: false })
-      expect(await refusedWith(outOfStock)).toHaveTextContent(
-        'checkout.quantityAboveStockUnnamed'
-      )
-    })
+        mockUseCart.mockReturnValue({ cart: read, isLoading: false })
+        rerender(<PaymentReturn />)
+        expect(status).toHaveAttribute('aria-busy', 'false')
+        expect(status).toHaveTextContent(`checkout.paymentUnordered${reason}`)
+        expect(cartLink()).toHaveAttribute('href', '/cart')
+      }
+    )
 
     it('leads back to the cart when the reason is not known', async () => {
       expect(await refusedWith()).not.toHaveTextContent('orderRefused')

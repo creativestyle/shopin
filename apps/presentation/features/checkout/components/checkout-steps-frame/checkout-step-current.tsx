@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react'
 import CheckmarkIcon from '@/public/icons/checkmark.svg'
 import { cn } from '@/lib/utils'
 import { useCart } from '@/features/cart/cart-use-cart'
+import { useMissingNotice } from '../../hooks/use-initiate-payment'
 import type { CheckoutStep } from './checkout-steps-config'
 import { useCheckoutStepTitle } from './use-checkout-step-title'
 import { isStepComplete } from './checkout-step-validation'
@@ -20,6 +21,7 @@ export function CheckoutStepCurrent({
   const stepTitle = useCheckoutStepTitle(step)
   const stepRef = useRef<HTMLDivElement>(null)
   const { cart } = useCart()
+  const missingNotice = useMissingNotice()
   const isStepCompleted =
     step.id !== 'complete' && isStepComplete(step.id, cart)
 
@@ -64,7 +66,15 @@ export function CheckoutStepCurrent({
         <h2 className='text-sm/[1.6] font-bold text-gray-950'>{stepTitle}</h2>
       </div>
 
-      <div className='lg:px-14'>{children}</div>
+      <div className='lg:px-14'>
+        <p
+          role='status'
+          className={cn('text-gray-600', missingNotice && 'mb-6')}
+        >
+          {missingNotice}
+        </p>
+        {children}
+      </div>
     </div>
   )
 }

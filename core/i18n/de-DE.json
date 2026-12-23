@@ -927,7 +927,7 @@
       "privacyPolicy": "Datenschutz"
     },
     "shippingSplitIncomplete": "Einige Artikel haben noch keine Lieferadresse oder Versandart. Bitte schließen Sie die Schritte Lieferadresse und Versand ab.",
-    "checkoutIncomplete": "Bitte schließen Sie zuerst diese Schritte ab: {steps}.",
+    "checkoutIncomplete": "{count, plural, one {Bitte schließen Sie zuerst diesen Schritt ab: {steps}.} other {Bitte schließen Sie zuerst diese Schritte ab: {steps}.}}",
     "quantityAboveStock": "Nicht genug vorrätig: {items}. Bitte ändern Sie die Menge im Warenkorb, um fortzufahren.",
     "quantityAboveStockUnnamed": "Einige Artikel sind nicht in der Menge in Ihrem Warenkorb vorrätig. Bitte ändern Sie die Menge im Warenkorb, um fortzufahren."
   },

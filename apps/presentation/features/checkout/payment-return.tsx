@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { useQueryClient } from '@tanstack/react-query'
@@ -26,22 +26,38 @@ export const PENDING_POLL_ATTEMPTS = 15
 type Shown = 'processing' | 'pending' | 'unconfirmed' | 'unordered'
 
 const SHOWN_KEY = {
+  processing: 'processingOrder',
   pending: 'paymentPending',
   unconfirmed: 'paymentUnconfirmed',
   unordered: 'paymentUnordered',
 } as const
 
-/** Why the paid cart was not ordered, if known, and the way back to the cart unless it was ordered already. */
-function RefusedOrder({ refusal }: { refusal?: OrderRefusal }) {
+/**
+ * Why the paid cart was not ordered, if known, and the way back to the cart unless it was ordered already.
+ * Busy until the cart that names the short lines is read, or can't be.
+ */
+function RefusedOrder({
+  refusal,
+  setBusy,
+}: {
+  refusal?: OrderRefusal
+  setBusy: (busy: boolean) => void
+}) {
   const t = useTranslations('checkout')
   const locale = useLocale()
   const { cart, isLoading } = useCart()
 
+  const reading = refusal?.reason === 'outOfStock' && isLoading
+  // Layout effect: the refund message and the reason reach the screen as one change
+  useLayoutEffect(() => setBusy(reading), [reading, setBusy])
+  if (reading) {
+    return null
+  }
+
   let reason: string | undefined
   if (refusal?.reason !== 'outOfStock') {
     reason = refusal && t(`orderRefused.${refusal.reason}`)
-  } else if (!isLoading) {
-    // Only once the cart is read, so a screen reader hears the line once, with the names
+  } else {
     const short = refusal.details.lines.map(({ lineItemId }) => lineItemId)
     const names = new Set(
       cart?.lineItems.filter(({ id }) => short.includes(id)).map(lineItemLabel)
@@ -78,7 +94,7 @@ export function PaymentReturn() {
   const { checkoutService } = useCheckoutService()
   const [shown, setShown] = useState<Shown>('processing')
   const [refusal, setRefusal] = useState<OrderRefusal>()
-  /** A `returnPayment` call is in flight; it starts on mount. */
+  /** A `returnPayment` call is in flight (it starts on mount), or a refused order's cart is being read. */
   const [busy, setBusy] = useState(true)
   const query = searchParams.toString()
 
@@ -93,7 +109,7 @@ export function PaymentReturn() {
     if (stopped()) {
       return 'done'
     }
-    setBusy(false)
+    setBusy(result?.status === 'unordered')
     if (result?.status === 'paid' && result.orderId) {
       queryClient.removeQueries({ queryKey: cartKeys.all })
       const token = getStoredToken(result.orderId)?.token ?? generateToken()
@@ -140,17 +156,23 @@ export function PaymentReturn() {
     }
   }, [query])
 
+  // The refund message waits for its reason: a screen reader hears both, once
+  const message = shown === 'unordered' && busy ? 'processing' : shown
+
   return (
     <div
       role='status'
       aria-busy={busy}
       className='flex flex-col items-center gap-4 text-center'
     >
-      {shown === 'processing' && <LoadingSpinner className='size-8' />}
-      <p className='text-sm text-gray-600'>
-        {shown === 'processing' ? t('processingOrder') : t(SHOWN_KEY[shown])}
-      </p>
-      {shown === 'unordered' && <RefusedOrder refusal={refusal} />}
+      {message === 'processing' && <LoadingSpinner className='size-8' />}
+      <p className='text-sm text-gray-600'>{t(SHOWN_KEY[message])}</p>
+      {shown === 'unordered' && (
+        <RefusedOrder
+          refusal={refusal}
+          setBusy={setBusy}
+        />
+      )}
     </div>
   )
 }

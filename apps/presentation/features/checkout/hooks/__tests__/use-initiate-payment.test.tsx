@@ -171,7 +171,7 @@ describe('useInitiatePayment', () => {
     expect(addToast).toHaveBeenCalledWith({
       type: 'info',
       children:
-        'checkout.checkoutIncomplete {"steps":"checkout.steps.deliveryMethod.title and checkout.steps.payment.title"}',
+        'checkout.checkoutIncomplete {"count":2,"steps":"checkout.steps.deliveryMethod.title and checkout.steps.payment.title"}',
     })
   })
 
