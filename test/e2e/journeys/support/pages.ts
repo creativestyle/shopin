@@ -25,7 +25,7 @@ import {
   KB,
   ROUTE_FIRST_LOAD_JS_KB,
 } from '../../performance/budgets'
-import type { Account } from './fixtures'
+import { SIGNS_IN, type Account } from './fixtures'
 import type { FaultProxy } from './faults'
 import {
   escapeRegExp,
@@ -54,6 +54,13 @@ export const layout = {
     layout.header(page).getByRole('link', {
       name: new RegExp(
         `^${escapeRegExp(t('userMenu.cart', {}, locale))}( \\S+)?$`
+      ),
+    }),
+  /** The header's account link, phone or desktop (one shows per device): named "Account", then the badge's signed-in text when signed in. */
+  accountLink: (page: Page, locale: Locale = LOCALE) =>
+    layout.header(page).getByRole('link', {
+      name: new RegExp(
+        `^${escapeRegExp(t('userMenu.account', {}, locale))}( |$)`
       ),
     }),
   /** Every level-1 heading: CMS pages can hold more than one. */
@@ -1192,8 +1199,19 @@ export async function expectSearchResults(
 export const cartPage = {
   heading: (page: Page, count: number, locale: Locale = LOCALE) =>
     h1(page, t('cart.titleWithCount', { count }, locale)),
+  /** The empty cart's message; a shop without sign-in leaves out the sentence about signing in. */
   emptyMessage: (page: Page, locale: Locale = LOCALE) =>
-    layout.main(page).getByText(t('cart.empty.message', {}, locale)),
+    layout
+      .main(page)
+      .getByText(
+        t(SIGNS_IN ? 'cart.empty.message' : 'cart.empty.title', {}, locale),
+        { exact: true }
+      ),
+  /** The empty cart's way to sign in, offered to a guest. */
+  signIn: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('link', { name: t('cart.empty.signIn'), exact: true }),
   /** The message the cart shows when it could not be loaded. */
   loadError: (page: Page) => page.getByText(t('cart.errors.fetchCart')),
   /** The empty cart's way back to the home page. */
@@ -1417,17 +1435,29 @@ export const wishlistPage = {
     productCards.card(layout.main(page), name),
 }
 
-/** Waits until React runs on the page: the wishlist hearts and badge ask the BFF for the wishlist once they mount. */
-async function waitForWishlistQuery(page: Page) {
+/** Checks the empty cart offers no sign-in, once it knows who the shopper is (it decides only then). */
+export async function expectEmptyCartOffersNoSignIn(page: Page) {
+  await waitForBffQuery(page, '/customer/me')
+  await expect(cartPage.signIn(page)).toHaveCount(0)
+}
+
+/**
+ * Waits until React runs on the page and has asked the BFF for `route` (the
+ * end of its path): the wishlist hearts and badge ask for `/wishlist` once they
+ * mount, the empty cart for `/customer/me`.
+ */
+async function waitForBffQuery(page: Page, route: string) {
   await expect
     .poll(
       () =>
-        page.evaluate(() =>
-          performance
-            .getEntriesByType('resource')
-            .some(({ name }) => new URL(name).pathname.endsWith('/wishlist'))
+        page.evaluate(
+          (route) =>
+            performance
+              .getEntriesByType('resource')
+              .some(({ name }) => new URL(name).pathname.endsWith(route)),
+          route
         ),
-      { message: "the page's wishlist query" }
+      { message: `the page's ${route} query` }
     )
     .toBe(true)
 }
@@ -1444,7 +1474,7 @@ export async function saveToWishlist(
   const heart = productCards.wishlistToggle(layout.main(page), name)
   await expect(heart).toHaveAttribute('aria-pressed', 'false')
   // The heart is server-rendered: a tap before React runs is lost, one after it is handled or replayed
-  await waitForWishlistQuery(page)
+  await waitForBffQuery(page, '/wishlist')
   await beforePress?.()
   await sendsToBff(page, 'POST', '/wishlist/items', () =>
     withKeyboard ? heart.press('Enter') : heart.click()
@@ -1524,6 +1554,21 @@ export const authPages = {
   /** What sign-in says after a password reset. */
   passwordReset: (page: Page) =>
     layout.main(page).getByText(t('account.signIn.passwordReset')),
+  /** What a sign-in, sign-up or password form says when the BFF serves no sign-in: a page opened before the shop dropped it. */
+  accountsUnavailable: (
+    page: Page,
+    form:
+      | 'signIn'
+      | 'signUp'
+      | 'registrationSuccess'
+      | 'forgotPassword'
+      | 'resetPassword'
+  ) =>
+    layout
+      .main(page)
+      .getByText(t(`account.${form}.errors.accountsUnavailable`), {
+        exact: true,
+      }),
   resetPasswordButton: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('account.resetPassword.submitButton'),
@@ -1531,8 +1576,8 @@ export const authPages = {
     }),
 }
 
-/** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
-export async function registerAndConfirm(page: Page, account: Account) {
+/** Fills and sends the sign-up form, terms accepted. */
+export async function sendSignUpForm(page: Page, account: Account) {
   const fields = {
     firstNameLabel: account.firstName,
     lastNameLabel: account.lastName,
@@ -1545,19 +1590,30 @@ export async function registerAndConfirm(page: Page, account: Account) {
   }
   await authPages.acceptTerms(page).check()
   await authPages.signUpButton(page).click()
+}
+
+/** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
+export async function registerAndConfirm(page: Page, account: Account) {
+  await sendSignUpForm(page, account)
 
   await authPages.confirmEmail(page).click()
   await expect(page).toHaveURL(atPath(ROUTES.signIn))
   await expect(authPages.emailVerified(page)).toBeVisible()
 }
 
+/** Fills and sends the sign-in form with an e-mail and a password. */
+export async function sendSignInForm(
+  page: Page,
+  { email, password }: Pick<Account, 'email' | 'password'>
+) {
+  await authPages.field(page, 'account.signIn.emailLabel').fill(email)
+  await authPages.field(page, 'account.signIn.passwordLabel').fill(password)
+  await authPages.signInButton(page).click()
+}
+
 /** Fills and sends the sign-in form and waits for the account overview it leads to. */
 export async function signInAs(page: Page, account: Account) {
-  await authPages.field(page, 'account.signIn.emailLabel').fill(account.email)
-  await authPages
-    .field(page, 'account.signIn.passwordLabel')
-    .fill(account.password)
-  await authPages.signInButton(page).click()
+  await sendSignInForm(page, account)
   await expect(page).toHaveURL(atPath(ROUTES.account))
   await expect(accountPages.overviewHeading(page)).toBeVisible()
 }
@@ -1584,11 +1640,16 @@ export async function expectSignInRequired(
   await expect(page.getByText(account.email)).toHaveCount(0)
 }
 
-/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address. */
-export async function requestPasswordReset(page: Page, email: string) {
+/** Opens the forgot-password page and sends its form for `email`. */
+export async function sendForgotPasswordForm(page: Page, email: string) {
   await openRoute(page, ROUTES.forgotPassword)
   await authPages.field(page, 'account.forgotPassword.emailLabel').fill(email)
   await authPages.sendResetLinkButton(page).click()
+}
+
+/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address. */
+export async function requestPasswordReset(page: Page, email: string) {
+  await sendForgotPasswordForm(page, email)
   await expect(page).toHaveURL(
     atPath(ROUTES.forgotPasswordSuccess, { query: false })
   )
@@ -1602,8 +1663,8 @@ export async function expectResetLinkMessage(page: Page) {
   ).toBeVisible()
 }
 
-/** Opens a password reset link, sets `password` and waits for sign-in to confirm the reset. */
-export async function resetPasswordThroughLink(
+/** Opens a password reset link and sends its form with `password`. */
+export async function sendResetPasswordForm(
   page: Page,
   token: string,
   password: string
@@ -1613,6 +1674,15 @@ export async function resetPasswordThroughLink(
     await authPages.field(page, `account.resetPassword.${key}`).fill(password)
   }
   await authPages.resetPasswordButton(page).click()
+}
+
+/** Opens a password reset link, sets `password` and waits for sign-in to confirm the reset. */
+export async function resetPasswordThroughLink(
+  page: Page,
+  token: string,
+  password: string
+) {
+  await sendResetPasswordForm(page, token, password)
   await expect(page).toHaveURL(atPath(ROUTES.signIn))
   await expect(authPages.passwordReset(page)).toBeVisible()
 }
@@ -1621,6 +1691,11 @@ export const accountPages = {
   overviewHeading: (page: Page) =>
     h1(page, tPattern('account.myAccount.overviewWelcomeMessage')),
   ordersHeading: (page: Page) => h1(page, t('account.myAccount.ordersLabel')),
+  /** What the toast after a sign-out says when the BFF serves no sign-in. */
+  accountsUnavailable: (page: Page) =>
+    page.getByText(t('account.myAccount.accountsUnavailable'), {
+      exact: true,
+    }),
   logout: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('account.myAccount.logout'),
@@ -1759,15 +1834,24 @@ export const addressBook = {
       }),
       exact: true,
     }),
-  /** The card's confirmation of a delete. */
-  confirmDelete: (page: Page, address: Address) =>
-    addressBook
-      .card(page, address)
-      .getByRole('alertdialog')
-      .getByRole('button', {
-        name: t('account.myAccount.addresses.delete'),
-        exact: true,
+  /** The modal that asks to confirm a saved address's delete, named after the address. */
+  removal: (page: Page, address: Address) =>
+    page.getByRole('alertdialog', {
+      name: t('account.myAccount.addresses.deleteConfirmation', {
+        addressLabel: savedAddressName(address),
       }),
+      exact: true,
+    }),
+  confirmDelete: (page: Page, address: Address) =>
+    addressBook.removal(page, address).getByRole('button', {
+      name: t('account.myAccount.addresses.delete'),
+      exact: true,
+    }),
+  cancelDelete: (page: Page, address: Address) =>
+    addressBook.removal(page, address).getByRole('button', {
+      name: t('account.myAccount.cancel'),
+      exact: true,
+    }),
   /** The card's button that makes the address the default one of this kind. */
   setDefault: (page: Page, address: Address, kind: DefaultKind) =>
     addressBook.card(page, address).getByRole('button', {
@@ -2724,6 +2808,14 @@ export async function expireStorefrontCache(request: APIRequestContext) {
   expect(res.ok(), 'storefront cache revalidation').toBe(true)
 }
 
+/** Opens `path` and checks it answers 404 with the not-found page, at its own URL (not by a redirect). */
+export async function expectNotFound(page: Page, path: string) {
+  const response = await page.goto(path)
+  expect(response?.status(), `status of ${path}`).toBe(404)
+  await expect(page).toHaveURL(atPath(path))
+  await expect(notFoundPage.heading(page)).toBeVisible()
+}
+
 /** Status of a storefront page fetched without a browser (only its server talks to the BFF). */
 export async function storefrontStatus(
   request: APIRequestContext,
@@ -2772,11 +2864,18 @@ export async function cookieValue(context: BrowserContext, name: string) {
   return (await context.cookies()).find((cookie) => cookie.name === name)?.value
 }
 
-/** Opens a route and waits until the header, hydrated, has asked the BFF who is signed in. The open consent banner hides the headings from roles, so none is checked. */
-export async function openAndAwaitCustomer(page: Page, path: string) {
-  const answer = page.waitForResponse(`${BFF_URL}/customer/me`)
+/**
+ * Opens a route and waits until the header, hydrated, has asked the BFF for the
+ * cart and, in a shop with sign-in, who is signed in. The open consent banner
+ * hides the headings from roles, so none is checked.
+ */
+export async function openAndAwaitHeaderQueries(page: Page, path: string) {
+  const answers = [
+    page.waitForResponse(`${BFF_URL}/cart`),
+    ...(SIGNS_IN ? [page.waitForResponse(`${BFF_URL}/customer/me`)] : []),
+  ]
   await openRoute(page, path, { heading: false })
-  await answer
+  await Promise.all(answers)
 }
 
 /** The names of all the browser keeps for the open page, each after its kind: `cookie`, `localStorage` or `sessionStorage`. */
