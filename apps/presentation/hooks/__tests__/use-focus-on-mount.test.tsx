@@ -20,6 +20,19 @@ describe('useFocusOnMount', () => {
     expect(screen.getByRole('heading', { name: 'title' })).toHaveFocus()
   })
 
+  it('focuses its element when focus sits on a container around it', () => {
+    const { rerender } = render(<main tabIndex={-1} />)
+    screen.getByRole('main').focus()
+
+    rerender(
+      <main tabIndex={-1}>
+        <Heading />
+      </main>
+    )
+
+    expect(screen.getByRole('heading', { name: 'title' })).toHaveFocus()
+  })
+
   it('leaves focus where the shopper moved it', () => {
     render(<button type='button'>elsewhere</button>)
     const elsewhere = screen.getByRole('button', { name: 'elsewhere' })
