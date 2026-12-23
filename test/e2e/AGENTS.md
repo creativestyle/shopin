@@ -172,7 +172,7 @@ locator group they share, file-private ones included, with each one's first doc-
    - A new helper gets a doc comment: its first paragraph is the helper's line in the index.
 3. **After** changing, run `npm run test-index` and commit the updated INDEX.md with the change. Check
    its diff lists what the change added and drops what it removed. INDEX.md is generated, never edited
-   by hand; `npm run lint` (the pre-commit hook and CI) fails while it is out of date.
+   by hand; CI's `npm run lint` fails while it is out of date (locally `npm run lint -w @test/e2e`).
 
 ### Shared code
 
@@ -192,6 +192,10 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 | `a11y.ts`     | `expectNoAccessibilityViolations()` (axe, WCAG 2.2 A and AA); `EXCLUDED_RULES`, `EXCLUDED_ELEMENTS`: the one list of what the check leaves out, each with its reason; `recordMotion()`, `expectNoMotion()`, `expectMotion()`: what a step sets moving, for the reduced-motion checks; `expectFocusInside()`                                                                                                 |
 
 Platform shared code is `helpers/`, `fixtures.ts` and `mock-bff/fixtures.ts`.
+
+Both suites attach the errors the browser logs to the test's report as `console errors`, and never fail
+a test for them (`console-errors.ts`). The CI job summary lists each error's first line with the number
+of tests that logged it (`reporters/ci-summary.ts`).
 
 ### Selectors
 
@@ -277,5 +281,3 @@ Found when these rules were adopted. They are left for a person to decide (secti
 - Paths are passed straight to `page.goto` in 7 specs instead of coming from one data file.
 - 6 position-based locators (`first()`, `nth()`, `last()`) in specs.
 - No test has device, priority or `@unverified` tags.
-- The `console` listener in `fixtures.ts` returns early for translation errors but does nothing for
-  any other message, so it filters nothing.

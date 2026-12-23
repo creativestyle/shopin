@@ -50,6 +50,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Account: profile, addresses, password**
   - customer changes the name and sees it after a reload
+  - customer moves between My Data sections, each marked as the current page and headed by one h2 under the h1
+  - closing the contact data sheet with Escape puts focus back on its edit button
+  - closing the contact data sheet with its close button puts focus back on its edit button
+  - saving the contact data sheet puts focus back on its edit button
   - customer adds an address and finds it after a reload
   - customer edits a saved address and finds the change after a reload
   - customer makes a saved address the default shipping and billing address
@@ -59,6 +63,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - customer closes the address edit sheet with Escape and focus returns to its edit button
   - customer changes the password and signs in with the new one
   - a password reset request reads the same for a known and an unknown e-mail
+  - the password reset confirmation has its title as its one level-1 heading, focused on arrival
   - shopper sets a new password through the reset link and signs in with it
 
 #### journeys/auth/register-sign-in.spec.ts
@@ -66,6 +71,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Register, sign in, guest cart kept**
   - guest registers and keeps both cart lines, before signing in and after
   - guest registers and finds both cart lines at the first sign-in on another device
+  - the sign-up confirmation has its title as its one level-1 heading, focused on arrival
   - customer signs in with a guest line and keeps it beside their earlier line, a line both hold counted once
   - signing out leaves no customer lines in the cart
   - after sign-out the account and orders lead to sign-in without customer data
@@ -168,6 +174,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Error states**
   - an unknown product URL shows the not-found page with status 404
+  - an unknown category URL shows the not-found page with status 404
   - a sold-out variant cannot be added to the cart
   - a cart cookie of a cart that is gone gives a fresh cart without an error
   - a valid correlation id sent to the BFF comes back unchanged
@@ -239,6 +246,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - ${step} step
   - payment return
   - order complete without an order sends the shopper home
+
+#### smoke/console-errors.spec.ts
+
+- platform console errors
+- journey console errors
+- second browser's console errors
 
 #### smoke/fault-proxy.fault.spec.ts
 
@@ -356,6 +369,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `placeOrderThroughBff(page, { keepCart = false })` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number. `keepCart` orders the cart's own lines instead.
 - `payThroughBff(page)` _(this file only)_ — Pays the session's prepared cart on the mock payment provider, through the BFF; returns the order it places.
 - `placeSplitOrderThroughBff(page, quantities)` — Places an order of one product through the BFF, `quantities[0]` pieces sent to the test-data address and `quantities[1]` to SECOND_ADDRESS, each by its default delivery method, paid on the mock payment provider.
+
+#### journeys/support/console-errors.test.ts
+
+- `FROM`: `page`, `location` _(this file only)_
+- `logged(text, type)` _(this file only)_
+- `uncaught(error)` _(this file only)_
+- `reported(events)` _(this file only)_ — What the report holds after the browser sent these events.
+- `summarised(tests)` _(this file only)_ — The lines of the CI summary's section on console errors, if any, for tests given as what each attempt attached.
 
 #### journeys/support/cookies.ts
 
@@ -487,6 +508,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `retryWithoutReload(page, faults, route, rendered)` — Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear.
 - `expectNoTechnicalDetail(page, status)` — Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id.
 - `readPageHeadings(page)` — Texts of the page's level-1 headings, to recognise the page again later.
+- `expectOnlyPageHeadingFocused(page, heading)` — Checks `heading` is the page's only level-1 heading and holds the focus.
 - `expectHomePage(page, headings)` — Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these.
 - `carousel`: `region`, `slides`, `position` — A carousel of the page, found by a link on one of its slides: a region whose slides sit in a group of the same name.
 - `moveCarousel(region)` — Moves a carousel on to its next slides with the right arrow key, as a keyboard user does, and waits until it has moved.
@@ -523,6 +545,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `addWishlistItemToCart(page, name)` — Adds a product of the open wishlist to the cart from its card.
 - `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`, `passwordReset`, `accountsUnavailable`, `resetPasswordButton`
 - `sendSignUpForm(page, account)` — Fills and sends the sign-up form, terms accepted.
+- `register(page, account)` — Fills and sends the sign-up form and waits for the page asking to confirm the e-mail.
 - `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.
 - `sendSignInForm(page, { email, password })` — Fills and sends the sign-in form with an e-mail and a password.
 - `signInAs(page, account)` — Fills and sends the sign-in form and waits for the account overview it leads to.
@@ -533,8 +556,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectResetLinkMessage(page)` — Checks the forgot-password success page: the same words whether or not the address has an account.
 - `sendResetPasswordForm(page, token, password)` — Opens a password reset link and sends its form with `password`.
 - `resetPasswordThroughLink(page, token, password)` — Opens a password reset link, sets `password` and waits for sign-in to confirm the reset.
-- `accountPages`: `overviewHeading`, `ordersHeading`, `accountsUnavailable`, `logout`, `myDataHeading`, `changePassword`, `myDataTab`
-- `contactData`: `edit`, `sheet`, `field`, `save`, `value` — My Data's contact data: a card listing the customer's details, edited in a sheet.
+- `accountPages`: `overviewHeading`, `ordersHeading`, `accountsUnavailable`, `logout`, `myDataHeading`, `changePassword`, `myDataSection`, `myDataOutline`
+- `openMyDataSection(page, section)` — Opens a My Data section from My Data's navigation and waits for its route.
+- `expectMyDataSection(page, section)` — Checks My Data shows `section`: its content and title, its link alone marked as the current page, and the outline "My Data" then the section's heading.
+- `contactData`: `edit`, `sheet`, `field`, `save`, `close`, `value` — My Data's contact data: a card listing the customer's details, edited in a sheet.
 - `changeName(page, name)` — Changes the customer's first and last name in the contact data sheet and waits for the card to show them.
 - `expectName(page, name)` — Checks the contact data card shows this first and last name.
 - `savedAddressName(address)` _(this file only)_ — The name a saved address's card and buttons go by: its name and street lines.
@@ -545,7 +570,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `makeDefaultAddress(page, address)` — Makes a saved address the default shipping and billing address from its card, both clicks without waiting.
 - `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
 - `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
-- `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in.
+- `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password section; the storefront then signs the customer out to sign-in.
 - `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`, `summaryDiscountedShipping`, `summaryEarlierShipping`, `summaryReducedShipping`, `quantityAboveStockMessage`
 - `shippingSplitForm`: `toggle`, `address`, `enterAddress`, `addressSheet`, `useAddress`, `quantity`, `quantities`, `setQuantity`, `deliveryMethod` — The shipping step's split over several addresses: per address, where it goes and how many of each line.
 - `readSplitLineName(page)` — Reads the name the split form gives the cart's only line, from its quantity switcher for address 1.
@@ -577,7 +602,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `requestReturn(page, itemName, quantity)` — Requests the return of `quantity` pieces of `itemName` for the reason `doesNotFit`, and waits for the dialog to close.
 - `expectReturnRequested(page, itemName, quantity)` — Checks the order detail lists one returned item: `quantity` pieces of `itemName`, its return requested.
 - `expectOneLineOrderDetail(page, order)` — Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing under more details, and its total.
-- `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `verifyEmailTokenRequired`
+- `authSubpages`: `resetPasswordTokenRequired`, `forgotPasswordSuccess`, `forgotPasswordSuccessDescription`, `registrationSuccess`, `verifyEmailTokenRequired`
 - `setupPage`: `category`, `option` — The demo's provider switcher at /setup: one group per category, one option per installed integration.
 - `demoPaymentPage`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page; its labels come from the mock's test data.
 - `payOnDemoPaymentPage(page)` — Pays on the demo payment page and waits for the order confirmation route.
@@ -633,7 +658,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute`, `signIn`, `signUp`, `confirmEmail`, `forgotPassword`, `resetPassword`, `signOut` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `galleryProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `unknownCategory`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `galleryProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`
 - `SIGN_IN_ROUTES` — The sign-in, sign-up, password and account pages: a shop without sign-in has none of them.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
@@ -645,6 +670,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `MOCK_DATA`: `'en-US'`, `'de-DE'`
 - `MOCK_PSP_PAGE`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page: an imitation of a foreign page, so the same in every locale.
+
+#### console-errors.ts
+
+- `collectConsoleErrors(context)` — Collects the context's `console.error` messages, except missing translations, and its uncaught errors; the returned function attaches them to the test's report. It fails no test: some cause errors on purpose.
+- `contextWithConsoleErrors({ context }, use, testInfo)` — The `context` fixture of both suites: the test's own browser, its console errors attached at the end.
+- `LOG_ERRORS` — A browser script that logs an error, a missing translation as next-intl reports it, and an uncaught error. Run it on a blank page, where the shop logs nothing; it is done once the uncaught error is thrown.
+- `storageStateExpectingLoggedErrors({ storageState }, use, { attachments })` — A `storageState` fixture that checks, after the test, that its report holds the errors of `LOG_ERRORS` and not the missing translation. `context` attaches them when it ends, and it depends on `storageState`, which ends later.
 
 ## Platform
 
@@ -819,7 +851,6 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### fixtures.ts
 
-- `isTranslationError(text)` _(this file only)_
 - `test`
 
 #### mock-bff/fixtures.ts

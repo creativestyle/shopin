@@ -15,6 +15,7 @@ import {
   getShopinSaleStatus,
   getSlugStock,
   isInMockAssortment,
+  isMockProductSlug,
   withStoreProductData,
   withCurrencyProductPrice,
 } from '../generators'
@@ -34,15 +35,15 @@ export class ProductService {
     variantId?: string
   ): Promise<ProductResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
+    const faker = this.mockApi.getFaker()
     if (
-      isNoProduct(productSlug) ||
+      !isMockProductSlug(faker, productSlug) ||
       !isInMockAssortment(currentLanguage, productSlug)
     ) {
       throw new NotFoundException(`Product not found for slug: ${productSlug}`)
     }
     const inAssortment = (id: string) =>
       isInMockAssortment(currentLanguage, productSlug, id)
-    const faker = this.mockApi.getFaker()
     faker.seed(generateSeed(productSlug))
     // A variant the store does not sell opens the product's default variant
     const productBase = createShopinProductDetails(
@@ -60,6 +61,7 @@ export class ProductService {
     const defaultVariantId = variants?.[0]?.id ?? storeProduct.variantId
     const product = {
       ...storeProduct,
+      slug: productSlug,
       name:
         getSearchCatalogueName(productSlug, currentLanguage) ??
         storeProduct.name,
