@@ -72,7 +72,7 @@ export function ActiveFilters({
           params.delete(SEARCH_PARAM_PRICE_MAX)
         }
       } else {
-        const parsed = parseFilters(params.get(SEARCH_PARAM_FILTERS))
+        const parsed = parseFilters(params.getAll(SEARCH_PARAM_FILTERS))
         if (!parsed) {
           return
         }

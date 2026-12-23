@@ -1,12 +1,27 @@
 import {
   FiltersSchema,
+  PageSchema,
   SaleOnlySchema,
   PriceMinSchema,
   PriceMaxSchema,
   sortSchema,
 } from '@core/contracts/product-collection/product-collection-page'
-import { MIN_PAGE, defaultSort, type SortOption } from '@config/constants'
+import {
+  MIN_PAGE,
+  SEARCH_PARAM_FILTERS,
+  SEARCH_PARAM_PAGE,
+  SEARCH_PARAM_PRICE_MAX,
+  SEARCH_PARAM_PRICE_MIN,
+  SEARCH_PARAM_SALE_ONLY,
+  SEARCH_PARAM_SORT,
+  defaultSort,
+  type Listing,
+  type SortOption,
+} from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
+
+/** A URL's query as Next.js hands it to a page: a repeated parameter is a list. */
+export type RawSearchParams = Record<string, string | string[] | undefined>
 
 export type PlpSearchParams = {
   page: number
@@ -17,28 +32,52 @@ export type PlpSearchParams = {
   priceMax: number | undefined
 }
 
+/** A parameter's value when it is given once and not blank; a repeated or blank one counts as absent. */
+function singleValue(raw: string | string[] | undefined): string | undefined {
+  const [value, ...rest] = typeof raw === 'string' ? [raw] : (raw ?? [])
+  return rest.length === 0 && value?.trim() ? value : undefined
+}
+
+/** The listing's filters from the `filters` parameter; repeated, empty or malformed ones are no filters. */
+export function parseFilters(raw: string | string[] | undefined): Filters {
+  const result = FiltersSchema.safeParse(singleValue(raw))
+  return result.success ? result.data : undefined
+}
+
+/** The query in the shape Next.js hands a page, read from the browser's search params. */
+export function searchParamsToRecord(
+  params: Pick<URLSearchParams, 'keys' | 'getAll'> | null
+): RawSearchParams {
+  if (!params) {
+    return {}
+  }
+  return Object.fromEntries(
+    [...new Set(params.keys())].map((key) => {
+      const values = params.getAll(key)
+      return [key, values.length === 1 ? values[0] : values]
+    })
+  )
+}
+
+/** Reads a listing's query; a repeated, empty or invalid parameter falls back to its default. */
 export function parsePlpSearchParams(
-  search: Record<string, string | string[] | undefined>
+  search: RawSearchParams,
+  listing: Listing = 'category'
 ): PlpSearchParams {
-  const parsedPage =
-    typeof search.page === 'string' ? parseInt(search.page, 10) : NaN
-  const page =
-    !isNaN(parsedPage) && parsedPage >= MIN_PAGE ? parsedPage : MIN_PAGE
+  const value = (name: string) => singleValue(search[name])
 
-  const sort = sortSchema('category').parse(search.sort)
-
-  const filtersResult = FiltersSchema.safeParse(search.filters)
-  const filters = filtersResult.success ? filtersResult.data : undefined
-
-  const saleOnly = SaleOnlySchema.parse(search.saleOnly)
-
-  const priceMinResult = PriceMinSchema.safeParse(search.priceMin)
-  const priceMin = priceMinResult.success ? priceMinResult.data : undefined
-
-  const priceMaxResult = PriceMaxSchema.safeParse(search.priceMax)
-  const priceMax = priceMaxResult.success ? priceMaxResult.data : undefined
-
-  return { page, sort, filters, saleOnly, priceMin, priceMax }
+  return {
+    page: PageSchema.catch(MIN_PAGE).parse(value(SEARCH_PARAM_PAGE)),
+    sort: sortSchema(listing).parse(value(SEARCH_PARAM_SORT)),
+    filters: parseFilters(search[SEARCH_PARAM_FILTERS]),
+    saleOnly: SaleOnlySchema.catch(false).parse(value(SEARCH_PARAM_SALE_ONLY)),
+    priceMin: PriceMinSchema.catch(undefined).parse(
+      value(SEARCH_PARAM_PRICE_MIN)
+    ),
+    priceMax: PriceMaxSchema.catch(undefined).parse(
+      value(SEARCH_PARAM_PRICE_MAX)
+    ),
+  }
 }
 
 /**

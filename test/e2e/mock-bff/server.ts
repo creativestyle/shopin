@@ -55,6 +55,8 @@ import {
 export type RecordedRequest = {
   method: string
   path: string
+  /** The query, without the leading `?` */
+  query: string
   headers: Record<string, string>
   ts: number
 }
@@ -103,7 +105,13 @@ export function createHandler(): http.RequestListener {
         headers[k] = v.join(', ')
       }
     }
-    requests.push({ method, path: pathname, headers, ts: Date.now() })
+    requests.push({
+      method,
+      path: pathname,
+      query: url.search.slice(1),
+      headers,
+      ts: Date.now(),
+    })
 
     // ─── Determine variant and draft mode ─────────────────────────────────────
     const dataSource =

@@ -42,7 +42,7 @@ export function useActiveFilterChips({
 
   const chips: ActiveFilterChip[] = []
 
-  const parsed = parseFilters(searchParams?.get(SEARCH_PARAM_FILTERS))
+  const parsed = parseFilters(searchParams?.getAll(SEARCH_PARAM_FILTERS))
   if (parsed) {
     for (const [attr, values] of Object.entries(parsed)) {
       const facet = facets?.find((f) => f.name === attr)

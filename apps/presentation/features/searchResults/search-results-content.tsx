@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react'
 import { useTranslations } from 'next-intl'
-import { useSearchParams } from 'next/navigation'
 import { useProductSearch } from './hooks/use-product-search'
 import { ProductGrid } from '@/components/ui/product-grid'
 import { AddToCart } from '@/features/cart/cart-add-to-cart'
@@ -10,12 +9,7 @@ import { PaginationWrapper } from '@/components/ui/pagination-wrapper'
 import { ProductCollectionToolbarWrapper } from '@/features/productCollection/product-collection-toolbar-wrapper'
 import { ActiveFilters } from '@/features/productCollection/active-filters'
 import { useFilterState } from '@/features/productCollection/use-filter-params'
-import {
-  ITEMS_PER_PAGE,
-  SEARCH_PARAM_PAGE,
-  MIN_PAGE,
-  MIN_SEARCH_QUERY_LENGTH,
-} from '@config/constants'
+import { ITEMS_PER_PAGE, MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 import { Button } from '@/components/ui/button'
 import { ErrorDisplay } from '@/components/ui/error-display'
 import { Link } from '@/lib/navigation'
@@ -30,11 +24,14 @@ export function SearchResultsContent({
   query,
 }: SearchResultsContentProps) {
   const t = useTranslations('searchResults')
-  const searchParams = useSearchParams()
-  const { currentSort, saleOnly, priceMin, priceMax, currentFilters } =
-    useFilterState('search')
-
-  const currentPage = Number(searchParams?.get(SEARCH_PARAM_PAGE)) || MIN_PAGE
+  const {
+    currentPage,
+    currentSort,
+    saleOnly,
+    priceMin,
+    priceMax,
+    currentFilters,
+  } = useFilterState('search')
 
   const searchOptions = useMemo(
     () => ({
