@@ -91,6 +91,8 @@ describe('LoginForm, a refused sign-in', () => {
     expect(emptyRegions).toContain(region)
     expect(region?.textContent).toBe(INVALID_CREDENTIALS)
     expect(region).toHaveAttribute('aria-live', 'assertive')
+    // Shown, not only read out: the box around the region is visually hidden only while it is empty
+    expect(region?.parentElement).not.toHaveClass('sr-only')
   })
 
   it('keeps the pressed sign-in button focused while signing in and after the refusal, and sends nothing more meanwhile', async () => {
@@ -221,5 +223,33 @@ describe('LoginForm, resending the confirmation after a refused sign-in', () => 
     await user.click(button)
 
     await waitFor(() => expect(status.textContent).toBe(''))
+  })
+
+  it('empties the resend status while a second resend is sent, so its success is announced again', async () => {
+    mockResend.mockResolvedValueOnce({ success: true })
+    const { user, status } = await focusResendAfterUnverifiedSignIn()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(status.textContent).toBe(RESENT))
+    const answer = pendingAnswer(mockResend)
+
+    await user.keyboard('{Enter}')
+
+    await waitFor(() => expect(mockResend).toHaveBeenCalledTimes(2))
+    expect(status.textContent).toBe('')
+    await answer({ success: true })
+    await waitFor(() => expect(status.textContent).toBe(RESENT))
+  })
+
+  it('says nothing was sent beside a refused resend that follows a sent one', async () => {
+    mockResend.mockResolvedValueOnce({ success: true })
+    const { user, status } = await focusResendAfterUnverifiedSignIn()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(status.textContent).toBe(RESENT))
+    mockResend.mockResolvedValueOnce(refused(500))
+
+    await user.keyboard('{Enter}')
+
+    await waitFor(() => expect(addToast).toHaveBeenCalled())
+    expect(status.textContent).toBe('')
   })
 })

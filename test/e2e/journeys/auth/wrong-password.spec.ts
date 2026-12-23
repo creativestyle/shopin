@@ -39,6 +39,7 @@ test.describe('Wrong password', { tag: ['@auth', '@sign-in'] }, () => {
           })
       )
 
+      await expect(authPages.invalidCredentials(page)).toBeInViewport()
       await expect(authPages.signInButton(page)).toBeFocused()
       await expect(page).toHaveURL(atPath(ROUTES.signIn))
       await expectCartLines(page, names)
