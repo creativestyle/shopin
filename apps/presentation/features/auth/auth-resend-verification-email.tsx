@@ -82,6 +82,7 @@ export function ResendVerificationEmailForm() {
               <TextInput
                 {...field}
                 id='resend-email'
+                type='email'
                 label={t('resendEmailLabel')}
                 required
                 autoComplete='email'

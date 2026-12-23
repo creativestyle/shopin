@@ -34,6 +34,8 @@ export interface LocaleTestData {
   multiVariantProduct?: { path: string; shownVariantId: string }
   /** A product page showing a variant in stock whose every other option leads to a sold-out variant, without the locale prefix; undefined while the integration's data has none. */
   partlySoldOutProductPath?: string
+  /** A product page whose shown variant has one unit left and every other none, a stock the run may set (the mock's stock hook), without the locale prefix; undefined while the integration's data has none. */
+  lastUnitProductPath?: string
   /** A product assigned to two categories, neither inside the other; undefined while the integration's data has none. */
   productInTwoCategories?: { name: string; categoryPaths: [string, string] }
   /** A product a Product Selection of one store leaves out, as this store shows it: `sold` says whether this store sells it; where it does, `categoryPath` lists it and `searchTerm` finds it. Undefined when the integration's data has none. */
@@ -72,6 +74,8 @@ export interface LocaleTestData {
   }
   /** A delivery method for that address: `option` as the delivery step lists it, `name` as the order shows it. */
   deliveryMethod: { option: string; name: string }
+  /** Another delivery method for that address, as `deliveryMethod`; undefined when the integration offers only one. */
+  otherDeliveryMethod?: { option: string; name: string }
   /** A promo code that applies to any cart, and the discount it gives on a subtotal (amounts in cents). */
   discountCode: { code: string; discount: (subtotal: number) => number }
   /** A promo code off the cart total, items and shipping together, and the discount it gives on a subtotal (in cents). */

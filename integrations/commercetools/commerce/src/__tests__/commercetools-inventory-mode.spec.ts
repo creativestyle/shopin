@@ -19,7 +19,7 @@ function createService(options?: Record<string, unknown>) {
         id: 'cart-1',
         version: 1,
         lineItems: [],
-        totalPrice: { centAmount: 0, currencyCode: 'EUR' },
+        totalPrice: { centAmount: 0, currencyCode: 'EUR', fractionDigits: 2 },
       },
     }),
   }))

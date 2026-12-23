@@ -14,11 +14,56 @@ const newServices = (): Services => ({
   ),
 })
 
+const price = (regularPriceInCents: number, currency = 'EUR') => ({
+  regularPriceInCents,
+  currency,
+  fractionDigits: 2,
+})
+
+// The pretend provider: none for Canada, invoice for four billing countries up to 5,000, direct debit in euros only
+const METHODS = [
+  {
+    query: { country: 'DE', amount: price(1990) },
+    ids: ['invoice', 'prepayment', 'direct-debit'],
+  },
+  {
+    query: { country: 'US', amount: price(1990, 'USD') },
+    ids: ['invoice', 'prepayment'],
+  },
+  {
+    query: { country: 'FR', amount: price(1990) },
+    ids: ['prepayment', 'direct-debit'],
+  },
+  {
+    query: { country: 'DE', amount: price(500001) },
+    ids: ['prepayment', 'direct-debit'],
+  },
+  {
+    query: { amount: price(1990) },
+    ids: ['invoice', 'prepayment', 'direct-debit'],
+  },
+  // Nothing to pay is still paid through a method
+  {
+    query: { country: 'DE', amount: price(0) },
+    ids: ['invoice', 'prepayment', 'direct-debit'],
+  },
+  { query: { country: 'CA', amount: price(1990, 'USD') }, ids: [] },
+  // Yen have no minor units: ¥10,000 is above invoice's limit
+  {
+    query: {
+      country: 'DE',
+      amount: { regularPriceInCents: 10000, currency: 'JPY' },
+    },
+    ids: ['prepayment'],
+  },
+]
+
 function contract(sabotage?: (services: Services) => void) {
   const services = newServices()
   sabotage?.(services)
   return paymentContract({
     services,
+    methods: METHODS,
     refunds: {
       // The shopper's return from the pretend page with "Pay now"
       pay: async (paymentId) =>
@@ -34,8 +79,67 @@ it('holds the payment contract', async () => {
   assert.deepEqual(await contract(), [])
 })
 
+// A target must show the port answers by the query: one query, or one list for all, proves nothing
+const blindTargets: [string, typeof METHODS][] = [
+  ['a single query', METHODS.slice(0, 1)],
+  ['queries that all expect the same list', [METHODS[0]!, METHODS[4]!]],
+]
+for (const [label, methods] of blindTargets) {
+  it(`names a target with ${label}`, async () => {
+    const problems = await paymentContract({
+      services: newServices(),
+      methods,
+    })
+    assert.ok(
+      problems.includes(
+        'methods: name queries the provider answers differently'
+      ),
+      problems.join('\n')
+    )
+  })
+}
+
 // The suite itself: a method that answers a valid shape but does nothing, or the wrong thing, is named
 const sabotages: [string, (services: Services) => void, string][] = [
+  [
+    'offers every cart the same methods',
+    (s) => {
+      const payments = s.paymentService
+      const { getPaymentMethods } = payments
+      payments.getPaymentMethods = () =>
+        getPaymentMethods.call(payments, { amount: price(1990) })
+    },
+    'getPaymentMethods threw: offers [invoice, prepayment, direct-debit] for US, 1990 USD, not [invoice, prepayment]',
+  ],
+  [
+    'offers a method without a provider',
+    (s) => {
+      const payments = s.paymentService
+      const { getPaymentMethods } = payments
+      payments.getPaymentMethods = async (query) => {
+        const answer = await getPaymentMethods.call(payments, query)
+        return {
+          paymentMethods: answer.paymentMethods.map((method) => ({
+            ...method,
+            provider: undefined as unknown as string,
+          })),
+        }
+      }
+    },
+    'getPaymentMethods: paymentMethods.0.provider Invalid input: expected string, received undefined',
+  ],
+  [
+    "changes the provider's order",
+    (s) => {
+      const payments = s.paymentService
+      const { getPaymentMethods } = payments
+      payments.getPaymentMethods = async (query) => {
+        const answer = await getPaymentMethods.call(payments, query)
+        return { paymentMethods: answer.paymentMethods.reverse() }
+      }
+    },
+    'getPaymentMethods threw: offers [prepayment, invoice] for US, 1990 USD, not [invoice, prepayment]',
+  ],
   [
     'records no refund',
     (s) => (s.paymentService.cancelOrRefundPayment = async () => 'refunded'),

@@ -9,8 +9,8 @@ import { useStoreConfig } from '@/features/store-config/store-config-provider'
 import { offersSignIn } from '@/features/store-config/store-config-utils'
 
 interface MobileAccountLinkProps {
-  'className'?: string
-  'aria-label': string
+  className?: string
+  label: string
 }
 
 export function MobileAccountLink(props: MobileAccountLinkProps) {
@@ -20,10 +20,7 @@ export function MobileAccountLink(props: MobileAccountLinkProps) {
   return offersSignIn(storeConfig) ? <AccountLink {...props} /> : null
 }
 
-function AccountLink({
-  className,
-  'aria-label': ariaLabel,
-}: MobileAccountLinkProps) {
+function AccountLink({ className, label }: MobileAccountLinkProps) {
   // Determine href based on login status
   const accountHref = useAccountHref()
 
@@ -31,8 +28,9 @@ function AccountLink({
     <Link
       href={accountHref}
       className={cn('relative', className)}
-      aria-label={ariaLabel}
     >
+      {/* Text, not aria-label, so the badge's signed-in text joins the name */}
+      <span className='sr-only'>{label}</span>
       <AccountIconBadge>
         <AccountIcon className='size-6' />
       </AccountIconBadge>

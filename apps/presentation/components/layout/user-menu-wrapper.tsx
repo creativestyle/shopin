@@ -78,10 +78,10 @@ function AccountLink({ label }: { label: string }) {
       asChild
     >
       <Link href={accountHref}>
+        <span className='sr-only'>{label}</span>
         <AccountIconBadge>
           <AccountIcon className='size-6' />
         </AccountIconBadge>
-        <span className='sr-only'>{label}</span>
       </Link>
     </Button>
   )

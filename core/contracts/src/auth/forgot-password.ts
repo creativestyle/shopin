@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { EmailSchema } from '../core/email'
 
 export const ForgotPasswordRequestSchema = z.object({
-  email: z.email('account.forgotPassword.errors.emailInvalid'),
+  email: EmailSchema,
 })
 
 export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequestSchema>

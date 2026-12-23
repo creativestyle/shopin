@@ -44,6 +44,14 @@ const restrictions = () =>
         ).restrictSearchableAttributes
     )
 
+/** The page index each results query sent asked for. */
+const pages = () =>
+  send.mock.calls
+    .map(({ arguments: [request] }) => request)
+    .filter((request) => request.url.includes('/query'))
+    .map((request) => (JSON.parse(bodyOf(request)) as { page?: number }).page)
+    .filter((page) => page !== undefined)
+
 const newService = () => {
   const { client, indexName } = createAlgoliaClient({
     appId: 'APP',
@@ -58,6 +66,53 @@ const newService = () => {
 beforeEach(() => send.mock.resetCalls())
 
 describe('AlgoliaSearchService.searchProducts', () => {
+  it("ranges in the currency of the main query's hits, with its ISO 4217 decimal places", async () => {
+    answer = (request) => {
+      if (request.url.includes('/settings')) {
+        return SETTINGS
+      }
+      const body = JSON.parse(bodyOf(request) || '{}') as {
+        hitsPerPage?: number
+      }
+      // The stats query asks for no hits; only the main query has them
+      return body.hitsPerPage === 0
+        ? ok({
+            hits: [],
+            nbHits: 2,
+            page: 0,
+            facets: {},
+            facets_stats: {
+              price_de_DE_centAmount: { min: 1200, max: 5000 },
+            },
+          })
+        : ok({
+            hits: [
+              {
+                objectID: 'p-1',
+                price_de_DE_centAmount: 1200,
+                price_de_DE_currency: 'JPY',
+                price_de_DE_fractionDigits: 2,
+              },
+            ],
+            nbHits: 1,
+            page: 0,
+            facets: {},
+          })
+    }
+
+    const { priceRange } = await newService().searchProducts({
+      query: 'trousers',
+      language: 'de-DE',
+    })
+
+    assert.deepEqual(priceRange, {
+      minPriceInCents: 1200,
+      maxPriceInCents: 5000,
+      currency: 'JPY',
+      fractionDigits: 0,
+    })
+  })
+
   it("searches the names and the search keywords of the shopper's language", async () => {
     answer = (request) =>
       request.url.includes('/settings') ? SETTINGS : NO_HITS
@@ -69,6 +124,30 @@ describe('AlgoliaSearchService.searchProducts', () => {
       assert.deepEqual(restriction, ['name_de_DE', 'searchKeywords_de_DE'])
     }
   })
+
+  for (const { limit, page, index } of [
+    { limit: 24, page: 3, index: 2 },
+    { limit: 24, page: 42, index: 41 },
+    { limit: 24, page: 3_000, index: 41 },
+    { limit: 100, page: 11, index: 9 },
+  ]) {
+    it(`says that 1,000 results can be paged, and asks for page index ${index} for page ${page} at ${limit} a page`, async () => {
+      answer = (request) =>
+        request.url.includes('/settings')
+          ? SETTINGS
+          : ok({ hits: [], nbHits: 50_000, page: 0, facets: {} })
+
+      const { total, maxPageableResults } = await newService().searchProducts({
+        query: 'shirt',
+        language: 'en-US',
+        limit,
+        page,
+      })
+
+      assert.deepEqual([total, maxPageableResults], [50_000, 1_000])
+      assert.deepEqual(pages(), [index])
+    })
+  }
 
   it('searches the names alone in an index synced before it had keywords', async () => {
     answer = (request) => {

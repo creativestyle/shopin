@@ -38,6 +38,14 @@ describe('ResendVerificationEmailForm', () => {
     jest.clearAllMocks()
   })
 
+  it('uses an email input', () => {
+    renderForm()
+
+    expect(
+      screen.getByLabelText(`${NS}.resendEmailLabel`, { exact: false })
+    ).toHaveAttribute('type', 'email')
+  })
+
   it('announces success in a status region that was mounted before submit', async () => {
     mockResend.mockResolvedValue({ success: true })
     const user = renderForm()

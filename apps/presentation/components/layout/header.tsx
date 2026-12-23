@@ -23,7 +23,7 @@ export async function Header({ isDraft = false }: { isDraft?: boolean } = {}) {
               <NavigationMobileMenu isDraft={isDraft} />
               <MobileAccountLink
                 className='inline-flex items-center p-1 text-gray-900 hover:bg-gray-100 hover:text-primary'
-                aria-label={t('account')}
+                label={t('account')}
               />
             </div>
 
