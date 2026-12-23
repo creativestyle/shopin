@@ -31,6 +31,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Account: profile, addresses, password**
   - customer changes the name and sees it after a reload
+  - customer moves between My Data sections, each marked as the current page and headed by one h2 under the h1
+  - closing the contact data sheet with Escape puts focus back on its edit button
+  - closing the contact data sheet with its close button puts focus back on its edit button
+  - saving the contact data sheet puts focus back on its edit button
   - customer adds an address and finds it after a reload
   - customer edits a saved address and finds the change after a reload
   - customer makes a saved address the default shipping and billing address
@@ -498,8 +502,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectResetLinkMessage(page)` — Checks the forgot-password success page: the same words whether or not the address has an account.
 - `sendResetPasswordForm(page, token, password)` — Opens a password reset link and sends its form with `password`.
 - `resetPasswordThroughLink(page, token, password)` — Opens a password reset link, sets `password` and waits for sign-in to confirm the reset.
-- `accountPages`: `overviewHeading`, `ordersHeading`, `accountsUnavailable`, `logout`, `myDataHeading`, `changePassword`, `myDataTab`
-- `contactData`: `edit`, `sheet`, `field`, `save`, `value` — My Data's contact data: a card listing the customer's details, edited in a sheet.
+- `accountPages`: `overviewHeading`, `ordersHeading`, `accountsUnavailable`, `logout`, `myDataHeading`, `changePassword`, `myDataSection`, `myDataOutline`
+- `openMyDataSection(page, section)` — Opens a My Data section from My Data's navigation and waits for its route.
+- `expectMyDataSection(page, section)` — Checks My Data shows `section`: its content and title, its link alone marked as the current page, and the outline "My Data" then the section's heading.
+- `contactData`: `edit`, `sheet`, `field`, `save`, `close`, `value` — My Data's contact data: a card listing the customer's details, edited in a sheet.
 - `changeName(page, name)` — Changes the customer's first and last name in the contact data sheet and waits for the card to show them.
 - `expectName(page, name)` — Checks the contact data card shows this first and last name.
 - `savedAddressName(address)` _(this file only)_ — The name a saved address's card and buttons go by: its name and street lines.
@@ -510,7 +516,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `makeDefaultAddress(page, address)` — Makes a saved address the default shipping and billing address from its card, both clicks without waiting.
 - `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
 - `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
-- `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in.
+- `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password section; the storefront then signs the customer out to sign-in.
 - `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`, `summaryDiscountedShipping`, `summaryEarlierShipping`, `summaryReducedShipping`, `quantityAboveStockMessage`
 - `shippingSplitForm`: `toggle`, `address`, `enterAddress`, `addressSheet`, `useAddress`, `quantity`, `quantities`, `setQuantity`, `deliveryMethod` — The shipping step's split over several addresses: per address, where it goes and how many of each line.
 - `readSplitLineName(page)` — Reads the name the split form gives the cart's only line, from its quantity switcher for address 1.

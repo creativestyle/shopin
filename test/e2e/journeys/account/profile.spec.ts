@@ -6,19 +6,27 @@
  */
 
 import { saveAddress } from '../support/checkout'
-import { expect, freshAccountTest, test } from '../support/fixtures'
+import {
+  expect,
+  freshAccountTest,
+  signedInTest,
+  test,
+} from '../support/fixtures'
 import {
   addressBook,
   addSavedAddress,
   changeName,
   changePassword,
+  contactData,
   deleteSavedAddress,
   editSavedAddress,
   expectDefaultAddress,
+  expectMyDataSection,
   expectName,
   expectResetLinkMessage,
   expectSignInRequired,
   makeDefaultAddress,
+  openMyDataSection,
   openRoute,
   requestPasswordReset,
   resetPasswordThroughLink,
@@ -46,6 +54,62 @@ test.describe(
 
         await page.reload()
         await expectName(page, NEW_CUSTOMER_NAME)
+      }
+    )
+
+    signedInTest(
+      'customer moves between My Data sections, each marked as the current page and headed by one h2 under the h1',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page }) => {
+        await openRoute(page, ROUTES.accountMyData)
+        await expectMyDataSection(page, 'personalDataLabel')
+
+        await openMyDataSection(page, 'addressesLabel')
+        await expectMyDataSection(page, 'addressesLabel')
+
+        await openMyDataSection(page, 'changePasswordLabel')
+        await expectMyDataSection(page, 'changePasswordLabel')
+
+        await openMyDataSection(page, 'personalDataLabel')
+        await expectMyDataSection(page, 'personalDataLabel')
+      }
+    )
+
+    signedInTest(
+      'closing the contact data sheet with Escape puts focus back on its edit button',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page }) => {
+        await openRoute(page, ROUTES.accountMyData)
+        await contactData.edit(page).click()
+        await expect(contactData.sheet(page)).toBeVisible()
+
+        await page.keyboard.press('Escape')
+        await expect(contactData.sheet(page)).toBeHidden()
+        await expect(contactData.edit(page)).toBeFocused()
+      }
+    )
+
+    signedInTest(
+      'closing the contact data sheet with its close button puts focus back on its edit button',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page }) => {
+        await openRoute(page, ROUTES.accountMyData)
+        await contactData.edit(page).click()
+
+        await contactData.close(page).click()
+        await expect(contactData.sheet(page)).toBeHidden()
+        await expect(contactData.edit(page)).toBeFocused()
+      }
+    )
+
+    freshAccountTest(
+      'saving the contact data sheet puts focus back on its edit button',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page }) => {
+        await openRoute(page, ROUTES.accountMyData)
+        await changeName(page, NEW_CUSTOMER_NAME)
+
+        await expect(contactData.edit(page)).toBeFocused()
       }
     )
 
