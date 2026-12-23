@@ -560,7 +560,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `visitorSelection(context)` — The visitor's selection (the integrations cookie /setup sets); undefined on the config's defaults.
 - `dataLayerEvents(page)` — The events pushed to the page's analytics data layer so far.
 - `cookieValue(context, name)` — The value of a cookie of `context`, or undefined when it is not (or no longer) set.
-- `openAndAwaitCustomer(page, path)` — Opens a route and waits until the header, hydrated, has asked the BFF who is signed in. The open consent banner hides the headings from roles, so none is checked.
+- `openAndAwaitHeaderQueries(page, path)` — Opens a route and waits until the header, hydrated, has asked the BFF for the cart and, in a shop with sign-in, who is signed in. The open consent banner hides the headings from roles, so none is checked.
 - `storedNames(page)` — The names of all the browser keeps for the open page, each after its kind: `cookie`, `localStorage` or `sessionStorage`.
 
 #### journeys/support/run.ts
