@@ -1,13 +1,39 @@
 /**
  * @jest-environment node
  */
+import { unsubscribe } from 'node:diagnostics_channel'
+import { once } from 'node:events'
+import {
+  Agent,
+  createServer,
+  get,
+  type RequestListener,
+  type Server,
+} from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { buffer, text } from 'node:stream/consumers'
 import { startTracing } from '@core/logger-config/tracing'
 import { logger } from '@/lib/logger'
 import { register } from '../instrumentation'
 
 jest.mock('@core/logger-config/tracing', () => ({ startTracing: jest.fn() }))
 
+const mockSubscribed: Parameters<typeof unsubscribe>[] = []
+jest.mock('node:diagnostics_channel', () => {
+  const actual = jest.requireActual('node:diagnostics_channel')
+  return {
+    ...actual,
+    subscribe: (...args: (typeof mockSubscribed)[number]) => {
+      mockSubscribed.push(args)
+      actual.subscribe(...args)
+    },
+  }
+})
+
 const original = { ...process.env }
+const before = process.listeners('SIGTERM')
+const added = () =>
+  process.listeners('SIGTERM').filter((l) => !before.includes(l))
 let exit: jest.SpyInstance
 let fatal: jest.SpyInstance
 
@@ -21,6 +47,7 @@ beforeEach(() => {
 
 afterEach(() => {
   process.env = { ...original }
+  added().forEach((l) => process.removeListener('SIGTERM', l))
   jest.restoreAllMocks()
 })
 
@@ -67,33 +94,112 @@ it('checks nothing outside the Node runtime', async () => {
   expect(exit).not.toHaveBeenCalled()
 })
 
-describe('with tracing on', () => {
-  const shutdown = jest.fn().mockResolvedValue(undefined)
+describe('on SIGTERM', () => {
+  let server: Server | undefined
+  let warn: jest.SpyInstance
+
+  /** Registers with tracing on or off, then runs the one handler it added. */
+  async function stop(flush?: () => Promise<void>) {
+    jest.mocked(startTracing).mockReturnValue(flush)
+    await register()
+    expect(added()).toHaveLength(1)
+    added()[0]!('SIGTERM')
+  }
+
+  /** A server and requests to it, each on its own keep-alive connection. */
+  async function serve(listener: RequestListener) {
+    server = createServer(listener).listen(0)
+    // Longer than a test may take: only the handler can close the connection in time
+    server.keepAliveTimeout = 60_000
+    await once(server, 'listening')
+    const { port } = server.address() as AddressInfo
+    const request = (path = '/') =>
+      get({ port, path, agent: new Agent({ keepAlive: true }) })
+    return { server, request }
+  }
+
   beforeEach(() => {
     delete process.env.MAINTENANCE_MODE
-    jest.mocked(startTracing).mockReturnValue(shutdown)
+    // The drain timer only; the http server needs the real ones
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] })
+    warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined)
   })
 
-  it('flushes the spans on SIGTERM', async () => {
-    const before = process.listeners('SIGTERM')
-    await register()
-    const added = process
-      .listeners('SIGTERM')
-      .filter((l) => !before.includes(l))
-
-    expect(added).toHaveLength(1)
-    added[0]!('SIGTERM')
-    expect(shutdown).toHaveBeenCalledTimes(1)
-    process.removeListener('SIGTERM', added[0]!)
+  afterEach(() => {
+    // The channels belong to the process: a subscription left behind would act on the next test's server
+    mockSubscribed.splice(0).forEach((args) => unsubscribe(...args))
+    server?.close()
+    server?.closeAllConnections()
+    server = undefined
+    jest.useRealTimers()
   })
-})
 
-it('listens for no signal with tracing off', async () => {
-  delete process.env.MAINTENANCE_MODE
-  jest.mocked(startTracing).mockReturnValue(undefined)
-  const before = process.listenerCount('SIGTERM')
+  it('flushes the spans with tracing on', async () => {
+    const flush = jest.fn().mockResolvedValue(undefined)
+    await stop(flush)
+    expect(flush).toHaveBeenCalledTimes(1)
+  })
 
-  await register()
+  it('exits once the drain time is over, not before, and says so', async () => {
+    await stop()
 
-  expect(process.listenerCount('SIGTERM')).toBe(before)
+    jest.advanceTimersByTime(9_999)
+    expect(exit).not.toHaveBeenCalled()
+
+    jest.advanceTimersByTime(1)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Drain time'))
+    expect(exit).toHaveBeenCalledWith(143)
+  })
+
+  it('tells the client of a later request to close the connection', async () => {
+    const { request } = await serve((_req, res) => res.end())
+    await stop()
+
+    const [response] = await once(request(), 'response')
+
+    expect(response.headers.connection).toBe('close')
+  })
+
+  it('completes a request in flight, then closes its connection', async () => {
+    const arrived = Promise.withResolvers<() => void>()
+    const { server, request } = await serve((_req, res) => {
+      res.write('first half, ')
+      arrived.resolve(() => res.end('second half'))
+    })
+    const answer = once(request(), 'response')
+    const finish = await arrived.promise
+    const closed = once(server, 'close')
+    // As Next's own handler does: it waits for the open connections
+    server.close()
+    await stop()
+
+    finish()
+
+    const [response] = await answer
+    expect(await text(response)).toBe('first half, second half')
+    await closed
+  })
+
+  it('sends a large response whole while another request finishes', async () => {
+    // More than the socket buffers hold: most of it is unsent until the client reads
+    const size = 20 * 1024 * 1024
+    const smallClosed = Promise.withResolvers<void>()
+    const { request } = await serve((req, res) => {
+      if (req.url === '/large') {
+        res.end(Buffer.alloc(size))
+        return
+      }
+      req.socket.once('close', () => smallClosed.resolve())
+      res.end()
+    })
+    await stop()
+
+    const [large] = await once(request('/large'), 'response')
+    const [small] = await once(request('/small'), 'response')
+    small.resume()
+    await smallClosed.promise
+
+    expect((await buffer(large)).length).toBe(size)
+  })
 })
