@@ -27,7 +27,7 @@
     "check-types": "turbo run check-types",
     "check-dependencies": "npm audit --audit-level=critical",
     "test": "turbo run test --filter='!./integrations/*/*' --filter='!./demo/*' && npm run test:scripts",
-    "test:scripts": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/*.test.mjs scripts/checks/*.test.mjs",
+    "test:scripts": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/*.test.mjs scripts/checks/*.test.mjs infra/upsun/*.test.mjs",
     "integrations:check": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/integrations-check.mjs",
     "test:lock": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/lock/*.test.mjs",
     "e2e": "turbo run e2e --",
@@ -45,7 +45,8 @@
     "ts-node": "^10.9.2",
     "@core/eslint-config": "*",
     "eslint": "^9.20.1",
-    "typescript-eslint": "^8.25.0"
+    "typescript-eslint": "^8.25.0",
+    "yaml": "2.9.1"
   },
   "overrides": {
     "multer": "2.5.0",
