@@ -18,6 +18,8 @@ interface UseProductSearchResult {
   results: ProductSearchResponse | null
   /** The query `results` answer. */
   resultsQuery: string | null
+  /** Whether `results` answer this query and these options, not earlier ones. */
+  isCurrent: boolean
   isLoading: boolean
   /** Whether the last request for this query and these options failed. */
   isError: boolean
@@ -27,6 +29,7 @@ interface UseProductSearchResult {
 
 interface SearchAnswer {
   query: string
+  key: string
   results: ProductSearchResponse
 }
 
@@ -64,7 +67,7 @@ export function useProductSearch(
         })
         .then((data) => {
           if (!controller.signal.aborted) {
-            setAnswer({ query, results: data })
+            setAnswer({ query, key: requestKey(query, params), results: data })
             setFailedKey(null)
           }
         })
@@ -94,6 +97,7 @@ export function useProductSearch(
   return {
     results: shouldSearch ? (answer?.results ?? null) : null,
     resultsQuery: shouldSearch ? (answer?.query ?? null) : null,
+    isCurrent: shouldSearch && answer?.key === requestKey(query, params),
     isLoading: shouldSearch ? isLoading : false,
     isError: shouldSearch && failedKey === requestKey(query, params),
     retry: () => {

@@ -75,7 +75,11 @@ export function SearchResultsContent({
           &ldquo;{query}&rdquo;
         </span>
         {results && (
-          <span className='text-base font-normal text-gray-500'>
+          // An earlier search's count stays out of the heading's name, which takes focus after the last chip
+          <span
+            className='text-base font-normal text-gray-500'
+            aria-hidden={!search.isCurrent || undefined}
+          >
             {' '}
             ({productCount} {t('articles')})
           </span>

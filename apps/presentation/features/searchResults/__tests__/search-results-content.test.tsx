@@ -84,6 +84,7 @@ let mockTotal: number | undefined
 let mockMaxPageableResults: number | undefined
 /** The query the results answer; the rendered one when unset. */
 let mockResultsQuery: string | undefined
+let mockIsCurrent = true
 let mockIsLoading = false
 let mockIsError = false
 const mockRetry = jest.fn()
@@ -101,6 +102,7 @@ jest.mock('../hooks/use-product-search', () => ({
         maxPageableResults: mockMaxPageableResults,
       },
       resultsQuery: mockResultsQuery ?? query,
+      isCurrent: mockIsCurrent,
       isLoading: mockIsLoading,
       isError: mockIsError,
       retry: mockRetry,
@@ -118,6 +120,7 @@ describe('SearchResultsContent', () => {
     mockSearchParams = new URLSearchParams()
     mockGoToPage.mockClear()
     mockResultsQuery = undefined
+    mockIsCurrent = true
     mockIsLoading = false
     mockIsError = false
   })
@@ -151,7 +154,7 @@ describe('SearchResultsContent', () => {
     )
   })
 
-  it('names its heading as the listing heading, where focus goes once the last filter chip is removed', () => {
+  it('lets its heading take focus once no filter chip is left', () => {
     render(
       <SearchResultsContent
         locale='en'
@@ -159,10 +162,31 @@ describe('SearchResultsContent', () => {
       />
     )
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute(
-      'id',
-      LISTING_HEADING_ID
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(heading).toHaveAttribute('id', LISTING_HEADING_ID)
+    expect(heading).toHaveAttribute('tabindex', '-1')
+  })
+
+  it("names the result count in the heading only once the results answer the URL's filters", () => {
+    const { rerender } = render(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
     )
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(heading).toHaveAccessibleName(/\(2 searchResults\.articles\)/)
+
+    mockIsCurrent = false
+    mockIsLoading = true
+    rerender(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
+    )
+    expect(heading).toHaveTextContent('(2 searchResults.articles)')
+    expect(heading).not.toHaveAccessibleName(/searchResults\.articles/)
   })
 
   it('offers a link home when the search finds nothing', () => {
