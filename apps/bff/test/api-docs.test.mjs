@@ -15,7 +15,10 @@ const freePort = () =>
 
 async function getApiJson(NODE_ENV) {
   const port = await freePort()
-  const { stop } = await startBff({ PORT: String(port), NODE_ENV })
+  const { stop } = await startBff({ PORT: String(port), NODE_ENV }, [
+    '--require',
+    new URL('support/allow-demo-in-production.cjs', import.meta.url).pathname,
+  ])
   try {
     const response = await fetch(`http://localhost:${port}/api-json`)
     return { status: response.status, body: await response.text() }
