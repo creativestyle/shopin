@@ -158,3 +158,22 @@ way. With the secret unset, product pages are not cached.
 
 "With commercetools" and the like: set it when the shop config uses that integration (`config/shop/shopin.config.ts`);
 the integration's README names what each one needs.
+
+## Best-selling sort
+
+A shop that sets `bestSellingDays` in its commercetools commerce options reconciles the sales counts on a schedule
+([commercetools commerce README, Best-selling sort](../../integrations/commercetools/commerce/README.md#best-selling-sort)).
+The BFF's build compiles the script, and the app disk is read-only, so the cron runs it as built. Add to the `bff` app
+in `.upsun/config.yaml`:
+
+```yaml
+crons:
+  sales-reconcile:
+    spec: "30 3 * * *"
+    commands:
+      start: node integrations/commercetools/commerce/dist/scripts/sales-reconcile.js
+```
+
+A run that overlaps another stops without changing anything: the totals are written at the version it read. The
+order notifications reach the BFF from a queue outside Upsun (EventBridge or Pub/Sub) at
+`https://<your-domain>/bff/commercetools-commerce/order-messages`.

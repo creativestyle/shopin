@@ -408,6 +408,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `localePath(path, locale)` — Locale-prefixed path, e.g. /cart → /de/cart.
 - `linkPath(path, locale)` — Path with the locale's prefix, the default language's too (/en/cart): a link that names its language.
 
+#### journeys/support/optional-sorts.test.ts
+
+- `shop(commerce)` _(this file only)_
+
 #### journeys/support/pages.ts
 
 - `layout`: `header`, `main`, `footer`, `cartLink`, `accountLink`, `pageHeadings`, `canonical`

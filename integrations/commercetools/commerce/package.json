@@ -11,8 +11,7 @@
     }
   },
   "scripts": {
-    "build": "tsc --build tsconfig.build.json",
-    "build:all": "tsc --build tsconfig.build.json tsconfig.scripts.json",
+    "build": "tsc --build tsconfig.build.json tsconfig.scripts.json",
     "dev": "tsc --build tsconfig.build.json --watch",
     "lint": "eslint --fix ./src ./scripts --max-warnings=0",
     "format": "prettier --write ./src ./scripts",
@@ -28,7 +27,7 @@
     "tailoring:record": "npm run test:build && TAILORING_MODE=record node --env-file=../../../.env --test .test/__tests__/commercetools-product-tailoring.recorded.js",
     "tailoring:replay": "npm run test:build && node --test .test/__tests__/commercetools-product-tailoring.recorded.js",
     "test:routes": "npm run test:build && node --test --test-concurrency=1 --test-timeout=60000 .test/__tests__/commercetools-assortment.routes.js",
-    "sales:reconcile": "npm run build:all && node --env-file-if-exists=../../../.env dist/scripts/sales-reconcile.js"
+    "sales:reconcile": "node --env-file-if-exists=../../../.env dist/scripts/sales-reconcile.js"
   },
   "dependencies": {
     "@commercetools/platform-sdk": "^8.13.0",

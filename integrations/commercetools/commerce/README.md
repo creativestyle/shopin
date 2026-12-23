@@ -198,11 +198,13 @@ The deployment sets up two parts:
 
    The route reads only the order's id, then reads the order itself, so it needs no secret: a forged notification can only count a real order, once. It answers 204 when it counted the order, for an order commercetools does not know and for anything that is not an order creation, so the queue does not deliver those again; a body that is no commercetools order notification at all, as from a misconfigured queue, is also logged as a warning, at most every 10 minutes. It answers 503 while commercetools is unavailable, rate-limited, slow or in conflict, so the queue delivers again. Any other failure, such as a missing scope, is logged and answered 204: the next reconciliation counts that order. The BFF's rate limit applies as to every public route (`BFF_RATE_LIMIT_*`, per client address): a queue that delivers faster gets 429 with `Retry-After` and delivers again later. An order message carries the whole order, so a body over the BFF's 100 KB request limit is answered 413 before the route reads it: EventBridge does not deliver it again, Pub/Sub does until its dead-letter policy stops it, and the next reconciliation counts that order. A `changes` subscription also delivers every order update, which the route answers 204.
 
-2. **The reconciliation**, on a schedule (cron, a Kubernetes CronJob, a cloud scheduler), with the BFF's environment:
+2. **The reconciliation**, on a schedule (cron, a Kubernetes CronJob, a cloud scheduler, an Upsun cron: see [Deploying to Upsun](../../../infra/upsun/README.md#best-selling-sort)), with the BFF's environment. The package's `build` compiles it, so the deployed build runs it as it is, also on a read-only disk; from the repository root:
 
    ```sh
-   npm run sales:reconcile -w @integrations/commercetools-commerce
+   node integrations/commercetools/commerce/dist/scripts/sales-reconcile.js
    ```
+
+   Locally, `npm run sales:reconcile -w @integrations/commercetools-commerce` runs it with the root `.env`, after a build.
 
    It reads every order placed in the period up to 5 minutes ago, replaces the totals with their units, and deletes the counted orders the totals now hold. It sets right what notifications missed or doubled, and drops orders cancelled since they were counted. Daily is enough alongside the notifications. Never run two at once (a Kubernetes CronJob with `concurrencyPolicy: Forbid`): a run that finds later totals than its own, or totals another run wrote while it counted, stops without changing anything.
 

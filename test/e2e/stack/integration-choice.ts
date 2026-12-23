@@ -9,6 +9,10 @@
 import { config } from '@config/shop/config'
 import type { Choice, ShopConfig } from '@core/integration-kit'
 import {
+  OPTIONAL_SORT_OPTIONS,
+  type OptionalSortOption,
+} from '@config/constants'
+import {
   CapabilitiesResponseSchema,
   type CapabilitiesResponse,
 } from '@core/contracts/capabilities/capabilities'
@@ -46,6 +50,21 @@ export function resolveIntegrations(): IntegrationSet {
 }
 
 export const isMockRun = (set: IntegrationSet) => set.serves.commerce === 'mock'
+
+/** The optional sorts commercetools commerce offers by the shop config: best-selling with its `bestSellingDays` */
+export function commercetoolsOptionalSorts(
+  config: ShopConfig = shop
+): OptionalSortOption[] {
+  const commercetools = [config.commerce]
+    .flat()
+    .find(
+      (choice) => typeof choice === 'object' && choice.use === 'commercetools'
+    )
+  return typeof commercetools === 'object' &&
+    commercetools.options.bestSellingDays !== undefined
+    ? [OPTIONAL_SORT_OPTIONS.BEST_SELLING]
+    : []
+}
 
 /** Whether the run's shop offers sign-in: its config has an auth line (a demo visitor cannot leave it out). */
 export const signsIn = (set: IntegrationSet) => set.serves.auth !== undefined
