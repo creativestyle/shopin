@@ -7,6 +7,7 @@ import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { CATEGORIES } from '@core/integration-kit'
 import {
   assortmentWorld,
   FAKE_ENV,
@@ -49,13 +50,14 @@ function skipReason(): string | undefined {
   if (ids('commerce')[0] !== 'commercetools') {
     return `commerce is served by ${ids('commerce')[0]}, not commercetools`
   }
-  const other = Object.keys(config)
-    .filter((category) => !['demo', 'categories'].includes(category))
-    .flatMap((category) =>
-      ids(category)
-        .filter((id) => !(SERVED_BY[category] ?? ['mock']).includes(id))
-        .map((id) => `${category}: ${id}`)
-    )
+  const other = [
+    ...CATEGORIES,
+    ...((config.categories ?? []) as string[]),
+  ].flatMap((category) =>
+    ids(category)
+      .filter((id) => !(SERVED_BY[category] ?? ['mock']).includes(id))
+      .map((id) => `${category}: ${id}`)
+  )
   return other.length
     ? `needs search from commerce and the mock elsewhere (configured: ${other.join(', ')})`
     : undefined
