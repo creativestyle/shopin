@@ -84,6 +84,21 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a product without a discount shows no discount
   - a product two categories list opens the same product page from both
 
+#### journeys/browse/filtering.spec.ts
+
+- **Filtering**
+  - **at 320 CSS px**
+    - a filter applied and removed by keyboard in the drawer keeps the scroll position and says how many products are left
+  - a filter applied and removed by keyboard in a toolbar dropdown keeps the scroll position and says how many products are left
+  - on the search page, a filter applied and removed by keyboard keeps the scroll position and says how many products are left
+  - the same typed lowest and highest price lists only the products at that price, and its chip takes the range off
+  - the price slider moved by keyboard lists only the products from its lowest price up
+  - Sale only lists only discounted products, and its chip takes it off
+  - Clear all filters takes every filter off and lists the whole category again
+  - Reset all in the filter drawer takes every filter off
+  - a filter applied on a later page lists its products from their first page
+  - a price range no product costs shows that none is found, and the count says so
+
 #### journeys/browse/missing-feature-copy.spec.ts
 
 - **Missing feature copy**
@@ -399,8 +414,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `resolveLocale(value)` _(this file only)_
 - `LOCALE` — Storefront language of the run; `E2E_LOCALE=de-DE` runs the same specs in German.
 - `OTHER_LOCALE` — The storefront's other language: where a language switch from `LOCALE` goes.
-- `message(key, locale)` _(this file only)_
-- `t(key, values, locale)` — Text for a core/i18n key, as the storefront renders it; in `locale` once a test switched the language.
+- `isIcu(value)` _(this file only)_
+- `plural(text, values, locale)` _(this file only)_ — A message that is one plural and nothing else, `{count, plural, =0 {…} one {# …} other {# …}}`, formatted for `values`.
+- `message(key, locale, icu)` _(this file only)_
+- `t(key, values, locale)` — Text for a core/i18n key, as the storefront renders it; in `locale` once a test switched the language. A plural message is formatted as next-intl does.
+- `tCountPattern(key, locale)` — Pattern for any count a plural message (`{count, plural, …}`) says; the digits of one it says in digits are the first group.
+- `readCount(key, text, locale)` — Reads the count a plural message says in `text`; undefined when `text` is none of its wordings.
 - `escapeRegExp(text)`
 - `pattern(key, values, capture, locale)` _(this file only)_
 - `tPattern(key, values, locale)` — Pattern for a translated text; placeholders without a value match any text.
@@ -436,10 +455,27 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_
 - `h1(page, name)` _(this file only)_
-- `categoryPage`: `sortBy`, `sortMenu`, `sortOptions`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`
+- `categoryPage`: `sortBy`, `sortMenu`, `sortOptions`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`, `priceFilterChip`, `saleOnlyChip`, `clearAll`, `noResults`, `resultCount`, `facetDropdown`, `facetMenu`, `facetMenuOption`, `priceSection`, `priceField`, `priceHandle`, `saleOnly`, `resetAll`
+- `chipName(filterPattern)` _(this file only)_ — The name of a chip that removes the filter `filterPattern` (a pattern source) names.
 - `facetOptionLabel(option)` _(this file only)_
 - `applyFilter(page, { facet, option })` — Applies one facet option in the filter drawer.
 - `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
+- `readResultCount(page)` — Reads how many products the filters leave, as the result count says: test data, not a check.
+- `expectResultCountOfList(page)` — Checks the result count says how many products the list holds (every one of them, while they fit on one page), and returns it.
+- `scrollToListingToolbar(page)` — Scrolls the listing's toolbar to the top of the window, just below the sticky top bar, and returns how far down the page is: filtering from there must leave it there.
+- `expectScrolledTo(page, y)` — Checks, retrying, that the page is scrolled `y` down: a navigation that took it back to the top fails this.
+- `applyFilterByKeyboard(page, { facet, option })` — Applies one facet option in the filter drawer by keyboard alone: opens the drawer, expands the facet, checks the option with Space and applies; focus returns to the drawer's opener.
+- `applyDropdownFilterByKeyboard(page, { facet, option })` — Chooses one option of a toolbar facet dropdown (desktop) by keyboard alone: opens it with Enter, chooses the option with Enter and closes it with Escape; focus returns to the dropdown.
+- `removeFilterByKeyboard(page, chip)` — Removes an applied filter with Enter on its chip.
+- `openFilterDrawer(page)` — Opens the filter drawer.
+- `openPriceFilter(page)` — Opens the filter drawer with its price range section expanded.
+- `typePrice(page, bound, priceInCents)` — Types an amount in cents (two decimal places) into the drawer's lowest or highest price field, applies it with Enter and waits for the URL to carry it.
+- `expectListedPricesWithin(page, { min = 0, max = Infinity })` — Checks, retrying, that the list shows products and each one's price lies within `min` and `max` (in minor units).
+- `readListedPrices(page)` _(this file only)_ — The listed products' prices in minor units, in list order: test data, not a check.
+- `expectListedProductsDiscounted(page)` — Checks, retrying, that the list shows products and every one of them strikes through an earlier price.
+- `applySaleOnly(page)` — Turns Sale only on in the filter drawer and applies it.
+- `hasSearchParam(name)` — Matches a URL whose query has this parameter, whatever its value.
+- `withoutFilters(url)` — Matches a URL whose query has no filter, price range, sale only or page parameter.
 - `sortLabel(option)` — A sort order's label, as the sort menu shows it.
 - `openSortMenu(page)` — Opens the sort menu of a category or the search page.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
@@ -623,7 +659,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute`, `signIn`, `signUp`, `confirmEmail`, `forgotPassword`, `resetPassword`, `signOut` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `unknownCategory`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `browseCategoryPage`, `priceFilterCategory`, `discountedProduct`, `unknownProduct`, `unknownCategory`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`
 - `SIGN_IN_ROUTES` — The sign-in, sign-up, password and account pages: a shop without sign-in has none of them.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.

@@ -89,4 +89,64 @@ describe('ProductCollectionService', () => {
       seo: { metaDescription: 'Category description' },
     })
   })
+
+  const listedWith = (response: object) => {
+    const getProductCollection = jest.fn().mockResolvedValue({
+      productList: [],
+      breadcrumb: [],
+      total: 0,
+      ...response,
+    })
+    factory.getServices.mockReturnValue({
+      productService: { getProduct: jest.fn() },
+      productCollectionService: { getProductCollection },
+    })
+    return getProductCollection
+  }
+
+  it('hands the integration a minimum above the maximum swapped, and equal ones as they are', async () => {
+    const getProductCollection = listedWith({})
+    const list = (priceMin: number, priceMax: number) =>
+      service.getProductCollectionPage(
+        'c1',
+        1,
+        ITEMS_PER_PAGE,
+        SORT_OPTIONS.NEWEST,
+        undefined,
+        false,
+        priceMin,
+        priceMax
+      )
+
+    await list(5000, 1200)
+    expect(getProductCollection.mock.lastCall.slice(6)).toEqual([1200, 5000])
+    await list(1200, 1200)
+    expect(getProductCollection.mock.lastCall.slice(6)).toEqual([1200, 1200])
+  })
+
+  it('names facets that share a label apart', async () => {
+    const facet = (name: string, label: string) => ({
+      name,
+      label,
+      displayType: 'text',
+      terms: [],
+    })
+    listedWith({
+      facets: [
+        facet('demo_scale', 'Scale'),
+        facet('demo_scale_length', 'Scale'),
+      ],
+    })
+
+    const { facets } = await service.getProductCollectionPage(
+      'c1',
+      1,
+      ITEMS_PER_PAGE
+    )
+
+    expect(facets?.map((f) => f.label)).toEqual([
+      'Scale (demo scale)',
+      'Scale (demo scale length)',
+    ])
+  })
 })

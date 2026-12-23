@@ -18,8 +18,12 @@ export interface LocaleTestData {
     categoryPath: string
     /** Labels as the filter drawer shows them. */
     filter: { facet: string; option: string }
+    /** A facet the toolbar offers as a dropdown on desktop and one of its options, by their labels. */
+    dropdownFilter: { facet: string; option: string }
     productName: string
   }
+  /** A category whose few products have known prices, in cents: one that some products cost exactly, and one between two prices that none costs. Undefined when the integration's data has none. */
+  priceFilter?: { categoryPath: string; exactPrice: number; gapPrice: number }
   /** Whether the cart names a line after its product; the mock names every line `Mock Product <id>`. */
   cartLineShowsProductName: boolean
   /** Whether the wishlist names an item after its product; the mock makes up a product from the item's id. */

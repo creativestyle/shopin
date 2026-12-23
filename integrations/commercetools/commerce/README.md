@@ -193,6 +193,10 @@ SHOPin has no service tool of its own: service staff find a customer in the comm
 
 commercetools meant Customer Search for the back office, not for the storefront, so SHOPin offers shoppers no customer search and the BFF never calls it.
 
+## Filters
+
+Category listings and search results offer a filter for each searchable attribute of type text, localized text, enum or localized enum (`mapFilterableAttributes`), named by the attribute's label in the shopper's language: the label for `de-DE`, else for `de`, else the default language's. An enum lists its values by their labels, a localized enum in the shopper's language (Rot for the key `red`), and filters by the key; a text value is listed as written, a localized text in the shopper's language. Two attributes with the same label, such as `demo_scale` and `demo_scale_length` (Scale), are told apart by the BFF with their name after the label: Scale (demo scale), Scale (demo scale length).
+
 ## commercetools limits
 
 The [API limits](https://docs.commercetools.com/api/limits) and the [Product Search limits](https://docs.commercetools.com/api/search-query-language) the storefront can reach, and what keeps each request within them:

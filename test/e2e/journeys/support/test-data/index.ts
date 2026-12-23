@@ -4,7 +4,7 @@
  * (a category with products, a search term, a CMS page, an address).
  */
 
-import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
+import { MIN_SEARCH_QUERY_LENGTH, SEARCH_PARAM_PAGE } from '@config/constants'
 import { resolveIntegrations } from '../../../stack/integration-choice'
 import {
   linkPath,
@@ -177,6 +177,11 @@ export const ROUTES = {
   category: localePath(TEST_DATA.categoryPath),
   cmsPage: TEST_DATA.cmsPagePath && localePath(TEST_DATA.cmsPagePath),
   browseCategory: localePath(TEST_DATA.browse.categoryPath),
+  /** A later page of that category. */
+  browseCategoryPage: (page: number) =>
+    `${localePath(TEST_DATA.browse.categoryPath)}?${SEARCH_PARAM_PAGE}=${page}`,
+  priceFilterCategory:
+    TEST_DATA.priceFilter && localePath(TEST_DATA.priceFilter.categoryPath),
   discountedProduct: localePath(TEST_DATA.discountedProductPath),
   unknownProduct: localePath(`/p/${UNKNOWN_SLUG}`),
   unknownCategory: localePath(`/c/${UNKNOWN_SLUG}`),

@@ -103,7 +103,10 @@ export function PriceRangeAccordion({
             max={sliderMax}
             step={step}
             value={[localPriceMin, localPriceMax]}
-            thumbLabels={[minLabel, maxLabel]}
+            thumbLabels={[
+              t('filters.priceMinHandle' as Parameters<typeof t>[0]),
+              t('filters.priceMaxHandle' as Parameters<typeof t>[0]),
+            ]}
             formatValueText={(value) =>
               formatPriceWithPrefix(value, locale, money)
             }

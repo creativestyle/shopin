@@ -24,8 +24,8 @@ const CT_SHIPPING_DISCOUNT_CODE = {
 // 30-day lowest price. Only Microphones has a de-DE slug of its own
 // (mikrofone), so the language switch must look it up. No product is assigned
 // to two categories, so the two-category test reports as not run until one is.
-// The brand attribute is labelled only in `en` and `de`, not per region, so the
-// storefront shows its first label, Brand, in both
+// The brand attribute is labelled only in `en` and `de`, not per region: the
+// storefront shows the language's, Brand and Marke
 // The browse journey's product, sold in four cable lengths; without a variant asked for, its page shows the first
 const CT_MULTI_VARIANT_PRODUCT = {
   path: '/p/shopin-xlr-microphone-cable',
@@ -43,6 +43,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
       navigationItem: 'Accessories',
       categoryPath: '/c/accessories',
       filter: { facet: 'Brand', option: 'SHOPin' },
+      dropdownFilter: { facet: 'Brand', option: 'SHOPin' },
       productName: 'SHOPin XLR Microphone Cable',
     },
     cartLineShowsProductName: true,
@@ -80,7 +81,8 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     browse: {
       navigationItem: 'Zubehör',
       categoryPath: '/c/accessories',
-      filter: { facet: 'Brand', option: 'SHOPin' },
+      filter: { facet: 'Marke', option: 'SHOPin' },
+      dropdownFilter: { facet: 'Marke', option: 'SHOPin' },
       productName: 'SHOPin XLR Mikrofonkabel',
     },
     cartLineShowsProductName: true,
