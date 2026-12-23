@@ -107,7 +107,8 @@ removes it in turn without further setup.
 `commerceContract` from `@core/integration-kit/testing` walks a shopper's path through every method (catalog, a
 guest cart through checkout, a customer linked from an outside sign-in with addresses and a wishlist, an order and
 its return). It returns every answer that does not parse, every call that throws, and every write that did not take
-effect (a line not added, an address not stored, an order not listed). The mock runs it in
+effect (a line not added, an address not stored, an order not listed). An unknown product or category slug must
+answer 404, and a listed product must answer the slug its card links. The mock runs it in
 `integrations/mock/commerce/src/__tests__/contract.spec.ts`, which builds the module with Nest's testing module and
 stand-ins for what the BFF provides (language, the commerce session's owner, a logger).
 
