@@ -203,6 +203,8 @@ export const ROUTES = {
   multiVariantProduct:
     TEST_DATA.multiVariantProduct &&
     localePath(TEST_DATA.multiVariantProduct.path),
+  galleryProduct:
+    TEST_DATA.galleryProduct && localePath(TEST_DATA.galleryProduct.path),
   /** That product at the variant its plain URL shows, as a product card links it. */
   multiVariantProductShown:
     TEST_DATA.multiVariantProduct &&

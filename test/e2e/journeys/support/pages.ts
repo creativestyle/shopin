@@ -678,6 +678,42 @@ export async function expandProductDetails(page: Page) {
   await expect(productPage.details(page)).toBeVisible()
 }
 
+/** The full-screen gallery a product page's images open: a carousel of the images and a thumbnail per image. */
+export const productGallery = {
+  /** An image of the product page, a button opening the gallery at it, found by its alt text. */
+  opener: (page: Page, alt: string) =>
+    layout
+      .main(page)
+      .getByRole('button', {
+        name: t('product.gallery.openLightbox'),
+        exact: true,
+      })
+      .filter({ has: page.getByRole('img', { name: alt, exact: true }) }),
+  dialog: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('product.gallery.dialogTitle'),
+      exact: true,
+    }),
+  /** The gallery's slide of image `index`, counted from 1. */
+  slide: (page: Page, index: number) =>
+    productGallery.dialog(page).getByRole('group', {
+      name: tPattern('carousel.slideXofY', { current: index }),
+    }),
+}
+
+/** Opens the product gallery at its second image from the keyboard: Tab from the first image (`firstImageAlt`), then Enter; waits until it shows that image. */
+export async function openGalleryAtSecondImage(
+  page: Page,
+  firstImageAlt: string
+) {
+  // A key pressed before React runs does nothing
+  await waitForBffQuery(page, '/wishlist')
+  await productGallery.opener(page, firstImageAlt).focus()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(productGallery.slide(page, 2)).toBeInViewport({ ratio: 0.5 })
+}
+
 /**
  * Picks a variant other than the one the product page shows, through its
  * options, and waits for the page to show it. Returns the new variant's id.
@@ -1499,9 +1535,21 @@ export async function saveToWishlist(page: Page, name: string) {
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
 }
 
-/** A global message (a toast) saying `text`, announced as a status. */
-export const globalMessage = (page: Page, text: string) =>
-  page.getByRole('status').filter({ hasText: text })
+/** A global message (a toast) saying `text`, announced as a status, and the button that closes it. */
+export const globalMessage = {
+  message: (page: Page, text: string) =>
+    page.getByRole('status').filter({ hasText: text }),
+  close: (page: Page, text: string) =>
+    globalMessage
+      .message(page, text)
+      .getByRole('button', { name: t('common.close'), exact: true }),
+}
+
+/** Closes the global message saying `text` with its close button and waits for it to go. */
+export async function closeGlobalMessage(page: Page, text: string) {
+  await globalMessage.close(page, text).click()
+  await expect(globalMessage.message(page, text)).toBeHidden()
+}
 
 /** Opens the wishlist, checks it has `count` items and returns their product names, as the wishlist shows them. */
 export async function readWishlistNames(

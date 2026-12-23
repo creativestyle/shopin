@@ -40,11 +40,6 @@ export function useCarouselConfig(
 ): UseCarouselConfigReturn {
   const [currentBreakpoint, setCurrentBreakpoint] =
     useState<keyof CarouselColumnsConfig>('base')
-  // Initialize scroll behavior with static default to avoid hydration mismatch
-  // Will be updated on the client in useEffect
-  const [scrollBehaviorPreference, setScrollBehaviorPreference] = useState<
-    'smooth' | 'auto'
-  >('smooth')
 
   // Merge custom config with defaults
   let mergedConfig = { ...DEFAULT_CAROUSEL_CONFIG } as CarouselColumnsConfig
@@ -101,32 +96,11 @@ export function useCarouselConfig(
     return () => window.removeEventListener('resize', throttledUpdateBreakpoint)
   }, [])
 
-  // Set initial scroll behavior and subscribe to changes in reduced motion preference
-  useEffect(() => {
-    const prefersReducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: no-preference)'
-    )
-
-    // Handler that updates state based on media query
-    const handleChange = (e: { matches: boolean }) => {
-      setScrollBehaviorPreference(e.matches ? 'smooth' : 'auto')
-    }
-
-    // Set initial value by calling handler with current state
-    handleChange(prefersReducedMotion)
-
-    // Subscribe to changes
-    prefersReducedMotion.addEventListener('change', handleChange)
-    return () =>
-      prefersReducedMotion.removeEventListener('change', handleChange)
-  }, [])
-
   return {
     config,
     cssConfig,
     slidesPerView,
     maxSlidesPerView,
-    scrollBehaviorPreference,
     currentBreakpoint,
   }
 }

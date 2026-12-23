@@ -77,12 +77,13 @@ export function AnalyticsTag() {
 
 ## Reduced motion
 
-When the visitor's system asks for reduced motion (`prefers-reduced-motion: reduce`), a rule in `app/globals.css` ends every CSS animation as it starts, stops looping ones such as a spinner, and turns off transitions and smooth CSS scrolling: dialogs, drawers, sheets, accordions, global messages and carousels show, hide and move without animating. Animations still run, for 1 ms, because Radix removes a closed dialog or accordion only on `animationend`. The rule does not reach scripts:
+When the visitor's system asks for reduced motion (`prefers-reduced-motion: reduce`), a rule in `app/globals.css` ends every CSS animation as it starts, looping ones included, and turns off transitions and smooth CSS scrolling: dialogs, drawers, sheets, accordions, global messages and carousels show, hide and move without animating. Animations still run, for 1 ms, because Radix removes a closed dialog or accordion only on `animationend`. The rule does not reach scripts or SVG animations; for scripts, `lib/reduced-motion.ts` reads the setting:
 
-- A script that scrolls passes `preferredScrollBehavior()` (`lib/reduced-motion.ts`) as the `behavior` of `scrollTo()` or `scrollIntoView()`, never `'smooth'` itself.
-- A script that animates (`element.animate()`, `requestAnimationFrame`) or starts a video checks `matchMedia('(prefers-reduced-motion: reduce)')` and leaves the motion out.
+- A script that scrolls passes `preferredScrollBehavior()` as the `behavior` of `scrollTo()` or `scrollIntoView()`, never `'smooth'` itself.
+- A script that animates (`element.animate()`, `requestAnimationFrame`) or starts a video checks `matchesReducedMotion()`, or `usePrefersReducedMotion()` while rendering, and leaves the motion out.
+- An SVG animation (`<animate>`, `<animateTransform>`) keeps running. The loading spinner relies on that on purpose: its CSS spin stops, but the arc in `public/loader.svg` keeps turning, because a loader that stands still reads as a progress ring stuck part way.
 
-`test/e2e/journeys/accessibility/reduced-motion.spec.ts` emulates the setting: nothing a dialog, drawer, sheet, accordion, global message or carousel sets moving may run longer than 0.01 s, and without the setting each still animates.
+`test/e2e/journeys/accessibility/reduced-motion.spec.ts` emulates the setting: nothing a dialog, drawer, sheet, accordion, global message or carousel sets moving may run longer than 0.01 s, and without the setting each still animates. It sees what moves through `document.getAnimations()` and scroll events, so it cannot see an SVG animation.
 
 ## Learn more
 

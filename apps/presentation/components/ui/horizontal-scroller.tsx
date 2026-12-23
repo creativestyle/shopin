@@ -28,6 +28,8 @@ export function HorizontalScroller({
   const [canScrollRight, setCanScrollRight] = React.useState(false)
 
   const scrollContainerRef = React.useRef<HTMLDivElement>(null)
+  const leftButtonRef = React.useRef<HTMLButtonElement>(null)
+  const rightButtonRef = React.useRef<HTMLButtonElement>(null)
 
   const checkScrollability = React.useCallback(() => {
     if (!scrollContainerRef.current) {
@@ -70,6 +72,20 @@ export function HorizontalScroller({
     }
   }, [])
 
+  // A button hidden at its end keeps no focus: it goes to the other button, or to the list when neither scrolls
+  React.useLayoutEffect(() => {
+    const focused = document.activeElement
+    const fromRight = focused === rightButtonRef.current && !canScrollRight
+    const fromLeft = focused === leftButtonRef.current && !canScrollLeft
+    if (!fromRight && !fromLeft) {
+      return
+    }
+    const other = fromRight ? leftButtonRef.current : rightButtonRef.current
+    const otherScrolls = fromRight ? canScrollLeft : canScrollRight
+    const target = otherScrolls ? other : scrollContainerRef.current
+    target?.focus({ preventScroll: true })
+  }, [canScrollLeft, canScrollRight])
+
   const scroll = React.useCallback(
     (direction: 'left' | 'right') => {
       const container = scrollContainerRef.current
@@ -105,6 +121,7 @@ export function HorizontalScroller({
         )}
       />
       <ScrollButton
+        ref={leftButtonRef}
         side='left'
         visible={canScrollLeft}
         ariaLabel={t('scrollLeft')}
@@ -122,6 +139,7 @@ export function HorizontalScroller({
         )}
       />
       <ScrollButton
+        ref={rightButtonRef}
         side='right'
         visible={canScrollRight}
         ariaLabel={t('scrollRight')}

@@ -26,17 +26,19 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Reduced motion requested**
   - the search dialog opens and closes without animation, focus going into its field
+  - the product gallery opens at an image after the first without sliding to it, and closes without animation
   - the filter drawer opens and closes without animation, focus going in and back
   - the add-to-cart sheet opens and closes without animation, focus going in and back
   - the product details accordion expands without animation
-  - the message after saving to the wishlist shows without animation
+  - the message after saving to the wishlist shows and closes without animation
   - a carousel moves on without animation
 - **Reduced motion not requested**
   - the search dialog animates opening and closing
+  - the product gallery animates opening and closing
   - the filter drawer animates opening and closing
   - the add-to-cart sheet animates opening and closing
   - the product details accordion animates expanding
-  - the message after saving to the wishlist animates in
+  - the message after saving to the wishlist animates in and out
   - a carousel scrolls smoothly to its next slides
 
 #### journeys/account/find-and-reorder.spec.ts
@@ -299,7 +301,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `watchMotion()` _(this file only)_ — In the page: notes every animation and transition each frame, and every run of scroll events (it ends at scrollend or after a pause); `stop()` returns them.
 - `recordMotion(page, element, step)` — Takes a step and returns every animation, transition and scroll the page ran until nothing moved any more. `element` is what the step shows, hides or moves: there before the step or after it.
 - `expectNoMotion(motions)` — Checks nothing moved longer than reduced motion allows (0.01 s): the step's element or anything else on the page.
-- `expectMotion(motions)` — Checks the step's element still moves without reduced motion: one of its animations, transitions or scrolls ran longer than 0.01 s.
+- `expectMotion(motions)` — Checks the step's element still moves without reduced motion: an animation, transition or scroll of it, or of what holds it, ran longer than 0.01 s.
 
 #### journeys/support/bff-api.ts
 
@@ -457,6 +459,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
 - `collapseProductDetails(page)` — Collapses the product page's details section and waits for its description to go.
 - `expandProductDetails(page)` — Expands the product page's collapsed details section and waits for its description.
+- `productGallery`: `opener`, `dialog`, `slide` — The full-screen gallery a product page's images open: a carousel of the images and a thumbnail per image.
+- `openGalleryAtSecondImage(page, firstImageAlt)` — Opens the product gallery at its second image from the keyboard: Tab from the first image (`firstImageAlt`), then Enter; waits until it shows that image.
 - `pickOtherVariant(page, stock)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id. Picks an option in stock, or one named out of stock with `stock: 'outOfStock'`.
 - `sendsToBff(page, method, route, act)` _(this file only)_ — Runs `act` and checks the BFF answered the first request it sends (`method` to a route ending in `route`); returns that request.
 - `sendsNoBffRequest(page, method, route, act)` — Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS.
@@ -511,7 +515,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectEmptyCartOffersNoSignIn(page)` — Checks the empty cart offers no sign-in, once it knows who the shopper is (it decides only then).
 - `waitForBffQuery(page, route)` _(this file only)_ — Waits until React runs on the page and has asked the BFF for `route` (the end of its path): the wishlist hearts and badge ask for `/wishlist` once they mount, the empty cart for `/customer/me`.
 - `saveToWishlist(page, name)` — Taps the heart of a product the page lists and waits until the wishlist holds it.
-- `globalMessage(page, text)` — A global message (a toast) saying `text`, announced as a status.
+- `globalMessage`: `message`, `close` — A global message (a toast) saying `text`, announced as a status, and the button that closes it.
+- `closeGlobalMessage(page, text)` — Closes the global message saying `text` with its close button and waits for it to go.
 - `readWishlistNames(page, count)` — Opens the wishlist, checks it has `count` items and returns their product names, as the wishlist shows them.
 - `expectWishlist(page, names)` — Opens the wishlist and checks it holds exactly these products.
 - `removeFromWishlist(page, name)` — Takes a product off the open wishlist with its heart and waits for its card to go.
@@ -628,7 +633,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute`, `signIn`, `signUp`, `confirmEmail`, `forgotPassword`, `resetPassword`, `signOut` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `galleryProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`
 - `SIGN_IN_ROUTES` — The sign-in, sign-up, password and account pages: a shop without sign-in has none of them.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.

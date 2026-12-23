@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GalleryThumbnailStrip } from '@/components/ui/gallery-thumbnail-strip'
 
@@ -32,9 +32,9 @@ Element.prototype.scrollIntoView = jest.fn()
 jest.mock('next-intl', () => ({
   useTranslations:
     (ns?: string) =>
-    (key: string, values?: { current: number; total: number }) =>
+    (key: string, values?: { current: number; total: number; alt?: string }) =>
       values
-        ? `${ns}.${key} ${values.current}/${values.total}`
+        ? `${ns}.${key} ${values.current}/${values.total}${values.alt ? ` ${values.alt}` : ''}`
         : `${ns}.${key}`,
   useLocale: () => 'en',
 }))
@@ -98,7 +98,11 @@ describe('GalleryThumbnailStrip', () => {
       />
     )
 
-    await user.click(screen.getByRole('button', { name: 'Image 3' }))
+    await user.click(
+      screen.getByRole('button', {
+        name: 'product.gallery.thumbnailAriaWithAlt 4/4 Image 3',
+      })
+    )
 
     expect(onSelect).toHaveBeenCalledWith(3)
   })
@@ -119,17 +123,43 @@ describe('GalleryThumbnailStrip', () => {
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Image 0' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
-    expect(screen.getByRole('button', { name: 'Image 1' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
+    expect(
+      screen.getByRole('button', {
+        name: 'product.gallery.thumbnailAriaWithAlt 1/4 Image 0',
+      })
+    ).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      screen.getByRole('button', {
+        name: 'product.gallery.thumbnailAriaWithAlt 2/4 Image 1',
+      })
+    ).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('falls back to a translated label when an image has no alt', () => {
+  it('names images sharing one alt text apart by their position', () => {
+    render(
+      <GalleryThumbnailStrip
+        images={[
+          { src: '/a.jpg', alt: 'Frozen Rubber Bacon variant 1' },
+          { src: '/b.jpg', alt: 'Frozen Rubber Bacon' },
+          { src: '/c.jpg', alt: 'Frozen Rubber Bacon' },
+        ]}
+        selectedIndex={0}
+        onSelect={jest.fn()}
+      />
+    )
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'))
+    ).toEqual([
+      'product.gallery.thumbnailAriaWithAlt 1/3 Frozen Rubber Bacon variant 1',
+      'product.gallery.thumbnailAriaWithAlt 2/3 Frozen Rubber Bacon',
+      'product.gallery.thumbnailAriaWithAlt 3/3 Frozen Rubber Bacon',
+    ])
+  })
+
+  it('names images without an alt text by their position', () => {
     render(
       <GalleryThumbnailStrip
         images={[{ src: '/a.jpg' }, { src: '/b.jpg' }]}
@@ -171,7 +201,7 @@ describe('GalleryThumbnailStrip', () => {
     expect(screen.getByRole('region')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(6)
     expect(screen.getByRole('button', { pressed: true })).toHaveAccessibleName(
-      'Image 0'
+      'product.gallery.thumbnailAriaWithAlt 1/7 Image 0'
     )
   })
 
@@ -217,6 +247,47 @@ describe('GalleryThumbnailStrip', () => {
 
       expect(Element.prototype.scrollIntoView).toHaveBeenLastCalledWith(
         expect.objectContaining({ behavior: 'auto' })
+      )
+    })
+  })
+
+  describe('moving the carousel of more than 6 thumbnails to the selected one', () => {
+    afterEach(() => {
+      mockMatchMedia()
+    })
+
+    const showFourthOfEight = async () => {
+      const scrollTo = jest.mocked(Element.prototype.scrollTo)
+      scrollTo.mockClear()
+      render(
+        <GalleryThumbnailStrip
+          images={createImages(8)}
+          selectedIndex={3}
+          onSelect={jest.fn()}
+        />
+      )
+      await waitFor(() => expect(scrollTo).toHaveBeenCalled())
+      return scrollTo
+    }
+
+    it('slides smoothly by default', async () => {
+      const scrollTo = await showFourthOfEight()
+
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ behavior: 'smooth' })
+      )
+    })
+
+    it('moves at once on its first render when the user prefers reduced motion', async () => {
+      mockMatchMedia(true)
+
+      const scrollTo = await showFourthOfEight()
+
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ behavior: 'auto' })
+      )
+      expect(scrollTo).not.toHaveBeenCalledWith(
+        expect.objectContaining({ behavior: 'smooth' })
       )
     })
   })

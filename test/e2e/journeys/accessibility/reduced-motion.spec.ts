@@ -18,6 +18,7 @@ import {
   addToCartDialog,
   carousel,
   categoryPage,
+  closeGlobalMessage,
   closeWithEscape,
   collapseProductDetails,
   expandProductDetails,
@@ -26,8 +27,10 @@ import {
   globalMessage,
   moveCarousel,
   openFilterDrawer,
+  openGalleryAtSecondImage,
   openRoute,
   openSearch,
+  productGallery,
   productPage,
   saveToWishlist,
   searchPopup,
@@ -36,6 +39,7 @@ import { ROUTES, TEST_DATA } from '../support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-medium', '@unverified']
 const NO_CAROUSEL = 'the test data names no carousel on the home page'
+const NO_GALLERY = 'the test data names no product with a gallery to walk'
 
 test.describe('Reduced motion requested', { tag: '@accessibility' }, () => {
   test.use({ reducedMotion: 'reduce' })
@@ -52,6 +56,30 @@ test.describe('Reduced motion requested', { tag: '@accessibility' }, () => {
 
       expectNoMotion(
         await recordMotion(page, dialog, () => closeWithEscape(page, dialog))
+      )
+    }
+  )
+
+  test(
+    'the product gallery opens at an image after the first without sliding to it, and closes without animation',
+    { tag: TAGS },
+    async ({ page }) => {
+      test.skip(!TEST_DATA.galleryProduct, NO_GALLERY)
+      await openRoute(page, ROUTES.galleryProduct!)
+      const gallery = productGallery.dialog(page)
+
+      expectNoMotion(
+        await recordMotion(page, gallery, () =>
+          openGalleryAtSecondImage(
+            page,
+            TEST_DATA.galleryProduct!.firstImageAlt
+          )
+        )
+      )
+      await expectFocusInside(gallery)
+
+      expectNoMotion(
+        await recordMotion(page, gallery, () => closeWithEscape(page, gallery))
       )
     }
   )
@@ -110,16 +138,21 @@ test.describe('Reduced motion requested', { tag: '@accessibility' }, () => {
   )
 
   test(
-    'the message after saving to the wishlist shows without animation',
+    'the message after saving to the wishlist shows and closes without animation',
     { tag: TAGS },
     async ({ page }) => {
       const [{ name }] = await findProducts(page, 1)
-      const message = globalMessage(page, t('wishlist.addSuccess'))
+      const text = t('wishlist.addSuccess')
+      const message = globalMessage.message(page, text)
 
       expectNoMotion(
         await recordMotion(page, message, () => saveToWishlist(page, name))
       )
       await expect(message).toBeVisible()
+
+      expectNoMotion(
+        await recordMotion(page, message, () => closeGlobalMessage(page, text))
+      )
     }
   )
 
@@ -132,7 +165,9 @@ test.describe('Reduced motion requested', { tag: '@accessibility' }, () => {
       const region = carousel.region(page, TEST_DATA.homeCarouselLink!)
 
       expectNoMotion(
-        await recordMotion(page, region, () => moveCarousel(region))
+        await recordMotion(page, carousel.slides(region), () =>
+          moveCarousel(region)
+        )
       )
     }
   )
@@ -151,6 +186,28 @@ test.describe('Reduced motion not requested', { tag: '@accessibility' }, () => {
       expectMotion(await recordMotion(page, dialog, () => openSearch(page)))
       expectMotion(
         await recordMotion(page, dialog, () => closeWithEscape(page, dialog))
+      )
+    }
+  )
+
+  test(
+    'the product gallery animates opening and closing',
+    { tag: TAGS },
+    async ({ page }) => {
+      test.skip(!TEST_DATA.galleryProduct, NO_GALLERY)
+      await openRoute(page, ROUTES.galleryProduct!)
+      const gallery = productGallery.dialog(page)
+
+      expectMotion(
+        await recordMotion(page, gallery, () =>
+          openGalleryAtSecondImage(
+            page,
+            TEST_DATA.galleryProduct!.firstImageAlt
+          )
+        )
+      )
+      expectMotion(
+        await recordMotion(page, gallery, () => closeWithEscape(page, gallery))
       )
     }
   )
@@ -203,17 +260,18 @@ test.describe('Reduced motion not requested', { tag: '@accessibility' }, () => {
   )
 
   test(
-    'the message after saving to the wishlist animates in',
+    'the message after saving to the wishlist animates in and out',
     { tag: TAGS },
     async ({ page }) => {
       const [{ name }] = await findProducts(page, 1)
+      const text = t('wishlist.addSuccess')
+      const message = globalMessage.message(page, text)
 
       expectMotion(
-        await recordMotion(
-          page,
-          globalMessage(page, t('wishlist.addSuccess')),
-          () => saveToWishlist(page, name)
-        )
+        await recordMotion(page, message, () => saveToWishlist(page, name))
+      )
+      expectMotion(
+        await recordMotion(page, message, () => closeGlobalMessage(page, text))
       )
     }
   )
@@ -226,7 +284,11 @@ test.describe('Reduced motion not requested', { tag: '@accessibility' }, () => {
       await openRoute(page, ROUTES.home)
       const region = carousel.region(page, TEST_DATA.homeCarouselLink!)
 
-      expectMotion(await recordMotion(page, region, () => moveCarousel(region)))
+      expectMotion(
+        await recordMotion(page, carousel.slides(region), () =>
+          moveCarousel(region)
+        )
+      )
     }
   )
 })

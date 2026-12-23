@@ -207,4 +207,69 @@ describe('HorizontalScroller', () => {
       expect(scrollTo).toHaveBeenCalledWith({ left: 200, behavior: 'auto' })
     })
   })
+
+  describe('focus on a button that hides at its end', () => {
+    let scrollLeft = 0
+    let scrollWidth = 300
+
+    beforeEach(() => {
+      scrollLeft = 0
+      scrollWidth = 300
+      Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+        configurable: true,
+        get: () => scrollLeft,
+      })
+      Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+        configurable: true,
+        get: () => scrollWidth,
+      })
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        value: 100,
+      })
+      Element.prototype.scrollTo = function (
+        this: Element,
+        options?: ScrollToOptions | number
+      ) {
+        scrollLeft = (options as ScrollToOptions).left ?? 0
+        this.dispatchEvent(new Event('scroll'))
+      } as Element['scrollTo']
+    })
+
+    const focusScrollRight = async () => {
+      render(
+        <HorizontalScroller>
+          <div>Wide content</div>
+        </HorizontalScroller>
+      )
+      const right = await screen.findByRole('button', {
+        name: 'common.scrollRight',
+      })
+      right.focus()
+      return right
+    }
+
+    it('moves to the other button once the list reaches its end', async () => {
+      const right = await focusScrollRight()
+
+      fireEvent.click(right)
+
+      const left = await screen.findByRole('button', {
+        name: 'common.scrollLeft',
+      })
+      await waitFor(() => expect(left).toHaveFocus())
+      expect(right).toHaveAttribute('aria-hidden', 'true')
+    })
+
+    it('moves to the list when neither button scrolls any more', async () => {
+      await focusScrollRight()
+
+      scrollWidth = 100
+      fireEvent(window, new Event('resize'))
+
+      await waitFor(() =>
+        expect(screen.getByText('Wide content').parentElement).toHaveFocus()
+      )
+    })
+  })
 })

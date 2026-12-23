@@ -92,7 +92,7 @@ export interface Motion {
   element: string
   /** How long it ran in ms, its delay included; a scroll from its first scroll event to its last. */
   ms: number
-  /** Whether it moved the element the step is about: that element, something inside it or something holding it. */
+  /** Whether it moved the element the step is about: that element or something holding it, not a button inside it that changes colour. */
   ofElement: boolean
 }
 
@@ -218,7 +218,7 @@ function watchMotion() {
           node instanceof Element &&
           node !== document.body &&
           node !== document.documentElement &&
-          (element.contains(node) || node.contains(element)),
+          node.contains(element),
       }))
     },
   }
@@ -256,7 +256,7 @@ export function expectNoMotion(motions: Motion[]) {
   ).toEqual([])
 }
 
-/** Checks the step's element still moves without reduced motion: one of its animations, transitions or scrolls ran longer than 0.01 s. */
+/** Checks the step's element still moves without reduced motion: an animation, transition or scroll of it, or of what holds it, ran longer than 0.01 s. */
 export function expectMotion(motions: Motion[]) {
   expect(
     motions.some(

@@ -1,11 +1,15 @@
 'use client'
 
-import { useRef, useState, useEffect, useSyncExternalStore } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import Image from 'next/image'
 import { imageProps } from '@/lib/image-loader'
 import PlayIcon from '@/public/icons/play.svg'
 import PauseIcon from '@/public/icons/pause.svg'
 import { cn } from '@/lib/utils'
+import {
+  matchesReducedMotion,
+  usePrefersReducedMotion,
+} from '@/lib/reduced-motion'
 import { useLocale, useTranslations } from 'next-intl'
 
 interface LazyVideoProps {
@@ -21,26 +25,6 @@ interface LazyVideoProps {
 }
 
 type PlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused'
-
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
-
-function subscribeReducedMotion(onChange: () => void) {
-  const query = window.matchMedia?.(REDUCED_MOTION_QUERY)
-  query?.addEventListener('change', onChange)
-  return () => query?.removeEventListener('change', onChange)
-}
-
-function matchesReducedMotion() {
-  return window.matchMedia?.(REDUCED_MOTION_QUERY).matches ?? false
-}
-
-function usePrefersReducedMotion() {
-  return useSyncExternalStore(
-    subscribeReducedMotion,
-    matchesReducedMotion,
-    () => false
-  )
-}
 
 export function LazyVideo({
   src,
