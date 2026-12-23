@@ -36,7 +36,10 @@ export class CommercetoolsErrorMatcher {
       // Check for OAuth error format - invalid_grant or invalid_customer_account_credentials
       return (
         error.body?.error === 'invalid_grant' ||
-        error.body?.error === 'invalid_customer_account_credentials'
+        error.body?.error === 'invalid_customer_account_credentials' ||
+        // The API's own sign-in (me/login, which takes the guest cart over)
+        (error.body?.errors?.some((e) => e.code === 'InvalidCredentials') ??
+          false)
       )
     }
     return false

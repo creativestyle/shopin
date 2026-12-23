@@ -740,6 +740,24 @@ export async function sendsNoBffRequest(
 /** How long sendsNoBffRequest() watches for a request that should not come. */
 const NO_REQUEST_WINDOW_MS = 1000
 
+/**
+ * Runs `act` and checks `message` then shows in an alert region the main content held before: `act` adds none, as a
+ * region inserted together with its text is often not read out.
+ */
+export async function announcesInMountedRegion(
+  page: Page,
+  message: Locator,
+  act: () => Promise<void>
+) {
+  const regions = layout.main(page).getByRole('alert')
+  const mounted = await regions.count()
+  await act()
+  await expect(message).toBeVisible()
+  await expect(regions, 'alert regions once the message shows').toHaveCount(
+    mounted
+  )
+}
+
 /** Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant. */
 export async function addToBasket(
   page: Page,
@@ -1448,6 +1466,16 @@ export const authPages = {
       name: t('account.signIn.signInButton'),
       exact: true,
     }),
+  /** What sign-in says to a wrong e-mail or password, in the form's alert region. */
+  invalidCredentials: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('alert')
+      .filter({
+        has: page.getByText(t('account.signIn.errors.unauthorized'), {
+          exact: true,
+        }),
+      }),
   signUpButton: (page: Page) =>
     page.getByRole('button', { name: t('account.signUp.submitButton') }),
   sendResetLinkButton: (page: Page) =>
