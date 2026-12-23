@@ -56,7 +56,10 @@ import {
   resolveStoreKeys,
   shopConfigStoreKeys,
 } from '../src/mappers/algolia-assortment'
-import { mapPriceFields } from '../src/mappers/algolia-price'
+import {
+  buildPriceFacetAttributes,
+  mapPriceFields,
+} from '../src/mappers/algolia-price'
 
 const BATCH_SIZE = 100
 const SELECTION_PRODUCTS_PAGE_SIZE = 500
@@ -458,11 +461,7 @@ function buildFacetAttributes(
       facetAttributes.push(`attr_${a.name}`)
     }
   }
-  for (const lang of LANGUAGES) {
-    const prefix = `price_${buildAlgoliaFieldNames(lang).langKey}`
-    facetAttributes.push(`filterOnly(${prefix}_centAmount)`)
-    facetAttributes.push(`filterOnly(${prefix}_discountedCentAmount)`)
-  }
+  facetAttributes.push(...buildPriceFacetAttributes(LANGUAGES))
   facetAttributes.push(`filterOnly(${OUT_OF_ASSORTMENT_ATTR})`)
   return facetAttributes
 }

@@ -15,6 +15,8 @@ import {
   ITEMS_PER_PAGE,
   LOCALE_CONFIG,
   SEARCH_PARAM_ORDER_NUMBER,
+  SEARCH_PARAM_PRICE_MAX,
+  SEARCH_PARAM_PRICE_MIN,
   SORT_OPTIONS,
   type SortOption,
 } from '@config/constants'
@@ -30,6 +32,7 @@ import type { FaultProxy } from './faults'
 import {
   escapeRegExp,
   LOCALE,
+  pluralCountSource,
   t,
   tCapture,
   tPattern,
@@ -410,6 +413,47 @@ export const categoryPage = {
       }),
       exact: true,
     }),
+  /** Every applied-filter chip. */
+  activeFilters: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: tPattern('productCollection.filters.removeChipAria'),
+    }),
+  /** The chip of the applied price range, named with its amounts. */
+  priceFilter: (page: Page) =>
+    categoryPage.activeFilters(page).filter({
+      hasText: startsWith(`${t('productCollection.filters.priceRange')}:`),
+    }),
+  saleOnlyFilter: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('productCollection.filters.removeChipAria', {
+        name: t('productCollection.filters.saleOnly'),
+      }),
+      exact: true,
+    }),
+  clearAllFilters: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('productCollection.filters.clearAll'),
+      exact: true,
+    }),
+  saleOnly: (page: Page) =>
+    categoryPage.filterDrawer(page).getByRole('switch', {
+      name: t('productCollection.filters.saleOnly'),
+      exact: true,
+    }),
+  /** The drawer's price section, named with the applied range once there is one; once chosen, its fields follow. */
+  priceSection: (page: Page) =>
+    categoryPage.filterDrawer(page).getByRole('button', {
+      name: new RegExp(
+        `^${escapeRegExp(t('productCollection.filters.priceRange'))}(: .+)?$`
+      ),
+    }),
+  /** The drawer's Min or Max price field, named with the listing's currency. */
+  priceField: (page: Page, bound: 'priceMin' | 'priceMax') =>
+    categoryPage.filterDrawer(page).getByRole('spinbutton', {
+      name: new RegExp(
+        `^${escapeRegExp(t(`productCollection.filters.${bound}`))} \\([A-Z]{3}\\)$`
+      ),
+    }),
 }
 
 const facetOptionLabel = (option: string) =>
@@ -422,6 +466,19 @@ export interface AppliedFilter {
   optionCount: number
 }
 
+/** Opens the filter drawer of a category or the search page, once it lists products. */
+async function openFilterDrawer(page: Page) {
+  await expect(productList.tiles(page)).not.toHaveCount(0)
+  await categoryPage.allFilters(page).click()
+  await expect(categoryPage.filterDrawer(page)).toBeVisible()
+}
+
+/** Closes the filter drawer with its apply button. */
+async function closeFilterDrawer(page: Page) {
+  await categoryPage.applyFilters(page).click()
+  await expect(categoryPage.filterDrawer(page)).toBeHidden()
+}
+
 /** Applies one facet option in the filter drawer. */
 export async function applyFilter(
   page: Page,
@@ -430,8 +487,7 @@ export async function applyFilter(
   await expect(productList.tiles(page)).not.toHaveCount(0)
   // Test data, not a check: what the list shows depends on the catalog
   const listedBefore = await productList.tiles(page).count()
-  await categoryPage.allFilters(page).click()
-  await expect(categoryPage.filterDrawer(page)).toBeVisible()
+  await openFilterDrawer(page)
   await categoryPage.facet(page, facet).click()
   const count = await readMatch(
     categoryPage.facetOptionText(page, option),
@@ -441,8 +497,7 @@ export async function applyFilter(
 
   await categoryPage.facetOption(page, option).click()
   await expect(categoryPage.facetOption(page, option)).toBeChecked()
-  await categoryPage.applyFilters(page).click()
-  await expect(categoryPage.filterDrawer(page)).toBeHidden()
+  await closeFilterDrawer(page)
   return { listedBefore, optionCount: Number(count) }
 }
 
@@ -461,6 +516,81 @@ export async function expectFilteredList(
   await expect
     .poll(listed, { message: 'no more products than the option counted' })
     .toBeLessThanOrEqual(Math.min(optionCount, ITEMS_PER_PAGE))
+}
+
+/** Turns on Sale only in the filter drawer, waits until the URL carries it, and closes the drawer. */
+export async function applySaleOnly(page: Page) {
+  await openFilterDrawer(page)
+  await categoryPage.saleOnly(page).click()
+  await expect(categoryPage.saleOnly(page)).toBeChecked()
+  await closeFilterDrawer(page)
+}
+
+/** Checks every listed product, and at least one, shows a reduced price. */
+export async function expectOnlyReducedPrices(page: Page) {
+  await expect(productList.tiles(page)).not.toHaveCount(0)
+  await expect(layout.main(page).getByRole('insertion')).toHaveCount(
+    await productList.tiles(page).count()
+  )
+}
+
+/** A price range in minor units, as the URL carries it. */
+export interface PriceBounds {
+  min: number
+  max: number
+}
+
+/** Types the middle third of the listing's price range, in whole units, into the drawer's Min and Max fields (each read on Enter), waits until the URL carries both, and closes the drawer; returns the range in minor units. */
+export async function applyMiddlePriceRange(page: Page): Promise<PriceBounds> {
+  await openFilterDrawer(page)
+  await categoryPage.priceSection(page).click()
+  const minField = categoryPage.priceField(page, 'priceMin')
+  const maxField = categoryPage.priceField(page, 'priceMax')
+  await expect(minField).toBeVisible()
+  // Test data, not a check: the range the listing offers, in whole units of its currency
+  const low = Number(await minField.getAttribute('min'))
+  const high = Number(await minField.getAttribute('max'))
+  const third = (high - low) / 3
+  const min = Math.ceil(low + third)
+  const max = Math.floor(high - third)
+  expect(min, `a whole amount inside ${low}–${high}`).toBeLessThan(max)
+
+  for (const [field, amount, param] of [
+    [minField, min, SEARCH_PARAM_PRICE_MIN],
+    [maxField, max, SEARCH_PARAM_PRICE_MAX],
+  ] as const) {
+    await field.fill(String(amount))
+    await field.press('Enter')
+    // Two fraction digits, as toCents() reads them
+    await expect(page).toHaveURL(withSearchParam(param, String(amount * 100)))
+  }
+  await closeFilterDrawer(page)
+  return { min: min * 100, max: max * 100 }
+}
+
+/** Checks every listed product, and at least one, shows a price within `bounds`. */
+export async function expectPricesWithin(
+  page: Page,
+  { min, max }: PriceBounds
+) {
+  await expect
+    .poll(
+      async () => {
+        const tiles = await productList.tiles(page).count()
+        const prices = await productList
+          .prices(page)
+          .evaluateAll((elements) =>
+            elements.map((element) => Number(element.getAttribute('value')))
+          )
+        return (
+          tiles > 0 &&
+          prices.length === tiles &&
+          prices.every((price) => price >= min && price <= max)
+        )
+      },
+      { message: `one price per tile, each within ${min}–${max}` }
+    )
+    .toBe(true)
 }
 
 /** A sort order's label, as the sort menu shows it. */
@@ -511,9 +641,55 @@ export async function expectSortedByPrice(
     .toBe(true)
 }
 
+/** Checks the listed products' names, at least two, are in alphabetical order in the run's language (reversed for `name-desc`). */
+export async function expectSortedByName(
+  page: Page,
+  option: typeof SORT_OPTIONS.NAME_ASC | typeof SORT_OPTIONS.NAME_DESC
+) {
+  const direction = option === SORT_OPTIONS.NAME_ASC ? 1 : -1
+  await expect
+    .poll(
+      async () => {
+        const names = await readProductNames(productList.tiles(page))
+        return (
+          names.length > 1 &&
+          names.every(
+            (name, index) =>
+              index === 0 ||
+              direction *
+                name.localeCompare(names[index - 1], LOCALE, {
+                  sensitivity: 'base',
+                }) >=
+                0
+          )
+        )
+      },
+      { message: `two or more listed names in ${option} order` }
+    )
+    .toBe(true)
+}
+
+/** Checks the list follows `sort` where the cards show what it orders by: prices and names; newest and best match show nothing to compare. */
+export async function expectSortedBy(page: Page, sort: SortOption) {
+  switch (sort) {
+    case SORT_OPTIONS.PRICE_ASC:
+    case SORT_OPTIONS.PRICE_DESC:
+      return expectSortedByPrice(page, sort)
+    case SORT_OPTIONS.NAME_ASC:
+    case SORT_OPTIONS.NAME_DESC:
+      return expectSortedByName(page, sort)
+    default:
+      await expect(categoryPage.sortBy(page)).toHaveText(sortLabel(sort))
+  }
+}
+
 /** Matches a URL whose query has this parameter value. */
 export const withSearchParam = (name: string, value: string) => (url: URL) =>
   url.searchParams.get(name) === value
+
+/** Matches a URL whose query lacks this parameter. */
+export const withoutSearchParam = (name: string) => (url: URL) =>
+  !url.searchParams.has(name)
 
 export const productPage = {
   buyBox: (page: Page, locale: Locale = LOCALE) =>
@@ -973,7 +1149,7 @@ const searchHeading = (term: string, count?: number, locale: Locale = LOCALE) =>
   new RegExp(
     `^${escapeRegExp(t('searchResults.titlePrefix', {}, locale))}\\s*“${escapeRegExp(
       term
-    )}”\\s*\\((${count ?? '\\d+'}) ${escapeRegExp(t('searchResults.articles', {}, locale))}\\)$`
+    )}”\\s*\\(${pluralCountSource('searchResults.resultCount', count, locale)}\\)$`
   )
 
 export const searchPage = {
@@ -995,6 +1171,12 @@ export const searchPage = {
     layout
       .main(page)
       .getByRole('link', { name: t('searchResults.emptyCta'), exact: true }),
+  /** The message the page shows when the search could not answer. */
+  loadError: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('alert')
+      .filter({ hasText: t('searchResults.loadError') }),
 }
 
 export const notFoundPage = {

@@ -64,6 +64,8 @@ export const MOCK_DATA: IntegrationTestData = {
     // The mock's LOCALIZED_CATEGORY (integrations/mock/commerce): its slug differs per locale
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'shirt',
+    // Generated from the term: 7 of its 56 products
+    searchFilter: { facet: 'Brand', option: 'Adidas' },
     noMatchTerm: 'zzzqx',
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
     searchSynonym: { term: 'pants', synonym: 'trousers' },
@@ -117,6 +119,8 @@ export const MOCK_DATA: IntegrationTestData = {
   'de-DE': {
     categoryPath: '/c/e2e-reisen',
     searchTerm: 'hemd',
+    // Generated from the term: 3 of its 11 products
+    searchFilter: { facet: 'Brand', option: 'Adidas' },
     noMatchTerm: 'zzzqx',
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
     searchSynonym: { term: 'hose', synonym: 'beinkleid' },

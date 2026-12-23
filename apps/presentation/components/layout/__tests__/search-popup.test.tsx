@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { AnchorHTMLAttributes } from 'react'
-import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
+import {
+  MAX_SEARCH_QUERY_LENGTH,
+  MIN_SEARCH_QUERY_LENGTH,
+} from '@config/constants'
 import { SearchPopup } from '../search-popup'
 
 jest.mock('next/navigation', () => ({
@@ -32,7 +35,9 @@ let mockSearchLoading = false
 let mockSearchFailed = false
 let mockNoMatch = false
 const mockRetry = jest.fn()
+const mockSearchedTerms: string[] = []
 afterEach(() => {
+  mockSearchedTerms.length = 0
   mockAnswerQuery = null
   mockSearchLoading = false
   mockSearchFailed = false
@@ -41,26 +46,29 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 jest.mock('@/features/searchResults/use-product-search', () => ({
-  useProductSearch: (query: string) => ({
-    results:
-      query.length < MIN_SEARCH_QUERY_LENGTH
-        ? null
-        : mockNoMatch
-          ? { suggestions: [], products: [], total: 0 }
-          : {
-              suggestions: ['shirt', 'shirt red'],
-              products: [
-                { id: '1', slug: 'blue-shirt', name: 'Blue Shirt' },
-                { id: '2', slug: 'red-shirt', name: 'Red Shirt' },
-              ],
-              facets: [],
-              total: 2,
-            },
-    resultsQuery: mockAnswerQuery ?? query,
-    isLoading: mockSearchLoading,
-    isError: mockSearchFailed,
-    retry: mockRetry,
-  }),
+  useProductSearch: (query: string) => {
+    mockSearchedTerms.push(query)
+    return {
+      results:
+        query.length < MIN_SEARCH_QUERY_LENGTH
+          ? null
+          : mockNoMatch
+            ? { suggestions: [], products: [], total: 0 }
+            : {
+                suggestions: ['shirt', 'shirt red'],
+                products: [
+                  { id: '1', slug: 'blue-shirt', name: 'Blue Shirt' },
+                  { id: '2', slug: 'red-shirt', name: 'Red Shirt' },
+                ],
+                facets: [],
+                total: 2,
+              },
+      resultsQuery: mockAnswerQuery ?? query,
+      isLoading: mockSearchLoading,
+      isError: mockSearchFailed,
+      retry: mockRetry,
+    }
+  },
 }))
 
 // The bold match span splits the accessible name, so match the text content
@@ -254,6 +262,40 @@ describe('SearchPopup status region', () => {
 
     await userEvent.type(screen.getByRole('textbox'), 'shi')
     expect(status).toHaveTextContent('common.noSearchProducts')
+  })
+})
+
+describe('SearchPopup with a term over the allowed length', () => {
+  async function pasteTerm(length: number) {
+    const user = userEvent.setup()
+    render(
+      <SearchPopup
+        open
+        onOpenChange={jest.fn()}
+      />
+    )
+    const status = screen.getByRole('status')
+    await user.click(screen.getByRole('textbox'))
+    await user.paste('s'.repeat(length))
+    return status
+  }
+
+  it('says the term is too long and sends no search for it', async () => {
+    const status = await pasteTerm(MAX_SEARCH_QUERY_LENGTH + 1)
+
+    expect(status).toHaveTextContent('searchResults.errors.queryMaxLength')
+    expect(status).not.toHaveTextContent('common.loading')
+    expect(mockSearchedTerms.at(-1)).toBe('')
+    expect(
+      screen.queryByRole('button', { name: 'searchResults.retry' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('searches a term of exactly the allowed length', async () => {
+    const status = await pasteTerm(MAX_SEARCH_QUERY_LENGTH)
+
+    expect(status).not.toHaveTextContent('searchResults.errors.queryMaxLength')
+    expect(mockSearchedTerms.at(-1)).toHaveLength(MAX_SEARCH_QUERY_LENGTH)
   })
 })
 

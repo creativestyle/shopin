@@ -36,6 +36,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/microphones',
     searchTerm: 'Modeling',
+    searchFilter: { facet: 'Brand', option: 'SHOPin' },
     noMatchTerm: 'zzzqx',
     // Only the SHOPin Baby Grand Piano: its search keyword is "boudoir grand" in en-US
     searchSynonym: { term: 'baby', synonym: 'boudoir' },
@@ -74,6 +75,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'de-DE': {
     categoryPath: '/c/mikrofone',
     searchTerm: 'Modeling',
+    searchFilter: { facet: 'Brand', option: 'SHOPin' },
     noMatchTerm: 'zzzqx',
     // Only the SHOPin Baby Grand: its search keyword is "Stutzflügel" in de-DE
     searchSynonym: { term: 'baby', synonym: 'stutzflügel' },

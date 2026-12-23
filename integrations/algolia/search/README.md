@@ -20,6 +20,10 @@ npm run sync -w @integrations/algolia-search -- --dry-run
 npm run sync -w @integrations/algolia-search -- --store-keys en-US:us-store,de-DE:eu-store  # overrides the shop config
 ```
 
+### Prices
+
+Each record holds the product's price per language: the regular amount (`price_<lang>_centAmount`), the amount after product discounts (`price_<lang>_currentCentAmount`, the regular amount when no discount applies) and, with a discount, the discounted amount (`price_<lang>_discountedCentAmount`). Search ranges, filters Min and Max, and sorts by price on the amount after product discounts, as category pages on commercetools do; Sale only keeps the products with a discounted amount. The sync makes the amount after discounts a facet, which the price range's minimum and maximum need. An index synced before that amount existed shows no price range, finds nothing within a Min or Max and sorts by the regular price until the sync runs again.
+
 ### Store assortment
 
 The sync reads each language's commercetools Store from `--store-keys`, else the `storeKeys` of the shop config's commercetools commerce options (as `npm run use demo` writes them; read from the config setup built), else `COMMERCETOOLS_STORE_KEYS`, and stops when a language has none. It reads the store's Product Selections and writes `outOfAssortmentLanguages` on each record: the languages (`de_DE`) whose store does not sell the product. Search and suggestions filter it out with a negative filter (`outOfAssortmentLanguages:-de_DE`), so an index synced before the attribute existed still returns every product. The API client needs `view_stores` and `view_product_selections`. Selection changes reach search at the next sync; variant-level selections do not hide a product here.

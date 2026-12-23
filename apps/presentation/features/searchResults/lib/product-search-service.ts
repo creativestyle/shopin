@@ -1,4 +1,5 @@
 import { BaseService } from '@/lib/bff/services/base-service'
+import type { BffCacheOptions } from '@/lib/bff/bff-cache-options'
 import {
   ProductSearchQuerySchema,
   ProductSearchResponseSchema,
@@ -19,16 +20,19 @@ export interface ProductSearchParams {
 import { SEARCH_POPUP_PRODUCT_LIMIT } from '@config/constants'
 
 export class ProductSearchBffService extends BaseService {
-  async searchProducts({
-    query,
-    limit = SEARCH_POPUP_PRODUCT_LIMIT,
-    page,
-    filters,
-    priceMin,
-    priceMax,
-    sort,
-    saleOnly,
-  }: ProductSearchParams): Promise<ProductSearchResponse> {
+  async searchProducts(
+    {
+      query,
+      limit = SEARCH_POPUP_PRODUCT_LIMIT,
+      page,
+      filters,
+      priceMin,
+      priceMax,
+      sort,
+      saleOnly,
+    }: ProductSearchParams,
+    cacheOptions?: BffCacheOptions
+  ): Promise<ProductSearchResponse> {
     ProductSearchQuerySchema.parse(query)
 
     const queryParams: Record<
@@ -59,6 +63,7 @@ export class ProductSearchBffService extends BaseService {
 
     const data = await this.get<ProductSearchResponse>('productSearch', {
       queryParams,
+      ...cacheOptions,
     })
 
     return ProductSearchResponseSchema.parse(data)

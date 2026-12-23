@@ -13,6 +13,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Accessibility**
   - the home page breaks no rule
   - a category page breaks no rule
+  - a search results page breaks no rule
   - the not-found page breaks no rule
   - a product page breaks no rule
   - the cart with a line breaks no rule
@@ -145,6 +146,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Error states: a failing backend**
   - a category whose data request fails shows a message without technical detail, and lists its products once it answers and the shopper retries
+  - a search whose request fails shows its message without technical detail, not an empty result, and lists its results once it answers and the shopper retries
   - a category whose data request is refused shows the load-failed message without technical detail and offers no retry
   - a product whose data request is refused shows the load-failed message without technical detail and offers no retry
   - a paid payment whose order the BFF cannot place yet shows only the translated message, and is placed once it answers
@@ -188,11 +190,23 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a failed payment returns to the payment step with a message
   - a cancelled payment returns to the payment step with a message
 
+#### journeys/search/refine-results.spec.ts
+
+- **Refining search results**
+  - a facet narrows the results, shows as an applied filter and goes with one click
+  - a price range narrows the results to prices within it, shows as an applied filter and goes with one click
+  - Sale only lists only reduced products, shows as an applied filter and goes with one click
+  - Clear all filters removes every applied filter and keeps the term
+  - sorting by ${sort} orders the results and keeps the term
+  - choosing best match again lists by the default order and keeps the term
+
 #### journeys/search/search.spec.ts
 
 - **Search**
   - picks a product suggestion and lands on its product page
-  - submits a term, sees the result count and opens a result
+  - submits a term, sees the result count, finds the same results at its URL and opens a result
+  - **without JavaScript**
+    - the results and their count are in the page the server sends
   - a synonym finds the same products as its search term
   - a search without matches offers a way back
   - picking a search word puts it in the box and suggests its products
@@ -394,17 +408,23 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `signedInTest` — Signs in (per test) as the worker's account, with an empty cart. A test that signs out ends only its own session; one that changes the account (its name, addresses, password, e-mail or order history) uses `freshAccountTest` instead.
 - `freshAccountTest` — Signs in as an account of its own: for tests that change the account (name, password, e-mail, addresses, orders) or end its access.
 
+#### journeys/support/i18n.test.ts
+
+- `whole(source)` _(this file only)_
+
 #### journeys/support/i18n.ts
 
 - `resolveLocale(value)` _(this file only)_
 - `LOCALE` — Storefront language of the run; `E2E_LOCALE=de-DE` runs the same specs in German.
 - `OTHER_LOCALE` — The storefront's other language: where a language switch from `LOCALE` goes.
+- `lookup(key, locale)` _(this file only)_ — The message of a core/i18n key in `locale`, as written there.
 - `message(key, locale)` _(this file only)_
 - `t(key, values, locale)` — Text for a core/i18n key, as the storefront renders it; in `locale` once a test switched the language.
 - `escapeRegExp(text)`
 - `pattern(key, values, capture, locale)` _(this file only)_
 - `tPattern(key, values, locale)` — Pattern for a translated text; placeholders without a value match any text.
 - `tCapture(key, capture, values)` — Like tPattern(), with the placeholder `capture` as its first group.
+- `pluralCountSource(key, count, locale)` — Pattern source of a plural message whose forms each start with the number (`{count, plural, one {# product} other {# products}}`): `count`, or any number, as its first group, then the words of any form.
 - `localePath(path, locale)` — Locale-prefixed path, e.g. /cart → /de/cart.
 - `linkPath(path, locale)` — Path with the locale's prefix, the default language's too (/en/cart): a link that names its language.
 
@@ -436,15 +456,24 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_
 - `h1(page, name)` _(this file only)_
-- `categoryPage`: `sortBy`, `sortMenu`, `sortOptions`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`
+- `categoryPage`: `sortBy`, `sortMenu`, `sortOptions`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`, `activeFilters`, `priceFilter`, `saleOnlyFilter`, `clearAllFilters`, `saleOnly`, `priceSection`, `priceField`
 - `facetOptionLabel(option)` _(this file only)_
+- `openFilterDrawer(page)` _(this file only)_ — Opens the filter drawer of a category or the search page, once it lists products.
+- `closeFilterDrawer(page)` _(this file only)_ — Closes the filter drawer with its apply button.
 - `applyFilter(page, { facet, option })` — Applies one facet option in the filter drawer.
 - `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
+- `applySaleOnly(page)` — Turns on Sale only in the filter drawer, waits until the URL carries it, and closes the drawer.
+- `expectOnlyReducedPrices(page)` — Checks every listed product, and at least one, shows a reduced price.
+- `applyMiddlePriceRange(page)` — Types the middle third of the listing's price range, in whole units, into the drawer's Min and Max fields (each read on Enter), waits until the URL carries both, and closes the drawer; returns the range in minor units.
+- `expectPricesWithin(page, { min, max })` — Checks every listed product, and at least one, shows a price within `bounds`.
 - `sortLabel(option)` — A sort order's label, as the sort menu shows it.
 - `openSortMenu(page)` — Opens the sort menu of a category or the search page.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
+- `expectSortedByName(page, option)` — Checks the listed products' names, at least two, are in alphabetical order in the run's language (reversed for `name-desc`).
+- `expectSortedBy(page, sort)` — Checks the list follows `sort` where the cards show what it orders by: prices and names; newest and best match show nothing to compare.
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
+- `withoutSearchParam(name)` — Matches a URL whose query lacks this parameter.
 - `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `optionGroups`, `option`, `soldOutMessage`, `productSoldOutMessage`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
 - `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
 - `amountOf(price)` _(this file only)_ — The amount of a price element's text, in cents.
@@ -471,7 +500,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectProductLinks(scope, names)` _(this file only)_ — Checks `scope` links exactly these products, each as often as `names` holds it.
 - `expectSearchProducts(page, names)` — Checks the open search suggests exactly these products.
 - `searchHeading(term, count, locale)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count (any, or `count`).
-- `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`
+- `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`, `loadError`
 - `notFoundPage`: `heading`
 - `errorState`: `message`, `refused`, `retry`, `retrying` — What a page shows in place of content it could not load.
 - `retryWithoutReload(page, faults, route, rendered)` — Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear.
@@ -622,7 +651,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `FORGED_HOST` — A host no site lists, sent as x-forwarded-host the way a client could forge it.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute`, `signIn`, `signUp`, `confirmEmail`, `forgotPassword`, `resetPassword`, `signOut` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
+- `BFF_ROUTES`: `all`, `productCollection`, `productSearch`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute`, `signIn`, `signUp`, `confirmEmail`, `forgotPassword`, `resetPassword`, `signOut` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
 - `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `unknownCategory`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`
 - `SIGN_IN_ROUTES` — The sign-in, sign-up, password and account pages: a shop without sign-in has none of them.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.

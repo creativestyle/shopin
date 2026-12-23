@@ -27,7 +27,8 @@ export const OTHER_LOCALE = (Object.keys(LOCALES) as Locale[]).find(
 
 type Values = Record<string, string | number>
 
-function message(key: string, locale: Locale): string {
+/** The message of a core/i18n key in `locale`, as written there. */
+function lookup(key: string, locale: Locale): string {
   const value = key
     .split('.')
     .reduce<unknown>(
@@ -37,6 +38,11 @@ function message(key: string, locale: Locale): string {
   if (typeof value !== 'string') {
     throw new Error(`Missing translation "${key}" in ${locale}`)
   }
+  return value
+}
+
+function message(key: string, locale: Locale): string {
+  const value = lookup(key, locale)
   if (/\{\s*\w+\s*,/.test(value)) {
     throw new Error(`ICU message "${key}" is not supported by t()`)
   }
@@ -95,6 +101,21 @@ export function tCapture(
   values: Values = {}
 ): RegExp {
   return pattern(key, values, capture)
+}
+
+/** Pattern source of a plural message whose forms each start with the number (`{count, plural, one {# product} other {# products}}`): `count`, or any number, as its first group, then the words of any form. */
+export function pluralCountSource(
+  key: string,
+  count?: number,
+  locale: Locale = LOCALE
+): string {
+  const forms = [...lookup(key, locale).matchAll(/\{#\s*([^{}]*)\}/g)].map(
+    ([, words]) => escapeRegExp(words.trim())
+  )
+  if (forms.length === 0) {
+    throw new Error(`"${key}" has no plural forms starting with the number`)
+  }
+  return `(${count ?? '\\d+'}) (?:${forms.join('|')})`
 }
 
 /** Locale-prefixed path, e.g. /cart → /de/cart. */

@@ -8,7 +8,11 @@ import { Link, useRouter } from '@/lib/navigation'
 import { Logo } from '../ui/logo'
 import { Button } from '../ui/button'
 import { cn } from '@/lib/utils'
-import { MIN_SEARCH_QUERY_LENGTH, SEARCH_PARAM_QUERY } from '@config/constants'
+import {
+  MAX_SEARCH_QUERY_LENGTH,
+  MIN_SEARCH_QUERY_LENGTH,
+  SEARCH_PARAM_QUERY,
+} from '@config/constants'
 import { useProductSearch } from '@/features/searchResults/use-product-search'
 import { ProductCard } from '@/components/ui/product-card'
 import SearchIcon from '@/public/icons/search.svg'
@@ -123,8 +127,10 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
   const resultsRef = React.useRef<HTMLDivElement>(null)
   const resultsId = React.useId()
   const hintId = React.useId()
-  const search = useProductSearch(query)
-  const hasQuery = query.length >= MIN_SEARCH_QUERY_LENGTH
+  // The search refuses a longer term: none is sent, and the status says why
+  const isTooLong = query.length > MAX_SEARCH_QUERY_LENGTH
+  const search = useProductSearch(isTooLong ? '' : query)
+  const hasQuery = query.length >= MIN_SEARCH_QUERY_LENGTH && !isTooLong
   const isError = hasQuery && search.isError
   // The hook keeps its last answer until a new one lands: show it only for the term in the field
   const results =
@@ -240,7 +246,7 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
 
           <div
             className={cn(
-              (isWaiting || isError) &&
+              (isWaiting || isError || isTooLong) &&
                 'flex min-h-[400px] flex-col items-center justify-center gap-6 border-t border-gray-100 px-5 py-6 lg:px-[30px]'
             )}
           >
@@ -249,21 +255,27 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
               role='status'
               className='text-center text-sm text-gray-500'
             >
-              {isWaiting
-                ? t('loading')
-                : isError
-                  ? tResults('loadError')
-                  : results && (
-                      // The outcome is shown below already: only announced
-                      <span className='sr-only'>
-                        {hasResults
-                          ? tResults('productsFound', { count: results.total })
-                          : t.rich('noSearchProducts', {
-                              query,
-                              bold: boldRenderer,
-                            })}
-                      </span>
-                    )}
+              {isTooLong
+                ? tResults('errors.queryMaxLength', {
+                    max: MAX_SEARCH_QUERY_LENGTH,
+                  })
+                : isWaiting
+                  ? t('loading')
+                  : isError
+                    ? tResults('loadError')
+                    : results && (
+                        // The outcome is shown below already: only announced
+                        <span className='sr-only'>
+                          {hasResults
+                            ? tResults('productsFound', {
+                                count: results.total,
+                              })
+                            : t.rich('noSearchProducts', {
+                                query,
+                                bold: boldRenderer,
+                              })}
+                        </span>
+                      )}
             </p>
             {!isWaiting && isError && (
               <Button

@@ -11,6 +11,7 @@ export interface AlgoliaFieldNames {
   langKey: string
   nameAttr: string
   keywordsAttr: string
+  /** The price after product discounts, as a card shows it: what the search ranges, filters and sorts by */
   priceField: string
   discountedPriceField: string
 }
@@ -21,7 +22,7 @@ export function buildAlgoliaFieldNames(language: string): AlgoliaFieldNames {
     langKey,
     nameAttr: `name_${langKey}`,
     keywordsAttr: `searchKeywords_${langKey}`,
-    priceField: `price_${langKey}_centAmount`,
+    priceField: `price_${langKey}_currentCentAmount`,
     discountedPriceField: `price_${langKey}_discountedCentAmount`,
   }
 }

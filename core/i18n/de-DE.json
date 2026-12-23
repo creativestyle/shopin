@@ -947,19 +947,17 @@
   "searchResults": {
     "titlePrefix": "Deine Suchergebnisse für:",
     "breadcrumb": "Suche",
-    "articles": "Artikel",
-    "result": "Ergebnis",
-    "results": "Ergebnisse",
+    "metaTitle": "Suchergebnisse für „{query}“",
+    "resultCount": "{count, plural, one {# Produkt} other {# Produkte}}",
     "emptyTitle": "Ihre Suche nach: \"{query}\" ergab leider keine Treffer.",
     "emptyMessage": "Es wurden leider keine Ergebnisse für Ihren Suchbegriff gefunden. Bitte versuchen Sie es mit einem anderen Begriff oder lassen Sie sich von unserem Sortiment inspirieren.",
     "emptyCta": "Weiter einkaufen",
-    "loading": "Wird geladen...",
     "loadError": "Die Suchergebnisse konnten nicht geladen werden.",
     "retry": "Erneut versuchen",
     "productsFound": "{count, plural, one {# Produkt gefunden} other {# Produkte gefunden}}",
     "errors": {
       "queryMinLength": "Der Suchbegriff muss mindestens 3 Zeichen lang sein",
-      "queryMaxLength": "Der Suchbegriff ist zu lang"
+      "queryMaxLength": "Ihr Suchbegriff ist zu lang. Bitte verwenden Sie höchstens {max} Zeichen."
     }
   },
   "wishlist": {
