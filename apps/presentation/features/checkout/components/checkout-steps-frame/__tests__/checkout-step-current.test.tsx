@@ -9,7 +9,7 @@ import { useInitiatePayment } from '../../../hooks/use-initiate-payment'
 import { CheckoutIncompleteRefusal } from '../../../lib/checkout-bff-service'
 import { ShippingSplitRefusal } from '../../../shipping-split-error'
 import { CheckoutStepCurrent } from '../checkout-step-current'
-import { CHECKOUT_STEPS } from '../checkout-steps-config'
+import { CHECKOUT_STEPS, type CheckoutStepId } from '../checkout-steps-config'
 
 jest.unmock('next-intl')
 jest.mock('@/lib/navigation', () => ({ useRouter: jest.fn() }))
@@ -23,13 +23,16 @@ jest.mock('@/features/cart/hooks/use-cart-service', () => ({
   useCartService: () => ({ cartService: mockService }),
 }))
 
-/** Starts payment; once refused, the delivery step takes its place, as after the redirect. */
-function Checkout() {
+const stepOf = (id: CheckoutStepId) =>
+  CHECKOUT_STEPS.find((step) => step.id === id)!
+
+/** Starts payment; once refused, the step takes its place, as after the redirect. */
+function Checkout({ step }: { step: CheckoutStepId }) {
   const { handleInitiatePayment } = useInitiatePayment()
   const [refused, setRefused] = useState(false)
   const pay = async () => setRefused(!(await handleInitiatePayment()))
   return refused ? (
-    <CheckoutStepCurrent step={CHECKOUT_STEPS[2]} />
+    <CheckoutStepCurrent step={stepOf(step)} />
   ) : (
     <button onClick={pay}>Pay</button>
   )
@@ -38,18 +41,36 @@ function Checkout() {
 const empty = { itemCount: 1 }
 const addressed = { ...empty, shippingAddress: {} }
 const complete = { ...addressed, shippingInfo: { shippingMethodId: 'dhl' } }
+const line = { lineItemId: 'line-1', quantity: 1 }
+const split = (...lines: object[]) => ({
+  ...empty,
+  lineItems: [{ id: 'line-1', quantity: 1 }],
+  shippingSplit: [{ key: 'home', lines }],
+})
+const splitRefusal = new ShippingSplitRefusal('missingShippingMethod')
 const lacks = (...missing: CheckoutIncompleteRefusal['missing']) =>
   new CheckoutIncompleteRefusal(missing)
 
 let frame: FrameRequestCallback
 const nextFrame = () => act(() => frame(0))
+/** The query cache tells its views in a timeout. */
+const setCart = (client: QueryClient, cart: object) =>
+  act(async () => {
+    client.setQueryData(cartKeys.all, cart)
+    await new Promise((resolve) => setTimeout(resolve))
+  })
 
-async function refuse(error: Error, cart: object, locale: TestLocale = 'en') {
+async function refuse(
+  error: Error,
+  cart: object,
+  locale: TestLocale = 'en',
+  step: CheckoutStepId = 'deliveryMethod'
+) {
   mockService.initiatePayment.mockRejectedValue(error)
   mockService.getCart.mockResolvedValue(cart)
   const client = new QueryClient()
   client.setQueryData(cartKeys.all, cart)
-  const ui = <Checkout />
+  const ui = <Checkout step={step} />
   renderInLocale(
     <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
     locale
@@ -101,5 +122,48 @@ describe('CheckoutStepCurrent after a refused payment start', () => {
     const { status } = await refuse(error, cart, locale)
     nextFrame()
     expect(status).toHaveTextContent(text)
+  })
+
+  it.each([
+    ['shipping', 'a complete step', lacks('shippingMethod'), addressed],
+    ['shipping', 'a split without a method', splitRefusal, split(line)],
+  ] as const)('keeps the %s step quiet: %s', async (step, _, error, cart) => {
+    const { status } = await refuse(error, cart, 'en', step)
+    nextFrame()
+    expect(status).toBeEmptyDOMElement()
+  })
+
+  it.each([
+    ['billing', 'its address is missing', lacks('shippingMethod'), addressed],
+    ['shipping', 'a split has unassigned items', splitRefusal, split()],
+    ['deliveryMethod', 'a split has no method', splitRefusal, split(line)],
+  ] as const)('speaks on the %s step: %s', async (step, _, error, cart) => {
+    const { status } = await refuse(error, cart, 'en', step)
+    nextFrame()
+    expect(status).toHaveTextContent(/delivery/i)
+  })
+
+  it('empties the notice at once on a step just completed, with another still missing', async () => {
+    const error = lacks('shippingAddress', 'shippingMethod')
+    const { status, client } = await refuse(error, empty, 'en', 'shipping')
+    nextFrame()
+    expect(status).toHaveTextContent('these checkout steps')
+
+    await setCart(client, addressed)
+    expect(status).toBeEmptyDOMElement()
+    nextFrame()
+    expect(status).toBeEmptyDOMElement()
+  })
+
+  it('forgets the refusal once the step is done: incomplete again, it says nothing', async () => {
+    const { status, client } = await refuse(lacks('shippingMethod'), addressed)
+    nextFrame()
+    expect(status).toHaveTextContent(/delivery/i)
+
+    for (const cart of [complete, addressed]) {
+      await setCart(client, cart)
+      nextFrame()
+      expect(status).toBeEmptyDOMElement()
+    }
   })
 })

@@ -59,6 +59,7 @@ function useMissingText() {
 /** For the step the shopper is sent to: what the last payment start was refused for, until the cart has it. */
 export function useMissingNotice(): string | undefined {
   const { cart } = useCart()
+  const queryClient = useQueryClient()
   const missingText = useMissingText()
   const error = useMutationState({
     filters: { mutationKey: checkoutKeys.mutations.initiatePayment() },
@@ -72,6 +73,17 @@ export function useMissingNotice(): string | undefined {
     const frame = requestAnimationFrame(() => setShownNotice(notice))
     return () => cancelAnimationFrame(frame)
   }, [notice])
+
+  // Done: forget the refusal, or undoing the step later would show it again without a new payment start
+  useEffect(() => {
+    if (cart && shownNotice && !notice) {
+      const cache = queryClient.getMutationCache()
+      const mutationKey = checkoutKeys.mutations.initiatePayment()
+      cache
+        .findAll({ mutationKey, status: 'error' })
+        .forEach((mutation) => cache.remove(mutation))
+    }
+  }, [cart, shownNotice, notice, queryClient])
   return shownNotice
 }
 

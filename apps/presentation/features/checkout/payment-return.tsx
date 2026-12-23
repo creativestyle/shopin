@@ -45,9 +45,11 @@ function RefusedOrder({
 }) {
   const t = useTranslations('checkout')
   const locale = useLocale()
-  const { cart, isLoading } = useCart()
+  const { cart, isLoading, isFetchedAfterMount } = useCart()
 
-  const reading = refusal?.reason === 'outOfStock' && isLoading
+  // The first read only: a failed one, tried again later, must not hide the message
+  const reading =
+    refusal?.reason === 'outOfStock' && isLoading && !isFetchedAfterMount
   // Layout effect: the refund message and the reason reach the screen as one change
   useLayoutEffect(() => setBusy(reading), [reading, setBusy])
   if (reading) {

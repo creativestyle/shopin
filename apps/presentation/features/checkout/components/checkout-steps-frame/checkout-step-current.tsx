@@ -21,9 +21,11 @@ export function CheckoutStepCurrent({
   const stepTitle = useCheckoutStepTitle(step)
   const stepRef = useRef<HTMLDivElement>(null)
   const { cart } = useCart()
-  const missingNotice = useMissingNotice()
   const isStepCompleted =
     step.id !== 'complete' && isStepComplete(step.id, cart)
+  const notice = useMissingNotice()
+  // A complete step stays quiet: the notice is about another one
+  const missingNotice = isStepCompleted ? undefined : notice
 
   // Scroll into view and focus when step becomes active
   useLayoutEffect(() => {

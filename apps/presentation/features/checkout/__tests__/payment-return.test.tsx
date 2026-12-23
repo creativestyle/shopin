@@ -242,6 +242,26 @@ describe('PaymentReturn', () => {
       }
     )
 
+    it('keeps the message and the link when a failed cart read is tried again', async () => {
+      const failed = { cart: null, isLoading: false, isFetchedAfterMount: true }
+      mockUseCart.mockReturnValue(failed)
+      mockReturnPayment.mockResolvedValue({
+        status: 'unordered',
+        refusal: outOfStock,
+      })
+      const { rerender } = render(<PaymentReturn />)
+      await screen.findByText('checkout.quantityAboveStockUnnamed')
+
+      mockUseCart.mockReturnValue({ ...failed, isLoading: true })
+      rerender(<PaymentReturn />)
+      const status = screen.getAllByRole('status')[0]
+      expect(status).toHaveAttribute('aria-busy', 'false')
+      expect(status).toHaveTextContent(
+        'checkout.paymentUnorderedcheckout.quantityAboveStockUnnamed'
+      )
+      expect(cartLink()).toHaveAttribute('href', '/cart')
+    })
+
     it('leads back to the cart when the reason is not known', async () => {
       expect(await refusedWith()).not.toHaveTextContent('orderRefused')
       expect(cartLink()).toHaveAttribute('href', '/cart')
