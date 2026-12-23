@@ -205,13 +205,21 @@ export class CartService {
         .get(expand && { queryArgs: { expand } })
         .execute()
 
-      return CartApiResponseSchema.parse(response.body)
+      return this.parseOpenCart(response.body, cartId)
     } catch (error) {
       if (isNotFoundError(error)) {
         throw new NotFoundException(`Cart not found: ${cartId}`)
       }
       throw error
     }
+  }
+
+  /** An ordered cart stays readable in commercetools; for the shop it is gone, so the next one starts fresh. */
+  private parseOpenCart(body: unknown, cartId: string): CartApiResponse {
+    if ((body as { cartState?: string }).cartState === 'Ordered') {
+      throw new NotFoundException(`Cart already ordered: ${cartId}`)
+    }
+    return CartApiResponseSchema.parse(body)
   }
 
   private async processCartResponse(
@@ -420,38 +428,12 @@ export class CartService {
     }: GetCartOptions = {}
   ): Promise<CartResponse> {
     const currentLanguage = await this.getCurrentLanguage()
-    const client = await this.getClient()
-    let body
-    try {
-      const response = await client
-        .me()
-        .carts()
-        .withId({ ID: cartId })
-        .get({
-          queryArgs: {
-            expand,
-          },
-        })
-        .execute()
-      body = response.body
-    } catch (error) {
-      if (isNotFoundError(error)) {
-        throw new NotFoundException(`Cart not found: ${cartId}`)
-      }
-      throw error
+    let cart = await this.getRawCart(cartId, expand)
+    if (recalculate) {
+      // Checked again: the cart may have been ordered in between
+      cart = this.parseOpenCart(await this.recalculate(cartId, cart), cartId)
     }
-    if (recalculate && body.cartState !== 'Ordered') {
-      body = (await this.recalculate(
-        cartId,
-        CartApiResponseSchema.parse(body)
-      )) as typeof body
-    }
-    // An ordered cart stays readable in commercetools; for the shop it is gone, so the next one starts fresh.
-    // Read again after a recalculation: the cart may have been ordered in between.
-    if (body.cartState === 'Ordered') {
-      throw new NotFoundException(`Cart already ordered: ${cartId}`)
-    }
-    return this.processCartResponse(body, currentLanguage, withInventory)
+    return this.mapCart(cart, currentLanguage, withInventory)
   }
 
   /**

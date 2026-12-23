@@ -279,6 +279,7 @@ describe('CartService stale cart recovery', () => {
     getActiveCart: jest.Mock
     getShippingMethods: jest.Mock
     setCartFields: jest.Mock
+    removeDiscountCode: jest.Mock
     writableCartFields: string[]
   }
   let cartIdService: {
@@ -303,6 +304,7 @@ describe('CartService stale cart recovery', () => {
       getActiveCart: jest.fn().mockResolvedValue(null),
       getShippingMethods: jest.fn(),
       setCartFields: jest.fn(),
+      removeDiscountCode: jest.fn(),
       writableCartFields: ['giftMessage'],
     }
     cartIdService = {
@@ -495,6 +497,36 @@ describe('CartService stale cart recovery', () => {
       ).resolves.toEqual({ id: FRESH_ID })
       expect(cartIdService.deleteGuestCartId).toHaveBeenCalledTimes(1)
       expect(dataSourceCartService.removeCartItem).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('discount codes', () => {
+    beforeEach(() => {
+      dataSourceCartService.getCart.mockRejectedValue(
+        new NotFoundException('Cart not found')
+      )
+    })
+
+    it('applyDiscountCode returns a new empty cart instead of retrying on a stale id', async () => {
+      await expect(
+        service.applyDiscountCode({ code: 'SAVE10' })
+      ).resolves.toEqual({ id: FRESH_ID })
+      expect(cartIdService.deleteGuestCartId).toHaveBeenCalledTimes(1)
+      expect(cartIdService.setGuestCartId).toHaveBeenCalledWith(FRESH_ID)
+      expect(dataSourceCartService.getCart).not.toHaveBeenCalledWith(FRESH_ID)
+    })
+
+    it('removeDiscountCode returns a new empty cart instead of retrying on a stale id', async () => {
+      dataSourceCartService.removeDiscountCode.mockRejectedValue(
+        new NotFoundException('Cart not found')
+      )
+
+      await expect(
+        service.removeDiscountCode({ discountCodeId: 'dc-1' })
+      ).resolves.toEqual({ id: FRESH_ID })
+      expect(cartIdService.deleteGuestCartId).toHaveBeenCalledTimes(1)
+      expect(cartIdService.setGuestCartId).toHaveBeenCalledWith(FRESH_ID)
+      expect(dataSourceCartService.removeDiscountCode).toHaveBeenCalledTimes(1)
     })
   })
 
