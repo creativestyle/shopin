@@ -10,7 +10,7 @@
  *   - Main nav is <nav> inside <header> (role="banner") — use getByRole('banner')
  *     to avoid also matching footer navigation.
  *   - Desktop nav is visible at Playwright's default 1280px viewport.
- *   - NAVIGATION_FIXTURE provides a "Shop" link → /en/c/probe-var-nav-dest.
+ *   - NAVIGATION_FIXTURE provides a "Shop" link → /c/probe-var-nav-dest.
  *
  * Cold-URL strategy:
  *   Each test case uses a unique "probe-*" slug.  The mock BFF serves any
@@ -138,7 +138,7 @@ test.describe('Variant survives SPA navigation', () => {
     await page.goto('/en/about-us')
     await page.waitForLoadState('networkidle')
 
-    // Click the "Shop" nav link (→ /en/c/probe-var-nav-dest).
+    // Click the "Shop" nav link (→ /c/probe-var-nav-dest).
     // Scoped to the page header to avoid footer nav.
     const navLink = page
       .getByRole('banner')

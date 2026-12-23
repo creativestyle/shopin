@@ -177,6 +177,10 @@ jobs:
       - name: Build for E2E
         run: npm run build -w @test/e2e
 
+      # Home and content pages generated on first request and served from the cache, not rendered per request
+      - name: Check the build caches home and content pages
+        run: npm run check:cached-routes
+
       # The shop config has the demo off: its storefront build carries none of the demo
       - name: Check the shop build has no demo code
         if: matrix.leg != 'demo'

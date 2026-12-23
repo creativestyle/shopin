@@ -22,6 +22,10 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname, '../../'),
   reactCompiler: true,
+  experimental: {
+    // The E2E storefronts share one build folder but not one BFF: each keeps its cached pages in its own memory
+    isrFlushToDisk: process.env.E2E_TEST !== 'true',
+  },
   turbopack: {
     rules: {
       '*.svg': {

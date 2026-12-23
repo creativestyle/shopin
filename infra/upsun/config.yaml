@@ -11,9 +11,9 @@ applications:
       flavor: none
     hooks:
       build: bash infra/upsun/build.sh storefront
-      # Runs before the new release accepts requests: no fetch data of the previous release is served. Kept beside
+      # Runs before the new release accepts requests: no page or data of the previous release is served. Kept beside
       # pre_start, which Upsun does not wait for
-      deploy: find apps/presentation/.next/standalone/apps/presentation/.next/cache -ignore_readdir_race -type f -delete
+      deploy: find apps/presentation/.next/standalone/apps/presentation/.next/cache apps/presentation/.next/standalone/apps/presentation/.next/server/route-cache -ignore_readdir_race -type f -delete
     relationships:
       bff:
         service: bff
@@ -24,14 +24,18 @@ applications:
         # The BFF through the relationship, not the public route
         NEXT_BFF_INTERNAL_URL: http://bff.internal/bff
     mounts:
-      # The only path Next.js writes to at runtime (fetch cache); the rest of the app disk is read-only
+      # The only paths Next.js writes to at runtime; the rest of the app disk is read-only. Fetch cache:
       apps/presentation/.next/standalone/apps/presentation/.next/cache:
         source: storage
         source_path: next_cache
+      # Cached pages (home and content pages)
+      apps/presentation/.next/standalone/apps/presentation/.next/server/route-cache:
+        source: storage
+        source_path: next_route_cache
     web:
       commands:
         # Also on a restart without a deploy. Files only, so instances starting together do not disturb each other
-        pre_start: find apps/presentation/.next/standalone/apps/presentation/.next/cache -ignore_readdir_race -type f -delete
+        pre_start: find apps/presentation/.next/standalone/apps/presentation/.next/cache apps/presentation/.next/standalone/apps/presentation/.next/server/route-cache -ignore_readdir_race -type f -delete
         start: node apps/presentation/.next/standalone/apps/presentation/server.js
       upstream:
         socket_family: tcp
@@ -67,7 +71,7 @@ applications:
           allow: true
 
 routes:
-  # HTML is never cached at the edge: the storefront picks the variant from a cookie; Next.js caches the data pages fetch
+  # HTML is never cached at the edge: the storefront picks the variant from a cookie; Next.js caches pages and data
   https://{default}/:
     type: upstream
     upstream: storefront:http

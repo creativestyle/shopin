@@ -54,7 +54,7 @@ Playwright starts everything it needs (recording mock BFF, the three storefronts
 | `phone`                            | `journeys/`, `smoke/` | Pixel 7 on Chromium; runs tests tagged `@mobile`                                                                        |
 | `faults`                           | `**/*.fault.spec.ts`  | One worker, in the second pass of `npm run e2e`: fault rules and cache expiry reach every server                        |
 
-All three storefronts run from the same `build:e2e` output and share its on-disk cache. The browser's BFF URL is baked into that build and points at the journey fault proxy, so browser-side BFF calls from the platform storefront (`:3100`) never reach the recording mock BFF (the real BFF also refuses them by CORS). Platform specs therefore assert only the BFF calls the storefront server makes.
+All three storefronts run from the same `build:e2e` output; each keeps its cache in its own memory. The browser's BFF URL is baked into that build and points at the journey fault proxy, so browser-side BFF calls from the platform storefront (`:3100`) never reach the recording mock BFF (the real BFF also refuses them by CORS). Platform specs therefore assert only the BFF calls the storefront server makes.
 
 ### Integrations
 
@@ -116,7 +116,7 @@ Journey and smoke projects send `x-synthetic-traffic: 1` on every request (`play
 
 ## CI
 
-The `e2e` job in `.github/workflows/ci.yml` runs on every pull request and push to `main`: builds, checks the chunk budget, installs Chromium only, runs `npm run e2e` on the mock, and uploads the HTML report and traces (also on failure). Its legs: the shop config, the demo config (`npm run e2e:demo`), a tree with the demo removed, and the shop without sign-in (`no-auth`: `npm run use auth none`). A test that passes only on retry fails the job (`failOnFlakyTests`) and is listed as flaky in the job summary. On the shop leg it then runs Lighthouse (mobile and desktop) and uploads the reports as the `lighthouse-report` artefact.
+The `e2e` job in `.github/workflows/ci.yml` runs on every pull request and push to `main`: builds, checks that the build serves the home and content pages from its cache (`npm run check:cached-routes`), checks the chunk budget, installs Chromium only, runs `npm run e2e` on the mock, and uploads the HTML report and traces (also on failure). Its legs: the shop config, the demo config (`npm run e2e:demo`), a tree with the demo removed, and the shop without sign-in (`no-auth`: `npm run use auth none`). A test that passes only on retry fails the job (`failOnFlakyTests`) and is listed as flaky in the job summary. On the shop leg it then runs Lighthouse (mobile and desktop) and uploads the reports as the `lighthouse-report` artefact.
 
 ## Performance budgets
 
@@ -132,4 +132,4 @@ kB is 1000 bytes; sizes are gzipped by the check itself, so the server's compres
 
 ISR caching only works in a production build. Running against `next dev` would make all ISR tests meaningless.
 
-Built servers are **reused across local runs**. `globalSetup` calls `/api/e2e/revalidate` before each run, which hard-expires all Data Cache entries (both in-memory and on-disk) so platform specs always start cold.
+Built servers are **reused across local runs**. `globalSetup` calls `/api/e2e/revalidate` before each run, which hard-expires every cached BFF fetch and the pages built from them, so platform specs always start cold. The storefronts keep their cache in memory only (`isrFlushToDisk` is off in the E2E build): they share one build folder but not one BFF.

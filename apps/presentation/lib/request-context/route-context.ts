@@ -22,6 +22,9 @@ import { isVariantSegment } from '@/lib/variant/variant-key'
  * dot-prefixed path (/.well-known/…) or any other non-variant segment that bypassed
  * the middleware matcher. Routing decisions (notFound()) belong in the layout, not
  * here; this function must never interfere with paths it does not own.
+ *
+ * Returns whether it set the context. Without it a cached page must read nothing
+ * locale-bound: next-intl would fall back to the request's headers.
  */
 export function initRouteContext({
   variant,
@@ -29,11 +32,12 @@ export function initRouteContext({
 }: {
   variant: string
   locale: string
-}): void {
+}): boolean {
   if (!isVariantSegment(variant)) {
-    return
+    return false
   }
   setRequestLocale(locale)
   setRequestVariantFromSegment(variant)
   setRequestSiteFromSegment(variant)
+  return true
 }

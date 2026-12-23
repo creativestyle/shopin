@@ -4,11 +4,6 @@
 
 const mockGetContentPage = jest.fn()
 const mockFindLocalizedContentSlug = jest.fn()
-const mockRedirect = jest.fn(
-  ({ href, locale }: { href: string; locale: string }) => {
-    throw new Error(`NEXT_REDIRECT:${locale}:${href}`)
-  }
-)
 
 jest.mock('next/navigation', () => ({
   notFound: () => {
@@ -21,16 +16,21 @@ jest.mock('next-intl/server', () => ({
   ),
 }))
 jest.mock('@/lib/request-context/route-context', () => ({
-  initRouteContext: jest.fn(),
+  initRouteContext: ({ variant }: { variant: string }) =>
+    variant.startsWith('~'),
 }))
 jest.mock('@/lib/request-context/site', () => ({
   tryGetSiteBaseUrl: () => undefined,
 }))
 jest.mock('@/lib/navigation', () => ({
-  redirect: (args: { href: string; locale: string }) => mockRedirect(args),
+  getPathname: ({ href, locale }: { href: string; locale: string }) =>
+    `/${locale}${href === '/' ? '' : href}`,
 }))
 jest.mock('@/features/content/content-page', () => ({
   ContentPage: () => null,
+}))
+jest.mock('@/features/content/localized-page-redirect', () => ({
+  LocalizedPageRedirect: () => null,
 }))
 jest.mock('@/features/content/get-content-page', () => ({
   getContentPage: (slug: string) => mockGetContentPage(slug),
@@ -41,15 +41,12 @@ jest.mock('@/features/content/find-localized-content-slug', () => ({
 }))
 
 import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
-import Page, { generateMetadata } from '../page'
+import { LocalizedPageRedirect } from '@/features/content/localized-page-redirect'
+import Page, { generateMetadata, generateStaticParams } from '../page'
 
-function renderPage(
-  page: string[],
-  search: Record<string, string | string[]> = {}
-) {
+function renderPage(page: string[]) {
   return Page({
     params: Promise.resolve({ variant: '~d', locale: 'de', page }),
-    searchParams: Promise.resolve(search),
   })
 }
 
@@ -64,28 +61,24 @@ describe('CMS catch-all page', () => {
     expect(mockFindLocalizedContentSlug).not.toHaveBeenCalled()
   })
 
-  it("redirects another locale's slug to the active locale's slug", async () => {
+  it('is generated on first request: no params are listed at build time', () => {
+    expect(generateStaticParams()).toEqual([])
+  })
+
+  it("sends another locale's slug to the active locale's page", async () => {
     mockGetContentPage.mockRejectedValue(new Error('404'))
     mockFindLocalizedContentSlug.mockResolvedValue('ueber-uns')
-    await expect(renderPage(['about'])).rejects.toThrow(
-      'NEXT_REDIRECT:de:/ueber-uns'
+    await expect(renderPage(['about'])).resolves.toEqual(
+      <LocalizedPageRedirect href='/de/ueber-uns' />
     )
     expect(mockFindLocalizedContentSlug).toHaveBeenCalledWith('about', 'de')
   })
 
-  it('keeps the query string on the redirect', async () => {
-    mockGetContentPage.mockRejectedValue(new Error('404'))
-    mockFindLocalizedContentSlug.mockResolvedValue('ueber-uns')
-    await expect(
-      renderPage(['about'], { utm_source: 'news', tag: ['a', 'b'] })
-    ).rejects.toThrow('NEXT_REDIRECT:de:/ueber-uns?utm_source=news&tag=a&tag=b')
-  })
-
-  it("redirects another locale's homepage slug to the locale root", async () => {
+  it("sends another locale's homepage slug to the locale root", async () => {
     mockGetContentPage.mockRejectedValue(new Error('404'))
     mockFindLocalizedContentSlug.mockResolvedValue('startseite')
-    await expect(renderPage(['homepage'])).rejects.toThrow(
-      /^NEXT_REDIRECT:de:\/$/
+    await expect(renderPage(['homepage'])).resolves.toEqual(
+      <LocalizedPageRedirect href='/de' />
     )
   })
 
@@ -95,7 +88,6 @@ describe('CMS catch-all page', () => {
     await expect(renderPage(['does-not-exist'])).rejects.toThrow(
       'NEXT_NOT_FOUND'
     )
-    expect(mockRedirect).not.toHaveBeenCalled()
   })
 
   it('404s without a cross-locale lookup while the BFF is unreachable', async () => {
@@ -104,6 +96,28 @@ describe('CMS catch-all page', () => {
     )
     await expect(renderPage(['about'])).rejects.toThrow('NEXT_NOT_FOUND')
     expect(mockFindLocalizedContentSlug).not.toHaveBeenCalled()
+  })
+
+  it('404s a path that bypassed the proxy without asking the CMS', async () => {
+    await expect(
+      Page({
+        params: Promise.resolve({
+          variant: '.well-known',
+          locale: 'a',
+          page: ['b'],
+        }),
+      })
+    ).rejects.toThrow('NEXT_NOT_FOUND')
+    await expect(
+      generateMetadata({
+        params: Promise.resolve({
+          variant: '.well-known',
+          locale: 'a',
+          page: ['b'],
+        }),
+      })
+    ).resolves.toEqual({})
+    expect(mockGetContentPage).not.toHaveBeenCalled()
   })
 
   it('404s a path with a file extension without asking the CMS', async () => {
@@ -123,7 +137,16 @@ describe('CMS catch-all page metadata', () => {
     })
   }
 
+  it("keeps another locale's slug out of the index", async () => {
+    mockGetContentPage.mockRejectedValue(new Error('404'))
+    mockFindLocalizedContentSlug.mockResolvedValue('ueber-uns')
+    await expect(metadataFor(['about'])).resolves.toEqual({
+      robots: 'noindex, follow',
+    })
+  })
+
   it('titles a missing page as not found', async () => {
+    mockFindLocalizedContentSlug.mockResolvedValue(null)
     mockGetContentPage.mockRejectedValue(new Error('404'))
     await expect(metadataFor(['does-not-exist'])).resolves.toEqual({
       title: 'de.notFound.title',

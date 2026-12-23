@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { initRouteContext } from '@/lib/request-context/route-context'
 import { ContentPage } from '@/features/content/content-page'
 import { buildContentPageMetadata } from '@/features/content/build-content-page-metadata'
@@ -9,13 +10,21 @@ import { JsonLd } from '@/features/seo/json-ld'
 import { buildSiteJsonLd } from '@/features/seo/build-site-json-ld'
 import { logger } from '@/lib/logger'
 
+// Generated on first request and cached; no request-time API (headers, cookies, searchParams) may be read below
+export function generateStaticParams() {
+  return []
+}
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ variant: string; locale: string }>
 }): Promise<Metadata> {
   const { variant, locale } = await params
-  initRouteContext({ variant, locale })
+  // A path that bypassed the proxy (/.well-known/…): the layout answers 404
+  if (!initRouteContext({ variant, locale })) {
+    return {}
+  }
   try {
     const slug = getHomepageSlugForLocale(locale)
     const [pageData, baseUrl] = await Promise.all([
@@ -44,7 +53,9 @@ export default async function Page({
   params: Promise<{ variant: string; locale: string }>
 }) {
   const { variant, locale } = await params
-  initRouteContext({ variant, locale })
+  if (!initRouteContext({ variant, locale })) {
+    notFound()
+  }
   const slug = getHomepageSlugForLocale(locale)
   const siteJsonLd = buildSiteJsonLd({
     baseUrl: tryGetSiteBaseUrl(),

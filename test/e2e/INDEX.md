@@ -691,11 +691,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - live product: second request has 0 BFF calls (served from Data Cache)
   - live collection: second request has 0 BFF calls
   - German slug has a separate ISR cache entry from its English counterpart
-  - live content page: second request has 0 BFF calls
+  - live content page: second request is served as cached HTML with 0 BFF calls
+  - homepage: second request is served as cached HTML with 0 BFF calls
+- **Cached content pages are regenerated after their revalidate period**
+  - live content page: a request after the revalidate period regenerates it, and a later one shows the published change
 - **Live BFF calls carry the correct variant header, not the draft header**
   - live product page BFF call does NOT carry x-next-draft-mode
 - **Draft preview pages bypass ISR cache (force-dynamic + no-store)**
   - draft content page: every request calls BFF (no-store)
+  - draft homepage: every request calls BFF, also at the clean URL of the cached live homepage
   - draft product page: every request calls BFF
   - draft collection page: every request calls BFF
   - draft product BFF calls carry x-next-draft-mode header
@@ -794,8 +798,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `resetRequests()` — Clears the recorded requests list. Call in beforeEach.
 - `getRecordedRequests()` — Returns all requests recorded since the last reset.
 - `requestsFor(pathPrefix)` — Returns recorded requests whose path starts with the given prefix. Useful for asserting BFF calls for a specific resource, e.g.: requestsFor('/product/slug/blue-shirt')
+- `publishContentEdit(slug, fields)` — Publishes `fields` over the live probe content page `slug` in the mock BFF, as an editor's CMS publish would.
 - `waitForBffRequest(_page, pathPrefix, timeoutMs)` — Waits until at least one BFF request matching the path prefix has been recorded, then resolves with the matching requests.
 - `revalidateBffCache()` — Flushes the Next.js in-memory Data Cache for all ISR BFF fetches by calling the /api/e2e/revalidate endpoint (revalidateTag). Safe to call from beforeAll in any spec — it is a no-op when the server is not in E2E_TEST mode.
+- `routeCacheStatus(response)` — How the storefront answered from its page cache: `HIT` (cached HTML), `STALE` (cached HTML past its revalidate period, regenerated in the background), `MISS` (rendered and cached), undefined for a page rendered per request.
 - `buildDraftApiUrl(secret, slug, locale, baseUrl)` — Builds the URL the test should navigate to for a preview page, using the HTTP path (i.e. \_\_pt URL param — always on localhost which is HTTP).
 - `buildDirectPreviewUrl(slug, locale, token, baseUrl)` — Builds a direct /preview/... URL with ?\_\_pt= for tests that don't go through /api/draft (e.g. the iframe test, or when manually minting a token).
 - `framingPolicyOf(request, url)` — Who may frame the page at `url`, which must render (2xx): its Content-Security-Policy header (undefined without one).
@@ -839,5 +845,5 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `ALT_COLLECTIONS_DRAFT`: `'summer-sale'`, `'sommerschlussverkauf'`
 - `ALT_COLLECTIONS`: `'summer-sale'`, `'sommerschlussverkauf'`
 - `makeContentPage(slug, title, slugByLocale, draft)` _(this file only)_
-- `CONTENT_PAGES`: `'homepage'`, `'startseite'`, `'about-us'`, `'ueber-uns'`, `'contact'`, `'kontakt'`
+- `CONTENT_PAGES`: `'homepage'`, `'startseite'`, `'about-us'`, `'ueber-uns'`, `'contact'`, `'kontakt'`, `'privacy'`
 - `CONTENT_PAGES_DRAFT`: `'homepage'`, `'startseite'`, `'about-us'`, `'ueber-uns'`, `'contact'`, `'kontakt'`

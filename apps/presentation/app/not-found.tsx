@@ -1,6 +1,13 @@
 import Link from 'next/link'
-import { getTranslations } from 'next-intl/server'
+import { I18N_CONFIG, type SupportedLocale } from '@config/constants'
+import enUS from '@core/i18n/en-US.json'
+import deDE from '@core/i18n/de-DE.json'
 import { RootFallbackShell } from './root-fallback-shell'
+
+const TEXT: Record<SupportedLocale, { title: string; backHome: string }> = {
+  'en-US': enUS.notFound,
+  'de-DE': deDE.notFound,
+}
 
 /**
  * Root-level not-found boundary.
@@ -12,16 +19,15 @@ import { RootFallbackShell } from './root-fallback-shell'
  * miss). It must render its own <html>/<body> because the root layout.tsx is
  * intentionally a bare fragment (<>{children}</>).
  *
- * getRequestConfig falls back to the default locale when no locale segment is
- * present in the URL, so getTranslations resolves correctly here.
+ * Part of every cached page's render and prerendered at build: it reads neither the request nor the BFF.
  */
-export default async function NotFound() {
-  const t = await getTranslations('notFound')
+export default function NotFound() {
+  const t = TEXT[I18N_CONFIG.defaultLocale]
 
   return (
-    <RootFallbackShell>
-      <h1>{t('title')}</h1>
-      <Link href='/'>{t('backHome')}</Link>
+    <RootFallbackShell lang={I18N_CONFIG.defaultLocale}>
+      <h1>{t.title}</h1>
+      <Link href='/'>{t.backHome}</Link>
     </RootFallbackShell>
   )
 }

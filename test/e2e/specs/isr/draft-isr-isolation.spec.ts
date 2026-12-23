@@ -1,5 +1,7 @@
 /**
- * Draft preview uses no-store; live pages are ISR-cached.
+ * Draft preview uses no-store; live pages are ISR-cached. The homepage and content pages are cached as HTML
+ * (Full Route Cache): a second request is answered without rendering, and a request after the revalidate period
+ * regenerates the page in the background.
  *
  * getBffCacheOptions(revalidateSeconds, { isDraft }) returns { cache: 'no-store' }
  * when isDraft:true, ensuring draft responses never land in the Data Cache under
@@ -22,9 +24,11 @@ import { test, expect } from '../../fixtures'
 import {
   mintPreviewToken,
   buildDirectPreviewUrl,
+  publishContentEdit,
   resetRequests,
   requestsFor,
   revalidateBffCache,
+  routeCacheStatus,
 } from '../../helpers'
 import { E2E_DRAFT_SECRET } from '../../config'
 
@@ -41,6 +45,7 @@ const PROBE = {
   liveProductHeader: 'probe-isr-live-prod-hdr',
   liveCollection: 'probe-isr-live-coll',
   liveContent: 'probe-isr-live-cont',
+  regeneratedContent: 'probe-isr-regen-cont',
   draftContent: 'probe-isr-draft-cont',
   draftProduct: 'probe-isr-draft-prod',
   draftCollection: 'probe-isr-draft-coll',
@@ -130,7 +135,7 @@ test.describe('Live pages are served from ISR cache on second load', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', /^de/)
   })
 
-  test('live content page: second request has 0 BFF calls', async ({
+  test('live content page: second request is served as cached HTML with 0 BFF calls', async ({
     page,
   }) => {
     await page.goto(`/en/${PROBE.liveContent}`)
@@ -143,16 +148,88 @@ test.describe('Live pages are served from ISR cache on second load', () => {
     ).toBeGreaterThan(0)
 
     await resetRequests()
-    await page.goto(`/en/${PROBE.liveContent}`)
+    const second = await page.goto(`/en/${PROBE.liveContent}`)
     await page.waitForLoadState('networkidle')
 
-    const calls = await requestsFor(`/content/page/${PROBE.liveContent}`)
     expect(
-      calls.length,
+      (await requestsFor(`/content/page/${PROBE.liveContent}`)).length,
       'Second live-content load: expect 0 BFF calls (cached)'
     ).toBe(0)
+    expect(routeCacheStatus(second), 'Served from the page cache').toBe('HIT')
     await expect(page.getByText(new RegExp(PROBE.liveContent))).toBeVisible()
   })
+
+  test(
+    'homepage: second request is served as cached HTML with 0 BFF calls',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page }) => {
+      // The homepage has one fixed slug: expire what earlier specs cached
+      await revalidateBffCache()
+      await resetRequests()
+      const first = await page.goto('/')
+      await page.waitForLoadState('networkidle')
+
+      expect(
+        (await requestsFor('/content/page/homepage')).length,
+        'First load must produce at least one BFF call (cold hit)'
+      ).toBeGreaterThan(0)
+      expect(routeCacheStatus(first)).toBe('MISS')
+
+      await resetRequests()
+      const second = await page.goto('/')
+      await page.waitForLoadState('networkidle')
+
+      expect(
+        (await requestsFor('/content/page/homepage')).length,
+        'Second homepage load: expect 0 BFF calls (cached)'
+      ).toBe(0)
+      expect(routeCacheStatus(second), 'Served from the page cache').toBe('HIT')
+      await expect(page.locator('html')).toHaveAttribute('lang', /^en/)
+    }
+  )
+})
+
+test.describe('Cached content pages are regenerated after their revalidate period', () => {
+  test(
+    'live content page: a request after the revalidate period regenerates it, and a later one shows the published change',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page }) => {
+      // The content pages' revalidate period is 60 s (DEFAULT_CONTENT_REVALIDATE_SECONDS)
+      test.setTimeout(180_000)
+      // A slug of its own per attempt: the publish below stays in the mock BFF
+      const slug = `${PROBE.regeneratedContent}-${Date.now()}`
+      const path = `/en/${slug}`
+      const published = `published — ${slug}`
+
+      expect(routeCacheStatus(await page.goto(path))).toBe('MISS')
+      await publishContentEdit(slug, { pageTitle: published })
+
+      // Within the period the cached page is served unchanged
+      expect(routeCacheStatus(await page.goto(path))).toBe('HIT')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        new RegExp(`^probe — ${slug}$`)
+      )
+
+      // The first request past it still gets the cached page and starts the regeneration
+      await resetRequests()
+      await expect
+        .poll(async () => routeCacheStatus(await page.goto(path)), {
+          timeout: 90_000,
+          intervals: [5_000],
+        })
+        .toBe('STALE')
+      await expect
+        .poll(async () => (await requestsFor(`/content/page/${slug}`)).length)
+        .toBeGreaterThan(0)
+
+      await expect
+        .poll(async () => {
+          await page.goto(path)
+          return page.getByRole('heading', { level: 1 }).textContent()
+        })
+        .toBe(published)
+    }
+  )
 })
 
 test.describe('Live BFF calls carry the correct variant header, not the draft header', () => {
@@ -200,7 +277,7 @@ test.describe('Draft preview pages bypass ISR cache (force-dynamic + no-store)',
     expect(first, 'First draft load must call BFF').toBeGreaterThan(0)
 
     await resetRequests()
-    await page.goto(previewUrl)
+    const response = await page.goto(previewUrl)
     await page.waitForLoadState('networkidle')
     const second = (await requestsFor(`/content/page/${PROBE.draftContent}`))
       .length
@@ -208,8 +285,41 @@ test.describe('Draft preview pages bypass ISR cache (force-dynamic + no-store)',
       second,
       'Second draft load must call BFF again (no-store)'
     ).toBeGreaterThan(0)
+    expect(routeCacheStatus(response), 'Rendered per request').toBeUndefined()
     await expect(page.getByText(/DRAFT:/i)).toBeVisible()
   })
+
+  test(
+    'draft homepage: every request calls BFF, also at the clean URL of the cached live homepage',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page }) => {
+      await page.goto('/')
+      const token = mintPreviewToken(E2E_DRAFT_SECRET)
+
+      await resetRequests()
+      await page.goto(buildDirectPreviewUrl('', 'en', token))
+      await page.waitForLoadState('networkidle')
+      expect(
+        (await requestsFor('/content/page/homepage')).length,
+        'Draft homepage load must call BFF'
+      ).toBeGreaterThan(0)
+
+      // The preview session now routes the clean URL to the draft, past the cached live page
+      await resetRequests()
+      const response = await page.goto('/')
+      await page.waitForLoadState('networkidle')
+      const calls = await requestsFor('/content/page/homepage')
+      expect(
+        calls.length,
+        'Draft homepage reload must call BFF again'
+      ).toBeGreaterThan(0)
+      for (const call of calls) {
+        expect(call.headers['x-next-draft-mode']).toBeTruthy()
+      }
+      expect(routeCacheStatus(response), 'Rendered per request').toBeUndefined()
+      await expect(page.getByText('DRAFT: Home')).toBeVisible()
+    }
+  )
 
   test('draft product page: every request calls BFF', async ({ page }) => {
     const token = mintPreviewToken(E2E_DRAFT_SECRET)

@@ -7,6 +7,7 @@
  * Control endpoints (for test assertions / reset):
  *   GET  /__requests  → JSON array of recorded requests
  *   DELETE /__requests → empties the array, returns 204
+ *   PUT  /__content/:slug → publishes a change to a live probe content page: the JSON body's fields replace its own
  *
  * Response routing mirrors the paths used by the presentation-app services:
  *   /navigation                           NavigationService
@@ -60,6 +61,8 @@ export type RecordedRequest = {
 }
 
 const requests: RecordedRequest[] = []
+/** Fields published per probe content page slug, laid over its live fixture. */
+const contentEdits = new Map<string, object>()
 
 function json(res: http.ServerResponse, status: number, body: unknown) {
   const payload = JSON.stringify(body)
@@ -92,6 +95,18 @@ export function createHandler(): http.RequestListener {
         res.end()
         return
       }
+    }
+
+    const contentEdit = pathname.match(/^\/__content\/(.+)$/)
+    if (contentEdit && method === 'PUT') {
+      let body = ''
+      req.on('data', (chunk) => (body += chunk))
+      req.on('end', () => {
+        contentEdits.set(decodeURIComponent(contentEdit[1]), JSON.parse(body))
+        res.writeHead(204)
+        res.end()
+      })
+      return
     }
 
     // Record every non-control request
@@ -148,7 +163,10 @@ export function createHandler(): http.RequestListener {
       // Probe catalog: any probe-* slug for all sources, including locale-prefixed
       // variants (e.g. "de-probe-*").
       if (slug.startsWith('probe-') || /^[a-z]{2}-probe-/.test(slug)) {
-        return json(res, 200, makeProbeContentPage(slug, isDraft))
+        return json(res, 200, {
+          ...makeProbeContentPage(slug, isDraft),
+          ...(isDraft ? {} : contentEdits.get(slug)),
+        })
       }
       const pages = isDraft ? CONTENT_PAGES_DRAFT : CONTENT_PAGES
       const page = pages[slug] ?? CONTENT_PAGES[slug]
