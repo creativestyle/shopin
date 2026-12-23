@@ -18,8 +18,6 @@ import {
   searchParamsToRecord,
 } from '../parse-search-params'
 
-export { parseFilters }
-
 /** Read the current filter state from URL search params. */
 export function useFilterState(listing: Listing) {
   const searchParams = useSearchParams()

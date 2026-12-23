@@ -9,6 +9,7 @@ import { PaginationWrapper } from '@/components/ui/pagination-wrapper'
 import { ProductCollectionToolbarWrapper } from '@/features/productCollection/product-collection-toolbar-wrapper'
 import { ActiveFilters } from '@/features/productCollection/active-filters'
 import { useFilterState } from '@/features/productCollection/use-filter-params'
+import { LISTING_HEADING_ID } from '@/features/productCollection/listing-heading'
 import { ITEMS_PER_PAGE, MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 import { Button } from '@/components/ui/button'
 import { ErrorDisplay } from '@/components/ui/error-display'
@@ -62,7 +63,11 @@ export function SearchResultsContent({
 
   return (
     <>
-      <h1 className='mb-6 flex flex-col items-center text-center lg:block'>
+      <h1
+        id={LISTING_HEADING_ID}
+        tabIndex={-1}
+        className='mb-6 flex flex-col items-center text-center outline-none lg:block'
+      >
         <span className='text-base font-normal text-gray-500'>
           {t('titlePrefix')}{' '}
         </span>

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { LISTING_HEADING_ID } from '@/features/productCollection/listing-heading'
 import { SearchResultsContent } from '../search-results-content'
 
 const mockAddToCart = jest.fn((props: Record<string, unknown>) => (
@@ -147,6 +148,20 @@ describe('SearchResultsContent', () => {
         variantId: '1',
         variantCount: 4,
       })
+    )
+  })
+
+  it('names its heading as the listing heading, where focus goes once the last filter chip is removed', () => {
+    render(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
+    )
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute(
+      'id',
+      LISTING_HEADING_ID
     )
   })
 

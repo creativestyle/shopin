@@ -118,6 +118,12 @@ describe('parseFilters', () => {
     expect(parseFilters([filters(selected)])).toEqual(selected)
   })
 
+  it('keeps a value given twice once', () => {
+    expect(parseFilters(filters({ color: ['red', 'red', 'blue'] }))).toEqual({
+      color: ['red', 'blue'],
+    })
+  })
+
   it('reads no parameter as no filters', () => {
     expect(parseFilters(undefined)).toBeUndefined()
     expect(parseFilters([])).toBeUndefined()

@@ -9,7 +9,7 @@ import {
   SEARCH_PARAM_SALE_ONLY,
   SEARCH_PARAM_PRICE_MIN,
 } from '@config/constants'
-import { parseFilters } from './use-filter-params'
+import { parseFilters } from '../parse-search-params'
 import { formatPriceWithPrefix } from '@/lib/price-formatter'
 import { rangeMoney } from '../lib/price-utils'
 

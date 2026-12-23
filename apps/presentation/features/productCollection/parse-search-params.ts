@@ -38,10 +38,18 @@ function singleValue(raw: string | string[] | undefined): string | undefined {
   return rest.length === 0 && value?.trim() ? value : undefined
 }
 
-/** The listing's filters from the `filters` parameter; repeated, empty or malformed ones are no filters. */
+/** The listing's filters from the `filters` parameter; repeated, empty or malformed ones are no filters; a value given twice counts once. */
 export function parseFilters(raw: string | string[] | undefined): Filters {
   const result = FiltersSchema.safeParse(singleValue(raw))
-  return result.success ? result.data : undefined
+  if (!result.success || !result.data) {
+    return undefined
+  }
+  return Object.fromEntries(
+    Object.entries(result.data).map(([facet, values]) => [
+      facet,
+      [...new Set(values)],
+    ])
+  )
 }
 
 /** The query in the shape Next.js hands a page, read from the browser's search params. */
