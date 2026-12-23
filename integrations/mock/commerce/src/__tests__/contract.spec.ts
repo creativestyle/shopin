@@ -155,7 +155,7 @@ for (const [name, answer] of [
       collections.getProductCollection = async (slug, ...rest) => {
         const found = await getProductCollection.call(
           collections,
-          slug,
+          slug === 'none' ? CURRENCY_PRICES.categorySlug : slug,
           ...rest
         )
         return slug !== 'none'

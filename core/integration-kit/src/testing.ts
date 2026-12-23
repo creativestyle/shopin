@@ -247,8 +247,45 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
     await check('searchProducts', ProductSearchResponseSchema, () =>
       s.productSearchService.searchProducts({ query: listed.name, limit: PAGE })
     )
+    await catalogSlugs(check, s, listed.slug)
   }
   return listed
+}
+
+/** A slug no product and no category has */
+const NO_SUCH_SLUG = 'contract-no-such-slug'
+
+/** Unknown slugs answer 404, and the listed product opens under the slug its card links */
+async function catalogSlugs(
+  check: ReturnType<typeof checker>,
+  { productService, productCollectionService }: CatalogServices,
+  listedSlug: string
+) {
+  const reads: Record<string, () => Promise<unknown>> = {
+    getProduct: () => productService.getProduct(NO_SUCH_SLUG),
+    getProductCollection: () =>
+      productCollectionService.getProductCollection(NO_SUCH_SLUG, 1, PAGE),
+  }
+  for (const [name, read] of Object.entries(reads)) {
+    await check(name, undefined, async () => {
+      const got = await read().then(
+        () => 'an answer',
+        (error: unknown) => {
+          refused(error)
+          return `status ${statusOf(error)}`
+        }
+      )
+      expect(
+        got === 'status 404',
+        `an unknown slug gets ${got}, not status 404`
+      )
+    })
+  }
+  await check('getProduct', undefined, async () => {
+    // Only a slug a card gave: a platform may answer another one for a slug it replaced (a store's tailoring)
+    const { product } = await productService.getProduct(listedSlug)
+    expect(product.slug === listedSlug, 'a product under another slug')
+  })
 }
 
 const NO_PRODUCT = 'no navigation entry lists a product'
