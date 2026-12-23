@@ -31,6 +31,9 @@ const DESKTOP_GRID_SIZES =
 const CAROUSEL_SIZES =
   '(max-width: 639px) 83vw, (max-width: 767px) 67vw, (max-width: 1023px) 31vw, 1px'
 
+// What a tile's keyboard user lands on: the zoom button, the video, or Open 360° view
+const FOCUSABLE_IN_TILE = '[tabindex="0"], button'
+
 export const ProductGallery: React.FC<ProductGalleryProps> = ({
   media,
   className,
@@ -40,6 +43,8 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
   const [visibleCount, setVisibleCount] = React.useState(initialVisible)
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [dialogIndex, setDialogIndex] = React.useState(0)
+  const gridRef = React.useRef<HTMLDivElement>(null)
+  const firstShownRef = React.useRef<number | null>(null)
 
   const canShowMore = media.length > visibleCount
   // The lightbox shows the images only
@@ -51,6 +56,25 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
     )
     setDialogOpen(true)
   }
+
+  const showMore = () => {
+    firstShownRef.current = visibleCount
+    setVisibleCount(media.length)
+  }
+
+  // Load more is gone: focus goes to the first tile it showed
+  React.useEffect(() => {
+    const index = firstShownRef.current
+    if (index === null) {
+      return
+    }
+    firstShownRef.current = null
+    const tile = gridRef.current?.children[index] as HTMLElement | undefined
+    const target = tile?.matches(FOCUSABLE_IN_TILE)
+      ? tile
+      : tile?.querySelector<HTMLElement>(FOCUSABLE_IN_TILE)
+    target?.focus()
+  }, [visibleCount])
 
   const renderTile = (
     item: ProductGalleryMedia,
@@ -87,6 +111,8 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
       case 'spin':
         return (
           <GallerySpin
+            // Other frames (another variant's) get a new, closed viewer
+            key={item.frames.join('|')}
             frames={item.frames}
             alt={item.alt}
             sizes={sizes}
@@ -94,9 +120,6 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
             preload={idx === 0}
           />
         )
-      default:
-        // A type this storefront does not know yet
-        return null
     }
   }
 
@@ -110,25 +133,33 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
   ))
 
   const visibleTiles = tiles.slice(0, visibleCount)
-  // Previews only: a video or 360° view shows its still, not its player
+  // Previews only: a video or 360° view shows a still, not its player
+  const still = (src: string, alt: string) => (
+    <GalleryImage
+      src={src}
+      alt={alt}
+      sizes={DESKTOP_GRID_SIZES}
+    />
+  )
   const truncatedTiles = media
     .slice(visibleCount, visibleCount + 2)
     .map((item, i) => {
-      const still =
-        item.type === 'video'
-          ? item.poster
-          : item.type === 'spin'
-            ? item.frames[0]
-            : undefined
-      return still ? (
-        <GalleryImage
-          src={still}
-          alt={item.alt}
-          sizes={DESKTOP_GRID_SIZES}
-        />
-      ) : (
-        tiles[visibleCount + i]
-      )
+      switch (item.type) {
+        case 'image':
+          return tiles[visibleCount + i]
+        case 'video':
+          return item.poster ? (
+            still(item.poster, item.alt)
+          ) : (
+            <GalleryVideo
+              src={item.src}
+              alt={item.alt}
+              still
+            />
+          )
+        case 'spin':
+          return still(item.frames[0]!, item.alt)
+      }
     })
 
   // All media for mobile carousel
@@ -148,7 +179,10 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
   return (
     <div className={cn('relative', className)}>
       {/* Mobile Carousel (up to 1024px) */}
-      <div className='lg:hidden'>
+      <div
+        className='lg:hidden'
+        data-testid='gallery-carousel'
+      >
         <Carousel
           gridConfig={{
             base: 1.2,
@@ -164,7 +198,11 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
       </div>
 
       {/* Desktop Grid (1024px and above) */}
-      <div className='hidden grid-cols-2 gap-4 lg:grid'>
+      <div
+        ref={gridRef}
+        className='hidden grid-cols-2 gap-4 lg:grid'
+        data-testid='gallery-grid'
+      >
         {visibleTiles}
 
         {canShowMore && (
@@ -191,7 +229,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
                     variant='tertiary'
                     scheme='black'
                     data-testid='load-more-photos'
-                    onClick={() => setVisibleCount(media.length)}
+                    onClick={showMore}
                   >
                     <PlusIcon
                       className='size-4'

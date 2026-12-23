@@ -1,7 +1,7 @@
 'use client'
 
-import React from 'react'
-import { useLocale, useTranslations } from 'next-intl'
+import React, { useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 
 export interface GalleryVideoProps {
@@ -10,7 +10,12 @@ export interface GalleryVideoProps {
   poster?: string
   captionsUrl?: string
   className?: string
+  /** Its first frame only, no controls: a preview of what Load more shows */
+  still?: boolean
 }
+
+// A captions track on another host needs the video in CORS mode; a relative URL is the page's own origin
+const isOtherOrigin = (url: string) => /^([a-z][a-z\d+.-]*:)?\/\//i.test(url)
 
 /** A product video that plays in place with the browser's controls; nothing loads before it is played. */
 export const GalleryVideo: React.FC<GalleryVideoProps> = ({
@@ -19,9 +24,14 @@ export const GalleryVideo: React.FC<GalleryVideoProps> = ({
   poster,
   captionsUrl,
   className,
+  still = false,
 }) => {
   const t = useTranslations('product.gallery')
-  const locale = useLocale()
+  const playRequested = useRef(false)
+  // A video host without CORS headers fails the video in CORS mode: it then plays without captions
+  const [fallback, setFallback] = useState<'idle' | 'autoplay' | null>(null)
+  const captions = still || fallback ? undefined : captionsUrl
+  const corsMode = captions !== undefined && isOtherOrigin(captions)
 
   return (
     <div
@@ -31,21 +41,31 @@ export const GalleryVideo: React.FC<GalleryVideoProps> = ({
       )}
     >
       <video
+        key={fallback ?? 'with-captions'}
         src={src}
         poster={poster}
         aria-label={alt}
-        controls
+        controls={!still}
+        // Focusable in every browser, so Space plays it from the keyboard
+        tabIndex={still ? undefined : 0}
         playsInline
-        preload={poster ? 'none' : 'metadata'}
-        // A captions track on another host needs CORS
-        crossOrigin={captionsUrl ? 'anonymous' : undefined}
+        preload={poster && !still ? 'none' : 'metadata'}
+        autoPlay={fallback === 'autoplay'}
+        crossOrigin={corsMode ? 'anonymous' : undefined}
+        onPlay={() => {
+          playRequested.current = true
+        }}
+        onError={
+          corsMode
+            ? () => setFallback(playRequested.current ? 'autoplay' : 'idle')
+            : undefined
+        }
         className='size-full object-contain'
       >
-        {captionsUrl && (
+        {captions && (
           <track
             kind='captions'
-            src={captionsUrl}
-            srcLang={locale}
+            src={captions}
             label={t('captions')}
           />
         )}

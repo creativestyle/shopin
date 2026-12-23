@@ -1,11 +1,16 @@
 /**
  * The product gallery's video and 360° view: the video plays in place with the browser's controls and its poster,
- * the 360° view opens in place and turns from the keyboard. On the phone the gallery is a carousel, on the desktop a
+ * the 360° view opens in place, shows its keyboard focus and turns from the keyboard. On the phone the gallery is a carousel, on the desktop a
  * grid.
  */
 
 import { expect, test } from '../support/fixtures'
-import { openRoute, playVideo, productPage } from '../support/pages'
+import {
+  expectFocusRingAboveContent,
+  openRoute,
+  playVideo,
+  productPage,
+} from '../support/pages'
 import { PRODUCT_MEDIA } from '../support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-medium', '@unverified']
@@ -29,7 +34,7 @@ test.describe('Product gallery', { tag: '@browse' }, () => {
   )
 
   test(
-    'the 360° view opens in place and turns with the arrow keys',
+    'the 360° view opens in place from the keyboard, shows its focus and turns with the arrow keys',
     { tag: TAGS },
     async ({ page }) => {
       test.skip(
@@ -38,9 +43,10 @@ test.describe('Product gallery', { tag: '@browse' }, () => {
       )
       await openRoute(page, PRODUCT_MEDIA!.path)
 
-      await productPage.openSpin(page).click()
+      await productPage.openSpin(page).focus()
+      await page.keyboard.press('Enter')
       const spin = productPage.spin(page, PRODUCT_MEDIA!.spinAlt)
-      await expect(spin).toBeFocused()
+      await expectFocusRingAboveContent(spin)
       await expect(spin).toHaveAttribute('aria-valuenow', '1')
 
       await page.keyboard.press('ArrowRight')

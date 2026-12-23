@@ -39,6 +39,8 @@ export const GallerySpin: React.FC<GallerySpinProps> = ({
   const t = useTranslations('product.gallery.spin')
   const [open, setOpen] = useState(false)
   const [frame, setFrame] = useState(0)
+  // Focus stays on a turn button, so its turns are announced here
+  const [buttonTurn, setButtonTurn] = useState('')
   const viewerRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ x: number; frame: number } | null>(null)
   const hintId = useId()
@@ -52,6 +54,14 @@ export const GallerySpin: React.FC<GallerySpinProps> = ({
   }, [open])
 
   const turnBy = (by: number) => setFrame((current) => turn(current, by, count))
+  const angle = (of: number) =>
+    t('angle', { degrees: Math.round((of * 360) / count) })
+
+  const turnByButton = (by: number) => {
+    const next = turn(frame, by, count)
+    setFrame(next)
+    setButtonTurn(angle(next))
+  }
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const by = KEY_TURNS[event.key]
@@ -129,11 +139,10 @@ export const GallerySpin: React.FC<GallerySpinProps> = ({
         aria-valuemin={1}
         aria-valuemax={count}
         aria-valuenow={frame + 1}
-        aria-valuetext={t('angle', {
-          degrees: Math.round((frame * 360) / count),
-        })}
+        aria-valuetext={angle(frame)}
         aria-describedby={hintId}
-        className='absolute inset-0 cursor-grab touch-pan-y rounded-lg outline-none select-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-inset active:cursor-grabbing'
+        // The ring is drawn above the frames, which cover the slider's own box
+        className="absolute inset-0 cursor-grab touch-pan-y rounded-lg outline-none select-none focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:rounded-lg focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-gray-950),inset_0_0_0_4px_var(--color-white)] focus-visible:after:content-[''] active:cursor-grabbing"
         onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -161,7 +170,7 @@ export const GallerySpin: React.FC<GallerySpinProps> = ({
           size='icon-sm'
           className='pointer-events-auto'
           aria-label={t('turnLeft')}
-          onClick={() => turnBy(-1)}
+          onClick={() => turnByButton(-1)}
         >
           <ChevronLeftIcon
             className='size-4'
@@ -180,7 +189,7 @@ export const GallerySpin: React.FC<GallerySpinProps> = ({
           size='icon-sm'
           className='pointer-events-auto'
           aria-label={t('turnRight')}
-          onClick={() => turnBy(1)}
+          onClick={() => turnByButton(1)}
         >
           <ChevronRightIcon
             className='size-4'
@@ -188,6 +197,12 @@ export const GallerySpin: React.FC<GallerySpinProps> = ({
           />
         </Button>
       </div>
+      <p
+        aria-live='polite'
+        className='sr-only'
+      >
+        {buttonTurn}
+      </p>
     </div>
   )
 }

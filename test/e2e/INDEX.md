@@ -97,7 +97,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Product gallery**
   - the product video plays in the gallery, with controls and a poster
-  - the 360° view opens in place and turns with the arrow keys
+  - the 360° view opens in place from the keyboard, shows its focus and turns with the arrow keys
 
 #### journeys/browse/sorting.spec.ts
 
@@ -453,7 +453,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
 - `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `video`, `openSpin`, `spin`, `optionGroups`, `option`, `soldOutMessage`, `productSoldOutMessage`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
-- `playVideo(video)` — Starts a video, as its play control does, and checks it plays: its time moves on.
+- `expectFocusRingAboveContent(control)` — Checks a focused control draws its focus ring in a layer above its content (its ::after), which no image inside can cover.
+- `playVideo(video)` — Starts a video from the keyboard, as the browser's controls take it, and checks it plays: its time moves on.
 - `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
 - `amountOf(price)` _(this file only)_ — The amount of a price element's text, in cents.
 - `formatPrice(priceInCents, locale)` _(this file only)_ — A price in minor units as the storefront prints it in `locale` and its store's currency, e.g. 12,34 € in de-DE.

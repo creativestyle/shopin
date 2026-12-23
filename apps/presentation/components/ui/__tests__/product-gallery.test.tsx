@@ -94,7 +94,7 @@ describe('ProductGallery', () => {
         />
       )
       const zoomButtons = screen.getAllByRole('button', {
-        name: 'product.gallery.openLightbox',
+        name: /^product\.gallery\.openLightbox/,
       })
       fireEvent.click(zoomButtons[index])
       return within(screen.getByRole('dialog'))

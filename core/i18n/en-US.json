@@ -152,6 +152,7 @@
       "dialogTitle": "Image Gallery",
       "dialogDescription": "Browse through product images",
       "openLightbox": "Open image in lightbox",
+      "openLightboxWithAlt": "Open image in lightbox: {alt}",
       "closeButtonAria": "Close gallery",
       "thumbnailAria": "Image {current} of {total}"
     },

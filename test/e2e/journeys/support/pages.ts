@@ -599,6 +599,21 @@ export const productPage = {
       .getByText(startsWith(t('product.buyBox.omnibusPrice'))),
 }
 
+/** Checks a focused control draws its focus ring in a layer above its content (its ::after), which no image inside can cover. */
+export async function expectFocusRingAboveContent(control: Locator) {
+  await expect(control).toBeFocused()
+  await expect
+    .poll(
+      () =>
+        control.evaluate((element) => {
+          const after = getComputedStyle(element, '::after')
+          return after.content !== 'none' && after.boxShadow !== 'none'
+        }),
+      { message: 'a focus ring above the content' }
+    )
+    .toBe(true)
+}
+
 /** Starts a video from the keyboard, as the browser's controls take it, and checks it plays: its time moves on. */
 export async function playVideo(video: Locator) {
   await video.focus()

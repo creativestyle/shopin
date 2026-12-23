@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common'
 import { ProductService } from '../product/product.service'
 
 class MockDataSourceFactory {
@@ -62,7 +63,8 @@ describe('ProductService', () => {
     ])
   })
 
-  it('leaves out an item of an unknown type, from the commerce or the CMS', async () => {
+  it('leaves out an item of an unknown type, from the commerce or the CMS, and logs it with the product', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
     getProduct.mockResolvedValue({
       product: {
         id: 'p1',
@@ -78,6 +80,21 @@ describe('ProductService', () => {
     const { product } = await service.getProductPage('p1')
 
     expect(product.gallery.media).toStrictEqual([image, cmsImage])
+    expect(warn).toHaveBeenCalledWith(
+      { productId: 'p1', type: 'model' },
+      'Gallery item left out: not a valid image, video or 360° view'
+    )
+    warn.mockRestore()
+  })
+
+  it('leaves out an invalid item of a known type, such as a 360° view of one frame', async () => {
+    getProductMedia.mockResolvedValue([
+      { type: 'spin', frames: ['/1.svg'], alt: 'The bike' },
+    ])
+
+    const { product } = await service.getProductPage('p1')
+
+    expect(product.gallery.media).toStrictEqual([image, video, spin])
   })
 
   it('shows the commerce media when the CMS fails', async () => {

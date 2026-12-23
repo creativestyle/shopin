@@ -152,6 +152,7 @@
       "dialogTitle": "Bildergalerie",
       "dialogDescription": "Durch Produktbilder blättern",
       "openLightbox": "Bild in Großansicht öffnen",
+      "openLightboxWithAlt": "Bild in Großansicht öffnen: {alt}",
       "closeButtonAria": "Galerie schließen",
       "thumbnailAria": "Bild {current} von {total}"
     },

@@ -32,7 +32,10 @@ export class ProductService {
         ...product,
         gallery: {
           ...product.gallery,
-          media: this.knownMedia([...product.gallery.media, ...linked]),
+          media: this.knownMedia(product.id, [
+            ...product.gallery.media,
+            ...linked,
+          ]),
         },
       },
       seo: response.seo,
@@ -57,15 +60,18 @@ export class ProductService {
   }
 
   /** Leaves out an item the contract does not know, so one bad item cannot fail the product page. */
-  private knownMedia(media: unknown[]): ProductGalleryMedia[] {
+  private knownMedia(
+    productId: string,
+    media: unknown[]
+  ): ProductGalleryMedia[] {
     return media.flatMap((item) => {
       const known = ProductGalleryMediaSchema.safeParse(item)
       if (known.success) {
         return [known.data]
       }
       this.logger.warn(
-        { type: (item as { type?: unknown } | null)?.type },
-        'Gallery item of an unknown type left out'
+        { productId, type: (item as { type?: unknown } | null)?.type },
+        'Gallery item left out: not a valid image, video or 360° view'
       )
       return []
     })

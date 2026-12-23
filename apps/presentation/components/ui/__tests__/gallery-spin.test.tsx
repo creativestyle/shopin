@@ -124,6 +124,20 @@ describe('GallerySpin', () => {
     expect(slider).toHaveAttribute('aria-valuenow', '2')
   })
 
+  it('announces the angle of a turn by button, where the focus stays on the button', async () => {
+    const { container, user } = await openSpin()
+    const announcement = container.querySelector('[aria-live="polite"]')
+    expect(announcement).toBeEmptyDOMElement()
+
+    await user.keyboard('{ArrowRight}')
+    expect(announcement).toBeEmptyDOMElement()
+
+    await user.click(screen.getByRole('button', { name: 'Turn right' }))
+    expect(announcement).toHaveTextContent('Turned 180°')
+    await user.click(screen.getByRole('button', { name: 'Turn left' }))
+    expect(announcement).toHaveTextContent('Turned 90°')
+  })
+
   it('turns once on a drag across its whole width', async () => {
     const { slider } = await openSpin()
     Object.defineProperty(slider, 'clientWidth', { value: 400 })

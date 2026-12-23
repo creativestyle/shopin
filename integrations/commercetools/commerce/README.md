@@ -81,7 +81,9 @@ content type `video/*` is a video: its first `image/*` source is the poster and 
 asset tagged `360` is a 360° view: its `image/*` sources, at least two, are the frames in turning order. Any other
 asset with an `image/*` source is an image; one without a known content type (a PDF, a source without a content type)
 is left out. The asset's name in the language, else its description, names it for screen readers. Tailored assets are
-not read: assets stay the product's own.
+not read: assets stay the product's own. Captions on another host than the storefront need CORS headers
+(`Access-Control-Allow-Origin`) on the captions' host and the video's: without them on the video's host, the video
+plays without captions.
 
 ## Product Tailoring
 

@@ -5,8 +5,12 @@ import type { ProductGalleryMedia } from '@core/contracts/product/product-galler
 import { ProductGallery } from '@/components/ui/product-gallery'
 import { expectNoAxeViolations } from '@/test-utils/axe'
 import { renderInLocale } from '@/test-utils/intl'
+import enUS from '@core/i18n/en-US.json'
 
 jest.unmock('next-intl')
+
+const { NextIntlClientProvider } =
+  jest.requireActual<typeof import('next-intl')>('next-intl')
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -53,42 +57,58 @@ const MEDIA: ProductGalleryMedia[] = [
   { type: 'image', src: '/side.jpg', alt: 'Table, side' },
 ]
 
-function renderGallery(media: ProductGalleryMedia[] = MEDIA) {
+function renderGallery(
+  media: ProductGalleryMedia[] = MEDIA,
+  initialVisible = media.length
+) {
   return renderInLocale(
     <ProductGallery
       media={media}
-      initialVisible={media.length}
+      initialVisible={initialVisible}
     />,
     'en'
   )
 }
 
-/** The first copy of each tile, the carousel's: the grid repeats them and CSS hides one of the two */
-const first = <T extends HTMLElement>(elements: T[]) => elements[0]!
+const carousel = () => within(screen.getByTestId('gallery-carousel'))
+const grid = () => within(screen.getByTestId('gallery-grid'))
 
 const precedes = (a: HTMLElement, b: HTMLElement) =>
   Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
-describe('ProductGallery media', () => {
-  it('shows images, the video and the 360° view in the order of the list', () => {
-    renderGallery()
+const images = (count: number): ProductGalleryMedia[] =>
+  Array.from({ length: count }, (_, i) => ({
+    type: 'image',
+    src: `/${i + 1}.jpg`,
+    alt: `Table ${i + 1}`,
+  }))
 
-    const tiles = [
-      first(screen.getAllByRole('img', { name: 'Table, front' })),
-      first(screen.getAllByLabelText('Table turning')),
-      first(screen.getAllByRole('img', { name: 'Table, from above' })),
-      first(screen.getAllByRole('img', { name: 'Table' })),
-      first(screen.getAllByRole('img', { name: 'Table, side' })),
-    ]
-    tiles.slice(1).forEach((tile, i) => {
-      expect(precedes(tiles[i]!, tile)).toBe(true)
-    })
-  })
+describe('ProductGallery media', () => {
+  it.each([
+    ['the phone carousel', carousel],
+    ['the desktop grid', grid],
+  ])(
+    'shows images, the video and the 360° view in the order of the list in %s',
+    (_, scope) => {
+      renderGallery()
+
+      const tiles = [
+        scope().getByRole('img', { name: 'Table, front' }),
+        scope().getByLabelText('Table turning'),
+        scope().getByRole('img', { name: 'Table, from above' }),
+        scope().getByRole('img', { name: 'Table' }),
+        scope().getByRole('img', { name: 'Table, side' }),
+      ]
+      tiles.slice(1).forEach((tile, i) => {
+        expect(precedes(tiles[i]!, tile)).toBe(true)
+      })
+    }
+  )
 
   it('plays the video in place with controls, its poster and captions', () => {
     renderGallery()
 
-    const video = first(screen.getAllByLabelText('Table turning'))
+    const video = carousel().getByLabelText('Table turning')
     expect(video.tagName).toBe('VIDEO')
     expect(video).toHaveAttribute('controls')
     expect(video).toHaveAttribute('poster', '/table-poster.jpg')
@@ -101,24 +121,66 @@ describe('ProductGallery media', () => {
     const user = userEvent.setup()
     renderGallery()
 
-    await user.click(
-      first(screen.getAllByRole('button', { name: 'Open 360° view' }))
-    )
+    await user.click(carousel().getByRole('button', { name: 'Open 360° view' }))
 
     expect(
-      screen.getByRole('slider', { name: '360° view: Table' })
+      carousel().getByRole('slider', { name: '360° view: Table' })
     ).toHaveFocus()
+  })
+
+  it('closes an opened 360° view when its frames change, as on a variant switch', async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderGallery()
+    await user.click(carousel().getByRole('button', { name: 'Open 360° view' }))
+    await user.keyboard('{End}')
+
+    const otherVariant = MEDIA.map((item) =>
+      item.type === 'spin'
+        ? { ...item, frames: ['/other-1.svg', '/other-2.svg', '/other-3.svg'] }
+        : item
+    )
+    rerender(
+      <NextIntlClientProvider
+        locale='en'
+        messages={enUS}
+      >
+        <ProductGallery
+          media={otherVariant}
+          initialVisible={otherVariant.length}
+        />
+      </NextIntlClientProvider>
+    )
+
+    expect(carousel().queryByRole('slider')).toBeNull()
+    expect(carousel().getByRole('img', { name: 'Table' })).toHaveAttribute(
+      'src',
+      '/other-1.svg'
+    )
+  })
+
+  it('names each image tile after its image', () => {
+    renderGallery()
+
+    expect(
+      grid()
+        .getAllByRole('button', { name: /^Open image in lightbox/ })
+        .map((tile) => tile.getAttribute('aria-label'))
+    ).toEqual([
+      'Open image in lightbox: Table, front',
+      'Open image in lightbox: Table, from above',
+      'Open image in lightbox: Table, side',
+    ])
   })
 
   it('opens the lightbox on the image clicked, with the images only', async () => {
     const user = userEvent.setup()
     renderGallery()
 
-    // The carousel's second image, after the video
-    const [, secondImage] = screen.getAllByRole('button', {
-      name: 'Open image in lightbox',
-    })
-    await user.click(secondImage!)
+    await user.click(
+      carousel().getByRole('button', {
+        name: 'Open image in lightbox: Table, from above',
+      })
+    )
 
     const dialog = within(screen.getByRole('dialog'))
     expect(dialog.getByRole('button', { pressed: true })).toHaveAccessibleName(
@@ -128,19 +190,56 @@ describe('ProductGallery media', () => {
     expect(dialog.queryByRole('img', { name: 'Table' })).toBeNull()
   })
 
-  it('leaves out an item of an unknown type and still works', async () => {
-    const user = userEvent.setup()
-    const { container } = renderGallery([
-      { type: 'model', src: '/table.glb', alt: 'Table model' },
-      ...MEDIA,
-    ] as unknown as ProductGalleryMedia[])
-
-    expect(screen.queryByText(/Table model/)).toBeNull()
-    expect(container.querySelector('[src="/table.glb"]')).toBeNull()
-    await user.click(
-      first(screen.getAllByRole('button', { name: 'Open image in lightbox' }))
+  it('previews a video or 360° view below Load more as a still, never a player', () => {
+    renderGallery(
+      [
+        ...images(2),
+        { type: 'video', src: '/table.webm', alt: 'Table turning' },
+        { type: 'spin', frames: ['/spin-1.svg', '/spin-2.svg'], alt: 'Table' },
+      ],
+      2
     )
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    const video = grid().getByLabelText('Table turning')
+    expect(video).not.toHaveAttribute('controls')
+    expect(video).toHaveAttribute('preload', 'metadata')
+    expect(grid().getByRole('img', { name: 'Table' })).toHaveAttribute(
+      'src',
+      '/spin-1.svg'
+    )
+    expect(grid().queryByRole('button', { name: 'Open 360° view' })).toBeNull()
+  })
+
+  it("previews a video with a poster as its poster's image", () => {
+    renderGallery([...images(2), MEDIA[1]!], 2)
+
+    expect(grid().queryByLabelText('Table turning')).toBeNull()
+    expect(grid().getByRole('img', { name: 'Table turning' })).toHaveAttribute(
+      'src',
+      '/table-poster.jpg'
+    )
+  })
+
+  it('moves the focus to the first tile Load more shows', async () => {
+    const user = userEvent.setup()
+    renderGallery(images(8), 6)
+
+    grid().getByRole('button', { name: 'Load more photos' }).focus()
+    await user.keyboard('{Enter}')
+
+    expect(
+      grid().getByRole('button', { name: 'Open image in lightbox: Table 7' })
+    ).toHaveFocus()
+  })
+
+  it('moves the focus to a video Load more shows first', async () => {
+    const user = userEvent.setup()
+    renderGallery([...images(2), MEDIA[1]!], 2)
+
+    grid().getByRole('button', { name: 'Load more photos' }).focus()
+    await user.keyboard('{Enter}')
+
+    expect(grid().getByLabelText('Table turning')).toHaveFocus()
   })
 
   it('has no axe violations', async () => {
