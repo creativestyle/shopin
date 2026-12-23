@@ -16,7 +16,7 @@ import {
   LOCALE_CONFIG,
   SEARCH_PARAM_ORDER_NUMBER,
   SORT_OPTIONS,
-  type SortOption,
+  type ListingSortOption,
 } from '@config/constants'
 import { BFF_URL, STOREFRONT_URL } from '../../config'
 import { INJECTED_FAULT_MESSAGE } from '../../fault-proxy/server'
@@ -366,7 +366,7 @@ export const categoryPage = {
   sortMenu: (page: Page) => page.getByRole('listbox'),
   /** The options of the open sort menu, in the order it lists them. */
   sortOptions: (page: Page) => categoryPage.sortMenu(page).getByRole('option'),
-  sortOption: (page: Page, option: SortOption) =>
+  sortOption: (page: Page, option: ListingSortOption) =>
     page.getByRole('option', { name: sortLabel(option), exact: true }),
   allFilters: (page: Page) =>
     layout.main(page).getByRole('button', {
@@ -457,7 +457,7 @@ export async function expectFilteredList(
 }
 
 /** A sort order's label, as the sort menu shows it. */
-export const sortLabel = (option: SortOption) =>
+export const sortLabel = (option: ListingSortOption) =>
   t(`productCollection.sorting.${option}`)
 
 /** Opens the sort menu of a category or the search page. */
@@ -469,7 +469,7 @@ export async function openSortMenu(page: Page) {
 }
 
 /** Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows. */
-export async function chooseSort(page: Page, option: SortOption) {
+export async function chooseSort(page: Page, option: ListingSortOption) {
   await openSortMenu(page)
   await categoryPage.sortOption(page, option).click()
   await expect(categoryPage.sortBy(page)).toHaveText(sortLabel(option))

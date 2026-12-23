@@ -2,7 +2,7 @@ import {
   ITEMS_PER_PAGE,
   MIN_PAGE,
   defaultSort,
-  type SortOption,
+  type ListingSortOption,
 } from '@config/constants'
 import {
   ProductCollectionPageResponse,
@@ -19,7 +19,7 @@ import type { BffCacheOptions } from '@/lib/bff/bff-cache-options'
 export interface ProductCollectionPageOptions {
   page?: number
   limit?: number
-  sort?: SortOption
+  sort?: ListingSortOption
   filters?: Filters
   saleOnly?: boolean
   priceMin?: number

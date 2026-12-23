@@ -5,12 +5,16 @@ import {
   PriceMaxSchema,
   sortSchema,
 } from '@core/contracts/product-collection/product-collection-page'
-import { MIN_PAGE, defaultSort, type SortOption } from '@config/constants'
+import {
+  MIN_PAGE,
+  defaultSort,
+  type ListingSortOption,
+} from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 
 export type PlpSearchParams = {
   page: number
-  sort: SortOption
+  sort: ListingSortOption
   filters: Filters | undefined
   saleOnly: boolean
   priceMin: number | undefined

@@ -1,5 +1,6 @@
 // Sorting through the BFF on the mock's commerce: each offered sort comes back in the order its label says, and a
 // missing, unknown, repeated or not offered `sort` falls back to the listing's default instead of failing the request.
+// Best-selling: the mock's units sold (its README), on the category that lists its best-seller fixtures alone.
 import { after, before, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -21,7 +22,12 @@ Object.assign(process.env, {
 
 const require = createRequire(import.meta.url)
 const wiring = require('@config/shop')
-const { SORT_OPTIONS, defaultSort } = require('@config/constants')
+const {
+  OPTIONAL_SORT_OPTIONS,
+  SORT_OPTIONS,
+  SORT_OPTIONS_BY_LISTING,
+  defaultSort,
+} = require('@config/constants')
 const CASES = onlyTheMock(wiring, ['commerce'])
 const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
 
@@ -144,6 +150,50 @@ test(
     assert.equal(
       await sortHandedOver('search', `sort=${SORT_OPTIONS.NEWEST}`),
       SORT_OPTIONS.NEWEST
+    )
+  }
+)
+
+const BEST_SELLERS = '/bff/productCollection/slug/e2e-best-sellers/page'
+const bestSellers = async (query = '') => {
+  const { body } = await request(app.getHttpServer())
+    .get(`${BEST_SELLERS}${query}`)
+    .expect(200)
+  return body
+}
+const slugs = (body) => body.productList.map(({ slug }) => slug)
+
+test(
+  'collection: sort=best-selling lists the most units sold first, a tie in its unsorted order',
+  CASES,
+  async () => {
+    const sorted = slugs(
+      await bestSellers(`?sort=${OPTIONAL_SORT_OPTIONS.BEST_SELLING}`)
+    )
+    assert.deepEqual(sorted, [
+      'e2e-units-most',
+      'e2e-units-tie-newer',
+      'e2e-units-tie-older',
+      'e2e-units-fewest',
+    ])
+    assert.notDeepEqual(slugs(await bestSellers()), sorted)
+  }
+)
+
+test(
+  'collection: offers best-selling, the mock sorting by it, after newest',
+  CASES,
+  async () => {
+    assert.deepEqual(
+      (await bestSellers()).sorts,
+      SORT_OPTIONS_BY_LISTING.category
+    )
+    assert.equal(
+      await sortHandedOver(
+        'collection',
+        `sort=${OPTIONAL_SORT_OPTIONS.BEST_SELLING}`
+      ),
+      OPTIONAL_SORT_OPTIONS.BEST_SELLING
     )
   }
 )

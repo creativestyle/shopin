@@ -11,7 +11,7 @@ import {
   MIN_PAGE,
   defaultSort,
   PRODUCT_COLLECTION_PAGE_REVALIDATE_SECONDS,
-  type SortOption,
+  type ListingSortOption,
 } from '@config/constants'
 
 export const getProductCollectionPage = cache(
@@ -19,7 +19,7 @@ export const getProductCollectionPage = cache(
     slug: string,
     page: number = MIN_PAGE,
     limit: number = ITEMS_PER_PAGE,
-    sort: SortOption = defaultSort('category'),
+    sort: ListingSortOption = defaultSort('category'),
     filters?: Filters,
     saleOnly: boolean = false,
     priceMin?: number,

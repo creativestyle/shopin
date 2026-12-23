@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic'
 import type { Facet } from '@core/contracts/product-collection/facet'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
-import type { Listing, SortOption } from '@config/constants'
+import type { Listing, ListingSortOption } from '@config/constants'
 import { cn } from '@/lib/utils'
 import { useHasMounted } from '@/hooks/use-has-mounted'
 
@@ -18,7 +18,8 @@ const ProductCollectionToolbar = dynamic(
 
 interface ProductCollectionToolbarWrapperProps {
   listing: Listing
-  currentSort: SortOption
+  sorts: readonly ListingSortOption[]
+  currentSort: ListingSortOption
   facets?: Facet[]
   currentFilters?: Filters
   saleOnly?: boolean

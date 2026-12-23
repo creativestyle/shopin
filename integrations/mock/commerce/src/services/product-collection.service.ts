@@ -8,8 +8,10 @@ import {
   buildCategoryPath,
   ITEMS_PER_PAGE,
   MIN_PAGE,
+  OPTIONAL_SORT_OPTIONS,
   defaultSort,
-  type SortOption,
+  type ListingSortOption,
+  type OptionalSortOption,
 } from '@config/constants'
 import { generateSeed } from '../helpers/generateSeed'
 import {
@@ -27,6 +29,7 @@ import {
   withStoreCardData,
   CURRENCY_PRICES,
   withCurrencyCardPrice,
+  BEST_SELLERS,
   type ProductCardWithAttributes,
 } from '../generators'
 import {
@@ -35,8 +38,19 @@ import {
   sortProductCards,
 } from '../helpers/product-card-filters'
 
+/** Categories that list their fixtures alone, so their price range and order are the fixtures' */
+const FIXTURES_ONLY: readonly string[] = [
+  CURRENCY_PRICES.categorySlug,
+  BEST_SELLERS.categorySlug,
+]
+
 @Injectable()
 export class ProductCollectionService {
+  /** Best-selling by the units sold in the mock's data */
+  readonly sorts: readonly OptionalSortOption[] = [
+    OPTIONAL_SORT_OPTIONS.BEST_SELLING,
+  ]
+
   constructor(
     @Inject(MOCK_API) private readonly mockApi: MockApi,
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider
@@ -46,7 +60,7 @@ export class ProductCollectionService {
     requestedSlug: string,
     page: number = MIN_PAGE,
     limit: number = ITEMS_PER_PAGE,
-    sort: SortOption = defaultSort('category'),
+    sort: ListingSortOption = defaultSort('category'),
     filters?: Filters,
     saleOnly: boolean = false,
     priceMin?: number,
@@ -70,11 +84,9 @@ export class ProductCollectionService {
     )
 
     faker.seed(generateSeed(`${productCollectionSlug}-all`))
-    // The currency fixtures alone, so its range and order are theirs
-    const generatedProducts =
-      productCollectionSlug === CURRENCY_PRICES.categorySlug
-        ? []
-        : createShopinProductCardList(faker, 100)
+    const generatedProducts = FIXTURES_ONLY.includes(productCollectionSlug)
+      ? []
+      : createShopinProductCardList(faker, 100)
     const allProducts = [
       ...this.fixtureProducts(productCollectionSlug),
       ...generatedProducts,
@@ -153,6 +165,15 @@ export class ProductCollectionService {
         CURRENCY_PRICES.chair,
         CURRENCY_PRICES.lamp,
         CURRENCY_PRICES.desk,
+      ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
+    }
+    if (slug === BEST_SELLERS.categorySlug) {
+      // Newest first, in neither best-selling order nor its reverse; the tie keeps this order
+      return [
+        BEST_SELLERS.fewest,
+        BEST_SELLERS.tieNewer,
+        BEST_SELLERS.most,
+        BEST_SELLERS.tieOlder,
       ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
     }
     if (slug === STORE_PRODUCT_DATA.categorySlug) {

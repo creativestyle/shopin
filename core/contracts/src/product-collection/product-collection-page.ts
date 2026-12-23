@@ -8,9 +8,12 @@ import {
   MIN_PAGE,
   MIN_ITEMS_PER_PAGE,
   MAX_ITEMS_PER_PAGE,
+  OPTIONAL_SORT_OPTIONS,
   SORT_OPTIONS_BY_LISTING,
   defaultSort,
   type Listing,
+  type ListingSortOption,
+  type OptionalSortOption,
 } from '@config/constants'
 
 export const ProductCollectionPageResponseSchema = PageResponseSchema.extend({
@@ -22,6 +25,8 @@ export const ProductCollectionPageResponseSchema = PageResponseSchema.extend({
   currentCategoryId: z.string().optional(),
   categoryName: z.string().optional(),
   slugByLocale: z.record(z.string(), z.string()).optional(),
+  /** The sorts the listing offers, in menu order; without them, those of offeredSorts('category') */
+  sorts: z.array(z.enum(SORT_OPTIONS_BY_LISTING.category)).optional(),
 })
 
 export type ProductCollectionPageResponse = z.infer<
@@ -51,6 +56,29 @@ export const LimitSchema = z.coerce
 // Schema for a listing's sort parameter: a missing, unknown, repeated or not offered value falls back to its default
 export const sortSchema = (listing: Listing) =>
   z.enum(SORT_OPTIONS_BY_LISTING[listing]).catch(defaultSort(listing))
+
+const OPTIONAL_SORTS: readonly string[] = Object.values(OPTIONAL_SORT_OPTIONS)
+
+type ListingSorts<L extends Listing> =
+  (typeof SORT_OPTIONS_BY_LISTING)[L][number]
+
+/** The sorts a listing offers, in menu order: every one it can offer, but the optional ones not in `optional` */
+export const offeredSorts = <L extends Listing>(
+  listing: L,
+  optional: readonly OptionalSortOption[] = []
+): ListingSorts<L>[] =>
+  (SORT_OPTIONS_BY_LISTING[listing] as readonly ListingSorts<L>[]).filter(
+    (sort) =>
+      !OPTIONAL_SORTS.includes(sort) ||
+      (optional as readonly string[]).includes(sort)
+  )
+
+/** `sort` when it is one of the `offered`, else the listing's default */
+export const offeredSort = (
+  listing: Listing,
+  offered: readonly ListingSortOption[],
+  sort: ListingSortOption
+): ListingSortOption => (offered.includes(sort) ? sort : defaultSort(listing))
 
 // Base filters schema - Record of attribute name to array of selected values
 const FiltersRecordSchema = z.record(z.string(), z.array(z.string()))

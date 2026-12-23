@@ -4,8 +4,12 @@ import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { StandardContainer } from '@/components/ui/standard-container'
 import { PageErrorState } from '@/components/page-error-state'
 import { ProductCollectionContent } from './product-collection-content'
-import type { Filters } from '@core/contracts/product-collection/product-collection-page'
-import { ITEMS_PER_PAGE, type SortOption } from '@config/constants'
+import {
+  offeredSort,
+  offeredSorts,
+  type Filters,
+} from '@core/contracts/product-collection/product-collection-page'
+import { ITEMS_PER_PAGE, type ListingSortOption } from '@config/constants'
 import { getTranslations } from 'next-intl/server'
 import { getPageError } from '@/lib/error-translation-keys'
 import { HttpError } from '@/lib/error-utils'
@@ -17,7 +21,7 @@ interface ProductCollectionPageProps {
   slug: string
   locale: string
   page: number
-  sort: SortOption
+  sort: ListingSortOption
   filters?: Filters
   saleOnly?: boolean
   priceMin?: number
@@ -73,6 +77,9 @@ export async function ProductCollectionPage({
   }
 
   const totalPages = Math.ceil(productCollectionData.total / ITEMS_PER_PAGE)
+  const sorts = productCollectionData.sorts ?? offeredSorts('category')
+  // The sort the BFF listed by: the URL's when the category offers it, else the default
+  const currentSort = offeredSort('category', sorts, sort)
   const pageTitle = productCollectionData.categoryName ?? slug
   const tCommon = await getTranslations('common')
   const breadcrumbJsonLd = buildBreadcrumbJsonLd({
@@ -96,7 +103,8 @@ export async function ProductCollectionPage({
         priceRange={productCollectionData.priceRange}
         categoryTree={productCollectionData.categoryTree}
         currentCategoryId={productCollectionData.currentCategoryId}
-        currentSort={sort}
+        sorts={sorts}
+        currentSort={currentSort}
         currentFilters={filters}
         currentPage={page}
         totalPages={totalPages}

@@ -74,7 +74,11 @@ import type {
   OrdersResponse,
 } from '@core/contracts/order/order'
 import type { CreateReturnRequest } from '@core/contracts/order/return'
-import type { SortOption } from '@config/constants'
+import type {
+  ListingSortOption,
+  OptionalSortOption,
+  SortOption,
+} from '@config/constants'
 import type {
   WishlistResponse,
   AddToWishlistRequest,
@@ -116,12 +120,14 @@ export interface ProductSearchService {
  * Handles retrieval of products organized by category, including breadcrumb navigation.
  */
 export interface ProductCollectionService {
+  /** The optional sorts (`OPTIONAL_SORT_OPTIONS`) it implements; it is never asked for another one. None: no optional sort */
+  readonly sorts?: readonly OptionalSortOption[]
   /**
    * Fetches a paginated product collection by slug.
    * @param productCollectionSlug - The category slug to fetch products for
    * @param page - Page number (1-indexed) for pagination
    * @param limit - Maximum number of products to return per page
-   * @param sort - Sort option for ordering results
+   * @param sort - Sort option for ordering results: one every integration implements, or one of `sorts`
    * @param filters - Optional filters to apply to the search
    * @param saleOnly - When true, only return discounted products
    * @param priceMin - Minimum price in cents (optional)
@@ -132,7 +138,7 @@ export interface ProductCollectionService {
     productCollectionSlug: string,
     page: number,
     limit: number,
-    sort?: SortOption,
+    sort?: ListingSortOption,
     filters?: Filters,
     saleOnly?: boolean,
     priceMin?: number,

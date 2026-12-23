@@ -24,8 +24,9 @@ import {
   MIN_PAGE,
   MIN_ITEMS_PER_PAGE,
   MAX_ITEMS_PER_PAGE,
+  OPTIONAL_SORT_OPTIONS,
   SORT_OPTIONS_BY_LISTING,
-  type SortOption,
+  type ListingSortOption,
 } from '@config/constants'
 
 @Controller('productCollection')
@@ -58,7 +59,7 @@ export class ProductCollectionController {
     name: 'sort',
     required: false,
     type: String,
-    description: `Sort option (${SORT_OPTIONS_BY_LISTING.category.join(', ')})`,
+    description: `Sort option (${SORT_OPTIONS_BY_LISTING.category.join(', ')}); ${Object.values(OPTIONAL_SORT_OPTIONS).join(', ')} only where the commerce integration sorts by it, else the default`,
   })
   @ApiQuery({
     name: 'filters',
@@ -90,7 +91,7 @@ export class ProductCollectionController {
     productCollectionSlug: string,
     @ZodQuery(PageSchema, 'page') page: number,
     @ZodQuery(LimitSchema, 'limit') limit: number,
-    @ZodQuery(sortSchema('category'), 'sort') sort: SortOption,
+    @ZodQuery(sortSchema('category'), 'sort') sort: ListingSortOption,
     @ZodQuery(FiltersSchema, 'filters') filters: Filters,
     @ZodQuery(SaleOnlySchema, 'saleOnly') saleOnly: boolean,
     @ZodQuery(PriceMinSchema, 'priceMin') priceMin: number | undefined,

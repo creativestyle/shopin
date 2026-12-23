@@ -1,8 +1,12 @@
-import { SORT_OPTIONS, type SortOption } from '@config/constants'
+import {
+  OPTIONAL_SORT_OPTIONS,
+  SORT_OPTIONS,
+  type ListingSortOption,
+} from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import { currencyMinorUnits } from '@core/contracts/core/currency-minor-units'
-import type { ProductCardWithAttributes } from '../generators'
+import { unitsSold, type ProductCardWithAttributes } from '../generators'
 
 export interface ProductCardFilterOptions {
   filters?: Filters
@@ -96,12 +100,12 @@ export function filterProductCards(
 }
 
 /**
- * Orders the cards by price or name. The mock has no creation dates: its catalogue is generated newest
+ * Orders the cards by price, name or units sold. The mock has no creation dates: its catalogue is generated newest
  * first, so `newest` keeps the generated order.
  */
 export function sortProductCards(
   products: ProductCardWithAttributes[],
-  sort: SortOption
+  sort: ListingSortOption
 ): ProductCardWithAttributes[] {
   const byPrice =
     (direction: 1 | -1) =>
@@ -123,6 +127,9 @@ export function sortProductCards(
       return [...products].sort((a, b) => a.name.localeCompare(b.name))
     case SORT_OPTIONS.NAME_DESC:
       return [...products].sort((a, b) => b.name.localeCompare(a.name))
+    case OPTIONAL_SORT_OPTIONS.BEST_SELLING:
+      // Equal units keep the generated order, newest first
+      return [...products].sort((a, b) => unitsSold(b) - unitsSold(a))
     case SORT_OPTIONS.BEST_MATCH:
     case SORT_OPTIONS.NEWEST:
       return products

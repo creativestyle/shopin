@@ -39,6 +39,8 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     noMatchTerm: 'zzzqx',
     // Only the SHOPin Baby Grand Piano: its search keyword is "boudoir grand" in en-US
     searchSynonym: { term: 'baby', synonym: 'boudoir' },
+    // Best-selling only with the commerce options' bestSellingDays, which `npm run use` leaves out
+    optionalSorts: [],
     browse: {
       navigationItem: 'Accessories',
       categoryPath: '/c/accessories',
@@ -77,6 +79,8 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     noMatchTerm: 'zzzqx',
     // Only the SHOPin Baby Grand: its search keyword is "Stutzflügel" in de-DE
     searchSynonym: { term: 'baby', synonym: 'stutzflügel' },
+    // Best-selling only with the commerce options' bestSellingDays, which `npm run use` leaves out
+    optionalSorts: [],
     browse: {
       navigationItem: 'Zubehör',
       categoryPath: '/c/accessories',

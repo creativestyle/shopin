@@ -15,6 +15,7 @@ import {
   SEARCH_PARAM_PAGE,
   MIN_PAGE,
   MIN_SEARCH_QUERY_LENGTH,
+  SORT_OPTIONS_BY_LISTING,
 } from '@config/constants'
 import { Button } from '@/components/ui/button'
 import { ErrorDisplay } from '@/components/ui/error-display'
@@ -82,6 +83,7 @@ export function SearchResultsContent({
 
       <ProductCollectionToolbarWrapper
         listing='search'
+        sorts={SORT_OPTIONS_BY_LISTING.search}
         currentSort={currentSort}
         facets={results?.facets}
         currentFilters={currentFilters}

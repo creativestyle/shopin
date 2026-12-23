@@ -1,14 +1,17 @@
 /**
  * Sorting a category or search results: the sort menu offers only the orders the listing can sort by (best match
- * only on search, where there is a query to match), and the control's accessible name says both what it does and
- * the order the list is in, the listing's default at first.
+ * only on search, where there is a query to match; best-selling only on a category whose integration sorts by it),
+ * and the control's accessible name says both what it does and the order the list is in, the listing's default at
+ * first.
  */
 
 import {
   SORT_OPTIONS_BY_LISTING,
   defaultSort,
   type Listing,
+  type ListingSortOption,
 } from '@config/constants'
+import { offeredSorts } from '@core/contracts/product-collection/product-collection-page'
 import { expect, test } from '../support/fixtures'
 import { t } from '../support/i18n'
 import {
@@ -25,6 +28,11 @@ const LISTING_ROUTES: Record<Listing, string> = {
   search: ROUTES.search(TEST_DATA.searchTerm),
 }
 
+const OFFERED_SORTS: Record<Listing, readonly ListingSortOption[]> = {
+  category: offeredSorts('category', TEST_DATA.optionalSorts),
+  search: SORT_OPTIONS_BY_LISTING.search,
+}
+
 test.describe('Sorting', { tag: '@browse' }, () => {
   for (const [listing, route] of Object.entries(LISTING_ROUTES) as Array<
     [Listing, string]
@@ -39,7 +47,7 @@ test.describe('Sorting', { tag: '@browse' }, () => {
         await openSortMenu(page)
 
         await expect(categoryPage.sortOptions(page)).toHaveText(
-          SORT_OPTIONS_BY_LISTING[listing].map(sortLabel)
+          OFFERED_SORTS[listing].map(sortLabel)
         )
       }
     )

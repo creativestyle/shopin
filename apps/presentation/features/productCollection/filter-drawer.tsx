@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/accordion'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-button'
 import { Switch } from '@/components/ui/switch'
-import { FILTER_RESET_PARAMS, type SortOption } from '@config/constants'
+import { FILTER_RESET_PARAMS, type ListingSortOption } from '@config/constants'
 import type { Facet } from '@core/contracts/product-collection/facet'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
@@ -30,9 +30,9 @@ interface FilterDrawerProps {
   id?: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  currentSort: SortOption
+  currentSort: ListingSortOption
   /** The sorts this listing offers, labelled, in menu order. */
-  sortOptions: { value: SortOption; label: string }[]
+  sortOptions: { value: ListingSortOption; label: string }[]
   currentSortLabel: string
   facets: Facet[]
   currentFilters?: Filters

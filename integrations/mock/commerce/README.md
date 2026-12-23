@@ -44,6 +44,8 @@ The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.
 
 Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
 
+Category pages also sort best-selling (`sorts` of its collection service): by units sold, most first, equal ones in their unsorted order (newest first). The units are fixed data (`unitsSold` in `src/generators/shopin-best-sellers.ts`); the mock's own orders do not change them. A generated product's units come from its id. The four products of `BEST_SELLERS` are the only ones listed on `e2e-best-sellers`: `e2e-units-most` sold 40, `e2e-units-tie-newer` and `e2e-units-tie-older` 25 each, `e2e-units-fewest` 5. Unsorted they list fewest, tie-newer, most, tie-older, in neither best-selling order nor its reverse, so best-selling lists most, tie-newer, tie-older, fewest (the commerce contract suite checks it there).
+
 Orders are placed `Open` with no delivery. Shipping is a back-office step: with `MOCK_COMMERCE_TEST_HOOKS=true`,
 `POST /bff/mock-commerce/orders/<order id>/ship` with `{ "deliveries": 1 }` or `{ "deliveries": 2 }` ships the order
 (`shipOrder` in `src/test-hooks`): one delivery with all its items and a DHL parcel with a tracking link, or two, the

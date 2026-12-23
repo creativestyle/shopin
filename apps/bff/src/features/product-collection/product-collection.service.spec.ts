@@ -1,5 +1,10 @@
 import { ProductCollectionService } from '../product-collection/product-collection.service'
-import { ITEMS_PER_PAGE, SORT_OPTIONS } from '@config/constants'
+import {
+  ITEMS_PER_PAGE,
+  OPTIONAL_SORT_OPTIONS,
+  SORT_OPTIONS,
+  SORT_OPTIONS_BY_LISTING,
+} from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 
 interface ProductServicePort {
@@ -13,6 +18,7 @@ interface ProductServicePort {
 }
 
 interface ProductCollectionServicePort {
+  sorts?: readonly string[]
   getProductCollection: (
     k: string,
     page: number,
@@ -87,6 +93,41 @@ describe('ProductCollectionService', () => {
       categoryName: undefined,
       slugByLocale: undefined,
       seo: { metaDescription: 'Category description' },
+      sorts: SORT_OPTIONS_BY_LISTING.category.filter(
+        (sort) => sort !== OPTIONAL_SORT_OPTIONS.BEST_SELLING
+      ),
+    })
+  })
+
+  describe('best-selling', () => {
+    const answer = { productList: [], breadcrumb: [], total: 0 }
+    const listSorted = async (sorts?: readonly string[]) => {
+      const getProductCollection = jest.fn().mockResolvedValue(answer)
+      factory.getServices.mockReturnValue({
+        productService: {} as ProductServicePort,
+        productCollectionService: { sorts, getProductCollection },
+      })
+      const page = await service.getProductCollectionPage(
+        'c1',
+        1,
+        ITEMS_PER_PAGE,
+        OPTIONAL_SORT_OPTIONS.BEST_SELLING
+      )
+      return { page, handedOver: getProductCollection.mock.calls[0][3] }
+    }
+
+    it('is offered and handed over where the integration sorts by it', async () => {
+      const { page, handedOver } = await listSorted([
+        OPTIONAL_SORT_OPTIONS.BEST_SELLING,
+      ])
+      expect(handedOver).toBe(OPTIONAL_SORT_OPTIONS.BEST_SELLING)
+      expect(page.sorts).toEqual(SORT_OPTIONS_BY_LISTING.category)
+    })
+
+    it('is neither offered nor handed over where it does not, which lists newest first', async () => {
+      const { page, handedOver } = await listSorted()
+      expect(handedOver).toBe(SORT_OPTIONS.NEWEST)
+      expect(page.sorts).not.toContain(OPTIONAL_SORT_OPTIONS.BEST_SELLING)
     })
   })
 })

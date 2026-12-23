@@ -59,6 +59,8 @@ export interface CommerceContractTarget {
   deliverOrder?(orderId: string): Promise<void>
   /** A collection priced otherwise in other currencies, and the shopper's currency; without one, the price checks are skipped */
   currencyPriced?: { slug: string; currency: string }
+  /** A collection whose products sold different numbers of units, and the slugs best-selling lists first, most sold first; without one, best-selling is not checked */
+  bestSellers?: { slug: string; slugs: string[] }
 }
 
 const REFUSED = Symbol('refused')
@@ -338,6 +340,55 @@ async function currencyPrices(
   })
 }
 
+const BEST_SELLING = 'best-selling'
+
+/** Best-selling lists the collection's best sellers first, in their order, and its pages neither repeat nor skip one */
+async function bestSelling(
+  check: ReturnType<typeof checker>,
+  collections: CatalogServices['productCollectionService'],
+  { slug, slugs }: { slug: string; slugs: string[] }
+) {
+  const list = (page: number, limit: number) =>
+    collections.getProductCollection(slug, page, limit, BEST_SELLING)
+  const whole = await check('getProductCollection', undefined, async () => {
+    expect(
+      collections.sorts?.includes(BEST_SELLING),
+      'a best-selling collection is named, but the port does not offer best-selling'
+    )
+    const [sorted, unsorted] = await Promise.all([
+      list(1, WHOLE_COLLECTION),
+      collections.getProductCollection(slug, 1, WHOLE_COLLECTION),
+    ])
+    const order = sorted.productList.map((card) => card.slug)
+    expect(
+      order.slice(0, slugs.length).join() === slugs.join(),
+      `best-selling does not list ${slugs.join(', ')} first, in that order`
+    )
+    expect(
+      unsorted.productList.map((card) => card.slug).join() !== order.join(),
+      'the collection lists unsorted in its best-selling order, so the sort cannot show'
+    )
+    return order
+  })
+  if (!whole) {
+    return
+  }
+  await check('getProductCollection', undefined, async () => {
+    const paged: string[] = []
+    for (let page = 1; paged.length < whole.length; page++) {
+      const cards = (await list(page, COLLECTION_PAGE)).productList
+      if (!cards.length) {
+        break
+      }
+      paged.push(...cards.map((card) => card.slug))
+    }
+    expect(
+      paged.join() === whole.join(),
+      `best-selling pages of ${COLLECTION_PAGE} repeat or skip a product`
+    )
+  })
+}
+
 /**
  * A cart of 3 of the product, 2 to one address and 1 to another, each with its own delivery method, then on one
  * address again. Only for a port that has the split methods and a cart that says it is `splittable`.
@@ -567,6 +618,7 @@ export async function commerceContract({
   limitedStockSlug,
   deliverOrder,
   currencyPriced,
+  bestSellers,
 }: CommerceContractTarget): Promise<string[]> {
   const problems: string[] = []
   const check = checker(problems)
@@ -576,6 +628,9 @@ export async function commerceContract({
   }
   if (currencyPriced) {
     await currencyPrices(check, s.productCollectionService, currencyPriced)
+  }
+  if (bestSellers) {
+    await bestSelling(check, s.productCollectionService, bestSellers)
   }
 
   // A new guest and customer each run: the suite may run several times against one platform

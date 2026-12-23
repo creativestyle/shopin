@@ -49,7 +49,10 @@ The types guide each method: the service interfaces in `core/contracts` say what
 answer must parse with its schema. Optional schema fields may stay empty; the storefront then leaves that part out.
 The storefront offers every sort in `SORT_OPTIONS` (`config/constants/src/sorting.ts`; `best-match` is relevance to the
 search query, offered only by search, see `SORT_OPTIONS_BY_LISTING`): implement each one, in
-an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort.
+an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort. The optional ones
+(`OPTIONAL_SORT_OPTIONS`: `best-selling`, by units sold in a recent period) are offered on category listings only when
+the collection service names them in its `sorts`; it is never asked for one it does not name, and a URL that asks for
+one gets the listing's default.
 
 The cart and order summary shows the money fields as rows that add up to `grandTotal`, all amounts tax-inclusive
 (gross): `subtotal` (the items at their price before cart discounts; sale prices are already in it) minus

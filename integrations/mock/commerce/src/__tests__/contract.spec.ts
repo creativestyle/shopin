@@ -9,7 +9,7 @@ import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
 import { commerceContract } from '@core/integration-kit/testing'
 import { MockApiModule, deliverOrder, integration, shipOrder } from '..'
-import { CURRENCY_PRICES, STOCK_PRODUCTS } from '../generators'
+import { BEST_SELLERS, CURRENCY_PRICES, STOCK_PRODUCTS } from '../generators'
 import { orderStore } from '../services/order.service'
 
 let owner: CommerceOwner | undefined
@@ -66,6 +66,15 @@ async function contract(
     currencyPriced: {
       slug: CURRENCY_PRICES.categorySlug,
       currency: CURRENCIES[shopper],
+    },
+    bestSellers: {
+      slug: BEST_SELLERS.categorySlug,
+      slugs: [
+        BEST_SELLERS.most,
+        BEST_SELLERS.tieNewer,
+        BEST_SELLERS.tieOlder,
+        BEST_SELLERS.fewest,
+      ],
     },
     deliverOrder: async (orderId) => {
       shipOrder(orderId, 1)
@@ -339,6 +348,66 @@ const sabotages: Sabotage[] = [
       }
     },
     'a price range in other decimal places than the cards',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = (slug, page, limit, sort, ...rest) =>
+        getProductCollection.call(
+          collections,
+          slug,
+          page,
+          limit,
+          sort === 'best-selling' ? undefined : sort,
+          ...rest
+        )
+    },
+    'ignores best-selling',
+  ],
+  [
+    'getProductCollection',
+    (s) => {
+      // as ties ordered anew on each request: a later page repeats a product and skips another
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = async (slug, page, limit, ...rest) => {
+        const found = await getProductCollection.call(
+          collections,
+          slug,
+          page,
+          limit,
+          ...rest
+        )
+        if (rest[0] !== 'best-selling' || page === 1) {
+          return found
+        }
+        const first = await getProductCollection.call(
+          collections,
+          slug,
+          1,
+          limit,
+          ...rest
+        )
+        return {
+          ...found,
+          productList: [
+            first.productList.at(-1)!,
+            ...found.productList.slice(1),
+          ],
+        }
+      }
+    },
+    'best-selling pages that repeat a product',
+  ],
+  [
+    'getProductCollection',
+    (s) =>
+      Object.defineProperty(s.productCollectionService, 'sorts', {
+        value: undefined,
+      }),
+    'no best-selling for its best-selling collection',
   ],
   [
     'getProduct',

@@ -8,11 +8,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select'
-import {
-  SORT_OPTIONS_BY_LISTING,
-  type Listing,
-  type SortOption,
-} from '@config/constants'
+import type { Listing, ListingSortOption } from '@config/constants'
 import type { Facet } from '@core/contracts/product-collection/facet'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
@@ -28,7 +24,9 @@ const VISIBLE_FACETS_COUNT = 3
 
 interface ProductCollectionToolbarProps {
   listing: Listing
-  currentSort: SortOption
+  /** The sorts the listing offers, in menu order */
+  sorts: readonly ListingSortOption[]
+  currentSort: ListingSortOption
   facets?: Facet[]
   currentFilters?: Filters
   saleOnly?: boolean
@@ -43,6 +41,7 @@ interface ProductCollectionToolbarProps {
 
 export function ProductCollectionToolbar({
   listing,
+  sorts,
   currentSort,
   facets = [],
   currentFilters = {},
@@ -65,7 +64,7 @@ export function ProductCollectionToolbar({
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
   const filterButtonRef = useRef<HTMLButtonElement>(null)
 
-  const sortOptions = SORT_OPTIONS_BY_LISTING[listing].map((option) => ({
+  const sortOptions = sorts.map((option) => ({
     value: option,
     label: t(`sorting.${option}` as Parameters<typeof t>[0]),
   }))

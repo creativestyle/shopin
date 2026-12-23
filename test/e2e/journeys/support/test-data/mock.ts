@@ -1,3 +1,4 @@
+import { OPTIONAL_SORT_OPTIONS } from '@config/constants'
 import type { IntegrationTestData } from './types'
 
 // Fixture codes of the mock cart: a fixed 10.00 off the items, 5.00 off the total, 2.00 off shipping
@@ -67,6 +68,8 @@ export const MOCK_DATA: IntegrationTestData = {
     noMatchTerm: 'zzzqx',
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
     searchSynonym: { term: 'pants', synonym: 'trousers' },
+    // The mock's units sold (integrations/mock/commerce)
+    optionalSorts: [OPTIONAL_SORT_OPTIONS.BEST_SELLING],
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,
@@ -120,6 +123,8 @@ export const MOCK_DATA: IntegrationTestData = {
     noMatchTerm: 'zzzqx',
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
     searchSynonym: { term: 'hose', synonym: 'beinkleid' },
+    // The mock's units sold (integrations/mock/commerce)
+    optionalSorts: [OPTIONAL_SORT_OPTIONS.BEST_SELLING],
     cmsPagePath: '/about',
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,

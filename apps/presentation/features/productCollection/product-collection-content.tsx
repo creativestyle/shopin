@@ -8,7 +8,7 @@ import { AddToCart } from '@/features/cart/cart-add-to-cart'
 import { PaginationWrapper } from '@/components/ui/pagination-wrapper'
 import { ActiveFilters } from './components/active-filters'
 import { CategoryTree } from './components/category-tree'
-import type { SortOption } from '@config/constants'
+import type { ListingSortOption } from '@config/constants'
 import type {
   CategoryTreeNode,
   PriceRange,
@@ -23,7 +23,9 @@ interface ProductCollectionContentProps {
   priceRange?: PriceRange
   categoryTree?: CategoryTreeNode[]
   currentCategoryId?: string
-  currentSort: SortOption
+  /** The sorts the category offers, in menu order */
+  sorts: readonly ListingSortOption[]
+  currentSort: ListingSortOption
   currentFilters?: Filters
   currentPage: number
   totalPages: number
@@ -39,6 +41,7 @@ export function ProductCollectionContent({
   priceRange,
   categoryTree,
   currentCategoryId,
+  sorts,
   currentSort,
   currentFilters,
   currentPage,
@@ -67,6 +70,7 @@ export function ProductCollectionContent({
     <>
       <ProductCollectionToolbarWrapper
         listing='category'
+        sorts={sorts}
         currentSort={currentSort}
         facets={facets}
         currentFilters={currentFilters}

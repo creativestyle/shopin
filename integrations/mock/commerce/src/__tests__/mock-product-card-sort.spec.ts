@@ -1,27 +1,34 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { SORT_OPTIONS, SORT_OPTIONS_BY_LISTING } from '@config/constants'
-import type { ProductCardWithAttributes } from '../generators'
+import {
+  OPTIONAL_SORT_OPTIONS,
+  SORT_OPTIONS,
+  SORT_OPTIONS_BY_LISTING,
+} from '@config/constants'
+import { BEST_SELLERS, type ProductCardWithAttributes } from '../generators'
 import { sortProductCards } from '../helpers/product-card-filters'
 
 const card = (
   name: string,
+  slug: string,
   regularPriceInCents?: number,
   discountedPriceInCents?: number
 ) =>
   ({
     name,
+    slug,
     price:
       regularPriceInCents === undefined
         ? undefined
         : { regularPriceInCents, discountedPriceInCents, currency: 'EUR' },
   }) as ProductCardWithAttributes
 
+// Units sold: Delta 40, Alpha and Charlie 25 each, Bravo 5
 const CARDS = [
-  card('Bravo', 3000),
-  card('Alpha', 5000, 1000),
-  card('Delta'),
-  card('Charlie', 2000),
+  card('Bravo', BEST_SELLERS.fewest, 3000),
+  card('Alpha', BEST_SELLERS.tieNewer, 5000, 1000),
+  card('Delta', BEST_SELLERS.most),
+  card('Charlie', BEST_SELLERS.tieOlder, 2000),
 ]
 const names = (cards: ProductCardWithAttributes[]) =>
   cards.map(({ name }) => name)
@@ -65,6 +72,22 @@ describe('mock sortProductCards', () => {
 
   it('lists newest first by keeping the generated order, which is newest first', () => {
     assert.equal(sortProductCards(CARDS, SORT_OPTIONS.NEWEST), CARDS)
+  })
+
+  it('orders by units sold, most first, equal ones in the generated order', () => {
+    assert.deepEqual(
+      names(sortProductCards(CARDS, OPTIONAL_SORT_OPTIONS.BEST_SELLING)),
+      ['Delta', 'Alpha', 'Charlie', 'Bravo']
+    )
+    assert.deepEqual(
+      names(
+        sortProductCards(
+          [...CARDS].reverse(),
+          OPTIONAL_SORT_OPTIONS.BEST_SELLING
+        )
+      ),
+      ['Delta', 'Charlie', 'Alpha', 'Bravo']
+    )
   })
 
   it('lists best match in the order the search returned', () => {

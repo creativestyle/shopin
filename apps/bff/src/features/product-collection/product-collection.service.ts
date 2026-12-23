@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common'
-import type {
-  ProductCollectionPageResponse,
-  Filters,
+import {
+  offeredSort,
+  offeredSorts,
+  type ProductCollectionPageResponse,
+  type Filters,
 } from '@core/contracts/product-collection/product-collection-page'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
-import { defaultSort, type SortOption } from '@config/constants'
+import { defaultSort, type ListingSortOption } from '@config/constants'
 
 @Injectable()
 export class ProductCollectionService {
@@ -14,18 +16,20 @@ export class ProductCollectionService {
     productCollectionSlug: string,
     page: number,
     limit: number,
-    sort: SortOption = defaultSort('category'),
+    sort: ListingSortOption = defaultSort('category'),
     filters?: Filters,
     saleOnly: boolean = false,
     priceMin?: number,
     priceMax?: number
   ): Promise<ProductCollectionPageResponse> {
     const { productCollectionService } = this.dataSourceFactory.getServices()
+    // An optional sort only where the integration says it sorts by it
+    const sorts = offeredSorts('category', productCollectionService.sorts)
     const response = await productCollectionService.getProductCollection(
       productCollectionSlug,
       page,
       limit,
-      sort,
+      offeredSort('category', sorts, sort),
       filters,
       saleOnly,
       priceMin,
@@ -43,6 +47,7 @@ export class ProductCollectionService {
       categoryName: response.categoryName,
       slugByLocale: response.slugByLocale,
       seo: response.seo,
+      sorts,
     }
   }
 }
