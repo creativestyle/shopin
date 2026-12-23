@@ -18,10 +18,11 @@ function Tabs({
   )
 }
 
-function TabsList({
-  className,
-  ...props
-}: React.ComponentProps<typeof TabsPrimitive.List>) {
+// A tab list needs a name, so screen readers say what its tabs switch between
+type TabsListProps = React.ComponentProps<typeof TabsPrimitive.List> &
+  ({ 'aria-label': string } | { 'aria-labelledby': string })
+
+function TabsList({ className, ...props }: TabsListProps) {
   return (
     <HorizontalScroller className='border-b border-gray-200'>
       <TabsPrimitive.List

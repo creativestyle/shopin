@@ -31,6 +31,7 @@ export class CommerceSearchAdapter implements SearchProvider {
       facets: result.facets,
       priceRange: result.priceRange,
       total: result.total,
+      maxPageableResults: result.maxPageableResults,
     }
   }
 

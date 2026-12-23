@@ -19,7 +19,10 @@ import {
 } from '../helpers/product-collection-filters'
 import { CommercetoolsStores, type PriceSelection } from '../config/stores'
 import { assortmentFilter, withAssortment } from '../helpers/assortment'
-import { executeFacetedSearch } from '../helpers/faceted-search'
+import {
+  executeFacetedSearch,
+  SEARCH_RESULT_WINDOW,
+} from '../helpers/faceted-search'
 import { buildSearchTextQuery } from '../helpers/search-text-query'
 import { onSaleIn } from '../helpers/price-scope'
 import { mapProjectionsToCards } from '../mappers/search-results'
@@ -132,6 +135,7 @@ export class ProductSearchService {
       storeKey: this.stores.storeKey(currentLanguage),
       limit,
       offset,
+      searchWindow: true,
       filterableAttributes,
       assortment,
     })
@@ -141,6 +145,7 @@ export class ProductSearchService {
       facets: mappedFacets,
       priceRange,
       total,
+      maxPageableResults: SEARCH_RESULT_WINDOW,
     }
   }
 

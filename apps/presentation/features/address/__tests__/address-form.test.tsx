@@ -68,6 +68,27 @@ describe('AddressForm', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
+  it('uses an email input', () => {
+    renderForm()
+
+    expect(
+      screen.getByLabelText(`${NS}.fields.email`, { exact: false })
+    ).toHaveAttribute('type', 'email')
+  })
+
+  it('shows the shared message, not the browser one, for an invalid email', async () => {
+    const { onSubmit, user } = renderForm({
+      defaultValues: { ...validValues, email: 'jane.example.com' },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'submit' }))
+
+    expect(
+      await screen.findByText('common.errors.emailInvalid')
+    ).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   it('labels the salutation radio group', () => {
     renderForm()
 

@@ -35,7 +35,7 @@ import {
 
 test.describe(
   'Account: profile, addresses, password',
-  { tag: '@account' },
+  { tag: ['@account', '@sign-in'] },
   () => {
     freshAccountTest(
       'customer changes the name and sees it after a reload',
