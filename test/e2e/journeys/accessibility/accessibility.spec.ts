@@ -1,9 +1,9 @@
 /**
  * Accessibility: axe's WCAG 2.2 A and AA rules, and the contrast axe does not
  * measure, on the key pages (the not-found page among them) and the account
- * and order pages, with the main menu, the search and the add-to-cart sheet
- * open, and with form errors and a refused promo code shown. Any violation
- * fails.
+ * and order pages, with the main menu, the search, the filters and the
+ * add-to-cart sheet open, and with form errors and a refused promo code shown.
+ * Any violation fails.
  */
 
 import { expectNoAccessibilityViolations } from '../support/a11y'
@@ -27,18 +27,21 @@ import {
   applyPromoCode,
   authPages,
   cartPage,
+  categoryPage,
   changeEmailForm,
+  changePasswordForm,
   checkoutPages,
   expectDefaultAddress,
   expectEmailFormatError,
   expectOrderList,
   findProductUrl,
   notFoundPage,
+  openExpandedFilterDrawer,
+  openFacetDropdown,
   openMainMenu,
   openRoute,
   openSearch,
   orderDetailPage,
-  orderHistoryPage,
   productList,
   productPage,
   promoCodeSection,
@@ -50,6 +53,7 @@ import {
   INVALID_EMAIL,
   ROUTES,
   TEST_DATA,
+  TOO_SHORT_PASSWORD,
 } from '../support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
@@ -71,6 +75,32 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
 
     await expectNoAccessibilityViolations(page)
   })
+
+  test(
+    'the filter drawer, every section open and a brand searched, breaks no rule',
+    { tag: TAGS },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.browseCategory)
+      await expect(productList.tiles(page)).not.toHaveCount(0)
+      await openExpandedFilterDrawer(page)
+      await categoryPage.brandSearch(page).fill(TEST_DATA.browse.filter.option)
+      await expect(categoryPage.clearBrandSearch(page)).toBeVisible()
+
+      await expectNoAccessibilityViolations(page)
+    }
+  )
+
+  test(
+    'an open filter dropdown breaks no rule',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.browseCategory)
+      await expect(productList.tiles(page)).not.toHaveCount(0)
+      await openFacetDropdown(page, TEST_DATA.browse.dropdownFacet)
+
+      await expectNoAccessibilityViolations(page)
+    }
+  )
 
   test('the not-found page breaks no rule', { tag: TAGS }, async ({ page }) => {
     // Where every sign-in and account URL of a shop without sign-in leads
@@ -175,6 +205,20 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
     }
   )
 
+  signedInTest(
+    'the change-password form with an error breaks no rule',
+    { tag: ACCOUNT_TAGS },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.accountChangePassword)
+      const newPassword = changePasswordForm.field(page, 'newPassword')
+      await newPassword.fill(TOO_SHORT_PASSWORD)
+      await accountPages.changePassword(page).click()
+      await expect(newPassword).toHaveAttribute('aria-invalid', 'true')
+
+      await expectNoAccessibilityViolations(page)
+    }
+  )
+
   freshAccountTest(
     'the address book with a default address breaks no rule',
     { tag: ACCOUNT_TAGS },
@@ -203,9 +247,8 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
     'the detail of an order with reduced shipping breaks no rule',
     { tag: ORDER_TAGS },
     async ({ page }) => {
-      const orderNumber = await placeReducedShippingOrderThroughBff(page)
-      await openRoute(page, ROUTES.accountOrders)
-      await orderHistoryPage.viewOrder(page, orderNumber).click()
+      const order = await placeReducedShippingOrderThroughBff(page)
+      await openRoute(page, ROUTES.accountOrder(order.id))
       await expect(orderDetailPage.status(page, 'Open')).toBeVisible()
       await expect(orderDetailPage.earlierPrice(page)).toBeVisible()
 

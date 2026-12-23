@@ -33,6 +33,7 @@ export function SizeFilterOptions({
           <button
             key={term.term}
             type='button'
+            aria-pressed={isSelected}
             onClick={() => onToggle(facetName, term.term)}
             className={cn(
               'flex h-10 min-w-12 cursor-pointer items-center justify-center rounded border px-3 text-sm transition-all',

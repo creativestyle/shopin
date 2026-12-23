@@ -322,8 +322,14 @@ export async function saveAddress(
   })
 }
 
-/** A cart with a product and every checkout step completed, ready for review; `keepCart` checks out the cart's own lines instead. */
-export async function prepareCheckout(page: Page, { keepCart = false } = {}) {
+/** A cart with a product and every checkout step completed, ready for review; `keepCart` checks out the cart's own lines instead, `deliveryMethod` (a name) ships by that method instead of the default. */
+export async function prepareCheckout(
+  page: Page,
+  {
+    keepCart = false,
+    deliveryMethod,
+  }: { keepCart?: boolean; deliveryMethod?: string } = {}
+) {
   if (!keepCart) {
     await addProductToCart(page)
   }
@@ -333,26 +339,29 @@ export async function prepareCheckout(page: Page, { keepCart = false } = {}) {
   await api.put('cart/shipping-address', fullAddress)
 
   await api.put('cart/shipping-method', {
-    shippingMethodId: await defaultShippingMethodId(api),
+    shippingMethodId: await shippingMethodId(api, { name: deliveryMethod }),
   })
   await choosePaymentMethodThroughBff(api)
 }
 
-/** The default delivery method (else the first) the BFF offers the cart, or one address of its split (`splitKey`). */
-async function defaultShippingMethodId(
+/** A delivery method the BFF offers the cart, or one address of its split (`splitKey`): the one named `name`, else the default (else the first). */
+async function shippingMethodId(
   api: ReturnType<typeof bffApi>,
-  splitKey?: string
+  { name, splitKey }: { name?: string; splitKey?: string } = {}
 ): Promise<string> {
   const { shippingMethods } = await api.get<{
-    shippingMethods: { id: string; isDefault?: boolean }[]
+    shippingMethods: { id: string; name: string; isDefault?: boolean }[]
   }>(
     splitKey
       ? `cart/shipping-methods?splitKey=${encodeURIComponent(splitKey)}`
       : 'cart/shipping-methods'
   )
-  return (
-    shippingMethods.find((method) => method.isDefault) ?? shippingMethods[0]
-  ).id
+  const method = name
+    ? shippingMethods.find((offered) => offered.name === name)
+    : (shippingMethods.find((offered) => offered.isDefault) ??
+      shippingMethods[0])
+  expect(method, `delivery method ${name ?? 'by default'}`).toBeDefined()
+  return method?.id ?? ''
 }
 
 /** Chooses the payment service's default method (else its first) for the session's cart. */
@@ -411,23 +420,19 @@ export async function placeOrderThroughBff(
   return (await payThroughBff(page)).orderNumber
 }
 
-/** Places an order of one product through the BFF, shipped by the test-data delivery method at the price the test data's shipping promo code leaves, paid on the mock payment provider; returns its number. */
+/** Places an order of one product through the BFF, shipped by the test-data delivery method at the price the test data's shipping promo code leaves, paid on the mock payment provider; returns the order. */
 export async function placeReducedShippingOrderThroughBff(
   page: Page
-): Promise<string> {
+): Promise<OrderResponse> {
   refuseOrderUnlessAllowed()
-  await prepareCheckout(page)
-  const api = bffApi(page.context().request)
-  const { shippingMethods } = await api.get<{
-    shippingMethods: { id: string; name: string }[]
-  }>('cart/shipping-methods')
-  const method = shippingMethods.find(
-    ({ name }) => name === TEST_DATA.deliveryMethod.name
+  await prepareCheckout(page, {
+    deliveryMethod: TEST_DATA.deliveryMethod.name,
+  })
+  await applyDiscountCode(
+    bffApi(page.context().request),
+    TEST_DATA.shippingDiscountCode.code
   )
-  expect(method, 'the test-data delivery method').toBeDefined()
-  await api.put('cart/shipping-method', { shippingMethodId: method?.id })
-  await applyDiscountCode(api, TEST_DATA.shippingDiscountCode.code)
-  return (await payThroughBff(page)).orderNumber
+  return payThroughBff(page)
 }
 
 /** Pays the session's prepared cart on the mock payment provider, through the BFF; returns the order it places. */
@@ -473,7 +478,7 @@ export async function placeSplitOrderThroughBff(
   for (const key of keys) {
     await api.put('cart/shipping-split/method', {
       key,
-      shippingMethodId: await defaultShippingMethodId(api, key),
+      shippingMethodId: await shippingMethodId(api, { splitKey: key }),
     })
   }
   await choosePaymentMethodThroughBff(api)

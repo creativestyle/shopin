@@ -4,7 +4,7 @@ import axe from 'axe-core'
 /**
  * Every axe rule the component check turns off, with the reason. jsdom has no layout and computes no colours, so
  * the rules that need a real browser run in the page-level check instead, on
- * the pages and overlays it opens: not on the account overview or a form showing its errors. That check runs the WCAG 2.2 A and AA rules only: axe's best-practice rules (landmarks, headings, dialog names)
+ * the pages, overlays and form errors it opens. That check runs the WCAG 2.2 A and AA rules only: axe's best-practice rules (landmarks, headings, dialog names)
  * run here, on the components, and on no whole page.
  */
 const AXE_RULES_OFF: Record<string, string> = {

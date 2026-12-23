@@ -18,6 +18,8 @@ export interface LocaleTestData {
     categoryPath: string
     /** Labels as the filter drawer shows them. */
     filter: { facet: string; option: string }
+    /** A facet the category page's toolbar offers as a dropdown on desktop, by its label. */
+    dropdownFacet: string
     productName: string
   }
   /** Whether the cart names a line after its product; the mock names every line `Mock Product <id>`. */

@@ -25,6 +25,7 @@ export function ColorFilterOptions({
           <button
             key={term.term}
             type='button'
+            aria-pressed={isSelected}
             onClick={() => onToggle(facetName, term.term)}
             className='flex cursor-pointer flex-col items-center gap-1'
           >

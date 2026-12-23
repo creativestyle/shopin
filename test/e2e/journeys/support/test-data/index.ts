@@ -118,6 +118,9 @@ export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
 /** An e-mail address without its @: the shopper's typo. */
 export const INVALID_EMAIL = 'shopper.example.com'
 
+/** A new password shorter than any the storefront accepts. */
+export const TOO_SHORT_PASSWORD = 'abc'
+
 /** A host no site lists, sent as x-forwarded-host the way a client could forge it. */
 export const FORGED_HOST = 'evil.example'
 

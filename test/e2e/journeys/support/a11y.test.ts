@@ -8,12 +8,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   composite,
+  contrastBehind,
   contrastRatio,
   edgeContrast,
   edgeViolations,
   painted,
   placeholderContrast,
   placeholderViolations,
+  unmeasuredTextViolations,
   type Layer,
   type Rgba,
 } from './a11y'
@@ -23,6 +25,8 @@ const BLACK: Rgba = [0, 0, 0, 1]
 const NONE: Rgba = [0, 0, 0, 0]
 const GRAY_100: Rgba = [243, 244, 246, 1]
 const GRAY_300: Rgba = [209, 213, 219, 1]
+// The storefront's glass panel over teaser images: rgba(15, 15, 15, 0.65)
+const GLASS: Rgba = [15, 15, 15, 0.65]
 // Tailwind's own gray-500: 4.83:1 on white, 4.39:1 on gray-100
 const MID_GREY: Rgba = [107, 114, 128, 1]
 
@@ -75,30 +79,46 @@ test('a background image under a translucent colour leaves it unknown', () => {
 })
 
 test('an edge is measured by its border, or its fill where that stands out more', () => {
-  assert.equal(
-    ratio(
-      edgeContrast({ layers: [layer(WHITE), layer(WHITE)], border: GRAY_300 })
-    ),
-    1.47
-  )
-  assert.equal(
-    ratio(
-      edgeContrast({ layers: [layer(BLACK), layer(WHITE)], border: GRAY_300 })
-    ),
-    21
-  )
+  for (const kind of ['field', 'button'] as const) {
+    assert.equal(
+      ratio(
+        edgeContrast({
+          kind,
+          layers: [layer(WHITE), layer(WHITE)],
+          border: GRAY_300,
+        })
+      ),
+      1.47
+    )
+    assert.equal(
+      ratio(
+        edgeContrast({
+          kind,
+          layers: [layer(BLACK), layer(WHITE)],
+          border: GRAY_300,
+        })
+      ),
+      21
+    )
+  }
 })
 
-test('a border in its fill colour draws no outline to measure', () => {
-  assert.equal(
-    edgeContrast({ layers: [layer(WHITE), layer(GRAY_100)], border: WHITE }),
-    undefined
-  )
+test('a field without a border of its own colour is measured by its fill, a button not at all', () => {
+  const inFillColour = {
+    layers: [layer(GRAY_100), layer(WHITE)],
+    border: GRAY_100,
+  }
+  const bare = { layers: [layer(GRAY_100), layer(WHITE)] }
+  assert.equal(ratio(edgeContrast({ kind: 'field', ...inFillColour })), 1.1)
+  assert.equal(ratio(edgeContrast({ kind: 'field', ...bare })), 1.1)
+  assert.equal(edgeContrast({ kind: 'button', ...inFillColour }), undefined)
+  assert.equal(edgeContrast({ kind: 'button', ...bare }), undefined)
 })
 
 test('an edge below 3:1 fails, one of 3:1 or more passes', () => {
   const edge = (border: Rgba) => ({
     target: 'input "Email"',
+    kind: 'field' as const,
     layers: [layer(WHITE), layer(WHITE)],
     border,
   })
@@ -135,4 +155,83 @@ test('a placeholder needs 4.5:1 on its field, 3:1 in large text, and none while 
     []
   )
   assert.deepEqual(placeholderViolations([placeholder(NONE)], 'at rest'), [])
+})
+
+test('a text keeps its worst contrast over what lies under it, an image as any grey', () => {
+  const glass = { colour: GLASS, image: false }
+  const image = { colour: [0, 0, 0, 1] as Rgba, image: true }
+  // White on the glass panel: lowest over a white image
+  assert.equal(
+    ratio(contrastBehind({ text: WHITE, stack: [glass, image] })),
+    6.01
+  )
+  assert.equal(
+    ratio(
+      contrastBehind({ text: [255, 255, 255, 0.8], stack: [glass, image] })
+    ),
+    4.54
+  )
+  // Dark text on the glass: lowest where the image shows its own grey
+  assert.ok(
+    contrastBehind({ text: [51, 51, 51, 1], stack: [glass, image] }) < 1.2
+  )
+  // An opaque card between them hides the image
+  assert.equal(
+    ratio(
+      contrastBehind({
+        text: MID_GREY,
+        stack: [{ colour: WHITE, image: false }, image],
+      })
+    ),
+    4.83
+  )
+  // A picture at 10% under it: gray-700 keeps 4.5:1 even where it is black, mid grey does not
+  const faint = [
+    { colour: [0, 0, 0, 0.1] as Rgba, image: true },
+    { colour: WHITE, image: false },
+  ]
+  assert.ok(contrastBehind({ text: [55, 65, 81, 1], stack: faint }) > 4.5)
+  assert.ok(contrastBehind({ text: MID_GREY, stack: faint }) < 4.5)
+  // Without an image the text is measured once, on the page
+  assert.equal(ratio(contrastBehind({ text: MID_GREY, stack: [] })), 4.83)
+})
+
+test('a text axe cannot measure fails below 4.5:1 at its worst, and fails unmeasured', () => {
+  const overGlass = (text: Rgba) => ({
+    target: 'h2',
+    reason: 'imgNode',
+    behind: {
+      text,
+      stack: [
+        { colour: GLASS, image: false },
+        { colour: [0, 0, 0, 1] as Rgba, image: true },
+      ],
+    },
+    large: false,
+  })
+  const dark = overGlass([51, 51, 51, 1])
+  assert.deepEqual(unmeasuredTextViolations([overGlass(WHITE)], 'at rest'), [])
+  assert.deepEqual(
+    unmeasuredTextViolations(
+      [
+        dark,
+        {
+          target: 'p',
+          reason: 'pseudoContent',
+          unmeasurable: 'a pseudo-element paints under it',
+          large: false,
+        },
+      ],
+      'hover'
+    ).map(({ rule, elements }) => ({ rule, elements })),
+    [
+      {
+        rule: 'color-contrast-unmeasured (hover)',
+        elements: [
+          `h2: ${contrastBehind(dark.behind).toFixed(2)}:1 at worst over the image under it (imgNode)`,
+          'p: not measured, a pseudo-element paints under it (pseudoContent)',
+        ],
+      },
+    ]
+  )
 })
