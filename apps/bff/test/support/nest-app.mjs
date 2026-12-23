@@ -9,9 +9,12 @@ import { onlyTheMock } from './mock-shop.mjs'
 /**
  * Registers the file's `before`/`after` that start and close the app on the mock's `categories`. Returns `cases`, the
  * node:test options for the file's cases (a skip when setup installed no mock for one of them), and `server()` for
- * supertest.
+ * supertest. `errorFilter`: errors answered with the bodies main.ts gives clients (HttpErrorFilter).
  */
-export async function nestApp(categories = ['commerce', 'psp', 'auth']) {
+export async function nestApp(
+  categories = ['commerce', 'psp', 'auth'],
+  { errorFilter = false } = {}
+) {
   const key = () => randomBytes(32).toString('base64')
   Object.assign(process.env, {
     JWT_ENCRYPTION_KEY: key(),
@@ -20,6 +23,9 @@ export async function nestApp(categories = ['commerce', 'psp', 'auth']) {
     CSRF_TOKEN_SIGNING_KEY: key(),
     FRONTEND_URL: 'http://localhost:3000',
     BFF_RATE_LIMIT_ENABLED: 'false',
+    // No tracing: a collector named in the root .env would get the tests' spans
+    OTEL_EXPORTER_OTLP_ENDPOINT: '',
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: '',
     LOG_LEVEL: 'silent',
   })
   const wiring = createRequire(import.meta.url)('@config/shop')
@@ -27,6 +33,10 @@ export async function nestApp(categories = ['commerce', 'psp', 'auth']) {
   const { AppModule } = cases.skip
     ? {}
     : await import('../../dist/app.module.js')
+  const { HttpErrorFilter } =
+    cases.skip || !errorFilter
+      ? {}
+      : await import('../../dist/common/filters/http-exception.filter.js')
 
   let app
   before(async () => {
@@ -34,6 +44,9 @@ export async function nestApp(categories = ['commerce', 'psp', 'auth']) {
       return
     }
     app = await NestFactory.create(AppModule, { logger: false })
+    if (HttpErrorFilter) {
+      app.useGlobalFilters(new HttpErrorFilter())
+    }
     app.use(cookieParser())
     app.setGlobalPrefix('bff')
     await app.init()

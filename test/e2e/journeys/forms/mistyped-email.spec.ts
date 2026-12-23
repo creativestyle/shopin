@@ -21,7 +21,14 @@ test.describe('Mistyped e-mail address', () => {
   test(
     'sign-in shows the expected format and signs nobody in',
     {
-      tag: ['@auth', '@desktop', '@mobile', '@priority-medium', '@unverified'],
+      tag: [
+        '@auth',
+        '@desktop',
+        '@mobile',
+        '@priority-medium',
+        '@sign-in',
+        '@unverified',
+      ],
     },
     async ({ page }) => {
       await openRoute(page, ROUTES.signIn)

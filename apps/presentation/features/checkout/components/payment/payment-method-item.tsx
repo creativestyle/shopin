@@ -41,6 +41,17 @@ export function PaymentMethodItem({
           >
             <span className='text-sm/[1.6] text-gray-700'>{description}</span>
           </span>
+          {method.logo && (
+            // The provider's logo, from any host or a data: URL; the name beside it says what it is
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={method.logo}
+              alt=''
+              width={32}
+              height={32}
+              className='size-8 shrink-0 object-contain'
+            />
+          )}
         </label>
       </div>
     </div>

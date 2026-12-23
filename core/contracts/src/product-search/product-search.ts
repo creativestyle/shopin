@@ -15,6 +15,8 @@ export const ProductSearchResponseSchema = z.object({
   facets: FacetsResponseSchema.optional(),
   priceRange: PriceRangeSchema.optional(),
   total: z.number().int().min(0),
+  /** How many of the results can be paged, when the search serves only the first ones; absent when it serves all */
+  maxPageableResults: z.number().int().min(1).optional(),
 })
 
 export type ProductSearchResponse = z.infer<typeof ProductSearchResponseSchema>

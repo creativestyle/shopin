@@ -13,6 +13,7 @@ import {
   type ShippingEntry,
 } from '../helpers/multiple-shipping'
 import { resolveShippingMode } from '../config/shipping-mode'
+import { descriptor } from '../descriptor'
 
 const BERLIN = {
   firstName: 'Ada',
@@ -466,6 +467,7 @@ describe('commercetools CartService split', () => {
 describe('commercetools shippingMode option', () => {
   it('is Multiple unless the shop config says Single', () => {
     assert.equal(resolveShippingMode(undefined), 'Multiple')
+    assert.equal(descriptor.options.shippingMode?.default, 'Multiple')
     assert.equal(resolveShippingMode('Single'), 'Single')
     assert.throws(() => resolveShippingMode('multiple'), /must be 'Multiple'/)
   })
