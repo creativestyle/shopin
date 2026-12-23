@@ -88,6 +88,15 @@ export function CartSummary({
               locale={locale}
             />
           )}
+          {cart.tax && (
+            <PriceRow
+              label={t('summary.tax')}
+              value={cart.tax.regularPriceInCents}
+              currency={cart.tax.currency ?? cart.currency}
+              fractionDigits={cart.tax.fractionDigits ?? 2}
+              locale={locale}
+            />
+          )}
         </div>
         <Divider />
         <CartTotalDisplay
