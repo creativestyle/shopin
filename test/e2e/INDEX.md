@@ -478,7 +478,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectPricesIn(prices, locale)` — Checks every price inside `prices` reads in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectPrice(prices, priceInCents, locale)` — Checks `prices` shows one price, of this amount in minor units, in `locale` and its store's currency.
 - `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
-- `collapseProductDetails(page)` — Collapses the product page's details section and waits for its description to go.
+- `collapseProductDetails(page)` — Collapses the product page's details section and waits for its description to go, its animation ended.
 - `expandProductDetails(page)` — Expands the product page's collapsed details section and waits for its description.
 - `productGallery`: `opener`, `dialog`, `slide` — The full-screen gallery a product page's images open: a carousel of the images and a thumbnail per image.
 - `openGalleryAtSecondImage(page, firstImageAlt)` — Opens the product gallery at its second image from the keyboard: Tab from the first image (`firstImageAlt`), then Enter; waits until it shows that image.

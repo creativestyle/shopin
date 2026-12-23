@@ -663,13 +663,14 @@ export async function expectReducedBelowEarlier(page: Page) {
     .toBe(true)
 }
 
-/** Collapses the product page's details section and waits for its description to go. */
+/** Collapses the product page's details section and waits for its description to go, its animation ended. */
 export async function collapseProductDetails(page: Page) {
   await clickUntilVisible(
     productPage.detailsToggle(page),
     productPage.detailsToggle(page, false)
   )
-  await expect(productPage.details(page)).toBeHidden()
+  // Hidden from screen readers only once collapsed: at zero height it already reads as not visible
+  await expect(productPage.details(page)).toHaveCount(0)
 }
 
 /** Expands the product page's collapsed details section and waits for its description. */

@@ -203,7 +203,7 @@ function watchMotion() {
   }
 
   return {
-    stop(element: Element | null): Motion[] {
+    stop(element: Node | null): Motion[] {
       cancelAnimationFrame(frame)
       note()
       document.removeEventListener('scroll', onScroll, true)
@@ -234,7 +234,12 @@ export async function recordMotion(
   element: Locator,
   step: () => Promise<unknown>
 ): Promise<Motion[]> {
-  const before = (await element.count()) ? await element.elementHandle() : null
+  // One look, not count() then elementHandle(): an element going away in between would be waited for forever
+  const found = await element.elementHandles()
+  if (found.length > 1) {
+    throw new Error(`recordMotion: ${element} matches ${found.length} elements`)
+  }
+  const before = found[0] ?? null
   const watch = await page.evaluateHandle(watchMotion)
   await step()
   const target = before ?? (await element.elementHandle())
