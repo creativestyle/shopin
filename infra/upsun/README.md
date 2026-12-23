@@ -83,7 +83,7 @@ upsun variable:create --level environment --environment <production-environment>
 one until the domain is attached (Upsun then turns production's generated URL off). Changing the second needs a new build.
 
 After changing a variable only the BFF gets, such as `CONTENTFUL_ENVIRONMENT` or `COMMERCETOOLS_PROJECT_KEY`, redeploy
-or restart the storefront too: otherwise it can show the old store config and messages for an hour or longer.
+or restart the storefront too: otherwise it can show the old store config for an hour or longer.
 
 `.env.example` says what each one does and its format. "Build" means the build reads it too: `NEXT_PUBLIC_*` values
 are built into the storefront, so a change needs a new build.
@@ -143,10 +143,11 @@ are built into the storefront, so a change needs a new build.
 
 Leave `BFF_RATE_LIMIT_ENABLED` unset: the BFF counts requests by connection address, which behind Upsun's router is the
 router's, so all shoppers would share one limit. Unset, the BFF has no limit on sign-in, registration, discount codes
-and payment. Until the BFF reads the shopper's address, a live shop needs a CDN or WAF in front with a limit per client
-address, at least on sign-in, registration, password reset, discount codes and starting a payment
-(`POST /bff/payment/initiate`), and the shop must not be reachable around it. Keep the payment provider's notification
-(`/bff/payment/notify`) out of a tight limit: its calls come from few addresses.
+and payment. Until the BFF reads the shopper's address ([#724](https://github.com/creativestyle/shopin/issues/724)), a
+live shop needs a CDN or WAF in front with a limit per client address, at least on sign-in, registration, password
+reset, discount codes and starting a payment (`POST /bff/payment/initiate`), and the shop must not be reachable
+around it. Keep the payment provider's notification (`/bff/payment/notify`) out of a tight limit: its calls come from
+few addresses.
 
 With `STOREFRONT_REVALIDATE_SECRET` set, run one storefront instance or give the storefront a shared `cacheHandler`:
 otherwise the other instances can show the stock from before an order. Once a page's entry is 60 seconds old, the next
