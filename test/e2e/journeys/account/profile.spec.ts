@@ -35,7 +35,7 @@ import {
 
 test.describe(
   'Account: profile, addresses, password',
-  { tag: '@account' },
+  { tag: ['@account', '@sign-in'] },
   () => {
     freshAccountTest(
       'customer changes the name and sees it after a reload',
@@ -101,6 +101,81 @@ test.describe(
         await openRoute(page, ROUTES.accountAddresses)
         await expect(addressBook.noAddresses(page)).toBeVisible()
         await expect(addressBook.cards(page)).toHaveCount(0)
+      }
+    )
+
+    freshAccountTest(
+      'customer cancels deleting an address by keyboard: focus stays in the confirmation, then returns to its delete button',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page, freshAccount }) => {
+        const address = TEST_DATA.address
+        await saveAddress(page, freshAccount.email)
+        await openRoute(page, ROUTES.accountAddresses)
+
+        await addressBook.delete(page, address).focus()
+        await page.keyboard.press('Enter')
+        await expect(addressBook.removal(page, address)).toBeVisible()
+        await expect(addressBook.cancelDelete(page, address)).toBeFocused()
+        await expect(
+          addressBook.add(page),
+          'the page behind the confirmation is hidden from assistive technology'
+        ).toHaveCount(0)
+
+        await page.keyboard.press('Tab')
+        await expect(addressBook.confirmDelete(page, address)).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(addressBook.cancelDelete(page, address)).toBeFocused()
+        await page.keyboard.press('Shift+Tab')
+        await expect(addressBook.confirmDelete(page, address)).toBeFocused()
+
+        await page.keyboard.press('Escape')
+        await expect(addressBook.removal(page, address)).toBeHidden()
+        await expect(addressBook.delete(page, address)).toBeFocused()
+        await expect(addressBook.card(page, address)).toBeVisible()
+      }
+    )
+
+    freshAccountTest(
+      'customer deletes an address by keyboard and focus moves to the next address',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page, freshAccount }) => {
+        await saveAddress(page, freshAccount.email)
+        await saveAddress(page, freshAccount.email, { address: EDITED_ADDRESS })
+        await openRoute(page, ROUTES.accountAddresses)
+        await expect(addressBook.cards(page)).toHaveCount(2)
+
+        await addressBook.delete(page, TEST_DATA.address).focus()
+        await page.keyboard.press('Enter')
+        await expect(
+          addressBook.cancelDelete(page, TEST_DATA.address)
+        ).toBeFocused()
+        await page.keyboard.press('Tab')
+        await expect(
+          addressBook.confirmDelete(page, TEST_DATA.address)
+        ).toBeFocused()
+        await page.keyboard.press('Enter')
+
+        await expect(addressBook.card(page, TEST_DATA.address)).toHaveCount(0)
+        await expect(addressBook.removal(page, TEST_DATA.address)).toBeHidden()
+        await expect(addressBook.delete(page, EDITED_ADDRESS)).toBeFocused()
+      }
+    )
+
+    freshAccountTest(
+      'customer closes the address edit sheet with Escape and focus returns to its edit button',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page, freshAccount }) => {
+        const address = TEST_DATA.address
+        await saveAddress(page, freshAccount.email)
+        await openRoute(page, ROUTES.accountAddresses)
+
+        await addressBook.edit(page, address).focus()
+        await page.keyboard.press('Enter')
+        await expect(addressBook.sheet(page, 'edit')).toBeVisible()
+        await page.keyboard.press('Escape')
+
+        await expect(addressBook.sheet(page, 'edit')).toBeHidden()
+        await expect(addressBook.edit(page, address)).toBeFocused()
       }
     )
 
