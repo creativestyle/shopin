@@ -114,6 +114,55 @@ describe('ContentfulLayoutService footer', () => {
     assert.equal(footer?.customerService, undefined)
   })
 
+  it('maps the newsletter sign-up to its linked page as an unprefixed path', async () => {
+    const footer = await getFooter({
+      newsletterTitle: 'Newsletter',
+      newsletterSignUpLink: {
+        label: 'Sign up',
+        url: '/newsletter-fallback',
+        linkedPage: { slug: 'newsletter' },
+      },
+    })
+    assert.deepEqual(defined(footer?.newsletter?.signUp), {
+      label: 'Sign up',
+      url: '/newsletter',
+    })
+  })
+
+  it('keeps the url, target and aria label of an external newsletter sign-up', async () => {
+    const footer = await getFooter({
+      newsletterTitle: 'Newsletter',
+      newsletterSignUpLink: {
+        label: 'Sign up',
+        url: 'https://example.com/newsletter',
+        target: '_blank',
+        ariaLabel: 'Sign up for the newsletter',
+      },
+    })
+    assert.deepEqual(defined(footer?.newsletter?.signUp), {
+      label: 'Sign up',
+      url: 'https://example.com/newsletter',
+      target: '_blank',
+      ariaLabel: 'Sign up for the newsletter',
+    })
+  })
+
+  it('leaves out a newsletter sign-up without a destination', async () => {
+    for (const newsletterSignUpLink of [
+      { label: 'Sign up' },
+      { label: 'Sign up', url: '#' },
+      { label: 'Sign up', url: '  ', linkedPage: { slug: null } },
+      null,
+    ]) {
+      const footer = await getFooter({
+        newsletterTitle: 'Newsletter',
+        newsletterSignUpLink,
+      })
+      assert.equal(footer?.newsletter?.title, 'Newsletter')
+      assert.equal(footer?.newsletter?.signUp, undefined)
+    }
+  })
+
   it('keeps customer service without a title when it has a phone and hours', async () => {
     const footer = await getFooter({
       customerServicePhone: '+49 30 123456789',

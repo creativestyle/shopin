@@ -163,6 +163,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a BFF error answer carries a correlation id too
   - browser code on the storefront reads the correlation id of a BFF answer
 
+#### journeys/footer/footer.spec.ts
+
+- **Footer**
+  - the newsletter sign-up opens the page the CMS links it to, in the storefront language
+
 #### journeys/forms/mistyped-email.spec.ts
 
 - **Mistyped e-mail address**
@@ -312,6 +317,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `deliverMockOrder(api, orderId)` — Marks a shipped order delivered today through the mock's back office, so its items can be returned.
 - `addToCartStatus(api, productId)` — Status of adding one piece of a product to the session's cart, as a product card does: no variant, the store's first.
 - `applyDiscountCode(api, code)` — Applies a promo code to the session's cart, as the cart page's field does.
+- `readNewsletterSignUp(api)` — The name and storefront path of the newsletter sign-up the CMS footer links to a page of the shop: test data, not a check.
 - `readPasswordResetToken(request, email)` — The token of the latest password reset mail to `email`, from the inbox only mock auth serves.
 - `readGuestCartCookie(context)` — The guest cart cookie's value, as the BFF last set it; undefined without one.
 - `outdateGuestCartCookie(context)` — Points the session's guest cart cookie at a cart the backend does not know, as one gone from the store; returns that id.
@@ -425,6 +431,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links`, `megaMenu` — The main navigation: links in the header on desktop, a menu sheet on the phone.
 - `openPhoneMenu(page)` — Opens the phone menu.
 - `siteFrame`: `logo`, `fallbackCopyright` — The frame around every page: the header's logo, and the copyright the footer shows without CMS data.
+- `footerBlocks`: `headings`, `newsletterSignUp` — The footer's CMS blocks: the fallback footer shows none of them.
 - `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
 - `openMegaMenu(page, name)` _(this file only)_ — Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it.
 - `openMainMenu(page, isMobile)` — Opens the main menu: the test-data entry's mega menu on desktop, the menu sheet on the phone.

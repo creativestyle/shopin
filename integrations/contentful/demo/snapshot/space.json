@@ -331,14 +331,19 @@
           "omitted": false
         },
         {
-          "id": "newsletterSignUpLabel",
-          "name": "Newsletter sign up label",
-          "type": "Symbol",
-          "localized": true,
+          "id": "newsletterSignUpLink",
+          "name": "Newsletter sign up link",
+          "type": "Link",
+          "localized": false,
           "required": false,
-          "validations": [],
+          "validations": [
+            {
+              "linkContentType": ["link"]
+            }
+          ],
           "disabled": false,
-          "omitted": false
+          "omitted": false,
+          "linkType": "Entry"
         },
         {
           "id": "customerServiceTitle",
@@ -1784,7 +1789,7 @@
           "fieldId": "newsletterDescriptionEnd"
         },
         {
-          "fieldId": "newsletterSignUpLabel"
+          "fieldId": "newsletterSignUpLink"
         },
         {
           "fieldId": "customerServiceTitle"
@@ -6180,9 +6185,14 @@
           "de-DE": "für neue Abonnenten.",
           "en-US": "for new subscribers."
         },
-        "newsletterSignUpLabel": {
-          "de-DE": "Anmelden",
-          "en-US": "Sign up"
+        "newsletterSignUpLink": {
+          "en-US": {
+            "sys": {
+              "type": "Link",
+              "linkType": "Entry",
+              "id": "UxxfBXwG9io5cOQc9rOsiY"
+            }
+          }
         },
         "customerServiceTitle": {
           "de-DE": "Kundenservice",
@@ -7666,6 +7676,68 @@
         "concepts": []
       },
       "sys": {
+        "id": "GSvIdhToTmZRmnmcbD7CwM",
+        "type": "Entry",
+        "publishedVersion": 1,
+        "contentType": {
+          "sys": {
+            "type": "Link",
+            "linkType": "ContentType",
+            "id": "page"
+          }
+        }
+      },
+      "fields": {
+        "slug": {
+          "de-DE": "newsletter",
+          "en-US": "newsletter"
+        },
+        "pageTitle": {
+          "de-DE": "Newsletter",
+          "en-US": "Newsletter"
+        },
+        "pageTitleVisibility": {
+          "en-US": "visible"
+        },
+        "parentPage": {
+          "en-US": {
+            "sys": {
+              "type": "Link",
+              "linkType": "Entry",
+              "id": "2po4gObFTfcoKoZRzzlqj4"
+            }
+          }
+        },
+        "metaTitle": {
+          "de-DE": "Newsletter – Shopin Store",
+          "en-US": "Newsletter – Shopin Store"
+        },
+        "metaDescription": {
+          "de-DE": "Neuigkeiten, Neuheiten und 10 % Rabatt für neue Abonnenten.",
+          "en-US": "News, new arrivals and a 10% discount for new subscribers."
+        },
+        "noIndex": {
+          "en-US": false
+        },
+        "components": {
+          "en-US": [
+            {
+              "sys": {
+                "type": "Link",
+                "linkType": "Entry",
+                "id": "Hf3hDSSa8m2GJZwbs1FxRs"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "metadata": {
+        "tags": [],
+        "concepts": []
+      },
+      "sys": {
         "id": "h47y7hBNH5sxcNFv86dKV",
         "type": "Entry",
         "publishedVersion": 1,
@@ -7685,6 +7757,34 @@
         "url": {
           "de-DE": "/c/recording",
           "en-US": "/c/recording"
+        }
+      }
+    },
+    {
+      "metadata": {
+        "tags": [],
+        "concepts": []
+      },
+      "sys": {
+        "id": "Hf3hDSSa8m2GJZwbs1FxRs",
+        "type": "Entry",
+        "publishedVersion": 1,
+        "contentType": {
+          "sys": {
+            "type": "Link",
+            "linkType": "ContentType",
+            "id": "teaserHeadline"
+          }
+        }
+      },
+      "fields": {
+        "headline": {
+          "de-DE": "Newsletter abonnieren",
+          "en-US": "Subscribe to our newsletter"
+        },
+        "subtext": {
+          "de-DE": "Aktuelle Neuigkeiten und 10 % Rabatt für neue Abonnenten. Die Online-Anmeldung startet in Kürze.",
+          "en-US": "Get the latest news and a 10% discount for new subscribers. Online sign-up opens soon."
         }
       }
     },
@@ -7956,6 +8056,43 @@
               "type": "Link",
               "linkType": "Entry",
               "id": "6Zr8bnLElqID3Cep51R0Yv"
+            }
+          }
+        }
+      }
+    },
+    {
+      "metadata": {
+        "tags": [],
+        "concepts": []
+      },
+      "sys": {
+        "id": "UxxfBXwG9io5cOQc9rOsiY",
+        "type": "Entry",
+        "publishedVersion": 1,
+        "contentType": {
+          "sys": {
+            "type": "Link",
+            "linkType": "ContentType",
+            "id": "link"
+          }
+        }
+      },
+      "fields": {
+        "label": {
+          "de-DE": "Anmelden",
+          "en-US": "Sign up"
+        },
+        "url": {
+          "de-DE": "/newsletter",
+          "en-US": "/newsletter"
+        },
+        "linkedPage": {
+          "en-US": {
+            "sys": {
+              "type": "Link",
+              "linkType": "Entry",
+              "id": "GSvIdhToTmZRmnmcbD7CwM"
             }
           }
         }

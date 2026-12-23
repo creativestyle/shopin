@@ -121,6 +121,11 @@ export function mapFooterItemToFooterResponse(
         }
       : undefined
 
+  // A sign-up without a destination would be a dead button: left out.
+  const newsletterSignUp = toCmsLinks(
+    footer.newsletterSignUpLink && [footer.newsletterSignUpLink]
+  ).find((link) => !['', '#'].includes(link.url?.trim() ?? ''))
+
   const built = {
     sections,
     legalLinks,
@@ -133,7 +138,7 @@ export function mapFooterItemToFooterResponse(
             description: optionalString(footer.newsletterDescription) ?? '',
             voucherText: optionalString(footer.newsletterVoucherText),
             descriptionEnd: optionalString(footer.newsletterDescriptionEnd),
-            signUpLabel: optionalString(footer.newsletterSignUpLabel),
+            signUp: newsletterSignUp,
           }
         : undefined,
     customerService,

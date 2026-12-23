@@ -43,7 +43,7 @@ export const FooterItemApiResponseSchema = z.object({
   newsletterDescription: z.string().optional().nullable(),
   newsletterVoucherText: z.string().optional().nullable(),
   newsletterDescriptionEnd: z.string().optional().nullable(),
-  newsletterSignUpLabel: z.string().optional().nullable(),
+  newsletterSignUpLink: FooterLinkApiResponseSchema.optional().nullable(),
   customerServiceTitle: z.string().optional().nullable(),
   customerServicePhone: z.string().optional().nullable(),
   customerServiceHours: z.string().optional().nullable(),

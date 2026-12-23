@@ -11,6 +11,7 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test'
+import type { FooterResponse } from '@core/contracts/content/layout'
 import type { OrdersResponse } from '@core/contracts/order/order'
 import {
   CART_ID_COOKIE_PREFIX_GUEST,
@@ -240,6 +241,18 @@ export async function applyDiscountCode(
   code: string
 ) {
   await api.post('cart/discount-code', { code })
+}
+
+/** The name and storefront path of the newsletter sign-up the CMS footer links to a page of the shop: test data, not a check. */
+export async function readNewsletterSignUp(api: ReturnType<typeof bffApi>) {
+  const footer = await api.get<FooterResponse | null>('content/footer')
+  const signUp = footer?.newsletter?.signUp
+  const path = signUp?.url ?? ''
+  expect(
+    path,
+    'the CMS footer links its newsletter sign-up to a page of the shop'
+  ).toMatch(/^\/[^/\\]/)
+  return { name: signUp?.ariaLabel ?? signUp?.label ?? '', path }
 }
 
 /** The token of the latest password reset mail to `email`, from the inbox only mock auth serves. */

@@ -17,7 +17,7 @@ export const FooterNewsletterSchema = z.object({
   description: z.string(),
   voucherText: z.string().optional(),
   descriptionEnd: z.string().optional(),
-  signUpLabel: z.string().optional(),
+  signUp: CmsLinkSchema.optional(),
 })
 export type FooterNewsletter = z.infer<typeof FooterNewsletterSchema>
 

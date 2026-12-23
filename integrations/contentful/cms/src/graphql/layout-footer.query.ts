@@ -34,7 +34,14 @@ export const LayoutFooterQuery = gql`
         newsletterDescription
         newsletterVoucherText
         newsletterDescriptionEnd
-        newsletterSignUpLabel
+        newsletterSignUpLink {
+          ... on Link {
+            ...LinkEntryFragment
+            linkedPage {
+              slug
+            }
+          }
+        }
         customerServiceTitle
         customerServicePhone
         customerServiceHours

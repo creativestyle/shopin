@@ -12,13 +12,12 @@ export function getMockFooter(): FooterResponse {
       },
     ],
     legalLinks: [],
-    copyright: '© 2026 SHOPin frontend accelerator / creativestyle GmbH.',
     newsletter: {
       title: 'Subscribe to our newsletter',
       description: 'Get the latest news and',
       voucherText: '10% discount',
       descriptionEnd: 'for new subscribers.',
-      signUpLabel: 'Sign up',
+      signUp: { label: 'Sign up', url: '/newsletter' },
     },
     customerService: {
       title: 'Customer service',

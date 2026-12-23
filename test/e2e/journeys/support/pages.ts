@@ -229,6 +229,15 @@ export const siteFrame = {
     layout.footer(page).getByText(t('legalBar.copyright'), { exact: true }),
 }
 
+/** The footer's CMS blocks: the fallback footer shows none of them. */
+export const footerBlocks = {
+  /** The headings of the blocks: none in the fallback footer. */
+  headings: (page: Page) => layout.footer(page).getByRole('heading'),
+  /** The newsletter block's sign-up link, by the name the CMS gives it. */
+  newsletterSignUp: (page: Page, name: string) =>
+    layout.footer(page).getByRole('link', { name, exact: true }),
+}
+
 /** Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing. */
 async function clickUntilVisible(opener: Locator, opened: Locator) {
   await expect(async () => {

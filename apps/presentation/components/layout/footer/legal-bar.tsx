@@ -5,13 +5,11 @@ import { StandardContainer } from '../../ui/standard-container'
 
 export interface LegalBarProps {
   legalLinks: CmsLinkResponse[]
-  copyright?: string | null
+  copyright: string
 }
 
-/** Bottom legal strip from GET content/footer only (`legalLinks` + `copyright`). */
+/** Bottom legal strip: the CMS footer's `legalLinks` and the copyright from `getCopyright()`. */
 export function LegalBar({ legalLinks, copyright }: LegalBarProps) {
-  const text = copyright?.trim()
-
   return (
     <div className='bg-gray-950 py-6 text-white'>
       <StandardContainer>
@@ -27,7 +25,7 @@ export function LegalBar({ legalLinks, copyright }: LegalBarProps) {
             {/* Always available so visitors can review and change their consent. */}
             <CookieFooterTrigger />
           </div>
-          {text && <div className='text-sm font-bold text-white'>{text}</div>}
+          <div className='text-sm font-bold text-white'>{copyright}</div>
         </div>
       </StandardContainer>
     </div>

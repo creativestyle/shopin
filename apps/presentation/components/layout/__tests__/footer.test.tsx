@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { FooterResponse } from '@core/contracts/content/layout'
 import { Footer } from '../footer'
 import { getFooterLayout } from '@/features/content/get-layout'
@@ -50,7 +51,7 @@ const filledLayout: FooterResponse = {
   newsletter: {
     title: 'Join our newsletter',
     description: 'Get news',
-    signUpLabel: 'Sign up',
+    signUp: { label: 'Sign up', url: '/newsletter' },
   },
   customerService: {
     title: 'Customer service',
@@ -110,6 +111,10 @@ describe('Footer', () => {
       'href',
       '/support'
     )
+    expect(screen.getByRole('link', { name: 'Sign up' })).toHaveAttribute(
+      'href',
+      '/newsletter'
+    )
     expect(screen.getByRole('link', { name: 'Imprint' })).toBeInTheDocument()
     expect(screen.getByText('Mon–Fri 9–17')).toBeInTheDocument()
     expect(screen.getByText('Visa')).toBeInTheDocument()
@@ -159,15 +164,64 @@ describe('Footer', () => {
     await expectNoAxeViolations(container)
   })
 
-  it('leaves out the sign-up button when the CMS gives it no label', async () => {
+  it('links the newsletter sign-up to the destination the CMS gives it', async () => {
     await renderFooter({
       ...filledLayout,
-      newsletter: { title: 'Join our newsletter', description: 'Get news' },
+      newsletter: {
+        ...filledLayout.newsletter!,
+        signUp: {
+          label: 'Sign up',
+          url: 'https://example.com/newsletter',
+          target: '_blank',
+          ariaLabel: 'Sign up for our newsletter',
+        },
+      },
+    })
+
+    const signUp = screen.getByRole('link', {
+      name: 'Sign up for our newsletter',
+    })
+    expect(signUp).toHaveAttribute('href', 'https://example.com/newsletter')
+    expect(signUp).toHaveAttribute('target', '_blank')
+    expect(signUp).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('reaches the newsletter sign-up first by keyboard, then the footer links', async () => {
+    await renderFooter(filledLayout)
+
+    await userEvent.tab()
+    expect(screen.getByRole('link', { name: 'Sign up' })).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('link', { name: 'About us' })).toHaveFocus()
+  })
+
+  it.each([
+    ['no sign-up', undefined],
+    ['no url', { label: 'Sign up' }],
+    ['an empty url', { label: 'Sign up', url: '' }],
+    ['a blank url', { label: 'Sign up', url: '  ' }],
+    ['a "#" url', { label: 'Sign up', url: '#' }],
+    ['no label', { label: '', url: '/newsletter' }],
+  ])('leaves out the newsletter sign-up with %s', async (_, signUp) => {
+    await renderFooter({
+      ...filledLayout,
+      newsletter: {
+        title: 'Join our newsletter',
+        description: 'Get news',
+        signUp,
+      },
     })
 
     const newsletter = screen.getByRole('heading', {
       name: 'Join our newsletter',
     }).parentElement!
+    expect(within(newsletter).queryByRole('link')).not.toBeInTheDocument()
     expect(within(newsletter).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('shows the translated copyright when the CMS footer has none', async () => {
+    await renderFooter({ ...filledLayout, copyright: undefined })
+
+    expect(screen.getByText('legalBar.copyright')).toBeInTheDocument()
   })
 })
