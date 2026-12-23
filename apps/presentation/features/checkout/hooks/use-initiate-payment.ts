@@ -16,9 +16,17 @@ import { useRouter } from '@/lib/navigation'
 import { useCheckoutService } from './use-checkout-service'
 import { checkoutKeys, paymentMethodsKeys } from '../checkout-keys'
 import { CHECKOUT_STEPS } from '../components/checkout-steps-frame/checkout-steps-config'
+import { CheckoutIncompleteRefusal } from '../lib/checkout-bff-service'
 import { ShippingSplitRefusal } from '../shipping-split-error'
 import { QuantityAboveStockRefusal } from '../quantity-above-stock-error'
 import { PaymentMethodNotOfferedRefusal } from '../payment-method-not-offered-error'
+
+/** The step that asks for what is missing. */
+const STEP_OF = {
+  shippingAddress: 'shipping',
+  shippingMethod: 'deliveryMethod',
+  paymentMethod: 'payment',
+} as const
 
 /**
  * Starts payment for the shopper's cart; a cart the BFF can no longer take payment for (404, 409) is dropped from
@@ -26,6 +34,8 @@ import { PaymentMethodNotOfferedRefusal } from '../payment-method-not-offered-er
  * read again, so the order summary shows the code with its reason and Remove. Lines above their stock: read again, so
  * each shows its stock, and the toast names them. A payment method no longer offered for the cart (its billing country
  * or total changed): back to the payment step, which says so and lists what is offered now.
+ * An address, delivery or payment method missing: read again, so the checkout leads to that step, and the toast
+ * names it.
  */
 export function useInitiatePayment() {
   const { checkoutService } = useCheckoutService()
@@ -96,6 +106,17 @@ export function useInitiatePayment() {
         // A line or address of the split is incomplete (e.g. a quantity raised since): the steps show what is left
         await queryClient.invalidateQueries({ queryKey: cartKeys.all })
         addToast({ type: 'info', children: t('shippingSplitIncomplete') })
+        return
+      }
+      if (error instanceof CheckoutIncompleteRefusal) {
+        await queryClient.invalidateQueries({ queryKey: cartKeys.all })
+        const steps = error.missing.map((m) => t(`steps.${STEP_OF[m]}.title`))
+        addToast({
+          type: 'info',
+          children: t('checkoutIncomplete', {
+            steps: new Intl.ListFormat(locale).format(steps),
+          }),
+        })
         return
       }
       if (HttpError.hasStatusCode(error, 423)) {

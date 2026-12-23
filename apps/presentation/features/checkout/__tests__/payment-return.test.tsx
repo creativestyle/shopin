@@ -1,4 +1,5 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { addToast } from '@/components/ui/toast'
 import {
   PaymentReturn,
@@ -15,6 +16,22 @@ jest.mock('next/navigation', () => ({
 
 jest.mock('@/lib/navigation', () => ({
   useRouter: () => ({ replace: mockReplace }),
+  Link: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}))
+
+const mockUseCart = jest.fn()
+jest.mock('@/features/cart/cart-use-cart', () => ({
+  useCart: () => mockUseCart(),
+}))
+
+// The shared mock leaves values out; here they show, so the reason can be checked for the lines it names
+jest.mock('next-intl', () => ({
+  useTranslations:
+    (ns: string) => (key: string, values?: Record<string, unknown>) =>
+      values ? `${ns}.${key} ${JSON.stringify(values)}` : `${ns}.${key}`,
+  useLocale: () => 'en-US',
 }))
 
 jest.mock('@tanstack/react-query', () => ({
@@ -33,6 +50,7 @@ describe('PaymentReturn', () => {
   beforeEach(() => {
     mockReturnPayment.mockReset()
     mockReplace.mockReset()
+    mockUseCart.mockReset().mockReturnValue({ cart: null, isLoading: false })
     jest.mocked(addToast).mockReset()
   })
   afterEach(() => jest.useRealTimers())
@@ -159,5 +177,69 @@ describe('PaymentReturn', () => {
     expect(mockReturnPayment).toHaveBeenCalledTimes(1)
     expect(mockReplace).not.toHaveBeenCalled()
     expect(addToast).not.toHaveBeenCalled()
+  })
+
+  describe('an order refused after payment', () => {
+    const cart = {
+      lineItems: [
+        { id: 'line-1', name: 'Shirt' },
+        { id: 'line-2', name: 'Cap' },
+      ],
+    }
+    const outOfStock = {
+      reason: 'outOfStock',
+      details: { lines: [{ lineItemId: 'line-2', availableQuantity: 1 }] },
+    }
+    const refusedWith = async (refusal?: object) => {
+      mockReturnPayment.mockResolvedValue({ status: 'unordered', refusal })
+      render(<PaymentReturn />)
+      await screen.findByText('checkout.paymentUnordered')
+      return screen.getByRole('status')
+    }
+    const cartLink = () =>
+      screen.queryByRole('link', { name: 'checkout.backToCart' })
+
+    it.each(['missingPrice', 'missingTaxRate', 'cartChanged'])(
+      'says %s and leads back to the cart',
+      async (reason) => {
+        expect(await refusedWith({ reason })).toHaveTextContent(
+          `checkout.orderRefused.${reason}`
+        )
+        expect(cartLink()).toHaveAttribute('href', '/cart')
+      }
+    )
+
+    it('names the short lines, and only those', async () => {
+      mockUseCart.mockReturnValue({ cart, isLoading: false })
+
+      expect(await refusedWith(outOfStock)).toHaveTextContent(
+        'checkout.quantityAboveStock {"items":"Cap"}'
+      )
+      expect(cartLink()).toHaveAttribute('href', '/cart')
+    })
+
+    it('says stock is short without names when the cart cannot be read, but not while it is being read', async () => {
+      mockUseCart.mockReturnValue({ cart: null, isLoading: true })
+      const status = await refusedWith(outOfStock)
+      expect(status).not.toHaveTextContent('quantityAboveStock')
+      cleanup()
+
+      mockUseCart.mockReturnValue({ cart: null, isLoading: false })
+      expect(await refusedWith(outOfStock)).toHaveTextContent(
+        'checkout.quantityAboveStockUnnamed'
+      )
+    })
+
+    it('leads back to the cart when the reason is not known', async () => {
+      expect(await refusedWith()).not.toHaveTextContent('orderRefused')
+      expect(cartLink()).toHaveAttribute('href', '/cart')
+    })
+
+    it('says the cart was already ordered, with no way back to it', async () => {
+      expect(await refusedWith({ reason: 'alreadyOrdered' })).toHaveTextContent(
+        'checkout.orderRefused.alreadyOrdered'
+      )
+      expect(cartLink()).not.toBeInTheDocument()
+    })
   })
 })

@@ -9,6 +9,7 @@ import { addToast } from '@/components/ui/toast'
 import { cartKeys } from '@/features/cart/cart-keys'
 import { PromoCodeError } from '@/features/cart/promo-code-error'
 import { useInitiatePayment } from '../use-initiate-payment'
+import { CheckoutIncompleteRefusal } from '../../lib/checkout-bff-service'
 import { ShippingSplitRefusal } from '../../shipping-split-error'
 import { QuantityAboveStockRefusal } from '../../quantity-above-stock-error'
 import { PaymentMethodNotOfferedRefusal } from '../../payment-method-not-offered-error'
@@ -148,6 +149,29 @@ describe('useInitiatePayment', () => {
     expect(addToast).not.toHaveBeenCalled()
     expect(mockPush).toHaveBeenCalledWith('/checkout/payment', {
       scroll: false,
+    })
+  })
+
+  it('reads the cart again and names the steps to complete when the BFF answers what the cart lacks', async () => {
+    mockInitiatePayment.mockRejectedValue(
+      new CheckoutIncompleteRefusal(['shippingMethod', 'paymentMethod'])
+    )
+    const { payment, cart } = renderInitiatePayment()
+    await waitFor(() => expect(cart.current).toEqual({ id: 'cart-1' }))
+
+    let link: unknown
+    await act(async () => {
+      link = await payment.current.handleInitiatePayment()
+    })
+
+    expect(link).toBeNull()
+    // The second read answers null: the cart query was asked again
+    await waitFor(() => expect(cart.current).toBeNull())
+    expect(addToast).toHaveBeenCalledTimes(1)
+    expect(addToast).toHaveBeenCalledWith({
+      type: 'info',
+      children:
+        'checkout.checkoutIncomplete {"steps":"checkout.steps.deliveryMethod.title and checkout.steps.payment.title"}',
     })
   })
 

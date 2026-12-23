@@ -11,8 +11,13 @@ import type {
   ConfirmedPayment,
   PaidOrder,
   PaidOrderService as PaidOrderPort,
+  RefusedPayment,
 } from '@core/contracts/core/data-source-interfaces'
 import { isSameAmount } from '@core/contracts/core/basic-price'
+import {
+  KeptRefusalReasonSchema,
+  type OrderRefusal,
+} from '@core/contracts/cart/payment-method'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderResponseSchema } from '@core/contracts/order/order'
 import { orderOutOfStockResponse } from '@core/contracts/order/order-out-of-stock'
@@ -44,6 +49,13 @@ const taken = (payment: ConfirmedPayment): TransactionType =>
 const findAttempt = (cart: CartApiResponse, paymentId: string) =>
   cart.paymentInfo?.payments?.find(({ obj }) => obj?.interfaceId === paymentId)
 
+/** The commercetools error codes of a refused order the shopper gets a reason for; stock has its own (outOfStock). */
+const REFUSAL_REASONS = new Map<string | undefined, OrderRefusal['reason']>([
+  ['MatchingPriceNotFound', 'missingPrice'],
+  ['MissingTaxRateForCountry', 'missingTaxRate'],
+  ['PriceChanged', 'cartChanged'],
+])
+
 /** A commercetools refusal as the port's: 409 the cart or payment changed, 400/422 refused for good, else as is. */
 function refusal(error: unknown) {
   if (hasStatusCode(error) && error.statusCode === 409) {
@@ -55,7 +67,14 @@ function refusal(error: unknown) {
     hasStatusCode(error) &&
     (error.statusCode === 400 || error.statusCode === 422)
   ) {
-    return new UnprocessableEntityException('The cart cannot be ordered')
+    const { body } = error as { body?: { errors?: { code?: string }[] } }
+    const reason = body?.errors
+      ?.map(({ code }) => REFUSAL_REASONS.get(code))
+      .find(Boolean)
+    return new UnprocessableEntityException({
+      message: 'The cart cannot be ordered',
+      ...(reason && { reason }),
+    })
   }
   return error
 }
@@ -123,8 +142,9 @@ export class PaidOrderService implements PaidOrderPort {
    * CancelAuthorization for an authorization) until markRefunded records it given back; one left Initial is for an
    * operator, a refund job or a connector. Then closes the cart to orders read before the mark (closeToOrders), unless
    * the payment was given back already. A mark still Initial on a cart ordered since is withdrawn (withdrawIfOrdered).
+   * The reason (`refused`) is stored in the same request, as the Payment's status text (`paymentStatus.interfaceText`).
    */
-  async markRefundDue(cartId: string, payment: ConfirmedPayment) {
+  async markRefundDue(cartId: string, payment: RefusedPayment) {
     const { raw, attempt } = await this.attemptOf(cartId, payment.id)
     const state = attemptState(attempt?.obj)
     if (
@@ -323,13 +343,27 @@ export class PaidOrderService implements PaidOrderPort {
     const raw = await this.getRawCart(cartId)
     // Ordered by the other caller (the provider's confirmation or the shopper's return) since it looked
     if (raw.cartState === 'Ordered') {
-      throw new ConflictException('The cart was already ordered')
+      throw new ConflictException({
+        message: 'The cart was already ordered',
+        reason: 'alreadyOrdered' satisfies OrderRefusal['reason'],
+      })
     }
     const parsed = CartApiResponseSchema.parse(raw)
     const cart = mapCartToResponse(
       parsed,
       this.languageProvider.getCurrentLanguage()
     )
+    // Before the total: marking recalculated the cart, so it may have changed
+    const attempt = findAttempt(parsed, payment.id)?.obj
+    const kept = KeptRefusalReasonSchema.safeParse(
+      attempt?.paymentStatus?.interfaceText
+    ).data
+    if (kept && attemptState(attempt) === 'refundDue') {
+      throw new UnprocessableEntityException({
+        message: 'The payment was refused before',
+        reason: kept,
+      })
+    }
     if (!isSameAmount(cart.grandTotal, payment.amount)) {
       return null
     }
@@ -415,7 +449,7 @@ export class PaidOrderService implements PaidOrderPort {
   private async addTransactions(
     id: string,
     version: number,
-    payment: ConfirmedPayment,
+    payment: RefusedPayment,
     transactions: { type: TransactionType; state: TransactionState }[]
   ) {
     await this.serverClientService
@@ -425,21 +459,31 @@ export class PaidOrderService implements PaidOrderPort {
       .post({
         body: {
           version,
-          actions: transactions.map((transaction) => ({
-            action: 'addTransaction' as const,
-            transaction: {
-              ...transaction,
-              amount: {
-                // The amount the provider confirmed
-                centAmount:
-                  payment.amount.discountedPriceInCents ??
-                  payment.amount.regularPriceInCents,
-                currencyCode: payment.amount.currency,
+          actions: [
+            ...transactions.map((transaction) => ({
+              action: 'addTransaction' as const,
+              transaction: {
+                ...transaction,
+                amount: {
+                  // The amount the provider confirmed
+                  centAmount:
+                    payment.amount.discountedPriceInCents ??
+                    payment.amount.regularPriceInCents,
+                  currencyCode: payment.amount.currency,
+                },
+                // The attempt's own provider id: what attemptState reads the shop's mark by
+                interactionId: payment.id,
               },
-              // The attempt's own provider id: what attemptState reads the shop's mark by
-              interactionId: payment.id,
-            },
-          })),
+            })),
+            ...(payment.refused
+              ? [
+                  {
+                    action: 'setStatusInterfaceText' as const,
+                    interfaceText: payment.refused,
+                  },
+                ]
+              : []),
+          ],
         },
       })
       .execute()

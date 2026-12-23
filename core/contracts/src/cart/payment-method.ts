@@ -3,6 +3,7 @@ import {
   BasicPriceResponseSchema,
   type BasicPriceResponse,
 } from '../core/basic-price'
+import { OrderOutOfStockResponseSchema } from '../order/order-out-of-stock'
 
 /** The kinds of payment method the shop shows; a provider's method of any other kind is left out. */
 export const PAYMENT_METHOD_TYPES = [
@@ -101,10 +102,53 @@ export const PaymentNotifyRequestSchema = z.object({
 
 export type PaymentNotifyRequest = z.infer<typeof PaymentNotifyRequestSchema>
 
-/** `unordered`: paid, but the cart could not be ordered; the payment is refunded, the shopper must not pay again. */
+/** The BFF's 400 body for a payment refused to start while the cart lacks what an order needs: what is missing. */
+export const CheckoutIncompleteResponseSchema = z.object({
+  reason: z.literal('checkoutIncomplete'),
+  details: z.object({
+    missing: z
+      .array(z.enum(['shippingAddress', 'shippingMethod', 'paymentMethod']))
+      .min(1),
+  }),
+})
+
+export type CheckoutIncompleteResponse = z.infer<
+  typeof CheckoutIncompleteResponseSchema
+>
+
+/**
+ * The refusals the commerce integration keeps with the payment's refund-due mark (`markRefundDue`), as nothing else
+ * tells them once the payment is marked. A changed cart and short stock are found again.
+ */
+export const KeptRefusalReasonSchema = z.enum([
+  'missingPrice',
+  'missingTaxRate',
+])
+
+export type KeptRefusalReason = z.infer<typeof KeptRefusalReasonSchema>
+
+/**
+ * Why a paid cart was not ordered. The response of the 4xx `PaidOrderService.createOrder` throws may be one of these;
+ * a refusal without one is shown with no reason.
+ */
+export const OrderRefusalSchema = z.union([
+  OrderOutOfStockResponseSchema,
+  z.object({
+    reason: z.enum([
+      ...KeptRefusalReasonSchema.options,
+      'cartChanged',
+      'alreadyOrdered',
+    ]),
+  }),
+])
+
+export type OrderRefusal = z.infer<typeof OrderRefusalSchema>
+
+/** `unordered`: paid, but the cart could not be ordered (`refusal`, if known); the payment is refunded. */
 export const PaymentReturnResponseSchema = z.object({
   status: z.enum(['paid', 'pending', 'failed', 'unordered']),
   orderId: z.string().optional(),
+  refusal: OrderRefusalSchema.optional(),
 })
 
 export type PaymentReturnResponse = z.infer<typeof PaymentReturnResponseSchema>

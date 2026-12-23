@@ -8,6 +8,7 @@ import { createRequire } from 'node:module'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
+import { readyToPay } from './support/browser.mjs'
 import { onlyTheMock } from './support/mock-shop.mjs'
 
 const key = () => randomBytes(32).toString('base64')
@@ -104,6 +105,7 @@ async function order(shopper, lines) {
     const added = await shopper.send('post', '/bff/cart/items', line)
     assert.equal(added.status, 201, JSON.stringify(added.body))
   }
+  await readyToPay(shopper.send)
   await shopper.send('put', '/bff/payment/method', {
     paymentMethodId: 'invoice',
     provider: 'mocked',

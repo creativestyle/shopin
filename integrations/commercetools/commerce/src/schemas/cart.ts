@@ -225,6 +225,10 @@ const PaymentSchema = z.object({
           })
         )
         .optional(),
+      // Why its order was refused (KeptRefusalReason), once marked refund due; a connector may write its own text
+      paymentStatus: z
+        .object({ interfaceText: z.string().optional() })
+        .optional(),
       paymentMethodInfo: z
         .object({
           method: z.string().optional(),
