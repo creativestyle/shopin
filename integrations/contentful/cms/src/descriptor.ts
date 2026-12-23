@@ -10,6 +10,7 @@ export const descriptor = defineIntegration({
     'CONTENTFUL_ACCESS_TOKEN',
   ],
   optionalEnv: ['CONTENTFUL_PREVIEW_ACCESS_TOKEN', 'CONTENTFUL_API_HOST'],
+  secrets: ['CONTENTFUL_ACCESS_TOKEN', 'CONTENTFUL_PREVIEW_ACCESS_TOKEN'],
   options: {
     apiHost: {
       description:
