@@ -13,6 +13,8 @@
  *   a shop with sign-in. All are reported as not run.
  * - A test that uses an account fixture without `@sign-in` fails, on every config.
  * - On the local mock stack, any browser request to an outside host fails the test.
+ * - Errors the browser logs are attached to the test's report, for its own
+ *   context and for a second browser (console-errors.ts).
  * - `faults` drives the fault proxy and resets it after the test.
  * - `mockInbox` reads the mail mock auth keeps; skipped on a deployed stack.
  * - `newAccount` registers an account the test signs in to itself.
@@ -42,6 +44,10 @@ import {
   SYNTHETIC_TRAFFIC_HEADERS,
   USES_EXTERNAL_STACK,
 } from '../../config'
+import {
+  collectConsoleErrors,
+  contextWithConsoleErrors,
+} from '../../console-errors'
 import {
   isMockRun,
   resolveIntegrations,
@@ -276,14 +282,18 @@ async function useDeviceContext(
     baseURL: STOREFRONT_URL,
     storageState,
   })
+  const attachErrors = collectConsoleErrors(context)
   const expectNoneBlocked = await blockOutsideRequests(context)
   await use(context)
+  await attachErrors(testInfo, 'console errors (second browser)')
   await cleanUpSession(context, testInfo)
   await context.close()
   expectNoneBlocked()
 }
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
+  context: contextWithConsoleErrors,
+
   tagGuard: [
     async ({}, use, testInfo) => {
       if (testInfo.tags.includes(MOCK_ONLY_TAG) && !isMockRun(INTEGRATIONS)) {

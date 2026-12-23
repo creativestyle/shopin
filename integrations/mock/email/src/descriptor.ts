@@ -5,6 +5,7 @@ export const descriptor = defineIntegration({
   name: 'Mock email',
   description:
     'Sends nothing: messages and list subscriptions are kept in BFF memory. No account needed.',
+  mock: true,
   env: [],
   options: {},
 })

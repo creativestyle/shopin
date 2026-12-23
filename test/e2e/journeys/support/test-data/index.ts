@@ -139,8 +139,8 @@ export const PLACEHOLDER_IDS = {
   token: 'e2e-token',
 }
 
-/** A product slug no integration knows; the mock reserves slugs starting with `zzz` for this. */
-const UNKNOWN_PRODUCT_SLUG = 'zzz-e2e-no-such-product'
+/** A slug no integration has a product or category at. */
+const UNKNOWN_SLUG = 'e2e-no-such-slug'
 
 /** BFF routes a test fails through the fault proxy or reads itself; '' is every route. */
 export const BFF_ROUTES = {
@@ -178,7 +178,8 @@ export const ROUTES = {
   cmsPage: TEST_DATA.cmsPagePath && localePath(TEST_DATA.cmsPagePath),
   browseCategory: localePath(TEST_DATA.browse.categoryPath),
   discountedProduct: localePath(TEST_DATA.discountedProductPath),
-  unknownProduct: localePath(`/p/${UNKNOWN_PRODUCT_SLUG}`),
+  unknownProduct: localePath(`/p/${UNKNOWN_SLUG}`),
+  unknownCategory: localePath(`/c/${UNKNOWN_SLUG}`),
   partlySoldOutProduct:
     TEST_DATA.partlySoldOutProductPath &&
     localePath(TEST_DATA.partlySoldOutProductPath),

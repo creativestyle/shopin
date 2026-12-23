@@ -26,6 +26,8 @@ The BFF serves each category (commerce, search, cms, psp, auth, email) from the 
 - [`src/shop/shop.ts`](src/shop/shop.ts) checks that config against the installed descriptors once, at start
   (`SHOP_INTEGRATIONS`); a config changed without running setup stops the BFF with the fix, and so does a required
   variable (a descriptor's `env`) unset or empty, by name — a demo leaves that integration out instead.
+  With `NODE_ENV=production` the demo or a mock integration stops it too, unless the config sets
+  `allowDemoInProduction` ([docs/shop-config.md](../../docs/shop-config.md#production)).
   [`src/shop/shop-env.ts`](src/shop/shop-env.ts) loads the root `.env` before that check; the environment wins.
 - [`DataSourceModule`](src/data-source/data-source.module.ts) imports the configured modules and builds
   [`DataSourceFactory`](src/data-source/data-source.factory.ts) from their ports. Feature services keep calling

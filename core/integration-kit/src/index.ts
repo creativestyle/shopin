@@ -37,6 +37,10 @@ export interface IntegrationDescriptor<C extends string = Category> {
   env: readonly string[]
   /** Environment variables it reads when set. */
   optionalEnv?: readonly string[]
+  /** Which of `env` and `optionalEnv` are secret: a shop config with a key named like one is refused. */
+  secrets?: readonly string[]
+  /** Sample data, sign-in or payments, not a platform: with NODE_ENV=production the BFF does not start on it. */
+  mock?: boolean
   options: Readonly<Record<string, IntegrationOption>>
   /** The options `npm run use demo` gives it in the shop config, e.g. the demo project's own store keys. */
   demo?: IntegrationOptions
@@ -175,12 +179,14 @@ export type CmsPreviewEntry = (
 
 /**
  * The shop config (`config/shop/shopin.config.ts`): one integration per category, by its folder name
- * (`integrations/<integration>/<category>`), and a few shop-wide settings (`demo`, `categories`, `returns`). With
+ * (`integrations/<integration>/<category>`), and a few shop-wide settings (docs/shop-config.md). With
  * `demo` on, a category may list several; the first is the default. A shop's own categories are declared in
  * `categories` and named in the type: `satisfies ShopConfig<'reviews'>`.
  */
 export type ShopConfig<Own extends string = never> = {
   demo: boolean
+  /** Demo stores only: lets the BFF start with NODE_ENV=production on the demo or a mock integration. */
+  allowDemoInProduction?: boolean
   categories?: readonly Own[]
   /** Self-service returns: the window in days after a delivery and the cost per currency; left out, none. */
   returns?: ReturnsSettings

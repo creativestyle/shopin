@@ -371,7 +371,6 @@
       "termsTextSuffix": ".",
       "submitButton": "register for free",
       "submitting": "Registering...",
-      "success": "Registration successful",
       "successAndLoggedIn": "Registration successful. You have been automatically logged in.",
       "errors": {
         "firstNameRequired": "First name is required",
