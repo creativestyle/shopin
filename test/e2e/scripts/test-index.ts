@@ -21,7 +21,7 @@ const SUITES = [
   {
     title: 'Journeys and smoke',
     specs: ['journeys', 'smoke'],
-    shared: ['journeys/support'],
+    shared: ['journeys/support', 'console-errors.ts'],
   },
   {
     title: 'Platform',

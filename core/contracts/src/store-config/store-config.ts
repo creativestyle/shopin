@@ -12,6 +12,8 @@ export type PlatformStoreConfig = z.infer<typeof PlatformStoreConfigSchema>
 export const StoreConfigResponseSchema = PlatformStoreConfigSchema.extend({
   // From the shop config; null while returns are off
   returns: ReturnPolicyResponseSchema.nullable(),
+  // From the shop config: false without an auth integration (guests only)
+  signIn: z.boolean(),
 })
 
 export type StoreConfigResponse = z.infer<typeof StoreConfigResponseSchema>

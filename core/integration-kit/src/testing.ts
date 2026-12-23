@@ -17,6 +17,7 @@ import { ShippingMethodsResponseSchema } from '@core/contracts/cart/shipping-met
 import {
   PaymentMethodsResponseSchema,
   PaymentResultSchema,
+  type PaymentMethodsQuery,
 } from '@core/contracts/cart/payment-method'
 import {
   isSameAmount,
@@ -239,8 +240,45 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
     await check('searchProducts', ProductSearchResponseSchema, () =>
       s.productSearchService.searchProducts({ query: listed.name, limit: PAGE })
     )
+    await catalogSlugs(check, s, listed.slug)
   }
   return listed
+}
+
+/** A slug no product and no category has */
+const NO_SUCH_SLUG = 'contract-no-such-slug'
+
+/** Unknown slugs answer 404, and the listed product opens under the slug its card links */
+async function catalogSlugs(
+  check: ReturnType<typeof checker>,
+  { productService, productCollectionService }: CatalogServices,
+  listedSlug: string
+) {
+  const reads: Record<string, () => Promise<unknown>> = {
+    getProduct: () => productService.getProduct(NO_SUCH_SLUG),
+    getProductCollection: () =>
+      productCollectionService.getProductCollection(NO_SUCH_SLUG, 1, PAGE),
+  }
+  for (const [name, read] of Object.entries(reads)) {
+    await check(name, undefined, async () => {
+      const got = await read().then(
+        () => 'an answer',
+        (error: unknown) => {
+          refused(error)
+          return `status ${statusOf(error)}`
+        }
+      )
+      expect(
+        got === 'status 404',
+        `an unknown slug gets ${got}, not status 404`
+      )
+    })
+  }
+  await check('getProduct', undefined, async () => {
+    // Only a slug a card gave: a platform may answer another one for a slug it replaced (a store's tailoring)
+    const { product } = await productService.getProduct(listedSlug)
+    expect(product.slug === listedSlug, 'a product under another slug')
+  })
 }
 
 const NO_PRODUCT = 'no navigation entry lists a product'
@@ -1088,9 +1126,13 @@ export async function commerceContract({
   return problems
 }
 
-/** A payment port's services; with `refunds`, a payment paid at the provider is given back too. */
+/**
+ * A payment port's services; with `refunds`, a payment paid at the provider is given back too. `methods`: queries and
+ * the ids of the methods the provider (its test account) offers for each, in its order; at least two different lists.
+ */
 export interface PaymentContractTarget {
   services: PortServices['psp']
+  methods: { query: PaymentMethodsQuery; ids: string[] }[]
   refunds?: {
     /** Pays the payment at the provider, as the shopper does on its page */
     pay(paymentId: string): Promise<void>
@@ -1112,6 +1154,7 @@ const PAYMENT_AMOUNT: BasicPriceResponse = {
  */
 export async function paymentContract({
   services: { paymentService: payments },
+  methods,
   refunds,
 }: PaymentContractTarget): Promise<string[]> {
   const problems: string[] = []
@@ -1119,11 +1162,22 @@ export async function paymentContract({
   const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const cartId = `contract-cart-${run}`
 
-  await check('getPaymentMethods', PaymentMethodsResponseSchema, async () => {
-    const methods = await payments.getPaymentMethods(cartId)
-    expect(methods.paymentMethods.length > 0, 'offers no payment method')
-    return methods
-  })
+  const lists = new Set(methods.map(({ ids }) => ids.join()))
+  if (lists.size < 2) {
+    problems.push('methods: name queries the provider answers differently')
+  }
+  for (const { query, ids } of methods) {
+    const asked = `${query.country ?? 'no country'}, ${query.amount.regularPriceInCents} ${query.amount.currency}`
+    await check('getPaymentMethods', PaymentMethodsResponseSchema, async () => {
+      const answer = await payments.getPaymentMethods(query)
+      const offered = answer.paymentMethods.map(({ id }) => id)
+      expect(
+        offered.join() === ids.join(),
+        `offers [${offered.join(', ')}] for ${asked}, not [${ids.join(', ')}]`
+      )
+      return answer
+    })
+  }
   const newPayment = () =>
     check('createPayment', undefined, async () => {
       const { paymentId, paymentLink } = await payments.createPayment({
