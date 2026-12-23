@@ -88,7 +88,7 @@ describe('ContentfulLayoutService footer', () => {
   it('leaves out the fallback titles', async () => {
     const footer = await getFooter({
       paymentMethodsList: 'Visa\nPayPal',
-      customerServicePhone: '+49 30 123456789',
+      customerServicePhone: '+49 30 23125 456',
     })
     assert.deepEqual(footer?.paymentMethods, {
       title: '',
@@ -130,12 +130,12 @@ describe('ContentfulLayoutService footer', () => {
 
   it('keeps customer service without a title when it has a phone and hours', async () => {
     const footer = await getFooter({
-      customerServicePhone: '+49 30 123456789',
+      customerServicePhone: '+49 30 23125 456',
       customerServiceHours: 'Mon–Fri',
     })
     assert.deepEqual(defined(footer?.customerService), {
       title: '',
-      phone: '+49 30 123456789',
+      phone: '+49 30 23125 456',
       hours: 'Mon–Fri',
     })
   })

@@ -32,14 +32,26 @@ describe('CustomerServiceBlock', () => {
     ['+49 30 23125 456', 'tel:+493023125456'],
     ['+49 (0) 30 23125-456', 'tel:+493023125456'],
     ['+49 (0)30 / 231 25 456', 'tel:+493023125456'],
+    ['0049 (0)30 23125 456', 'tel:00493023125456'],
     ['030 23125 456', 'tel:03023125456'],
+    ['(0)30 23125 456', 'tel:03023125456'],
     ['+1 (555) 010-0199', 'tel:+15550100199'],
+    ['115', 'tel:115'],
   ])('dials every digit of %s', (phone, href) => {
     renderBlock({ phone })
     expect(
       screen.getByRole('link', { name: `Call us: ${phone}` })
     ).toHaveAttribute('href', href)
   })
+
+  it.each(["+49 DEMO · please don't call", 'Ask in store'])(
+    'shows %s without a call link, having nothing to dial',
+    (phone) => {
+      renderBlock({ phone })
+      expect(screen.getByText(phone)).toBeVisible()
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    }
+  )
 
   it('names the phone link with the number in the active language', () => {
     renderBlock({ phone: '+49 30 23125 456' }, 'de')
