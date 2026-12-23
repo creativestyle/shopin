@@ -147,6 +147,7 @@ export function collectContentPaths(
     ...(footer.customerService?.contactUs
       ? [footer.customerService.contactUs]
       : []),
+    ...(footer.newsletter?.signUp ? [footer.newsletter.signUp] : []),
   ]
 
   const paths = new Set<string>()

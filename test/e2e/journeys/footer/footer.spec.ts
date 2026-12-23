@@ -21,11 +21,15 @@ test.describe('Footer', { tag: '@footer' }, () => {
     { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
     async ({ page }) => {
       const signUp = await readNewsletterSignUp(bffApi(page.context().request))
+      test.skip(
+        !signUp,
+        'the CMS footer links no newsletter sign-up to a page of the shop'
+      )
 
       await openRoute(page, ROUTES.home)
-      await footerBlocks.newsletterSignUp(page, signUp.name).click()
+      await footerBlocks.newsletterSignUp(page, signUp!.name).click()
 
-      await expect(page).toHaveURL(atPath(localePath(signUp.path)))
+      await expect(page).toHaveURL(atPath(localePath(signUp!.path)))
       await expect(layout.pageHeadings(page)).not.toHaveCount(0)
       await expect(notFoundPage.heading(page)).toBeHidden()
     }

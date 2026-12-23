@@ -297,6 +297,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `waitForAnimations(page)` _(this file only)_ — Waits until every finite animation and transition has finished: contrast read mid-fade is wrong.
 - `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule; lists each violation with its elements.
 
+#### journeys/support/bff-api.test.ts
+
+- `footerWith(newsletter)` _(this file only)_ — A BFF api whose footer holds `newsletter`.
+
 #### journeys/support/bff-api.ts
 
 - `UUID_V4` — A UUID v4, the form of a BFF correlation id.
@@ -317,7 +321,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `deliverMockOrder(api, orderId)` — Marks a shipped order delivered today through the mock's back office, so its items can be returned.
 - `addToCartStatus(api, productId)` — Status of adding one piece of a product to the session's cart, as a product card does: no variant, the store's first.
 - `applyDiscountCode(api, code)` — Applies a promo code to the session's cart, as the cart page's field does.
-- `readNewsletterSignUp(api)` — The name and storefront path of the newsletter sign-up the CMS footer links to a page of the shop: test data, not a check.
+- `readNewsletterSignUp(api)` — The name and storefront path of the newsletter sign-up the CMS footer links to a page of the shop; undefined without one: test data, not a check.
 - `readPasswordResetToken(request, email)` — The token of the latest password reset mail to `email`, from the inbox only mock auth serves.
 - `readGuestCartCookie(context)` — The guest cart cookie's value, as the BFF last set it; undefined without one.
 - `outdateGuestCartCookie(context)` — Points the session's guest cart cookie at a cart the backend does not know, as one gone from the store; returns that id.
