@@ -7,7 +7,7 @@ import ArrowRightIcon from '../../../public/icons/arrow-right.svg'
 // Digits and a leading "+", without a trunk "(0)" after a country code; none below 3 digits
 function toTelHref(phone: string) {
   const number = phone
-    .replace(/((?:\+|\b00)[\d\s)]*)\(0\)/, '$1')
+    .replace(/((?:\+|\b00)[\d\s)./–-]*)\(0\)/, '$1')
     .replace(/[^\d+]/g, '')
     .replace(/(?!^)\+/g, '')
   return number.replace('+', '').length > 2 ? `tel:${number}` : undefined
