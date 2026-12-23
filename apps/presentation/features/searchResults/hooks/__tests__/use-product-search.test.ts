@@ -159,6 +159,25 @@ it('ignores the failure of a request that a newer query replaced', async () => {
   })
 })
 
+it('ignores the late results of a request that a newer query replaced', async () => {
+  const shirt = deferred<ReturnType<typeof resultsFor>>()
+  searchProducts
+    .mockReturnValueOnce(shirt.promise)
+    .mockResolvedValueOnce(resultsFor('trousers'))
+  const { result, rerender } = renderSearch('shirt')
+  await settle()
+  rerender({ query: 'trousers' })
+  await settle()
+
+  await act(async () => shirt.resolve(resultsFor('shirt')))
+  expect(result.current).toMatchObject({
+    results: resultsFor('trousers'),
+    resultsQuery: 'trousers',
+    isLoading: false,
+    isError: false,
+  })
+})
+
 it('does not search a query below the minimum length', async () => {
   const { result } = renderSearch('ab')
   await settle()

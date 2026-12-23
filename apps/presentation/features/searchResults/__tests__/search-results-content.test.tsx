@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { PageContent } from '@/components/layout/page-shell'
 import { SearchResultsContent } from '../search-results-content'
 
 const mockAddToCart = jest.fn((props: Record<string, unknown>) => (
@@ -189,5 +190,28 @@ describe('SearchResultsContent', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'searchResults.retry' }))
     expect(mockRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it('moves focus to the main content when a retry removes the button', () => {
+    mockIsError = true
+    mockRetry.mockImplementationOnce(() => {
+      mockIsError = false
+    })
+    const page = () => (
+      <PageContent>
+        <SearchResultsContent
+          locale='en'
+          query='shirt'
+        />
+      </PageContent>
+    )
+    const { rerender } = render(page())
+    const button = screen.getByRole('button', { name: 'searchResults.retry' })
+    button.focus()
+    fireEvent.click(button)
+    rerender(page())
+
+    expect(button).not.toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveFocus()
   })
 })
