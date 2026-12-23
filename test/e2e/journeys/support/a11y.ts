@@ -393,10 +393,11 @@ async function textContrast(
 }
 
 /**
- * Reads what lies under each text axe could not measure: the elements a point
- * in its middle hits below it, pointer events forced on so none is skipped.
- * Images count as unknown colours; a pseudo-element big enough to be a
- * background leaves the text unmeasured. Elements over the text are left out.
+ * Reads what lies under each text axe could not measure: the elements the
+ * middle of one of its lines hits below it, pointer events forced on so none
+ * is skipped. Images count as unknown colours; a pseudo-element big enough to
+ * be a background leaves the text unmeasured. Elements over the text are left
+ * out.
  */
 async function readUnmeasured(
   page: Page,
@@ -455,14 +456,21 @@ async function readUnmeasured(
         const large =
           size >= 24 || (size >= 18.66 && Number(font.fontWeight) >= 700)
         element.scrollIntoView({ block: 'center', inline: 'nearest' })
-        const box = element.getBoundingClientRect()
-        const hits = document.elementsFromPoint(
-          box.left + box.width / 2,
-          box.top + box.height / 2
-        )
-        const index = hits.findIndex(
-          (hit) => hit === element || element.contains(hit)
-        )
+        // The middle of a line of it: a wrapped inline text's own box has a gap between its lines
+        let hits: Element[] = []
+        let index = -1
+        for (const line of element.getClientRects()) {
+          hits = document.elementsFromPoint(
+            line.left + line.width / 2,
+            line.top + line.height / 2
+          )
+          index = hits.findIndex(
+            (hit) => hit === element || element.contains(hit)
+          )
+          if (index >= 0) {
+            break
+          }
+        }
         if (index < 0) {
           return { ...text, unmeasurable: 'not on screen', large }
         }
@@ -872,8 +880,8 @@ const FIXTURE_IMAGE = `data:image/svg+xml,${encodeURIComponent(
 /**
  * Opens a page in colours the check passes, `css` laid over them: a field with
  * a placeholder, an outlined button, menu options outlined by themselves or
- * by a box inside them, a card under a link stretched over it, and a text on a
- * dark panel over an image.
+ * by a box inside them, a card under a link stretched over it, and a text with
+ * a link wrapped over two lines on a dark panel over an image.
  */
 export async function openContrastFixture(page: Page, css = '') {
   await page.setContent(`<!doctype html>
@@ -897,7 +905,8 @@ export async function openContrastFixture(page: Page, css = '') {
       article a { position: absolute; inset: 0 }
       .teaser { position: relative; width: 320px; height: 120px; margin-top: 16px }
       .teaser img { position: absolute; inset: 0 }
-      .over-image { position: absolute; left: 16px; bottom: 16px; margin: 0; padding: 8px; background: rgba(15, 15, 15, 0.65); color: #fff }
+      .over-image { position: absolute; left: 16px; bottom: 16px; width: 160px; margin: 0; padding: 8px; background: rgba(15, 15, 15, 0.65); color: #fff }
+      .over-image a { color: inherit }
       ${css}
     </style>
   </head>
@@ -911,7 +920,7 @@ export async function openContrastFixture(page: Page, css = '') {
         <div role="menuitemcheckbox" aria-checked="true" tabindex="-1"><span class="box" aria-hidden="true"></span>Cotton</div>
       </div>
       <article><a href="#card" data-stretched-link aria-label="Product card"></a><p>Product name</p></article>
-      <div class="teaser"><img src="${FIXTURE_IMAGE}" alt="" width="320" height="120"><p class="over-image">Spring sale</p></div>
+      <div class="teaser"><img src="${FIXTURE_IMAGE}" alt="" width="320" height="120"><p class="over-image">Spring sale: <a href="#sale">every jacket at half price</a></p></div>
     </main>
   </body>
 </html>`)
