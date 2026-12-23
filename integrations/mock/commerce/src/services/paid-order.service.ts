@@ -17,7 +17,7 @@ import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderResponseSchema } from '@core/contracts/order/order'
 import { orderOutOfStockResponse } from '@core/contracts/order/order-out-of-stock'
 import { MOCK_API, type MockApi } from '../client/client.module'
-import { linesOutOfStock } from '../helpers/product-stock'
+import { deductStock, linesOutOfStock } from '../helpers/product-stock'
 import { cartOwnerStore, cartStore } from './cart.service'
 import {
   nextOrderNumber,
@@ -67,7 +67,7 @@ export class PaidOrderService implements PaidOrderPort {
         'No payment of this id to order the cart for'
       )
     }
-    // Checked against the stock now, as commercetools does in ReserveOnOrder mode; nothing is deducted
+    // Checked against the stock now and deducted once ordered, as commercetools does in ReserveOnOrder mode
     const short = linesOutOfStock(() => this.mockApi.getFaker(), cart)
     if (short.length > 0) {
       throw new UnprocessableEntityException(orderOutOfStockResponse(short))
@@ -94,6 +94,7 @@ export class PaidOrderService implements PaidOrderPort {
     cartOwnerStore.delete(cartId)
     cartStore.delete(cartId)
     orderStore.set(order.id, order)
+    deductStock(() => this.mockApi.getFaker(), cart)
     attempt.state = 'paid'
     orderedCartStore.set(cartId, {
       orderId: order.id,
