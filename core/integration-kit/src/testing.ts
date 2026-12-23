@@ -261,8 +261,17 @@ async function catalogSlugs(
   }
   for (const [name, read] of Object.entries(reads)) {
     await check(name, undefined, async () => {
-      const status = await read().catch(statusOf)
-      expect(status === 404, 'an unknown slug is not refused with status 404')
+      const got = await read().then(
+        () => 'an answer',
+        (error: unknown) => {
+          refused(error)
+          return `status ${statusOf(error)}`
+        }
+      )
+      expect(
+        got === 'status 404',
+        `an unknown slug gets ${got}, not status 404`
+      )
     })
   }
   await check('getProduct', undefined, async () => {

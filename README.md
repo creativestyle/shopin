@@ -17,7 +17,7 @@ A storefront you build your shop from: a Next.js storefront (catalog, search, ca
 
 **Prerequisites:** Node.js ≥ 24 and npm ≥ 11.11 (`engines` in [package.json](package.json)).
 
-The first 10 minutes: steps 1–3 run the whole shop on the mock, no account needed. Open the storefront, put a product in the cart and check out (the mock payment page confirms it), then switch one part to a real platform: put its credentials in `.env` (the names are in [.env.example](.env.example)) and run `npm run use <category> <integration>`, e.g. `npm run use cms contentful`. [docs/](docs/README.md) covers what comes after.
+The first 10 minutes: steps 1–3 run the whole shop on the mock, no account needed. Open the storefront, put a product in the cart and check out (the mock payment page confirms it), then switch one part to a real platform: put its credentials in `.env` (the names are in [.env.example](.env.example)) and run `npm run use <category> <integration>`, e.g. `npm run use cms contentful` (its demo content links to products and categories of the commercetools demo project, which [the mock doesn't hold](integrations/contentful/demo/README.md)). [docs/](docs/README.md) covers what comes after.
 
 1. **Clone and install**
 
