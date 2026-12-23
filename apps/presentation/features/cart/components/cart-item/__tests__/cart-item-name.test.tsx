@@ -60,4 +60,14 @@ describe.each([
       href
     )
   })
+
+  it("opens the line's own variant", () => {
+    mockLocale = 'en'
+    renderWithQueryClient(line({ ...mug, variantId: '7' }))
+
+    expect(screen.getByRole('link', { name: 'Mug' })).toHaveAttribute(
+      'href',
+      '/p/mug?variantId=7'
+    )
+  })
 })

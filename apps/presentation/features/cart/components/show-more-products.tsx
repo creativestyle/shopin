@@ -24,7 +24,6 @@ export function ShowMoreProducts({
   onAllSeen,
 }: ShowMoreProductsProps) {
   const t = useTranslations('cart')
-  const [showMoreProducts, setShowMoreProducts] = React.useState(false)
   const [isScrolledToBottom, setIsScrolledToBottom] = React.useState(false)
   const [hasScrollableContent, setHasScrollableContent] = React.useState(false)
 
@@ -117,16 +116,15 @@ export function ShowMoreProducts({
           scheme='black'
           variant='tertiary'
           onClick={() => {
-            setShowMoreProducts(!showMoreProducts)
             if (scrollRef.current) {
+              // This button goes at the end of the list: hand focus on first
+              scrollRef.current.focus({ preventScroll: true })
               scrollRef.current.scrollTo({
                 top: scrollRef.current.scrollHeight,
                 behavior: 'smooth',
               })
             }
           }}
-          // className='flex cursor-pointer items-center gap-2 p-0'
-          aria-expanded={showMoreProducts}
         >
           {t('addToCartModal.moreProducts')}
           <ChevronDownIcon className='h-6 w-6 shrink-0 text-gray-700' />

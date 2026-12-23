@@ -4,7 +4,11 @@
  * opens that product's page.
  */
 
-import { addProductToCart, placeOrderToPaymentPage } from '../support/checkout'
+import {
+  addProductToCart,
+  placeOrderToPaymentPage,
+  setProductStock,
+} from '../support/checkout'
 import { expect, test } from '../support/fixtures'
 import {
   cartLines,
@@ -16,7 +20,7 @@ import {
   orderCompletePage,
   payOnDemoPaymentPage,
 } from '../support/pages'
-import { ROUTES } from '../support/test-data'
+import { ROUTES, TEST_DATA } from '../support/test-data'
 
 test.describe('Order summary', { tag: '@checkout' }, () => {
   test(
@@ -63,6 +67,10 @@ test.describe('Order summary', { tag: '@checkout' }, () => {
     async ({ page }) => {
       // The mock keeps the slug of few products in the cart; this is one of them
       const href = ROUTES.partlySoldOutProduct ?? (await findProductUrl(page))
+      if (TEST_DATA.partlySoldOutProductPath) {
+        // Plenty: the desktop and phone runs share this stock and can overlap
+        await setProductStock(page, TEST_DATA.partlySoldOutProductPath, 100)
+      }
       await addProductToCart(page, href)
       await placeOrderToPaymentPage(page, { keepCart: true })
       await payOnDemoPaymentPage(page)
@@ -71,8 +79,7 @@ test.describe('Order summary', { tag: '@checkout' }, () => {
       await expect(orderCompletePage.items(page)).toHaveCount(1)
       await orderCompletePage.items(page).click()
 
-      // The href also names a variant, the confirmation's link does not
-      await expectProductPage(page, href.split('?')[0])
+      await expectProductPage(page, href)
     }
   )
 })

@@ -1,9 +1,11 @@
 'use client'
 
 import * as React from 'react'
+import { useTranslations } from 'next-intl'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { focusFellToPage } from '@/lib/focus'
 import { CartSummary } from './components/cart-summary'
 import { CartItemCompactList } from './components/cart-item-compact-list'
 import { ShowMoreProducts } from './components/show-more-products'
@@ -34,8 +36,10 @@ export function CartPreview({
   className,
   scrollable = false,
 }: CartPreviewProps) {
+  const t = useTranslations('common')
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const sentinelRef = React.useRef<HTMLDivElement>(null)
+  const firstRevealedRef = React.useRef<HTMLDivElement>(null)
   const lineItems = cart.lineItems ?? []
   const hasScroll = scrollable
   const [isExpanded, setIsExpanded] = React.useState(false)
@@ -54,18 +58,31 @@ export function CartPreview({
     setSeenIds(seenLineIds)
   }, [cart.lineItems])
 
+  // The count button unmounts once pressed, so hand focus to the first line it revealed
+  React.useEffect(() => {
+    if (isExpanded && focusFellToPage()) {
+      firstRevealedRef.current?.focus()
+    }
+  }, [isExpanded])
+
   return (
     <div className={className}>
       {/* Products */}
       {hasScroll && scrollRef && sentinelRef ? (
         <div
           ref={scrollRef}
-          className='flex-1 overflow-y-auto px-6'
+          className='flex-1 overflow-y-auto px-6 focus:outline-none focus-visible:shadow-[inset_0_0_3px_rgba(0,0,0,0.3)]'
+          {...(isDesktop && {
+            'tabIndex': 0,
+            'role': 'region',
+            'aria-label': t('products'),
+          })}
         >
           <CartItemCompactList
             items={lineItems}
             visibleCount={VISIBLE_COUNT}
             isExpanded={!isCollapsed}
+            firstRevealedRef={firstRevealedRef}
           />
           {/* Overlaps the list by 1 px: at fractional heights a marker without height stays just below the box's edge */}
           <div

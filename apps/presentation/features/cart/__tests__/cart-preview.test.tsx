@@ -54,10 +54,14 @@ const summary = (cart: CartResponse) => (
   />
 )
 const scrollHint = { name: 'cart.addToCartModal.moreProducts' }
-const expand = () =>
-  fireEvent.click(
-    screen.getByRole('button', { name: 'cart.moreProductsCount' })
-  )
+const expand = () => press('cart.moreProductsCount')
+
+/** Presses a button that has focus, as a keyboard shopper does; `fireEvent.click` alone moves no focus. */
+function press(name: string) {
+  const button = screen.getByRole('button', { name })
+  button.focus()
+  fireEvent.click(button)
+}
 
 function expectAllLinesAndNoControl() {
   expect(screen.getAllByText('Mug')).toHaveLength(4)
@@ -71,6 +75,7 @@ beforeAll(() => {
   jest
     .spyOn(Element.prototype, 'scrollHeight', 'get')
     .mockImplementation(() => (mockIsDesktop ? 900 : 0))
+  Element.prototype.scrollTo = jest.fn()
 })
 
 beforeEach(() => {
@@ -145,5 +150,58 @@ describe('CartPreview: the "more products" control in the checkout summary', () 
     endInView = false
     render(summary(cart))
     expectAllLinesAndNoControl()
+  })
+})
+
+describe('CartPreview: focus and the list box in the checkout summary', () => {
+  it('hands focus to the first line the count button reveals', () => {
+    render(summary(cartOfFour()))
+
+    expand()
+
+    expect(screen.getAllByText('Mug')[2].parentElement).toHaveFocus()
+  })
+
+  it('hands focus to the list box before the scroll button goes', () => {
+    render(summary(cartOfFour()))
+    expand()
+
+    press(scrollHint.name)
+    scroll('end')
+
+    expectAllLinesAndNoControl()
+    expect(screen.getByRole('region')).toHaveFocus()
+  })
+
+  it('leaves focus where it was when the shopper scrolls without a press', () => {
+    render(
+      <>
+        <input />
+        {summary(cartOfFour())}
+      </>
+    )
+    expand()
+    screen.getByRole('textbox').focus()
+
+    scroll('end')
+
+    expectAllLinesAndNoControl()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+  })
+
+  it('from 1024 px the list box is a named region the keyboard can reach and scroll', () => {
+    render(summary(cartOfFour()))
+
+    expect(
+      screen.getByRole('region', { name: 'common.products' })
+    ).toHaveAttribute('tabindex', '0')
+  })
+
+  it('below 1024 px, where nothing scrolls, the list box is no region and no tab stop', () => {
+    mockIsDesktop = false
+    const { container } = render(summary(cartOfFour()))
+
+    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    expect(container.querySelector('[tabindex="0"]')).not.toBeInTheDocument()
   })
 })
