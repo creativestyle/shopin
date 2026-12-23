@@ -44,7 +44,9 @@ picks, in this order:
    - **Required at the CDN as well:** the allow-list only keeps the storefront from asking for other images. Restrict
      the CDN to the same hosts (Cloudinary: _Allowed fetch domains_ under Security; Cloudflare: _Resize images from
      any origin_ off), or anyone can use it to resize any image on the web at the shop's cost.
-   - A source the CDN cannot fetch shows as a broken image; the storefront server is not involved.
+   - An image the CDN fails to deliver is loaded once from its original URL, unresized; if that fails too, its alt text
+     shows. The storefront server is not involved. A CDN that hangs or answers 200 with a placeholder gets no fallback,
+     and in a full outage the source host serves the full-size files.
 3. **Unoptimised:** any other remote image loads as given, one size, no `srcset`. That includes the commercetools sample
    data's images on `storage.googleapis.com`: every public Google Cloud Storage bucket shares that host, so allowing
    it would let the CDN resize any bucket's images. They stay unoptimised (served as they are).
