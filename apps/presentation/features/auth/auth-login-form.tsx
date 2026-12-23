@@ -17,6 +17,7 @@ import { Toast, addToast } from '@/components/ui/toast'
 import { HttpError } from '@/lib/error-utils'
 import { useLogin } from './hooks/use-login'
 import { useResendVerificationEmail } from './hooks/use-resend-verification-email'
+import { isSignInUnavailable } from './lib/error-translations'
 // TODO: Remove once email service provider is configured.
 import { TemporaryVerifyEmailButton } from './auth-temporary-verify-email-button'
 
@@ -83,6 +84,16 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         type: 'error',
         children: HttpError.isTooManyRequestsError(result.error)
           ? t('errors.tooManyRequests')
+          : t('errors.resendFailed'),
+      })
+      return
+    }
+    // A refused answer resolves with success false (the BFF answers success to every address)
+    if (!result.data.success) {
+      addToast({
+        type: 'error',
+        children: isSignInUnavailable(result.data.statusCode)
+          ? t('errors.accountsUnavailable')
           : t('errors.resendFailed'),
       })
       return
