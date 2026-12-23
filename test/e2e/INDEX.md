@@ -263,7 +263,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readPasswordResetToken(request, email)` — The token of the latest password reset mail to `email`, from the inbox only mock auth serves.
 - `readGuestCartCookie(context)` — The guest cart cookie's value, as the BFF last set it; undefined without one.
 - `outdateGuestCartCookie(context)` — Points the session's guest cart cookie at a cart the backend does not know, as one gone from the store; returns that id.
-- `readCorrelationIdInBrowser(page, route)` — Reads the correlation id of a BFF answer from browser code on the page's origin, as the storefront's own code would.
+- `readCorrelationIdInBrowser(page, route)` — Reads the correlation id of a BFF answer from browser code on the page's own origin, under the BFF's path, as the storefront's code does.
 
 #### journeys/support/checkout.ts
 

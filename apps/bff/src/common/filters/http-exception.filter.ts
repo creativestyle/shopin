@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common'
 import type { Request } from 'express'
 import type { ZodError } from 'zod'
+import { ENV_DEFAULTS } from '@config/constants'
 import { PUBLIC_ERROR_CODES } from '@core/contracts/core/error-codes'
 import { scrubLog } from '@core/logger-config'
 import { BFF_LAYER, type NestExceptionForLog } from '../logger/logger.config'
@@ -94,7 +95,8 @@ export class HttpErrorFilter implements ExceptionFilter {
     status: number
   ): DevErrorDetail {
     if (
-      process.env.BFF_ERROR_DETAILS !== 'true' ||
+      (process.env.BFF_ERROR_DETAILS || ENV_DEFAULTS.BFF_ERROR_DETAILS) !==
+        'true' ||
       status < HttpStatus.INTERNAL_SERVER_ERROR
     ) {
       return {}

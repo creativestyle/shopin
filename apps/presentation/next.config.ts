@@ -26,9 +26,9 @@ const nextConfig: NextConfig = {
   // because `next build` writes the target into the build. NEXT_BFF_REWRITE_URL puts it in, for a build run locally.
   rewrites: async () => {
     const bff =
-      process.env.NEXT_BFF_REWRITE_URL ||
-      (process.env.NODE_ENV === 'development' &&
-        process.env.NEXT_BFF_INTERNAL_URL)
+      process.env.NODE_ENV === 'development'
+        ? process.env.NEXT_BFF_INTERNAL_URL
+        : process.env.NEXT_BFF_REWRITE_URL
     return bff
       ? [
           {

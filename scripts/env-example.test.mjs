@@ -1,9 +1,10 @@
 // .env.example states each variable's default as the code has it (`Default: <value>.`) and marks what the app needs to
-// start (`Required.`). The code is read for both, so this file lists neither.
+// start (`Required.`). Defaults come from ENV_DEFAULTS and the integrations' descriptors, so this file lists neither.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ENV_DEFAULTS } from "@config/constants";
 import { findIntegrations, loadConfig } from "./setup.mjs";
 import { REPO } from "./test-shop.mjs";
 
@@ -26,23 +27,6 @@ function envNotes(text) {
 
 const statedDefaults = (note) =>
   [...note.matchAll(/\bDefault: (\S+?)\.(?=\s|$)/g)].map(([, value]) => value);
-
-/** The defaults `source` gives the variable: `NAME … ?? 'x'`, `NAME … || 'x'`, and false for `NAME … === 'true'`. */
-const codeDefaults = (source, name) => [
-  ...[
-    ...source.matchAll(
-      new RegExp(
-        `\\b${name}\\b[^;\\n]*?(?:\\?\\?|\\|\\|)\\s*(['"\`]?)([\\w.:/-]+)\\1`,
-        "g",
-      ),
-    ),
-  ]
-    .filter(([, quote, value]) => quote || /^\d+$/.test(value))
-    .map(([, , value]) => value),
-  ...(new RegExp(`\\b${name}\\b[^;\\n]*?[!=]==\\s*['"]true['"]`).test(source)
-    ? ["false"]
-    : []),
-];
 
 const sources = (pattern) =>
   globSync(pattern, {
@@ -70,37 +54,24 @@ test("the check reads a comment and a default in each spelling, and nothing else
       ["D", []],
     ],
   );
-  for (const [source, found] of [
-    ["env.LEVEL?.trim() || '3600'", ["3600"]],
-    ['get("LEVEL") ?? "info"', ["info"]],
-    ["env.LEVEL ?? 4000", ["4000"]],
-    ["env.LEVEL !== 'true'", ["false"]],
-    ["env.LEVEL ?? ''", []],
-    ["env.LEVEL || fallback", []],
-    ["env.LEVELS || 'info'", []],
-  ]) {
-    assert.deepEqual(codeDefaults(source, "LEVEL"), found, source);
-  }
 });
 
-test(".env.example states the code's default of every variable, and no other", () => {
-  const code =
-    sources("{apps,core}/**/*.{ts,tsx,js,mjs}") +
-    sources("integrations/*/*/src/**/*.ts");
-  const options = available.flatMap(({ descriptor }) =>
-    Object.values(descriptor.options ?? {}),
-  );
-  for (const [name, note] of NOTES) {
-    const inCode = new Set([
-      ...options
-        .filter((o) => o.env === name && o.default !== undefined)
-        .map((o) => String(o.default)),
-      ...codeDefaults(code, name),
-    ]);
+test(".env.example states every declared default, and no other", () => {
+  const declared = new Map([
+    ...Object.entries(ENV_DEFAULTS),
+    ...available
+      .flatMap(({ descriptor }) => Object.values(descriptor.options ?? {}))
+      .filter((o) => o.env && o.default !== undefined)
+      .map((o) => [o.env, String(o.default)]),
+  ]);
+  const names = new Set([...declared.keys(), ...NOTES.keys()]);
+  // Its default stands in the mock psp's own code: that package does not depend on @config/constants.
+  names.delete("FRONTEND_URL");
+  for (const name of names) {
     assert.deepEqual(
-      statedDefaults(note),
-      [...inCode],
-      `${name}: .env.example (first) and the code (second) differ; write "Default: <value>." above it as the code has it`,
+      statedDefaults(NOTES.get(name) ?? ""),
+      declared.has(name) ? [declared.get(name)] : [],
+      `${name}: .env.example (first) and the declared default (second) differ; write "Default: <value>." above it as declared`,
     );
   }
 });

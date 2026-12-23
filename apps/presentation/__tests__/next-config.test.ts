@@ -41,6 +41,16 @@ describe('next.config', () => {
       )
     })
 
+    it('ignores NEXT_BFF_REWRITE_URL in development, as server renders do', async () => {
+      expect(
+        await rewrites({
+          NODE_ENV: 'development',
+          ...internal,
+          NEXT_BFF_REWRITE_URL: 'http://localhost:4100/bff',
+        })
+      ).toEqual(to('http://localhost:4000/bff'))
+    })
+
     it('is not in a production build, also when NEXT_BFF_INTERNAL_URL is set', async () => {
       expect(await rewrites({ NODE_ENV: 'production' })).toEqual([])
       expect(await rewrites({ NODE_ENV: 'production', ...internal })).toEqual(

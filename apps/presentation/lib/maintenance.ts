@@ -8,6 +8,7 @@
 import { createHash, createHmac } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import {
+  ENV_DEFAULTS,
   readMaintenanceMode,
   urlPrefixToRfc,
   type SupportedLocale,
@@ -55,7 +56,8 @@ export function createMaintenance(
   if (!readMaintenanceMode(env.MAINTENANCE_MODE)) {
     return null
   }
-  const retryAfter = env.MAINTENANCE_RETRY_AFTER?.trim() || '3600'
+  const retryAfter =
+    env.MAINTENANCE_RETRY_AFTER?.trim() || ENV_DEFAULTS.MAINTENANCE_RETRY_AFTER
   if (!/^[1-9]\d*$/.test(retryAfter)) {
     throw new Error(
       'MAINTENANCE_RETRY_AFTER must be a positive number of seconds'

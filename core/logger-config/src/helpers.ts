@@ -1,13 +1,16 @@
+import { ENV_DEFAULTS } from "@config/constants";
 import { LEVEL_TO_SEVERITY, type LogLevel } from "./constants";
 import { scrubLog } from "./scrub";
 
 export function isPrettyPrintEnabled(): boolean {
-  return process.env.LOG_PRETTY_PRINT === "true";
+  return (
+    (process.env.LOG_PRETTY_PRINT || ENV_DEFAULTS.LOG_PRETTY_PRINT) === "true"
+  );
 }
 
-/** Log level from LOG_LEVEL env or 'info'. */
+/** Log level from LOG_LEVEL env or its default. */
 export function getLogLevel(): LogLevel {
-  return (process.env.LOG_LEVEL || "info") as LogLevel;
+  return (process.env.LOG_LEVEL || ENV_DEFAULTS.LOG_LEVEL) as LogLevel;
 }
 
 /**

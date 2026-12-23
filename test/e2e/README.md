@@ -67,7 +67,7 @@ npm run e2e
 
 Each run prints which integration served each category, as the BFF reports it from `GET /bff/capabilities`. With the demo off the platform project leaves out `specs/variants/`: a shop has a single variant (`~shop`), and no visitor can choose integrations.
 
-Credentials come from the root `.env`. Where it has none, the stack sets dummy values: commercetools then points at a dead local port and fails loudly, but Contentful's URL is fixed, so its calls still leave the machine and fail with 401. The mock calls neither.
+Credentials come from the root `.env`. Where it has none, the stack sets dummy values: commercetools then points at a dead local port and fails loudly, while `CONTENTFUL_API_HOST` gets none, so Contentful's calls still leave the machine and fail with 401. The mock calls neither.
 
 Tests tagged `@mock-only` cover steps only the mock can serve (a reset-token inbox, a declined payment). On another integration they are skipped with the reason. Tests tagged `@mock-psp` pay on the mock psp's page; on another psp they are skipped with the reason. Tests tagged `@local-only` need an outside test system (Mollie test mode, a commercetools project with standalone variants); CI skips them with the reason. All three are reported as not run.
 
