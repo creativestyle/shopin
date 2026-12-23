@@ -585,6 +585,18 @@
       "errors": {
         "refreshTokenRequired": "Refresh-Token ist erforderlich"
       }
+    },
+    "socialSignIn": {
+      "or": "oder",
+      "continueWith": "Weiter mit {provider}",
+      "redirecting": "Weiter zu {provider}...",
+      "title": "Anmeldung",
+      "signingIn": "Sie werden mit {provider} angemeldet...",
+      "errors": {
+        "startFailed": "Die Anmeldung mit {provider} ist gerade nicht möglich. Bitte versuchen Sie es später erneut oder melden Sie sich mit Ihrer E-Mail-Adresse an.",
+        "failed": "Die Anmeldung mit {provider} hat nicht geklappt. Bitte versuchen Sie es erneut oder melden Sie sich mit Ihrer E-Mail-Adresse an.",
+        "accountExists": "Für diese E-Mail-Adresse gibt es bereits ein Konto. Bitte melden Sie sich mit Ihrer E-Mail-Adresse und Ihrem Passwort an."
+      }
     }
   },
   "address": {

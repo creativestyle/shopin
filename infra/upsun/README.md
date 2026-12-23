@@ -139,6 +139,7 @@ are built into the storefront, so a change needs a new build.
 | `ALGOLIA_WRITE_API_KEY`              | none       | runtime        | yes       | not on the host (indexing only)                                                  |
 | `MOCK_CMS_PREVIEW_ORIGINS`           | storefront | runtime        | no        | leave unset (mock CMS only)                                                      |
 | `MOCK_AUTH_TEST_INBOX`               | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
+| `MOCK_AUTH_TEST_PROVIDER`            | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
 | `MOCK_COMMERCE_TEST_HOOKS`           | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
 
 Leave `BFF_RATE_LIMIT_ENABLED` unset: the BFF counts requests by connection address, which behind Upsun's router is the

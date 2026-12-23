@@ -8,6 +8,7 @@ import type { Filters } from '@core/contracts/product-collection/product-collect
 import type { MainNavigationResponse } from '@core/contracts/navigation/main-navigation'
 import type { LoginRequest } from '@core/contracts/auth/login'
 import type { Identity, SignInResult } from '@core/contracts/auth/identity'
+import type { SocialProvider } from '@core/contracts/auth/social-sign-in'
 import type {
   RegisterRequest,
   RegisterResponse,
@@ -334,6 +335,40 @@ export interface LoginService {
 }
 
 /**
+ * Sign-in through a social provider, as an OAuth 2.0 / OpenID Connect redirect: the storefront sends the shopper to
+ * `start`'s URL, the provider sends them back to `redirectUri` (a storefront page) with `state` and its answer, and
+ * `complete` signs that answer in.
+ */
+export interface SocialSignInService {
+  /** The providers offered, in the order shown; none shows no social sign-in */
+  readonly providers: readonly SocialProvider[]
+  /**
+   * The provider's page for a sign-in (absolute, or a path relative to the BFF's own URL for a page the integration
+   * serves on the BFF), and anything `complete` checks the answer with (a PKCE verifier, a nonce), which the BFF keeps,
+   * encrypted, in the shopper's browser. A 4xx HttpException for a provider not declared.
+   */
+  start(request: {
+    provider: string
+    redirectUri: string
+    state: string
+  }): Promise<{ url: string; verifier?: string }>
+  /**
+   * The provider's answer (the query at `redirectUri`, the BFF checked `state`), signed in; refused with a 4xx
+   * HttpException, also when the answer was used before. `link` answers the commerce customer the shop links the
+   * identity to: a platform's own sign-in signs that one in and hands it over; any other one need not call it.
+   */
+  complete(
+    request: {
+      provider: string
+      redirectUri: string
+      params: Record<string, string>
+      verifier?: string
+    },
+    link: (identity: Identity) => Promise<string>
+  ): Promise<SignInResult>
+}
+
+/**
  * A platform's own sign-up gives the new account a copy of the guest's cart, for its first sign-in on any device; the
  * guest keeps theirs, merged into the copy at sign-in by `mergeGuestCart` (`@core/integration-kit`).
  */
@@ -536,6 +571,8 @@ export interface AllAuthServices {
   generateEmailTokenService: GenerateEmailTokenService
   forgotPasswordService: ForgotPasswordService
   resetPasswordService: ResetPasswordService
+  /** Absent: the sign-in offers no social provider */
+  socialSignInService?: SocialSignInService
 }
 
 // Base service provider interface - modules can extend this with Pick to select which services they support

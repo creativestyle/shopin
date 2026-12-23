@@ -10,12 +10,57 @@ whether that e-mail is verified. Which commerce customer that person is, the BFF
   descriptor `requires` that commerce, so setup refuses it with any other one, and at sign-in it may hand the
   platform's customer over (`handover` in `SignInResult`), the guest's cart taken along.
 - **Any other sign-in** is linked by its identity, in `apps/bff/src/features/auth/customer-link.service.ts`: the
-  customer with external id `<provider>|<subject>`, else the customer with that verified e-mail (the external id is
-  attached), else a new customer. An unverified e-mail is refused. The guest's cart then becomes the customer's
-  (`adoptGuest`). From then on commerce acts for that customer through the commerce session (`COMMERCE_SESSION_TOKEN`).
-  The commerce integration does the finding and creating in its `CustomerLinkService`.
+  customer with external id `<provider>|<subject>`, else the customer with that e-mail when both the provider and the
+  customer verified it (the external id is attached), else a new customer. An unverified e-mail is refused, except
+  from a social provider (below). The guest's cart then becomes the customer's (`adoptGuest`). From then on commerce
+  acts for that customer through the commerce session (`COMMERCE_SESSION_TOKEN`). The commerce integration does the
+  finding and creating in its `CustomerLinkService`.
 
 A handover from a sign-in that does not require the configured commerce is ignored and logged.
+
+## Social sign-in
+
+An auth integration may offer social providers (Google, Apple and the like) through `socialSignInService` in
+`AllAuthServices`: the providers it declares (`providers`: an id, the name shown and maybe a logo), `start` and
+`complete`. The BFF lists them in `GET /bff/store-config` (`socialProviders`), and sign-in and sign-up show
+"Continue with <name>" for each; with none declared, or without the service, no button shows. commercetools' own
+sign-in declares none. The mock offers a test provider (see its README).
+
+The flow is an OAuth 2.0 / OpenID Connect redirect:
+
+1. The storefront asks `POST /bff/auth/social/<id>/start`. The BFF makes a random `state` and the redirect URI
+   `FRONTEND_URL` + `/sign-in/social/<id>` (`SOCIAL_SIGN_IN_RETURN_PATH`), and calls `start`. It keeps the state, the
+   redirect URI and the integration's `verifier` (a PKCE verifier or nonce, if it gives one) in an encrypted cookie
+   for ten minutes, and answers the provider's page. A path there is relative to the BFF's own URL, for a page the
+   integration serves on the BFF.
+2. The provider sends the shopper back to the storefront's return page with its answer in the query.
+3. The return page sends the whole query to `POST /bff/auth/social/<id>/complete`. That request comes from the
+   storefront's own page, so it carries the session cookie, which a redirect from the provider's site would not
+   (`SameSite=Strict`). The BFF clears the cookie, refuses an answer whose `state` is not the one this browser started
+   with (400), and calls `complete`. The sign-in then goes on as a password sign-in does: the same session cookie,
+   and the guest's cart becomes the customer's.
+
+`complete` gets `link`, which answers the commerce customer the shop links the identity to. A social sign-in is linked
+by the same rule as any other sign-in, with one difference: an unverified e-mail no customer has gets a new customer
+instead of a refusal. An e-mail a customer already has is linked only when the provider verified it and the customer
+confirmed it; otherwise the sign-in is refused with 409 (`ConflictException`). It is never linked, and a platform such
+as commercetools keeps one customer per e-mail, so no second customer is made either. An outside sign-in returns the
+identity and the BFF links it. A platform's own sign-in calls `link` first, signs that customer in and hands it over, so
+the platform's guest session is taken over as at its password sign-in.
+
+`socialSignInContract` from `@core/integration-kit/testing` checks a port's providers and, for each, a sign-in
+whose e-mail the provider verified and one whose it did not. Each must report `emailVerified` as the provider does,
+give the account the same subject at its next sign-in, and refuse an answer used once already.
+
+An integration for a real provider needs:
+
+- the provider's client id and secret (env, marked `secrets`);
+- `start`: the authorization URL with the redirect URI, `state`, a PKCE challenge and a nonce; the verifier and
+  nonce as `verifier`;
+- `complete`: the code exchanged at the token endpoint with the verifier; the ID token's signature, issuer,
+  audience, expiry and nonce checked; the identity from its `sub`, `email` and `email_verified`; and tokens the BFF
+  can keep and refresh through `refreshTokenService`;
+- `<FRONTEND_URL>/sign-in/social/<id>` registered at the provider as the redirect URI.
 
 ## The guest's cart
 
@@ -54,4 +99,5 @@ sign-in:
 - drop `@integrations/mock-core` (another vendor's core, which the boundary lint refuses) and its module: accounts
   live at your provider;
 - send no `handover`: the BFF ignores it from a sign-in that does not require the configured commerce;
-- report `emailVerified` as your provider knows it: the BFF links by e-mail only when it is verified.
+- report `emailVerified` as your provider knows it: the BFF links by e-mail only when it is verified;
+- offer social providers through `socialSignInService`, or leave it out (see "Social sign-in").

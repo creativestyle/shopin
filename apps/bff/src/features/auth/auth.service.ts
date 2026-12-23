@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, NotFoundException } from '@nestjs/common'
 import type { LoginRequest, LoginResponse } from '@core/contracts/auth/login'
+import type { SignInResult } from '@core/contracts/auth/identity'
 import type {
   RegisterRequest,
   RegisterResponse,
@@ -39,17 +40,57 @@ export class AuthService {
 
   async login(loginRequest: LoginRequest): Promise<LoginResponse> {
     const { loginService } = this.dataSourceFactory.getAuthServices()
-    const loginResult = await loginService.login(loginRequest)
-    // A sign-in that did not succeed links, adopts and stores nothing
-    if (!loginResult.success) {
-      return { success: false, statusCode: loginResult.statusCode }
+    return this.signIn(await loginService.login(loginRequest))
+  }
+
+  /** Where to send the shopper to sign in with a declared social provider. */
+  async startSocialSignIn(request: {
+    provider: string
+    redirectUri: string
+    state: string
+  }): Promise<{ url: string; verifier?: string }> {
+    return this.socialSignInService(request.provider).start(request)
+  }
+
+  /** The provider's answer, signed in like a password sign-in; its identity linked by the social rule. */
+  async completeSocialSignIn(request: {
+    provider: string
+    redirectUri: string
+    params: Record<string, string>
+    verifier?: string
+  }): Promise<LoginResponse> {
+    const result = await this.socialSignInService(request.provider).complete(
+      request,
+      (identity) => this.customerLinkService.customerFor({ identity }, true)
+    )
+    return this.signIn(result, true)
+  }
+
+  private socialSignInService(provider: string) {
+    const service = this.dataSourceFactory.getAuthServices().socialSignInService
+    if (!service?.providers.some(({ id }) => id === provider)) {
+      throw new NotFoundException('No such social provider')
     }
-    const { accessToken, refreshToken, expiresIn } = loginResult
+    return service
+  }
+
+  private async signIn(
+    signInResult: SignInResult,
+    social = false
+  ): Promise<LoginResponse> {
+    // A sign-in that did not succeed links, adopts and stores nothing
+    if (!signInResult.success) {
+      return { success: false, statusCode: signInResult.statusCode }
+    }
+    const { accessToken, refreshToken, expiresIn } = signInResult
     // A success without the tokens to keep would sign nobody in: the provider failed, before anything is linked
     if (!accessToken || !refreshToken || !expiresIn) {
       return { success: false, statusCode: 502 }
     }
-    const customerId = await this.customerLinkService.customerFor(loginResult)
+    const customerId = await this.customerLinkService.customerFor(
+      signInResult,
+      social
+    )
     // A sign-in that is not the platform's own: the guest's cart becomes the customer's
     const anonymousId = await this.tokenStorageService.getAnonymousId()
     if (anonymousId && !this.dataSourceFactory.isPlatformSignIn()) {
@@ -66,8 +107,8 @@ export class AuthService {
     await this.tokenStorageService.linkCustomer(customerId)
 
     return {
-      success: loginResult.success,
-      statusCode: loginResult.statusCode,
+      success: signInResult.success,
+      statusCode: signInResult.statusCode,
     }
   }
 

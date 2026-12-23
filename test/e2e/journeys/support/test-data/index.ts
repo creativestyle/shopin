@@ -4,7 +4,10 @@
  * (a category with products, a search term, a CMS page, an address).
  */
 
-import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
+import {
+  MIN_SEARCH_QUERY_LENGTH,
+  SOCIAL_SIGN_IN_RETURN_PATH,
+} from '@config/constants'
 import { resolveIntegrations } from '../../../stack/integration-choice'
 import {
   linkPath,
@@ -137,6 +140,7 @@ export const PLACEHOLDER_IDS = {
   payment: 'e2e-smoke',
   order: 'e2e-unknown-order',
   token: 'e2e-token',
+  socialProvider: 'e2e-provider',
 }
 
 /** A slug no integration has a product or category at. */
@@ -237,6 +241,9 @@ export const ROUTES = {
   /** Where a confirmation e-mail's link leads. */
   verifyEmailLink: (token: string) =>
     `${localePath('/sign-up/verify-email')}?token=${encodeURIComponent(token)}`,
+  /** Where a social provider sends the shopper back to. */
+  socialSignInReturn: (provider: string) =>
+    localePath(`${SOCIAL_SIGN_IN_RETURN_PATH}/${encodeURIComponent(provider)}`),
 }
 
 /** The sign-in, sign-up, password and account pages: a shop without sign-in has none of them. */
@@ -254,6 +261,7 @@ export const SIGN_IN_ROUTES = [
   ROUTES.accountMyData,
   ROUTES.accountAddresses,
   ROUTES.accountChangePassword,
+  ROUTES.socialSignInReturn(PLACEHOLDER_IDS.socialProvider),
 ]
 
 let counter = 0

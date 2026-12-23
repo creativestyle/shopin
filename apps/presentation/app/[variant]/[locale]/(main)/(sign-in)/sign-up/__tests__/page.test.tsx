@@ -46,6 +46,10 @@ jest.mock('../sign-up-form-with-redirect', () => ({
   SignUpFormWithRedirect: () => <form aria-label='register' />,
 }))
 
+jest.mock('@/features/auth/auth-social-sign-in', () => ({
+  SocialSignIn: () => <section aria-label='social sign-in' />,
+}))
+
 const NS = 'account.signUp'
 
 function renderServerPage(
@@ -68,6 +72,16 @@ describe('Sign-up page', () => {
     jest.clearAllMocks()
     mockSession = 'signed-out'
     mockGuardVerified = undefined
+  })
+
+  it('offers social sign-in after the form', async () => {
+    await renderPage({})
+
+    const form = screen.getByRole('form', { name: 'register' })
+    const social = screen.getByRole('region', { name: 'social sign-in' })
+    expect(
+      form.compareDocumentPosition(social) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
   })
 
   it('links back to sign-in without returnTo', async () => {

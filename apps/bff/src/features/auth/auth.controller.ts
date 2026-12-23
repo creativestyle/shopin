@@ -1,12 +1,16 @@
+import { randomBytes, timingSafeEqual } from 'crypto'
 import {
+  BadRequestException,
   Controller,
   Post,
+  Param,
   Req,
   HttpCode,
   HttpStatus,
   UseInterceptors,
   HttpException,
 } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 import type { Request } from 'express'
 import {
   ApiTags,
@@ -14,7 +18,9 @@ import {
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
   ApiConflictResponse,
+  ApiNotFoundResponse,
 } from '@nestjs/swagger'
+import { SOCIAL_SIGN_IN_RETURN_PATH } from '@config/constants'
 import { SecureRateLimit } from '../../common/throttler/secure-rate-limit.decorator'
 import { AuthService } from './auth.service'
 import { CartService } from '../cart/cart.service'
@@ -57,6 +63,12 @@ import {
   type ResendVerificationEmailRequest,
   type ResendVerificationEmailResponse,
 } from '@core/contracts/auth/resend-verification-email'
+import {
+  SocialSignInCompleteRequestSchema,
+  SocialSignInStartResponseSchema,
+  type SocialSignInCompleteRequest,
+  type SocialSignInStartResponse,
+} from '@core/contracts/auth/social-sign-in'
 import { ZodBody } from '../../common/validation'
 import { UseCsrfGuard } from '../csrf/csrf.decorator'
 import { CsrfTokenCleanupInterceptor } from '../csrf/csrf-token-cleanup.interceptor'
@@ -68,6 +80,13 @@ import type {
   AuthAction,
   AuthFailureReason,
 } from '../../common/auth-logging/auth-logging.types'
+import { SocialSignInCookie } from './social-sign-in-cookie'
+
+/** Whether the provider's answer carries the state this browser's sign-in started with. */
+const sameState = (started: string, returned: string | undefined) =>
+  returned !== undefined &&
+  Buffer.byteLength(returned) === Buffer.byteLength(started) &&
+  timingSafeEqual(Buffer.from(returned), Buffer.from(started))
 
 @Controller('auth')
 @ApiTags('auth')
@@ -79,7 +98,9 @@ export class AuthController {
     private readonly cartIdService: CartIdService,
     private readonly wishlistService: WishlistService,
     private readonly wishlistIdService: WishlistIdService,
-    private readonly authLogger: AuthLoggerService
+    private readonly authLogger: AuthLoggerService,
+    private readonly socialSignInCookie: SocialSignInCookie,
+    private readonly config: ConfigService
   ) {}
 
   @Post('login')
@@ -159,6 +180,107 @@ export class AuthController {
       async () =>
         RegisterResponseSchema.strip().parse(
           await this.authService.register(registerRequest)
+        )
+    )
+  }
+
+  @Post('social/:provider/start')
+  @UseCsrfGuard()
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      "The provider's page to send the shopper to: absolute, or a path relative to the BFF's own URL",
+  })
+  @ApiNotFoundResponse({
+    description: 'The sign-in offers no such social provider',
+  })
+  async startSocialSignIn(
+    @Param('provider') provider: string
+  ): Promise<SocialSignInStartResponse> {
+    const frontend = this.config.get<string>('FRONTEND_URL')?.replace(/\/$/, '')
+    if (!frontend) {
+      throw new Error('FRONTEND_URL is not set: social sign-in returns there')
+    }
+    const state = randomBytes(32).toString('base64url')
+    const redirectUri = `${frontend}${SOCIAL_SIGN_IN_RETURN_PATH}/${encodeURIComponent(provider)}`
+    const { url, verifier } = await this.authService.startSocialSignIn({
+      provider,
+      redirectUri,
+      state,
+    })
+    await this.socialSignInCookie.write({
+      state,
+      provider,
+      redirectUri,
+      verifier,
+    })
+    return SocialSignInStartResponseSchema.parse({ url })
+  }
+
+  @Post('social/:provider/complete')
+  @UseCsrfGuard()
+  @UseInterceptors(CsrfTokenCleanupInterceptor)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description: 'Signed in',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+      },
+    },
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Not started in this browser, expired, or answered for another sign-in',
+  })
+  @ApiConflictResponse({
+    description:
+      'A customer has the e-mail address, and this sign-in may not take that account',
+  })
+  async completeSocialSignIn(
+    @Req() req: Request,
+    @Param('provider') provider: string,
+    @ZodBody(SocialSignInCompleteRequestSchema)
+    { params }: SocialSignInCompleteRequest
+  ): Promise<LoginResponse> {
+    return this.executeWithAuthLogging(
+      req,
+      'social_login',
+      (statusCode) =>
+        statusCode === 400
+          ? 'invalid_token'
+          : statusCode === 401 || statusCode === 403
+            ? 'unauthorized'
+            : statusCode === 409
+              ? 'user_exists'
+              : statusCode >= 500
+                ? 'error'
+                : 'unknown',
+      () =>
+        this.handleAuthWithCartSetup(
+          req,
+          'social_login',
+          async () => {
+            // Once: a second answer for the same start is refused
+            const started = await this.socialSignInCookie.take()
+            if (
+              !started ||
+              started.provider !== provider ||
+              !sameState(started.state, params.state)
+            ) {
+              throw new BadRequestException(
+                'No social sign-in of this browser is waiting for this answer'
+              )
+            }
+            return this.authService.completeSocialSignIn({
+              provider,
+              redirectUri: started.redirectUri,
+              params,
+              verifier: started.verifier,
+            })
+          },
+          LoginResponseSchema
         )
     )
   }

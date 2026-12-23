@@ -185,3 +185,79 @@ describe('customer linking for an outside identity provider', () => {
     expect(customerLinkService.create).not.toHaveBeenCalled()
   })
 })
+
+describe('customer linking for a social provider', () => {
+  const unverified = signIn({ identity: { ...identity, emailVerified: false } })
+
+  it('links the customer with the e-mail address only when the provider verified it', async () => {
+    const { link, customerLinkService } = createLink(outsideAuth)
+    customerLinkService.findByEmail.mockResolvedValue({
+      id: 'by-email',
+      emailVerified: true,
+    })
+
+    await expect(link.customerFor(signIn(), true)).resolves.toBe('by-email')
+    expect(customerLinkService.attachExternalId).toHaveBeenCalledWith(
+      'by-email',
+      'standin|sub-1'
+    )
+  })
+
+  it('creates a new customer for an unverified e-mail address no customer has', async () => {
+    const { link, customerLinkService } = createLink(outsideAuth)
+
+    await expect(link.customerFor(unverified, true)).resolves.toBe('created')
+    expect(customerLinkService.create).toHaveBeenCalledWith(
+      { ...identity, emailVerified: false },
+      'standin|sub-1'
+    )
+  })
+
+  it('refuses an unverified e-mail address a customer has with 409: never linked, and no second customer for it', async () => {
+    const { link, customerLinkService } = createLink(outsideAuth)
+    customerLinkService.findByEmail.mockResolvedValue({
+      id: 'by-email',
+      emailVerified: true,
+    })
+
+    await expect(link.customerFor(unverified, true)).rejects.toMatchObject({
+      status: 409,
+    })
+    expect(customerLinkService.attachExternalId).not.toHaveBeenCalled()
+    expect(customerLinkService.create).not.toHaveBeenCalled()
+  })
+
+  it('refuses with 409 to link a customer who never verified the address, verified by the provider or not', async () => {
+    const { link, customerLinkService } = createLink(outsideAuth)
+    customerLinkService.findByEmail.mockResolvedValue({
+      id: 'by-email',
+      emailVerified: false,
+    })
+
+    await expect(link.customerFor(signIn(), true)).rejects.toMatchObject({
+      status: 409,
+    })
+    await expect(link.customerFor(unverified, true)).rejects.toMatchObject({
+      status: 409,
+    })
+    expect(customerLinkService.attachExternalId).not.toHaveBeenCalled()
+    expect(customerLinkService.create).not.toHaveBeenCalled()
+  })
+
+  it('finds the customer its subject is linked to, whatever the provider says of the address now', async () => {
+    const { link, customerLinkService } = createLink(outsideAuth)
+    customerLinkService.findByExternalId.mockResolvedValue({ id: 'by-ext' })
+
+    await expect(link.customerFor(unverified, true)).resolves.toBe('by-ext')
+    expect(customerLinkService.findByEmail).not.toHaveBeenCalled()
+  })
+
+  it("on the platform's own sign-in links the same way when asked, before the platform hands its customer over", async () => {
+    const { link, customerLinkService } = createLink(platformAuth)
+
+    await expect(link.customerFor(unverified, true)).resolves.toBe('created')
+    expect(customerLinkService.findByExternalId).toHaveBeenCalledWith(
+      'standin|sub-1'
+    )
+  })
+})

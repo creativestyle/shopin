@@ -256,7 +256,7 @@ The storefront runs in English and German, so a selector never contains English 
 - **Device tags pick the project:** `desktop` runs tests tagged `@desktop`, `phone` runs `@mobile`. A
   journey that must work on both carries both.
 - **Areas:** `@smoke`, and per journey area (`@cart`, `@checkout`, …) on the describe.
-- **`@mock-only`:** a step only the mock can serve (a reset-token inbox, a declined payment, its back office setting stock or shipping and delivering an order). On
+- **`@mock-only`:** a step only the mock can serve (a reset-token inbox, its test social provider, a declined payment, its back office setting stock or shipping and delivering an order). On
   another integration the test is skipped with the reason, so the report lists it as not run.
 - **`@mock-psp`:** a test that pays on the mock psp's page. On another psp (or none) it is skipped
   with the reason, the same way.
