@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import HeartIcon from '@/public/icons/heart.svg'
@@ -29,6 +29,7 @@ export function AddToWishlist({
   const wishlistKey = getWishlistItemKey(productId, variantId)
   const isInWishlistOnServer = productKeys.has(wishlistKey)
   const [isInWishlist, setIsInWishlist] = useState(isInWishlistOnServer)
+  const saving = useRef(false)
 
   // Sync local state when server state changes (adjusting state during render)
   const [prevIsInWishlistOnServer, setPrevIsInWishlistOnServer] =
@@ -40,10 +41,11 @@ export function AddToWishlist({
 
   const handleClick = async () => {
     const isPending = isAddingToWishlist || isRemovingFromWishlist
-    if (isPending) {
+    if (isPending || saving.current) {
       return
     }
 
+    saving.current = true
     const previousState = isInWishlist
 
     try {
@@ -55,6 +57,8 @@ export function AddToWishlist({
     } catch (error) {
       // Revert on error
       setIsInWishlist(previousState)
+    } finally {
+      saving.current = false
     }
   }
 
@@ -68,7 +72,10 @@ export function AddToWishlist({
         aria-label={
           isInWishlist ? t('wishlistRemoveAria') : t('wishlistSaveAria')
         }
-        disabled={isAddingToWishlist || isRemovingFromWishlist}
+        // Not disabled: the pressed heart keeps keyboard focus, and presses meanwhile are ignored
+        aria-disabled={
+          isAddingToWishlist || isRemovingFromWishlist || undefined
+        }
       >
         {isInWishlist ? (
           <HeartFilledIcon className='size-5' />

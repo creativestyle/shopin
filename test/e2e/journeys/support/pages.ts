@@ -94,7 +94,7 @@ export async function goToNewestMessage(page: Page) {
   await page.keyboard.press('Alt+T')
 }
 
-/** Lets more time pass than a global message stays by itself, on the clock the test installed before the message showed (page.clock.install()). */
+/** Lets more time pass than a global message stays by itself, on the clock the test installed first (page.clock.install()). */
 export async function outlastMessages(page: Page) {
   await page.clock.fastForward(MESSAGE_TIME_MS)
 }
@@ -102,12 +102,6 @@ export async function outlastMessages(page: Page) {
 /** Moves the mouse to the page's top left corner, off the global messages. */
 export async function movePointerOffMessages(page: Page) {
   await page.mouse.move(0, 0)
-}
-
-/** Checks focus is on an element of the page, not dropped to the document's body as a removed control leaves it. */
-export async function expectFocusKept(page: Page) {
-  // The body has no role to find it by
-  await expect(page.locator('body')).not.toBeFocused()
 }
 
 /** Opens a route with `x-forwarded-host` set to `host` on every request, as openRoute does, and returns the page response's headers. */
@@ -1450,32 +1444,31 @@ async function waitForBffQuery(page: Page, route: string) {
   await expect
     .poll(
       () =>
-        page.evaluate(
-          (route) =>
-            performance
-              .getEntriesByType('resource')
-              .some(({ name }) => new URL(name).pathname.endsWith(route)),
-          route
-        ),
+        page.evaluate((route) => {
+          // Through an observer: under page.clock, performance.getEntriesByType() returns nothing
+          const observer = new PerformanceObserver(() => {})
+          observer.observe({ type: 'resource', buffered: true })
+          const entries = observer.takeRecords()
+          observer.disconnect()
+          return entries.some(({ name }) =>
+            new URL(name).pathname.endsWith(route)
+          )
+        }, route),
       { message: `the page's ${route} query` }
     )
     .toBe(true)
 }
 
-/** Taps the heart of a product the page lists (`withKeyboard`: presses Enter on it), running `beforePress` first once the page is ready, and waits until the wishlist holds it. */
+/** Taps the heart of a product the page lists (`withKeyboard`: presses Enter on it) and waits until the wishlist holds it. */
 export async function saveToWishlist(
   page: Page,
   name: string,
-  {
-    withKeyboard = false,
-    beforePress,
-  }: { withKeyboard?: boolean; beforePress?: () => Promise<void> } = {}
+  { withKeyboard = false }: { withKeyboard?: boolean } = {}
 ) {
   const heart = productCards.wishlistToggle(layout.main(page), name)
   await expect(heart).toHaveAttribute('aria-pressed', 'false')
   // The heart is server-rendered: a tap before React runs is lost, one after it is handled or replayed
   await waitForBffQuery(page, '/wishlist')
-  await beforePress?.()
   await sendsToBff(page, 'POST', '/wishlist/items', () =>
     withKeyboard ? heart.press('Enter') : heart.click()
   )
@@ -1691,11 +1684,9 @@ export const accountPages = {
   overviewHeading: (page: Page) =>
     h1(page, tPattern('account.myAccount.overviewWelcomeMessage')),
   ordersHeading: (page: Page) => h1(page, t('account.myAccount.ordersLabel')),
-  /** What the toast after a sign-out says when the BFF serves no sign-in. */
+  /** The message after a sign-out when the BFF serves no sign-in. */
   accountsUnavailable: (page: Page) =>
-    page.getByText(t('account.myAccount.accountsUnavailable'), {
-      exact: true,
-    }),
+    globalMessages.message(page, t('account.myAccount.accountsUnavailable')),
   logout: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('account.myAccount.logout'),
@@ -1855,6 +1846,12 @@ export const addressBook = {
   /** The card's button that makes the address the default one of this kind. */
   setDefault: (page: Page, address: Address, kind: DefaultKind) =>
     addressBook.card(page, address).getByRole('button', {
+      name: t(`account.myAccount.addresses.setDefault${kind}`),
+      exact: true,
+    }),
+  /** The edit sheet's button that makes its address the default one of this kind. */
+  setDefaultIn: (sheet: Locator, kind: DefaultKind) =>
+    sheet.getByRole('button', {
       name: t(`account.myAccount.addresses.setDefault${kind}`),
       exact: true,
     }),

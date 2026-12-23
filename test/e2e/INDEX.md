@@ -27,6 +27,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Global messages**
   - a keyboard user reaches a message with its shortcut and closes it before it disappears
   - a message stays while the pointer is over it and closes by itself once the pointer leaves
+  - after a message is closed with the mouse, the next one still closes by itself
+  - a message shown while a sheet is open waits for it to close, then a keyboard user reaches it
 
 #### journeys/account/find-and-reorder.spec.ts
 
@@ -398,9 +400,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `layout`: `header`, `main`, `footer`, `cartLink`, `accountLink`, `pageHeadings`, `canonical`
 - `globalMessages`: `region`, `message`, `close`, `shortcutHint` — The global messages, bottom right: a region named with its shortcut, each message a list item that takes focus.
 - `goToNewestMessage(page)` — Presses the shortcut that moves focus to the newest global message.
-- `outlastMessages(page)` — Lets more time pass than a global message stays by itself, on the clock the test installed before the message showed (page.clock.install()).
+- `outlastMessages(page)` — Lets more time pass than a global message stays by itself, on the clock the test installed first (page.clock.install()).
 - `movePointerOffMessages(page)` — Moves the mouse to the page's top left corner, off the global messages.
-- `expectFocusKept(page)` — Checks focus is on an element of the page, not dropped to the document's body as a removed control leaves it.
 - `openForwardedFor(page, path, host)` — Opens a route with `x-forwarded-host` set to `host` on every request, as openRoute does, and returns the page response's headers.
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
 - `productLinks(scope, locale)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
@@ -492,7 +493,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `wishlistPage`: `heading`, `items`, `item` — The wishlist: a product card per item, titled with the item count.
 - `expectEmptyCartOffersNoSignIn(page)` — Checks the empty cart offers no sign-in, once it knows who the shopper is (it decides only then).
 - `waitForBffQuery(page, route)` _(this file only)_ — Waits until React runs on the page and has asked the BFF for `route` (the end of its path): the wishlist hearts and badge ask for `/wishlist` once they mount, the empty cart for `/customer/me`.
-- `saveToWishlist(page, name, { withKeyboard = false, beforePress, })` — Taps the heart of a product the page lists (`withKeyboard`: presses Enter on it), running `beforePress` first once the page is ready, and waits until the wishlist holds it.
+- `saveToWishlist(page, name, { withKeyboard = false })` — Taps the heart of a product the page lists (`withKeyboard`: presses Enter on it) and waits until the wishlist holds it.
 - `readWishlistNames(page, count)` — Opens the wishlist, checks it has `count` items and returns their product names, as the wishlist shows them.
 - `expectWishlist(page, names)` — Opens the wishlist and checks it holds exactly these products.
 - `removeFromWishlist(page, name)` — Takes a product off the open wishlist with its heart and waits for its card to go.
@@ -515,7 +516,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectName(page, name)` — Checks the contact data card shows this first and last name.
 - `savedAddressName(address)` _(this file only)_ — The name a saved address's card and buttons go by: its name and street lines.
 - `savedAddressEdit(scope, address)` _(this file only)_ — A saved address's edit button inside `scope`; the page itself when it serves as a card's `has` filter.
-- `addressBook`: `add`, `noAddresses`, `sheet`, `save`, `cards`, `card`, `edit`, `delete`, `removal`, `confirmDelete`, `cancelDelete`, `setDefault`, `isDefault` — My Data's address book: a card per saved address, added and edited in a sheet.
+- `addressBook`: `add`, `noAddresses`, `sheet`, `save`, `cards`, `card`, `edit`, `delete`, `removal`, `confirmDelete`, `cancelDelete`, `setDefault`, `setDefaultIn`, `isDefault` — My Data's address book: a card per saved address, added and edited in a sheet.
 - `addSavedAddress(page, email)` — Adds the test-data address with `email` through the add sheet and waits for its card.
 - `editSavedAddress(page, address, edited)` — Changes a saved address into `edited` through its edit sheet and waits for the card to show it.
 - `makeDefaultAddress(page, address)` — Makes a saved address the default shipping and billing address from its card, both clicks without waiting.

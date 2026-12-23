@@ -12,33 +12,40 @@ import {
   useSyncExternalStore,
   type ReactNode,
   type RefObject,
+  type SyntheticEvent,
 } from 'react'
 import { useTranslations } from 'next-intl'
 import { Toaster as Sonner, toast as sonnerToast } from 'sonner'
 import { MAIN_CONTENT_ID } from '@/components/layout/page-shell'
+import { focusFellToPage } from '@/lib/focus'
 
+const MESSAGE = '[data-sonner-toast]'
 // sonner lists the newest message first
-const NEWEST_MESSAGE = '[data-sonner-toast]:not([data-removed="true"])'
+const NEWEST_MESSAGE = `${MESSAGE}:not([data-removed="true"])`
 // sonner's own shortcut focuses its list, which shows no focus, and leaves Alt+T to the browser as well
 const NO_SONNER_HOTKEY: string[] = []
+const TABBABLE =
+  'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+const VISIBLE_MESSAGES = 3
+// Long enough for a screen reader to read it out; the text then leaves the live region
+const ANNOUNCEMENT_MS = 7000
 
 interface Announcement {
-  id: string | number
+  key: number
   text: string
   assertive: boolean
 }
 
 interface ToasterContextValue {
-  /** Pointer over the messages, focus in them or the page hidden: no message closes meanwhile. */
+  /** Pointer over the messages, focus in them, a modal layer open or the page hidden: no message closes meanwhile. */
   paused: boolean
   shortcut: string
   usesKeyboard: () => boolean
-  announce: (
-    id: string | number,
-    text: string,
-    assertive: boolean
-  ) => () => void
+  /** A modal layer keeps focus: the shortcut can't reach the messages meanwhile. */
+  modalOpen: boolean
+  announce: (text: string, assertive: boolean) => () => void
   returnFocus: () => void
+  messageLeft: () => void
 }
 
 const ToasterContext = createContext<ToasterContextValue | null>(null)
@@ -50,6 +57,17 @@ const shortcutLabel = () =>
 const subscribeToVisibility = (onChange: () => void) => {
   document.addEventListener('visibilitychange', onChange)
   return () => document.removeEventListener('visibilitychange', onChange)
+}
+
+// Radix's modal layers (dialogs, sheets, menus) shut the pointer out of the page while they keep focus in
+const modalLayerOpen = () => document.body.style.pointerEvents === 'none'
+const subscribeToModalLayers = (onChange: () => void) => {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.body, {
+    attributes: true,
+    attributeFilter: ['style'],
+  })
+  return () => observer.disconnect()
 }
 
 const isShortcut = (event: KeyboardEvent) =>
@@ -64,6 +82,9 @@ const muteSonnerLiveRegion = (section: HTMLElement | null) => {
   section?.setAttribute('aria-live', 'off')
 }
 
+// sonner sends focus back on any way out of the messages, a click elsewhere included: the Toaster does it on Tab
+const keepFromSonner = (event: SyntheticEvent) => event.stopPropagation()
+
 /** The global messages: text announced once, reached with Alt+T (Option+T), kept while pointed at or focused. */
 export function Toaster() {
   const t = useTranslations('common.messages')
@@ -77,17 +98,51 @@ export function Toaster() {
     () => document.hidden,
     () => false
   )
+  const modalOpen = useSyncExternalStore(
+    subscribeToModalLayers,
+    modalLayerOpen,
+    () => false
+  )
   const messagesRef = useRef<HTMLDivElement>(null)
   const returnTarget = useRef<HTMLElement | null>(null)
-  const usedKeyboard = useRef(true)
+  const focusWasInMessages = useRef(false)
+  const announcementKey = useRef(0)
+  const usedKeyboard = useRef(false)
   const [pointerInside, setPointerInside] = useState(false)
   const [focusInside, setFocusInside] = useState(false)
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
 
+  const returnFocus = useCallback(() => {
+    const target = returnTarget.current
+    target?.focus({ preventScroll: true })
+    if (!target?.isConnected || document.activeElement !== target) {
+      document.getElementById(MAIN_CONTENT_ID)?.focus({ preventScroll: true })
+    }
+  }, [])
+
+  // Pointer and focus are read on the document: the message they were on may leave without an event
   useEffect(() => {
+    const inMessages = (node: EventTarget | null) =>
+      node instanceof Node && Boolean(messagesRef.current?.contains(node))
+    // Tab past the first or last message goes back to where the shopper was, as sonner did
+    const tabBack = (event: KeyboardEvent) => {
+      const tabbable = [
+        ...(messagesRef.current?.querySelectorAll<HTMLElement>(TABBABLE) ?? []),
+      ]
+      const edge = event.shiftKey ? tabbable[0] : tabbable.at(-1)
+      const target = returnTarget.current
+      if (edge && document.activeElement === edge && target?.isConnected) {
+        event.preventDefault()
+        target.focus({ preventScroll: true })
+      }
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       usedKeyboard.current = true
-      if (!isShortcut(event)) {
+      if (event.key === 'Tab') {
+        tabBack(event)
+        return
+      }
+      if (!isShortcut(event) || modalLayerOpen()) {
         return
       }
       const newest =
@@ -100,80 +155,122 @@ export function Toaster() {
     const onPointerDown = () => {
       usedKeyboard.current = false
     }
-    document.addEventListener('keydown', onKeyDown, true)
-    document.addEventListener('pointerdown', onPointerDown, true)
+    const onPointerOver = (event: PointerEvent) =>
+      setPointerInside(inMessages(event.target))
+    const onPointerOut = (event: PointerEvent) => {
+      if (!event.relatedTarget) {
+        setPointerInside(false)
+      }
+    }
+    const onFocusIn = (event: FocusEvent) => {
+      const inside = inMessages(event.target)
+      if (inside && !inMessages(event.relatedTarget)) {
+        returnTarget.current =
+          event.relatedTarget instanceof HTMLElement
+            ? event.relatedTarget
+            : null
+      }
+      focusWasInMessages.current = inside
+      setFocusInside(inside)
+    }
+    // Focus moving to nothing: a message removed under it, or another window
+    const onFocusOut = (event: FocusEvent) => {
+      if (!event.relatedTarget && inMessages(event.target)) {
+        setFocusInside(false)
+      }
+    }
+    const listeners = [
+      ['keydown', onKeyDown],
+      ['pointerdown', onPointerDown],
+      ['pointerover', onPointerOver],
+      ['pointerout', onPointerOut],
+      ['focusin', onFocusIn],
+      ['focusout', onFocusOut],
+    ] as const
+    for (const [type, listener] of listeners) {
+      document.addEventListener(type, listener as EventListener, true)
+    }
     return () => {
-      document.removeEventListener('keydown', onKeyDown, true)
-      document.removeEventListener('pointerdown', onPointerDown, true)
+      for (const [type, listener] of listeners) {
+        document.removeEventListener(type, listener as EventListener, true)
+      }
     }
   }, [])
 
-  const announce = useCallback(
-    (id: string | number, text: string, assertive: boolean) => {
-      setAnnouncements((list) => [...list, { id, text, assertive }])
-      return () =>
-        setAnnouncements((list) => list.filter((entry) => entry.id !== id))
-    },
-    []
-  )
+  const messageLeft = useCallback(() => {
+    if (focusWasInMessages.current && focusFellToPage()) {
+      returnFocus()
+    }
+    const inside = Boolean(
+      messagesRef.current?.contains(document.activeElement)
+    )
+    focusWasInMessages.current = inside
+    setFocusInside(inside)
+    setPointerInside(false)
+  }, [returnFocus])
 
-  const returnFocus = useCallback(() => {
-    const target = returnTarget.current
-    target?.focus({ preventScroll: true })
-    if (!target?.isConnected || document.activeElement !== target) {
-      document.getElementById(MAIN_CONTENT_ID)?.focus({ preventScroll: true })
+  const announce = useCallback((text: string, assertive: boolean) => {
+    const key = ++announcementKey.current
+    const remove = () =>
+      setAnnouncements((list) => list.filter((entry) => entry.key !== key))
+    setAnnouncements((list) => [...list, { key, text, assertive }])
+    const timeout = setTimeout(remove, ANNOUNCEMENT_MS)
+    return () => {
+      clearTimeout(timeout)
+      remove()
     }
   }, [])
 
   const value = useMemo(
     () => ({
-      paused: pointerInside || focusInside || pageHidden,
+      paused: pointerInside || focusInside || modalOpen || pageHidden,
       shortcut,
       usesKeyboard: () => usedKeyboard.current,
+      modalOpen,
       announce,
       returnFocus,
+      messageLeft,
     }),
-    [pointerInside, focusInside, pageHidden, shortcut, announce, returnFocus]
+    [
+      pointerInside,
+      focusInside,
+      modalOpen,
+      pageHidden,
+      shortcut,
+      announce,
+      returnFocus,
+      messageLeft,
+    ]
   )
 
   const announced = (assertive: boolean) =>
     announcements
       .filter((entry) => entry.assertive === assertive)
-      .map((entry) => <p key={entry.id}>{entry.text}</p>)
+      .map((entry) => <p key={entry.key}>{entry.text}</p>)
 
   return (
     <ToasterContext value={value}>
       <div
         ref={messagesRef}
-        onFocus={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) {
-            returnTarget.current =
-              event.relatedTarget instanceof HTMLElement
-                ? event.relatedTarget
-                : null
-          }
-          setFocusInside(true)
-        }}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) {
-            setFocusInside(false)
-          }
-        }}
-        onPointerEnter={() => setPointerInside(true)}
-        onPointerLeave={() => setPointerInside(false)}
+        onFocusCapture={keepFromSonner}
+        onBlurCapture={keepFromSonner}
       >
         <Sonner
           ref={muteSonnerLiveRegion}
           position='bottom-right'
           hotkey={NO_SONNER_HOTKEY}
-          // Spread out while focused, so no focused message sits behind another
+          // Spread out and all shown while focused, so no focused message sits behind another or out of sight
           expand={focusInside}
+          visibleToasts={focusInside ? Infinity : VISIBLE_MESSAGES}
           customAriaLabel={t('region', { shortcut })}
         />
       </div>
+      {/* Not atomic: each new message is read out alone, not with the ones before it */}
       <div
         role='status'
         aria-live='polite'
+        aria-atomic='false'
+        aria-relevant='additions text'
         className='sr-only'
       >
         {announced(false)}
@@ -181,6 +278,8 @@ export function Toaster() {
       <div
         role='alert'
         aria-live='assertive'
+        aria-atomic='false'
+        aria-relevant='additions text'
         className='sr-only'
       >
         {announced(true)}
@@ -209,10 +308,12 @@ export function useToasterMessage({
 }) {
   const toaster = useContext(ToasterContext)
   const remaining = useRef(duration)
-  const [showHint] = useState(() => toaster?.usesKeyboard() ?? false)
+  // Decided when the message shows: sonner measures it then, so its height may not change later
+  const [namesShortcut] = useState(() => toaster?.usesKeyboard() ?? false)
   const inToaster = toaster !== null && id !== undefined
   const paused = toaster?.paused ?? true
   const announce = toaster?.announce
+  const messageLeft = toaster?.messageLeft
 
   const expire = useEffectEvent(() => {
     onAutoClose?.()
@@ -235,17 +336,23 @@ export function useToasterMessage({
     if (!announce || id === undefined) {
       return
     }
-    return announce(id, textRef.current?.textContent ?? '', assertive)
+    return announce(textRef.current?.textContent ?? '', assertive)
   }, [announce, id, assertive, textRef, content])
+
+  // A message may leave without a pointer or focus event: the Toaster looks again
+  useEffect(() => () => messageLeft?.(), [messageLeft])
 
   if (!inToaster) {
     return null
   }
 
   return {
-    shortcutHint: showHint ? toaster.shortcut : null,
+    shortcutHint: namesShortcut ? toaster.shortcut : null,
+    // Kept in place, so the message keeps its height
+    shortcutHidden: toaster.modalOpen,
     close: () => {
-      if (rootRef.current?.contains(document.activeElement)) {
+      // Safari focuses the list item, not the button, on a click
+      if (rootRef.current?.closest(MESSAGE)?.contains(document.activeElement)) {
         toaster.returnFocus()
       }
       sonnerToast.dismiss(id)

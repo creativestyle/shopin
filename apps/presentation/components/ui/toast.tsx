@@ -61,15 +61,20 @@ const toastConfig: Record<
   },
 }
 
+let shownMessages = 0
+
 function addToast({ children, ...toast }: React.PropsWithChildren<ToastProps>) {
   if (!children) {
     return null
   }
 
   let autoClosed = false
+  const shown = ++shownMessages
   return sonnerToast.custom(
     (id) => (
       <Toast
+        // A new key each time: a message shown again under its id starts its time and announcement over
+        key={shown}
         id={id}
         {...toast}
         duration={toast.duration ?? (toast.type === 'error' ? 15000 : 7000)}
@@ -183,7 +188,7 @@ function Toast({
               // The region's name tells screen readers the same
               <p
                 aria-hidden='true'
-                className='text-xs'
+                className={cn('text-xs', message.shortcutHidden && 'invisible')}
               >
                 {t('messages.shortcutHint', {
                   shortcut: message.shortcutHint,
