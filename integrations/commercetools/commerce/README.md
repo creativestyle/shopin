@@ -45,6 +45,12 @@ Only when `CART_WRITABLE_FIELDS` names a field (see [Cart fields](#cart-fields))
 | ------------ | ------------------------------------------------ |
 | `view_types` | The cart Type's id, to tell it from another Type |
 
+Only when `PRODUCT_ATTRIBUTE_GROUPS` names a group (see [Product description and attributes](#product-description-and-attributes)):
+
+| Scopes                  | Used for                               |
+| ----------------------- | -------------------------------------- |
+| `view_attribute_groups` | The groups' names and their attributes |
+
 Scopes count literally: commercetools advises not to rely on one scope implying another.
 
 ## Configuring stores and shipping destinations
@@ -74,9 +80,17 @@ A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,d
 
 If a Store has **no countries configured** or the Store fetch fails, the storefront logs a warning and `shippingCountries` is `[]` — the shipping country dropdown in checkout will be empty. Likewise, if the commercetools project fetch fails or returns no countries, `projectCountries` is `[]` and billing address forms and customer account address management will render with an empty country dropdown. A sensible fallback varies per project; callers that need a guaranteed non-empty list should pass an explicit `countries` prop to `AddressForm`.
 
+## Product description and attributes
+
+The **description** may be plain text or the HTML the Merchant Center's rich text editor writes. The BFF turns both into SHOPin's neutral rich text (`src/helpers/description-to-rich-text.ts`): paragraphs, headings (as h3 to h6), lists, quotes, rules, bold, italic, underline and code stay. Of any other tag, links and images included, only the text stays; scripts and styles go with their content, and no attribute is read. In plain text each line is a paragraph, and lines starting with `- `, `* ` or `•` are a list.
+
+**Attributes** show only from the attribute groups the shop names, so an internal one (a purchase price, say) is not published by accident. Name the groups' keys, in display order, in `PRODUCT_ATTRIBUTE_GROUPS` (`integrations/commercetools/core/src/shop-scopes.ts`, empty by default) and give the API client `view_attribute_groups`. Each group needs a key in the Merchant Center; names and labels show in the shopper's language, and an attribute in two named groups shows in the first. A text attribute with the input hint `MultiLine` (care instructions, for example) becomes a section of its own, read like the description. References, nested attributes and empty values are left out. A variant attribute shoppers choose by is on the page whatever its group.
+
+The groups are read once and again after 5 minutes. A read that fails (a missing scope, for example) is logged as `Failed to read commercetools attribute groups.` and tried again after 60 seconds: the page shows the groups read before, or no attributes. A named key the project does not have is logged by name.
+
 ## Product Tailoring
 
-A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, attributes and categories, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is. A tailoring read that fails is logged and the original data is shown; a tailored slug the BFF already knows still opens the product.
+A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description, attributes or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, [shown attributes](#product-description-and-attributes), gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, categories and the attributes shoppers choose a variant by, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is. A tailoring read that fails is logged and the original data is shown; a tailored slug the BFF already knows still opens the product.
 
 Limits:
 

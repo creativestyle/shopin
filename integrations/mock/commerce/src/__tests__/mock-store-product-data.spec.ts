@@ -3,6 +3,7 @@ import { before, describe, it, mock } from 'node:test'
 import type { Faker } from '@faker-js/faker' with {
   'resolution-mode': 'import',
 }
+import type { RichTextDocumentNode } from '@core/contracts/content/rich-text-document'
 import {
   STORE_PRODUCT_DATA,
   createShopinProductCardForSlug,
@@ -38,6 +39,9 @@ const listing = (language: Language) =>
     languageOf(language)
   ).getProductCollection(categorySlug, 1, 200)
 
+const textOf = (node: RichTextDocumentNode): string =>
+  node.value ?? (node.content ?? []).map(textOf).join('')
+
 const TAILORED_NAME = 'Commuter Bike US Edition'
 
 describe('mock store product data', () => {
@@ -49,7 +53,7 @@ describe('mock store product data', () => {
         breadcrumb,
       } = await product('en-US', tailoredProduct)
       assert.equal(found.name, TAILORED_NAME)
-      assert.match(found.description, /^The US store edition/)
+      assert.match(textOf(found.description), /^The US store edition/)
       assert.deepEqual(
         found.gallery.images.map((i) => i.src),
         ['/images/placeholder.svg']
@@ -64,7 +68,7 @@ describe('mock store product data', () => {
     it('shows the product own data in the de-DE store', async () => {
       const { product: found, seo } = await product('de-DE', tailoredProduct)
       assert.notEqual(found.name, TAILORED_NAME)
-      assert.doesNotMatch(found.description, /US store/)
+      assert.doesNotMatch(textOf(found.description), /US store/)
       assert.ok(
         found.gallery.images.every((i) => i.src !== '/images/placeholder.svg')
       )

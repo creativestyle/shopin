@@ -63,6 +63,12 @@ function makeProductCard(id: string, name: string, slug: string) {
 // Any slug starting with "probe-" gets a generated fixture keyed on the data
 // source and draft flag so tests can still assert content-level variant divergence.
 
+/** One paragraph of the neutral rich text */
+const makeDescription = (value: string) => ({
+  nodeType: 'document',
+  content: [{ nodeType: 'paragraph', content: [{ nodeType: 'text', value }] }],
+})
+
 export function makeProbeProduct(
   slug: string,
   dataSource: string,
@@ -78,7 +84,7 @@ export function makeProbeProduct(
       slug,
       price: { regularPriceInCents: 999, currency: 'EUR' },
       gallery: { images: [{ src: 'https://placehold.co/400x400', alt: slug }] },
-      description: `Probe product for ${dataSource}`,
+      description: makeDescription(`Probe product for ${dataSource}`),
       slugByLocale: { 'en-US': slug, 'de-DE': `de-${slug}` },
     },
   }
@@ -138,7 +144,9 @@ function makeProduct(
       slug,
       price: { regularPriceInCents: 4999, currency: 'EUR' },
       gallery: { images: [{ src: 'https://placehold.co/400x400', alt: name }] },
-      description: `${slug} — ${draft ? 'draft' : 'live'} description`,
+      description: makeDescription(
+        `${slug} — ${draft ? 'draft' : 'live'} description`
+      ),
       slugByLocale,
     },
   }

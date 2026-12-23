@@ -18,7 +18,15 @@ const pageData: ProductPageResponse = {
     slug: 'red-shoes',
     variantId: '2',
     slugByLocale: { 'en-US': 'red-shoes', 'de-DE': 'rote-schuhe' },
-    description: '<p>Comfy &amp; red</p>',
+    description: {
+      nodeType: 'document',
+      content: [
+        {
+          nodeType: 'paragraph',
+          content: [{ nodeType: 'text', value: 'Comfy & red' }],
+        },
+      ],
+    },
     gallery: {
       images: [{ src: 'https://cdn.example/a.jpg', alt: 'Red shoes, side' }],
     },

@@ -1,51 +1,17 @@
+import type {
+  RichTextDocumentNode,
+  RichTextDocumentResponse,
+} from '@core/contracts/content/rich-text-document'
 import { META_DESCRIPTION_MAX_LENGTH } from '@config/constants'
 
-/** Named/numeric entities common in CMS and catalog copy. */
-const NAMED_ENTITIES: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: ' ',
-}
+const isInline = ({ nodeType }: RichTextDocumentNode) =>
+  nodeType === 'text' || nodeType === 'hyperlink'
 
-const MAX_CODE_POINT = 0x10ffff
-
-// Out-of-range entities are left as-is: String.fromCodePoint would throw on them.
-function decodeCodePoint(match: string, codePoint: number): string {
-  return Number.isNaN(codePoint) || codePoint > MAX_CODE_POINT
-    ? match
-    : String.fromCodePoint(codePoint)
-}
-
-/**
- * Decodes HTML entities so meta tags read as text rather than markup.
- * Without this, a catalog description containing "Black &amp; White" ends up in
- * the SERP snippet verbatim, ampersand escape included.
- */
-function decodeEntities(value: string): string {
-  return value.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (match, entity) => {
-    const token = String(entity)
-    if (token.startsWith('#x') || token.startsWith('#X')) {
-      return decodeCodePoint(match, parseInt(token.slice(2), 16))
-    }
-    if (token.startsWith('#')) {
-      return decodeCodePoint(match, parseInt(token.slice(1), 10))
-    }
-    return NAMED_ENTITIES[token.toLowerCase()] ?? match
-  })
-}
-
-/**
- * Strips HTML tags, decodes entities and collapses whitespace so catalog/CMS copy
- * is safe in a meta tag. Tags are removed before decoding, so an encoded "&lt;b&gt;"
- * cannot turn back into markup that a second pass would strip.
- */
-function toPlainText(value: string): string {
-  return decodeEntities(value.replace(/<[^>]*>/g, ' '))
-    .replace(/\s+/g, ' ')
-    .trim()
+/** The node's text; blocks are set apart by a space, inline text is joined as written. */
+function toPlainText({ value, content = [] }: RichTextDocumentNode): string {
+  return (
+    value ?? content.map(toPlainText).join(content.every(isInline) ? '' : ' ')
+  )
 }
 
 /**
@@ -54,10 +20,10 @@ function toPlainText(value: string): string {
  * fall back to the inherited site description instead of emitting an empty tag.
  */
 export function buildMetaDescription(
-  value: string | undefined,
+  document: RichTextDocumentResponse | undefined,
   maxLength: number = META_DESCRIPTION_MAX_LENGTH
 ): string | undefined {
-  const text = value ? toPlainText(value) : ''
+  const text = document ? toPlainText(document).replace(/\s+/g, ' ').trim() : ''
   if (!text) {
     return undefined
   }

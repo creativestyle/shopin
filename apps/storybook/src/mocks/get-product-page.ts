@@ -17,7 +17,20 @@ const mockProduct = {
   gallery: {
     images: [{ src: '/product-image.png', alt: 'Classic White T-Shirt' }],
   },
-  description: 'A comfortable cotton t-shirt for everyday wear.',
+  description: {
+    nodeType: 'document' as const,
+    content: [
+      {
+        nodeType: 'paragraph' as const,
+        content: [
+          {
+            nodeType: 'text' as const,
+            value: 'A comfortable cotton t-shirt for everyday wear.',
+          },
+        ],
+      },
+    ],
+  },
 }
 
 export async function getProductPage(
