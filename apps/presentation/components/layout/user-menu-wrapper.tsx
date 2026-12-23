@@ -35,10 +35,10 @@ export function UserMenuWrapper({ className }: UserMenuWrapperProps) {
         asChild
       >
         <Link href={accountHref}>
+          <span className='sr-only'>{t('account')}</span>
           <AccountIconBadge>
             <AccountIcon className='size-6' />
           </AccountIconBadge>
-          <span className='sr-only'>{t('account')}</span>
         </Link>
       </Button>
 

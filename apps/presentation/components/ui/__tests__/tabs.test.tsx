@@ -1,12 +1,31 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../tabs'
+import { expectNoAxeViolations } from '@/test-utils/axe'
 
 describe('Tabs', () => {
+  it('names the tab list', async () => {
+    const { container } = render(
+      <Tabs defaultValue='tab1'>
+        <TabsList aria-label='Sections'>
+          <TabsTrigger value='tab1'>Tab 1</TabsTrigger>
+          <TabsTrigger value='tab2'>Tab 2</TabsTrigger>
+        </TabsList>
+        <TabsContent value='tab1'>Content 1</TabsContent>
+        <TabsContent value='tab2'>Content 2</TabsContent>
+      </Tabs>
+    )
+
+    expect(
+      screen.getByRole('tablist', { name: 'Sections' })
+    ).toBeInTheDocument()
+    await expectNoAxeViolations(container)
+  })
+
   it('renders without crashing', () => {
     render(
       <Tabs defaultValue='tab1'>
-        <TabsList>
+        <TabsList aria-label='Sections'>
           <TabsTrigger value='tab1'>Tab 1</TabsTrigger>
         </TabsList>
         <TabsContent value='tab1'>Content 1</TabsContent>
@@ -20,7 +39,7 @@ describe('Tabs', () => {
   it('renders multiple tabs', () => {
     render(
       <Tabs>
-        <TabsList>
+        <TabsList aria-label='Sections'>
           <TabsTrigger value='tab1'>Tab 1</TabsTrigger>
           <TabsTrigger value='tab2'>Tab 2</TabsTrigger>
           <TabsTrigger value='tab3'>Tab 3</TabsTrigger>
@@ -39,7 +58,7 @@ describe('Tabs', () => {
   it('shows initial tab content when defaultValue is set', () => {
     render(
       <Tabs defaultValue='tab2'>
-        <TabsList>
+        <TabsList aria-label='Sections'>
           <TabsTrigger value='tab1'>Tab 1</TabsTrigger>
           <TabsTrigger value='tab2'>Tab 2</TabsTrigger>
         </TabsList>
@@ -56,7 +75,7 @@ describe('Tabs', () => {
     const user = userEvent.setup()
     render(
       <Tabs defaultValue='tab1'>
-        <TabsList>
+        <TabsList aria-label='Sections'>
           <TabsTrigger value='tab1'>Tab 1</TabsTrigger>
           <TabsTrigger value='tab2'>Tab 2</TabsTrigger>
         </TabsList>
@@ -81,7 +100,7 @@ describe('Tabs', () => {
     const user = userEvent.setup()
     render(
       <Tabs defaultValue='tab1'>
-        <TabsList>
+        <TabsList aria-label='Sections'>
           <TabsTrigger value='tab1'>Tab 1</TabsTrigger>
           <TabsTrigger value='tab2'>Tab 2</TabsTrigger>
           <TabsTrigger value='tab3'>Tab 3</TabsTrigger>
@@ -115,7 +134,7 @@ describe('Tabs', () => {
     const user = userEvent.setup()
     render(
       <Tabs defaultValue='tab1'>
-        <TabsList>
+        <TabsList aria-label='Sections'>
           <TabsTrigger value='tab1'>Tab 1</TabsTrigger>
           <TabsTrigger value='tab2'>Tab 2</TabsTrigger>
           <TabsTrigger value='tab3'>Tab 3</TabsTrigger>

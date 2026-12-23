@@ -85,7 +85,10 @@ function InfoPopover({
 }
 
 // Trigger component
-interface InfoPopoverTriggerProps {
+interface InfoPopoverTriggerProps extends Pick<
+  React.ComponentProps<'button'>,
+  'aria-label' | 'aria-labelledby'
+> {
   className?: string
   disabled?: boolean
   asChild?: boolean

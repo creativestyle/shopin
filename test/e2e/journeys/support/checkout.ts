@@ -9,7 +9,7 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test'
 import type { PaymentReturnResponse } from '@core/contracts/cart/payment-method'
 import type { OrderResponse } from '@core/contracts/order/order'
-import { bffApi, listOrders, signInThroughBff } from './bff-api'
+import { bffApi, listOrders, setMockStock, signInThroughBff } from './bff-api'
 import { ALLOWS_ORDERS, PLACES_ORDER_TAG, type Account } from './fixtures'
 import {
   addToBasket,
@@ -18,13 +18,22 @@ import {
   cartPage,
   checkoutPages,
   demoPaymentPage,
+  expireStorefrontCache,
   fillAddressForm,
   findProductUrl,
   openRoute,
   pickOtherVariant,
   readCartLineNames,
+  readSplitLineName,
+  shippingSplitForm,
 } from './pages'
-import { ROUTES, TEST_DATA, uniqueEmail, type Address } from './test-data'
+import {
+  ROUTES,
+  type Address,
+  SECOND_ADDRESS,
+  TEST_DATA,
+  uniqueEmail,
+} from './test-data'
 
 /** Adds a product from its product page: the one at `href`, or one of the test-data category. */
 export async function addProductToCart(page: Page, href?: string) {
@@ -50,6 +59,17 @@ export async function addCartLineIn(
   const [name] = await readCartLineNames(page, 1)
   await page.close()
   return name
+}
+
+/** Sets the stock of the variant a mock stock fixture's page (`path`) shows, and expires the storefront's cached pages: only an order expires them otherwise. */
+export async function setProductStock(
+  page: Page,
+  path: string,
+  availableQuantity: number
+) {
+  const { request } = page.context()
+  await setMockStock(bffApi(request), path, availableQuantity)
+  await expireStorefrontCache(request)
 }
 
 /** Fills an empty cart with two products: the test-data product with several variants, at another variant than its page shows and in two pieces, and one of the test-data category; returns the lines as the cart names them, and the variant picked. */
@@ -101,14 +121,21 @@ export async function walkGuestCheckoutToPayment(
 ) {
   await addProductToCart(page)
   await openCheckoutFromCart(page)
+  await orderAsGuestToShipping(page, { email })
+  await shipToBillingAddressAndContinueToPayment(page)
+}
+
+/** On checkout's first step: orders as a guest, fills the billing address with the test data and `email`, on to the shipping step. */
+export async function orderAsGuestToShipping(
+  page: Page,
+  { email }: { email: string }
+) {
   await checkoutPages.orderAsGuest(page).click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('billing')))
 
   await fillAddressForm(checkoutPages.activeStep(page, 'billing'), email)
   await checkoutPages.continueTo(page, 'billing', 'shipping').click()
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('shipping')))
-
-  await shipToBillingAddressAndContinueToPayment(page)
 }
 
 /** On the shipping step: keeps "same as billing", then the test-data delivery method and `paymentMethod`, on to the review step. */
@@ -135,6 +162,56 @@ async function shipToBillingAddressAndContinueToPayment(page: Page) {
   await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('payment')))
 }
 
+/**
+ * On the shipping step: sends the cart's only line to two addresses, `quantities[0]` pieces to the test-data address
+ * (the billing address it starts with) and `quantities[1]` to SECOND_ADDRESS, typed in with `email`; then the
+ * test-data delivery method for the first and the other one (where the integration has one) for the second, on to the
+ * payment step. Returns the line's name, as the split form gives it.
+ */
+export async function shipToTwoAddressesAndContinueToPayment(
+  page: Page,
+  { email, quantities }: { email: string; quantities: [number, number] }
+): Promise<string> {
+  await shippingSplitForm.toggle(page).check()
+  const name = await readSplitLineName(page)
+
+  await shippingSplitForm.enterAddress(page, 2).click()
+  await fillAddressForm(
+    shippingSplitForm.addressSheet(page, 2),
+    email,
+    SECOND_ADDRESS
+  )
+  await shippingSplitForm.useAddress(page, 2).click()
+  await expect(shippingSplitForm.addressSheet(page, 2)).toBeHidden()
+
+  // Address 1 starts with every piece: move the second address's share over, one at a time
+  const total = quantities[0] + quantities[1]
+  for (let moved = 1; moved <= quantities[1]; moved++) {
+    await shippingSplitForm
+      .setQuantity(page, 1, name, 'decreaseTo', total - moved)
+      .click()
+    await shippingSplitForm
+      .setQuantity(page, 2, name, 'increaseTo', moved)
+      .click()
+  }
+  await checkoutPages.continueTo(page, 'shipping', 'deliveryMethod').click()
+  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('deliveryMethod')))
+
+  const { deliveryMethod, otherDeliveryMethod = deliveryMethod } = TEST_DATA
+  for (const [number, method] of [
+    [1, deliveryMethod],
+    [2, otherDeliveryMethod],
+  ] as const) {
+    await shippingSplitForm.deliveryMethod(page, number, method.option).click()
+    await expect(
+      shippingSplitForm.deliveryMethod(page, number, method.option)
+    ).toBeChecked()
+  }
+  await checkoutPages.continueTo(page, 'deliveryMethod', 'payment').click()
+  await expect(page).toHaveURL(atPath(ROUTES.checkoutStep('payment')))
+  return name
+}
+
 /** On the payment step: picks `paymentMethod` and continues to the review step. */
 export async function choosePaymentMethodAndReview(
   page: Page,
@@ -153,10 +230,10 @@ export async function ordersAfterSignIn(page: Page, account: Account) {
   return listOrders(api)
 }
 
-/** The test-data address (or `from`) with `email`, as the BFF takes it. */
-function testDataAddress(email: string, from: Address = TEST_DATA.address) {
-  const { countryCode, ...address } = from
-  return { ...address, country: countryCode, email }
+/** The test-data address (or `address`) with `email`, as the BFF takes it. */
+function testDataAddress(email: string, address: Address = TEST_DATA.address) {
+  const { countryCode, ...fields } = address
+  return { ...fields, country: countryCode, email }
 }
 
 /** Saves the test-data address (or `address`) with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address. */
@@ -182,13 +259,31 @@ export async function prepareCheckout(page: Page, { keepCart = false } = {}) {
   await api.put('cart/billing-address', fullAddress)
   await api.put('cart/shipping-address', fullAddress)
 
+  await api.put('cart/shipping-method', {
+    shippingMethodId: await defaultShippingMethodId(api),
+  })
+  await choosePaymentMethodThroughBff(api)
+}
+
+/** The default delivery method (else the first) the BFF offers the cart, or one address of its split (`splitKey`). */
+async function defaultShippingMethodId(
+  api: ReturnType<typeof bffApi>,
+  splitKey?: string
+): Promise<string> {
   const { shippingMethods } = await api.get<{
     shippingMethods: { id: string; isDefault?: boolean }[]
-  }>('cart/shipping-methods')
-  const shipping =
+  }>(
+    splitKey
+      ? `cart/shipping-methods?splitKey=${encodeURIComponent(splitKey)}`
+      : 'cart/shipping-methods'
+  )
+  return (
     shippingMethods.find((method) => method.isDefault) ?? shippingMethods[0]
-  await api.put('cart/shipping-method', { shippingMethodId: shipping.id })
+  ).id
+}
 
+/** Chooses the payment service's default method (else its first) for the session's cart. */
+async function choosePaymentMethodThroughBff(api: ReturnType<typeof bffApi>) {
   const { paymentMethods } = await api.get<{
     paymentMethods: {
       id: string
@@ -240,6 +335,11 @@ export async function placeOrderThroughBff(
 ): Promise<string> {
   refuseOrderUnlessAllowed()
   await prepareCheckout(page, { keepCart })
+  return (await payThroughBff(page)).orderNumber
+}
+
+/** Pays the session's prepared cart on the mock payment provider, through the BFF; returns the order it places. */
+async function payThroughBff(page: Page): Promise<OrderResponse> {
   const paymentId = await startPaymentThroughBff(page)
   const api = bffApi(page.context().request)
   // The mock provider's pay link returns with result=paid
@@ -248,6 +348,42 @@ export async function placeOrderThroughBff(
     { paymentId, params: { result: 'paid' } }
   )
   expect(status, 'payment return').toBe('paid')
-  const { orderNumber } = await api.get<OrderResponse>(`order/${orderId}`)
-  return orderNumber
+  return api.get<OrderResponse>(`order/${orderId}`)
+}
+
+/**
+ * Places an order of one product through the BFF, `quantities[0]` pieces sent to the test-data address and
+ * `quantities[1]` to SECOND_ADDRESS, each by its default delivery method, paid on the mock payment provider.
+ */
+export async function placeSplitOrderThroughBff(
+  page: Page,
+  quantities: [number, number]
+): Promise<OrderResponse> {
+  refuseOrderUnlessAllowed()
+  await addProductToCart(page)
+  const api = bffApi(page.context().request)
+  const { lineItems } = await api.get<{ lineItems: { id: string }[] }>('cart')
+  const lineItemId = lineItems[0].id
+  await api.put('cart/items', {
+    lineItemId,
+    quantity: quantities[0] + quantities[1],
+  })
+  const email = uniqueEmail('split-order')
+  await api.put('cart/billing-address', testDataAddress(email))
+  const keys = ['address-1', 'address-2']
+  await api.put('cart/shipping-split', {
+    shipping: [TEST_DATA.address, SECOND_ADDRESS].map((address, index) => ({
+      key: keys[index],
+      address: testDataAddress(email, address),
+      lines: [{ lineItemId, quantity: quantities[index] }],
+    })),
+  })
+  for (const key of keys) {
+    await api.put('cart/shipping-split/method', {
+      key,
+      shippingMethodId: await defaultShippingMethodId(api, key),
+    })
+  }
+  await choosePaymentMethodThroughBff(api)
+  return payThroughBff(page)
 }
