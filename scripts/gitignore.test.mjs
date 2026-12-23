@@ -20,6 +20,12 @@ test("TypeScript build info is never part of a change, whatever its tsconfig is 
   }
 });
 
+test("the .env setup writes its keys into is never part of a change; the notes and the template are", () => {
+  assert.equal(ignored(".env"), true);
+  assert.equal(ignored("SETUP-NOTES.md"), false);
+  assert.equal(ignored(".env.example"), false);
+});
+
 test("a contract recording of a real commercetools project is never part of a change", () => {
   assert.equal(
     ignored("integrations/commercetools/commerce/.recordings/contract.json"),

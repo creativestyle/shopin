@@ -30,6 +30,8 @@ export interface IntegrationDescriptor<C extends string = Category> {
   env: readonly string[]
   /** Environment variables it reads when set. */
   optionalEnv?: readonly string[]
+  /** Which of `env` and `optionalEnv` are secret: a shop config with a key named like one is refused. */
+  secrets?: readonly string[]
   options: Readonly<Record<string, IntegrationOption>>
   /** The options `npm run use demo` gives it in the shop config, e.g. the demo project's own store keys. */
   demo?: IntegrationOptions

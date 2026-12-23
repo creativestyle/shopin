@@ -6,9 +6,9 @@ SHOPin's commits into that copy.
 1. **Read the release notes** of every version between yours and the target. Changes to an
    [extension point](extension-points.md) are listed under _Extension points_ with the steps to move over; apply
    them to your own integrations and features.
-2. **Merge** the release into your branch. Conflicts in the files setup writes (`*.generated.ts`, the workspaces in
-   the root `package.json`, the apps' `@integrations/*` dependencies, `package-lock.json`) are resolved by taking
-   either side and running setup, which rewrites them; your shop config (`config/shop/shopin.config.ts`) is yours.
+2. **Merge** the release into your branch. Conflicts in the files setup writes (`*.generated.ts`, `SETUP-NOTES.md`, the
+   workspaces in the root `package.json`, the apps' `@integrations/*` dependencies, `package-lock.json`) are resolved by
+   taking either side and running setup, which rewrites them; your shop config (`config/shop/shopin.config.ts`) is yours.
 3. **Reinstall and rewire**:
 
    ```bash

@@ -1108,6 +1108,7 @@ test(
           CONFIG_GENERATED,
           CONFIG_FILE,
           "package.json",
+          "SETUP-NOTES.md",
         ].sort(),
       );
     },
@@ -1746,7 +1747,7 @@ test(
         readFileSync(join(root, ".env.example"), "utf8"),
         envExample.replace(/# -+\n# Commercetools [\s\S]*?(?=# -+\n# BFF)/, ""),
       );
-      // .env is the developer's: setup never writes it
+      // .env is the developer's: a run without the .env step never writes it
       assert.equal(
         readFileSync(join(root, ".env"), "utf8"),
         "FRONTEND_URL=http://localhost:3000\n",

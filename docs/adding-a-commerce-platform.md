@@ -16,9 +16,12 @@ In the copy:
 - `package.json`: name it `@integrations/<vendor>-commerce` (the boundary lint checks the name against the folders),
   drop `@faker-js/faker` and `@integrations/mock-core`, add your platform's SDK. The `NODE_OPTIONS` in its `test`
   script are only for faker (an ESM package): drop them too.
-- `src/descriptor.ts`: your platform's `name` and `description`, the `env` names it reads (setup lists those
-  missing from `.env`), its `options`. Its variables go into `.env.example` in a block whose title names
-  `integrations/<vendor>`, so setup can drop the block when the vendor is removed and the setup test checks it.
+- `src/descriptor.ts`: your platform's `name` and `description`, the `env` names it reads (setup asks for the
+  empty ones), which of them are `secrets` (typed without echo), its `options`. Its variables go into `.env.example`
+  in a block whose title names `integrations/<vendor>`, so setup can drop the block when the vendor is removed and the
+  setup test checks it. The block starts with a paragraph `# Account: …` with the sign-up link, then an empty line;
+  the comment above each variable says where to find the value and which scopes it needs. Setup prints both and writes
+  them to `SETUP-NOTES.md`.
 - `src/index.ts`: export `integration` with your module, its port token and a `classifyError` that reads your
   platform's errors (`not-found`, `conflict`, `bad-request`, `bad-gateway`, `unavailable`, `timeout`,
   `rate-limited`: a 429, which the shopper gets as a 503 and the circuit breaker does not count; `PortErrorKind`).

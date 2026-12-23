@@ -60,7 +60,7 @@ demo/               # Optional demo packages (removable for production)
 
 | Command                      | What it does                                                                      |
 | ---------------------------- | --------------------------------------------------------------------------------- |
-| `npm run setup`              | Check `config/shop/shopin.config.ts`, install only its integrations               |
+| `npm run setup`              | Install the shop config's integrations; in a terminal, create or complete `.env`  |
 | `npm run use <cat> <name> …` | Switch categories' integrations in the shop config (checked together), then setup |
 | `npm run dev`                | Start all dev servers                                                             |
 | `npm run build`              | Production build                                                                  |
@@ -121,4 +121,4 @@ Before any Next.js work, find and read the relevant doc in `node_modules/next/di
 
 ## Environment
 
-See `.env.example` for all required variables. Key groups: BFF URLs, Commercetools credentials, Contentful credentials, Algolia search credentials, JWT/CSRF security keys, and Next.js public vars. Never commit `.env` or real secrets — `.env.example` ships empty placeholders only.
+See `.env.example` for all required variables. Key groups: BFF URLs, Commercetools credentials, Contentful credentials, Algolia search credentials, JWT/CSRF security keys, and Next.js public vars. Never commit `.env` or real secrets — `.env.example` ships local URLs, defaults and empty placeholders only.

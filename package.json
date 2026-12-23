@@ -14,7 +14,7 @@
   },
   "homepage": "https://github.com/creativestyle/shopin#readme",
   "scripts": {
-    "setup": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/setup.mjs",
+    "setup": "node scripts/setup-start.mjs",
     "use": "turbo run build --filter=@core/integration-kit... --output-logs=errors-only && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/use.mjs",
     "build": "turbo run build",
     "dev": "turbo run dev",
