@@ -99,11 +99,13 @@ test('the summary groups errors by first line and counts each test once', async 
 test('the summary prints no query, fragment or address line, and no Markdown', async () => {
   const errors = await reported(
     logged('GET https://a.test/b?token=1 and /c#token=2 failed #418'),
+    logged('cart?token=1 failed #418 a?.b x?'),
     logged('`[x](https://a.test)`\r# title'),
     logged('')
   )
   assert.deepEqual(summarised({ one: [errors] }), [
     '- `GET https://a.test/b and /c failed #418` — tests: 1, such as one',
+    '- `cart failed #418 a?.b x?` — tests: 1, such as one',
     "- `'[x](https://a.test)'` — tests: 1, such as one",
     '- `(no text)` — tests: 1, such as one',
   ])

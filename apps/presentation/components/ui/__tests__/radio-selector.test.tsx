@@ -1,8 +1,25 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactElement } from 'react'
 import { RadioSelector, RadioSelectorOption } from '../radio-selector'
+import { useFinePointer } from '@/hooks/use-media-query'
+import { expectNoAxeViolations } from '@/test-utils/axe'
+import { renderInLocale } from '@/test-utils/intl'
+
+jest.unmock('next-intl')
+jest.mock('@/hooks/use-media-query', () => ({ useFinePointer: jest.fn() }))
+
+const mockUseFinePointer = jest.mocked(useFinePointer)
+
+function render(ui: ReactElement) {
+  return renderInLocale(ui, 'en')
+}
 
 describe('RadioSelector', () => {
+  beforeEach(() => {
+    mockUseFinePointer.mockReturnValue(false)
+  })
+
   it('renders options and allows selection via onValueChange', async () => {
     const user = userEvent.setup()
     const handleChange = jest.fn()
@@ -114,4 +131,33 @@ describe('RadioSelector', () => {
     await user.click(disabledRadio)
     expect(handleChange).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['en', 'touch', false, 'More information Delivery'],
+    ['de', 'touch', false, 'Weitere Informationen Delivery'],
+    ['en', 'mouse', true, 'More information Delivery'],
+    ['de', 'mouse', true, 'Weitere Informationen Delivery'],
+  ] as const)(
+    'names the info button after its option in %s, on %s',
+    async (locale, _pointer, finePointer, name) => {
+      mockUseFinePointer.mockReturnValue(finePointer)
+      const { container } = renderInLocale(
+        <RadioSelector>
+          <RadioSelectorOption
+            id='opt-info'
+            value='info'
+            label='Delivery'
+            labelInfo='Arrives in two days'
+          />
+        </RadioSelector>,
+        locale
+      )
+
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+      expect(
+        screen.getByRole('radio', { name: 'Delivery' })
+      ).toBeInTheDocument()
+      await expectNoAxeViolations(container)
+    }
+  )
 })

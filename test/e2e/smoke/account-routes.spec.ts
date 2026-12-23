@@ -14,7 +14,7 @@ import { PLACEHOLDER_IDS, ROUTES } from '../journeys/support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
 
-test.describe('Account routes', { tag: '@smoke' }, () => {
+test.describe('Account routes', { tag: ['@smoke', '@sign-in'] }, () => {
   test('overview', { tag: TAGS }, async ({ page }) => {
     await openRoute(page, ROUTES.account)
 

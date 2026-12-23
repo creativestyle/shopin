@@ -40,7 +40,7 @@ export const MyDataTabs: FC<PropsWithChildren> = ({ children }) => {
       value={activeTab}
       onValueChange={setActiveTab}
     >
-      <TabsList>
+      <TabsList aria-label={t('myDataLabel')}>
         {TABS.map((tab) => (
           <TabsTrigger
             key={tab.value}

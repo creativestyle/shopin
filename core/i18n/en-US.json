@@ -47,7 +47,9 @@
     "homepage": "Home",
     "logoHomeLink": "SHOPIN - Home",
     "close": "Close",
+    "goBack": "Go back",
     "searchPlaceholder": "What are you looking for?",
+    "search": "Search",
     "submitSearch": "Submit search",
     "searchKeyboardHint": "Use the arrow keys to move through suggestions and products.",
     "suggestions": "Suggestions",
@@ -68,6 +70,7 @@
     "hidePassword": "Hide password",
     "showPassword": "Show password",
     "viewAll": "View all",
+    "moreInformation": "More information",
     "temporaryEmailServiceNotice": "Button and link are temporary until email service provider is set up",
     "logoAlt": "Shopin logo",
     "navigation": "Navigation",
@@ -127,6 +130,7 @@
   },
   "userMenu": {
     "account": "Account",
+    "signedIn": "Signed in",
     "wishlist": "Wishlist",
     "cart": "Cart",
     "search": "Search"
@@ -138,6 +142,7 @@
       "loadMore": "Load more photos",
       "dialogTitle": "Image Gallery",
       "dialogDescription": "Browse through product images",
+      "openLightbox": "Open image in lightbox",
       "closeButtonAria": "Close gallery",
       "thumbnailAria": "Image {current} of {total}"
     },
@@ -334,7 +339,8 @@
         "emailNotVerified": "Please verify your email address before logging in. Check your inbox for a confirmation email.",
         "resendFailed": "Failed to resend verification email. Please try again.",
         "forbidden": "Access denied. Please refresh the page and try again.",
-        "internalServerError": "Internal server error"
+        "internalServerError": "Internal server error",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       },
       "resendButton": "Resend verification email",
       "resendPending": "Sending...",
@@ -384,7 +390,8 @@
         "internalServerError": "An error occurred. Please try again later",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
         "registerFailed": "Registration failed",
-        "autoLoginFailed": "Registration successful, but automatic login failed. Please sign in manually."
+        "autoLoginFailed": "Registration successful, but automatic login failed. Please sign in manually.",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "registrationSuccess": {
@@ -411,7 +418,8 @@
         "unauthorized": "Invalid verification token",
         "forbidden": "Access denied. Please refresh the page and try again.",
         "internalServerError": "An error occurred. Please try again later",
-        "tooManyRequests": "Too many requests. Please wait a moment and try again."
+        "tooManyRequests": "Too many requests. Please wait a moment and try again.",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "forgotPassword": {
@@ -426,7 +434,8 @@
       "errors": {
         "forgotPasswordFailed": "Failed to send password reset email. Please try again.",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
-        "internalServerError": "An error occurred. Please try again later"
+        "internalServerError": "An error occurred. Please try again later",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "resetPassword": {
@@ -449,7 +458,8 @@
         "newPasswordMaxLength": "Password must be at most {max} characters",
         "newPasswordRequiresLetter": "Password must contain at least 1 letter",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
-        "internalServerError": "An error occurred. Please try again later"
+        "internalServerError": "An error occurred. Please try again later",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "myAccount": {
@@ -458,6 +468,7 @@
       "logout": "Logout",
       "logoutSuccess": "You have been logged out successfully.",
       "logoutError": "Logout failed. Please try again.",
+      "accountsUnavailable": "Customer accounts are not available in this shop.",
       "noCustomerData": "No customer data available.",
       "customerLoadError": "We couldn't load your account details.",
       "customerLoadRetry": "Try again",

@@ -32,13 +32,14 @@ const title = (test: TestCase) => test.titlePath().filter(Boolean).join(' › ')
 
 /**
  * An error's first line as Markdown code. The summary is public and the text comes from a page: addresses lose
- * their query and fragment, which can carry tokens, and no backtick can end the code.
+ * their query and fragment, which can carry tokens, and no backtick can end the code. Without a slash, only one
+ * with a `=` counts as a query or fragment: `#418` and `a?.b` stay.
  */
 function errorLine(text: string) {
   const line = text
     .trim()
     .split(/[\r\n]/)[0]
-    .replace(/(\/[^\s?#]*)[?#]\S*/g, '$1')
+    .replace(/(\/[^\s?#]*)[?#]\S*|[?#][^\s=]*=\S*/g, '$1')
     .replaceAll('`', "'")
   const cut = line.length > MAX_ERROR_LENGTH
   return `\`${line.slice(0, MAX_ERROR_LENGTH) || '(no text)'}${cut ? '…' : ''}\``
