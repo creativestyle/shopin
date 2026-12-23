@@ -6,7 +6,12 @@ const mockPush = jest.fn()
 const mockRefetch = jest.fn()
 let mockPathname = '/account'
 let mockSearchParams = new URLSearchParams()
-let mockCustomer: { isLoggedIn: boolean; isLoading: boolean; error?: Error } = {
+let mockCustomer: {
+  isLoggedIn: boolean
+  isLoading: boolean
+  error?: Error
+  isFetchedAfterMount?: boolean
+} = {
   isLoggedIn: true,
   isLoading: false,
 }
@@ -89,7 +94,11 @@ describe('ProtectedPageGuard', () => {
   })
 
   it('still redirects once the client sees no customer', () => {
-    mockCustomer = { isLoggedIn: false, isLoading: false }
+    mockCustomer = {
+      isLoggedIn: false,
+      isLoading: false,
+      isFetchedAfterMount: true,
+    }
     renderGuard(true)
 
     expect(mockPush).toHaveBeenCalledWith('/sign-in?returnTo=%2Faccount')
