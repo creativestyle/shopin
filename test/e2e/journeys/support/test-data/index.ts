@@ -84,6 +84,13 @@ export const EDITED_ADDRESS: Address = {
   streetNumber: `${TEST_DATA.address.streetNumber}A`,
 }
 
+/** A second shipping address of the store, for a cart sent to two addresses: another name and street number. */
+export const SECOND_ADDRESS: Address = {
+  ...TEST_DATA.address,
+  firstName: 'Second',
+  streetNumber: `${TEST_DATA.address.streetNumber}B`,
+}
+
 /** A name to give a customer: neither part is one an account starts with. */
 export const NEW_CUSTOMER_NAME = { firstName: 'Renamed', lastName: 'Customer' }
 
@@ -169,6 +176,8 @@ export const ROUTES = {
   partlySoldOutProduct:
     TEST_DATA.partlySoldOutProductPath &&
     localePath(TEST_DATA.partlySoldOutProductPath),
+  lastUnitProduct:
+    TEST_DATA.lastUnitProductPath && localePath(TEST_DATA.lastUnitProductPath),
   /** Pages of `OTHER_LOCALE`, where a language switch leads. */
   otherLocale: {
     category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),

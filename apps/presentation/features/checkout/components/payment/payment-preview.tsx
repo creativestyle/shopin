@@ -8,34 +8,29 @@ export function PaymentPreview() {
   const locale = useLocale()
   const t = useTranslations('checkout.payment')
   const { cart } = useCart()
-  const hasCart = !!cart?.id
-  const { data: paymentMethodsData } = usePaymentMethods(hasCart)
+  const { data: paymentMethodsData } = usePaymentMethods(cart)
 
   const paymentMethodId = cart?.paymentInfo?.method
   const provider = cart?.paymentInfo?.provider
   const paymentMethods = paymentMethodsData?.paymentMethods || []
 
-  let selectedMethod
-  if (paymentMethodId) {
-    selectedMethod = paymentMethods.find((m) => m.id === paymentMethodId)
-  }
+  const selectedMethod = paymentMethodId
+    ? paymentMethods.find((m) => m.id === paymentMethodId)
+    : undefined
 
-  let description
-  if (selectedMethod) {
-    description =
-      selectedMethod.localizedDescription?.[locale] || selectedMethod.name
-  }
+  // The name the cart holds when the method is not offered for it any more (payment start then sends the shopper back)
+  const description =
+    selectedMethod?.localizedDescription?.[locale] ||
+    selectedMethod?.name ||
+    cart?.paymentInfo?.name
 
   return (
     <>
-      {paymentMethodId && selectedMethod && (
+      {paymentMethodId && description && (
         <div className='space-y-1 text-sm text-gray-700'>
           <div>{description}</div>
-          {provider && (
-            <div className='text-gray-600'>
-              {t('via', { interface: provider })}
-            </div>
-          )}
+          {/* No lighter grey: the preview card's 75% opacity takes gray-600 below 4.5:1 */}
+          {provider && <div>{t('via', { interface: provider })}</div>}
         </div>
       )}
     </>
