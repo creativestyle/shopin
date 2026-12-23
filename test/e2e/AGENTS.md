@@ -172,7 +172,7 @@ locator group they share, file-private ones included, with each one's first doc-
    - A new helper gets a doc comment: its first paragraph is the helper's line in the index.
 3. **After** changing, run `npm run test-index` and commit the updated INDEX.md with the change. Check
    its diff lists what the change added and drops what it removed. INDEX.md is generated, never edited
-   by hand; `npm run lint` (the pre-commit hook and CI) fails while it is out of date.
+   by hand; CI's `npm run lint` fails while it is out of date (locally `npm run lint -w @test/e2e`).
 
 ### Shared code
 
@@ -192,6 +192,10 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 | `a11y.ts`     | `expectNoAccessibilityViolations()` (axe, WCAG 2.2 A and AA); `EXCLUDED_RULES`, `EXCLUDED_ELEMENTS`: the one list of what the check leaves out, each with its reason; `tabTo()` and `expectVisibleFocusIndicator()`: the focus ring a keyboard user sees, measured in the browser                                                                                                                           |
 
 Platform shared code is `helpers/`, `fixtures.ts` and `mock-bff/fixtures.ts`.
+
+Both suites attach the errors the browser logs to the test's report as `console errors`, and never fail
+a test for them (`console-errors.ts`). The CI job summary lists each error's first line with the number
+of tests that logged it (`reporters/ci-summary.ts`).
 
 ### Selectors
 
@@ -258,6 +262,11 @@ The storefront runs in English and German, so a selector never contains English 
   with the reason, the same way.
 - **`@local-only`:** a step that needs an outside test system (Mollie test mode, a commercetools
   project with standalone variants). CI skips it with the reason, so the report lists it as not run.
+- **`@sign-in`:** a test that signs in, registers, or opens a sign-in, sign-up, password or account
+  page. In a shop without sign-in (no `auth` line in the config) it is skipped with the reason. A
+  test that uses an account fixture (`signedInTest`, `freshAccountTest`, `newAccount`,
+  `signUpAccount`, `mockInbox`) fails without this tag, on every config. **`@no-sign-in`:** a test
+  of what a shop without sign-in shows; skipped with the reason where the shop has sign-in.
 - **Fault cases** live in `*.fault.spec.ts` and use the `faults` fixture; they run in the `faults`
   project, in the second pass of `npm run e2e`, alone.
 - **Timeouts** come from `playwright.config.ts`. **Fixed waits:** one in the journey suite,
@@ -272,5 +281,3 @@ Found when these rules were adopted. They are left for a person to decide (secti
 - Paths are passed straight to `page.goto` in 7 specs instead of coming from one data file.
 - 6 position-based locators (`first()`, `nth()`, `last()`) in specs.
 - No test has device, priority or `@unverified` tags.
-- The `console` listener in `fixtures.ts` returns early for translation errors but does nothing for
-  any other message, so it filters nothing.

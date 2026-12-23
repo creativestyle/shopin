@@ -6,7 +6,7 @@
  */
 
 import { expectVisibleFocusIndicator, tabTo } from '../support/a11y'
-import { expect, signedInTest, test } from '../support/fixtures'
+import { expect, SIGNS_IN, signedInTest, test } from '../support/fixtures'
 import {
   accountPages,
   authPages,
@@ -38,6 +38,7 @@ import { HOME_TEASERS, ROUTES, TEST_DATA } from '../support/test-data'
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
 const DESKTOP_TAGS = ['@desktop', '@priority-high', '@unverified']
 const PHONE_TAGS = ['@mobile', '@priority-high', '@unverified']
+const SIGN_IN_TAGS = [...TAGS, '@sign-in']
 const NO_HOME_TEASERS =
   'only the English home page of the mock CMS shows the teaser showcase'
 
@@ -47,10 +48,12 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
     { tag: TAGS },
     async ({ page, isMobile }) => {
       await openRoute(page, ROUTES.home)
+      // A shop without sign-in has no account link
+      const account = SIGNS_IN ? [layout.accountLink(page)] : []
       const controls = isMobile
         ? [
             mainNavigation.menuButton(page),
-            layout.accountLink(page),
+            ...account,
             mainNavigation.logo(page),
             searchPopup.opener(page),
             layout.cartLink(page),
@@ -59,7 +62,7 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
             mainNavigation.logo(page),
             searchPopup.opener(page),
             languageSwitcher.headerOpener(page),
-            layout.accountLink(page),
+            ...account,
             layout.wishlistLink(page),
             layout.cartLink(page),
           ]
@@ -325,24 +328,20 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
   })
 
   signedInTest(
-    "My Data's tabs and their panel show a focus indicator",
-    { tag: TAGS },
+    "My Data's section links show a focus indicator",
+    { tag: SIGN_IN_TAGS },
     async ({ page }) => {
       await openRoute(page, ROUTES.accountMyData)
-      const tab = accountPages.myDataTab(page, 'personalDataLabel')
-      await tabTo(tab)
-      await expectVisibleFocusIndicator(tab)
-      await tab.press('Tab')
+      const link = accountPages.myDataSection(page, 'personalDataLabel')
+      await tabTo(link)
 
-      await expectVisibleFocusIndicator(
-        accountPages.myDataPanel(page, 'personalDataLabel')
-      )
+      await expectVisibleFocusIndicator(link)
     }
   )
 
   test(
     "a message's close button shows a focus indicator",
-    { tag: TAGS },
+    { tag: SIGN_IN_TAGS },
     async ({ page, newAccount }) => {
       await openRoute(page, ROUTES.signIn)
       await signInAs(page, newAccount)

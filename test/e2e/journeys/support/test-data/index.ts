@@ -152,8 +152,8 @@ export const PLACEHOLDER_IDS = {
   token: 'e2e-token',
 }
 
-/** A product slug no integration knows; the mock reserves slugs starting with `zzz` for this. */
-const UNKNOWN_PRODUCT_SLUG = 'zzz-e2e-no-such-product'
+/** A slug no integration has a product or category at. */
+const UNKNOWN_SLUG = 'e2e-no-such-slug'
 
 /** BFF routes a test fails through the fault proxy or reads itself; '' is every route. */
 export const BFF_ROUTES = {
@@ -166,6 +166,12 @@ export const BFF_ROUTES = {
   contentFooter: 'content/footer',
   /** A route the BFF does not have: it answers 404. */
   noSuchRoute: 'e2e-no-such-route',
+  signIn: 'auth/login',
+  signUp: 'auth/register',
+  confirmEmail: 'auth/confirm-email',
+  forgotPassword: 'auth/forgot-password',
+  resetPassword: 'auth/reset-password',
+  signOut: 'auth/logout',
 }
 
 export const ROUTES = {
@@ -185,7 +191,8 @@ export const ROUTES = {
   cmsPage: TEST_DATA.cmsPagePath && localePath(TEST_DATA.cmsPagePath),
   browseCategory: localePath(TEST_DATA.browse.categoryPath),
   discountedProduct: localePath(TEST_DATA.discountedProductPath),
-  unknownProduct: localePath(`/p/${UNKNOWN_PRODUCT_SLUG}`),
+  unknownProduct: localePath(`/p/${UNKNOWN_SLUG}`),
+  unknownCategory: localePath(`/c/${UNKNOWN_SLUG}`),
   partlySoldOutProduct:
     TEST_DATA.partlySoldOutProductPath &&
     localePath(TEST_DATA.partlySoldOutProductPath),
@@ -243,7 +250,27 @@ export const ROUTES = {
   signUpSuccess: (token: string) =>
     `${localePath('/sign-up/success')}?token=${encodeURIComponent(token)}`,
   verifyEmail: localePath('/sign-up/verify-email'),
+  /** Where a confirmation e-mail's link leads. */
+  verifyEmailLink: (token: string) =>
+    `${localePath('/sign-up/verify-email')}?token=${encodeURIComponent(token)}`,
 }
+
+/** The sign-in, sign-up, password and account pages: a shop without sign-in has none of them. */
+export const SIGN_IN_ROUTES = [
+  ROUTES.signIn,
+  ROUTES.signUp,
+  ROUTES.signUpSuccess(PLACEHOLDER_IDS.token),
+  ROUTES.verifyEmail,
+  ROUTES.forgotPassword,
+  ROUTES.forgotPasswordSuccess,
+  ROUTES.resetPassword,
+  ROUTES.account,
+  ROUTES.accountOrders,
+  ROUTES.accountOrder(PLACEHOLDER_IDS.order),
+  ROUTES.accountMyData,
+  ROUTES.accountAddresses,
+  ROUTES.accountChangePassword,
+]
 
 let counter = 0
 
