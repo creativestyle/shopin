@@ -109,6 +109,20 @@ describe('ContentfulLayoutService footer', () => {
     })
   })
 
+  it('links the contact page by its slug, unprefixed and in the same tab', async () => {
+    const footer = await getFooter({
+      customerServiceContactUs: {
+        label: 'Kontakt',
+        url: '/support',
+        linkedPage: { slug: 'hilfe' },
+      },
+    })
+    assert.deepEqual(defined(footer?.customerService?.contactUs), {
+      label: 'Kontakt',
+      url: '/hilfe',
+    })
+  })
+
   it('omits customer service when it has only a title', async () => {
     const footer = await getFooter({ customerServiceTitle: 'Customer service' })
     assert.equal(footer?.customerService, undefined)

@@ -24,11 +24,7 @@ export function getMockFooter(): FooterResponse {
       title: 'Customer service',
       phone: '+49 30 123456789',
       hours: 'Mon–Fri 9:00–18:00',
-      contactUs: {
-        label: 'Contact us',
-        url: 'https://shopin.dev',
-        target: '_blank',
-      },
+      contactUs: { label: 'Contact us', url: '/support' },
     },
     paymentMethods: {
       title: 'Payment methods',
