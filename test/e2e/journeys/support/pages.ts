@@ -1588,6 +1588,23 @@ export const accountPages = {
       name: t(`account.myAccount.${labelKey}`),
       selected: true,
     }),
+  /** The overview's summary of the latest order, by its number. */
+  latestOrder: (page: Page, orderNumber: string) =>
+    layout.main(page).getByText(orderNumber, { exact: true }),
+}
+
+/** My Data's form that changes the e-mail address the customer signs in with. */
+export const changeEmailForm = {
+  /** A field by its key under `account.myAccount.changeEmail`: newEmail or currentPassword. */
+  field: (page: Page, key: string) =>
+    layout
+      .main(page)
+      .getByLabel(fieldName(`account.myAccount.changeEmail.${key}`)),
+  submit: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.myAccount.changeEmail.submitButtonLabel'),
+      exact: true,
+    }),
 }
 
 /** My Data's contact data: a card listing the customer's details, edited in a sheet. */
@@ -2294,6 +2311,15 @@ export const orderDetailPage = {
     orderDetailPage
       .lines(page)
       .filter({ has: page.getByText(name, { exact: true }) }),
+  /** The summary's struck-through price, such as the shipping a promo code reduced. */
+  earlierPrice: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('region', {
+        name: t('orderHistory.orderSummary'),
+        exact: true,
+      })
+      .getByRole('deletion'),
   moreDetails: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('orderHistory.moreDetails'),

@@ -63,7 +63,7 @@ export function FilterDropdown({
                         'size-7 rounded-full border transition-all',
                         isSelected
                           ? 'border-2 border-gray-950'
-                          : 'border-gray-300 hover:scale-105 hover:border-gray-950'
+                          : 'border-gray-400 hover:scale-105 hover:border-gray-950'
                       )}
                       style={{ backgroundColor: swatch }}
                     />
@@ -90,7 +90,7 @@ export function FilterDropdown({
                         'flex h-10 min-w-12 cursor-pointer items-center justify-center rounded border px-3 text-sm transition-all',
                         isSelected
                           ? 'border-2 border-gray-950 bg-white font-medium text-gray-950'
-                          : 'border-gray-200 text-gray-700 hover:scale-[1.02] hover:border-gray-950'
+                          : 'border-gray-400 text-gray-700 hover:scale-[1.02] hover:border-gray-950'
                       )}
                     >
                       {term.label}

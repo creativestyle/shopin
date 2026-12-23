@@ -44,7 +44,7 @@ export const ColorSelector: React.FC<ColorSelectorProps> = ({
               'relative size-7 cursor-pointer lord-of-the-focus-ring rounded-full border transition-all focus-visible:ring-black focus-visible:ring-offset-2',
               isSelected
                 ? 'border-transparent ring-2 ring-gray-700 ring-offset-2'
-                : 'border-gray-300 hover:scale-105 hover:border-gray-950 hover:shadow-sm',
+                : 'border-gray-400 hover:scale-105 hover:border-gray-950 hover:shadow-sm',
               {
                 'cursor-not-allowed opacity-40': opt.disabled,
               }

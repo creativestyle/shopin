@@ -15,8 +15,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a category page breaks no rule
   - a product page breaks no rule
   - the cart with a line breaks no rule
+  - the cart with a refused promo code breaks no rule
   - the billing step of checkout breaks no rule
+  - the review step of checkout breaks no rule
   - the sign-in page breaks no rule
+  - the account overview with an order breaks no rule
+  - my data with errors in the e-mail form breaks no rule
+  - the address book with a default address breaks no rule
+  - the order history breaks no rule
+  - the detail of an order with reduced shipping breaks no rule
   - the open main menu breaks no rule
   - the open search with suggestions breaks no rule
   - the open add-to-cart sheet breaks no rule
@@ -242,12 +249,29 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 ### Helpers
 
+#### journeys/support/a11y.test.ts
+
+- `layer(background, opacity, image)` _(this file only)_ — An element's background, at `opacity`, with or without a background image.
+- `ratio(value)` _(this file only)_ — A ratio to two decimals, as the check prints it.
+
 #### journeys/support/a11y.ts
 
 - `EXCLUDED_RULES` _(this file only)_ — Rules the check leaves out, by axe rule id, each with its reason. The one place for them.
 - `EXCLUDED_ELEMENTS` _(this file only)_ — Elements the check leaves out, by CSS selector, each with its reason. The one place for them.
+- `MIN_CONTRAST`: `text`, `largeText`, `boundary` — WCAG 2.2 minimum contrast ratios: 1.4.3 for text and placeholders, 1.4.11 for the edges of controls.
+- `composite(top, bottom)` — `top` painted over `bottom`.
+- `painted(colour, layers)` — The colour `colour` shows on screen, painted in the first layer: each layer's background under it, each layer's opacity over it, then the white canvas. Undefined where a background image shows through.
+- `contrastRatio(a, b)` — The WCAG contrast ratio of two opaque colours, from 1 to 21.
+- `edgeContrast({ layers, border, })` — How an edge stands out from what surrounds it: its border's contrast or, when stronger, its fill's. Undefined when the border is the fill's colour, so no outline is drawn, or a background image hides the surroundings.
+- `placeholderContrast({ layers, placeholder, })` — A placeholder's contrast on its field; undefined while it is not drawn or over a background image.
+- `edgeViolations(readings, state)` — The edges below 3:1, as one violation in `state`.
+- `placeholderViolations(readings, state)` — The placeholders below 4.5:1 (3:1 in large text), as one violation in `state`.
 - `waitForAnimations(page)` _(this file only)_ — Waits until every finite animation and transition has finished: contrast read mid-fade is wrong.
-- `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule; lists each violation with its elements.
+- `axeViolations(page, rules)` _(this file only)_ — axe's violations of every WCAG 2.2 A and AA rule, or of `rules` only.
+- `hoverTextViolations(page, atRest)` _(this file only)_ — axe's text contrast violations on hover, leaving out elements that already fail at rest.
+- `readControls(page)` _(this file only)_ — Reads the edges of shown, enabled fields and outlined buttons and the placeholders of shown, enabled fields, outside excluded elements. Marks each frame drawing a field's border with `data-a11y-frame`, so the hover pass hovers it too.
+- `withForcedState(page, selector, pseudoClasses, measure)` _(this file only)_ — Runs `measure` with `pseudoClasses` forced on every element `selector` matches, then lets the page go back.
+- `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule, contrast axe does not measure included; lists each violation with its elements.
 
 #### journeys/support/bff-api.ts
 
@@ -298,6 +322,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `placeOrderToPaymentPage(page)` — A prepared checkout placed from the review step: the shopper is on the payment integration's page.
 - `startPaymentThroughBff(page)` — Starts the payment of the session's prepared cart on the mock payment provider, through the BFF; returns its id.
 - `placeOrderThroughBff(page, { keepCart = false })` — Places an order of one product through the BFF, paid on the mock payment provider; returns its number. `keepCart` orders the cart's own lines instead.
+- `placeReducedShippingOrderThroughBff(page)` — Places an order of one product through the BFF, shipped by the test-data delivery method at the price the test data's shipping promo code leaves, paid on the mock payment provider; returns its number.
 - `payThroughBff(page)` _(this file only)_ — Pays the session's prepared cart on the mock payment provider, through the BFF; returns the order it places.
 - `placeSplitOrderThroughBff(page, quantities)` — Places an order of one product through the BFF, `quantities[0]` pieces sent to the test-data address and `quantities[1]` to SECOND_ADDRESS, each by its default delivery method, paid on the mock payment provider.
 
@@ -456,7 +481,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `requestPasswordReset(page, email)` — Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address.
 - `expectResetLinkMessage(page)` — Checks the forgot-password success page: the same words whether or not the address has an account.
 - `resetPasswordThroughLink(page, token, password)` — Opens a password reset link, sets `password` and waits for sign-in to confirm the reset.
-- `accountPages`: `overviewHeading`, `ordersHeading`, `logout`, `myDataHeading`, `changePassword`, `myDataTab`
+- `accountPages`: `overviewHeading`, `ordersHeading`, `logout`, `myDataHeading`, `changePassword`, `myDataTab`, `latestOrder`
+- `changeEmailForm`: `field`, `submit` — My Data's form that changes the e-mail address the customer signs in with.
 - `contactData`: `edit`, `sheet`, `field`, `save`, `value` — My Data's contact data: a card listing the customer's details, edited in a sheet.
 - `changeName(page, name)` — Changes the customer's first and last name in the contact data sheet and waits for the card to show them.
 - `expectName(page, name)` — Checks the contact data card shows this first and last name.
@@ -492,7 +518,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `filterOrdersByNumber(page, orderNumber)` — Filters the open order list by an order number and waits for the URL to carry it.
 - `expectReorderedSheet(page, lines)` — Checks the cart sheet "Order again" opened says every line was added, and holds exactly these lines at these quantities.
 - `expectOrderList(page, orderNumbers)` — Checks the order list shows exactly these orders, in this order.
-- `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `moreDetails`, `address`, `total`
+- `orderDetailPage`: `heading`, `orderNumber`, `status`, `lines`, `line`, `earlierPrice`, `moreDetails`, `address`, `total`
 - `addressInOneLine(address)` _(this file only)_ — An address as the order detail names it in one line: its lines and its country, comma-separated.
 - `orderDeliveries`: `to`, `deliveries`, `item`, `trackingLink` — The order detail's deliveries, and its returns: the dialog that requests one and the items returned.
 - `orderReturns`: `start`, `dialog`, `item`, `reason`, `reasonOption`, `increaseQuantity`, `submit`, `returnedItems`

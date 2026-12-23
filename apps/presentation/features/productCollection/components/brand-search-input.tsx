@@ -21,11 +21,11 @@ export function BrandSearchInput({ value, onChange }: BrandSearchInputProps) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder=' '
-        className='peer w-full rounded-md border border-gray-300 py-2 pt-5 pr-10 pb-1 pl-10 text-sm placeholder-transparent focus:border-gray-500 focus:outline-none'
+        className='peer w-full rounded-md border border-gray-400 py-2 pt-5 pr-10 pb-1 pl-10 text-sm placeholder-transparent focus:border-gray-500 focus:outline-none'
       />
       <label
         className={cn(
-          'pointer-events-none absolute left-10 text-gray-400 transition-all',
+          'pointer-events-none absolute left-10 text-gray-500 transition-all',
           'top-1/2 -translate-y-1/2 text-sm',
           'peer-focus:top-1.5 peer-focus:translate-y-0 peer-focus:text-xs',
           'peer-[:not(:placeholder-shown)]:top-1.5 peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:text-xs'

@@ -6,7 +6,7 @@ import { useFieldValidation } from '../field'
 import { TrailingElement } from './text-input-trailing-element'
 
 const inputVariants = cva(
-  'peer w-full rounded-lg border bg-white px-4 pt-6 pb-1.5 leading-[1.5] text-gray-950 placeholder-transparent caret-gray-950 transition-colors transition-normal outline-none focus:placeholder-gray-400 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-500 disabled:placeholder-gray-400 data-[keyboard-focus]:ring-2 data-[keyboard-focus]:ring-gray-950 data-[keyboard-focus]:ring-offset-2',
+  'peer w-full rounded-lg border bg-white px-4 pt-6 pb-1.5 leading-[1.5] text-gray-950 placeholder-transparent caret-gray-950 transition-colors transition-normal outline-none focus:placeholder-gray-500 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-500 disabled:placeholder-gray-400 data-[keyboard-focus]:ring-2 data-[keyboard-focus]:ring-gray-950 data-[keyboard-focus]:ring-offset-2',
   {
     variants: {
       state: {

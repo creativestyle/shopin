@@ -9,7 +9,13 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test'
 import type { PaymentReturnResponse } from '@core/contracts/cart/payment-method'
 import type { OrderResponse } from '@core/contracts/order/order'
-import { bffApi, listOrders, setMockStock, signInThroughBff } from './bff-api'
+import {
+  applyDiscountCode,
+  bffApi,
+  listOrders,
+  setMockStock,
+  signInThroughBff,
+} from './bff-api'
 import { ALLOWS_ORDERS, PLACES_ORDER_TAG, type Account } from './fixtures'
 import {
   addToBasket,
@@ -335,6 +341,25 @@ export async function placeOrderThroughBff(
 ): Promise<string> {
   refuseOrderUnlessAllowed()
   await prepareCheckout(page, { keepCart })
+  return (await payThroughBff(page)).orderNumber
+}
+
+/** Places an order of one product through the BFF, shipped by the test-data delivery method at the price the test data's shipping promo code leaves, paid on the mock payment provider; returns its number. */
+export async function placeReducedShippingOrderThroughBff(
+  page: Page
+): Promise<string> {
+  refuseOrderUnlessAllowed()
+  await prepareCheckout(page)
+  const api = bffApi(page.context().request)
+  const { shippingMethods } = await api.get<{
+    shippingMethods: { id: string; name: string }[]
+  }>('cart/shipping-methods')
+  const method = shippingMethods.find(
+    ({ name }) => name === TEST_DATA.deliveryMethod.name
+  )
+  expect(method, 'the test-data delivery method').toBeDefined()
+  await api.put('cart/shipping-method', { shippingMethodId: method?.id })
+  await applyDiscountCode(api, TEST_DATA.shippingDiscountCode.code)
   return (await payThroughBff(page)).orderNumber
 }
 

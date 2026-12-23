@@ -33,7 +33,7 @@ export function ColorFilterOptions({
                 'size-7 rounded-full border transition-all',
                 isSelected
                   ? 'border-2 border-gray-950'
-                  : 'border-gray-300 hover:scale-105 hover:border-gray-950'
+                  : 'border-gray-400 hover:scale-105 hover:border-gray-950'
               )}
               style={{ backgroundColor: swatch }}
             />
