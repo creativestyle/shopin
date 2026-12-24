@@ -1,12 +1,10 @@
 'use client'
 
-import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import CloseIcon from '@/public/icons/close.svg'
 import type { Facet } from '@core/contracts/product-collection/facet'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import {
-  SEARCH_PARAM_PAGE,
   SEARCH_PARAM_FILTERS,
   SEARCH_PARAM_SALE_ONLY,
   SEARCH_PARAM_PRICE_MIN,
@@ -17,6 +15,7 @@ import {
   type ActiveFilterChip,
 } from '../hooks/use-active-filter-chips'
 import { parseFilters } from '../hooks/use-filter-params'
+import { useListingNavigation } from '../listing-navigation'
 
 interface ActiveFiltersProps {
   facets?: Facet[]
@@ -33,9 +32,7 @@ export function ActiveFilters({
   currentPriceMax,
   priceRange,
 }: ActiveFiltersProps) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
+  const { refine: updateParams } = useListingNavigation()
   const t = useTranslations('productCollection')
 
   const chips = useActiveFilterChips({
@@ -45,14 +42,6 @@ export function ActiveFilters({
     currentPriceMax,
     priceRange,
   })
-
-  const updateParams = (updater: (params: URLSearchParams) => void) => {
-    const params = new URLSearchParams(searchParams?.toString() ?? '')
-    updater(params)
-    params.delete(SEARCH_PARAM_PAGE)
-    const qs = params.toString()
-    router.push(qs ? `${pathname}?${qs}` : pathname)
-  }
 
   const directParamKeys = new Set<string>([
     SEARCH_PARAM_SALE_ONLY,

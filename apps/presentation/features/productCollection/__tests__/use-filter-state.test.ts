@@ -1,6 +1,9 @@
 import { renderHook } from '@testing-library/react'
 import { SORT_OPTIONS, type Listing } from '@config/constants'
 import { useFilterParams, useFilterState } from '../hooks/use-filter-params'
+import { ListingNavigationProvider } from '../listing-navigation'
+
+const wrapper = ListingNavigationProvider
 
 let search = ''
 const push = jest.fn()
@@ -12,7 +15,8 @@ jest.mock('next/navigation', () => ({
 
 const currentSort = (listing: Listing, query: string) => {
   search = query
-  return renderHook(() => useFilterState(listing)).result.current.currentSort
+  return renderHook(() => useFilterState(listing), { wrapper }).result.current
+    .currentSort
 }
 
 describe('useFilterState sort', () => {
@@ -39,9 +43,9 @@ describe('useFilterParams sort', () => {
   const choose = (listing: Listing, sort: string) => {
     search = 'page=2'
     push.mockClear()
-    renderHook(() => useFilterParams(listing)).result.current.handleSortChange(
-      sort
-    )
+    renderHook(() => useFilterParams(listing), {
+      wrapper,
+    }).result.current.handleSortChange(sort)
     return push.mock.calls[0][0]
   }
 

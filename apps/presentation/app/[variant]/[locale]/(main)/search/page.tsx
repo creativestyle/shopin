@@ -25,8 +25,9 @@ export async function generateMetadata({
   initRouteContext({ variant, locale })
   const query = readSearchQuery(search[SEARCH_PARAM_QUERY])
   const t = await getTranslations('searchResults')
-  // Naming the term makes the route announcer say each new search
+  // Results pages vary with whatever q says: crawlers may follow their links, never list them
   return {
+    robots: 'noindex, follow',
     title: searchQueryProblem(query)
       ? t('breadcrumb')
       : t('metaTitle', { query }),

@@ -1,6 +1,6 @@
 'use client'
 
-import { useRouter, usePathname, useSearchParams } from 'next/navigation'
+import { useListingNavigation } from './listing-navigation'
 import { useTranslations } from 'next-intl'
 import {
   Sheet,
@@ -71,18 +71,15 @@ export function FilterDrawer({
   onPriceRangeApply,
   restoreFocusRef,
 }: FilterDrawerProps) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
+  const { refine } = useListingNavigation()
   const t = useTranslations('productCollection')
 
   const handleResetAll = () => {
-    const params = new URLSearchParams(searchParams?.toString() ?? '')
-    for (const key of FILTER_RESET_PARAMS) {
-      params.delete(key)
-    }
-    const qs = params.toString()
-    router.push(qs ? `${pathname}?${qs}` : pathname)
+    refine((params) => {
+      for (const key of FILTER_RESET_PARAMS) {
+        params.delete(key)
+      }
+    })
   }
 
   const handleApplyFilters = () => {

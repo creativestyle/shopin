@@ -5,16 +5,20 @@ import { useTranslations } from 'next-intl'
 import { ProductCollectionToolbarWrapper } from './product-collection-toolbar-wrapper'
 import { ProductGrid } from '@/components/ui/product-grid'
 import { AddToCart } from '@/features/cart/cart-add-to-cart'
-import { PaginationWrapper } from '@/components/ui/pagination-wrapper'
+import { Pagination } from '@/components/ui/pagination'
 import { ActiveFilters } from './components/active-filters'
+import {
+  ListingNavigationProvider,
+  ListingResults,
+  useListingNavigation,
+} from './listing-navigation'
+import { useFilterState } from './use-filter-params'
 import { CategoryTree } from './components/category-tree'
-import type { SortOption } from '@config/constants'
 import type {
   CategoryTreeNode,
   PriceRange,
 } from '@core/contracts/product-collection/product-collection'
 import type { Facet } from '@core/contracts/product-collection/facet'
-import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
 
 interface ProductCollectionContentProps {
@@ -23,31 +27,38 @@ interface ProductCollectionContentProps {
   priceRange?: PriceRange
   categoryTree?: CategoryTreeNode[]
   currentCategoryId?: string
-  currentSort: SortOption
-  currentFilters?: Filters
   currentPage: number
   totalPages: number
-  saleOnly?: boolean
-  currentPriceMin?: number
-  currentPriceMax?: number
   locale: string
 }
 
-export function ProductCollectionContent({
+export function ProductCollectionContent(props: ProductCollectionContentProps) {
+  return (
+    <ListingNavigationProvider>
+      <Listing {...props} />
+    </ListingNavigationProvider>
+  )
+}
+
+function Listing({
   products,
   facets,
   priceRange,
   categoryTree,
   currentCategoryId,
-  currentSort,
-  currentFilters,
   currentPage,
   totalPages,
-  saleOnly,
-  currentPriceMin,
-  currentPriceMax,
   locale,
 }: ProductCollectionContentProps) {
+  // The controls show what the shopper last asked for, before its page is in
+  const {
+    currentSort,
+    currentFilters,
+    saleOnly,
+    priceMin: currentPriceMin,
+    priceMax: currentPriceMax,
+  } = useFilterState('category')
+  const { goToPage } = useListingNavigation()
   const subscribe = useCallback((callback: () => void) => {
     window.addEventListener('storage', callback)
     return () => window.removeEventListener('storage', callback)
@@ -94,42 +105,45 @@ export function ProductCollectionContent({
             currentPriceMax={currentPriceMax}
             priceRange={priceRange}
           />
-          {products.length === 0 ? (
-            <div className='flex flex-col items-center justify-center py-24 text-center'>
-              <p className='mb-2 text-lg font-bold text-gray-950'>
-                {t('filters.noResultsTitle' as Parameters<typeof t>[0])}
-              </p>
-              <p className='text-sm text-gray-500'>
-                {t('filters.noResultsMessage' as Parameters<typeof t>[0])}
-              </p>
-            </div>
-          ) : (
-            <ProductGrid
-              products={products}
-              locale={locale}
-              eagerCount={4}
-              renderCardActions={(product) =>
-                product.price ? (
-                  <AddToCart
-                    productId={product.id}
-                    productSlug={product.slug}
-                    productName={product.name}
-                    variantId={product.variantId}
-                    variantCount={product.variantCount}
-                    variant='primary'
-                    className='w-full'
-                  />
-                ) : null
-              }
-            />
-          )}
-          {totalPages > 1 && (
-            <PaginationWrapper
-              currentPage={currentPage}
-              totalPages={totalPages}
-              className='my-12'
-            />
-          )}
+          <ListingResults>
+            {products.length === 0 ? (
+              <div className='flex flex-col items-center justify-center py-24 text-center'>
+                <p className='mb-2 text-lg font-bold text-gray-950'>
+                  {t('filters.noResultsTitle' as Parameters<typeof t>[0])}
+                </p>
+                <p className='text-sm text-gray-500'>
+                  {t('filters.noResultsMessage' as Parameters<typeof t>[0])}
+                </p>
+              </div>
+            ) : (
+              <ProductGrid
+                products={products}
+                locale={locale}
+                eagerCount={4}
+                renderCardActions={(product) =>
+                  product.price ? (
+                    <AddToCart
+                      productId={product.id}
+                      productSlug={product.slug}
+                      productName={product.name}
+                      variantId={product.variantId}
+                      variantCount={product.variantCount}
+                      variant='primary'
+                      className='w-full'
+                    />
+                  ) : null
+                }
+              />
+            )}
+            {totalPages > 1 && (
+              <Pagination
+                onPaginationChange={goToPage}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                className='my-12'
+              />
+            )}
+          </ListingResults>
         </div>
       </div>
     </>

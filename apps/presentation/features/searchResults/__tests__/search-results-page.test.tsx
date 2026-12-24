@@ -130,9 +130,30 @@ describe('SearchResultsPage', () => {
   })
 
   it('breaks a long term anywhere, so the heading reflows at 320 px', async () => {
-    await renderPage('a'.repeat(MAX_SEARCH_QUERY_LENGTH + 1))
+    const term = 'a'.repeat(MAX_SEARCH_QUERY_LENGTH)
+    mockGetSearchResults.mockResolvedValue(answer(1))
 
+    await renderPage(term)
+
+    expect(heading()).toHaveTextContent(term)
     expect(heading()).toHaveClass('wrap-anywhere')
+  })
+
+  it('heads a refused term\'s page "Search", without the term, so its message shows on a phone\'s first screen', async () => {
+    const term = 'a'.repeat(MAX_SEARCH_QUERY_LENGTH + 1)
+
+    await renderPage(term)
+
+    expect(heading()).toHaveTextContent(/^Search$/)
+    expect(document.title).toBe('Search | SHOPin')
+  })
+
+  it('renders the title with the results, so the route announcer says the term when they arrive', async () => {
+    mockGetSearchResults.mockResolvedValue(answer(24))
+
+    await renderPage('jacket')
+
+    expect(document.title).toBe('Search results for “jacket” | SHOPin')
   })
 
   it('searches a term of exactly the allowed length', async () => {

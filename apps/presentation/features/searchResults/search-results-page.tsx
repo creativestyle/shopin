@@ -9,6 +9,7 @@ import { PageErrorState } from '@/components/page-error-state'
 import { LISTING_HEADING_ID } from '@/features/productCollection/listing-heading'
 import { getPageError } from '@/lib/error-translation-keys'
 import { HttpError } from '@/lib/error-utils'
+import { SITE_NAME } from '@/features/seo/site-metadata'
 import { getSearchResults } from './get-search-results'
 import { searchQueryProblem } from './search-query'
 import { SearchResultsContent } from './search-results-content'
@@ -47,6 +48,8 @@ export async function SearchResultsPage({
 
   return (
     <StandardContainer className='py-4'>
+      {/* Arrives with the results, so the route announcer says the term then; the same text as the metadata's */}
+      <title>{`${problem ? t('breadcrumb') : t('metaTitle', { query })} | ${SITE_NAME}`}</title>
       <Breadcrumbs
         crumbs={breadcrumbs}
         className='pb-4'
@@ -57,17 +60,26 @@ export async function SearchResultsPage({
         tabIndex={-1}
         className='mb-6 flex flex-col items-center text-center wrap-anywhere outline-none lg:block'
       >
-        <span className='text-base font-normal text-gray-500'>
-          {t('titlePrefix')}{' '}
-        </span>
-        <span className='text-[36px] font-normal text-gray-950'>
-          &ldquo;{query}&rdquo;
-        </span>
-        {results && (
-          <span className='text-base font-normal text-gray-500'>
-            {' '}
-            ({t('resultCount', { count: results.total })})
+        {problem ? (
+          // A refused term stays out of the heading: a long one would push its message off a phone's screen
+          <span className='text-[36px] font-normal text-gray-950'>
+            {t('breadcrumb')}
           </span>
+        ) : (
+          <>
+            <span className='text-base font-normal text-gray-500'>
+              {t('titlePrefix')}{' '}
+            </span>
+            <span className='text-[36px] font-normal text-gray-950'>
+              &ldquo;{query}&rdquo;
+            </span>
+            {results && (
+              <span className='text-base font-normal text-gray-500'>
+                {' '}
+                ({t('resultCount', { count: results.total })})
+              </span>
+            )}
+          </>
         )}
       </h1>
 

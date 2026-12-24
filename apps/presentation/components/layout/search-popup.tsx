@@ -127,15 +127,30 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
   const resultsRef = React.useRef<HTMLDivElement>(null)
   const resultsId = React.useId()
   const hintId = React.useId()
+  // Measured and searched as the results page reads it: without surrounding spaces
+  const term = query.trim()
   // The search refuses a longer term: none is sent, and the status says why
-  const isTooLong = query.length > MAX_SEARCH_QUERY_LENGTH
-  const search = useProductSearch(isTooLong ? '' : query)
-  const hasQuery = query.length >= MIN_SEARCH_QUERY_LENGTH && !isTooLong
+  const isTooLong = term.length > MAX_SEARCH_QUERY_LENGTH
+  const search = useProductSearch(isTooLong ? '' : term)
+  const hasQuery = term.length >= MIN_SEARCH_QUERY_LENGTH && !isTooLong
   const isError = hasQuery && search.isError
   // The hook keeps its last answer until a new one lands: show it only for the term in the field
   const results =
-    !isError && search.resultsQuery === query ? search.results : null
-  const isWaiting = hasQuery && (search.isLoading || (!results && !isError))
+    !isError && search.resultsQuery === term ? search.results : null
+  // The results page loading: the dialog stays open with its loading status until it is in
+  const [isOpening, startOpening] = React.useTransition()
+  // Closed without fading out: while it fades, the rest of the page is hidden and the new page's announcements lost
+  const [isLeaving, setIsLeaving] = React.useState(false)
+  const isWaiting =
+    isOpening || (hasQuery && (search.isLoading || (!results && !isError)))
+  const resultsUrl = `/search?${SEARCH_PARAM_QUERY}=${encodeURIComponent(term)}`
+  const openResults = (navigate: () => void) => {
+    setIsLeaving(true)
+    startOpening(() => {
+      navigate()
+      onOpenChange(false)
+    })
+  }
   const showResults = hasQuery && !isWaiting && !isError
 
   const suggestions = results?.suggestions ?? []
@@ -159,6 +174,7 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
         <DialogPrimitive.Content
           onOpenAutoFocus={(e) => {
             e.preventDefault()
+            setIsLeaving(false)
             inputRef.current?.focus()
           }}
           // One handler for the input and the results: moveFocus acts only on those two
@@ -167,7 +183,8 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
           }
           className={cn(
             'fixed inset-x-0 top-0 z-(--z-modal) max-h-dvh overflow-y-auto bg-white shadow-lg',
-            'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top',
+            !isLeaving &&
+              'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top',
             'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top',
             'duration-200'
           )}
@@ -203,11 +220,8 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
               className='relative mx-auto flex h-12 w-full max-w-[920px] flex-1 items-center gap-3 rounded-full bg-gray-100 px-4 lg:mx-[70px]'
               onSubmit={(e) => {
                 e.preventDefault()
-                if (query.trim().length >= MIN_SEARCH_QUERY_LENGTH) {
-                  onOpenChange(false)
-                  router.push(
-                    `/search?${SEARCH_PARAM_QUERY}=${encodeURIComponent(query.trim())}`
-                  )
+                if (term.length >= MIN_SEARCH_QUERY_LENGTH) {
+                  openResults(() => router.push(resultsUrl))
                 }
               }}
             >
@@ -384,8 +398,21 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
                     className='border-rose-700 text-gray-950 hover:text-gray-950'
                   >
                     <Link
-                      href={`/search?${SEARCH_PARAM_QUERY}=${encodeURIComponent(query)}`}
-                      onClick={() => onOpenChange(false)}
+                      href={resultsUrl}
+                      onClick={(e) => {
+                        // A new tab or window opens as a plain link would
+                        if (
+                          e.button !== 0 ||
+                          e.metaKey ||
+                          e.ctrlKey ||
+                          e.shiftKey ||
+                          e.altKey
+                        ) {
+                          return
+                        }
+                        e.preventDefault()
+                        openResults(() => router.push(resultsUrl))
+                      }}
                     >
                       {t('showAllResults')}
                     </Link>

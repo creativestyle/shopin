@@ -74,10 +74,13 @@ describe('search route', () => {
 })
 
 describe('search route metadata', () => {
-  it('titles the page with the term, which the route announcer then says', async () => {
+  it('titles the page with the term and keeps it out of search engines, its links followed', async () => {
     await expect(
       generateMetadata(routeProps({ q: ' steel bike ' }))
-    ).resolves.toEqual({ title: 'searchResults.metaTitle steel bike' })
+    ).resolves.toEqual({
+      title: 'searchResults.metaTitle steel bike',
+      robots: 'noindex, follow',
+    })
   })
 
   it.each([
@@ -89,6 +92,7 @@ describe('search route metadata', () => {
   ])('titles the page as the search for %s', async (_case, search) => {
     await expect(generateMetadata(routeProps(search))).resolves.toEqual({
       title: 'searchResults.breadcrumb',
+      robots: 'noindex, follow',
     })
   })
 })

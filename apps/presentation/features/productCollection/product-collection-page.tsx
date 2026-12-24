@@ -96,13 +96,8 @@ export async function ProductCollectionPage({
         priceRange={productCollectionData.priceRange}
         categoryTree={productCollectionData.categoryTree}
         currentCategoryId={productCollectionData.currentCategoryId}
-        currentSort={sort}
-        currentFilters={filters}
         currentPage={page}
         totalPages={totalPages}
-        saleOnly={saleOnly}
-        currentPriceMin={priceMin}
-        currentPriceMax={priceMax}
         locale={locale}
       />
     </StandardContainer>

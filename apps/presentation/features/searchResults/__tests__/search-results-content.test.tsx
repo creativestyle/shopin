@@ -42,25 +42,13 @@ jest.mock(
 jest.mock('@/features/productCollection/active-filters', () => ({
   ActiveFilters: () => null,
 }))
-type MockPaginationProps = { currentPage: number; totalPages: number }
-const mockPagination = jest.fn((_props: MockPaginationProps) => undefined)
-const mockGoToPage = jest.fn()
-jest.mock('@/components/ui/pagination-wrapper', () => {
-  const { Pagination } = jest.requireActual<
-    typeof import('@/components/ui/pagination')
-  >('@/components/ui/pagination')
-  return {
-    PaginationWrapper: (props: MockPaginationProps) => {
-      mockPagination(props)
-      return (
-        <Pagination
-          {...props}
-          onPaginationChange={mockGoToPage}
-        />
-      )
-    },
-  }
-})
+let mockUrl = '/search?q=shirt'
+const mockPush = jest.fn()
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
+  usePathname: () => new URL(mockUrl, 'http://shop.test').pathname,
+  useSearchParams: () => new URL(mockUrl, 'http://shop.test').searchParams,
+}))
 
 const products = [
   {
@@ -109,6 +97,7 @@ function renderContent(
 describe('SearchResultsContent', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    mockUrl = '/search?q=shirt'
   })
 
   it('passes variantId and variantCount of each product to AddToCart', () => {
@@ -135,36 +124,31 @@ describe('SearchResultsContent', () => {
     )
   })
 
-  it('shows the results it is given at once, with no loading status of its own', () => {
+  it('shows the results it is given at once, with a count status but no loading message', () => {
     renderContent()
 
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.queryByText(/loading/i)).not.toBeInTheDocument()
   })
 
-  it("gives the toolbar the search's total and the URL's sort, filters and price range", () => {
-    const filters = { color: ['red'] }
-    renderContent(
-      { total: 24 },
-      {
-        sort: SORT_OPTIONS.PRICE_ASC,
-        filters,
-        saleOnly: true,
-        priceMin: 1000,
-        priceMax: 5000,
-      }
-    )
+  it("gives the toolbar the URL's sort, filters and price range, and no count: the page says that itself", () => {
+    mockUrl =
+      '/search?q=shirt&sort=price-asc&filters={"color":["red"]}&saleOnly=true&priceMin=1000&priceMax=5000'
+    renderContent({ total: 24 })
 
     expect(mockToolbar).toHaveBeenLastCalledWith(
       expect.objectContaining({
         listing: 'search',
-        total: 24,
         currentSort: SORT_OPTIONS.PRICE_ASC,
-        currentFilters: filters,
+        currentFilters: { color: ['red'] },
         saleOnly: true,
         currentPriceMin: 1000,
         currentPriceMax: 5000,
       })
+    )
+    expect(mockToolbar).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ total: expect.anything() })
     )
   })
 
@@ -206,15 +190,18 @@ describe('SearchResultsContent', () => {
   ])(
     'offers the pages of %s when the search serves those, and shows a later page as the last one',
     (_served, maxPageableResults, lastPage) => {
+      mockUrl = '/search?q=shirt&page=3000'
       renderContent({ total: 50_000, maxPageableResults }, { page: 3000 })
 
-      expect(mockPagination).toHaveBeenLastCalledWith(
-        expect.objectContaining({ currentPage: lastPage, totalPages: lastPage })
-      )
+      expect(
+        screen.getByText(`pagination.pageOf`, { exact: false })
+      ).toBeInTheDocument()
       fireEvent.click(
         screen.getByRole('button', { name: 'pagination.previousPage' })
       )
-      expect(mockGoToPage).toHaveBeenCalledWith(lastPage - 1)
+      expect(mockPush).toHaveBeenCalledWith(
+        `/search?q=shirt&page=${lastPage - 1}`
+      )
     }
   )
 })

@@ -1,14 +1,16 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { AnchorHTMLAttributes } from 'react'
+import { useState, type AnchorHTMLAttributes } from 'react'
 import {
   MAX_SEARCH_QUERY_LENGTH,
   MIN_SEARCH_QUERY_LENGTH,
 } from '@config/constants'
+import { createPendingNavigation } from '@/test-utils/pending-navigation'
 import { SearchPopup } from '../search-popup'
 
+let mockNavigation = createPendingNavigation('/')
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: jest.fn() }),
+  useRouter: () => ({ push: (url: string) => mockNavigation.push(url) }),
 }))
 jest.mock('@/components/ui/logo', () => ({ Logo: () => null }))
 jest.mock('@/components/ui/product-card', () => ({
@@ -262,6 +264,70 @@ describe('SearchPopup status region', () => {
 
     await userEvent.type(screen.getByRole('textbox'), 'shi')
     expect(status).toHaveTextContent('common.noSearchProducts')
+  })
+})
+
+describe('SearchPopup opening the results page', () => {
+  /** The popup in a header that closes it, under a router whose results page loads until it arrives. */
+  async function typeInOpenPopup(text: string) {
+    mockNavigation = createPendingNavigation('/')
+    function Header() {
+      const [open, setOpen] = useState(true)
+      return (
+        <SearchPopup
+          open={open}
+          onOpenChange={setOpen}
+        />
+      )
+    }
+    render(<Header />, { wrapper: mockNavigation.wrapper })
+    const input = screen.getByRole('textbox', {
+      name: 'common.searchPlaceholder',
+    })
+    await userEvent.type(input, text)
+    return input
+  }
+
+  it('searches, links and opens the term without its surrounding spaces, as the results page reads it', async () => {
+    const input = await typeInOpenPopup('  shi ')
+
+    expect(mockSearchedTerms.at(-1)).toBe('shi')
+    expect(
+      screen.getByRole('link', { name: 'common.showAllResults' })
+    ).toHaveAttribute('href', '/search?q=shi')
+    await act(async () => {
+      fireEvent.submit(input.closest('form')!)
+    })
+    expect(mockNavigation.push).toHaveBeenCalledWith('/search?q=shi')
+  })
+
+  it('stays open with its loading status, focus in the field, until the results page is in, then closes without fading', async () => {
+    const input = await typeInOpenPopup('shirt')
+
+    await act(async () => {
+      fireEvent.submit(input.closest('form')!)
+    })
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('common.loading')
+    expect(input).toHaveFocus()
+    expect(screen.getByRole('dialog').className).not.toMatch(/fade-out/)
+
+    await mockNavigation.arrive()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens "Show all results" the same way, a plain click staying in the popup until the page is in', async () => {
+    await typeInOpenPopup('shirt')
+
+    await mockNavigation.click(
+      screen.getByRole('link', { name: 'common.showAllResults' })
+    )
+
+    expect(mockNavigation.push).toHaveBeenCalledWith('/search?q=shirt')
+    expect(screen.getByRole('status')).toHaveTextContent('common.loading')
+    await mockNavigation.arrive()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 
