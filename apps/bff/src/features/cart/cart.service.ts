@@ -229,23 +229,19 @@ export class CartService extends BaseAuthenticatedService {
   async applyDiscountCode(
     request: ApplyDiscountCodeRequest
   ): Promise<CartResponse> {
-    const cartId = await this.getOrCreateCartId()
-    try {
-      return await this.checkAndAddDiscountCode(cartId, request.code)
-    } catch (error) {
-      if (!(error instanceof CartVersionConflictError)) {
-        throw error
-      }
-    }
-    // The cart changed since the check; re-run it once against the new state.
-    try {
-      return await this.checkAndAddDiscountCode(cartId, request.code)
-    } catch (error) {
-      if (error instanceof CartVersionConflictError) {
-        throw new ConflictException()
-      }
-      throw error
-    }
+    return this.withCartId(
+      (cartId) =>
+        this.checkAndAddDiscountCode(cartId, request.code).catch(
+          (error: unknown) => {
+            if (!(error instanceof CartVersionConflictError)) {
+              throw error
+            }
+            // The cart changed since the check; re-run it once against the new state.
+            return this.checkAndAddDiscountCode(cartId, request.code)
+          }
+        ),
+      { retry: false }
+    )
   }
 
   private async checkAndAddDiscountCode(
@@ -279,9 +275,14 @@ export class CartService extends BaseAuthenticatedService {
   async removeDiscountCode(
     request: RemoveDiscountCodeRequest
   ): Promise<CartResponse> {
-    const cartId = await this.getOrCreateCartId()
-    const cartService = this.getCartService()
-    return await cartService.removeDiscountCode(cartId, request.discountCodeId)
+    return this.withCartId(
+      (cartId) =>
+        this.getCartService().removeDiscountCode(
+          cartId,
+          request.discountCodeId
+        ),
+      { retry: false }
+    )
   }
 
   /** The one guard for every integration: the shopper writes only the fields it declares writable. */

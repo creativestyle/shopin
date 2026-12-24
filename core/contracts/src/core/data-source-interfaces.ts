@@ -170,6 +170,10 @@ export interface CartLineInput {
   quantity: number
 }
 
+/**
+ * Every write also throws NotFoundException for a cart that is gone or already ordered: the BFF then starts a new cart.
+ * A write with an `expectedVersion` may answer with CartVersionConflictError instead.
+ */
 export interface CartService {
   /**
    * A cart is found only in the language that made it: NotFoundException for a cart of another language's store. Also
