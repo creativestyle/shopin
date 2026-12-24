@@ -190,6 +190,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a failed payment returns to the payment step with a message
   - a cancelled payment returns to the payment step with a message
 
+#### journeys/search/refine-results.fault.spec.ts
+
+- **Refining search results on a slow search**
+  - two options ticked before the first one’s results are in are both applied
+
 #### journeys/search/refine-results.spec.ts
 
 - **Refining search results**
@@ -197,14 +202,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a price range narrows the results to prices within it, shows as an applied filter and goes with one click
   - Sale only lists only reduced products, shows as an applied filter and goes with one click
   - Clear all filters removes every applied filter and keeps the term
-  - sorting by ${sort} orders the results and keeps the term
-  - choosing best match again lists by the default order and keeps the term
+  - sorting by ${sort} orders the results by it and keeps the term
+  - sorting by newest names that order in the sort control and the URL, and keeps the term
+  - choosing best match again lists the first results as before and keeps the term
 
 #### journeys/search/search.spec.ts
 
 - **Search**
   - picks a product suggestion and lands on its product page
-  - submits a term, sees the result count, finds the same results at its URL and opens a result
+  - submits a term, sees and hears the result count, finds the same results at its URL and opens a result
   - **without JavaScript**
     - the results and their count are in the page the server sends
   - a synonym finds the same products as its search term
@@ -461,6 +467,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `openFilterDrawer(page)` _(this file only)_ — Opens the filter drawer of a category or the search page, once it lists products.
 - `closeFilterDrawer(page)` _(this file only)_ — Closes the filter drawer with its apply button.
 - `applyFilter(page, { facet, option })` — Applies one facet option in the filter drawer.
+- `tickFacetOptions(page, facet, options)` — Ticks options of one facet in the filter drawer one after the other, without waiting for the list in between, and closes the drawer.
+- `withFilterValueCount(count)` — Matches a URL whose `filters` parameter holds `count` values in all, its facets together.
 - `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
 - `applySaleOnly(page)` — Turns on Sale only in the filter drawer, waits until the URL carries it, and closes the drawer.
 - `expectOnlyReducedPrices(page)` — Checks every listed product, and at least one, shows a reduced price.
@@ -471,7 +479,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `expectSortedByName(page, option)` — Checks the listed products' names, at least two, are in alphabetical order in the run's language (reversed for `name-desc`), punctuation and spaces aside: platforms collate those differently.
-- `expectSortedBy(page, sort)` — Checks the list follows `sort` where the cards show what it orders by: prices and names; newest and best match show nothing to compare.
+- `expectSortedBy(page, sort)` — Checks the list follows a price or name sort: the order the cards show.
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
 - `withoutSearchParam(name)` — Matches a URL whose query lacks this parameter.
 - `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `optionGroups`, `option`, `soldOutMessage`, `productSoldOutMessage`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
@@ -500,7 +508,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectProductLinks(scope, names)` _(this file only)_ — Checks `scope` links exactly these products, each as often as `names` holds it.
 - `expectSearchProducts(page, names)` — Checks the open search suggests exactly these products.
 - `searchHeading(term, count, locale)` _(this file only)_ — The search page's heading: the term and, once the search answered, its result count (any, or `count`).
-- `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`, `loadError`
+- `searchPage`: `heading`, `resultHeading`, `emptyTitle`, `emptyCta`, `resultCountStatus`, `loadError`
 - `notFoundPage`: `heading`
 - `errorState`: `message`, `refused`, `retry`, `retrying` — What a page shows in place of content it could not load.
 - `retryWithoutReload(page, faults, route, rendered)` — Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear.

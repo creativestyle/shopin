@@ -1,16 +1,15 @@
 /**
  * Refining search results: a facet, a price range and Sale only each narrow a
  * term's results and show as an applied filter that one click removes; Clear
- * all filters removes every one and keeps the term; each sort order a search
- * offers orders the results, and best match returns to the default.
+ * all filters removes every one and keeps the term; each price and name sort
+ * orders the results, newest shows in the sort control and the URL, and best
+ * match brings back the first results.
  */
 
 import {
   SEARCH_PARAM_QUERY,
   SEARCH_PARAM_SORT,
   SORT_OPTIONS,
-  SORT_OPTIONS_BY_LISTING,
-  defaultSort,
 } from '@config/constants'
 import { expect, test } from '../support/fixtures'
 import {
@@ -22,9 +21,11 @@ import {
   expectFilteredList,
   expectOnlyReducedPrices,
   expectPricesWithin,
+  expectSearchResults,
   expectSortedBy,
   openRoute,
   readSearchResultCount,
+  readSearchResults,
   searchPage,
   withoutSearchParam,
   withSearchParam,
@@ -113,11 +114,14 @@ test.describe('Refining search results', { tag: '@search' }, () => {
     }
   )
 
-  for (const sort of SORT_OPTIONS_BY_LISTING.search.filter(
-    (option) => option !== defaultSort('search')
-  )) {
+  for (const sort of [
+    SORT_OPTIONS.PRICE_ASC,
+    SORT_OPTIONS.PRICE_DESC,
+    SORT_OPTIONS.NAME_ASC,
+    SORT_OPTIONS.NAME_DESC,
+  ] as const) {
     test(
-      `sorting by ${sort} orders the results and keeps the term`,
+      `sorting by ${sort} orders the results by it and keeps the term`,
       { tag: SORT_TAGS },
       async ({ page }) => {
         const { term } = TEST_DATA.refinableSearch
@@ -133,11 +137,28 @@ test.describe('Refining search results', { tag: '@search' }, () => {
   }
 
   test(
-    'choosing best match again lists by the default order and keeps the term',
+    'sorting by newest names that order in the sort control and the URL, and keeps the term',
     { tag: SORT_TAGS },
     async ({ page }) => {
       const { term } = TEST_DATA.refinableSearch
       await openRoute(page, ROUTES.search(term))
+
+      await chooseSort(page, SORT_OPTIONS.NEWEST)
+
+      await expect(page).toHaveURL(
+        withSearchParam(SEARCH_PARAM_SORT, SORT_OPTIONS.NEWEST)
+      )
+      await expect(page).toHaveURL(withSearchParam(SEARCH_PARAM_QUERY, term))
+    }
+  )
+
+  test(
+    'choosing best match again lists the first results as before and keeps the term',
+    { tag: SORT_TAGS },
+    async ({ page }) => {
+      const { term } = TEST_DATA.refinableSearch
+      await openRoute(page, ROUTES.search(term))
+      const listed = await readSearchResults(page, term)
       await chooseSort(page, SORT_OPTIONS.PRICE_ASC)
       await expect(page).toHaveURL(
         withSearchParam(SEARCH_PARAM_SORT, SORT_OPTIONS.PRICE_ASC)
@@ -147,6 +168,7 @@ test.describe('Refining search results', { tag: '@search' }, () => {
 
       await expect(page).toHaveURL(withoutSearchParam(SEARCH_PARAM_SORT))
       await expect(page).toHaveURL(withSearchParam(SEARCH_PARAM_QUERY, term))
+      await expectSearchResults(page, term, listed)
     }
   )
 })

@@ -1,6 +1,7 @@
 /**
  * Search: the header search's suggestions lead to a product, a submitted term
- * to its results (the same as its URL opens, and in the page the server sends),
+ * to its results and a status saying their count (the same results as its URL
+ * opens, and in the page the server sends),
  * a synonym to the same results as its term, and a term without matches to an
  * empty state with a way back.
  */
@@ -56,7 +57,7 @@ test.describe('Search', { tag: '@search' }, () => {
   )
 
   test(
-    'submits a term, sees the result count, finds the same results at its URL and opens a result',
+    'submits a term, sees and hears the result count, finds the same results at its URL and opens a result',
     { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page }) => {
       const term = TEST_DATA.searchTerm
@@ -65,6 +66,7 @@ test.describe('Search', { tag: '@search' }, () => {
       const results = await readSearchResults(page, term)
       const { count } = results
       expect(count).toBeGreaterThan(0)
+      await expect(searchPage.resultCountStatus(page, count)).toHaveCount(1)
       await expectPagination(page, Math.ceil(count / ITEMS_PER_PAGE))
 
       await openRoute(page, ROUTES.search(term))

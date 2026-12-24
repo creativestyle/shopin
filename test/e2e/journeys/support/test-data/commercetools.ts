@@ -41,6 +41,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     refinableSearch: {
       term: 'Creativestyle',
       filter: { facet: 'Finish', option: 'Mahogany' },
+      otherOption: 'Ebony',
     },
     noMatchTerm: 'zzzqx',
     // Only the SHOPin Baby Grand Piano: its search keyword is "boudoir grand" in en-US
@@ -85,6 +86,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     refinableSearch: {
       term: 'Creativestyle',
       filter: { facet: 'Finish', option: 'Mahogany' },
+      otherOption: 'Ebony',
     },
     noMatchTerm: 'zzzqx',
     // Only the SHOPin Baby Grand: its search keyword is "Stutzflügel" in de-DE

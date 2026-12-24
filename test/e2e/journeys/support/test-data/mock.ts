@@ -68,6 +68,7 @@ export const MOCK_DATA: IntegrationTestData = {
     refinableSearch: {
       term: 'shirt',
       filter: { facet: 'Brand', option: 'Adidas' },
+      otherOption: 'Puma',
     },
     noMatchTerm: 'zzzqx',
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
@@ -126,6 +127,7 @@ export const MOCK_DATA: IntegrationTestData = {
     refinableSearch: {
       term: 'hemd',
       filter: { facet: 'Brand', option: 'Adidas' },
+      otherOption: 'Puma',
     },
     noMatchTerm: 'zzzqx',
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both

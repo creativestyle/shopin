@@ -14,6 +14,7 @@ import {
 import {
   ITEMS_PER_PAGE,
   LOCALE_CONFIG,
+  SEARCH_PARAM_FILTERS,
   SEARCH_PARAM_ORDER_NUMBER,
   SEARCH_PARAM_PRICE_MAX,
   SEARCH_PARAM_PRICE_MIN,
@@ -501,6 +502,34 @@ export async function applyFilter(
   return { listedBefore, optionCount: Number(count) }
 }
 
+/** Ticks options of one facet in the filter drawer one after the other, without waiting for the list in between, and closes the drawer. */
+export async function tickFacetOptions(
+  page: Page,
+  facet: string,
+  options: string[]
+) {
+  await openFilterDrawer(page)
+  await categoryPage.facet(page, facet).click()
+  for (const option of options) {
+    await categoryPage.facetOption(page, option).click()
+    // The box shows the tick at once, before the list it asks for is in
+    await expect(categoryPage.facetOption(page, option)).toBeChecked()
+  }
+  await closeFilterDrawer(page)
+}
+
+/** Matches a URL whose `filters` parameter holds `count` values in all, its facets together. */
+export const withFilterValueCount = (count: number) => (url: URL) => {
+  const filters: Record<string, unknown> = JSON.parse(
+    url.searchParams.get(SEARCH_PARAM_FILTERS) ?? '{}'
+  )
+  return (
+    Object.values(filters).flatMap((values) =>
+      Array.isArray(values) ? values : []
+    ).length === count
+  )
+}
+
 /** Checks the list shows fewer products than before the filter, but some, and no more than the option counted. */
 export async function expectFilteredList(
   page: Page,
@@ -677,18 +706,18 @@ export async function expectSortedByName(
     .toBe(true)
 }
 
-/** Checks the list follows `sort` where the cards show what it orders by: prices and names; newest and best match show nothing to compare. */
-export async function expectSortedBy(page: Page, sort: SortOption) {
-  switch (sort) {
-    case SORT_OPTIONS.PRICE_ASC:
-    case SORT_OPTIONS.PRICE_DESC:
-      return expectSortedByPrice(page, sort)
-    case SORT_OPTIONS.NAME_ASC:
-    case SORT_OPTIONS.NAME_DESC:
-      return expectSortedByName(page, sort)
-    default:
-      await expect(categoryPage.sortBy(page)).toHaveText(sortLabel(sort))
-  }
+/** Checks the list follows a price or name sort: the order the cards show. */
+export async function expectSortedBy(
+  page: Page,
+  sort:
+    | typeof SORT_OPTIONS.PRICE_ASC
+    | typeof SORT_OPTIONS.PRICE_DESC
+    | typeof SORT_OPTIONS.NAME_ASC
+    | typeof SORT_OPTIONS.NAME_DESC
+) {
+  return sort === SORT_OPTIONS.NAME_ASC || sort === SORT_OPTIONS.NAME_DESC
+    ? expectSortedByName(page, sort)
+    : expectSortedByPrice(page, sort)
 }
 
 /** Matches a URL whose query has this parameter value. */
@@ -1179,6 +1208,16 @@ export const searchPage = {
     layout
       .main(page)
       .getByRole('link', { name: t('searchResults.emptyCta'), exact: true }),
+  /** The status that says how many products the search found, once it says `count`. */
+  resultCountStatus: (page: Page, count: number) =>
+    layout
+      .main(page)
+      .getByRole('status')
+      .filter({
+        hasText: new RegExp(
+          `^${pluralCountSource('searchResults.productsFound', count)}$`
+        ),
+      }),
   /** The message the page shows when the search could not answer. */
   loadError: (page: Page) =>
     layout
