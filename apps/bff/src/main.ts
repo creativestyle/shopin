@@ -8,7 +8,10 @@ import { AppModule } from './app.module'
 import { Logger, PinoLogger } from 'nestjs-pino'
 import { setupApiDocs } from './common/api-docs/api-docs'
 import { HttpErrorFilter } from './common/filters/http-exception.filter'
-import { createLoggerConfig } from './common/logger/logger.config'
+import {
+  createLoggerConfig,
+  createRequestLogger,
+} from './common/logger/logger.config'
 import {
   CORRELATION_ID_HEADER,
   DEFAULT_CORS_METHODS,
@@ -16,6 +19,8 @@ import {
 } from '@config/constants'
 import cookieParser from 'cookie-parser'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+
+const GLOBAL_PREFIX = 'bff'
 
 async function bootstrap() {
   // The scrubbing JSON logger from the first line: the start-up checks' lines go through it, also when the start fails
@@ -53,7 +58,9 @@ async function bootstrap() {
     allowedHeaders: DEFAULT_CORS_HEADERS,
     exposedHeaders: [CORRELATION_ID_HEADER],
   })
-  app.setGlobalPrefix('bff')
+  // After CORS, so preflights stay unlogged; before the body parsers Nest adds on listen
+  app.use(createRequestLogger(GLOBAL_PREFIX))
+  app.setGlobalPrefix(GLOBAL_PREFIX)
   setupApiDocs(app)
   await app.listen(process.env.PORT ?? 4000)
 }

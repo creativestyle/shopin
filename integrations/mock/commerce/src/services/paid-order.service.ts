@@ -11,13 +11,16 @@ import type {
   ConfirmedPayment,
   PaidOrder,
   PaidOrderService as PaidOrderPort,
+  RefusedPayment,
 } from '@core/contracts/core/data-source-interfaces'
 import { isSameAmount } from '@core/contracts/core/basic-price'
+import type { OrderRefusal } from '@core/contracts/cart/payment-method'
 import type { OrderResponse } from '@core/contracts/order/order'
 import { OrderResponseSchema } from '@core/contracts/order/order'
 import { orderOutOfStockResponse } from '@core/contracts/order/order-out-of-stock'
 import { MOCK_API, type MockApi } from '../client/client.module'
 import { deductStock, linesOutOfStock } from '../helpers/product-stock'
+import { cartsMissingPrice } from '../test-hooks/refuse-order'
 import { cartOwnerStore, cartStore } from './cart.service'
 import {
   nextOrderNumber,
@@ -58,10 +61,16 @@ export class PaidOrderService implements PaidOrderPort {
     if (!cart) {
       throw new NotFoundException(`Cart not found: ${cartId}`)
     }
+    const attempt = paymentAttemptStore.get(payment.id)
+    if (attempt?.cartId === cartId && attempt.refused) {
+      throw new UnprocessableEntityException({
+        message: 'The payment was refused before',
+        reason: attempt.refused,
+      })
+    }
     if (!isSameAmount(cart.grandTotal, payment.amount)) {
       return null
     }
-    const attempt = paymentAttemptStore.get(payment.id)
     if (attempt?.cartId !== cartId || attempt.state === 'refundDue') {
       throw new UnprocessableEntityException(
         'No payment of this id to order the cart for'
@@ -71,6 +80,12 @@ export class PaidOrderService implements PaidOrderPort {
     const short = linesOutOfStock(() => this.mockApi.getFaker(), cart)
     if (short.length > 0) {
       throw new UnprocessableEntityException(orderOutOfStockResponse(short))
+    }
+    if (cartsMissingPrice.has(cartId)) {
+      throw new UnprocessableEntityException({
+        message: 'The cart cannot be ordered',
+        reason: 'missingPrice' satisfies OrderRefusal['reason'],
+      })
     }
 
     const order = OrderResponseSchema.parse({
@@ -105,17 +120,16 @@ export class PaidOrderService implements PaidOrderPort {
     return order
   }
 
-  async markRefundDue(
-    cartId: string,
-    payment: ConfirmedPayment
-  ): Promise<void> {
+  async markRefundDue(cartId: string, payment: RefusedPayment): Promise<void> {
     const attempt = paymentAttemptStore.get(payment.id)
     // The attempt that ordered the cart stays its payment
     if (
       attempt?.cartId === cartId &&
+      attempt.state !== 'refundDue' &&
       orderedCartStore.get(cartId)?.paymentId !== payment.id
     ) {
       attempt.state = 'refundDue'
+      attempt.refused = payment.refused
     }
   }
 

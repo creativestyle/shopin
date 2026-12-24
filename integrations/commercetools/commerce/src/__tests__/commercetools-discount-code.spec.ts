@@ -57,6 +57,7 @@ function createServiceWithStock(
   }))
   getVersion.mock.mockImplementationOnce(async () => ({ body: apiCart() }), 0)
   const client = {
+    inStoreKeyWithStoreKeyValue: (): unknown => client,
     me: () => ({
       carts: () => ({
         withId: () => ({ get: () => ({ execute: getVersion }), post }),

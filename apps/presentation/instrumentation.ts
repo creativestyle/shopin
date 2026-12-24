@@ -14,6 +14,8 @@ const DRAIN_MS = 10_000
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { BFF_WRITE_TIMEOUT_MS } = await import('@/lib/bff/core/bff-fetch')
+    limitFetch(BFF_WRITE_TIMEOUT_MS + 5_000)
     const { getSiteUrls } = await import('@/lib/site-url')
     const { createMaintenance } = await import('@/lib/maintenance')
     const { isSiteHttps } = await import('@/lib/draft-mode')
@@ -50,5 +52,23 @@ export async function register() {
         process.exit(143)
       }, DRAIN_MS).unref()
     })
+  }
+}
+
+/**
+ * Ends every fetch of this server at `ms`. Next refreshes a stale cached read in the background without the caller's
+ * signal, so no timeout of ours reaches that call. Works only because Next runs `register` before it patches `fetch`
+ * and so sends through this one. Longer than the write timeout: bffFetch must give up first, since only its error is
+ * read as an unreachable BFF.
+ */
+function limitFetch(ms: number) {
+  const nativeFetch = globalThis.fetch
+  globalThis.fetch = (input, init) => {
+    const limit = AbortSignal.timeout(ms)
+    const own =
+      init?.signal ?? (input instanceof Request ? input.signal : undefined)
+    // In the options: Node holds a signal that is only on a Request weakly
+    const signal = own ? AbortSignal.any([own, limit]) : limit
+    return nativeFetch(input, { ...init, signal })
   }
 }

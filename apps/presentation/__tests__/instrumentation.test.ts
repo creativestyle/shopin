@@ -14,6 +14,10 @@ import type { AddressInfo } from 'node:net'
 import { buffer, text } from 'node:stream/consumers'
 import { startTracing } from '@core/logger-config/tracing'
 import { logger } from '@/lib/logger'
+import {
+  BFF_READ_TIMEOUT_MS,
+  BFF_WRITE_TIMEOUT_MS,
+} from '@/lib/bff/core/bff-fetch'
 import { register } from '../instrumentation'
 
 jest.mock('@core/logger-config/tracing', () => ({ startTracing: jest.fn() }))
@@ -34,6 +38,7 @@ const original = { ...process.env }
 const before = process.listeners('SIGTERM')
 const added = () =>
   process.listeners('SIGTERM').filter((l) => !before.includes(l))
+const originalFetch = globalThis.fetch
 let exit: jest.SpyInstance
 let fatal: jest.SpyInstance
 
@@ -48,6 +53,7 @@ beforeEach(() => {
 afterEach(() => {
   process.env = { ...original }
   added().forEach((l) => process.removeListener('SIGTERM', l))
+  globalThis.fetch = originalFetch
   jest.restoreAllMocks()
 })
 
@@ -201,5 +207,62 @@ describe('on SIGTERM', () => {
     await smallClosed.promise
 
     expect((await buffer(large)).length).toBe(size)
+  })
+})
+
+describe('the limit on every fetch', () => {
+  /** One controller per AbortSignal.timeout, by its ms: aborting it lets that time run out. */
+  let timeouts: Map<number, AbortController>
+  const native = jest.fn<Promise<Response>, Parameters<typeof fetch>>()
+  const sentSignal = () => native.mock.lastCall?.[1]?.signal
+
+  beforeEach(() => {
+    delete process.env.MAINTENANCE_MODE
+    timeouts = new Map()
+    jest.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController()
+      timeouts.set(ms, controller)
+      return controller.signal
+    })
+    native.mockReset().mockImplementation(async () => new Response('{}'))
+    globalThis.fetch = native
+  })
+
+  it('ends a call without a signal, later than any timeout of our own', async () => {
+    await register()
+    await fetch('http://bff/nav')
+
+    const [[ms, limit]] = [...timeouts]
+    expect(ms).toBeGreaterThan(
+      Math.max(BFF_READ_TIMEOUT_MS, BFF_WRITE_TIMEOUT_MS)
+    )
+    expect(sentSignal()?.aborted).toBe(false)
+    limit.abort()
+    expect(sentSignal()?.aborted).toBe(true)
+  })
+
+  it.each([
+    [
+      'in the options',
+      (signal: AbortSignal) => fetch('http://bff', { signal }),
+    ],
+    [
+      'on a Request',
+      (signal: AbortSignal) => fetch(new Request('http://bff', { signal })),
+    ],
+  ])("ends on the caller's own signal %s first", async (_where, call) => {
+    await register()
+    const own = new AbortController()
+    await call(own.signal)
+
+    const left = new Error('left the page')
+    own.abort(left)
+    expect(sentSignal()?.reason).toBe(left)
+  })
+
+  it('wraps nothing outside the Node runtime', async () => {
+    process.env.NEXT_RUNTIME = 'edge'
+    await register()
+    expect(globalThis.fetch).toBe(native)
   })
 })

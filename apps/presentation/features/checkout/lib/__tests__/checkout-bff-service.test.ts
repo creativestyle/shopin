@@ -1,7 +1,10 @@
 /**
  * @jest-environment node
  */
-import { CheckoutService } from '../checkout-bff-service'
+import {
+  CheckoutIncompleteRefusal,
+  CheckoutService,
+} from '../checkout-bff-service'
 import { PromoCodeError } from '@/features/cart/promo-code-error'
 import { ShippingSplitRefusal } from '../../shipping-split-error'
 import { QuantityAboveStockRefusal } from '../../quantity-above-stock-error'
@@ -73,5 +76,20 @@ describe('CheckoutService.initiatePayment', () => {
       .catch((caught: unknown) => caught)
 
     expect(error).toBeInstanceOf(PaymentMethodNotOfferedRefusal)
+  })
+
+  it('throws CheckoutIncompleteRefusal naming what the cart lacks', async () => {
+    const error = await serviceAnswering(400, {
+      reason: 'checkoutIncomplete',
+      details: { missing: ['shippingMethod', 'paymentMethod'] },
+    })
+      .initiatePayment()
+      .catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(CheckoutIncompleteRefusal)
+    expect((error as CheckoutIncompleteRefusal).missing).toEqual([
+      'shippingMethod',
+      'paymentMethod',
+    ])
   })
 })
