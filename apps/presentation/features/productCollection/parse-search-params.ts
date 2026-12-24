@@ -5,7 +5,12 @@ import {
   PriceMaxSchema,
   sortSchema,
 } from '@core/contracts/product-collection/product-collection-page'
-import { MIN_PAGE, defaultSort, type SortOption } from '@config/constants'
+import {
+  MIN_PAGE,
+  defaultSort,
+  type Listing,
+  type SortOption,
+} from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 
 export type PlpSearchParams = {
@@ -18,14 +23,15 @@ export type PlpSearchParams = {
 }
 
 export function parsePlpSearchParams(
-  search: Record<string, string | string[] | undefined>
+  search: Record<string, string | string[] | undefined>,
+  listing: Listing = 'category'
 ): PlpSearchParams {
   const parsedPage =
     typeof search.page === 'string' ? parseInt(search.page, 10) : NaN
   const page =
     !isNaN(parsedPage) && parsedPage >= MIN_PAGE ? parsedPage : MIN_PAGE
 
-  const sort = sortSchema('category').parse(search.sort)
+  const sort = sortSchema(listing).parse(search.sort)
 
   const filtersResult = FiltersSchema.safeParse(search.filters)
   const filters = filtersResult.success ? filtersResult.data : undefined

@@ -1,153 +1,132 @@
 'use client'
 
-import { useMemo } from 'react'
 import { useTranslations } from 'next-intl'
-import { useSearchParams } from 'next/navigation'
-import { useProductSearch } from './hooks/use-product-search'
+import { ITEMS_PER_PAGE } from '@config/constants'
+import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
 import { ProductGrid } from '@/components/ui/product-grid'
 import { AddToCart } from '@/features/cart/cart-add-to-cart'
-import { PaginationWrapper } from '@/components/ui/pagination-wrapper'
+import { Pagination } from '@/components/ui/pagination'
 import { ProductCollectionToolbarWrapper } from '@/features/productCollection/product-collection-toolbar-wrapper'
 import { ActiveFilters } from '@/features/productCollection/active-filters'
-import { useFilterState } from '@/features/productCollection/use-filter-params'
+import type { PlpSearchParams } from '@/features/productCollection/parse-search-params'
 import {
-  ITEMS_PER_PAGE,
-  SEARCH_PARAM_PAGE,
-  MIN_PAGE,
-  MIN_SEARCH_QUERY_LENGTH,
-} from '@config/constants'
+  ListingNavigationProvider,
+  ListingResults,
+  useListingNavigation,
+} from '@/features/productCollection/listing-navigation'
+import { useFilterState } from '@/features/productCollection/use-filter-params'
 import { Button } from '@/components/ui/button'
-import { ErrorDisplay } from '@/components/ui/error-display'
 import { Link } from '@/lib/navigation'
+import { ResultCountStatus } from './result-count-status'
 
 interface SearchResultsContentProps {
   locale: string
   query: string
+  /** The page of results the server rendered for `query` and `listing` */
+  results: ProductSearchResponse
+  listing: PlpSearchParams
 }
 
-export function SearchResultsContent({
+export function SearchResultsContent(props: SearchResultsContentProps) {
+  return (
+    <ListingNavigationProvider>
+      <Results {...props} />
+    </ListingNavigationProvider>
+  )
+}
+
+function Results({
   locale,
   query,
+  results,
+  listing,
 }: SearchResultsContentProps) {
   const t = useTranslations('searchResults')
-  const searchParams = useSearchParams()
-  const { currentSort, saleOnly, priceMin, priceMax, currentFilters } =
-    useFilterState('search')
+  const tCollection = useTranslations('productCollection')
+  const { page, sort, filters, saleOnly, priceMin, priceMax } = listing
+  // The controls show what the shopper last asked for, before its page is in
+  const asked = useFilterState('search')
+  const { goToPage } = useListingNavigation()
+  const { products, facets, priceRange, total, maxPageableResults } = results
 
-  const currentPage = Number(searchParams?.get(SEARCH_PARAM_PAGE)) || MIN_PAGE
-
-  const searchOptions = useMemo(
-    () => ({
-      limit: ITEMS_PER_PAGE,
-      page: currentPage,
-      filters: currentFilters,
-      priceMin,
-      priceMax,
-      sort: currentSort,
-      saleOnly: saleOnly || undefined,
-    }),
-    [currentFilters, priceMin, priceMax, currentSort, saleOnly, currentPage]
-  )
-
-  const search = useProductSearch(query, searchOptions)
-  const { isLoading, isError, retry } = search
-  // Never another term's results; this term's stay while filters, sort or page load
-  const results =
-    !isError && search.resultsQuery === query ? search.results : null
-  const isWaiting =
-    query.length >= MIN_SEARCH_QUERY_LENGTH && !results && !isError
-
-  const productCount = results?.total ?? 0
+  // A search may serve only its first results: no page past them, and a later one shows as the last
   const totalPages = Math.ceil(
-    Math.min(productCount, results?.maxPageableResults ?? productCount) /
-      ITEMS_PER_PAGE
+    Math.min(total, maxPageableResults ?? total) / ITEMS_PER_PAGE
   )
+  const filtered =
+    saleOnly ||
+    priceMin !== undefined ||
+    priceMax !== undefined ||
+    Object.values(filters ?? {}).some((values) => values.length > 0)
 
   return (
     <>
-      <h1 className='mb-6 flex flex-col items-center text-center lg:block'>
-        <span className='text-base font-normal text-gray-500'>
-          {t('titlePrefix')}{' '}
-        </span>
-        <span className='text-[36px] font-normal text-gray-950'>
-          &ldquo;{query}&rdquo;
-        </span>
-        {results && (
-          <span className='text-base font-normal text-gray-500'>
-            {' '}
-            ({productCount} {t('articles')})
-          </span>
-        )}
-      </h1>
-
       <ProductCollectionToolbarWrapper
         listing='search'
-        currentSort={currentSort}
-        facets={results?.facets}
-        currentFilters={currentFilters}
-        saleOnly={saleOnly}
-        priceRange={results?.priceRange}
-        currentPriceMin={priceMin}
-        currentPriceMax={priceMax}
+        currentSort={asked.currentSort}
+        facets={facets}
+        currentFilters={asked.currentFilters}
+        saleOnly={asked.saleOnly}
+        priceRange={priceRange}
+        currentPriceMin={asked.priceMin}
+        currentPriceMax={asked.priceMax}
         showCategoriesButton={false}
         className='mb-4'
       />
 
       <ActiveFilters
-        facets={results?.facets}
-        saleOnly={saleOnly}
-        currentPriceMin={priceMin}
-        currentPriceMax={priceMax}
-        priceRange={results?.priceRange}
+        facets={facets}
+        saleOnly={asked.saleOnly}
+        currentPriceMin={asked.priceMin}
+        currentPriceMax={asked.priceMax}
+        priceRange={priceRange}
       />
 
-      {/* Always rendered, so screen readers announce the message when it appears */}
-      <div role='status'>
-        {isWaiting && (
-          <p className='py-12 text-center text-sm text-gray-500'>
-            {t('loading')}
-          </p>
+      <ResultCountStatus
+        total={total}
+        resultsKey={JSON.stringify([
+          query,
+          sort,
+          filters,
+          saleOnly,
+          priceMin,
+          priceMax,
+        ])}
+      />
+
+      <ListingResults>
+        {products.length === 0 && filtered && (
+          <div className='flex flex-col items-center justify-center py-24 text-center'>
+            <p className='mb-2 text-lg font-bold text-gray-950'>
+              {tCollection('filters.noResultsTitle')}
+            </p>
+            <p className='text-sm text-gray-500'>
+              {tCollection('filters.noResultsMessage')}
+            </p>
+          </div>
         )}
-      </div>
 
-      {isError && (
-        <div className='flex flex-col items-center gap-6 py-12'>
-          <ErrorDisplay centered>{t('loadError')}</ErrorDisplay>
-          <Button
-            variant='secondary'
-            scheme='black'
-            onClick={retry}
-          >
-            {t('retry')}
-          </Button>
-        </div>
-      )}
+        {products.length === 0 && !filtered && (
+          <div className='flex flex-col items-center gap-8 py-12 text-center'>
+            <p className='text-[36px] font-normal wrap-anywhere text-gray-950'>
+              {t('emptyTitle', { query })}
+            </p>
+            <p className='text-base text-gray-500'>{t('emptyMessage')}</p>
+            <Button
+              variant='secondary'
+              scheme='black'
+              asChild
+            >
+              <Link href='/'>{t('emptyCta')}</Link>
+            </Button>
+          </div>
+        )}
 
-      {!isLoading && results && !results.products.length && (
-        <div className='flex flex-col items-center gap-8 py-12 text-center'>
-          <p className='text-[36px] font-normal text-gray-950'>
-            {t('emptyTitle', { query })}
-          </p>
-          <p className='text-base text-gray-300'>{t('emptyMessage')}</p>
-          <Button
-            variant='secondary'
-            scheme='black'
-            asChild
-          >
-            <Link href='/'>{t('emptyCta')}</Link>
-          </Button>
-        </div>
-      )}
-
-      {results && results.products.length > 0 && (
-        <div
-          className={`transition-opacity duration-200 ${
-            isLoading ? 'pointer-events-none opacity-50' : 'opacity-100'
-          }`}
-        >
+        {products.length > 0 && (
           <ProductGrid
-            products={results.products}
+            products={products}
             locale={locale}
+            eagerCount={4}
             renderCardActions={(product) =>
               product.price ? (
                 <AddToCart
@@ -161,15 +140,17 @@ export function SearchResultsContent({
               ) : null
             }
           />
-          {totalPages > 1 && (
-            <PaginationWrapper
-              currentPage={Math.min(currentPage, totalPages)}
-              totalPages={totalPages}
-              className='my-12'
-            />
-          )}
-        </div>
-      )}
+        )}
+
+        {totalPages > 1 && (
+          <Pagination
+            onPaginationChange={goToPage}
+            currentPage={Math.min(page, totalPages)}
+            totalPages={totalPages}
+            className='my-12'
+          />
+        )}
+      </ListingResults>
     </>
   )
 }

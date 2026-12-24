@@ -1,5 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { SORT_OPTIONS } from '@config/constants'
+import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
+import type { PlpSearchParams } from '@/features/productCollection/parse-search-params'
 import { SearchResultsContent } from '../search-results-content'
 
 const mockAddToCart = jest.fn((props: Record<string, unknown>) => (
@@ -26,44 +29,25 @@ jest.mock('@/components/ui/product-grid', () => ({
   ),
 }))
 
+const mockToolbar = jest.fn((props: object) => {
+  void props
+  return null
+})
 jest.mock(
   '@/features/productCollection/product-collection-toolbar-wrapper',
-  () => ({ ProductCollectionToolbarWrapper: () => null })
+  () => ({
+    ProductCollectionToolbarWrapper: (props: object) => mockToolbar(props),
+  })
 )
 jest.mock('@/features/productCollection/active-filters', () => ({
   ActiveFilters: () => null,
 }))
-type MockPaginationProps = { currentPage: number; totalPages: number }
-const mockPagination = jest.fn((_props: MockPaginationProps) => undefined)
-const mockGoToPage = jest.fn()
-jest.mock('@/components/ui/pagination-wrapper', () => {
-  const { Pagination } = jest.requireActual<
-    typeof import('@/components/ui/pagination')
-  >('@/components/ui/pagination')
-  return {
-    PaginationWrapper: (props: MockPaginationProps) => {
-      mockPagination(props)
-      return (
-        <Pagination
-          {...props}
-          onPaginationChange={mockGoToPage}
-        />
-      )
-    },
-  }
-})
-jest.mock('@/features/productCollection/use-filter-params', () => ({
-  useFilterState: () => ({
-    currentSort: undefined,
-    saleOnly: false,
-    priceMin: undefined,
-    priceMax: undefined,
-    currentFilters: {},
-  }),
-}))
-let mockSearchParams = new URLSearchParams()
+let mockUrl = '/search?q=shirt'
+const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({
-  useSearchParams: () => mockSearchParams,
+  useRouter: () => ({ push: mockPush }),
+  usePathname: () => new URL(mockUrl, 'http://shop.test').pathname,
+  useSearchParams: () => new URL(mockUrl, 'http://shop.test').searchParams,
 }))
 
 const products = [
@@ -87,51 +71,37 @@ const products = [
   },
 ]
 
-let mockProducts: typeof products = products
-let mockTotal: number | undefined
-let mockMaxPageableResults: number | undefined
-/** The query the results answer; the rendered one when unset. */
-let mockResultsQuery: string | undefined
-let mockIsLoading = false
-let mockIsError = false
-const mockRetry = jest.fn()
+const UNFILTERED: PlpSearchParams = {
+  page: 1,
+  sort: SORT_OPTIONS.BEST_MATCH,
+  filters: undefined,
+  saleOnly: false,
+  priceMin: undefined,
+  priceMax: undefined,
+}
 
-jest.mock('../hooks/use-product-search', () => ({
-  useProductSearch: (query: string) => ({
-    results: {
-      products: mockProducts,
-      facets: [],
-      total: mockTotal ?? mockProducts.length,
-      maxPageableResults: mockMaxPageableResults,
-    },
-    resultsQuery: mockResultsQuery ?? query,
-    isLoading: mockIsLoading,
-    isError: mockIsError,
-    retry: mockRetry,
-  }),
-}))
+function renderContent(
+  results: Partial<ProductSearchResponse> = {},
+  listing: Partial<PlpSearchParams> = {}
+) {
+  return render(
+    <SearchResultsContent
+      locale='en'
+      query='shirt'
+      results={{ products, facets: [], total: products.length, ...results }}
+      listing={{ ...UNFILTERED, ...listing }}
+    />
+  )
+}
 
 describe('SearchResultsContent', () => {
   beforeEach(() => {
-    mockAddToCart.mockClear()
-    mockRetry.mockClear()
-    mockProducts = products
-    mockTotal = undefined
-    mockMaxPageableResults = undefined
-    mockSearchParams = new URLSearchParams()
-    mockGoToPage.mockClear()
-    mockResultsQuery = undefined
-    mockIsLoading = false
-    mockIsError = false
+    jest.clearAllMocks()
+    mockUrl = '/search?q=shirt'
   })
 
   it('passes variantId and variantCount of each product to AddToCart', () => {
-    render(
-      <SearchResultsContent
-        locale='en'
-        query='shirt'
-      />
-    )
+    renderContent()
 
     expect(mockAddToCart).toHaveBeenCalledTimes(2)
     expect(mockAddToCart).toHaveBeenCalledWith(
@@ -154,70 +124,64 @@ describe('SearchResultsContent', () => {
     )
   })
 
-  it('offers a link home when the search finds nothing', () => {
-    mockProducts = []
-    render(
-      <SearchResultsContent
-        locale='en'
-        query='zzz'
-      />
-    )
+  it('shows the results it is given at once, with a count status but no loading message', () => {
+    renderContent()
 
-    expect(screen.getByText('searchResults.emptyTitle')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.queryByText(/loading/i)).not.toBeInTheDocument()
+  })
+
+  it("gives the toolbar the URL's sort, filters and price range, and no count: the page says that itself", () => {
+    mockUrl =
+      '/search?q=shirt&sort=price-asc&filters={"color":["red"]}&saleOnly=true&priceMin=1000&priceMax=5000'
+    renderContent({ total: 24 })
+
+    expect(mockToolbar).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        listing: 'search',
+        currentSort: SORT_OPTIONS.PRICE_ASC,
+        currentFilters: { color: ['red'] },
+        saleOnly: true,
+        currentPriceMin: 1000,
+        currentPriceMax: 5000,
+      })
+    )
+    expect(mockToolbar).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ total: expect.anything() })
+    )
+  })
+
+  it('offers a link home when the search finds nothing', () => {
+    renderContent({ products: [], total: 0 })
+
+    // Broken anywhere, so a long term reflows at 320 px
+    expect(screen.getByText('searchResults.emptyTitle')).toHaveClass(
+      'wrap-anywhere'
+    )
     expect(
       screen.getByRole('link', { name: 'searchResults.emptyCta' })
     ).toHaveAttribute('href', '/')
   })
 
-  it("shows the loading message and no count or products of another term until the new term's results arrive", () => {
-    mockResultsQuery = 'shirt'
-    render(
-      <SearchResultsContent
-        locale='en'
-        query='trousers'
-      />
-    )
+  it.each([
+    ['a facet', { filters: { color: ['red'] } }],
+    ['Sale only', { saleOnly: true }],
+    ['a minimum price', { priceMin: 1000 }],
+    ['a maximum price', { priceMax: 1000 }],
+  ])(
+    'says the filters leave nothing, not that the term found nothing, when %s leaves no product',
+    (_filter, listing) => {
+      renderContent({ products: [], total: 0 }, listing)
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'searchResults.loading'
-    )
-    expect(
-      screen.queryByText(/searchResults\.articles/)
-    ).not.toBeInTheDocument()
-    expect(mockAddToCart).not.toHaveBeenCalled()
-  })
-
-  it("keeps the term's results while its filters, sort or page load", () => {
-    mockIsLoading = true
-    render(
-      <SearchResultsContent
-        locale='en'
-        query='shirt'
-      />
-    )
-
-    expect(mockAddToCart).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
-  })
-
-  it('says the results could not be loaded and searches again on retry', () => {
-    mockIsError = true
-    render(
-      <SearchResultsContent
-        locale='en'
-        query='shirt'
-      />
-    )
-
-    const alert = screen.getByRole('alert')
-    expect(alert).toHaveTextContent('searchResults.loadError')
-    expect(within(alert).queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.queryByText('searchResults.loading')).not.toBeInTheDocument()
-    expect(mockAddToCart).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'searchResults.retry' }))
-    expect(mockRetry).toHaveBeenCalledTimes(1)
-  })
+      expect(
+        screen.getByText('productCollection.filters.noResultsTitle')
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByText('searchResults.emptyTitle')
+      ).not.toBeInTheDocument()
+    }
+  )
 
   it.each([
     ['the first 10,000 results', 10_000, 417],
@@ -226,24 +190,18 @@ describe('SearchResultsContent', () => {
   ])(
     'offers the pages of %s when the search serves those, and shows a later page as the last one',
     (_served, maxPageableResults, lastPage) => {
-      mockTotal = 50_000
-      mockMaxPageableResults = maxPageableResults
-      mockSearchParams = new URLSearchParams('page=3000')
+      mockUrl = '/search?q=shirt&page=3000'
+      renderContent({ total: 50_000, maxPageableResults }, { page: 3000 })
 
-      render(
-        <SearchResultsContent
-          locale='en'
-          query='shirt'
-        />
-      )
-
-      expect(mockPagination).toHaveBeenLastCalledWith(
-        expect.objectContaining({ currentPage: lastPage, totalPages: lastPage })
-      )
+      expect(
+        screen.getByText(`pagination.pageOf`, { exact: false })
+      ).toBeInTheDocument()
       fireEvent.click(
         screen.getByRole('button', { name: 'pagination.previousPage' })
       )
-      expect(mockGoToPage).toHaveBeenCalledWith(lastPage - 1)
+      expect(mockPush).toHaveBeenCalledWith(
+        `/search?q=shirt&page=${lastPage - 1}`
+      )
     }
   )
 })

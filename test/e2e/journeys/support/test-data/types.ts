@@ -5,6 +5,12 @@ export interface LocaleTestData {
   categoryPath: string
   /** A term the search answers with at least one product. */
   searchTerm: string
+  /** A term with several products, a facet option of its results, as the filter drawer labels it, that narrows them without emptying them, and another option of that facet. */
+  refinableSearch: {
+    term: string
+    filter: { facet: string; option: string }
+    otherOption: string
+  }
   /** A term the search answers with no product. */
   noMatchTerm: string
   /** A search term and a synonym of it the search finds the same products for; undefined when the integration's data has none. */

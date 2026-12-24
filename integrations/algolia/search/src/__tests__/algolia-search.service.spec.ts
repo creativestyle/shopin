@@ -44,6 +44,20 @@ const restrictions = () =>
         ).restrictSearchableAttributes
     )
 
+/** The search parameters of each query sent, in order. */
+const queries = () =>
+  send.mock.calls
+    .map(({ arguments: [request] }) => request)
+    .filter((request) => request.url.includes('/query'))
+    .map(
+      (request) =>
+        JSON.parse(bodyOf(request)) as {
+          hitsPerPage?: number
+          facets?: string[]
+          numericFilters?: string[]
+        }
+    )
+
 /** The page index each results query sent asked for. */
 const pages = () =>
   send.mock.calls
@@ -82,7 +96,7 @@ describe('AlgoliaSearchService.searchProducts', () => {
             page: 0,
             facets: {},
             facets_stats: {
-              price_de_DE_centAmount: { min: 1200, max: 5000 },
+              price_de_DE_currentCentAmount: { min: 1200, max: 5000 },
             },
           })
         : ok({
@@ -111,6 +125,32 @@ describe('AlgoliaSearchService.searchProducts', () => {
       currency: 'JPY',
       fractionDigits: 0,
     })
+  })
+
+  it('filters Min and Max and ranges on the price after product discounts, as category pages do', async () => {
+    answer = (request) =>
+      request.url.includes('/settings') ? SETTINGS : NO_HITS
+
+    await newService().searchProducts({
+      query: 'trousers',
+      language: 'de-DE',
+      priceMin: 1000,
+      priceMax: 5000,
+      saleOnly: true,
+    })
+
+    const [main, ...others] = queries()
+    assert.deepEqual(main.numericFilters, [
+      'price_de_DE_currentCentAmount >= 1000',
+      'price_de_DE_currentCentAmount <= 5000',
+      'price_de_DE_discountedCentAmount > 0',
+    ])
+    const stats = others.find((query) => query.facets?.length === 1)
+    assert.deepEqual(stats?.facets, ['price_de_DE_currentCentAmount'])
+    // The range spans the products the other filters leave, whatever Min and Max say
+    assert.deepEqual(stats?.numericFilters, [
+      'price_de_DE_discountedCentAmount > 0',
+    ])
   })
 
   it("searches the names and the search keywords of the shopper's language", async () => {
