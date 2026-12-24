@@ -125,7 +125,11 @@ export class ProductSearchService {
       sort
     )
 
-    const facets = buildFacetsFromProducts(allProducts, filteredProducts)
+    const facets = buildFacetsFromProducts(
+      allProducts,
+      filteredProducts,
+      language
+    )
     const offset = (page - 1) * limit
     const pageProducts = withShopinVariantSummary(
       this.mockApi.getFaker(),

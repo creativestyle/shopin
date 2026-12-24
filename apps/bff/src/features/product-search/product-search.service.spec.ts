@@ -39,3 +39,44 @@ describe('product search response', () => {
     }
   )
 })
+
+describe('product search filters', () => {
+  const search = (priceMin?: number, priceMax?: number) => {
+    const searchProducts = jest.fn().mockResolvedValue({
+      products: [],
+      total: 0,
+      facets: [
+        { name: 'size', label: 'Size', displayType: 'size', terms: [] },
+        { name: 'demo_size', label: 'Size', displayType: 'text', terms: [] },
+      ],
+    })
+    const service = new ProductSearchService(
+      {
+        getServices: () => ({
+          searchService: { searchProducts, getSuggestions: async () => [] },
+        }),
+      } as unknown as DataSourceFactory,
+      { getCurrentLanguage: () => 'en-US' } as never
+    )
+    return {
+      searchProducts,
+      response: service.searchProducts({ query: 'shirt', priceMin, priceMax }),
+    }
+  }
+
+  it('hands the search a minimum above the maximum swapped', async () => {
+    const { searchProducts, response } = search(5000, 1200)
+    await response
+    expect(searchProducts).toHaveBeenCalledWith(
+      expect.objectContaining({ priceMin: 1200, priceMax: 5000 })
+    )
+  })
+
+  it('names facets that share a label apart', async () => {
+    const { response } = search()
+    expect((await response).facets?.map((f) => f.label)).toEqual([
+      'Size',
+      'Size (demo size)',
+    ])
+  })
+})

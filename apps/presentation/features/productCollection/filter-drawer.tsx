@@ -82,7 +82,7 @@ export function FilterDrawer({
       params.delete(key)
     }
     const qs = params.toString()
-    router.push(qs ? `${pathname}?${qs}` : pathname)
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
   }
 
   const handleApplyFilters = () => {

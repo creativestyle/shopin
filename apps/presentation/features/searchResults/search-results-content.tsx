@@ -89,6 +89,7 @@ export function SearchResultsContent({
         priceRange={results?.priceRange}
         currentPriceMin={priceMin}
         currentPriceMax={priceMax}
+        total={isLoading ? undefined : results?.total}
         showCategoriesButton={false}
         className='mb-4'
       />

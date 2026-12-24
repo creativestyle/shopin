@@ -25,6 +25,10 @@ interface ProductCollectionToolbarWrapperProps {
   priceRange?: PriceRange
   currentPriceMin?: number
   currentPriceMax?: number
+  /** The products the filters leave, once known */
+  total?: number
+  /** Changes with each newly filtered list, so a count it leaves unchanged is said again */
+  resultsKey?: string
   showCategoriesButton?: boolean
   showCategories?: boolean
   onToggleCategories?: () => void

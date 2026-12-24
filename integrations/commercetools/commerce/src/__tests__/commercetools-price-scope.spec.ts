@@ -199,22 +199,29 @@ for (const [name, request] of REQUESTS) {
         })
       }
 
-      it("lists on sale only the products discounted in the store's prices", async () => {
+      it("lists on sale only the products discounted in the store's prices, after the facets, and counts the facets' values on sale", async () => {
         const { all } = await run({ saleOnly: true })
+        const [main, counts] = all
         const sale = {
           and: [
             ...inScope,
             { exact: { field: `${P}.discounted`, value: true } },
           ],
         }
-        for (const body of all) {
-          const query = JSON.stringify(body.query)
-          assert.ok(query.includes(JSON.stringify(sale)), query)
+        // A sale condition in the query would leave out the facets no discounted product has
+        assert.ok(
+          !JSON.stringify(main?.query).includes(`${P}.discounted`),
+          JSON.stringify(main?.query)
+        )
+        assert.deepEqual(main?.postFilter, sale)
+        for (const filter of [main?.postFilter, counts?.query]) {
+          const text = JSON.stringify(filter)
+          assert.ok(text.includes(JSON.stringify(sale)), text)
           // no discount condition outside the store's prices
           assert.equal(
-            query.split('"field":"variants.prices.discounted"').length,
+            text.split('"field":"variants.prices.discounted"').length,
             2,
-            query
+            text
           )
         }
       })
@@ -226,6 +233,18 @@ for (const [name, request] of REQUESTS) {
             ...inScope,
             {
               range: { field: `${P}.currentCentAmount`, gte: 1000, lte: 5000 },
+            },
+          ],
+        })
+      })
+
+      it('filters equal price bounds as the one amount, which commercetools takes as a range below the next', async () => {
+        const { main } = await run({ priceMin: 2610, priceMax: 2610 })
+        assert.deepEqual(main.postFilter, {
+          and: [
+            ...inScope,
+            {
+              range: { field: `${P}.currentCentAmount`, gte: 2610, lt: 2611 },
             },
           ],
         })
