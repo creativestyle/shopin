@@ -16,6 +16,7 @@ import {
   shipOrder,
 } from './ship-order'
 import { deliverOrder, progressReturn, RETURN_PROGRESS } from './deliver-order'
+import { removeCartPrice } from './refuse-order'
 
 /** Set to `true` to serve the mock's back-office hooks: for test stacks only, never a public demo. */
 export const MOCK_COMMERCE_TEST_HOOKS = 'MOCK_COMMERCE_TEST_HOOKS'
@@ -51,6 +52,14 @@ export class MockOrderHooksController {
       throw new BadRequestException('deliveries must be 1 or 2')
     }
     shipOrder(orderId, count as ShipDeliveryCount)
+  }
+
+  /** The cart's order is refused for a missing price from now on. */
+  @Post('missing-price/:cartId')
+  @HttpCode(204)
+  missingPrice(@Param('cartId') cartId: string): void {
+    this.assertServed()
+    removeCartPrice(cartId)
   }
 
   @Post(':orderId/deliver')

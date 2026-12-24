@@ -38,6 +38,8 @@ const nextConfig: NextConfig = {
         ]
       : []
   },
+  // Next's rewrite gives up after 30 s by default: it must outlast bffFetch's own limit on a write (60 s)
+  experimental: { proxyTimeout: 65_000 },
   turbopack: {
     rules: {
       '*.svg': {

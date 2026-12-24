@@ -6,6 +6,7 @@ import {
   HttpStatus,
 } from '@nestjs/common'
 import type { Request } from 'express'
+import { STATUS_CODES } from 'node:http'
 import type { ZodError } from 'zod'
 import { ENV_DEFAULTS } from '@config/constants'
 import { PUBLIC_ERROR_CODES } from '@core/contracts/core/error-codes'
@@ -13,6 +14,9 @@ import { scrubLog } from '@core/logger-config'
 import { BFF_LAYER, type NestExceptionForLog } from '../logger/logger.config'
 import { FrontendInputValidationException } from '../validation/frontend-input-validation.exception'
 import { FrontendSafeException } from '../errors/frontend-safe.exception'
+
+/** A 4xx without an entry of its own in STATUS_BODY_MAP. */
+type ClientErrorStatus = number & { readonly clientError: unique symbol }
 
 /** Machine-readable discriminator our own exceptions may attach to any status. */
 type ErrorCode = { code?: string }
@@ -31,6 +35,7 @@ type ErrorBody = ErrorCode &
     | { statusCode: 404; message: string }
     | { statusCode: 409; message: string }
     | { statusCode: 429; message: string }
+    | { statusCode: ClientErrorStatus; message: string }
     | { statusCode: 500; message: string }
     | { statusCode: 502; message: string }
     | { statusCode: 503; message: string }
@@ -65,6 +70,29 @@ const STATUS_BODY_MAP: Record<number, ErrorBody> = {
 const DEFAULT_ERROR_BODY: ErrorBody = {
   statusCode: 500,
   message: 'Internal server error',
+}
+
+const isClientErrorStatus = (status: number): status is ClientErrorStatus =>
+  status >= HttpStatus.BAD_REQUEST && status < HttpStatus.INTERNAL_SERVER_ERROR
+
+/** An http-errors error Express raised before Nest (e.g. body-parser's 413, 415), not a platform error. */
+function isExpressClientError(
+  exception: unknown
+): exception is Error & { status: ClientErrorStatus } {
+  if (!(exception instanceof Error)) {
+    return false
+  }
+  const { expose, status, statusCode } = exception as {
+    expose?: unknown
+    status?: unknown
+    statusCode?: unknown
+  }
+  return (
+    expose === true &&
+    typeof status === 'number' &&
+    status === statusCode &&
+    isClientErrorStatus(status)
+  )
 }
 
 /** Set on 5xx bodies only when BFF_ERROR_DETAILS is true; off by default. */
@@ -126,6 +154,9 @@ export class HttpErrorFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       return exception.getStatus()
     }
+    if (isExpressClientError(exception)) {
+      return exception.status
+    }
     if (exception instanceof Error && exception.message === 'invalid_token') {
       return HttpStatus.UNAUTHORIZED
     }
@@ -156,7 +187,7 @@ export class HttpErrorFilter implements ExceptionFilter {
       }
     }
 
-    const body = STATUS_BODY_MAP[status] ?? DEFAULT_ERROR_BODY
+    const body = STATUS_BODY_MAP[status] ?? this.clientErrorBody(status)
 
     // Only allow-listed codes are forwarded, never the exception message
     const code = this.getPublicErrorCode(exception)
@@ -167,6 +198,16 @@ export class HttpErrorFilter implements ExceptionFilter {
     }
 
     return body
+  }
+
+  private clientErrorBody(status: number): ErrorBody {
+    if (!isClientErrorStatus(status)) {
+      return DEFAULT_ERROR_BODY
+    }
+    return {
+      statusCode: status,
+      message: STATUS_CODES[status] ?? 'Client error',
+    }
   }
 
   private getPublicErrorCode(exception: unknown): string | undefined {
@@ -190,7 +231,8 @@ export class HttpErrorFilter implements ExceptionFilter {
    * status and a code (the public code, else the class name). No message: it can carry the platform's data. An
    * HttpException with a cause (a translated platform error) adds that cause's status and code as `upstream` when it
    * has either, and so does an error passed through raw (a platform error no classifier mapped) when it has a status or
-   * a code of its own. Our own bugs (anything not an HttpException) add the stack frames, without the message line.
+   * a code of its own. Our own bugs (anything not an HttpException answered 5xx) add the stack frames, without the
+   * message line.
    */
   private attachExceptionForLog(
     exception: unknown,
@@ -198,11 +240,16 @@ export class HttpErrorFilter implements ExceptionFilter {
     status: number
   ): void {
     const isHttp = exception instanceof HttpException
+    // Express's own client errors (body-parser's 413) are no platform's: no upstream
+    const source = isHttp
+      ? exception.cause
+      : isExpressClientError(exception)
+        ? undefined
+        : exception
     const stack = exception instanceof Error ? exception.stack : undefined
     const code =
       this.getPublicErrorCode(exception) ??
       (exception instanceof Error ? exception.name : 'Error')
-    const source = isHttp ? exception.cause : exception
     // Reduced here: pino-http adds this as a child binding, which the scrub formatter never sees
     const reduced = scrubLog({ error: source }).error
     // A string or censored value (a thrown non-object, a string cause) is not attached
@@ -220,6 +267,7 @@ export class HttpErrorFilter implements ExceptionFilter {
           upstream,
         }),
       ...(!isHttp &&
+        status >= HttpStatus.INTERNAL_SERVER_ERROR &&
         stack && {
           frames: stack
             .split('\n')
