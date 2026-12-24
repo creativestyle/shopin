@@ -195,7 +195,7 @@ commercetools meant Customer Search for the back office, not for the storefront,
 
 ## Filters
 
-Category listings and search results offer a filter for each searchable attribute of type text, localized text, enum or localized enum (`mapFilterableAttributes`), named by the attribute's label in the shopper's language: the label for `de-DE`, else for `de`, else the default language's. An enum lists its values by their labels, a localized enum in the shopper's language (Rot for the key `red`), and filters by the key; a text value is listed as written, a localized text in the shopper's language. Two attributes with the same label, such as `demo_scale` and `demo_scale_length` (Scale), are told apart by the BFF with their name after the label: Scale (demo scale), Scale (demo scale length).
+Category listings and search results offer a filter for each searchable attribute of type text, localized text, enum or localized enum (`mapFilterableAttributes`), named by the attribute's label in the shopper's language: the label for `de-DE`, else for `de`, else the default language's. An enum lists its values by their labels, a localized enum in the shopper's language (Rot for the key `red`), and filters by the key; a text value is listed as written, a localized text in the shopper's language. Two attributes with the same label, such as `demo_scale` and `demo_scale_length` (Scale), are told apart by the BFF with their name after the label: Scale (demo scale), Scale (demo scale length). The price filter ranges over the amount the store's prices show; equal bounds list the products at exactly that amount (commercetools refuses a range with equal bounds, so the filter asks for amounts from it to below the next minor unit).
 
 ## commercetools limits
 

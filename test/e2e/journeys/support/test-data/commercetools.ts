@@ -32,10 +32,18 @@ const CT_MULTI_VARIANT_PRODUCT = {
   shownVariantId: '1',
 }
 
+// Accessories lists 14 products, one page, from 8.91 up, two at 26.10 and none at 20.00, in USD and EUR alike
+const CT_PRICE_FILTER = {
+  categoryPath: '/c/accessories',
+  exactPrice: 2610,
+  gapPrice: 2000,
+}
+
 export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/microphones',
     searchTerm: 'Modeling',
+    searchFilter: { facet: 'Brand', option: 'Creativestyle' },
     noMatchTerm: 'zzzqx',
     // Only the SHOPin Baby Grand Piano: its search keyword is "boudoir grand" in en-US
     searchSynonym: { term: 'baby', synonym: 'boudoir' },
@@ -46,6 +54,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
       dropdownFilter: { facet: 'Brand', option: 'SHOPin' },
       productName: 'SHOPin XLR Microphone Cable',
     },
+    priceFilter: CT_PRICE_FILTER,
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
@@ -75,6 +84,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'de-DE': {
     categoryPath: '/c/mikrofone',
     searchTerm: 'Modeling',
+    searchFilter: { facet: 'Marke', option: 'Creativestyle' },
     noMatchTerm: 'zzzqx',
     // Only the SHOPin Baby Grand: its search keyword is "Stutzflügel" in de-DE
     searchSynonym: { term: 'baby', synonym: 'stutzflügel' },
@@ -85,6 +95,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
       dropdownFilter: { facet: 'Marke', option: 'SHOPin' },
       productName: 'SHOPin XLR Mikrofonkabel',
     },
+    priceFilter: CT_PRICE_FILTER,
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',

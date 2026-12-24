@@ -231,6 +231,18 @@ for (const [name, request] of REQUESTS) {
         })
       })
 
+      it('filters equal price bounds as the one amount, which commercetools takes as a range below the next', async () => {
+        const { main } = await run({ priceMin: 2610, priceMax: 2610 })
+        assert.deepEqual(main.postFilter, {
+          and: [
+            ...inScope,
+            {
+              range: { field: `${P}.currentCentAmount`, gte: 2610, lt: 2611 },
+            },
+          ],
+        })
+      })
+
       it(`ranges in ${currency}, with the decimal places of a listed price`, async () => {
         const { client } = searchClient({
           facets: [{ name: 'price-facet', min: 990, max: 18990, count: 2 }],

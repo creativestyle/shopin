@@ -101,16 +101,16 @@ test.describe('Filtering', { tag: '@browse' }, () => {
     'on the search page, a filter applied and removed by keyboard keeps the scroll position and says how many products are left',
     { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page }) => {
-      const { dropdownFilter } = TEST_DATA.browse
+      const { searchFilter } = TEST_DATA
       await openRoute(page, ROUTES.search(TEST_DATA.searchTerm))
       const unfiltered = await expectResultCountOfList(page)
       const scrolled = await scrollToListingToolbar(page)
 
-      await applyDropdownFilterByKeyboard(page, dropdownFilter)
+      await applyDropdownFilterByKeyboard(page, searchFilter)
       const chip = categoryPage.activeFilter(
         page,
-        dropdownFilter.facet,
-        dropdownFilter.option
+        searchFilter.facet,
+        searchFilter.option
       )
       await expect(chip).toBeVisible()
       expect(await expectResultCountOfList(page)).toBeLessThanOrEqual(
@@ -246,8 +246,12 @@ test.describe('Filtering', { tag: '@browse' }, () => {
     'a filter applied on a later page lists its products from their first page',
     { tag: TAGS },
     async ({ page }) => {
+      test.skip(
+        !TEST_DATA.pagedCategoryPath,
+        'the test data names no category listing more than one page'
+      )
       const { filter } = TEST_DATA.browse
-      await openRoute(page, ROUTES.browseCategoryPage(2))
+      await openRoute(page, ROUTES.pagedCategoryPage(2)!)
       await expect(productList.tiles(page)).not.toHaveCount(0)
 
       await applyFilter(page, filter)
