@@ -64,6 +64,13 @@ jobs:
       - name: Audit dependencies
         run: npm run check-dependencies
 
+      # Test runs neither of the next two scripts: without these steps they could break unnoticed
+      - name: API docs build
+        run: npx turbo run build --filter=@apps/typedoc
+
+      - name: BFF tests through test:debug
+        run: npm run test:debug -w @apps/bff
+
       - name: Test
         run: npm run test
 
