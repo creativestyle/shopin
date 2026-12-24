@@ -21,7 +21,12 @@ shop config know nothing of it, and nothing here changes the apps.
    needs), `npm run setup` on the committed shop config, then the app's own `build`. The repository's `.npmrc`
    applies (no install scripts, packages at least 7 days old). The apps run with `NODE_ENV=production`; `next build`
    builds for production on its own.
-5. The BFF's `post_deploy` hook runs this check against itself once it takes requests; a failure shows in the
+5. The BFF's `post_start` command runs on every start and waits until `/bff/ready` answers 200, trying for about a
+   minute. Upsun documents that it runs
+   ["before adding the container to the router"](https://developer.upsun.com/docs/configure-apps/image-properties/web).
+   It does not document what follows when the command fails, so a BFF that is not ready after that minute may still
+   get requests: check that on your first deploy.
+6. The BFF's `post_deploy` hook runs this check against itself once it takes requests; a failure shows in the
    post-deploy log (`upsun log post-deploy --app bff`), but the release stays live (a hook cannot roll back). Check it
    from outside after every deploy too:
 

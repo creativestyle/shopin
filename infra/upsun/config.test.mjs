@@ -1,7 +1,11 @@
 // What the Upsun config promises: HTTPS only with TLS 1.2 or newer, edge caching only for content-hashed files,
-// no cached data across a deploy or a restart, and a build from the project itself. Run: node --test infra/upsun/*.test.mjs
+// no cached data across a deploy or a restart, a BFF that joins the router once it is ready, and a build from the
+// project itself. Run: node --test infra/upsun/*.test.mjs
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
@@ -46,6 +50,37 @@ for (const path of ["infra/upsun/config.yaml", ".upsun/config.yaml"]) {
     for (const command of [hooks.deploy, web.commands.pre_start]) {
       assert.ok(command?.includes(emptyCache), command);
     }
+  });
+
+  test(`${path}: the BFF joins the router only once /bff/ready answers`, async (t) => {
+    const { post_start } = config.applications.bff.web.commands;
+    assert.ok(post_start, "no post_start command");
+    // Refused at first (nothing listens), then no such route, then not ready, then ready
+    const answers = [404, 503, 200];
+    const asked = [];
+    const server = createServer((req, res) => {
+      asked.push(req.url);
+      res.writeHead(answers.shift() ?? 200).end();
+    });
+    await once(server.listen(0), "listening");
+    const { port } = server.address();
+    await new Promise((resolve) => server.close(resolve));
+
+    const env = { ...process.env, PORT: String(port), NO_PROXY: "localhost" };
+    // Its own process group, so a failed test also ends what the shell started
+    const wait = spawn("sh", ["-c", post_start], { env, detached: true });
+    t.after(() => {
+      if (wait.exitCode === null) process.kill(-wait.pid);
+      server.close();
+    });
+    const exited = once(wait, "exit");
+    // curl reports the refused connection, then the server starts
+    const first = await Promise.race([once(wait.stderr, "data"), exited]);
+    assert.equal(wait.exitCode, null, `ended while refused: ${first}`);
+    server.listen(port);
+
+    assert.deepEqual(await exited, [0, null]);
+    assert.deepEqual(asked, Array(3).fill("/bff/ready"));
   });
 }
 

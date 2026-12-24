@@ -41,6 +41,19 @@ The BFF serves each category (commerce, search, cms, psp, auth) from the integra
 Tests: `npm test` runs Jest and then `test:boot`, which builds the BFF and boots it on the committed config
 ([`test/modes.test.mjs`](test/modes.test.mjs)).
 
+## Health and readiness
+
+Two public routes for the host, left out of the request log and the rate limits. Neither calls a platform, so an outage
+of the commerce platform or the CMS takes no instance out of the router; `GET /bff/capabilities` reports rejected
+credentials.
+
+- `GET /bff/health`: 200 `{"status":"ok"}` while the process answers.
+- `GET /bff/ready`: 200 `{"status":"ready"}` while the server listens. After a stop signal the server closes at once: a
+  new connection is refused, and a request on one still open gets 503. A check counts both as not ready. The close is
+  not delayed, so a router that only polls can send a request into a refused connection until its next check.
+
+[`infra/upsun`](../../infra/upsun/README.md) waits for `/bff/ready` before an instance gets requests.
+
 ## Environment Variables
 
 The BFF reads env from the **repo root `.env`**. Variables used by the BFF itself:
