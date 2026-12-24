@@ -464,13 +464,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
 - `applySaleOnly(page)` — Turns on Sale only in the filter drawer, waits until the URL carries it, and closes the drawer.
 - `expectOnlyReducedPrices(page)` — Checks every listed product, and at least one, shows a reduced price.
-- `applyMiddlePriceRange(page)` — Types the middle third of the listing's price range, in whole units, into the drawer's Min and Max fields (each read on Enter), waits until the URL carries both, and closes the drawer; returns the range in minor units.
+- `applyInnerPriceRange(page)` — Types the second-lowest and second-highest listed prices into the drawer's Min and Max fields (each read on Enter), waits until the URL carries both, and closes the drawer; returns the range in minor units.
 - `expectPricesWithin(page, { min, max })` — Checks every listed product, and at least one, shows a price within `bounds`.
 - `sortLabel(option)` — A sort order's label, as the sort menu shows it.
 - `openSortMenu(page)` — Opens the sort menu of a category or the search page.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
-- `expectSortedByName(page, option)` — Checks the listed products' names, at least two, are in alphabetical order in the run's language (reversed for `name-desc`).
+- `expectSortedByName(page, option)` — Checks the listed products' names, at least two, are in alphabetical order in the run's language (reversed for `name-desc`), punctuation and spaces aside: platforms collate those differently.
 - `expectSortedBy(page, sort)` — Checks the list follows `sort` where the cards show what it orders by: prices and names; newest and best match show nothing to compare.
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
 - `withoutSearchParam(name)` — Matches a URL whose query lacks this parameter.

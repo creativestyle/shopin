@@ -15,7 +15,7 @@ import {
 import { expect, test } from '../support/fixtures'
 import {
   applyFilter,
-  applyMiddlePriceRange,
+  applyInnerPriceRange,
   applySaleOnly,
   categoryPage,
   chooseSort,
@@ -39,12 +39,12 @@ test.describe('Refining search results', { tag: '@search' }, () => {
     'a facet narrows the results, shows as an applied filter and goes with one click',
     { tag: FILTER_TAGS },
     async ({ page }) => {
-      const term = TEST_DATA.searchTerm
-      const { facet, option } = TEST_DATA.searchFilter
+      const { term, filter } = TEST_DATA.refinableSearch
+      const { facet, option } = filter
       await openRoute(page, ROUTES.search(term))
       const count = await readSearchResultCount(page, term)
 
-      const applied = await applyFilter(page, TEST_DATA.searchFilter)
+      const applied = await applyFilter(page, filter)
       await expect(categoryPage.activeFilter(page, facet, option)).toBeVisible()
       await expectFilteredList(page, applied)
       await expect
@@ -62,11 +62,11 @@ test.describe('Refining search results', { tag: '@search' }, () => {
     'a price range narrows the results to prices within it, shows as an applied filter and goes with one click',
     { tag: FILTER_TAGS },
     async ({ page }) => {
-      const term = TEST_DATA.searchTerm
+      const { term } = TEST_DATA.refinableSearch
       await openRoute(page, ROUTES.search(term))
       const count = await readSearchResultCount(page, term)
 
-      const bounds = await applyMiddlePriceRange(page)
+      const bounds = await applyInnerPriceRange(page)
       await expectPricesWithin(page, bounds)
       await expect(categoryPage.priceFilter(page)).toBeVisible()
 
@@ -80,7 +80,7 @@ test.describe('Refining search results', { tag: '@search' }, () => {
     'Sale only lists only reduced products, shows as an applied filter and goes with one click',
     { tag: FILTER_TAGS },
     async ({ page }) => {
-      const term = TEST_DATA.searchTerm
+      const { term } = TEST_DATA.refinableSearch
       await openRoute(page, ROUTES.search(term))
       const count = await readSearchResultCount(page, term)
 
@@ -98,10 +98,10 @@ test.describe('Refining search results', { tag: '@search' }, () => {
     'Clear all filters removes every applied filter and keeps the term',
     { tag: FILTER_TAGS },
     async ({ page }) => {
-      const term = TEST_DATA.searchTerm
+      const { term, filter } = TEST_DATA.refinableSearch
       await openRoute(page, ROUTES.search(term))
       const count = await readSearchResultCount(page, term)
-      await applyFilter(page, TEST_DATA.searchFilter)
+      await applyFilter(page, filter)
       await applySaleOnly(page)
       await expect(categoryPage.activeFilters(page)).toHaveCount(2)
 
@@ -120,7 +120,7 @@ test.describe('Refining search results', { tag: '@search' }, () => {
       `sorting by ${sort} orders the results and keeps the term`,
       { tag: SORT_TAGS },
       async ({ page }) => {
-        const term = TEST_DATA.searchTerm
+        const { term } = TEST_DATA.refinableSearch
         await openRoute(page, ROUTES.search(term))
 
         await chooseSort(page, sort)
@@ -136,7 +136,7 @@ test.describe('Refining search results', { tag: '@search' }, () => {
     'choosing best match again lists by the default order and keeps the term',
     { tag: SORT_TAGS },
     async ({ page }) => {
-      const term = TEST_DATA.searchTerm
+      const { term } = TEST_DATA.refinableSearch
       await openRoute(page, ROUTES.search(term))
       await chooseSort(page, SORT_OPTIONS.PRICE_ASC)
       await expect(page).toHaveURL(

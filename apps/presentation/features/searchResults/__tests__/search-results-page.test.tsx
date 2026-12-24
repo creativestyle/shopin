@@ -7,6 +7,7 @@ import {
 import enUS from '@core/i18n/en-US.json'
 import deDE from '@core/i18n/de-DE.json'
 import type { PlpSearchParams } from '@/features/productCollection/parse-search-params'
+import { LISTING_HEADING_ID } from '@/features/productCollection/listing-heading'
 import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
 import { SearchResultsPage } from '../search-results-page'
@@ -118,6 +119,15 @@ describe('SearchResultsPage', () => {
       expect(mockContent).not.toHaveBeenCalled()
     }
   )
+
+  it('heads the page with the listing heading, which takes focus once no applied filter is left', async () => {
+    mockGetSearchResults.mockResolvedValue(answer(24))
+
+    await renderPage('jacket')
+
+    expect(heading()).toHaveAttribute('id', LISTING_HEADING_ID)
+    expect(heading()).toHaveAttribute('tabindex', '-1')
+  })
 
   it('breaks a long term anywhere, so the heading reflows at 320 px', async () => {
     await renderPage('a'.repeat(MAX_SEARCH_QUERY_LENGTH + 1))

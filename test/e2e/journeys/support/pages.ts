@@ -540,32 +540,39 @@ export interface PriceBounds {
   max: number
 }
 
-/** Types the middle third of the listing's price range, in whole units, into the drawer's Min and Max fields (each read on Enter), waits until the URL carries both, and closes the drawer; returns the range in minor units. */
-export async function applyMiddlePriceRange(page: Page): Promise<PriceBounds> {
+/** Types the second-lowest and second-highest listed prices into the drawer's Min and Max fields (each read on Enter), waits until the URL carries both, and closes the drawer; returns the range in minor units. */
+export async function applyInnerPriceRange(page: Page): Promise<PriceBounds> {
+  await expect(productList.tiles(page)).not.toHaveCount(0)
+  // Test data, not a check: the different prices the list shows, lowest first
+  const prices = [
+    ...new Set(
+      await productList
+        .prices(page)
+        .evaluateAll((elements) =>
+          elements.map((element) => Number(element.getAttribute('value')))
+        )
+    ),
+  ].sort((a, b) => a - b)
+  expect(prices.length, 'four or more different listed prices').toBeGreaterThan(
+    3
+  )
+  // Inside the listing's range at both ends, so the URL carries both bounds
+  const bounds = { min: prices[1], max: prices[prices.length - 2] }
+
   await openFilterDrawer(page)
   await categoryPage.priceSection(page).click()
-  const minField = categoryPage.priceField(page, 'priceMin')
-  const maxField = categoryPage.priceField(page, 'priceMax')
-  await expect(minField).toBeVisible()
-  // Test data, not a check: the range the listing offers, in whole units of its currency
-  const low = Number(await minField.getAttribute('min'))
-  const high = Number(await minField.getAttribute('max'))
-  const third = (high - low) / 3
-  const min = Math.ceil(low + third)
-  const max = Math.floor(high - third)
-  expect(min, `a whole amount inside ${low}–${high}`).toBeLessThan(max)
-
-  for (const [field, amount, param] of [
-    [minField, min, SEARCH_PARAM_PRICE_MIN],
-    [maxField, max, SEARCH_PARAM_PRICE_MAX],
+  for (const [bound, param, amount] of [
+    ['priceMin', SEARCH_PARAM_PRICE_MIN, bounds.min],
+    ['priceMax', SEARCH_PARAM_PRICE_MAX, bounds.max],
   ] as const) {
-    await field.fill(String(amount))
-    await field.press('Enter')
+    const field = categoryPage.priceField(page, bound)
     // Two fraction digits, as toCents() reads them
-    await expect(page).toHaveURL(withSearchParam(param, String(amount * 100)))
+    await field.fill((amount / 100).toFixed(2))
+    await field.press('Enter')
+    await expect(page).toHaveURL(withSearchParam(param, String(amount)))
   }
   await closeFilterDrawer(page)
-  return { min: min * 100, max: max * 100 }
+  return bounds
 }
 
 /** Checks every listed product, and at least one, shows a price within `bounds`. */
@@ -641,7 +648,7 @@ export async function expectSortedByPrice(
     .toBe(true)
 }
 
-/** Checks the listed products' names, at least two, are in alphabetical order in the run's language (reversed for `name-desc`). */
+/** Checks the listed products' names, at least two, are in alphabetical order in the run's language (reversed for `name-desc`), punctuation and spaces aside: platforms collate those differently. */
 export async function expectSortedByName(
   page: Page,
   option: typeof SORT_OPTIONS.NAME_ASC | typeof SORT_OPTIONS.NAME_DESC
@@ -659,6 +666,7 @@ export async function expectSortedByName(
               direction *
                 name.localeCompare(names[index - 1], LOCALE, {
                   sensitivity: 'base',
+                  ignorePunctuation: true,
                 }) >=
                 0
           )

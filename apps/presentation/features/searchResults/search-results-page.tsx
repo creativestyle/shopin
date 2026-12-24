@@ -6,6 +6,7 @@ import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { ErrorDisplay } from '@/components/ui/error-display'
 import { StandardContainer } from '@/components/ui/standard-container'
 import { PageErrorState } from '@/components/page-error-state'
+import { LISTING_HEADING_ID } from '@/features/productCollection/listing-heading'
 import { getPageError } from '@/lib/error-translation-keys'
 import { HttpError } from '@/lib/error-utils'
 import { getSearchResults } from './get-search-results'
@@ -51,7 +52,11 @@ export async function SearchResultsPage({
         className='pb-4'
       />
 
-      <h1 className='mb-6 flex flex-col items-center text-center wrap-anywhere lg:block'>
+      <h1
+        id={LISTING_HEADING_ID}
+        tabIndex={-1}
+        className='mb-6 flex flex-col items-center text-center wrap-anywhere outline-none lg:block'
+      >
         <span className='text-base font-normal text-gray-500'>
           {t('titlePrefix')}{' '}
         </span>
