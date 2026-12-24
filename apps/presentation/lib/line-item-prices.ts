@@ -1,25 +1,14 @@
 import type { LineItemResponse } from '@core/contracts/cart/cart'
 
-/**
- * Calculate item prices (total and original if discounted).
- * Returns both the total price (discounted or regular) and the original total price
- * if the item is discounted (for discount display).
- */
-export function calculateItemPrices(item: LineItemResponse): {
-  totalPrice: number
-  originalPrice: number | undefined
-} {
-  const totalPrice =
-    (item.price.discountedPriceInCents ?? item.price.regularPriceInCents) *
-    item.quantity
-
+/** The line total the platform charges, and the full one it is reduced from, if any. */
+export function calculateItemPrices({ total }: LineItemResponse) {
   // A discount to 0 (free) is still a discount: compare with undefined, not truthiness.
-  const originalPrice =
-    item.price.discountedPriceInCents !== undefined
-      ? item.price.regularPriceInCents * item.quantity
-      : undefined
-
-  return { totalPrice, originalPrice }
+  return total.discountedPriceInCents === undefined
+    ? { totalPrice: total.regularPriceInCents, originalPrice: undefined }
+    : {
+        totalPrice: total.discountedPriceInCents,
+        originalPrice: total.regularPriceInCents,
+      }
 }
 
 /**

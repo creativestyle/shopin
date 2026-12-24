@@ -19,6 +19,7 @@ import {
 } from '../test-hooks'
 
 const price = { regularPriceInCents: 100, currency: 'EUR' }
+const priced = { price, total: price }
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** A placed order of one line of 2, in the mock's store, with a requested return of one if asked. */
@@ -31,7 +32,13 @@ function placed(returned = false): OrderResponse {
     createdAt: '2026-01-01T00:00:00.000Z',
     orderState: 'Open',
     lineItems: [
-      { id: 'line-1', productId: 'p-1', name: 'Product', quantity: 2, price },
+      {
+        id: 'line-1',
+        productId: 'p-1',
+        name: 'Product',
+        quantity: 2,
+        ...priced,
+      },
     ],
     subtotal: price,
     grandTotal: price,
