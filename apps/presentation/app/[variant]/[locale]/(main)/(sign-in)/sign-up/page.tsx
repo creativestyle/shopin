@@ -60,7 +60,7 @@ export default async function Page({
           </h1>
           <div className='flex w-full flex-col gap-6'>
             <SignUpFormWithRedirect />
-            <SocialSignIn />
+            <SocialSignIn terms />
           </div>
         </div>
       </StandardContainer>

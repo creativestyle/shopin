@@ -49,7 +49,7 @@ async function guestWithCartLine(productId = 'p-guest') {
       assert.equal(started.status, 200, JSON.stringify(started.body))
       const page = new URL(started.body.url, 'http://bff.test/bff/')
       const state = page.searchParams.get('state')
-      const query = new URLSearchParams({ state, email })
+      const query = new URLSearchParams({ state, email, firstName: 'Social' })
       if (verified) {
         query.set('verified', 'true')
       }
@@ -116,8 +116,9 @@ test(
     assert.equal(response.status, 200, JSON.stringify(response.body))
     const me = await shopper.me()
     assert.match(me.id, /^mock-customer-/)
-    assert.equal(me.email, email)
-    assert.equal(me.isEmailVerified, false)
+    // the unverified address is not the customer's; neither is the stand-in it got, which never leaves the BFF
+    assert.equal(me.email, '')
+    assert.equal(me.firstName, 'Social')
     assert.deepEqual(await shopper.cart(), ['p-guest'])
 
     // the next sign-in, now verified, finds the same customer by the provider's subject
@@ -165,12 +166,146 @@ test(
 
     const forged = await shopper.complete({ ...params, state: 'forged' })
     assert.equal(forged.status, 400)
-    // the forged attempt used up the start: the genuine answer finds none waiting
-    assert.equal((await shopper.complete(params)).status, 400)
     assert.equal((await shopper.me()).email, undefined)
+    // another answer leaves the start waiting: the genuine one completes it, once
+    assert.equal((await shopper.complete(params)).status, 200)
+    assert.equal((await shopper.complete(params)).status, 400)
 
     const other = await guestWithCartLine()
     const elsewhere = await shopper.consent(uniqueEmail(), true)
     assert.equal((await other.complete(elsewhere)).status, 400)
+  }
+)
+
+/** The shopper's answers of the BFF so far, as one text: none may hold a stand-in address. */
+const STAND_IN = /unverified\.invalid/i
+
+test(
+  'an unverified sign-in never takes the address: its owner signs up with it later, and each keeps an account and a cart of their own',
+  CASES,
+  async () => {
+    const email = uniqueEmail()
+    const first = await guestWithCartLine('p-first')
+    assert.equal((await first.signIn(email, false)).status, 200)
+    const firstId = (await first.me()).id
+
+    const owner = browser(server)
+    const registered = await owner.send('post', '/bff/auth/register', {
+      firstName: 'Owner',
+      lastName: 'Real',
+      email,
+      password: PASSWORD,
+      acceptTerms: true,
+    })
+    assert.equal(registered.status, 200, JSON.stringify(registered.body))
+    await owner.send('post', '/bff/auth/confirm-email', {
+      tokenValue: registered.body.emailToken,
+    })
+    assert.equal(
+      (
+        await owner.send('post', '/bff/auth/login', {
+          email,
+          password: PASSWORD,
+        })
+      ).status,
+      200
+    )
+    await owner.send('post', '/bff/cart/items', { productId: 'p-owner' })
+    const ownerMe = (await owner.send('get', '/bff/customer/me')).body
+    assert.notEqual(ownerMe.id, firstId)
+    assert.equal(ownerMe.email, email)
+
+    // the first person's next sign-in, still unverified, opens their own account, not the owner's
+    const again = await guestWithCartLine('p-again')
+    assert.equal((await again.signIn(email, false)).status, 200)
+    assert.equal((await again.me()).id, firstId)
+    assert.deepEqual((await again.cart()).sort(), ['p-again', 'p-first'])
+    assert.deepEqual(
+      (await owner.send('get', '/bff/cart')).body.lineItems.map(
+        ({ productId }) => productId
+      ),
+      ['p-owner']
+    )
+    // the same person at the provider, the address verified there since, keeps their own account
+    const verified = await guestWithCartLine('p-verified')
+    assert.equal((await verified.signIn(email, true)).status, 200)
+    assert.equal((await verified.me()).id, firstId)
+  }
+)
+
+test(
+  'two first unverified sign-ins of one person at once get one customer',
+  CASES,
+  async () => {
+    const email = uniqueEmail()
+    const a = await guestWithCartLine('p-a')
+    const b = await guestWithCartLine('p-b')
+    const [answerA, answerB] = [
+      await a.consent(email, false),
+      await b.consent(email, false),
+    ]
+
+    const statuses = (
+      await Promise.all([a.complete(answerA), b.complete(answerB)])
+    ).map(({ status }) => status)
+
+    assert.deepEqual(statuses, [200, 200])
+    assert.equal((await a.me()).id, (await b.me()).id)
+  }
+)
+
+test(
+  'the stand-in address is in no answer: the sign-in, the customer read and updated, an order and its list',
+  CASES,
+  async () => {
+    const shopper = await guestWithCartLine('p-order')
+    const answers = []
+    const keep = (response) => {
+      answers.push(JSON.stringify(response.body))
+      return response
+    }
+    keep(await shopper.signIn(uniqueEmail(), false))
+    keep(await shopper.send('get', '/bff/customer/me'))
+    keep(
+      await shopper.send('put', '/bff/customer/me', {
+        firstName: 'Renamed',
+        lastName: 'Shopper',
+      })
+    )
+    keep(await shopper.send('get', '/bff/cart'))
+    keep(
+      await shopper.send('put', '/bff/cart/billing-address', {
+        firstName: 'Renamed',
+        lastName: 'Shopper',
+        email: 'typed@example.com',
+        streetName: 'Main Street',
+        postalCode: '10115',
+        city: 'Berlin',
+        country: 'DE',
+      })
+    )
+    await shopper.send('put', '/bff/payment/method', {
+      paymentMethodId: 'invoice',
+      provider: 'mocked',
+      paymentMethodName: 'Invoice',
+    })
+    const started = keep(await shopper.send('post', '/bff/payment/initiate'))
+    assert.equal(started.status, 201, JSON.stringify(started.body))
+    const back = keep(
+      await shopper.send('post', '/bff/payment/return', {
+        paymentId: started.body.paymentLink.split('/').pop(),
+        params: { result: 'paid' },
+      })
+    )
+    assert.equal(back.body.status, 'paid')
+    const order = keep(
+      await shopper.send('get', `/bff/order/${back.body.orderId}`)
+    )
+    assert.equal(order.body.email, 'typed@example.com')
+    keep(await shopper.send('get', '/bff/order'))
+
+    for (const answer of answers) {
+      assert.doesNotMatch(answer, STAND_IN)
+    }
   }
 )

@@ -36,19 +36,29 @@ export class SocialSignInCookie {
     )
   }
 
-  /** The started sign-in, once: the cookie is cleared. None when it is missing, expired or tampered with. */
-  async take(): Promise<StartedSocialSignIn | undefined> {
+  /**
+   * The started sign-in this answer `matches`, once: the cookie is cleared. An answer that does not match leaves it
+   * waiting for its own; one that cannot be read (missing, expired, tampered with) is cleared.
+   */
+  async take(
+    matches: (started: StartedSocialSignIn) => boolean
+  ): Promise<StartedSocialSignIn | undefined> {
     const value = this.cookieService.getCookie(COOKIE_NAME)
     if (value === undefined) {
       return undefined
     }
-    this.cookieService.clearCookie(COOKIE_NAME)
+    let started: StartedSocialSignIn | undefined
     try {
-      return StartedSchema.parse(
+      started = StartedSchema.parse(
         SealedSchema.parse(await this.tokenEncryptionService.decrypt(value))
       )
     } catch {
+      started = undefined
+    }
+    if (started && !matches(started)) {
       return undefined
     }
+    this.cookieService.clearCookie(COOKIE_NAME)
+    return started
   }
 }

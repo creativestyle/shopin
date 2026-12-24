@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { LoginForm } from '@/features/auth/auth-login-form'
+import { SocialSignIn } from '@/features/auth/auth-social-sign-in'
 import { useCustomer } from '@/features/customer/customer-use-customer'
 import { setReturnTo } from '@/lib/return-to'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
@@ -46,8 +47,9 @@ export function CheckoutAccountSelection() {
           </h2>
         </div>
 
-        <div className='w-full max-w-112'>
+        <div className='flex w-full max-w-112 flex-col gap-6'>
           <LoginForm onSuccess={redirectToBilling} />
+          <SocialSignIn returnTo='/checkout/billing' />
         </div>
       </div>
 

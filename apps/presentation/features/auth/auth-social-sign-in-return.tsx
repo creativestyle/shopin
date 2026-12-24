@@ -10,7 +10,10 @@ import { useStoreConfig } from '@/features/store-config/store-config-provider'
 import { HttpError } from '@/lib/error-utils'
 import { setReturnTo } from '@/lib/return-to'
 import { useCompleteSocialSignIn } from './hooks/use-social-sign-in'
-import { takeSocialSignInReturnTo } from './lib/social-sign-in-return-to'
+import {
+  readSocialSignInReturnTo,
+  rememberSocialSignInReturnTo,
+} from './lib/social-sign-in-return-to'
 
 /**
  * The shopper back from a social provider: the BFF signs the provider's answer in. Signed in, it goes where the
@@ -33,12 +36,14 @@ export function SocialSignInReturn({ provider }: { provider: string }) {
       ?.name ?? provider
 
   const complete = useEffectEvent(async () => {
-    const returnTo = takeSocialSignInReturnTo()
+    // Kept until signed in: a reload after a failure still knows where to go
+    const returnTo = readSocialSignInReturnTo()
     const result = await completeSocialSignInMutation.mutateAsync({
       provider,
       params: Object.fromEntries(searchParams),
     })
     if (result.success && result.data.success) {
+      rememberSocialSignInReturnTo(null)
       addToast({ type: 'success', children: tSignIn('success') })
       router.replace(returnTo ?? '/account')
       return

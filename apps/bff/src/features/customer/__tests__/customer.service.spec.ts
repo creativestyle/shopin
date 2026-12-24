@@ -55,3 +55,47 @@ describe('CustomerService.revokeSession', () => {
     expect(logout).toHaveBeenCalledWith(tokens)
   })
 })
+
+describe('a customer with a stand-in address', () => {
+  const standIn = { id: 'c1', email: 'a1b2@unverified.invalid', firstName: 'A' }
+  const service = new CustomerService({
+    getServices: () => ({
+      customerService: {
+        getCurrentCustomer: async () => standIn,
+        updateCustomer: async () => standIn,
+      },
+    }),
+  } as never)
+
+  it('is answered without an address, on read and on update', async () => {
+    await expect(service.getCurrentCustomer()).resolves.toEqual({
+      ...standIn,
+      email: '',
+    })
+    await expect(
+      service.updateCustomer({ firstName: 'A', lastName: 'B' })
+    ).resolves.toEqual({ ...standIn, email: '' })
+  })
+
+  it('a customer with an address of their own keeps it', async () => {
+    const own = { id: 'c2', email: 'ada@example.com' }
+    const plain = new CustomerService({
+      getServices: () => ({
+        customerService: { getCurrentCustomer: async () => own },
+      }),
+    } as never)
+
+    await expect(plain.getCurrentCustomer()).resolves.toEqual(own)
+  })
+
+  it('nobody can change their address to a stand-in', async () => {
+    const { service } = createService({ id: 'c1' })
+
+    await expect(
+      service.changeCustomerEmail({
+        email: 'a1b2@Unverified.Invalid',
+        currentPassword: 'secret123',
+      })
+    ).rejects.toMatchObject({ status: 400 })
+  })
+})

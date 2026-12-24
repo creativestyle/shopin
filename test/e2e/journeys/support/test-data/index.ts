@@ -163,6 +163,8 @@ export const BFF_ROUTES = {
   forgotPassword: 'auth/forgot-password',
   resetPassword: 'auth/reset-password',
   signOut: 'auth/logout',
+  /** The storefront's return page hands the provider's answer here. */
+  socialSignInComplete: 'auth/social/[^/]+/complete',
 }
 
 export const ROUTES = {

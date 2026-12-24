@@ -4,8 +4,17 @@ import { initRouteContext } from '@/lib/request-context/route-context'
 import { StandardContainer } from '@/components/ui/standard-container'
 import { SocialSignInReturn } from '@/features/auth/auth-social-sign-in-return'
 
-// The provider's one-time answer is in this page's URL: nothing it loads may learn it
-export const metadata: Metadata = { referrer: 'no-referrer' }
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ variant: string; locale: string }>
+}): Promise<Metadata> {
+  const { variant, locale } = await params
+  initRouteContext({ variant, locale })
+  const t = await getTranslations({ locale, namespace: 'account.socialSignIn' })
+  // The provider's one-time answer is in this page's URL: nothing it loads may learn it
+  return { title: t('title'), referrer: 'no-referrer' }
+}
 
 /** Where a social provider returns the shopper (SOCIAL_SIGN_IN_RETURN_PATH in @config/constants). */
 export default async function Page({

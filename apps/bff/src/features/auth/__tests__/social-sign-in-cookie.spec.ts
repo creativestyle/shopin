@@ -1,4 +1,7 @@
-import { SocialSignInCookie } from '../social-sign-in-cookie'
+import {
+  SocialSignInCookie,
+  type StartedSocialSignIn,
+} from '../social-sign-in-cookie'
 
 // Reversible stand-in for the JWE (jose is ESM-only and not loadable here); the boot test uses the real one
 const seal = (claims: object) =>
@@ -45,9 +48,22 @@ describe('SocialSignInCookie', () => {
       expect.objectContaining(STARTED),
       600_000
     )
-    await expect(cookie.take()).resolves.toEqual(STARTED)
+    await expect(cookie.take(() => true)).resolves.toEqual(STARTED)
     expect(jar.has('social_sign_in')).toBe(false)
-    await expect(cookie.take()).resolves.toBeUndefined()
+    await expect(cookie.take(() => true)).resolves.toBeUndefined()
+  })
+
+  it('leaves the started sign-in waiting for an answer that does not match it', async () => {
+    const { cookie, jar } = createCookie()
+    await cookie.write(STARTED)
+    const matches = jest.fn(
+      (started: StartedSocialSignIn) => started.state === 'other'
+    )
+
+    await expect(cookie.take(matches)).resolves.toBeUndefined()
+    expect(matches).toHaveBeenCalledWith(STARTED)
+    expect(jar.has('social_sign_in')).toBe(true)
+    await expect(cookie.take(() => true)).resolves.toEqual(STARTED)
   })
 
   it.each([
@@ -60,7 +76,7 @@ describe('SocialSignInCookie', () => {
   ])('reads nothing from a cookie %s, and clears it', async (_, value) => {
     const { cookie, jar } = createCookie(value)
 
-    await expect(cookie.take()).resolves.toBeUndefined()
+    await expect(cookie.take(() => true)).resolves.toBeUndefined()
     expect(jar.has('social_sign_in')).toBe(false)
   })
 })

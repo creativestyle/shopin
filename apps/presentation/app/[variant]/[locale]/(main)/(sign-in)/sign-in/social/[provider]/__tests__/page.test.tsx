@@ -1,10 +1,12 @@
 import { render, screen } from '@testing-library/react'
 import { SOCIAL_SIGN_IN_RETURN_PATH } from '@config/constants'
-import Page, { metadata } from '../page'
+import Page, { generateMetadata } from '../page'
 
 jest.mock('next-intl/server', () => ({
-  getTranslations: jest.fn((ns: string) =>
-    Promise.resolve((key: string) => `${ns}.${key}`)
+  getTranslations: jest.fn((ns: string | { namespace: string }) =>
+    Promise.resolve(
+      (key: string) => `${typeof ns === 'string' ? ns : ns.namespace}.${key}`
+    )
   ),
 }))
 jest.mock('@/lib/request-context/route-context', () => ({
@@ -34,8 +36,15 @@ describe('Social sign-in return page', () => {
     expect(screen.getByText('completing acme-id')).toBeInTheDocument()
   })
 
-  it("sends no referrer: the provider's one-time answer is in its URL", () => {
-    expect(metadata.referrer).toBe('no-referrer')
+  it("is titled after its heading, and sends no referrer: the provider's one-time answer is in its URL", async () => {
+    await expect(
+      generateMetadata({
+        params: Promise.resolve({ variant: '~d', locale: 'en' }),
+      })
+    ).resolves.toEqual({
+      title: 'account.socialSignIn.title',
+      referrer: 'no-referrer',
+    })
   })
 
   it('sits where the BFF tells providers to return to', () => {

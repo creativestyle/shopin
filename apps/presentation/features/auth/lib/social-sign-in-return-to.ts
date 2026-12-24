@@ -17,12 +17,10 @@ export function rememberSocialSignInReturnTo(returnTo: string | null): void {
   }
 }
 
-/** The page the social sign-in started from asked to return to, once; none when it asked nothing. */
-export function takeSocialSignInReturnTo(): string | null {
+/** The page the social sign-in started from asked to return to; it stays until the sign-in succeeds or a new one starts. */
+export function readSocialSignInReturnTo(): string | null {
   try {
-    const returnTo = sessionStorage.getItem(RETURN_TO_KEY)
-    sessionStorage.removeItem(RETURN_TO_KEY)
-    return sanitizeReturnTo(returnTo)
+    return sanitizeReturnTo(sessionStorage.getItem(RETURN_TO_KEY))
   } catch {
     return null
   }

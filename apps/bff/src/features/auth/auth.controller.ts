@@ -262,13 +262,13 @@ export class AuthController {
           req,
           'social_login',
           async () => {
-            // Once: a second answer for the same start is refused
-            const started = await this.socialSignInCookie.take()
-            if (
-              !started ||
-              started.provider !== provider ||
-              !sameState(started.state, params.state)
-            ) {
+            // Once: a second answer for the same start is refused; another answer leaves it waiting
+            const started = await this.socialSignInCookie.take(
+              (waiting) =>
+                waiting.provider === provider &&
+                sameState(waiting.state, params.state)
+            )
+            if (!started) {
               throw new BadRequestException(
                 'No social sign-in of this browser is waiting for this answer'
               )

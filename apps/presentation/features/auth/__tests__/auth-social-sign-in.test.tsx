@@ -6,7 +6,7 @@ import { expectNoAxeViolations } from '@/test-utils/axe'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
 import { SocialSignIn } from '../auth-social-sign-in'
 import { openProviderPage } from '../lib/provider-page'
-import { takeSocialSignInReturnTo } from '../lib/social-sign-in-return-to'
+import { readSocialSignInReturnTo } from '../lib/social-sign-in-return-to'
 
 jest.unmock('next-intl')
 
@@ -85,7 +85,63 @@ describe('SocialSignIn', () => {
 
     expect(mockStart).toHaveBeenCalledWith('acme-id')
     expect(openProviderPage).toHaveBeenCalledWith('mock-auth/consent?state=s')
-    expect(takeSocialSignInReturnTo()).toBe('/checkout')
+    expect(readSocialSignInReturnTo()).toBe('/checkout')
+  })
+
+  it("returns where its caller says, before the page's own returnTo", async () => {
+    mockSearchParams = new URLSearchParams('returnTo=%2Fcart')
+    mockStart.mockResolvedValue({
+      success: true,
+      data: { url: 'https://p.example/' },
+    })
+    renderInLocale(<SocialSignIn returnTo='/checkout/billing' />, 'en')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Continue with Other' })
+    )
+
+    expect(readSocialSignInReturnTo()).toBe('/checkout/billing')
+  })
+
+  it.each([
+    [
+      'en',
+      'By continuing with a provider, you accept the terms and conditions and confirm that you have been informed about the privacy policy.',
+      'terms and conditions',
+      'privacy policy',
+    ],
+    [
+      'de',
+      'Wenn Sie mit einem Anbieter fortfahren, akzeptieren Sie die AGB und bestätigen, auf die Datenschutzerklärung hingewiesen worden zu sein.',
+      'AGB',
+      'Datenschutzerklärung',
+    ],
+  ] as const)(
+    'at sign-up names the terms and the privacy policy beside the buttons (%s)',
+    (locale, sentence, terms, privacy) => {
+      renderInLocale(<SocialSignIn terms />, locale)
+
+      expect(
+        screen.getByText(
+          (_, element) =>
+            element?.tagName === 'P' && element.textContent === sentence
+        )
+      ).toBeVisible()
+      expect(screen.getByRole('link', { name: terms })).toHaveAttribute(
+        'href',
+        '/terms'
+      )
+      expect(screen.getByRole('link', { name: privacy })).toHaveAttribute(
+        'href',
+        '/privacy'
+      )
+    }
+  )
+
+  it('names no terms at sign-in', () => {
+    renderInLocale(<SocialSignIn />, 'en')
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('starts from the keyboard, once however often it is pressed, and says it is busy', async () => {

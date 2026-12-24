@@ -321,6 +321,7 @@ export interface CustomerLinkService {
   findByEmail(
     email: string
   ): Promise<{ id: string; emailVerified: boolean } | null>
+  /** For an unverified address, `identity.email` is a stand-in at `UNVERIFIED_EMAIL_DOMAIN`: store it as it is */
   create(identity: Identity, externalId: string): Promise<{ id: string }>
   attachExternalId(customerId: string, externalId: string): Promise<void>
   /**

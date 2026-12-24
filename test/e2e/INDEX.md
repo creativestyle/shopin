@@ -77,6 +77,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a new password answering 404 says customer accounts are not available, without technical detail
   - sign-out answering 404 says customer accounts are not available, without technical detail
 
+#### journeys/auth/social-sign-in.fault.spec.ts
+
+- **Social sign-in the BFF fails**
+  - a social sign-in from checkout whose completion failed finishes on a reload, back at checkout
+
 #### journeys/auth/social-sign-in.spec.ts
 
 - **Social sign-in**
@@ -84,6 +89,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a guest signs in with an e-mail address the provider verified to the account that has it, the guest's line beside the account's
   - a guest signs up with an unverified e-mail address no account has and gets a new account, with the guest's line
   - an unverified e-mail address an account has is refused with the reason, and the guest keeps the line
+  - a guest continues with a provider from checkout's sign-in step and comes back to checkout with the cart
+  - a customer whose address the provider did not verify types one at checkout and orders with it, shown no stand-in address
 
 #### journeys/browse/browse-to-cart.spec.ts
 
@@ -533,6 +540,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `resetPasswordThroughLink(page, token, password)` — Opens a password reset link, sets `password` and waits for sign-in to confirm the reset.
 - `socialSignIn`: `buttons`, `continueWith`, `accountExists`, `failed`, `backToSignIn` — Social sign-in on the sign-in and sign-up pages, and the page a provider sends the shopper back to.
 - `expectSocialProviders(page, providers)` — Checks the open sign-in or sign-up page offers a "Continue with" button for each of `providers`, in their order, and no other.
+- `expectNoStandInAddress(page)` — Checks the open page shows no stand-in address: not in its text, not in a field.
 - `testProviderPage`: `email`, `firstName`, `lastName`, `verified`, `continue`, `cancel` — The mock sign-in's test provider's consent page: an imitation of a foreign page, its copy not translated.
 - `consentWithTestProvider(page, { email, emailVerified, name, })` — From the open sign-in or sign-up page, continues with the mock's test provider and consents there as `email`, the provider having verified it or not, with `name` when given. The provider then sends the shopper back to the shop.
 - `cancelAtTestProvider(page)` — Cancels on the mock's test provider's consent page, reached from the open sign-in or sign-up page.
@@ -637,7 +645,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `FORGED_HOST` — A host no site lists, sent as x-forwarded-host the way a client could forge it.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token`, `socialProvider` — Ids routes only need to carry, never ones a backend must know.
-- `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute`, `signIn`, `signUp`, `confirmEmail`, `forgotPassword`, `resetPassword`, `signOut` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
+- `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute`, `signIn`, `signUp`, `confirmEmail`, `forgotPassword`, `resetPassword`, `signOut`, `socialSignInComplete` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
 - `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `unknownCategory`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`, `socialSignInReturn`
 - `SIGN_IN_ROUTES` — The sign-in, sign-up, password and account pages: a shop without sign-in has none of them.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.

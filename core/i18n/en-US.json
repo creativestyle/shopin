@@ -592,10 +592,13 @@
       "redirecting": "Continuing with {provider}...",
       "title": "Signing in",
       "signingIn": "Signing you in with {provider}...",
+      "termsPrefix": "By continuing with a provider, you accept the ",
+      "termsMiddle": " and confirm that you have been informed about the ",
+      "termsSuffix": ".",
       "errors": {
-        "startFailed": "Signing in with {provider} is not available right now. Please try again later or sign in with your e-mail address.",
-        "failed": "Signing in with {provider} did not work. Please try again or sign in with your e-mail address.",
-        "accountExists": "An account with this e-mail address already exists. Please sign in with your e-mail address and password."
+        "startFailed": "Signing in with {provider} is not available right now. Please try again later or sign in with your email address.",
+        "failed": "Signing in with {provider} did not work. Please try again or sign in with your email address.",
+        "accountExists": "An account with this email address already exists. Please sign in the way you did before."
       }
     }
   },

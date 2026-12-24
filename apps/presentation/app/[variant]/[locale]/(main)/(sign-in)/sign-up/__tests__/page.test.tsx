@@ -47,7 +47,9 @@ jest.mock('../sign-up-form-with-redirect', () => ({
 }))
 
 jest.mock('@/features/auth/auth-social-sign-in', () => ({
-  SocialSignIn: () => <section aria-label='social sign-in' />,
+  SocialSignIn: ({ terms }: { terms?: boolean }) => (
+    <section aria-label={terms ? 'social sign-in' : 'without terms'} />
+  ),
 }))
 
 const NS = 'account.signUp'

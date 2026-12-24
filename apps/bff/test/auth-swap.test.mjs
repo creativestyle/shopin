@@ -362,7 +362,7 @@ test(
       ['guest-product']
     )
 
-    // an unverified address nobody has: a new customer
+    // an unverified address nobody has: a new customer, the address not stored on it (a stand-in, never answered)
     const other = browser()
     const otherEmail = `other-${email}`
     await socialSignIn(other, {
@@ -371,7 +371,7 @@ test(
       emailVerified: false,
     })
     const newCustomer = (await other.get('/bff/customer/me')).body
-    assert.equal(newCustomer.email, otherEmail)
+    assert.equal(newCustomer.email, '')
     assert.notEqual(newCustomer.id, customer.body.id)
   }
 )

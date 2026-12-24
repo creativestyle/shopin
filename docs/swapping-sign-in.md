@@ -36,17 +36,32 @@ The flow is an OAuth 2.0 / OpenID Connect redirect:
 2. The provider sends the shopper back to the storefront's return page with its answer in the query.
 3. The return page sends the whole query to `POST /bff/auth/social/<id>/complete`. That request comes from the
    storefront's own page, so it carries the session cookie, which a redirect from the provider's site would not
-   (`SameSite=Strict`). The BFF clears the cookie, refuses an answer whose `state` is not the one this browser started
-   with (400), and calls `complete`. The sign-in then goes on as a password sign-in does: the same session cookie,
-   and the guest's cart becomes the customer's.
+   (`SameSite=Strict`). The BFF refuses an answer whose `state` is not the one this browser started with (400) and
+   leaves the started sign-in waiting for its own answer; the matching answer clears the cookie, so it signs in once.
+   The sign-in then goes on as a password sign-in does: the same session cookie, and the guest's cart becomes the
+   customer's.
 
-`complete` gets `link`, which answers the commerce customer the shop links the identity to. A social sign-in is linked
-by the same rule as any other sign-in, with one difference: an unverified e-mail no customer has gets a new customer
-instead of a refusal. An e-mail a customer already has is linked only when the provider verified it and the customer
-confirmed it; otherwise the sign-in is refused with 409 (`ConflictException`). It is never linked, and a platform such
-as commercetools keeps one customer per e-mail, so no second customer is made either. An outside sign-in returns the
-identity and the BFF links it. A platform's own sign-in calls `link` first, signs that customer in and hands it over, so
-the platform's guest session is taken over as at its password sign-in.
+`complete` gets `link`, which answers the commerce customer the shop links the identity to. An outside sign-in returns
+the identity and the BFF links it. A platform's own sign-in calls `link` first, signs that customer in and hands it
+over, so the platform's guest session is taken over as at its password sign-in. A social sign-in is linked by the same
+rule as any other sign-in, with two differences:
+
+- **An unverified e-mail address no customer has gets a new customer** instead of a refusal. The address is never
+  stored on it: whoever owns it must stay free to sign up with it, and an account holding it would be theirs after a
+  password reset, with the first person still signing in through the provider. The customer gets a stand-in address
+  instead, `<first 40 hex digits of the SHA-256 of the external id>@unverified.invalid` (`.invalid` is reserved and
+  never delivers). Being derived from the external id, two first sign-ins at once collide on it, and the second finds
+  the first one's customer. The BFF answers such a customer without an address (`email: ''`), so the storefront shows
+  none and checkout asks for one, as for a guest; an order takes the address typed at checkout. The BFF refuses a
+  sign-up with a stand-in address and sends no password reset or confirmation to one. In the commerce platform's back
+  office (Merchant Center on commercetools) the merchant sees the customer with the stand-in address, unverified, the
+  provider's id as external id and, on commercetools, the `ExternalAuth` mode: it has no password. The same person
+  keeps signing in to that account, also once the provider has verified the address; adding a proven address to it
+  is not built yet.
+- **An address a customer already has is never linked unless both sides verified it** (the provider the address, the
+  customer their account); otherwise the sign-in is refused with 409 (`ConflictException`), and no second customer is
+  made for the address. The issue asked for a new customer here; a shopper who already has an account would then land
+  in an empty second one, so the shop refuses and asks them to sign in the way they did before.
 
 `socialSignInContract` from `@core/integration-kit/testing` checks a port's providers and, for each, a sign-in
 whose e-mail the provider verified and one whose it did not. Each must report `emailVerified` as the provider does,
@@ -60,7 +75,20 @@ An integration for a real provider needs:
 - `complete`: the code exchanged at the token endpoint with the verifier; the ID token's signature, issuer,
   audience, expiry and nonce checked; the identity from its `sub`, `email` and `email_verified`; and tokens the BFF
   can keep and refresh through `refreshTokenService`;
-- `<FRONTEND_URL>/sign-in/social/<id>` registered at the provider as the redirect URI.
+- `<FRONTEND_URL>/sign-in/social/<id>` registered at the provider as the redirect URI. The return page reads the query
+  only. A provider that answers with a POST (Sign in with Apple does, `response_mode=form_post`, as soon as it is asked
+  for the name or the address, and accepts no `localhost` redirect URI) needs a route of its own on the BFF registered
+  as its redirect URI: it takes the POST, answers 303 to the `redirectUri` it was given with `code`, `state` or `error`
+  in the query, and the integration exchanges the code with the URI it registered. Apple's `user` field is unsigned
+  and comes only at the first authorization: take the name from it at most, the address and `email_verified` from the
+  ID token;
+- no confirmation token in the BFF's answers. Today sign-up and "resend verification email" return it (a stand-in
+  until an e-mail service sends it), so anyone can confirm an address they do not own, and a provider's verified
+  address would then link to that account. Offer no real provider in a shop with password accounts until the token
+  goes out by e-mail only.
+
+Social sign-in works on one site: the redirect URI is on `FRONTEND_URL`, so a shopper on another host of `SITE_URLS`
+returns to a host without their cookies.
 
 ## The guest's cart
 

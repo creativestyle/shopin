@@ -107,6 +107,19 @@ describe('SocialSignInReturn', () => {
     expect(sessionStorage.length).toBe(0)
   })
 
+  it('refused, keeps where to go: a reload of the page that then signs in still goes there', async () => {
+    rememberSocialSignInReturnTo('/checkout')
+
+    const failed = await returnWith('code=c&state=s', {
+      success: false,
+      error: new Error('503'),
+    })
+    failed.unmount()
+    await returnWith('code=c&state=s', signedIn)
+
+    expect(mockReplace).toHaveBeenCalledWith('/checkout')
+  })
+
   it('signed in without a page to return to, goes to the account', async () => {
     await returnWith('code=c&state=s', signedIn)
 
@@ -117,17 +130,17 @@ describe('SocialSignInReturn', () => {
     [
       409,
       'en',
-      'An account with this e-mail address already exists. Please sign in with your e-mail address and password.',
+      'An account with this email address already exists. Please sign in the way you did before.',
     ],
     [
       409,
       'de',
-      'Für diese E-Mail-Adresse gibt es bereits ein Konto. Bitte melden Sie sich mit Ihrer E-Mail-Adresse und Ihrem Passwort an.',
+      'Für diese E-Mail-Adresse gibt es bereits ein Konto. Bitte melden Sie sich so an wie beim letzten Mal.',
     ],
     [
       400,
       'en',
-      'Signing in with Acme ID did not work. Please try again or sign in with your e-mail address.',
+      'Signing in with Acme ID did not work. Please try again or sign in with your email address.',
     ],
     [
       401,

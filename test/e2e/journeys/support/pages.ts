@@ -1692,6 +1692,20 @@ export async function expectSocialProviders(page: Page, providers: string[]) {
   )
 }
 
+/** The stand-in address a customer gets for an e-mail address their social provider did not verify. */
+const STAND_IN_ADDRESS = /@unverified\.invalid/i
+
+/** Checks the open page shows no stand-in address: not in its text, not in a field. */
+export async function expectNoStandInAddress(page: Page) {
+  await expect(page.locator('body')).not.toContainText(STAND_IN_ADDRESS)
+  const values = await page
+    .locator('input, textarea')
+    .evaluateAll((fields) =>
+      fields.map((field) => (field as HTMLInputElement).value)
+    )
+  expect(values.filter((value) => STAND_IN_ADDRESS.test(value))).toEqual([])
+}
+
 /** The mock sign-in's test provider's consent page: an imitation of a foreign page, its copy not translated. */
 export const testProviderPage = {
   email: (page: Page) =>

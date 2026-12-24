@@ -1,6 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import type { LoginRequest, LoginResponse } from '@core/contracts/auth/login'
-import type { SignInResult } from '@core/contracts/auth/identity'
+import {
+  isUnverifiedStandIn,
+  type SignInResult,
+} from '@core/contracts/auth/identity'
 import type {
   RegisterRequest,
   RegisterResponse,
@@ -113,6 +120,10 @@ export class AuthService {
   }
 
   async register(registerRequest: RegisterRequest): Promise<RegisterResponse> {
+    // Stand-in addresses belong to social sign-ins: nobody signs up with one
+    if (isUnverifiedStandIn(registerRequest.email)) {
+      throw new BadRequestException('This email address cannot be used')
+    }
     const { registerService } = this.dataSourceFactory.getAuthServices()
     const registerResult = await registerService.register(registerRequest)
 
@@ -159,8 +170,10 @@ export class AuthService {
   async forgotPassword(
     forgotPasswordRequest: ForgotPasswordRequest
   ): Promise<ForgotPasswordResponse> {
-    const { forgotPasswordService } = this.dataSourceFactory.getAuthServices()
-    await forgotPasswordService.forgotPassword(forgotPasswordRequest)
+    if (!isUnverifiedStandIn(forgotPasswordRequest.email)) {
+      const { forgotPasswordService } = this.dataSourceFactory.getAuthServices()
+      await forgotPasswordService.forgotPassword(forgotPasswordRequest)
+    }
     // Same answer for every address, so it never tells which ones have an account
     return { success: true }
   }
@@ -175,6 +188,9 @@ export class AuthService {
   async resendVerificationEmail(
     request: ResendVerificationEmailRequest
   ): Promise<ResendVerificationEmailResponse> {
+    if (isUnverifiedStandIn(request.email)) {
+      return { success: true }
+    }
     const { generateEmailTokenService } =
       this.dataSourceFactory.getAuthServices()
     const result = await generateEmailTokenService.generateEmailToken({

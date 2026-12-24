@@ -1,3 +1,4 @@
+import { createHash } from 'crypto'
 import type { Category } from '@core/integration-kit'
 import type { Identity, SignInResult } from '@core/contracts/auth/identity'
 import { DataSourceFactory } from '../../../data-source/data-source.factory'
@@ -203,13 +204,38 @@ describe('customer linking for a social provider', () => {
     )
   })
 
-  it('creates a new customer for an unverified e-mail address no customer has', async () => {
+  it('creates a new customer for an unverified e-mail address no customer has, with a stand-in address of its external id', async () => {
     const { link, customerLinkService } = createLink(outsideAuth)
 
     await expect(link.customerFor(unverified, true)).resolves.toBe('created')
+    const standIn = `${createHash('sha256').update('standin|sub-1').digest('hex').slice(0, 40)}@unverified.invalid`
     expect(customerLinkService.create).toHaveBeenCalledWith(
-      { ...identity, emailVerified: false },
+      { ...identity, email: standIn, emailVerified: false },
       'standin|sub-1'
+    )
+  })
+
+  it('keeps a verified address on the customer it creates', async () => {
+    const { link, customerLinkService } = createLink(outsideAuth)
+
+    await link.customerFor(signIn(), true)
+    expect(customerLinkService.create).toHaveBeenCalledWith(
+      identity,
+      'standin|sub-1'
+    )
+  })
+
+  it('two first unverified sign-ins at once: the one whose create collides on the stand-in takes the customer the other created', async () => {
+    const { link, customerLinkService } = createLink(outsideAuth)
+    customerLinkService.findByExternalId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'created-by-the-other' })
+    customerLinkService.create.mockRejectedValueOnce(
+      new Error('DuplicateField: email')
+    )
+
+    await expect(link.customerFor(unverified, true)).resolves.toBe(
+      'created-by-the-other'
     )
   })
 

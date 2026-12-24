@@ -1,5 +1,7 @@
 import type { Identity, SignInResult } from '@core/contracts/auth/identity'
 import type { SocialSignInService } from '@core/contracts/core/data-source-interfaces'
+import { GUARDS_METADATA } from '@nestjs/common/constants'
+import { CsrfGuard } from '../../csrf/csrf.guard'
 import { AuthController } from '../auth.controller'
 import { AuthService } from '../auth.service'
 
@@ -142,7 +144,10 @@ function createController({
   }
   const cookie = {
     write: jest.fn(),
-    take: jest.fn(async () => started),
+    take: jest.fn(
+      async (matches: (waiting: typeof started & object) => boolean) =>
+        started && matches(started) ? started : undefined
+    ),
   }
   const recorder = () =>
     new Proxy({}, { get: () => async () => undefined }) as never
@@ -240,6 +245,18 @@ describe('AuthController social sign-in', () => {
       ).rejects.toMatchObject({ status: 400 })
       expect(cookie.take).toHaveBeenCalledTimes(1)
       expect(authService.completeSocialSignIn).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['startSocialSignIn', 'completeSocialSignIn'] as const)(
+    '%s is protected by the CSRF guard and the secure rate limit',
+    (route) => {
+      const handler = AuthController.prototype[route]
+
+      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(CsrfGuard)
+      expect(Reflect.getMetadataKeys(AuthController)).toContain(
+        'THROTTLER:LIMITsecure'
+      )
     }
   )
 })

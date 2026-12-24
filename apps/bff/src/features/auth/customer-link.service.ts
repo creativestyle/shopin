@@ -4,14 +4,23 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common'
-import type { SignInResult } from '@core/contracts/auth/identity'
+import { createHash } from 'crypto'
+import {
+  UNVERIFIED_EMAIL_DOMAIN,
+  type SignInResult,
+} from '@core/contracts/auth/identity'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
+
+/** Derived from the external id: two first sign-ins at once collide on it, so the second finds the first's customer. */
+const standIn = (externalId: string) =>
+  `${createHash('sha256').update(externalId).digest('hex').slice(0, 40)}@${UNVERIFIED_EMAIL_DOMAIN}`
 
 /**
  * The commerce customer for a sign-in. A platform's own sign-in (its auth descriptor requires the active commerce)
  * hands its customer over; any other sign-in is linked by its identity: external id, else the customer with that
  * e-mail when both the provider and the customer verified it, else a new customer. An unverified e-mail is refused,
- * except from a social provider, which gets a new customer unless one already has the address.
+ * except from a social provider, which gets a new customer unless one already has the address. That customer gets a
+ * stand-in address, never the unverified one, so the address's owner can still sign up with it.
  */
 @Injectable()
 export class CustomerLinkService {
@@ -58,8 +67,11 @@ export class CustomerLinkService {
       await customerLinkService.attachExternalId(byEmail.id, externalId)
       return byEmail.id
     }
+    const email = identity.emailVerified ? identity.email : standIn(externalId)
     try {
-      return (await customerLinkService.create(identity, externalId)).id
+      return (
+        await customerLinkService.create({ ...identity, email }, externalId)
+      ).id
     } catch (error) {
       // Two first sign-ins at once: the other one may have created the customer meanwhile
       const created = await customerLinkService.findByExternalId(externalId)
