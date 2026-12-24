@@ -64,8 +64,6 @@ export interface UseCarouselConfigReturn {
   slidesPerView: number
   /** Maximum possible slides per view across all breakpoints (for initial render optimization) */
   maxSlidesPerView: number
-  /** Scroll behavior preference based on user's reduced motion setting */
-  scrollBehaviorPreference: 'smooth' | 'auto'
   /** Current active breakpoint */
   currentBreakpoint: keyof CarouselColumnsConfig
 }

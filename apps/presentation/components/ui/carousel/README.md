@@ -249,14 +249,15 @@ export function ProductCarousel({ products }: { products: Product[] }) {
 3. **CarouselNavigation** (`carousel-navigation.tsx`) - Previous/Next arrow buttons
 4. **CarouselScrollbar** (`carousel-scrollbar.tsx`) - Custom scrollbar indicator (visual only)
 
-### Hook
+### Hooks
 
-**useCarousel** (`use-carousel.ts`) - Manages:
+**useCarouselConfig** (`hooks/use-carousel-config.ts`) - Manages:
 
 - Responsive breakpoint detection
 - CSS custom property generation
-- Scroll behavior preferences (respects reduced motion)
 - Slides per view calculation
+
+**useCarouselState** (`hooks/use-carousel-state.ts`) - Scrolls between slides and tracks the scroll position. Each scroll asks `preferredScrollBehavior()` (`lib/reduced-motion.ts`) how to move at that moment: smoothly, or at once when the user asks for reduced motion.
 
 ### Types
 

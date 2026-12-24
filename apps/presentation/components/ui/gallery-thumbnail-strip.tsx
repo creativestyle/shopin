@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { imageProps } from '@/lib/image-loader'
+import { preferredScrollBehavior } from '@/lib/reduced-motion'
 import { cn } from '@/lib/utils'
 import { Carousel, CarouselSlide } from '@/components/ui/carousel'
 import type { CarouselRef } from '@/types/carousel'
@@ -42,7 +43,7 @@ function ThumbnailButton({
           ? 'border-gray-700 shadow-sm'
           : 'border-transparent opacity-70 hover:opacity-100'
       )}
-      aria-label={item.alt || label}
+      aria-label={label}
       aria-pressed={isSelected}
     >
       <Image
@@ -74,11 +75,8 @@ export function GalleryThumbnailStrip({
       const selectedThumb = thumbnailsRef.current.children[selectedIndex] as
         | HTMLElement
         | undefined
-      const prefersReducedMotion = window.matchMedia?.(
-        '(prefers-reduced-motion: reduce)'
-      ).matches
       selectedThumb?.scrollIntoView?.({
-        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        behavior: preferredScrollBehavior(),
         block: 'nearest',
         inline: 'center',
       })
@@ -91,6 +89,14 @@ export function GalleryThumbnailStrip({
 
   const maxSlides = { base: 5, md: 6 }
   const needsCarousel = images.length > maxSlides.md
+
+  // Named by position first: images often share one alt text, the product name
+  const thumbnailLabel = (item: GalleryThumbnailStripImage, idx: number) => {
+    const position = { current: idx + 1, total: images.length }
+    return item.alt
+      ? t('thumbnailAriaWithAlt', { ...position, alt: item.alt })
+      : t('thumbnailAria', position)
+  }
 
   return (
     <div className='shrink-0 md:pb-4'>
@@ -118,10 +124,7 @@ export function GalleryThumbnailStrip({
                   <ThumbnailButton
                     item={item}
                     idx={idx}
-                    label={t('thumbnailAria', {
-                      current: idx + 1,
-                      total: images.length,
-                    })}
+                    label={thumbnailLabel(item, idx)}
                     isSelected={idx === selectedIndex}
                     onSelect={onSelect}
                   />
@@ -142,10 +145,7 @@ export function GalleryThumbnailStrip({
                 <ThumbnailButton
                   item={item}
                   idx={idx}
-                  label={t('thumbnailAria', {
-                    current: idx + 1,
-                    total: images.length,
-                  })}
+                  label={thumbnailLabel(item, idx)}
                   isSelected={idx === selectedIndex}
                   onSelect={onSelect}
                 />

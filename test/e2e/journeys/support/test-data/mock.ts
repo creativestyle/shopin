@@ -33,6 +33,16 @@ const MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH = '/p/e2e-partly-sold-out?variantId=1'
 // Its STOCK_PRODUCTS.lastUnit: one unit of its default variant, every other sold out; only one journey changes it
 const MOCK_LAST_UNIT_PRODUCT_PATH = '/p/e2e-last-unit'
 
+// A slide of the "Featured" carousel on the mock CMS home page (integrations/mock/cms). Only en-US has it: the
+// de-DE home page (slug startseite) is the mock's default page, without a carousel
+const MOCK_HOME_CAROUSEL_LINK = 'Summer essentials'
+
+// The mock's product page puts an image of the variant its URL asks for first in the gallery, the only one named after it
+const MOCK_GALLERY_PRODUCT = {
+  path: '/p/e2e-regular-product?variantId=1',
+  firstImageAlt: 'Sleek Wooden Bike variant 1',
+}
+
 // The mock names products and slugs alike in every locale
 const MOCK_LOCALIZED_PRODUCT = {
   path: '/p/e2e-regular-product',
@@ -68,12 +78,14 @@ export const MOCK_DATA: IntegrationTestData = {
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
     searchSynonym: { term: 'pants', synonym: 'trousers' },
     cmsPagePath: '/about',
+    homeCarouselLink: MOCK_HOME_CAROUSEL_LINK,
     browse: MOCK_BROWSE,
     cartLineShowsProductName: false,
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
     multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
+    galleryProduct: MOCK_GALLERY_PRODUCT,
     partlySoldOutProductPath: MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH,
     lastUnitProductPath: MOCK_LAST_UNIT_PRODUCT_PATH,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
@@ -127,6 +139,7 @@ export const MOCK_DATA: IntegrationTestData = {
     discountedProductPath: '/p/e2e-discounted-product',
     regularProductPath: '/p/e2e-regular-product',
     multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
+    galleryProduct: MOCK_GALLERY_PRODUCT,
     partlySoldOutProductPath: MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH,
     lastUnitProductPath: MOCK_LAST_UNIT_PRODUCT_PATH,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,

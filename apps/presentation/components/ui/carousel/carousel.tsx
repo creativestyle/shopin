@@ -37,12 +37,8 @@ export const Carousel = ({
   )
 
   // Carousel configuration hook
-  const {
-    slidesPerView,
-    maxSlidesPerView,
-    cssConfig,
-    scrollBehaviorPreference,
-  } = useCarouselConfig(gridConfig)
+  const { slidesPerView, maxSlidesPerView, cssConfig } =
+    useCarouselConfig(gridConfig)
 
   // Carousel state hook
   const {
@@ -58,7 +54,6 @@ export const Carousel = ({
     slides,
     slidesPerView,
     maxSlidesPerView,
-    scrollBehaviorPreference,
     onSlideChange,
     navigationStep,
   })

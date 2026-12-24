@@ -11,6 +11,8 @@ export interface LocaleTestData {
   searchSynonym?: { term: string; synonym: string }
   /** A CMS page, without the locale prefix; undefined when the integration names none. */
   cmsPagePath?: string
+  /** A link on a slide of a carousel the home page shows, to find that carousel by; undefined when the integration names none. */
+  homeCarouselLink?: string
   /** The browse-to-cart journey: a main-navigation entry with subcategories, a filter on its category page, and a product it then lists with more than one variant. */
   browse: {
     navigationItem: string
@@ -32,6 +34,8 @@ export interface LocaleTestData {
   regularProductPath?: string
   /** A product with several variants, opened by its plain URL (no variant asked for), and the variant that page shows; undefined while the integration's data has none. */
   multiVariantProduct?: { path: string; shownVariantId: string }
+  /** A product page whose gallery has several images, the first with an alt text no other image there has, to start from on the keyboard; undefined while the integration's data has none. */
+  galleryProduct?: { path: string; firstImageAlt: string }
   /** A product page showing a variant in stock whose every other option leads to a sold-out variant, without the locale prefix; undefined while the integration's data has none. */
   partlySoldOutProductPath?: string
   /** A product page whose shown variant has one unit left and every other none, a stock the run may set (the mock's stock hook), without the locale prefix; undefined while the integration's data has none. */

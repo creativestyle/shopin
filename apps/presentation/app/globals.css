@@ -155,6 +155,20 @@
   [role='button']:not(:disabled) {
     cursor: pointer;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* Animations end at once instead of not running: Radix unmounts closed content on animationend */
+    *,
+    ::before,
+    ::after {
+      animation-delay: -1ms !important;
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-delay: 0s !important;
+      transition-duration: 0s !important;
+    }
+  }
 }
 
 @layer utilities {
@@ -198,11 +212,5 @@
 @variant touchscreen {
   @media (pointer: coarse) or (hover: none) {
     @slot;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scroll-smooth-motion {
-    scroll-behavior: auto;
   }
 }
