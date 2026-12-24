@@ -97,7 +97,7 @@ export async function ProductPage({
 
       <StandardContainer className='grid grid-cols-1 gap-6 lg:[grid-template-columns:minmax(0,1fr)_minmax(0,30rem)]'>
         <div className='min-w-0'>
-          <ProductGallery images={productData.product.gallery.images} />
+          <ProductGallery media={productData.product.gallery.media} />
         </div>
         <div className='h-fit w-full min-w-0 lg:sticky lg:top-[calc(var(--top-bar-height,0px)+1rem)]'>
           <BuyBox

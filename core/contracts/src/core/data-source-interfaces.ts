@@ -86,6 +86,7 @@ import type {
   FooterResponse,
 } from '@core/contracts/content/layout'
 import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
+import type { ProductGalleryMedia } from '@core/contracts/product/product-gallery'
 import type { SearchProvider } from '@core/contracts/product-search/search-provider'
 
 // Define service interfaces for type safety
@@ -374,6 +375,14 @@ export interface LayoutService {
   getFooter(locale: string, preview?: boolean): Promise<FooterResponse | null>
 }
 
+export interface ProductMediaService {
+  /** The media the CMS links to the product (by its commerce id), in the CMS's order; none is no error. */
+  getProductMedia(
+    productId: string,
+    locale: string
+  ): Promise<ProductGalleryMedia[]>
+}
+
 export interface PaymentService {
   /** The methods the provider offers for the billing country, currency and amount, in its order; none is no error. */
   getPaymentMethods(query: PaymentMethodsQuery): Promise<PaymentMethodsResponse>
@@ -522,6 +531,7 @@ export interface AllServices {
   wishlistService: WishlistService
   pageService: PageService
   layoutService: LayoutService
+  productMediaService: ProductMediaService
   searchService: SearchProvider
 }
 

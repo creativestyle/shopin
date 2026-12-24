@@ -62,6 +62,8 @@ export interface LocaleTestData {
     path: string
     priceInCents: number
   }
+  /** A product whose gallery has a 360° view, without the locale prefix, and the alt text naming the view; `mockCmsVideoAlt` names the video the mock CMS links to it by its id. Undefined while the integration's data has none. */
+  productWithMedia?: { path: string; spinAlt: string; mockCmsVideoAlt?: string }
   /** A shippable address of the store (its country is offered for delivery). */
   address: {
     firstName: string

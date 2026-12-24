@@ -15,7 +15,13 @@ const mockProduct = {
     fractionDigits: 2,
   },
   gallery: {
-    images: [{ src: '/product-image.png', alt: 'Classic White T-Shirt' }],
+    media: [
+      {
+        type: 'image' as const,
+        src: '/product-image.png',
+        alt: 'Classic White T-Shirt',
+      },
+    ],
   },
   description: 'A comfortable cotton t-shirt for everyday wear.',
 }

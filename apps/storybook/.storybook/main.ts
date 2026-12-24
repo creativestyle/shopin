@@ -17,7 +17,15 @@ const config: StorybookConfig = {
   stories: ['../src/stories/**/*.stories.@(js|jsx|mjs|ts|tsx)'],
   framework: '@storybook/nextjs',
   addons: ['@storybook/addon-essentials', '@storybook/addon-a11y'],
-  staticDirs: ['../public'],
+  staticDirs: [
+    '../public',
+    // The mock product's video and 360° view, for the gallery stories
+    {
+      from: '../../presentation/public/images/product-media',
+      to: '/images/product-media',
+    },
+    { from: '../../presentation/public/videos', to: '/videos' },
+  ],
   features: {
     experimentalRSC: true,
   },

@@ -6,6 +6,7 @@ import {
   createShopinProductDetails,
   DISCONTINUED_PRODUCT_ID,
   LIMITED_STOCK_PRODUCT_ID,
+  PRODUCT_MEDIA,
 } from '../generators'
 import { generateSeed } from '../helpers/generateSeed'
 import { enUsMockApi } from './create-cart-service'
@@ -29,6 +30,30 @@ describe('mock ProductService', () => {
       assert.equal(found.breadcrumb.at(-1)?.path, `/p/${slug}`)
     })
   }
+})
+
+describe('mock product gallery', () => {
+  it('shows an image, the 360° view and another image for the media fixture', async () => {
+    const { product } = await createService().getProduct(PRODUCT_MEDIA.product)
+    const [first, spin, last, ...rest] = product.gallery.media
+    assert.deepEqual(
+      [first?.type, spin?.type, last?.type, rest.length],
+      ['image', 'spin', 'image', 0]
+    )
+    assert.equal(spin?.type === 'spin' && spin.frames.length, 24)
+    assert.equal(spin?.alt, product.name)
+  })
+
+  it('keeps the id the mock CMS links more media to', async () => {
+    const { product } = await createService().getProduct(PRODUCT_MEDIA.product)
+    assert.equal(product.id, '0971dc4d-5b6f-4f71-a60b-38ee1a29d3fd')
+  })
+
+  it('shows only images for any other product', async () => {
+    const { product } = await createService().getProduct('e2e-regular-product')
+    assert.ok(product.gallery.media.length > 0)
+    assert.ok(product.gallery.media.every(({ type }) => type === 'image'))
+  })
 })
 
 describe('mock product details', () => {
