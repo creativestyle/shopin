@@ -22,7 +22,11 @@ npm run sync -w @integrations/algolia-search -- --store-keys en-US:us-store,de-D
 
 ### Prices
 
-Each record holds the product's price per language: the regular amount (`price_<lang>_centAmount`), the amount after product discounts (`price_<lang>_currentCentAmount`, the regular amount when no discount applies) and, with a discount, the discounted amount (`price_<lang>_discountedCentAmount`). Search ranges, filters Min and Max, and sorts by price on the amount after product discounts, as category pages on commercetools do; Sale only keeps the products with a discounted amount. The sync makes the amount after discounts a facet, which the price range's minimum and maximum need. An index synced before that amount existed shows no price range, finds nothing within a Min or Max and sorts by the regular price until the sync runs again.
+Each record holds the product's price per language: the regular amount (`price_<lang>_centAmount`), the amount after product discounts (`price_<lang>_currentCentAmount`, the regular amount when no discount applies) and, with a discount, the discounted amount (`price_<lang>_discountedCentAmount`). Search ranges, filters Min and Max, and sorts by price on the amount after product discounts, as category pages on commercetools do; Sale only keeps the products with a discounted amount. The sync makes the amount after discounts a facet, which the price range's minimum and maximum need. An index synced before that amount existed shows no price range, finds nothing within a Min or Max and sorts by the regular price until the sync runs again. So run this release's sync first, then deploy it: the records keep `price_<lang>_centAmount`, which the earlier release ranges, filters and sorts on.
+
+### Filterable attributes
+
+Each filterable variant attribute becomes a facet field listing the values of the product's variants: an enum value's label (a localized enum's label in each language, `attr_<name>_<lang>`), never its key, so search shows the labels category pages show; localized text per language; other values as they are. A filter on the search page carries the label it shows. An index synced before shows the keys of plain enums until the sync runs again, and a search link with a key then finds nothing after it.
 
 ### Store assortment
 

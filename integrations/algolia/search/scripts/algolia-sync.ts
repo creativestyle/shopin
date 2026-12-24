@@ -17,7 +17,6 @@ import type {
   ProductProjection,
   ProductProjectionPagedSearchResponse,
   ProductVariant,
-  Attribute,
   Price,
   Image,
   CategoryReference,
@@ -60,6 +59,7 @@ import {
   buildPriceFacetAttributes,
   mapPriceFields,
 } from '../src/mappers/algolia-price'
+import { mapAttributeFields } from '../src/mappers/algolia-attributes'
 
 const BATCH_SIZE = 100
 const SELECTION_PRODUCTS_PAGE_SIZE = 500
@@ -176,68 +176,6 @@ async function fetchFilterableAttributes(
     }
   }
   return Array.from(seen.values())
-}
-
-function extractVariantAttributes(
-  variants: ProductVariant[],
-  filterableAttributes: FilterableAttribute[]
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {}
-
-  for (const attr of filterableAttributes) {
-    const isEnum = attr.fieldType === 'enum' || attr.fieldType === 'lenum'
-    const isLocalizedText = LOCALIZED_ATTR_TYPES.has(attr.fieldType)
-    const isLocalizedEnum = attr.fieldType === 'lenum'
-
-    if (isLocalizedText) {
-      for (const lang of LANGUAGES) {
-        const { langKey } = buildAlgoliaFieldNames(lang)
-        const values = new Set<string>()
-        for (const variant of variants) {
-          const found: Attribute | undefined = variant.attributes?.find(
-            (a: Attribute) => a.name === attr.name
-          )
-          if (found?.value == null) {
-            continue
-          }
-          const localized = isLocalizedEnum
-            ? (found.value as { label: LocalizedString }).label
-            : (found.value as LocalizedString)
-          const langVal = localized?.[lang]
-          if (langVal) {
-            values.add(String(langVal))
-          }
-        }
-        if (values.size > 0) {
-          result[`attr_${attr.name}_${langKey}`] = Array.from(values)
-        }
-      }
-    } else {
-      const values = new Set<string>()
-      for (const variant of variants) {
-        const found: Attribute | undefined = variant.attributes?.find(
-          (a: Attribute) => a.name === attr.name
-        )
-        if (found?.value == null) {
-          continue
-        }
-
-        if (isEnum) {
-          const enumValue = found.value as { key?: string }
-          if (enumValue.key) {
-            values.add(String(enumValue.key))
-          }
-        } else {
-          values.add(String(found.value))
-        }
-      }
-      if (values.size > 0) {
-        result[`attr_${attr.name}`] = Array.from(values)
-      }
-    }
-  }
-
-  return result
 }
 
 // ---- store assortment ----
@@ -431,7 +369,11 @@ function mapToAlgoliaRecord(
     Object.assign(record, mapPriceFields(prefix, selectedPrice))
   }
 
-  const attrFields = extractVariantAttributes(allVariants, filterableAttributes)
+  const attrFields = mapAttributeFields(
+    allVariants,
+    filterableAttributes,
+    LANGUAGES
+  )
   Object.assign(record, attrFields)
 
   const outOfAssortment = outOfAssortmentLanguages(
