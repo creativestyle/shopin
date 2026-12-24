@@ -10,7 +10,8 @@
  *   on a deployed stack unless E2E_ALLOW_ORDERS=1. `@sign-in` tests (they sign
  *   in, register or open a sign-in or account page) are skipped with a reason in
  *   a shop without sign-in (no auth line in its config), `@no-sign-in` tests in
- *   a shop with sign-in. All are reported as not run.
+ *   a shop with sign-in. `@demo` tests are skipped with a reason with the demo
+ *   off. All are reported as not run.
  * - A test that uses an account fixture without `@sign-in` fails, on every config.
  * - On the local mock stack, any browser request to an outside host fails the test.
  * - Errors the browser logs are attached to the test's report, for its own
@@ -74,6 +75,7 @@ export const LOCAL_ONLY_TAG = '@local-only'
 export const PLACES_ORDER_TAG = '@places-order'
 export const SIGN_IN_TAG = '@sign-in'
 export const NO_SIGN_IN_TAG = '@no-sign-in'
+export const DEMO_TAG = '@demo'
 
 /** Whether the run's shop offers sign-in: its config has an auth line. */
 export const SIGNS_IN = signsIn(INTEGRATIONS)
@@ -94,6 +96,12 @@ export const signInSkip = (tags: string[], signIn: boolean) => {
   }
   return undefined
 }
+
+/** Why a `@demo` test is skipped with the demo off; none with it on. */
+export const demoSkip = (tags: string[], demo: boolean) =>
+  tags.includes(DEMO_TAG) && !demo
+    ? 'demo: not run with the demo off, only the demo has tracking tags and a provider switch'
+    : undefined
 
 /**
  * For a fixture that makes or signs in an account, before it does: fails a test
@@ -306,6 +314,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       testInfo.skip(!!pspSkip, pspSkip)
       const signInSkipReason = signInSkip(testInfo.tags, SIGNS_IN)
       testInfo.skip(!!signInSkipReason, signInSkipReason)
+      const demoSkipReason = demoSkip(testInfo.tags, INTEGRATIONS.demo)
+      testInfo.skip(!!demoSkipReason, demoSkipReason)
       if (testInfo.tags.includes(LOCAL_ONLY_TAG) && IS_CI) {
         testInfo.skip(
           true,

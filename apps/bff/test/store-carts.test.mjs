@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { nestApp } from './support/nest-app.mjs'
-import { browser } from './support/browser.mjs'
+import { browser, readyToPay } from './support/browser.mjs'
 
 const { cases: CASES, server } = await nestApp()
 
@@ -82,11 +82,7 @@ test(
   async () => {
     const { us, de } = shopper()
     await us.add('p-1')
-    await us.send('put', '/bff/payment/method', {
-      paymentMethodId: 'invoice',
-      provider: 'mocked',
-      paymentMethodName: 'Invoice',
-    })
+    await readyToPay(us.send)
     const { body } = await us.send('post', '/bff/payment/initiate')
     const paymentId = body.paymentLink.split('/').pop()
     const settle = ({ send }) =>

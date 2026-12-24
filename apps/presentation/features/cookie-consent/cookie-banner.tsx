@@ -36,7 +36,7 @@ export function CookieBanner() {
           onEscapeKeyDown={(e) => e.preventDefault()}
           onPointerDownOutside={(e) => e.preventDefault()}
           onInteractOutside={(e) => e.preventDefault()}
-          className='fixed top-[50dvh] left-[50vw] z-(--z-modal) flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-5 rounded-lg bg-white p-6 shadow-card'
+          className='fixed top-[50dvh] left-[50vw] z-(--z-modal) flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-lg bg-white p-6 shadow-card'
         >
           <div className='flex flex-col gap-2'>
             <DialogPrimitive.Title className='text-lg font-semibold text-gray-950'>

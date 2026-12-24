@@ -25,6 +25,11 @@ import {
   KB,
   ROUTE_FIRST_LOAD_JS_KB,
 } from '../../performance/budgets'
+import {
+  STORED_WITH_ESSENTIAL_ONLY,
+  TRACKING_TAGS,
+  type ConsentCategory,
+} from './cookies'
 import { SIGNS_IN, type Account } from './fixtures'
 import type { FaultProxy } from './faults'
 import {
@@ -2902,19 +2907,26 @@ export async function cookieValue(context: BrowserContext, name: string) {
   return (await context.cookies()).find((cookie) => cookie.name === name)?.value
 }
 
+/** Runs `load`, which loads a page, and waits until its hydrated header has asked the BFF for the cart and, in a shop with sign-in, who is signed in. */
+async function awaitHeaderQueries(page: Page, load: () => Promise<unknown>) {
+  const answers = [
+    page.waitForResponse(`${BFF_URL}/cart`),
+    ...(SIGNS_IN ? [page.waitForResponse(`${BFF_URL}/customer/me`)] : []),
+  ]
+  await Promise.all([...answers, load()])
+}
+
 /**
  * Opens a route and waits until the header, hydrated, has asked the BFF for the
  * cart and, in a shop with sign-in, who is signed in. The open consent banner
  * hides the headings from roles, so none is checked.
  */
-export async function openAndAwaitHeaderQueries(page: Page, path: string) {
-  const answers = [
-    page.waitForResponse(`${BFF_URL}/cart`),
-    ...(SIGNS_IN ? [page.waitForResponse(`${BFF_URL}/customer/me`)] : []),
-  ]
-  await openRoute(page, path, { heading: false })
-  await Promise.all(answers)
-}
+export const openAndAwaitHeaderQueries = (page: Page, path: string) =>
+  awaitHeaderQueries(page, () => openRoute(page, path, { heading: false }))
+
+/** Reloads the page and waits for it as openAndAwaitHeaderQueries() does. */
+export const reloadAndAwaitHeaderQueries = (page: Page) =>
+  awaitHeaderQueries(page, () => page.reload())
 
 /** The names of all the browser keeps for the open page, each after its kind: `cookie`, `localStorage` or `sessionStorage`. */
 export async function storedNames(page: Page): Promise<string[]> {
@@ -2924,4 +2936,142 @@ export async function storedNames(page: Page): Promise<string[]> {
     ...Object.keys(sessionStorage).map((key) => `sessionStorage ${key}`),
   ])
   return [...cookies.map(({ name }) => `cookie ${name}`), ...stored]
+}
+
+/** Checks the browser keeps nothing for the open page but the names in `allowed`, as storedNames() names them. */
+export async function expectNothingStoredBut(page: Page, allowed: string[]) {
+  const unlisted = (await storedNames(page)).filter(
+    (name) => !allowed.includes(name)
+  )
+  expect(unlisted, 'stored beyond what is allowed').toEqual([])
+}
+
+/** More Tab presses than the consent banner or the cookie preferences have controls. */
+const MAX_TABS_IN_DIALOG = 8
+
+/** The consent banner a first visit opens on: a dialog over the page. */
+export const consentBanner = {
+  dialog: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('cookieConsent.banner.title'),
+      exact: true,
+    }),
+  /** One of its answers, by its key under `cookieConsent.actions`. */
+  answer: (page: Page, action: 'acceptAll' | 'essentialOnly' | 'customise') =>
+    consentBanner.dialog(page).getByRole('button', {
+      name: t(`cookieConsent.actions.${action}`),
+      exact: true,
+    }),
+}
+
+/** The cookie preferences dialog, opened from the footer or the banner's "customise": a switch per optional category. */
+export const cookiePreferences = {
+  opener: (page: Page) =>
+    layout.footer(page).getByRole('button', {
+      name: t('cookieConsent.footerLink'),
+      exact: true,
+    }),
+  dialog: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('cookieConsent.preferences.title'),
+      exact: true,
+    }),
+  category: (page: Page, category: ConsentCategory) =>
+    cookiePreferences.dialog(page).getByRole('switch', {
+      name: t(`cookieConsent.categories.${category}.name`),
+      exact: true,
+    }),
+  save: (page: Page) =>
+    cookiePreferences.dialog(page).getByRole('button', {
+      name: t('cookieConsent.actions.savePreferences'),
+      exact: true,
+    }),
+}
+
+/** Checks the page as a visit that allowed only essential cookies has it: no banner, no event in the data layer, nothing optional stored. */
+export async function expectOnlyEssentialAllowed(page: Page) {
+  await expect(consentBanner.dialog(page)).toBeHidden()
+  expect(await dataLayerEvents(page), 'data layer events').toEqual([])
+  await expectNothingStoredBut(page, STORED_WITH_ESSENTIAL_ONLY)
+}
+
+/** Opens the cookie preferences from the footer. */
+export async function openCookiePreferences(page: Page) {
+  await clickUntilVisible(
+    cookiePreferences.opener(page),
+    cookiePreferences.dialog(page)
+  )
+}
+
+/** Checks the open cookie preferences have exactly the switches of `categories` on. */
+export async function expectChosenCategories(
+  page: Page,
+  categories: ConsentCategory[]
+) {
+  for (const category of ['analytics', 'marketing'] as const) {
+    await expect(cookiePreferences.category(page, category)).toBeChecked({
+      checked: categories.includes(category),
+    })
+  }
+}
+
+/** Accepts a category in the footer's cookie preferences and waits until they closed. */
+export async function acceptCategory(page: Page, category: ConsentCategory) {
+  await openCookiePreferences(page)
+  await cookiePreferences.category(page, category).check()
+  await cookiePreferences.save(page).click()
+  await expect(cookiePreferences.dialog(page)).toBeHidden()
+}
+
+/** Withdraws an accepted category in the footer's cookie preferences and waits for the page this reloads. */
+export async function withdrawCategory(page: Page, category: ConsentCategory) {
+  await openCookiePreferences(page)
+  await cookiePreferences.category(page, category).uncheck()
+  await awaitHeaderQueries(page, () => cookiePreferences.save(page).click())
+}
+
+/** Checks exactly the demo's tags of `categories` run: each pushed its event to the page's data layer once and set its id cookie, no other did. */
+export async function expectTagsRunning(
+  page: Page,
+  categories: ConsentCategory[]
+) {
+  const tags = categories.map((category) => TRACKING_TAGS[category])
+  const idCookies = Object.values(TRACKING_TAGS).map(({ cookie }) => cookie)
+  await expect
+    .poll(async () => ({
+      events: (await dataLayerEvents(page)).sort(),
+      cookies: (await page.context().cookies())
+        .map(({ name }) => name)
+        .filter((name) => idCookies.includes(name))
+        .sort(),
+    }))
+    .toEqual({
+      events: tags.map(({ event }) => event).sort(),
+      cookies: tags.map(({ cookie }) => cookie).sort(),
+    })
+}
+
+/** Presses Tab until `control` has the focus, from wherever it is, as a keyboard shopper does. */
+export async function tabUntilFocused(control: Locator) {
+  const page = control.page()
+  const isFocused = () =>
+    control.evaluate((element) => element === document.activeElement)
+  for (let i = 0; i < MAX_TABS_IN_DIALOG && !(await isFocused()); i++) {
+    await page.keyboard.press('Tab')
+  }
+  await expect(control).toBeFocused()
+}
+
+/** Checks the focus is inside `dialog` and stays there however often Tab or Shift+Tab is pressed. */
+export async function expectFocusStaysIn(dialog: Locator) {
+  const page = dialog.page()
+  // No role says what has the focus
+  const focused = dialog.locator(':focus')
+  await expect(focused).toHaveCount(1)
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let i = 0; i < MAX_TABS_IN_DIALOG; i++) {
+      await page.keyboard.press(key)
+      await expect(focused, `focus in the dialog after ${key}`).toHaveCount(1)
+    }
+  }
 }

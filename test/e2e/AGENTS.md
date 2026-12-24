@@ -188,7 +188,7 @@ Journey shared code lives in `journeys/support/`. Specs import from it and defin
 | `run.ts`      | The run id and the log of what the run created, for its cleanup report                                                                                                                                                                                                                                                                                                                                      |
 | `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, a demo selection, language, the mock's back office: stock, shipping, delivery), and BFF reads that check an outcome (`listOrders()`, the guest cart cookie, a correlation id)                                                                                                                                                     |
 | `faults.ts`   | The fault proxy's control: `fail()`, `hang()`, `drop()`, `delay()`, `list()`, `reset()`                                                                                                                                                                                                                                                                                                                     |
-| `cookies.ts`  | The cookies every context starts with (consent, demo notice, data source)                                                                                                                                                                                                                                                                                                                                   |
+| `cookies.ts`  | The cookies every context starts with (consent, demo notice, data source), or a first visit without the consent answer (`firstVisitStorageState()`); the demo's tracking tags; what a page may store without consent                                                                                                                                                                                        |
 | `a11y.ts`     | `expectNoAccessibilityViolations()` (axe, WCAG 2.2 A and AA); `EXCLUDED_RULES`, `EXCLUDED_ELEMENTS`: the one list of what the check leaves out, each with its reason                                                                                                                                                                                                                                        |
 
 Platform shared code is `helpers/`, `fixtures.ts` and `mock-bff/fixtures.ts`.
@@ -220,7 +220,8 @@ The storefront runs in English and German, so a selector never contains English 
 
 - Every test runs in a fresh browser context: a new guest session with an empty cart and wishlist.
 - The consent banner and the demo notice are answered through the context's cookies, and the
-  data-source cookie selects the run's integration; no test opens or closes them.
+  data-source cookie selects the run's integration. A test of the banner itself starts from
+  `firstVisitStorageState()`; no other test opens or closes them.
 - `signedInTest` signs in per test as an account only its worker uses (registered and confirmed
   through the BFF once per worker), with the customer's cart emptied before each test. A test that
   signs out ends only its own session.
@@ -267,6 +268,8 @@ The storefront runs in English and German, so a selector never contains English 
   test that uses an account fixture (`signedInTest`, `freshAccountTest`, `newAccount`,
   `signUpAccount`, `mockInbox`) fails without this tag, on every config. **`@no-sign-in`:** a test
   of what a shop without sign-in shows; skipped with the reason where the shop has sign-in.
+- **`@demo`:** a test of what only the demo has (its tracking tags, the provider switch). With the
+  demo off it is skipped with the reason.
 - **Fault cases** live in `*.fault.spec.ts` and use the `faults` fixture; they run in the `faults`
   project, in the second pass of `npm run e2e`, alone.
 - **Timeouts** come from `playwright.config.ts`. **Fixed waits:** one in the journey suite,

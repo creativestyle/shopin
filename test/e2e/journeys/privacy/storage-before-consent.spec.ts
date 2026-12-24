@@ -2,17 +2,13 @@
  * What the browser keeps before the shopper answers the consent banner: nothing personal and no tracking id.
  */
 
-import { expect, test } from '../support/fixtures'
-import { openAndAwaitHeaderQueries, storedNames } from '../support/pages'
+import { STORED_WITHOUT_CONSENT } from '../support/cookies'
+import { test } from '../support/fixtures'
+import {
+  expectNothingStoredBut,
+  openAndAwaitHeaderQueries,
+} from '../support/pages'
 import { ROUTES } from '../support/test-data'
-
-/** All a visit may store before consent. A new name goes into SECURITY.md as well. */
-const ALLOWED_BEFORE_CONSENT = [
-  // The page's language, when it is not the browser's
-  'cookie NEXT_LOCALE',
-  // A random id per tab that ties the shopper's requests to log lines
-  'sessionStorage correlationId',
-]
 
 test.describe('Privacy', { tag: '@privacy' }, () => {
   test.use({
@@ -29,10 +25,7 @@ test.describe('Privacy', { tag: '@privacy' }, () => {
       await openAndAwaitHeaderQueries(page, ROUTES.home)
       await openAndAwaitHeaderQueries(page, ROUTES.discountedProduct)
 
-      const unlisted = (await storedNames(page)).filter(
-        (name) => !ALLOWED_BEFORE_CONSENT.includes(name)
-      )
-      expect(unlisted, 'stored before consent').toEqual([])
+      await expectNothingStoredBut(page, STORED_WITHOUT_CONSENT)
     }
   )
 })

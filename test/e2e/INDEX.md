@@ -181,6 +181,25 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - switching the language on a category page shows the other store and its cart, and switching back the first cart
   - a deep link to a product page in the other language opens it in that language
 
+#### journeys/privacy/cookie-consent.spec.ts
+
+- **Cookie consent**
+  - **on a first visit**
+    - after "only essential" the banner stays away, no tag runs and nothing optional is stored, also on the next page and after a reload
+    - after "accept all" the analytics and the marketing tag run, also on the next page
+    - "customise" opens the preferences with nothing chosen, and only the tag chosen there runs, also on the next page
+    - the open banner breaks no rule
+    - the open banner keeps the keyboard focus inside
+    - **zoomed to 400%**
+      - every answer of the banner can be scrolled into view
+    - a keyboard shopper accepts all cookies
+    - a keyboard shopper allows only essential cookies
+    - a keyboard shopper customises the choice and finds it in the footer’s preferences
+  - **changed later in the footer’s preferences**
+    - accepting ${category} starts only its tag, and withdrawing it stops that tag and removes its cookie while the ${other} tag runs on
+    - the open preferences break no rule
+    - the open preferences keep the keyboard focus inside, and give it back to the footer link when closed
+
 #### journeys/privacy/storage-before-consent.spec.ts
 
 - **Privacy**
@@ -365,8 +384,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `consentCookieValue(analytics)` _(this file only)_
 - `ANALYTICS_ID_COOKIE` — The demo's analytics tag keeps its id in this cookie and clears it once the page decided the tag may not run.
 - `ANALYTICS_EVENT` — The event the demo's analytics tag pushes to the data layer when it runs.
+- `TRACKING_TAGS`: `analytics`, `marketing` — The demo's tracking tag per consent category: the cookie it keeps its id in and the event it pushes when it runs.
+- `STORED_WITHOUT_CONSENT` — All a page may store without consent, as storedNames() names it. A new name goes into SECURITY.md as well.
+- `STORED_WITH_ESSENTIAL_ONLY` — All a page may store once a visit from firstVisitStorageState() allowed only essential cookies.
 - `consentToAnalytics(context, storefrontUrl)` — Stores analytics consent and an earlier analytics id in `context`: the page then either runs the analytics tag or clears the id (the sign that it decided not to).
 - `journeyStorageState(storefrontUrl, selection)`
+- `firstVisitStorageState(storefrontUrl)` — journeyStorageState() with the consent banner still to answer; the demo notice, which would open after it, is answered.
 
 #### journeys/support/faults.ts
 
@@ -382,9 +405,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `PLACES_ORDER_TAG`
 - `SIGN_IN_TAG`
 - `NO_SIGN_IN_TAG`
+- `DEMO_TAG`
 - `SIGNS_IN` — Whether the run's shop offers sign-in: its config has an auth line.
 - `mockPspSkip(tags, psp)` — Why a `@mock-psp` test is skipped on this psp; none on the mock psp.
 - `signInSkip(tags, signIn)` — Why a test is skipped in this shop: `@sign-in` without sign-in, `@no-sign-in` with it; none otherwise.
+- `demoSkip(tags, demo)` — Why a `@demo` test is skipped with the demo off; none with it on.
 - `requireSignIn(testInfo)` _(this file only)_ — For a fixture that makes or signs in an account, before it does: fails a test without `@sign-in` (in a shop without sign-in it would fail, not skip), and skips a tagged one in a shop without sign-in. Playwright sets up the context's storage state before `tagGuard`, so the signed-in fixtures cannot leave it to that.
 - `ALLOWS_ORDERS`
 - `newApiContext(browser)` _(this file only)_
@@ -594,8 +619,21 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `visitorSelection(context)` — The visitor's selection (the integrations cookie /setup sets); undefined on the config's defaults.
 - `dataLayerEvents(page)` — The events pushed to the page's analytics data layer so far.
 - `cookieValue(context, name)` — The value of a cookie of `context`, or undefined when it is not (or no longer) set.
+- `awaitHeaderQueries(page, load)` _(this file only)_ — Runs `load`, which loads a page, and waits until its hydrated header has asked the BFF for the cart and, in a shop with sign-in, who is signed in.
 - `openAndAwaitHeaderQueries(page, path)` — Opens a route and waits until the header, hydrated, has asked the BFF for the cart and, in a shop with sign-in, who is signed in. The open consent banner hides the headings from roles, so none is checked.
+- `reloadAndAwaitHeaderQueries(page)` — Reloads the page and waits for it as openAndAwaitHeaderQueries() does.
 - `storedNames(page)` — The names of all the browser keeps for the open page, each after its kind: `cookie`, `localStorage` or `sessionStorage`.
+- `expectNothingStoredBut(page, allowed)` — Checks the browser keeps nothing for the open page but the names in `allowed`, as storedNames() names them.
+- `consentBanner`: `dialog`, `answer` — The consent banner a first visit opens on: a dialog over the page.
+- `cookiePreferences`: `opener`, `dialog`, `category`, `save` — The cookie preferences dialog, opened from the footer or the banner's "customise": a switch per optional category.
+- `expectOnlyEssentialAllowed(page)` — Checks the page as a visit that allowed only essential cookies has it: no banner, no event in the data layer, nothing optional stored.
+- `openCookiePreferences(page)` — Opens the cookie preferences from the footer.
+- `expectChosenCategories(page, categories)` — Checks the open cookie preferences have exactly the switches of `categories` on.
+- `acceptCategory(page, category)` — Accepts a category in the footer's cookie preferences and waits until they closed.
+- `withdrawCategory(page, category)` — Withdraws an accepted category in the footer's cookie preferences and waits for the page this reloads.
+- `expectTagsRunning(page, categories)` — Checks exactly the demo's tags of `categories` run: each pushed its event to the page's data layer once and set its id cookie, no other did.
+- `tabUntilFocused(control)` — Presses Tab until `control` has the focus, from wherever it is, as a keyboard shopper does.
+- `expectFocusStaysIn(dialog)` — Checks the focus is inside `dialog` and stays there however often Tab or Shift+Tab is pressed.
 
 #### journeys/support/run.ts
 

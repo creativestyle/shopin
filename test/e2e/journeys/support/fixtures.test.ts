@@ -1,11 +1,17 @@
 /**
  * A shop without sign-in skips the tests that need it, and runs the tests made
- * for it only there.
+ * for it only there; one with the demo off skips the tests of the demo.
  */
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { NO_SIGN_IN_TAG, SIGN_IN_TAG, signInSkip } from './fixtures'
+import {
+  DEMO_TAG,
+  demoSkip,
+  NO_SIGN_IN_TAG,
+  SIGN_IN_TAG,
+  signInSkip,
+} from './fixtures'
 
 test('a @sign-in test is skipped, saying why, only in a shop without sign-in', () => {
   assert.match(signInSkip([SIGN_IN_TAG], false) ?? '', /^sign-in: /)
@@ -20,4 +26,10 @@ test('a @no-sign-in test is skipped, saying why, only in a shop with sign-in', (
 test('a test with neither tag runs in both shops', () => {
   assert.equal(signInSkip(['@desktop'], true), undefined)
   assert.equal(signInSkip(['@desktop'], false), undefined)
+})
+
+test('a @demo test is skipped, saying why, only with the demo off', () => {
+  assert.match(demoSkip([DEMO_TAG], false) ?? '', /^demo: /)
+  assert.equal(demoSkip([DEMO_TAG], true), undefined)
+  assert.equal(demoSkip(['@desktop'], false), undefined)
 })
