@@ -2,7 +2,12 @@ import { Module } from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { stripIgnoredCharacters } from 'graphql'
 import { GraphQLClient } from 'graphql-request'
-import { retryingFetch } from '@core/integration-kit'
+import {
+  optionsToken,
+  retryingFetch,
+  type IntegrationOptions,
+} from '@core/integration-kit'
+import { descriptor } from '../descriptor'
 import { ContentfulGraphQLClientService } from './contentful-graphql-client.service'
 import {
   GRAPHQL_CLIENT,
@@ -23,9 +28,12 @@ const retryingRead = retryingFetch(() => true, 'x-contentful-ratelimit-reset')
  * The client on the platform's own fetch (graphql-request would fall back to cross-fetch, whose failures the
  * error classifier doesn't know), each call with one timeout over all its attempts.
  */
-export const createGraphQLClient = (tokens: ContentfulTokens) =>
+export const createGraphQLClient = (
+  tokens: ContentfulTokens,
+  host: unknown = descriptor.options.apiHost?.default
+) =>
   new GraphQLClient(
-    `https://graphql.contentful.com/content/v1/spaces/${tokens.space}/environments/${tokens.environment}`,
+    `https://${host}/content/v1/spaces/${tokens.space}/environments/${tokens.environment}`,
     {
       fetch: (...[input, init]: Parameters<typeof fetch>) =>
         retryingRead(input, {
@@ -44,6 +52,25 @@ export const createGraphQLClient = (tokens: ContentfulTokens) =>
       },
     }
   )
+
+/** The client on the shop config's `apiHost`, else CONTENTFUL_API_HOST, else the default; a malformed host stops the BFF at start. */
+export function configuredClient(
+  tokens: ContentfulTokens,
+  options: IntegrationOptions,
+  config: ConfigService
+) {
+  const host =
+    options.apiHost ?? (config.get<string>('CONTENTFUL_API_HOST') || undefined)
+  if (
+    host !== undefined &&
+    !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(host))
+  ) {
+    throw new Error(
+      `CONTENTFUL_API_HOST (or apiHost in the shop config's cms options) must be a host name without scheme, port or path, not ${JSON.stringify(host)}.`
+    )
+  }
+  return createGraphQLClient(tokens, host)
+}
 
 @Module({
   imports: [ConfigModule],
@@ -65,8 +92,12 @@ export const createGraphQLClient = (tokens: ContentfulTokens) =>
     },
     {
       provide: GRAPHQL_CLIENT,
-      inject: [CONTENTFUL_TOKENS],
-      useFactory: createGraphQLClient,
+      inject: [
+        CONTENTFUL_TOKENS,
+        optionsToken('CONTENTFUL_SERVICE_PROVIDER'),
+        ConfigService,
+      ],
+      useFactory: configuredClient,
     },
   ],
   exports: [ContentfulGraphQLClientService],

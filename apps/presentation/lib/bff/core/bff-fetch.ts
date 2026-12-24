@@ -4,7 +4,6 @@
  * This module provides the core fetch wrapper that handles:
  * - Data source headers
  * - Language headers
- * - Cookie handling
  * - Request formatting
  *
  * The baseUrl parameter is provided by the calling code (server or client)
@@ -50,22 +49,6 @@ function normalizeHeaders(headers: HeadersInput): Record<string, string> {
   return { ...headers }
 }
 
-function isSafeOrigin(url: string): boolean {
-  try {
-    const expectedUrl = process.env.NEXT_PUBLIC_BFF_EXTERNAL_URL
-    if (!expectedUrl) {
-      return false
-    }
-
-    const urlObj = new URL(url)
-    const expectedUrlObj = new URL(expectedUrl)
-
-    return urlObj.origin === expectedUrlObj.origin
-  } catch {
-    return false
-  }
-}
-
 /** Waits for the body too: one that stalls after the headers must meet the timeout, not the caller's `json()`. */
 async function fetchWhole(input: Request, init: RequestInit) {
   const response = await fetch(input, init)
@@ -75,7 +58,7 @@ async function fetchWhole(input: Request, init: RequestInit) {
 
 /**
  * Fetch wrapper for BFF requests
- * Handles data source headers and language headers
+ * Handles data source headers and language headers. Cookies follow fetch's default: to the page's own origin only.
  *
  * @param baseUrl - Base URL for the BFF (determined by caller)
  * @param path - API path (e.g., 'navigation/getNavigation')
@@ -100,8 +83,6 @@ export async function bffFetch(
   const acceptLanguageHeader =
     AcceptLanguageUtils.buildClientAcceptLanguageHeader(rfcLocale)
 
-  const shouldIncludeCredentials = isSafeOrigin(url)
-
   // Variant headers are always explicit: server renders get them from the [variant] URL
   // segment (via bff-fetch-server → getRequestVariant → variantHeaders); client renders
   // get them from usePathname() via bff-fetch-client. When absent, the BFF falls
@@ -110,7 +91,6 @@ export async function bffFetch(
 
   const defaultOptions: BffFetchOptions = {
     ...options,
-    ...(shouldIncludeCredentials && { credentials: 'include' }),
     headers: {
       'Content-Type': 'application/json',
       [LANGUAGE_HEADER]: acceptLanguageHeader,

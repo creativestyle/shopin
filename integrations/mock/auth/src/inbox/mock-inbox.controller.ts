@@ -1,5 +1,6 @@
 import { Controller, Get, NotFoundException, Query, Res } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
+import { ENV_DEFAULTS } from '@config/constants'
 import { readPasswordResetMail } from './password-reset-inbox'
 
 /** Set to `true` to serve the mock inbox: for test stacks only, never a public demo. */
@@ -18,7 +19,10 @@ export class MockInboxController {
   ): { token: string } {
     // Anyone could read a reset token here, so only the exact value true serves it;
     // off, it is a bare 404 with no header an unknown route lacks
-    if (this.config.get<string>(MOCK_AUTH_TEST_INBOX) !== 'true') {
+    if (
+      (this.config.get<string>(MOCK_AUTH_TEST_INBOX) ||
+        ENV_DEFAULTS.MOCK_AUTH_TEST_INBOX) !== 'true'
+    ) {
       throw new NotFoundException()
     }
     const token = email ? readPasswordResetMail(email) : undefined

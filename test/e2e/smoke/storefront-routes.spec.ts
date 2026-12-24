@@ -14,6 +14,7 @@ import {
   findProductUrl,
   layout,
   demoPaymentPage,
+  openAndAwaitHeaderQueries,
   openRoute,
   productPage,
   searchPage,
@@ -35,6 +36,14 @@ test.describe('Storefront routes', { tag: '@smoke' }, () => {
 
     await expect(layout.header(page)).toBeVisible()
   })
+
+  test(
+    "the browser calls the BFF on the storefront's own origin",
+    { tag: TAGS },
+    async ({ page }) => {
+      await openAndAwaitHeaderQueries(page, ROUTES.home)
+    }
+  )
 
   test('CMS page', { tag: TAGS }, async ({ page }) => {
     test.skip(!ROUTES.cmsPage, 'the test data names no CMS page')

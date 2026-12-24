@@ -72,15 +72,14 @@ upsun variable:create --level project --name env:LOG_LEVEL --value info --visibl
 ```
 
 A variable that holds the shop's own address differs per environment. Create it for the production environment, not
-inherited, so that a preview never uses production's address; each preview environment needs its own
-(`--app-scope storefront --visible-build true` for `NEXT_PUBLIC_BFF_EXTERNAL_URL`, which the storefront's build reads):
+inherited, so that a preview never uses production's address; each preview environment needs its own:
 
 ```sh
 upsun variable:create --level environment --environment <production-environment> --inheritable false --name env:FRONTEND_URL --value https://<your-domain> --visible-build false --visible-runtime true
 ```
 
-`FRONTEND_URL` and `NEXT_PUBLIC_BFF_EXTERNAL_URL` must hold the URL the environment is really served on: the generated
-one until the domain is attached (Upsun then turns production's generated URL off). Changing the second needs a new build.
+`FRONTEND_URL` must hold the URL the environment is really served on: the generated one until the domain is attached
+(Upsun then turns production's generated URL off).
 
 After changing a variable only the BFF gets, such as `CONTENTFUL_ENVIRONMENT` or `COMMERCETOOLS_PROJECT_KEY`, redeploy
 or restart the storefront too: otherwise it can show the old store config for an hour or longer.
@@ -92,7 +91,7 @@ are built into the storefront, so a change needs a new build.
 | ------------------------------------ | ---------- | -------------- | --------- | -------------------------------------------------------------------------------- |
 | `NODE_ENV`                           | both       | build, runtime | no        | `config.yaml` (`production`)                                                     |
 | `NEXT_BFF_INTERNAL_URL`              | storefront | runtime        | no        | `config.yaml` (the relationship)                                                 |
-| `NEXT_PUBLIC_BFF_EXTERNAL_URL`       | storefront | build, runtime | no        | per environment (`https://<your-domain>/bff`)                                    |
+| `NEXT_BFF_REWRITE_URL`               | none       | build          | no        | not on the host: the `/bff` route sends the browser's calls to the BFF           |
 | `FRONTEND_URL`                       | both       | runtime        | no        | per environment (`https://<your-domain>`)                                        |
 | `SITE_URLS`                          | storefront | runtime        | no        | per environment, optional: unset, or the one domain this config serves           |
 | `NEXT_PUBLIC_IMAGE_CDN_URL`          | storefront | build, runtime | no        | project variable, optional                                                       |
@@ -132,6 +131,7 @@ are built into the storefront, so a change needs a new build.
 | `CONTENTFUL_ENVIRONMENT`             | bff        | runtime        | no        | project variable, with Contentful                                                |
 | `CONTENTFUL_ACCESS_TOKEN`            | bff        | runtime        | yes       | project variable, with Contentful                                                |
 | `CONTENTFUL_PREVIEW_ACCESS_TOKEN`    | bff        | runtime        | yes       | project variable, with Contentful preview                                        |
+| `CONTENTFUL_API_HOST`                | bff        | runtime        | no        | project variable, optional; `apiHost` in the shop config replaces it             |
 | `CONTENTFUL_MANAGEMENT_ACCESS_TOKEN` | none       | runtime        | yes       | not on the host (demo content only)                                              |
 | `ALGOLIA_APP_ID`                     | bff        | runtime        | no        | project variable, with Algolia                                                   |
 | `ALGOLIA_SEARCH_API_KEY`             | bff        | runtime        | yes       | project variable, with Algolia                                                   |

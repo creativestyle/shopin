@@ -24,6 +24,7 @@
     "test": "rm -rf .test && tsc -p tsconfig.test.json --outDir .test --incremental false && node --test --test-timeout=10000 \".test/**/*.spec.js\""
   },
   "dependencies": {
+    "@config/constants": "*",
     "@core/contracts": "*",
     "@core/i18n": "*",
     "@core/integration-kit": "*",

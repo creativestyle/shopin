@@ -2903,15 +2903,16 @@ export async function cookieValue(context: BrowserContext, name: string) {
 }
 
 /**
- * Opens a route and waits until the header, hydrated, has asked the BFF for the
- * cart and, in a shop with sign-in, who is signed in. The open consent banner
- * hides the headings from roles, so none is checked.
+ * Opens a route and waits until the header, hydrated, has asked the BFF, on the
+ * storefront's own origin, for the cart and, in a shop with sign-in, who is
+ * signed in. The open consent banner hides the headings from roles, so none is
+ * checked.
  */
 export async function openAndAwaitHeaderQueries(page: Page, path: string) {
-  const answers = [
-    page.waitForResponse(`${BFF_URL}/cart`),
-    ...(SIGNS_IN ? [page.waitForResponse(`${BFF_URL}/customer/me`)] : []),
-  ]
+  const bff = `${STOREFRONT_URL}${new URL(BFF_URL).pathname}`
+  const answers = ['cart', ...(SIGNS_IN ? ['customer/me'] : [])].map((route) =>
+    page.waitForResponse((r) => r.ok() && r.url() === `${bff}/${route}`)
+  )
   await openRoute(page, path, { heading: false })
   await Promise.all(answers)
 }

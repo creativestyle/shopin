@@ -8,6 +8,7 @@ import {
   Post,
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
+import { ENV_DEFAULTS } from '@config/constants'
 import type { ReturnItemStatus } from '@core/contracts/order/return'
 import {
   SHIP_DELIVERY_COUNTS,
@@ -22,7 +23,10 @@ export const MOCK_COMMERCE_TEST_HOOKS = 'MOCK_COMMERCE_TEST_HOOKS'
 
 /** Anyone could change any order or stock through a hook, so only the exact value true serves them; else 404. */
 export function assertTestHooksServed(config: ConfigService): void {
-  if (config.get<string>(MOCK_COMMERCE_TEST_HOOKS) !== 'true') {
+  if (
+    (config.get<string>(MOCK_COMMERCE_TEST_HOOKS) ||
+      ENV_DEFAULTS.MOCK_COMMERCE_TEST_HOOKS) !== 'true'
+  ) {
     throw new NotFoundException()
   }
 }

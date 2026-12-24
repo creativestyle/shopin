@@ -13,20 +13,12 @@ describe('bff-utils', () => {
 
   it('getBffClientUrl returns internal URL when available', () => {
     process.env.NEXT_BFF_INTERNAL_URL = 'http://bff-internal'
-    process.env.NEXT_PUBLIC_BFF_EXTERNAL_URL = 'https://ext.example.com'
     expect(getBffClientUrl()).toBe('http://bff-internal')
   })
 
-  it('getBffClientUrl returns external URL when internal URL not available', () => {
+  it("getBffClientUrl returns /bff on the page's own origin when internal URL not available", () => {
     delete process.env.NEXT_BFF_INTERNAL_URL
-    process.env.NEXT_PUBLIC_BFF_EXTERNAL_URL = 'https://ext.example.com'
-    expect(getBffClientUrl()).toBe('https://ext.example.com')
-  })
-
-  it('getBffClientUrl returns empty string when missing', () => {
-    delete process.env.NEXT_BFF_INTERNAL_URL
-    delete process.env.NEXT_PUBLIC_BFF_EXTERNAL_URL
-    expect(getBffClientUrl()).toBe('')
+    expect(getBffClientUrl()).toBe('/bff')
   })
 
   it('getBffServerUrl returns env var', async () => {

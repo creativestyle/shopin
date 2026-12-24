@@ -273,6 +273,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - **Storefront routes**
   - home
+  - the browser calls the BFF on the storefront's own origin
   - CMS page
   - category page lists products
   - product page
@@ -321,7 +322,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readPasswordResetToken(request, email)` — The token of the latest password reset mail to `email`, from the inbox only mock auth serves.
 - `readGuestCartCookie(context)` — The guest cart cookie's value, as the BFF last set it; undefined without one.
 - `outdateGuestCartCookie(context)` — Points the session's guest cart cookie at a cart the backend does not know, as one gone from the store; returns that id.
-- `readCorrelationIdInBrowser(page, route)` — Reads the correlation id of a BFF answer from browser code on the page's origin, as the storefront's own code would.
+- `readCorrelationIdInBrowser(page, route)` — Reads the correlation id of a BFF answer from browser code on the page's own origin, under the BFF's path, as the storefront's code does.
 
 #### journeys/support/checkout.ts
 
@@ -594,7 +595,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `visitorSelection(context)` — The visitor's selection (the integrations cookie /setup sets); undefined on the config's defaults.
 - `dataLayerEvents(page)` — The events pushed to the page's analytics data layer so far.
 - `cookieValue(context, name)` — The value of a cookie of `context`, or undefined when it is not (or no longer) set.
-- `openAndAwaitHeaderQueries(page, path)` — Opens a route and waits until the header, hydrated, has asked the BFF for the cart and, in a shop with sign-in, who is signed in. The open consent banner hides the headings from roles, so none is checked.
+- `openAndAwaitHeaderQueries(page, path)` — Opens a route and waits until the header, hydrated, has asked the BFF, on the storefront's own origin, for the cart and, in a shop with sign-in, who is signed in. The open consent banner hides the headings from roles, so none is checked.
 - `storedNames(page)` — The names of all the browser keeps for the open page, each after its kind: `cookie`, `localStorage` or `sessionStorage`.
 
 #### journeys/support/run.ts
