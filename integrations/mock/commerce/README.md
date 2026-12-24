@@ -63,6 +63,8 @@ for example). `POST /bff/mock-commerce/orders/<order id>/returns/<return item id
 a variant of a `STOCK_PRODUCTS` fixture for every cart and page until `"availableQuantity": null` restores
 the fixture's, so a line can become short after it was added, and clears what orders took off. It changes the whole BFF
 process: restore it after the test.
+`POST /bff/mock-commerce/orders/missing-price/<cart id>` has that cart's order refused for a missing price from then on,
+as when a price goes after the payment started (`removeCartPrice`).
 
 ## Service Provider
 
