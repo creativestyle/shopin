@@ -4,6 +4,7 @@ import { getProductPage } from './get-product-page'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { ProductGallery } from '@/components/ui/product-gallery'
 import { BuyBox } from './components/buy-box'
+import { ProductAttributes } from './components/product-attributes'
 import {
   Accordion,
   AccordionContent,
@@ -17,6 +18,7 @@ import { getTranslations } from 'next-intl/server'
 import { getPageError } from '@/lib/error-translation-keys'
 import { PageErrorState } from '@/components/page-error-state'
 import { HttpError } from '@/lib/error-utils'
+import { RichText } from '@/features/content/rich-text'
 import { JsonLd } from '@/features/seo/json-ld'
 import { buildProductJsonLd } from '@/features/seo/build-product-json-ld'
 import { buildBreadcrumbJsonLd } from '@/features/seo/build-breadcrumb-json-ld'
@@ -69,6 +71,7 @@ export async function ProductPage({
     notFound()
   }
 
+  const { attributeGroups, contentSections } = productData.product
   const baseUrl = tryGetSiteBaseUrl()
   const canonicalUrl = resolveProductCanonicalUrl(productData, locale, baseUrl)
   const tCommon = await getTranslations('common')
@@ -107,19 +110,37 @@ export async function ProductPage({
           />
         </div>
 
-        {/* Left column content below gallery and buy box */}
+        {/* Left column content below gallery and buy box; forceMount keeps closed sections in the server's HTML */}
         <div className='lg:col-start-1 lg:col-end-2'>
           <Accordion
-            type='single'
-            collapsible
-            defaultValue='details'
+            type='multiple'
+            defaultValue={['details', 'attributes']}
           >
             <AccordionItem value='details'>
               <AccordionTrigger level={2}>{t('details')}</AccordionTrigger>
-              <AccordionContent>
-                {productData.product.description}
+              <AccordionContent forceMount>
+                <RichText document={productData.product.description} />
               </AccordionContent>
             </AccordionItem>
+            {!!attributeGroups?.length && (
+              <AccordionItem value='attributes'>
+                <AccordionTrigger level={2}>{t('attributes')}</AccordionTrigger>
+                <AccordionContent forceMount>
+                  <ProductAttributes groups={attributeGroups} />
+                </AccordionContent>
+              </AccordionItem>
+            )}
+            {contentSections?.map(({ title, content }, i) => (
+              <AccordionItem
+                key={`${title}-${i}`}
+                value={`content-${title}-${i}`}
+              >
+                <AccordionTrigger level={2}>{title}</AccordionTrigger>
+                <AccordionContent forceMount>
+                  <RichText document={content} />
+                </AccordionContent>
+              </AccordionItem>
+            ))}
           </Accordion>
         </div>
       </StandardContainer>

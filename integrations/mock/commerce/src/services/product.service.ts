@@ -11,6 +11,7 @@ import { generateSeed } from '../helpers/generateSeed'
 import { isNoProduct } from '../helpers/no-product'
 import {
   createShopinProductDetails,
+  getMockProductContent,
   getSearchCatalogueName,
   getShopinSaleStatus,
   getSlugStock,
@@ -61,6 +62,7 @@ export class ProductService {
     const defaultVariantId = variants?.[0]?.id ?? storeProduct.variantId
     const product = {
       ...storeProduct,
+      ...getMockProductContent(currentLanguage),
       slug: productSlug,
       name:
         getSearchCatalogueName(productSlug, currentLanguage) ??

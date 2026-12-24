@@ -840,6 +840,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `FOOTER_FIXTURE`: `sections`, `legalLinks`
 - `STORE_CONFIG_FIXTURE`: `shippingCountries`, `projectCountries`, `signIn`
 - `makeProductCard(id, name, slug)` _(this file only)_
+- `makeDescription(value)` _(this file only)_ — One paragraph of the neutral rich text
 - `makeProbeProduct(slug, dataSource, draft)`
 - `makeProbeCollection(slug, dataSource, draft)`
 - `makeProbeContentPage(slug, draft)`

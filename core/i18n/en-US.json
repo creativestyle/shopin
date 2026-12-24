@@ -173,6 +173,7 @@
       "about": "About this product"
     },
     "details": "Details",
+    "attributes": "Specifications",
     "optionChanged": "{option} changed to {value}",
     "optionOutOfStock": "{value}, out of stock"
   },

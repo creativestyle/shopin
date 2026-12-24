@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AttributeApiResponseSchema } from './attribute'
 import { LocalizedStringApiResponseSchema } from './localized-string'
 import { ProductVariantApiResponseSchema } from './product-variant'
 import { ProductTypeReferenceApiResponseSchema } from './product-type'
@@ -13,6 +14,8 @@ export const ProductProjectionApiResponseSchema = z.object({
   description: LocalizedStringApiResponseSchema.optional(),
   metaTitle: LocalizedStringApiResponseSchema.optional(),
   metaDescription: LocalizedStringApiResponseSchema.optional(),
+  // The product-level ones; a variant has its own
+  attributes: z.array(AttributeApiResponseSchema).optional(),
   masterVariant: ProductVariantApiResponseSchema,
   variants: z.array(ProductVariantApiResponseSchema).optional(),
   categories: z.array(CategoryReferenceSchema).optional(),

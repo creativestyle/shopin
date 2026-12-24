@@ -18,6 +18,7 @@ export const AttributeDefinitionApiResponseSchema = z.object({
     .optional(),
   name: z.string(),
   label: z.record(z.string(), z.string()).optional(),
+  inputHint: z.string().optional(),
   attributeConstraint: z.string().optional(),
   level: z.enum(['Product', 'Variant']).optional(),
 })
