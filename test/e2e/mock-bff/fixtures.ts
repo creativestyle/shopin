@@ -45,6 +45,8 @@ export const FOOTER_FIXTURE = { sections: [], legalLinks: [] }
 export const STORE_CONFIG_FIXTURE = {
   shippingCountries: ['DE', 'AT'],
   projectCountries: ['DE', 'AT'],
+  // A shop without sign-in: this BFF serves no auth route
+  signIn: false,
 }
 
 // ─── Product card helper ──────────────────────────────────────────────────────

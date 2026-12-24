@@ -162,13 +162,18 @@ describe('a description as rich text', () => {
       ],
     ])
 
-    it('limits the nesting', () => {
-      const document = descriptionToRichText('<ul><li>'.repeat(20_000) + 'a')
-      const depth = (node: RichTextDocumentNode): number =>
-        1 + Math.max(0, ...(node.content ?? []).map(depth))
-      assert.ok(depth(document) < 20, String(depth(document)))
-      assert.match(JSON.stringify(document), /"value":"a"/)
-    })
+    for (const [name, html] of Object.entries({
+      'lists': '<ul><li>'.repeat(20_000) + 'a',
+      'items without a list': '<blockquote>'.repeat(11) + '<li>a'.repeat(5_000),
+    })) {
+      it(`limits the nesting: ${name}`, () => {
+        const document = descriptionToRichText(html)
+        const depth = (node: RichTextDocumentNode): number =>
+          1 + Math.max(0, ...(node.content ?? []).map(depth))
+        assert.ok(depth(document) < 20, String(depth(document)))
+        assert.match(JSON.stringify(document), /"value":"a"/)
+      })
+    }
 
     // Quadratic reading takes minutes at this size, a linear one well under a second
     for (const [name, part] of Object.entries({

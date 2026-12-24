@@ -25,7 +25,7 @@ import {
   KB,
   ROUTE_FIRST_LOAD_JS_KB,
 } from '../../performance/budgets'
-import type { Account } from './fixtures'
+import { SIGNS_IN, type Account } from './fixtures'
 import type { FaultProxy } from './faults'
 import {
   escapeRegExp,
@@ -54,6 +54,13 @@ export const layout = {
     layout.header(page).getByRole('link', {
       name: new RegExp(
         `^${escapeRegExp(t('userMenu.cart', {}, locale))}( \\S+)?$`
+      ),
+    }),
+  /** The header's account link, phone or desktop (one shows per device): named "Account", then the badge's signed-in text when signed in. */
+  accountLink: (page: Page, locale: Locale = LOCALE) =>
+    layout.header(page).getByRole('link', {
+      name: new RegExp(
+        `^${escapeRegExp(t('userMenu.account', {}, locale))}( |$)`
       ),
     }),
   /** Every level-1 heading: CMS pages can hold more than one. */
@@ -550,6 +557,12 @@ export const productPage = {
       .buyBox(page)
       .getByRole('status')
       .filter({ hasText: t('product.buyBox.variantOutOfStock') }),
+  /** The buy box's message that no variant of the product is in stock. */
+  productSoldOutMessage: (page: Page) =>
+    productPage
+      .buyBox(page)
+      .getByRole('status')
+      .filter({ hasText: t('product.buyBox.productOutOfStock') }),
   // Every integration words its discount badge as the percentage off, e.g. -10%
   discountBadge: (page: Page) => productPage.buyBox(page).getByText(/^-\d+%$/),
   earlierPrice: (page: Page) => productPage.buyBox(page).getByRole('deletion'),
@@ -1065,6 +1078,15 @@ export async function readPageHeadings(page: Page): Promise<string[]> {
   return layout.pageHeadings(page).allTextContents()
 }
 
+/** Checks `heading` is the page's only level-1 heading and holds the focus. */
+export async function expectOnlyPageHeadingFocused(
+  page: Page,
+  heading: Locator
+) {
+  await expect(layout.pageHeadings(page)).toHaveCount(1)
+  await expect(heading).toBeFocused()
+}
+
 /** Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these. */
 export async function expectHomePage(page: Page, headings?: string[]) {
   await expect(page).toHaveURL(atPath(ROUTES.home))
@@ -1145,8 +1167,19 @@ export async function expectSearchResults(
 export const cartPage = {
   heading: (page: Page, count: number, locale: Locale = LOCALE) =>
     h1(page, t('cart.titleWithCount', { count }, locale)),
+  /** The empty cart's message; a shop without sign-in leaves out the sentence about signing in. */
   emptyMessage: (page: Page, locale: Locale = LOCALE) =>
-    layout.main(page).getByText(t('cart.empty.message', {}, locale)),
+    layout
+      .main(page)
+      .getByText(
+        t(SIGNS_IN ? 'cart.empty.message' : 'cart.empty.title', {}, locale),
+        { exact: true }
+      ),
+  /** The empty cart's way to sign in, offered to a guest. */
+  signIn: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('link', { name: t('cart.empty.signIn'), exact: true }),
   /** The message the cart shows when it could not be loaded. */
   loadError: (page: Page) => page.getByText(t('cart.errors.fetchCart')),
   /** The empty cart's way back to the home page. */
@@ -1370,17 +1403,29 @@ export const wishlistPage = {
     productCards.card(layout.main(page), name),
 }
 
-/** Waits until React runs on the page: the wishlist hearts and badge ask the BFF for the wishlist once they mount. */
-async function waitForWishlistQuery(page: Page) {
+/** Checks the empty cart offers no sign-in, once it knows who the shopper is (it decides only then). */
+export async function expectEmptyCartOffersNoSignIn(page: Page) {
+  await waitForBffQuery(page, '/customer/me')
+  await expect(cartPage.signIn(page)).toHaveCount(0)
+}
+
+/**
+ * Waits until React runs on the page and has asked the BFF for `route` (the
+ * end of its path): the wishlist hearts and badge ask for `/wishlist` once they
+ * mount, the empty cart for `/customer/me`.
+ */
+async function waitForBffQuery(page: Page, route: string) {
   await expect
     .poll(
       () =>
-        page.evaluate(() =>
-          performance
-            .getEntriesByType('resource')
-            .some(({ name }) => new URL(name).pathname.endsWith('/wishlist'))
+        page.evaluate(
+          (route) =>
+            performance
+              .getEntriesByType('resource')
+              .some(({ name }) => new URL(name).pathname.endsWith(route)),
+          route
         ),
-      { message: "the page's wishlist query" }
+      { message: `the page's ${route} query` }
     )
     .toBe(true)
 }
@@ -1390,7 +1435,7 @@ export async function saveToWishlist(page: Page, name: string) {
   const heart = productCards.wishlistToggle(layout.main(page), name)
   await expect(heart).toHaveAttribute('aria-pressed', 'false')
   // The heart is server-rendered: a tap before React runs is lost, one after it is handled or replayed
-  await waitForWishlistQuery(page)
+  await waitForBffQuery(page, '/wishlist')
   await sendsToBff(page, 'POST', '/wishlist/items', () => heart.click())
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
 }
@@ -1467,6 +1512,21 @@ export const authPages = {
   /** What sign-in says after a password reset. */
   passwordReset: (page: Page) =>
     layout.main(page).getByText(t('account.signIn.passwordReset')),
+  /** What a sign-in, sign-up or password form says when the BFF serves no sign-in: a page opened before the shop dropped it. */
+  accountsUnavailable: (
+    page: Page,
+    form:
+      | 'signIn'
+      | 'signUp'
+      | 'registrationSuccess'
+      | 'forgotPassword'
+      | 'resetPassword'
+  ) =>
+    layout
+      .main(page)
+      .getByText(t(`account.${form}.errors.accountsUnavailable`), {
+        exact: true,
+      }),
   resetPasswordButton: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('account.resetPassword.submitButton'),
@@ -1474,8 +1534,8 @@ export const authPages = {
     }),
 }
 
-/** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
-export async function registerAndConfirm(page: Page, account: Account) {
+/** Fills and sends the sign-up form, terms accepted. */
+export async function sendSignUpForm(page: Page, account: Account) {
   const fields = {
     firstNameLabel: account.firstName,
     lastNameLabel: account.lastName,
@@ -1488,19 +1548,35 @@ export async function registerAndConfirm(page: Page, account: Account) {
   }
   await authPages.acceptTerms(page).check()
   await authPages.signUpButton(page).click()
+}
 
+/** Fills and sends the sign-up form and waits for the page asking to confirm the e-mail. */
+export async function register(page: Page, account: Account) {
+  await sendSignUpForm(page, account)
+  await authPages.confirmEmail(page).waitFor()
+}
+
+/** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
+export async function registerAndConfirm(page: Page, account: Account) {
+  await register(page, account)
   await authPages.confirmEmail(page).click()
   await expect(page).toHaveURL(atPath(ROUTES.signIn))
   await expect(authPages.emailVerified(page)).toBeVisible()
 }
 
+/** Fills and sends the sign-in form with an e-mail and a password. */
+export async function sendSignInForm(
+  page: Page,
+  { email, password }: Pick<Account, 'email' | 'password'>
+) {
+  await authPages.field(page, 'account.signIn.emailLabel').fill(email)
+  await authPages.field(page, 'account.signIn.passwordLabel').fill(password)
+  await authPages.signInButton(page).click()
+}
+
 /** Fills and sends the sign-in form and waits for the account overview it leads to. */
 export async function signInAs(page: Page, account: Account) {
-  await authPages.field(page, 'account.signIn.emailLabel').fill(account.email)
-  await authPages
-    .field(page, 'account.signIn.passwordLabel')
-    .fill(account.password)
-  await authPages.signInButton(page).click()
+  await sendSignInForm(page, account)
   await expect(page).toHaveURL(atPath(ROUTES.account))
   await expect(accountPages.overviewHeading(page)).toBeVisible()
 }
@@ -1527,11 +1603,16 @@ export async function expectSignInRequired(
   await expect(page.getByText(account.email)).toHaveCount(0)
 }
 
-/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address. */
-export async function requestPasswordReset(page: Page, email: string) {
+/** Opens the forgot-password page and sends its form for `email`. */
+export async function sendForgotPasswordForm(page: Page, email: string) {
   await openRoute(page, ROUTES.forgotPassword)
   await authPages.field(page, 'account.forgotPassword.emailLabel').fill(email)
   await authPages.sendResetLinkButton(page).click()
+}
+
+/** Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address. */
+export async function requestPasswordReset(page: Page, email: string) {
+  await sendForgotPasswordForm(page, email)
   await expect(page).toHaveURL(
     atPath(ROUTES.forgotPasswordSuccess, { query: false })
   )
@@ -1545,8 +1626,8 @@ export async function expectResetLinkMessage(page: Page) {
   ).toBeVisible()
 }
 
-/** Opens a password reset link, sets `password` and waits for sign-in to confirm the reset. */
-export async function resetPasswordThroughLink(
+/** Opens a password reset link and sends its form with `password`. */
+export async function sendResetPasswordForm(
   page: Page,
   token: string,
   password: string
@@ -1556,6 +1637,15 @@ export async function resetPasswordThroughLink(
     await authPages.field(page, `account.resetPassword.${key}`).fill(password)
   }
   await authPages.resetPasswordButton(page).click()
+}
+
+/** Opens a password reset link, sets `password` and waits for sign-in to confirm the reset. */
+export async function resetPasswordThroughLink(
+  page: Page,
+  token: string,
+  password: string
+) {
+  await sendResetPasswordForm(page, token, password)
   await expect(page).toHaveURL(atPath(ROUTES.signIn))
   await expect(authPages.passwordReset(page)).toBeVisible()
 }
@@ -1564,24 +1654,83 @@ export const accountPages = {
   overviewHeading: (page: Page) =>
     h1(page, tPattern('account.myAccount.overviewWelcomeMessage')),
   ordersHeading: (page: Page) => h1(page, t('account.myAccount.ordersLabel')),
+  /** What the toast after a sign-out says when the BFF serves no sign-in. */
+  accountsUnavailable: (page: Page) =>
+    page.getByText(t('account.myAccount.accountsUnavailable'), {
+      exact: true,
+    }),
   logout: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('account.myAccount.logout'),
       exact: true,
     }),
   myDataHeading: (page: Page) => h1(page, t('account.myAccount.myDataLabel')),
-  /** The submit button of My Data's password tab. */
+  /** The submit button of My Data's password section. */
   changePassword: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('account.myAccount.changePassword.submitButtonLabel'),
       exact: true,
     }),
-  /** The selected tab of My Data: personalDataLabel, addressesLabel or changePasswordLabel. */
-  myDataTab: (page: Page, labelKey: string) =>
-    page.getByRole('tab', {
-      name: t(`account.myAccount.${labelKey}`),
-      selected: true,
-    }),
+  /** A section's link in My Data's navigation, which is named after the page's heading. */
+  myDataSection: (page: Page, section: MyDataSection) =>
+    page
+      .getByRole('navigation', {
+        name: t('account.myAccount.myDataLabel'),
+        exact: true,
+      })
+      .getByRole('link', {
+        name: t(`account.myAccount.${section}`),
+        exact: true,
+      }),
+  /** My Data's level-1 and level-2 headings, in page order. */
+  myDataOutline: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('heading', { level: 1 })
+      .or(layout.main(page).getByRole('heading', { level: 2 })),
+}
+
+/** My Data's sections, by their label key: the route each one opens and a control only its content shows. */
+const MY_DATA_SECTIONS = {
+  personalDataLabel: {
+    route: ROUTES.accountMyData,
+    content: (page: Page) => contactData.edit(page),
+  },
+  addressesLabel: {
+    route: ROUTES.accountAddresses,
+    content: (page: Page) => addressBook.add(page),
+  },
+  changePasswordLabel: {
+    route: ROUTES.accountChangePassword,
+    content: (page: Page) => accountPages.changePassword(page),
+  },
+}
+
+type MyDataSection = keyof typeof MY_DATA_SECTIONS
+
+/** Opens a My Data section from My Data's navigation and waits for its route. */
+export async function openMyDataSection(page: Page, section: MyDataSection) {
+  await accountPages.myDataSection(page, section).click()
+  await expect(page).toHaveURL(atPath(MY_DATA_SECTIONS[section].route))
+}
+
+/** Checks My Data shows `section`: its content and title, its link alone marked as the current page, and the outline "My Data" then the section's heading. */
+export async function expectMyDataSection(page: Page, section: MyDataSection) {
+  const label = t(`account.myAccount.${section}`)
+  await expect(MY_DATA_SECTIONS[section].content(page)).toBeVisible()
+  await expect(page).toHaveTitle(pageTitle(label))
+  for (const key of Object.keys(MY_DATA_SECTIONS) as MyDataSection[]) {
+    const link = accountPages.myDataSection(page, key)
+    if (key === section) {
+      await expect(link).toHaveAttribute('aria-current', 'page')
+    } else {
+      await expect(link).not.toHaveAttribute('aria-current')
+    }
+  }
+  await expect(accountPages.myDataOutline(page)).toHaveText([
+    t('account.myAccount.myDataLabel'),
+    label,
+  ])
 }
 
 /** My Data's contact data: a card listing the customer's details, edited in a sheet. */
@@ -1604,6 +1753,11 @@ export const contactData = {
   save: (page: Page) =>
     contactData.sheet(page).getByRole('button', {
       name: t('account.myAccount.save'),
+      exact: true,
+    }),
+  close: (page: Page) =>
+    contactData.sheet(page).getByRole('button', {
+      name: t('common.close'),
       exact: true,
     }),
   /** A value the card lists, such as the first name. */
@@ -1702,15 +1856,24 @@ export const addressBook = {
       }),
       exact: true,
     }),
-  /** The card's confirmation of a delete. */
-  confirmDelete: (page: Page, address: Address) =>
-    addressBook
-      .card(page, address)
-      .getByRole('alertdialog')
-      .getByRole('button', {
-        name: t('account.myAccount.addresses.delete'),
-        exact: true,
+  /** The modal that asks to confirm a saved address's delete, named after the address. */
+  removal: (page: Page, address: Address) =>
+    page.getByRole('alertdialog', {
+      name: t('account.myAccount.addresses.deleteConfirmation', {
+        addressLabel: savedAddressName(address),
       }),
+      exact: true,
+    }),
+  confirmDelete: (page: Page, address: Address) =>
+    addressBook.removal(page, address).getByRole('button', {
+      name: t('account.myAccount.addresses.delete'),
+      exact: true,
+    }),
+  cancelDelete: (page: Page, address: Address) =>
+    addressBook.removal(page, address).getByRole('button', {
+      name: t('account.myAccount.cancel'),
+      exact: true,
+    }),
   /** The card's button that makes the address the default one of this kind. */
   setDefault: (page: Page, address: Address, kind: DefaultKind) =>
     addressBook.card(page, address).getByRole('button', {
@@ -1774,7 +1937,7 @@ export async function deleteSavedAddress(page: Page, address: Address) {
   await expect(addressBook.card(page, address)).toHaveCount(0)
 }
 
-/** Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in. */
+/** Changes the password on My Data's password section; the storefront then signs the customer out to sign-in. */
 export async function changePassword(
   page: Page,
   currentPassword: string,
@@ -1883,6 +2046,89 @@ export const checkoutPages = {
   /** The reduced shipping price in the summary's discounted shipping row. */
   summaryReducedShipping: (page: Page) =>
     checkoutPages.summaryDiscountedShipping(page).getByRole('insertion'),
+  /** The toast naming the lines the cart asks for more of than there is in stock, after Buy now. */
+  quantityAboveStockMessage: (page: Page, items: string) =>
+    page
+      .getByRole('status')
+      .filter({ hasText: t('checkout.quantityAboveStock', { items }) }),
+}
+
+/** The shipping step's split over several addresses: per address, where it goes and how many of each line. */
+export const shippingSplitForm = {
+  toggle: (page: Page) =>
+    checkoutPages.activeStep(page, 'shipping').getByRole('checkbox', {
+      name: t('checkout.shipping.split.toggle'),
+      exact: true,
+    }),
+  /** Address `number` (from 1), a region named after it. */
+  address: (page: Page, number: number) =>
+    checkoutPages.activeStep(page, 'shipping').getByRole('region', {
+      name: t('checkout.shipping.split.addressHeading', { number }),
+      exact: true,
+    }),
+  enterAddress: (page: Page, number: number) =>
+    shippingSplitForm.address(page, number).getByRole('button', {
+      name: t('checkout.shipping.split.enterAddress'),
+      exact: true,
+    }),
+  /** The sheet the address form of address `number` opens in. */
+  addressSheet: (page: Page, number: number) =>
+    page.getByRole('dialog', {
+      name: t('checkout.shipping.split.addressFormTitle', { number }),
+      exact: true,
+    }),
+  useAddress: (page: Page, number: number) =>
+    shippingSplitForm.addressSheet(page, number).getByRole('button', {
+      name: t('checkout.shipping.split.useAddress'),
+      exact: true,
+    }),
+  /** The quantity switcher of the line `name` (as the form labels it) for address `number`. */
+  quantity: (page: Page, number: number, name: string) =>
+    shippingSplitForm.address(page, number).getByRole('group', {
+      name: t('checkout.shipping.split.quantityLabel', { name, number }),
+      exact: true,
+    }),
+  /** Every quantity switcher of address `number`, one per cart line. */
+  quantities: (page: Page, number: number) =>
+    shippingSplitForm.address(page, number).getByRole('group', {
+      name: tPattern('checkout.shipping.split.quantityLabel', { number }),
+    }),
+  /** The switcher's button that sets the line's quantity for that address to `to`. */
+  setQuantity: (
+    page: Page,
+    number: number,
+    name: string,
+    direction: 'increaseTo' | 'decreaseTo',
+    to: number
+  ) =>
+    shippingSplitForm.quantity(page, number, name).getByRole('button', {
+      name: t(`common.quantitySwitcher.${direction}`, {
+        label: t('checkout.shipping.split.quantityLabel', { name, number }),
+        value: to,
+      }),
+      exact: true,
+    }),
+  /** A delivery method of address `number` on the delivery step, by the label it starts with. */
+  deliveryMethod: (page: Page, number: number, option: string) =>
+    checkoutPages
+      .activeStep(page, 'deliveryMethod')
+      .getByRole('radiogroup', {
+        name: t('checkout.deliveryMethod.split.methodsLabel', { number }),
+        exact: true,
+      })
+      .getByRole('radio', { name: new RegExp(`^${escapeRegExp(option)}`) }),
+}
+
+/** Reads the name the split form gives the cart's only line, from its quantity switcher for address 1. */
+export async function readSplitLineName(page: Page): Promise<string> {
+  const switcher = shippingSplitForm.quantities(page, 1)
+  await expect(switcher).toHaveCount(1)
+  const label = (await switcher.getAttribute('aria-label')) ?? ''
+  const name = tCapture('checkout.shipping.split.quantityLabel', 'name', {
+    number: 1,
+  }).exec(label)?.[1]
+  expect(name, 'the line name in its quantity label').toBeTruthy()
+  return name ?? ''
 }
 
 /** Checks, retrying, that the checkout summary strikes through `price` and charges `reducedPrice` for shipping (cents). */
@@ -1927,6 +2173,42 @@ export const orderCompletePage = {
   /** A line of the order details, such as the delivery method or an address line. */
   detail: (page: Page, text: string) =>
     layout.main(page).getByText(text, { exact: true }),
+  /** Address `number` (from 1) of an order sent to several addresses: its lines, delivery method and items. */
+  splitAddress: (page: Page, number: number) =>
+    layout.main(page).getByRole('region', {
+      name: t('shippingSplit.heading', { number }),
+      exact: true,
+    }),
+}
+
+/** Checks the confirmation sends `quantity` of `itemName` to address `number`, at `address` by `deliveryMethod`. */
+export async function expectSplitAddressConfirmed(
+  page: Page,
+  number: number,
+  {
+    address,
+    deliveryMethod,
+    itemName,
+    quantity,
+  }: {
+    address: Address
+    deliveryMethod: string
+    itemName: string
+    quantity: number
+  }
+) {
+  const entry = orderCompletePage.splitAddress(page, number)
+  for (const line of addressLines(address)) {
+    await expect(entry.getByText(line, { exact: true })).toBeVisible()
+  }
+  await expect(
+    entry.getByText(t('shippingSplit.method', { name: deliveryMethod }), {
+      exact: true,
+    })
+  ).toBeVisible()
+  await expect(entry.getByRole('listitem')).toHaveText([
+    t('shippingSplit.line', { quantity, name: itemName }),
+  ])
 }
 
 /** Checks the done billing and shipping steps still show the test-data address. */
@@ -2028,9 +2310,13 @@ export async function fillAddressFields(
   }
 }
 
-/** Fills the address form inside `scope` with the test-data address and the e-mail. */
-export async function fillAddressForm(scope: Locator, email: string) {
-  const { countryCode, ...fields } = TEST_DATA.address
+/** Fills the address form inside `scope` with the test-data address (or `address`) and the e-mail. */
+export async function fillAddressForm(
+  scope: Locator,
+  email: string,
+  address: Address = TEST_DATA.address
+) {
+  const { countryCode, ...fields } = address
   await fillAddressFields(scope, { ...fields, email })
   await addressForm.country(scope).click()
   await addressForm.countryOption(scope.page(), countryCode).click()
@@ -2186,6 +2472,153 @@ export const orderDetailPage = {
       ),
 }
 
+/** An address as the order detail names it in one line: its lines and its country, comma-separated. */
+const addressInOneLine = (address: Address) =>
+  [...addressLines(address), t(`common.countries.${address.countryCode}`)].join(
+    ', '
+  )
+
+/** The order detail's deliveries, and its returns: the dialog that requests one and the items returned. */
+export const orderDeliveries = {
+  /** The deliveries sent to `address`, listed under a heading naming it (an order sent to several addresses). */
+  to: (page: Page, address: Address) =>
+    layout
+      .main(page)
+      .getByRole('listitem')
+      .filter({
+        has: page.getByRole('heading', {
+          name: t('orderHistory.deliveriesTo', {
+            address: addressInOneLine(address),
+          }),
+          exact: true,
+        }),
+      }),
+  /** Each delivery inside `scope`, headed by its number. */
+  deliveries: (scope: Locator) =>
+    scope.getByRole('listitem').filter({
+      has: scope.page().getByRole('heading', {
+        name: tPattern('orderHistory.deliveryNumber'),
+      }),
+    }),
+  /** A delivery's item line: its name and the quantity in it. */
+  item: (scope: Locator, name: string, quantity: number) =>
+    scope.getByRole('listitem').filter({
+      has: scope.page().getByText(name, { exact: true }),
+      hasText: `${t('orderHistory.quantity')}: ${quantity}`,
+    }),
+  /** A parcel's tracking link, named after its tracking number. */
+  trackingLink: (scope: Locator) =>
+    scope.getByRole('link', {
+      name: tPattern('orderHistory.trackParcelLabel'),
+    }),
+}
+
+export const orderReturns = {
+  start: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('orderHistory.returns.start'),
+      exact: true,
+    }),
+  dialog: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('orderHistory.returns.dialogTitle'),
+      exact: true,
+    }),
+  item: (page: Page, name: string) =>
+    orderReturns.dialog(page).getByRole('checkbox', {
+      name: t('orderHistory.returns.selectItem', { name }),
+      exact: true,
+    }),
+  reason: (page: Page) =>
+    orderReturns.dialog(page).getByRole('combobox', {
+      name: t('orderHistory.returns.reason'),
+      exact: true,
+    }),
+  /** The select's options open in a portal, outside the dialog's content. */
+  reasonOption: (page: Page, reason: string) =>
+    page.getByRole('option', {
+      name: t(`orderHistory.returns.reasons.${reason}`),
+      exact: true,
+    }),
+  /** The plus button of a picked item's quantity, named after the quantity it sets. */
+  increaseQuantity: (page: Page, name: string, to: number) =>
+    orderReturns
+      .dialog(page)
+      .getByRole('group', {
+        name: t('orderHistory.returns.quantity', { name }),
+        exact: true,
+      })
+      .getByRole('button', {
+        name: t('common.quantitySwitcher.increaseTo', {
+          label: t('orderHistory.returns.quantity', { name }),
+          value: to,
+        }),
+        exact: true,
+      }),
+  submit: (page: Page) =>
+    orderReturns.dialog(page).getByRole('button', {
+      name: t('orderHistory.returns.submit'),
+      exact: true,
+    }),
+  /** The items returned so far, one line each. */
+  returnedItems: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('list', {
+        name: t('orderHistory.returns.returnedItems'),
+        exact: true,
+      })
+      .getByRole('listitem'),
+}
+
+/** Checks the order detail lists one delivery to `address`, holding `quantity` of `itemName` and a tracking link. */
+export async function expectDeliveryTo(
+  page: Page,
+  address: Address,
+  { itemName, quantity }: { itemName: string; quantity: number }
+) {
+  const deliveries = orderDeliveries.deliveries(
+    orderDeliveries.to(page, address)
+  )
+  await expect(deliveries).toHaveCount(1)
+  await expect(
+    orderDeliveries.item(deliveries, itemName, quantity)
+  ).toBeVisible()
+  await expect(orderDeliveries.trackingLink(deliveries)).toBeVisible()
+}
+
+/** Requests the return of `quantity` pieces of `itemName` for the reason `doesNotFit`, and waits for the dialog to close. */
+export async function requestReturn(
+  page: Page,
+  itemName: string,
+  quantity: number
+) {
+  await orderReturns.start(page).click()
+  // Picking the item returns one piece
+  await orderReturns.item(page, itemName).check()
+  for (let to = 2; to <= quantity; to++) {
+    await orderReturns.increaseQuantity(page, itemName, to).click()
+  }
+  await orderReturns.reason(page).click()
+  await orderReturns.reasonOption(page, 'doesNotFit').click()
+  await orderReturns.submit(page).click()
+  await expect(orderReturns.dialog(page)).toBeHidden()
+}
+
+/** Checks the order detail lists one returned item: `quantity` pieces of `itemName`, its return requested. */
+export async function expectReturnRequested(
+  page: Page,
+  itemName: string,
+  quantity: number
+) {
+  const items = orderReturns.returnedItems(page)
+  await expect(items).toHaveCount(1)
+  await expect(items).toContainText(
+    t('orderHistory.returns.itemLine', { quantity, name: itemName })
+  )
+  await expect(items).toContainText(t('orderHistory.returns.status.requested'))
+}
+
 /** Checks an order's detail page shows its number, its status (a new order is open), its one line, the test-data address for shipping and billing under more details, and its total. */
 export async function expectOneLineOrderDetail(
   page: Page,
@@ -2215,6 +2648,8 @@ export const authSubpages = {
     h1(page, t('account.forgotPassword.successTitle')),
   forgotPasswordSuccessDescription: (page: Page) =>
     page.getByText(t('account.forgotPassword.successDescription')),
+  registrationSuccess: (page: Page) =>
+    h1(page, t('account.registrationSuccess.title')),
   verifyEmailTokenRequired: (page: Page) =>
     page.getByText(t('account.registrationSuccess.errors.tokenRequired')),
 }
@@ -2401,6 +2836,14 @@ export async function expireStorefrontCache(request: APIRequestContext) {
   expect(res.ok(), 'storefront cache revalidation').toBe(true)
 }
 
+/** Opens `path` and checks it answers 404 with the not-found page, at its own URL (not by a redirect). */
+export async function expectNotFound(page: Page, path: string) {
+  const response = await page.goto(path)
+  expect(response?.status(), `status of ${path}`).toBe(404)
+  await expect(page).toHaveURL(atPath(path))
+  await expect(notFoundPage.heading(page)).toBeVisible()
+}
+
 /** Status of a storefront page fetched without a browser (only its server talks to the BFF). */
 export async function storefrontStatus(
   request: APIRequestContext,
@@ -2449,11 +2892,18 @@ export async function cookieValue(context: BrowserContext, name: string) {
   return (await context.cookies()).find((cookie) => cookie.name === name)?.value
 }
 
-/** Opens a route and waits until the header, hydrated, has asked the BFF who is signed in. The open consent banner hides the headings from roles, so none is checked. */
-export async function openAndAwaitCustomer(page: Page, path: string) {
-  const answer = page.waitForResponse(`${BFF_URL}/customer/me`)
+/**
+ * Opens a route and waits until the header, hydrated, has asked the BFF for the
+ * cart and, in a shop with sign-in, who is signed in. The open consent banner
+ * hides the headings from roles, so none is checked.
+ */
+export async function openAndAwaitHeaderQueries(page: Page, path: string) {
+  const answers = [
+    page.waitForResponse(`${BFF_URL}/cart`),
+    ...(SIGNS_IN ? [page.waitForResponse(`${BFF_URL}/customer/me`)] : []),
+  ]
   await openRoute(page, path, { heading: false })
-  await answer
+  await Promise.all(answers)
 }
 
 /** The names of all the browser keeps for the open page, each after its kind: `cookie`, `localStorage` or `sessionStorage`. */

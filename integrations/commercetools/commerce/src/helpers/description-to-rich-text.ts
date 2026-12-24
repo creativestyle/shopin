@@ -130,7 +130,10 @@ export function descriptionToRichText(source = ''): RichTextDocumentResponse {
     if (!inList()) {
       open('unordered-list')
     }
-    open('list-item')
+    // The limit may have refused the list
+    if (inList()) {
+      open('list-item')
+    }
   }
 
   const addText = (raw: string) => {

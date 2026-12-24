@@ -399,6 +399,24 @@ describe('Select', () => {
   })
 
   describe('Accessibility', () => {
+    it('gives the native select it renders inside a form the autofill token', () => {
+      const { container } = render(
+        <form>
+          <Select
+            label='Country'
+            options={[{ value: 'DE', label: 'Germany' }]}
+            value=''
+            autoComplete='country'
+          />
+        </form>
+      )
+
+      expect(container.querySelector('select')).toHaveAttribute(
+        'autocomplete',
+        'country'
+      )
+    })
+
     it('renders with required state', () => {
       const options = [
         { value: 'apple', label: 'Apple' },

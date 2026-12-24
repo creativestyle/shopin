@@ -6,7 +6,7 @@ import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import type { ProductProjectionApiResponse } from '../schemas/product-projection'
 import type { ProductTailoringDataApiResponse } from '../schemas/product-tailoring'
 import type { ProductVariantApiResponse } from '../schemas/product-variant'
-import { isCssColor, parseColorPair } from '../helpers/color-utils'
+import { parseColorPair } from '../helpers/color-utils'
 import { descriptionToRichText } from '../helpers/description-to-rich-text'
 import { getLocalizedString } from '../helpers/get-localized-string'
 import { mergeLocalized } from './product-tailoring'
@@ -35,10 +35,14 @@ function readText(value: unknown, language: string): string {
   return text?.trim() ?? ''
 }
 
+/** A whole colour code; a hex one has six digits, as `#240` may be a grit or a steel grade. */
+const COLOR_CODE = /^(#[0-9a-f]{6}|rgb\(.*\)|hsl\(.*\))$/i
+
 /** The text without its colour code (`Black:#000000`), as in the variant options; a bare code is not shown. */
 function formatText(value: unknown, language: string): string {
   const text = readText(value, language)
-  return isCssColor(text) ? '' : (parseColorPair(text)?.label ?? text)
+  const pair = parseColorPair(text)
+  return COLOR_CODE.test(pair?.color ?? text) ? (pair?.label ?? '') : text
 }
 
 /** The value as shown in the language; `undefined` for a type the page does not show (references, nested ones). */
