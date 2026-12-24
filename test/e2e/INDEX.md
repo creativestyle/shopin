@@ -702,6 +702,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - draft collection BFF calls carry x-next-draft-mode header
   - draft product renders DRAFT: prefixed title (fixture divergence visible)
 
+#### specs/isr/stale-refresh-timeout.spec.ts
+
+- **Refresh of a stale cached read**
+  - closes its connection to a BFF that never answers
+
 #### specs/maintenance/maintenance.spec.ts
 
 - **Maintenance mode**
@@ -813,6 +818,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `GERMAN_SIGN_IN_PAGE` — The German sign-in page: opening it keeps German for the context's later unprefixed pages, so a test opens it alone.
 - `hrefsIn(html)` — The href of every link in server-rendered `html` (its markup, not the data its scripts carry).
 - `isSignInPath(href)` — Whether `href` leads to a sign-in, sign-up, password or account page, in either language.
+
+#### helpers/stale-storefront.ts
+
+- `startStaleStorefront()` — A storefront of its own on the E2E build, in front of a BFF that can stop answering. Its clock runs a day ahead of its Data Cache, so every cached read is stale at once, and none of its timeouts is longer than 3 s.
 
 #### fixtures.ts
 
