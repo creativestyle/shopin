@@ -75,18 +75,25 @@ export function mapFooterItemToFooterResponse(
     }
   }
 
+  // A link without a destination (its page unpublished, no url of its own) would do nothing: left out
   const toCmsLinks = (
     footerLinks: FooterLinkApiResponse[] | null | undefined
-  ) => (footerLinks ?? []).map(toCmsLink).filter((link) => link.label)
+  ) =>
+    (footerLinks ?? [])
+      .map(toCmsLink)
+      .filter((link) => link.label && !['', '#'].includes(link.url.trim()))
 
   const sections: FooterSectionResponse[] = (
     footer.footerLinksCollection?.items ?? []
-  )
-    .map((footerSection) => ({
-      title: (footerSection.title ?? '').trim(),
-      links: toCmsLinks(footerSection.linksCollection?.items),
-    }))
-    .filter((section) => section.title || section.links.length)
+  ).flatMap((footerSection) => {
+    const entries = footerSection.linksCollection?.items ?? []
+    const links = toCmsLinks(entries)
+    const title = (footerSection.title ?? '').trim()
+    // A column whose every link was left out goes with them
+    return (title || links.length) && (links.length || !entries.length)
+      ? [{ title, links }]
+      : []
+  })
 
   const legalLinks = toCmsLinks(footer.legalLinksCollection?.items)
 
@@ -121,10 +128,9 @@ export function mapFooterItemToFooterResponse(
         }
       : undefined
 
-  // A sign-up without a destination would be a dead button: left out.
   const newsletterSignUp = toCmsLinks(
     footer.newsletterSignUpLink && [footer.newsletterSignUpLink]
-  ).find((link) => !['', '#'].includes(link.url?.trim() ?? ''))
+  )[0]
 
   const built = {
     sections,

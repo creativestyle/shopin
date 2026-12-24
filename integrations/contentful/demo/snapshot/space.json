@@ -8083,10 +8083,6 @@
           "de-DE": "Anmelden",
           "en-US": "Sign up"
         },
-        "url": {
-          "de-DE": "/newsletter",
-          "en-US": "/newsletter"
-        },
         "linkedPage": {
           "en-US": {
             "sys": {
