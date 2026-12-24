@@ -267,7 +267,7 @@ function readFocusRing(
       : -offset - width > 0
         ? -(-offset - width) / 2
         : 1
-  // Five points along each straight stretch of a side, clear of the rounded corners: a ring partly covered fails
+  // Five points along each side, clear of the corners and an inset ring's other sides: a partly covered ring fails
   const boxWidth = edge.right - edge.left
   const boxHeight = edge.bottom - edge.top
   const radius = Math.min(
@@ -280,9 +280,11 @@ function readFocusRing(
     boxWidth / 2,
     boxHeight / 2
   )
+  const clear =
+    Math.max(radius, offset < 0 ? Math.max(-offset, border + spread) : 0) + 1
   const along = (from: number, to: number) => {
-    const start = from + radius
-    const length = to - radius - start
+    const start = from + clear
+    const length = to - clear - start
     return length < 4
       ? [(from + to) / 2]
       : [0.1, 0.3, 0.5, 0.7, 0.9].map((share) => start + share * length)
