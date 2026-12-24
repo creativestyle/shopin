@@ -74,15 +74,18 @@ describe('ContentfulLayoutService footer', () => {
     assert.equal(footer?.sections[0]?.title, '')
   })
 
-  it('drops sections with neither a title nor a link', async () => {
+  it('drops sections without a link, titled or not', async () => {
     const footer = await getFooter(
       sections(
         section(null, [{ label: null, url: null }]),
         section('', []),
-        section('Shop', [])
+        section('Shop', []),
+        section('Help', [{ label: 'Support', url: '/support' }])
       )
     )
-    assert.deepEqual(footer?.sections, [{ title: 'Shop', links: [] }])
+    assert.deepEqual(defined(footer?.sections), [
+      { title: 'Help', links: [{ label: 'Support', url: '/support' }] },
+    ])
   })
 
   it('leaves out the fallback titles', async () => {

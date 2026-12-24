@@ -216,7 +216,7 @@ describe('the footer with links Contentful cannot resolve', () => {
     assert.equal(result?.customerService?.contactUs, undefined)
   })
 
-  it('leaves out an unpublished link of a link column or the legal links, keeping the others', async () => {
+  it('leaves out an unpublished link of a link column or the legal links, and a column whose every link entry is unpublished', async () => {
     mock.method(Logger.prototype, 'warn', () => {})
     answer({
       errors: [
@@ -232,6 +232,17 @@ describe('the footer with links Contentful cannot resolve', () => {
           'about'
         ),
         unresolvable(at('footerLinksCollection', 'items', 1), 'section'),
+        unresolvable(
+          at(
+            'footerLinksCollection',
+            'items',
+            2,
+            'linksCollection',
+            'items',
+            0
+          ),
+          'imprint'
+        ),
         unresolvable(at('legalLinksCollection', 'items', 1), 'terms'),
       ],
       data: footer({
@@ -244,6 +255,7 @@ describe('the footer with links Contentful cannot resolve', () => {
               },
             },
             null,
+            { title: 'Legal', linksCollection: { items: [null] } },
           ],
         },
         legalLinksCollection: {

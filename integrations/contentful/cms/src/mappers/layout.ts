@@ -85,15 +85,13 @@ export function mapFooterItemToFooterResponse(
 
   const sections: FooterSectionResponse[] = (
     footer.footerLinksCollection?.items ?? []
-  ).flatMap((footerSection) => {
-    const entries = footerSection.linksCollection?.items ?? []
-    const links = toCmsLinks(entries)
-    const title = (footerSection.title ?? '').trim()
-    // A column whose every link was left out goes with them
-    return (title || links.length) && (links.length || !entries.length)
-      ? [{ title, links }]
-      : []
-  })
+  )
+    .map((footerSection) => ({
+      title: (footerSection.title ?? '').trim(),
+      links: toCmsLinks(footerSection.linksCollection?.items),
+    }))
+    // A heading with nothing under it is no use to a shopper, whatever left it empty
+    .filter((section) => section.links.length > 0)
 
   const legalLinks = toCmsLinks(footer.legalLinksCollection?.items)
 
