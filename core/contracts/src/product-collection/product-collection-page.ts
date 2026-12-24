@@ -22,6 +22,8 @@ export const ProductCollectionPageResponseSchema = PageResponseSchema.extend({
   currentCategoryId: z.string().optional(),
   categoryName: z.string().optional(),
   slugByLocale: z.record(z.string(), z.string()).optional(),
+  /** The sorts this shop's category offers, in menu order */
+  sortOptions: z.array(z.enum(SORT_OPTIONS_BY_LISTING.category)).optional(),
 })
 
 export type ProductCollectionPageResponse = z.infer<

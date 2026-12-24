@@ -136,6 +136,7 @@ export class ProductCollectionService {
       priceRange,
       categoryTree,
       currentCategoryId,
+      bestSelling: true,
       ...(slugByLocale && { slugByLocale }),
     }
   }

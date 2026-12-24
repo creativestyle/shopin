@@ -8,6 +8,7 @@ import { buildFacets } from '../helpers/product-collection-filters'
 import { FilterableAttributesCacheService } from '../services/filterable-attributes-cache.service'
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductCollectionService } from '../services/product-collection.service'
+import { noAttributes } from './fake-attributes'
 import { fakeStores } from './fake-stores'
 
 // The commercetools limits the guards keep: docs.commercetools.com/api/limits and /api/search-query-language.
@@ -87,7 +88,7 @@ describe('commercetools search window, by caller', () => {
     const deps = [
       client,
       { getCurrentLanguage: () => 'en-US' },
-      { getFilterableAttributes: async () => [] },
+      noAttributes,
       fakeStores(),
     ] as const
     return { offsets, deps }

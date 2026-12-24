@@ -1,4 +1,4 @@
-import type { SortOption } from '@config/constants'
+import type { SearchSortOption } from '@config/constants'
 import type { ProductCardResponse } from '../product-collection/product-card'
 import type { Facet } from '../product-collection/facet'
 import type { PriceRange } from '../product-collection/product-collection'
@@ -18,7 +18,7 @@ export interface SearchProductsOptions {
   filters?: Record<string, string[]>
   priceMin?: number
   priceMax?: number
-  sort?: SortOption
+  sort?: SearchSortOption
   saleOnly?: boolean
 }
 

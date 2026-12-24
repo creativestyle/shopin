@@ -54,7 +54,9 @@ The types guide each method: the service interfaces in `core/contracts` say what
 answer must parse with its schema. Optional schema fields may stay empty; the storefront then leaves that part out.
 The storefront offers every sort in `SORT_OPTIONS` (`config/constants/src/sorting.ts`; `best-match` is relevance to the
 search query, offered only by search, see `SORT_OPTIONS_BY_LISTING`): implement each one, in
-an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort.
+an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort. `best-selling` is the
+exception: category pages offer it only while `getProductCollection` answers `bestSelling: true`, so leave that field
+out if your platform has no count of units sold. A link can still ask for the sort: list by `newest` then.
 
 The cart and order summary shows the money fields as rows that add up to `grandTotal`, all amounts tax-inclusive
 (gross): `subtotal` (the items at their price before cart discounts; sale prices are already in it) minus
@@ -140,6 +142,9 @@ contract\\.spec\\.ts$"`, and exclude it from `test`: set the package's jest `tes
   prices its cards show, in that currency. List its products unsorted in neither price order, and give one a discount
   that moves it past another, so a sort that is not applied, or one by the regular price, shows. Run the suite once
   per language whose currency differs, as the mock does in en-US and de-DE. Without it the price checks do not run.
+- **Give it a `bestSelling`** collection, `{ slug, order }`, if your port offers best-selling: `order` is its products'
+  slugs, most units sold first, in another order than it lists them unsorted. A port that offers the sort without it
+  fails the suite.
 - **Run it against a test project** with its credentials in the environment and a `discountCode` it accepts:
 
 ```bash

@@ -8,6 +8,7 @@ import type { Filters } from '@core/contracts/product-collection/product-collect
 import {
   ITEMS_PER_PAGE,
   MIN_PAGE,
+  SORT_OPTIONS,
   defaultSort,
   type SortOption,
 } from '@config/constants'
@@ -113,11 +114,14 @@ export class ProductCollectionService {
       prices,
       assortment,
       filterableAttributes,
+      bestSelling,
       { category, categoryId, categoryTree, allCategories, slugByLocale },
     ] = await Promise.all([
       this.stores.priceSelection(currentLanguage),
       this.stores.assortment(currentLanguage).then(assortmentFilter),
       this.filterableAttributesCache.getFilterableAttributes(),
+      // Once a product type has the count's attribute, which the sales count adds (README, "Best-selling sort")
+      this.filterableAttributesCache.hasSalesCounts(),
       this.resolveCategory(productCollectionSlug, currentLanguage),
     ])
 
@@ -135,7 +139,13 @@ export class ProductCollectionService {
       priceMin,
       priceMax
     )
-    const sortExpressions = buildSortExpressions(sort, currentLanguage, prices)
+    const sortExpressions = buildSortExpressions(
+      sort === SORT_OPTIONS.BEST_SELLING && !bestSelling
+        ? defaultSort('category')
+        : sort,
+      currentLanguage,
+      prices
+    )
     const facets = buildFacets(currentLanguage, filterableAttributes, prices)
 
     const baseQuery =
@@ -193,6 +203,7 @@ export class ProductCollectionService {
         undefined,
       slugByLocale,
       seo: mapMetaSeo(category, currentLanguage),
+      bestSelling,
     }
   }
 }

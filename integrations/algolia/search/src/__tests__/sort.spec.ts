@@ -13,7 +13,10 @@ describe('Algolia sort indices', () => {
   const replicaNames = replicas.map((replica) => replica.indexName)
 
   for (const language of LANGUAGES) {
-    for (const sort of SORT_OPTIONS_BY_LISTING.category) {
+    for (const sort of SORT_OPTIONS_BY_LISTING.search) {
+      if (sort === SORT_OPTIONS.BEST_MATCH) {
+        continue
+      }
       it(`sorts ${sort} in ${language} on a replica the sync script creates`, () => {
         const indexName = resolveAlgoliaSortIndex('products', sort, language)
         assert.ok(replicaNames.includes(indexName), indexName)

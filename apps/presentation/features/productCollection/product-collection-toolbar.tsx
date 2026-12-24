@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/select'
 import {
   SORT_OPTIONS_BY_LISTING,
+  defaultSort,
   type Listing,
   type SortOption,
 } from '@config/constants'
@@ -29,6 +30,8 @@ const VISIBLE_FACETS_COUNT = 3
 interface ProductCollectionToolbarProps {
   listing: Listing
   currentSort: SortOption
+  /** The sorts to offer when the shop has fewer than the listing's own */
+  sortOptions?: SortOption[]
   facets?: Facet[]
   currentFilters?: Filters
   saleOnly?: boolean
@@ -43,7 +46,8 @@ interface ProductCollectionToolbarProps {
 
 export function ProductCollectionToolbar({
   listing,
-  currentSort,
+  currentSort: requestedSort,
+  sortOptions: offered = [...SORT_OPTIONS_BY_LISTING[listing]],
   facets = [],
   currentFilters = {},
   saleOnly = false,
@@ -65,7 +69,11 @@ export function ProductCollectionToolbar({
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
   const filterButtonRef = useRef<HTMLButtonElement>(null)
 
-  const sortOptions = SORT_OPTIONS_BY_LISTING[listing].map((option) => ({
+  // A sort the shop does not offer shows the default the BFF lists by
+  const currentSort = offered.includes(requestedSort)
+    ? requestedSort
+    : defaultSort(listing)
+  const sortOptions = offered.map((option) => ({
     value: option,
     label: t(`sorting.${option}` as Parameters<typeof t>[0]),
   }))
