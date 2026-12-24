@@ -127,6 +127,32 @@ describe('ActiveFilters focus', () => {
     expect(screen.getByRole('heading', { name: 'Shirts' })).toHaveFocus()
   })
 
+  it.each([
+    [
+      'the next chip',
+      filtersParam({ color: ['red', 'blue'] }),
+      filtersParam({ color: ['blue'] }),
+    ],
+    ['the listing heading', filtersParam({ color: ['red'] }), ''],
+  ])(
+    'moves focus to %s without scrolling the listing',
+    (_target, before, after) => {
+      search = before
+      const { rerender } = render(<Listing />)
+      const red = chip('Color: Red')
+      red.focus()
+      fireEvent.click(red)
+      const focus = jest.spyOn(HTMLElement.prototype, 'focus')
+
+      search = after
+      rerender(<Listing />)
+
+      expect(focus).toHaveBeenCalledTimes(1)
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+      focus.mockRestore()
+    }
+  )
+
   it('leaves focus where the shopper moved it while the listing loaded', () => {
     search = filtersParam({ color: ['red', 'blue'] })
     const { rerender } = render(<Listing />)

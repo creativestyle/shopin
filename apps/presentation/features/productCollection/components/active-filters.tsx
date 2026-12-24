@@ -52,7 +52,7 @@ export function ActiveFilters({
   const chipButtons = useRef(new Map<string, HTMLButtonElement>())
   const pendingFocus = useRef<{ removed: string[]; next?: string } | null>(null)
 
-  // Waits for the removed chips to leave, so focus lands on a chip that stays or the listing's heading
+  // Waits for the removed chips to leave, then focuses a chip that stays or the heading without scrolling
   useEffect(() => {
     const pending = pendingFocus.current
     if (!pending || pending.removed.some((id) => chipIds.includes(id))) {
@@ -66,7 +66,7 @@ export function ActiveFilters({
       ? chipButtons.current.get(pending.next)
       : undefined
     const target = nextChip ?? document.getElementById(LISTING_HEADING_ID)
-    target?.focus()
+    target?.focus({ preventScroll: true })
   }, [chipIds])
 
   const updateParams = (updater: (params: URLSearchParams) => void) => {
