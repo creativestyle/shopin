@@ -25,6 +25,21 @@ const amount = { regularPriceInCents: 1000, currency: 'EUR', fractionDigits: 2 }
 const order = { id: 'order-1' }
 // The method the cart holds, as the payment step set it
 const chosen = { method: 'invoice', provider: DEMO_PAYMENT_PROVIDER }
+/** What payment asks, besides a method, of a cart that ships to one address. */
+const shipped = {
+  shippingAddress: { city: 'Berlin' },
+  shippingInfo: { shippingMethodId: 'standard' },
+}
+/** A cart split over addresses, each with its own delivery method. */
+const split = {
+  shippingSplit: [
+    {
+      key: 'home',
+      shippingInfo: shipped.shippingInfo,
+      lines: [{ lineItemId: 'line-1', quantity: 1 }],
+    },
+  ],
+}
 
 beforeAll(() => Logger.overrideLogger(false))
 
@@ -97,6 +112,7 @@ function createService() {
           grandTotal: amount,
           lineItems: [],
           paymentInfo: chosen,
+          ...shipped,
         }) as unknown as CartResponse
     ),
     getOrCreateCartId: async () => 'cart-1',
@@ -170,7 +186,10 @@ describe('PaymentService.settle', () => {
     const { service, paidOrderService, paymentService } = createService()
     paidOrderService.createOrder.mockResolvedValue(null)
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      refusal: { reason: 'cartChanged' },
+    })
     expect(paidOrderService.markRefunded).toHaveBeenCalledWith('cart-1', {
       id: 'pay-1',
       amount,
@@ -190,6 +209,7 @@ describe('PaymentService.settle', () => {
 
     expect(await service.settle('pay-1')).toEqual({
       status: 'unordered',
+      refusal: { reason: 'cartChanged' },
       givenBack: false,
     })
     expect(paidOrderService.markRefunded).not.toHaveBeenCalled()
@@ -207,6 +227,7 @@ describe('PaymentService.settle', () => {
 
       expect(await service.settle('pay-1')).toEqual({
         status: 'unordered',
+        refusal: { reason: 'cartChanged' },
         givenBack: false,
       })
     }
@@ -224,7 +245,10 @@ describe('PaymentService.settle', () => {
 
       const settled = await service.settle('pay-1')
 
-      expect(settled).toEqual({ status: 'unordered' })
+      expect(settled).toEqual({
+        status: 'unordered',
+        refusal: { reason: 'cartChanged' },
+      })
       expect(settled).not.toHaveProperty('givenBack')
       expect(paidOrderService.markRefunded).not.toHaveBeenCalled()
     }
@@ -235,7 +259,10 @@ describe('PaymentService.settle', () => {
     paidOrderService.createOrder.mockResolvedValue(null)
     paidOrderService.markRefunded.mockRejectedValueOnce(new ConflictException())
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      refusal: { reason: 'cartChanged' },
+    })
     expect(paidOrderService.markRefunded).toHaveBeenCalledTimes(2)
   })
 
@@ -247,7 +274,10 @@ describe('PaymentService.settle', () => {
       new ServiceUnavailableException()
     )
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      refusal: { reason: 'cartChanged' },
+    })
     expect(logged).toHaveBeenCalledWith(
       expect.objectContaining({
         paymentId: 'pay-1',
@@ -262,7 +292,10 @@ describe('PaymentService.settle', () => {
     const logged = jest.spyOn(Logger.prototype, 'error')
     paidOrderService.findOrder.mockResolvedValue({ order, paymentId: 'pay-1' })
 
-    expect(await service.settle('pay-2')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-2')).toEqual({
+      status: 'unordered',
+      refusal: { reason: 'alreadyOrdered' },
+    })
     expect(paidOrderService.createOrder).not.toHaveBeenCalled()
     expect(paidOrderService.markRefundDue).toHaveBeenCalledWith('cart-1', {
       id: 'pay-2',
@@ -285,7 +318,10 @@ describe('PaymentService.settle', () => {
     const logged = jest.spyOn(Logger.prototype, 'error')
     paidOrderService.findOrder.mockResolvedValue({ order })
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      refusal: { reason: 'alreadyOrdered' },
+    })
     expect(paidOrderService.markRefundDue).toHaveBeenCalledWith('cart-1', {
       id: 'pay-1',
       amount,
@@ -364,7 +400,10 @@ describe('PaymentService.settle', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValue({ order, paymentId: 'pay-2' })
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      refusal: { reason: 'alreadyOrdered' },
+    })
     expect(paymentService.cancelOrRefundPayment).toHaveBeenCalledWith({
       id: 'pay-1',
       amount,
@@ -386,7 +425,10 @@ describe('PaymentService.settle', () => {
     const { service, paidOrderService, paymentService } = createService()
     paidOrderService.createOrder.mockResolvedValue(null)
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      refusal: { reason: 'cartChanged' },
+    })
     expect(paidOrderService.markRefundDue).toHaveBeenCalledWith(
       'cart-1',
       expect.objectContaining({ id: 'pay-1' })
@@ -416,6 +458,7 @@ describe('PaymentService.settle', () => {
 
     expect(await service.settle('pay-1')).toEqual({
       status: 'unordered',
+      refusal: { reason: 'cartChanged' },
       givenBack: false,
     })
     expect(logged).toHaveBeenCalledWith(
@@ -503,6 +546,36 @@ describe('PaymentService.settle', () => {
     expect(paidOrderService.markRefundDue).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['refused (422)', [new UnprocessableEntityException()]],
+    [
+      'refused again after a 409',
+      [new ConflictException(), new ConflictException()],
+    ],
+  ])(
+    'logs the ids and rejects with 503 when the mark is %s, so the provider sends it again',
+    async (_label, errors) => {
+      const { service, paidOrderService, paymentService } = createService()
+      const logged = jest.spyOn(Logger.prototype, 'error')
+      paidOrderService.createOrder.mockResolvedValue(null)
+      for (const error of errors) {
+        paidOrderService.markRefundDue.mockRejectedValueOnce(error)
+      }
+      const refusal = errors[errors.length - 1]
+
+      const rejected = await service.settle('pay-1').catch((e: unknown) => e)
+
+      expect(rejected).toBeInstanceOf(ServiceUnavailableException)
+      expect((rejected as Error).cause).toBe(refusal)
+      expect(logged).toHaveBeenCalledTimes(1)
+      expect(logged).toHaveBeenCalledWith(
+        { paymentId: 'pay-1', cartId: 'cart-1', error: refusal },
+        'Payment not marked for a refund'
+      )
+      expect(paymentService.cancelOrRefundPayment).not.toHaveBeenCalled()
+    }
+  )
+
   it('marks once more when a return and a notification of the payment marked it at once (409)', async () => {
     const { service, paidOrderService } = createService()
     paidOrderService.createOrder.mockResolvedValue(null)
@@ -510,7 +583,10 @@ describe('PaymentService.settle', () => {
       new ConflictException()
     )
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      refusal: { reason: 'cartChanged' },
+    })
     expect(paidOrderService.markRefundDue).toHaveBeenCalledTimes(2)
     expect(paidOrderService.markRefundDue).toHaveBeenNthCalledWith(
       2,
@@ -567,7 +643,10 @@ describe('PaymentService.settle', () => {
     const { service, paidOrderService } = createService()
     paidOrderService.createOrder.mockRejectedValue(new ConflictException())
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      refusal: { reason: 'cartChanged' },
+    })
     expect(paidOrderService.markRefundDue).toHaveBeenCalledWith('cart-1', {
       id: 'pay-1',
       amount,
@@ -627,7 +706,10 @@ describe('PaymentService.settle', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValue({ order, paymentId: 'pay-0' })
 
-    expect(await service.settle('pay-1')).toEqual({ status: 'unordered' })
+    expect(await service.settle('pay-1')).toEqual({
+      status: 'unordered',
+      refusal: { reason: 'alreadyOrdered' },
+    })
     expect(revalidator.productsOrdered).not.toHaveBeenCalled()
   })
 
@@ -774,6 +856,114 @@ describe('PaymentService.getPaymentMethods', () => {
   })
 })
 
+describe('PaymentService, the reason of a refused order', () => {
+  const outOfStock = {
+    reason: 'outOfStock',
+    details: { lines: [{ lineItemId: 'line-1', availableQuantity: 1 }] },
+  }
+
+  it.each([
+    ['short stock, its lines named', outOfStock],
+    ['a missing price', { reason: 'missingPrice' }],
+    ['a missing tax rate', { reason: 'missingTaxRate' }],
+  ])('answers %s from the refusal, without its message', async (_, refusal) => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockRejectedValue(
+      new UnprocessableEntityException({ message: 'internal', ...refusal })
+    )
+
+    expect((await service.settle('pay-1')).refusal).toEqual(refusal)
+  })
+
+  it.each([
+    [
+      'its total is not the amount paid',
+      (create: jest.Mock) => create.mockResolvedValue(null),
+    ],
+    [
+      'it keeps being written to (409)',
+      (create: jest.Mock) => create.mockRejectedValue(new ConflictException()),
+    ],
+  ])('answers cartChanged when %s', async (_, refuse) => {
+    const { service, paidOrderService } = createService()
+    refuse(paidOrderService.createOrder)
+
+    expect((await service.settle('pay-1')).refusal).toEqual({
+      reason: 'cartChanged',
+    })
+  })
+
+  it.each([
+    ['a missing price', { reason: 'missingPrice' }, 'missingPrice'],
+    ['a missing tax rate', { reason: 'missingTaxRate' }, 'missingTaxRate'],
+    ['nothing for short stock (found again later)', outOfStock, undefined],
+  ])(
+    'keeps %s with the refund mark, also when marked again after a conflict (409)',
+    async (_, refusal, refused) => {
+      const { service, paidOrderService } = createService()
+      paidOrderService.createOrder.mockRejectedValue(
+        new UnprocessableEntityException(refusal)
+      )
+      paidOrderService.markRefundDue.mockRejectedValueOnce(
+        new ConflictException()
+      )
+
+      await service.settle('pay-1')
+
+      const marked = { id: 'pay-1', amount, status: 'paid', refused }
+      expect(paidOrderService.markRefundDue.mock.calls).toEqual([
+        ['cart-1', marked],
+        ['cart-1', marked],
+      ])
+    }
+  )
+
+  it('answers no reason for a refusal that names none', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockRejectedValue(
+      new UnprocessableEntityException('Some rule')
+    )
+
+    expect((await service.settle('pay-1')).refusal).toBeUndefined()
+  })
+
+  it('answers alreadyOrdered once another payment has the order, whatever refused this one', async () => {
+    const { service, paidOrderService } = createService()
+    paidOrderService.createOrder.mockResolvedValue(null)
+    paidOrderService.findOrder
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({ order, paymentId: 'pay-2' })
+
+    expect((await service.settle('pay-1')).refusal).toEqual({
+      reason: 'alreadyOrdered',
+    })
+  })
+
+  /** The shopper back with their own cookies, for a payment refused before with a reason only that settling saw. */
+  async function backAfterRefusal() {
+    const made = createService()
+    await made.service.initiatePayment()
+    const cookies = Reflect.get(made.service, 'cookieService')
+    const signed = cookies.setCookie.mock.calls[0][1]
+    Object.assign(cookies, { getCookie: () => signed })
+    Object.assign(made.orderService, { getOwnCartId: async () => 'cart-1' })
+    made.paidOrderService.createOrder.mockRejectedValue(
+      new UnprocessableEntityException('No payment of this id')
+    )
+    return made
+  }
+
+  it('still answers unordered, with no reason, when that cart cannot be read', async () => {
+    const { service, cartService } = await backAfterRefusal()
+    cartService.getCart.mockRejectedValue(new ServiceUnavailableException())
+
+    expect(await service.returnPayment('pay-9')).toEqual({
+      status: 'unordered',
+    })
+  })
+})
+
 describe('PaymentService.setPaymentMethod', () => {
   const request = {
     paymentMethodId: 'invoice',
@@ -908,6 +1098,7 @@ describe('PaymentService.initiatePayment', () => {
           discountCodes: [{ id: 'dc-1', code: 'SAVE10', applied: true }],
           lineItems: [],
           paymentInfo: chosen,
+          ...shipped,
         }) as unknown as CartResponse
     )
 
@@ -921,6 +1112,58 @@ describe('PaymentService.initiatePayment', () => {
       id: 'pay-9',
       amount: recalculated,
       after: undefined,
+    })
+  })
+
+  describe('a cart not ready to pay for', () => {
+    const startWith = async (cart: object) => {
+      const made = createService()
+      made.cartService.getCart.mockResolvedValue({
+        id: 'cart-1',
+        grandTotal: amount,
+        lineItems: [],
+        ...cart,
+      } as unknown as CartResponse)
+      const answer = await made.service.initiatePayment().catch((e) => e)
+      return { ...made, answer }
+    }
+
+    it.each([
+      [
+        'no shipping address',
+        { shippingInfo: shipped.shippingInfo, paymentInfo: chosen },
+        ['shippingAddress'],
+      ],
+      [
+        'no delivery method',
+        { shippingAddress: shipped.shippingAddress, paymentInfo: chosen },
+        ['shippingMethod'],
+      ],
+      ['no payment method', shipped, ['paymentMethod']],
+      [
+        'none of them',
+        {},
+        ['shippingAddress', 'shippingMethod', 'paymentMethod'],
+      ],
+      ['no payment method, split over addresses', split, ['paymentMethod']],
+    ])(
+      'with %s is refused naming what is missing, and nothing is started',
+      async (_, cart, missing) => {
+        const { answer, paymentService, cartPaymentService } =
+          await startWith(cart)
+
+        expect(answer).toBeInstanceOf(FrontendSafeException)
+        expect(answer.reason).toBe('checkoutIncomplete')
+        expect(answer.details).toEqual({ missing })
+        expect(paymentService.createPayment).not.toHaveBeenCalled()
+        expect(cartPaymentService.startPayment).not.toHaveBeenCalled()
+      }
+    )
+
+    it('starts when split, as each address has its own delivery method', async () => {
+      const { answer } = await startWith({ ...split, paymentInfo: chosen })
+
+      expect(answer).toHaveProperty('paymentLink')
     })
   })
 
@@ -944,6 +1187,7 @@ describe('PaymentService.initiatePayment', () => {
         grandTotal: amount,
         lineItems,
         paymentInfo: chosen,
+        ...shipped,
       }) as CartResponse
 
     it('refuses to start, naming every line above its stock, read with inventory after the attempts check, and starts nothing', async () => {
@@ -1026,6 +1270,7 @@ describe('PaymentService.initiatePayment', () => {
         grandTotal: amount,
         lineItems: [],
         billingAddress: { country },
+        ...shipped,
         paymentInfo,
       }) as unknown as CartResponse
 
@@ -1062,14 +1307,18 @@ describe('PaymentService.initiatePayment', () => {
     })
 
     it.each([
-      ['no method', undefined],
-      ['the method of another provider', { ...chosen, provider: 'other' }],
-    ])('refuses a cart with %s, and starts nothing', async (_, paymentInfo) => {
+      ['no method', undefined, 'checkoutIncomplete'],
+      [
+        'the method of another provider',
+        { ...chosen, provider: 'other' },
+        'paymentMethodNotOffered',
+      ],
+    ])('refuses a cart with %s, and starts nothing', async (_, info, why) => {
       const { service, paymentService, cartService } = createService()
-      cartService.getCart.mockResolvedValue(billedTo('DE', paymentInfo))
+      cartService.getCart.mockResolvedValue(billedTo('DE', info))
 
       await expect(service.initiatePayment()).rejects.toMatchObject({
-        reason: 'paymentMethodNotOffered',
+        reason: why,
       })
       expect(paymentService.createPayment).not.toHaveBeenCalled()
     })

@@ -8,6 +8,7 @@ import { randomUUID } from 'crypto'
 import type { CreateReturnRequest } from '@core/contracts/order/return'
 import { DEFAULT_ORDER_PAGE_SIZE } from '@core/contracts/order/order'
 import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
+import type { KeptRefusalReason } from '@core/contracts/cart/payment-method'
 import type {
   GetOrdersRequest,
   OrderResponse,
@@ -33,7 +34,12 @@ export const orderedCartStore = new Map<
 // Provider payment id -> its attempt on a cart (startPayment), in the order they started
 export const paymentAttemptStore = new Map<
   string,
-  { cartId: string; state: PaymentAttempt['state']; refunded?: boolean }
+  {
+    cartId: string
+    state: PaymentAttempt['state']
+    refused?: KeptRefusalReason
+    refunded?: boolean
+  }
 >()
 
 /** At sign-in, the guest's orders join the customer's history, as in commercetools. */

@@ -39,7 +39,8 @@ import { shutdownTracing } from './tracing'
   imports: [
     // The root .env is already in process.env: shop/shop-env.ts loads it before the shop is resolved
     ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
-    LoggerModule.forRoot(createLoggerConfig()),
+    // main.ts registers the request logger before the body parsers; this only binds its req.log
+    LoggerModule.forRoot({ ...createLoggerConfig(), useExisting: true }),
     AuthLoggingModule,
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule],

@@ -1,4 +1,5 @@
 // A shopper's browser against an app started in the test: its own cookies, a CSRF token on every write.
+import assert from 'node:assert/strict'
 import request from 'supertest'
 
 /**
@@ -34,4 +35,33 @@ export function browser(server, jar = new Map(), headers = {}) {
     )
   }
   return { jar, send }
+}
+
+/**
+ * Gives the shopper's cart what payment asks for: a shipping address and a delivery method, unless it ships to several
+ * addresses (`split`), and a payment method. `send`: the shopper's browser's.
+ */
+export async function readyToPay(send, { split = false } = {}) {
+  const put = async (path, body) => {
+    const response = await send('put', path, body)
+    assert.equal(response.status, 200, JSON.stringify(response.body))
+  }
+  if (!split) {
+    await put('/bff/cart/shipping-address', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      streetName: 'Main Street',
+      streetNumber: '1',
+      postalCode: '10115',
+      city: 'Berlin',
+      country: 'DE',
+      email: 'ada@example.com',
+    })
+    await put('/bff/cart/shipping-method', { shippingMethodId: 'standard' })
+  }
+  await put('/bff/payment/method', {
+    paymentMethodId: 'invoice',
+    provider: 'mocked',
+    paymentMethodName: 'Invoice',
+  })
 }
