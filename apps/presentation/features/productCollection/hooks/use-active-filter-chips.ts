@@ -9,7 +9,7 @@ import {
   SEARCH_PARAM_SALE_ONLY,
   SEARCH_PARAM_PRICE_MIN,
 } from '@config/constants'
-import { parseFilters } from './use-filter-params'
+import { parseFilters } from '../parse-search-params'
 import { formatPriceWithPrefix } from '@/lib/price-formatter'
 import { rangeMoney } from '../lib/price-utils'
 
@@ -42,7 +42,7 @@ export function useActiveFilterChips({
 
   const chips: ActiveFilterChip[] = []
 
-  const parsed = parseFilters(searchParams?.get(SEARCH_PARAM_FILTERS))
+  const parsed = parseFilters(searchParams?.getAll(SEARCH_PARAM_FILTERS))
   if (parsed) {
     for (const [attr, values] of Object.entries(parsed)) {
       const facet = facets?.find((f) => f.name === attr)

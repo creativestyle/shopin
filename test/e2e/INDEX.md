@@ -713,6 +713,10 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Refresh of a stale cached read**
   - closes its connection to a BFF that never answers
 
+#### specs/listing/listing-query-values.spec.ts
+
+- a category page with saleOnly given twice answers 200 and lists its products
+
 #### specs/maintenance/maintenance.spec.ts
 
 - **Maintenance mode**
@@ -810,6 +814,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `buildDraftApiUrl(secret, slug, locale, baseUrl)` — Builds the URL the test should navigate to for a preview page, using the HTTP path (i.e. \_\_pt URL param — always on localhost which is HTTP).
 - `buildDirectPreviewUrl(slug, locale, token, baseUrl)` — Builds a direct /preview/... URL with ?\_\_pt= for tests that don't go through /api/draft (e.g. the iframe test, or when manually minting a token).
 - `framingPolicyOf(request, url)` — Who may frame the page at `url`, which must render (2xx): its Content-Security-Policy header (undefined without one).
+
+#### helpers/listing.ts
+
+- `PROBE_LISTING`: `path`, `bffPath`, `productCount` — A probe category no other spec opens, so its BFF request is never cached; the mock BFF lists two products in it.
+- `listedProducts(page)` — The product tiles of the page's main content: one link per product, named by it.
 
 #### helpers/maintenance.ts
 

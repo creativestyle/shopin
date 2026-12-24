@@ -12,52 +12,28 @@ import {
   defaultSort,
   type Listing,
 } from '@config/constants'
-import { sortSchema } from '@core/contracts/product-collection/product-collection-page'
-
-export function parseFilters(
-  raw: string | null | undefined
-): Record<string, string[]> | undefined {
-  if (!raw) {
-    return undefined
-  }
-  try {
-    return JSON.parse(raw) as Record<string, string[]>
-  } catch {
-    return undefined
-  }
-}
-
-function parseOptionalNumber(
-  raw: string | null | undefined
-): number | undefined {
-  if (!raw) {
-    return undefined
-  }
-  const n = Number(raw)
-  return Number.isFinite(n) ? n : undefined
-}
+import {
+  parseFilters,
+  parsePlpSearchParams,
+  searchParamsToRecord,
+} from '../parse-search-params'
 
 /** Read the current filter state from URL search params. */
 export function useFilterState(listing: Listing) {
   const searchParams = useSearchParams()
-
-  // An old or unknown value shows the default the BFF lists by
-  const currentSort = sortSchema(listing).parse(
-    searchParams?.get(SEARCH_PARAM_SORT) ?? undefined
-  )
-  const saleOnly = searchParams?.get(SEARCH_PARAM_SALE_ONLY) === 'true'
-  const priceMin = parseOptionalNumber(
-    searchParams?.get(SEARCH_PARAM_PRICE_MIN)
-  )
-  const priceMax = parseOptionalNumber(
-    searchParams?.get(SEARCH_PARAM_PRICE_MAX)
-  )
-  const currentFilters = useMemo(
-    () => parseFilters(searchParams?.get(SEARCH_PARAM_FILTERS)),
-    [searchParams]
+  const { page, sort, filters, saleOnly, priceMin, priceMax } = useMemo(
+    () => parsePlpSearchParams(searchParamsToRecord(searchParams), listing),
+    [searchParams, listing]
   )
 
-  return { currentSort, saleOnly, priceMin, priceMax, currentFilters }
+  return {
+    currentPage: page,
+    currentSort: sort,
+    saleOnly,
+    priceMin,
+    priceMax,
+    currentFilters: filters,
+  }
 }
 
 /** Write (mutate) filter state into URL search params. */
@@ -89,7 +65,7 @@ export function useFilterParams(listing: Listing) {
     params.delete(SEARCH_PARAM_PAGE)
 
     const filters: Record<string, string[]> =
-      parseFilters(params.get(SEARCH_PARAM_FILTERS)) ?? {}
+      parseFilters(params.getAll(SEARCH_PARAM_FILTERS)) ?? {}
 
     const currentValues = filters[facetName] || []
     const isCurrentlySelected = currentValues.includes(value)

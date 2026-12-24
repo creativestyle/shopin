@@ -73,6 +73,28 @@ it('tags the results with their query and keeps them while the next query loads'
   })
 })
 
+it('tells whether the results answer the current options or earlier ones', async () => {
+  const { result, rerender } = renderHook(
+    ({ saleOnly }) => useProductSearch('shirt', { saleOnly }),
+    { initialProps: { saleOnly: true as boolean | undefined } }
+  )
+  await settle()
+  expect(result.current.isCurrent).toBe(true)
+
+  const unfiltered = deferred<ReturnType<typeof resultsFor>>()
+  searchProducts.mockReturnValueOnce(unfiltered.promise)
+  rerender({ saleOnly: undefined })
+  expect(result.current).toMatchObject({
+    resultsQuery: 'shirt',
+    isCurrent: false,
+  })
+  await settle()
+  expect(result.current.isCurrent).toBe(false)
+
+  await act(async () => unfiltered.resolve(resultsFor('shirt')))
+  expect(result.current.isCurrent).toBe(true)
+})
+
 it('reports a failed request for its query only and searches again on retry', async () => {
   searchProducts.mockRejectedValueOnce(new Error('offline'))
   const { result, rerender } = renderSearch('shirt')

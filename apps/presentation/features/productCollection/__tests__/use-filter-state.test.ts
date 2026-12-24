@@ -35,6 +35,66 @@ describe('useFilterState sort', () => {
   })
 })
 
+describe('useFilterState values', () => {
+  const state = (query: string) => {
+    search = query
+    return renderHook(() => useFilterState('search')).result.current
+  }
+
+  it('reads the values the URL gives once', () => {
+    expect(
+      state(
+        `page=2&saleOnly=true&priceMin=100&priceMax=900&filters=${encodeURIComponent('{"color":["red","blue"]}')}`
+      )
+    ).toEqual({
+      currentPage: 2,
+      currentSort: SORT_OPTIONS.BEST_MATCH,
+      saleOnly: true,
+      priceMin: 100,
+      priceMax: 900,
+      currentFilters: { color: ['red', 'blue'] },
+    })
+  })
+
+  it('reads repeated, empty and invalid values as the defaults', () => {
+    const defaults = {
+      currentPage: 1,
+      currentSort: SORT_OPTIONS.BEST_MATCH,
+      saleOnly: false,
+      priceMin: undefined,
+      priceMax: undefined,
+      currentFilters: undefined,
+    }
+    expect(
+      state(
+        'page=2&page=2&saleOnly=true&saleOnly=true&priceMin=1&priceMin=1&priceMax=9&priceMax=9&filters=%7B%7D&filters=%7B%7D'
+      )
+    ).toEqual(defaults)
+    expect(state('page=&sort=&saleOnly=&priceMin=&priceMax=&filters=')).toEqual(
+      defaults
+    )
+    expect(
+      state(
+        `page=-1&sort=bogus&saleOnly=yes&priceMin=abc&priceMax=1.5&filters=${encodeURIComponent('{"color":5}')}`
+      )
+    ).toEqual(defaults)
+  })
+})
+
+describe('useFilterParams filters', () => {
+  it('starts from no filters when the URL repeats them', () => {
+    const red = encodeURIComponent('{"color":["red"]}')
+    search = `filters=${red}&filters=${red}`
+    push.mockClear()
+    renderHook(() =>
+      useFilterParams('search')
+    ).result.current.handleFilterToggle('size', 'M')
+    expect(push).toHaveBeenCalledWith(
+      `/search?filters=${encodeURIComponent('{"size":["M"]}')}`
+    )
+  })
+})
+
 describe('useFilterParams sort', () => {
   const choose = (listing: Listing, sort: string) => {
     search = 'page=2'

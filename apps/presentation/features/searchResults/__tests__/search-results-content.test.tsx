@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { LISTING_HEADING_ID } from '@/features/productCollection/listing-heading'
 import { SearchResultsContent } from '../search-results-content'
 
 const mockAddToCart = jest.fn((props: Record<string, unknown>) => (
@@ -52,15 +53,6 @@ jest.mock('@/components/ui/pagination-wrapper', () => {
     },
   }
 })
-jest.mock('@/features/productCollection/use-filter-params', () => ({
-  useFilterState: () => ({
-    currentSort: undefined,
-    saleOnly: false,
-    priceMin: undefined,
-    priceMax: undefined,
-    currentFilters: {},
-  }),
-}))
 let mockSearchParams = new URLSearchParams()
 jest.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
@@ -92,23 +84,30 @@ let mockTotal: number | undefined
 let mockMaxPageableResults: number | undefined
 /** The query the results answer; the rendered one when unset. */
 let mockResultsQuery: string | undefined
+let mockIsCurrent = true
 let mockIsLoading = false
 let mockIsError = false
 const mockRetry = jest.fn()
 
+let mockSearchOptions: Record<string, unknown> | undefined
+
 jest.mock('../hooks/use-product-search', () => ({
-  useProductSearch: (query: string) => ({
-    results: {
-      products: mockProducts,
-      facets: [],
-      total: mockTotal ?? mockProducts.length,
-      maxPageableResults: mockMaxPageableResults,
-    },
-    resultsQuery: mockResultsQuery ?? query,
-    isLoading: mockIsLoading,
-    isError: mockIsError,
-    retry: mockRetry,
-  }),
+  useProductSearch: (query: string, options: Record<string, unknown>) => {
+    mockSearchOptions = options
+    return {
+      results: {
+        products: mockProducts,
+        facets: [],
+        total: mockTotal ?? mockProducts.length,
+        maxPageableResults: mockMaxPageableResults,
+      },
+      resultsQuery: mockResultsQuery ?? query,
+      isCurrent: mockIsCurrent,
+      isLoading: mockIsLoading,
+      isError: mockIsError,
+      retry: mockRetry,
+    }
+  },
 }))
 
 describe('SearchResultsContent', () => {
@@ -121,6 +120,7 @@ describe('SearchResultsContent', () => {
     mockSearchParams = new URLSearchParams()
     mockGoToPage.mockClear()
     mockResultsQuery = undefined
+    mockIsCurrent = true
     mockIsLoading = false
     mockIsError = false
   })
@@ -152,6 +152,41 @@ describe('SearchResultsContent', () => {
         variantCount: 4,
       })
     )
+  })
+
+  it('lets its heading take focus once no filter chip is left', () => {
+    render(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
+    )
+
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(heading).toHaveAttribute('id', LISTING_HEADING_ID)
+    expect(heading).toHaveAttribute('tabindex', '-1')
+  })
+
+  it("names the result count in the heading only once the results answer the URL's filters", () => {
+    const { rerender } = render(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
+    )
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(heading).toHaveAccessibleName(/\(2 searchResults\.articles\)/)
+
+    mockIsCurrent = false
+    mockIsLoading = true
+    rerender(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
+    )
+    expect(heading).toHaveTextContent('(2 searchResults.articles)')
+    expect(heading).not.toHaveAccessibleName(/searchResults\.articles/)
   })
 
   it('offers a link home when the search finds nothing', () => {
@@ -246,4 +281,41 @@ describe('SearchResultsContent', () => {
       expect(mockGoToPage).toHaveBeenCalledWith(lastPage - 1)
     }
   )
+
+  it.each(['page=2&page=2', 'page=', 'page=abc', 'page=-3', 'page=1.5'])(
+    'searches the first page for "%s"',
+    (query) => {
+      mockSearchParams = new URLSearchParams(query)
+      render(
+        <SearchResultsContent
+          locale='en'
+          query='shirt'
+        />
+      )
+
+      expect(mockSearchOptions).toEqual(expect.objectContaining({ page: 1 }))
+    }
+  )
+
+  it('searches with the default sort and no sale, price or filter refinement for repeated values', () => {
+    mockSearchParams = new URLSearchParams(
+      'sort=price-asc&sort=price-asc&saleOnly=true&saleOnly=true&priceMin=1&priceMin=1&priceMax=9&priceMax=9&filters=%7B%7D&filters=%7B%7D'
+    )
+    render(
+      <SearchResultsContent
+        locale='en'
+        query='shirt'
+      />
+    )
+
+    expect(mockSearchOptions).toEqual({
+      limit: expect.any(Number),
+      page: 1,
+      sort: 'best-match',
+      saleOnly: undefined,
+      priceMin: undefined,
+      priceMax: undefined,
+      filters: undefined,
+    })
+  })
 })
