@@ -12,7 +12,6 @@ export function getMockFooter(): FooterResponse {
       },
     ],
     legalLinks: [],
-    copyright: '© 2026 SHOPin frontend accelerator / creativestyle GmbH.',
     newsletter: {
       title: 'Subscribe to our newsletter',
       description: 'Get the latest news and',

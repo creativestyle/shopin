@@ -31,10 +31,14 @@
     "footerLink": "Cookie-Einstellungen"
   },
   "legalBar": {
-    "copyright": "© 2026 SHOPin storefront accelerator."
+    "copyright": "© 2026 SHOPin frontend accelerator / creativestyle GmbH."
   },
   "footer": {
-    "callUs": "Rufen Sie uns an: {phone}"
+    "callUs": "Rufen Sie uns an: {phone}",
+    "newsletterDialog": {
+      "title": "Newsletter",
+      "text": "Die Anmeldung zum Newsletter ist online noch nicht möglich."
+    }
   },
   "common": {
     "welcomeMessage": "Willkommen in unserer Anwendung!",

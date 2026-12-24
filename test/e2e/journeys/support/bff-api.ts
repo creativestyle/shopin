@@ -11,6 +11,7 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test'
+import type { FooterResponse } from '@core/contracts/content/layout'
 import type { OrdersResponse } from '@core/contracts/order/order'
 import {
   CART_ID_COOKIE_PREFIX_GUEST,
@@ -240,6 +241,14 @@ export async function applyDiscountCode(
   code: string
 ) {
   await api.post('cart/discount-code', { code })
+}
+
+/** The label of the newsletter sign-up button the CMS footer names; undefined without one: test data, not a check. */
+export async function readNewsletterSignUpLabel(
+  api: ReturnType<typeof bffApi>
+) {
+  const footer = await api.get<FooterResponse | null>('content/footer')
+  return footer?.newsletter?.signUpLabel?.trim() || undefined
 }
 
 /** The token of the latest password reset mail to `email`, from the inbox only mock auth serves. */

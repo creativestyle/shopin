@@ -4,6 +4,7 @@ import {
   ButtonEntryApiResponseSchema,
 } from '../link'
 import { ContentfulImageApiResponseSchema } from '../image'
+import { linkedItems } from '../linked-items'
 
 /** Carousel/slider item from Contentful (teaserCarouselItem). */
 export const TeaserCarouselItemApiResponseSchema = z.object({
@@ -20,7 +21,7 @@ export const TeaserCarouselApiResponseSchema = z.object({
   title: z.string().optional().nullable(),
   carouselItemsCollection: z
     .object({
-      items: z.array(TeaserCarouselItemApiResponseSchema),
+      items: linkedItems(TeaserCarouselItemApiResponseSchema),
     })
     .optional()
     .nullable(),

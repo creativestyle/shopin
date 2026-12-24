@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { LinkEntryApiResponseSchema } from './link'
+import { linkedItems } from './linked-items'
 
 /** Footer link with optional linkedPage reference (Contentful). */
 const FooterLinkApiResponseSchema = LinkEntryApiResponseSchema.extend({
@@ -15,7 +16,7 @@ const FooterSectionItemApiResponseSchema = z.object({
   title: z.string().optional().nullable(),
   linksCollection: z
     .object({
-      items: z.array(FooterLinkApiResponseSchema).optional().nullable(),
+      items: linkedItems(FooterLinkApiResponseSchema).optional().nullable(),
     })
     .optional()
     .nullable(),
@@ -26,13 +27,15 @@ export const FooterItemApiResponseSchema = z.object({
   copyright: z.string().optional().nullable(),
   footerLinksCollection: z
     .object({
-      items: z.array(FooterSectionItemApiResponseSchema).optional().nullable(),
+      items: linkedItems(FooterSectionItemApiResponseSchema)
+        .optional()
+        .nullable(),
     })
     .optional()
     .nullable(),
   legalLinksCollection: z
     .object({
-      items: z.array(FooterLinkApiResponseSchema).optional().nullable(),
+      items: linkedItems(FooterLinkApiResponseSchema).optional().nullable(),
     })
     .optional()
     .nullable(),
