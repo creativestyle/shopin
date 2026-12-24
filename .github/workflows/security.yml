@@ -14,7 +14,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # With the event: a push to main must not replace a waiting weekly run
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Pull requests from forks and Dependabot get a read-only token and no secrets; no job needs more there
@@ -56,7 +57,8 @@ jobs:
           ! grep ' ERR ' "$RUNNER_TEMP/scan.log"
 
   codeql:
-    name: CodeQL
+    # Not "CodeQL": GitHub's own results check has that name
+    name: CodeQL analysis
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -83,3 +85,9 @@ jobs:
         with:
           node-version-file: 'package.json'
       - run: npm run check-dependencies
+      # The committed lockfile holds only the shop's own integrations: again with every one in the repository
+      - if: ${{ !cancelled() }}
+        run: |
+          npm pkg set 'workspaces[]=integrations/*/*'
+          npm install --package-lock-only --ignore-scripts
+          npm run check-dependencies

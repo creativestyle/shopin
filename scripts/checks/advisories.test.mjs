@@ -20,6 +20,7 @@ function run(input, line) {
   const script = join(import.meta.dirname, "advisories.mjs");
   const args = line === undefined ? [script] : [script, list];
   const { status, stdout, stderr } = spawnSync(process.execPath, args, {
+    cwd: join(import.meta.dirname, "../.."),
     input: typeof input === "string" ? input : JSON.stringify(input),
     encoding: "utf8",
   });
@@ -41,6 +42,13 @@ test("an exception passes until its date, then fails and is named", () => {
   const { status, out } = run(report("high"), VALID.replace("2999", "2000"));
   assert.equal(status, 1);
   assert.match(out, new RegExp(`expired on 2000-12-31: ${ID}`));
+});
+
+test("an exception covers only its own advisory", () => {
+  const other = "GHSA-dddd-eeee-ffff";
+  const { status, out } = run(report("high"), VALID.replace(ID, other));
+  assert.equal(status, 1);
+  assert.match(out, new RegExp(`high: pkg ${url}`));
 });
 
 test("an exception without a reason or a real date fails", () => {

@@ -18,12 +18,12 @@ Use `.env.example` as a template and keep real values only in local or CI secret
 
 ## Dependency, code and secret scanning
 
-[security.yml](.github/workflows/security.yml) runs on every pull request, on `main` and weekly. [Dependabot](.github/dependabot.yml) opens the updates.
+[security.yml](.github/workflows/security.yml) runs on every pull request, on `main` and weekly. The weekly check for open advisories covers the committed shop and every integration in the repository. [Dependabot](.github/dependabot.yml) opens the updates for what the lockfile holds: an integration once a shop has installed it.
 
 | Check                         | Fails on                                                                                        | Accept a finding                                                                                                           |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Dependency review             | A package the pull request adds or updates that has a High or Critical advisory                 | A line with reason and date in [dependency-review.yml](.github/dependency-review.yml)                                      |
-| Open advisories (weekly)      | A High or Critical advisory in any installed package, or an exception past its date             | The same line. By hand: `npm run check-dependencies`                                                                       |
+| Open advisories (weekly)      | A High or Critical advisory, or an exception past its date                                      | The same line. By hand: `npm run check-dependencies`                                                                       |
 | Code scanning results, CodeQL | A High or Critical finding in the lines a pull request changes; older ones are alerts on `main` | Dismiss the alert in GitHub as a false positive, with the reason                                                           |
 | Secret scan                   | A credential in any commit of the branch, also one removed again                                | `gitleaks:allow` and the reason in a comment on the line; if it is already committed, its fingerprint in `.gitleaksignore` |
 
