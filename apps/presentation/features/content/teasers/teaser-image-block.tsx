@@ -47,7 +47,7 @@ export function TeaserImageBlock({
       {href ? (
         <CmsLink
           link={link}
-          className='block'
+          className='relative block rounded-[inherit] outline-none focus-visible:focus-ring-overlay'
         >
           {content}
         </CmsLink>

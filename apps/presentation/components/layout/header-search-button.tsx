@@ -14,7 +14,7 @@ export function HeaderSearchButton() {
       <button
         type='button'
         onClick={() => setIsSearchOpen(true)}
-        className='p-1 text-gray-900 hover:bg-gray-100 hover:text-primary'
+        className='lord-of-the-focus-ring p-1 text-gray-900 hover:bg-gray-100 hover:text-primary'
       >
         <SearchIcon className='size-6' />
         <span className='sr-only'>{t('search')}</span>

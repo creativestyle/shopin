@@ -36,6 +36,14 @@ export interface LocaleTestData {
   partlySoldOutProductPath?: string
   /** A product page whose shown variant has one unit left and every other none, a stock the run may set (the mock's stock hook), without the locale prefix; undefined while the integration's data has none. */
   lastUnitProductPath?: string
+  /** A product page whose gallery shows several images, one of them under an alt text of its own, without the locale prefix; undefined while the integration's data has none. */
+  severalImagesProductPath?: string
+  /** A product page whose desktop gallery shows more images than its first rows hold, the next cropped to a strip above "Load more photos", without the locale prefix; undefined while the integration's data has none. */
+  croppedPreviewProductPath?: string
+  /** Whether the desktop navigation's entries overflow the header at 1280 px, so it shows its scroll button. */
+  navigationOverflows?: boolean
+  /** Whether the phone menu's third level holds entries that open an accordion of a fourth. */
+  menuHasFourthLevel?: boolean
   /** A product assigned to two categories, neither inside the other; undefined while the integration's data has none. */
   productInTwoCategories?: { name: string; categoryPaths: [string, string] }
   /** A product a Product Selection of one store leaves out, as this store shows it: `sold` says whether this store sells it; where it does, `categoryPath` lists it and `searchTerm` finds it. Undefined when the integration's data has none. */

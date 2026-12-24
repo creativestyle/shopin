@@ -46,7 +46,11 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
   }
 
   // Prepare tiles: images only
-  const tiles = images.map((img, idx) => (
+  const tile = (
+    img: (typeof images)[number],
+    idx: number,
+    truncated = false
+  ) => (
     <GalleryImage
       key={idx}
       src={img.src}
@@ -55,11 +59,16 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
       sizes={DESKTOP_GRID_SIZES}
       loading={idx < visibleCount ? 'eager' : undefined}
       preload={idx === 0}
+      focusRingOnFrame={truncated}
     />
-  ))
+  )
 
-  const visibleTiles = tiles.slice(0, visibleCount)
-  const truncatedTiles = tiles.slice(visibleCount, visibleCount + 2)
+  const visibleTiles = images
+    .slice(0, visibleCount)
+    .map((img, idx) => tile(img, idx))
+  const truncatedTiles = images
+    .slice(visibleCount, visibleCount + 2)
+    .map((img, i) => tile(img, visibleCount + i, true))
 
   // All images for mobile carousel
   const carouselSlides = images.map((img, idx) => (
@@ -107,7 +116,8 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
             {truncatedTiles.map((node, i) => (
               <div
                 key={`trunc-${i}`}
-                className='relative h-30 overflow-hidden rounded-lg'
+                // The frame crops the tile: the ring goes on the frame, above the Load more row that overlaps it
+                className='relative h-30 overflow-hidden rounded-lg has-focus-visible:z-20 has-focus-visible:focus-ring'
               >
                 {node}
               </div>

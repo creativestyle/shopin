@@ -132,7 +132,7 @@ export const OrderDetailStatusCard: FC<OrderDetailStatusCardProps> = ({
             aria-expanded={showDetails}
             aria-controls={detailsId}
             onClick={() => setShowDetails((shown) => !shown)}
-            className='inline-flex min-h-6 cursor-pointer items-center gap-1 self-start text-sm text-gray-950 underline focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:outline-none'
+            className='inline-flex min-h-6 cursor-pointer items-center gap-1 self-start text-sm text-gray-950 underline outline-none focus-visible:focus-ring'
           >
             {t('moreDetails')}
             <ChevronDownIcon

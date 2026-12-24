@@ -14,7 +14,7 @@ export function SearchBarWrapper() {
       <button
         type='button'
         onClick={() => setIsSearchOpen(true)}
-        className='relative flex h-12 w-full cursor-pointer items-center gap-3 rounded-full bg-gray-100 px-4'
+        className='relative flex h-12 w-full cursor-pointer items-center gap-3 rounded-full bg-gray-100 px-4 outline-none focus-visible:focus-ring'
       >
         <span className='size-6 flex-shrink-0 text-gray-600'>
           <SearchIcon />

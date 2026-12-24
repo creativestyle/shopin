@@ -112,6 +112,20 @@ export const OTHER_PAYMENT_METHOD = {
   'de-DE': 'Rechnung (Zahlung innerhalb von 14 Tagen)',
 }[LOCALE]
 
+/**
+ * Links of the teaser showcase the mock CMS serves as the English home page (the German one is its plain default
+ * page): a linked image teaser, a tile of a carousel of linked images and a brand tile, each named by its image,
+ * title and caption. Undefined on another CMS and in another language.
+ */
+export const HOME_TEASERS =
+  resolveIntegrations().serves.cms === 'mock' && LOCALE === 'en-US'
+    ? {
+        imageLink: 'New in New in Discover the latest trends.',
+        carouselTileLink: 'Summer essentials Summer essentials',
+        brandLink: 'Northwind',
+      }
+    : undefined
+
 /** A promo code no integration knows: the shopper's typo. */
 export const INVALID_DISCOUNT_CODE = 'E2E-NO-SUCH-CODE'
 
@@ -185,6 +199,12 @@ export const ROUTES = {
     localePath(TEST_DATA.partlySoldOutProductPath),
   lastUnitProduct:
     TEST_DATA.lastUnitProductPath && localePath(TEST_DATA.lastUnitProductPath),
+  severalImagesProduct:
+    TEST_DATA.severalImagesProductPath &&
+    localePath(TEST_DATA.severalImagesProductPath),
+  croppedPreviewProduct:
+    TEST_DATA.croppedPreviewProductPath &&
+    localePath(TEST_DATA.croppedPreviewProductPath),
   /** Pages of `OTHER_LOCALE`, where a language switch leads. */
   otherLocale: {
     category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),

@@ -108,7 +108,7 @@ function DrawerContent({
         {showCloseButton && (
           <DrawerPrimitive.Close
             data-slot='drawer-close'
-            className='fixed top-9 right-4 flex size-8 cursor-pointer items-center justify-center rounded-full transition hover:bg-white focus:bg-white focus:shadow-none focus:outline-hidden focus-visible:ring-3 focus-visible:ring-gray-400/30'
+            className='fixed top-9 right-4 flex size-8 cursor-pointer items-center justify-center rounded-full transition outline-none hover:bg-white focus:bg-white focus-visible:focus-ring'
           >
             <CloseIcon
               aria-hidden='true'

@@ -33,6 +33,11 @@ const MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH = '/p/e2e-partly-sold-out?variantId=1'
 // Its STOCK_PRODUCTS.lastUnit: one unit of its default variant, every other sold out; only one journey changes it
 const MOCK_LAST_UNIT_PRODUCT_PATH = '/p/e2e-last-unit'
 
+// The mock gives every product 2 to 6 images named after it, and the variant asked for one more named after the variant
+const MOCK_SEVERAL_IMAGES_PRODUCT_PATH = '/p/e2e-regular-product?variantId=1'
+// Its gallery holds more images than the 6 the desktop grid shows: the next one is cropped
+const MOCK_CROPPED_PREVIEW_PRODUCT_PATH = '/p/licensed-silk-pizza?variantId=1'
+
 // The mock names products and slugs alike in every locale
 const MOCK_LOCALIZED_PRODUCT = {
   path: '/p/e2e-regular-product',
@@ -76,6 +81,12 @@ export const MOCK_DATA: IntegrationTestData = {
     multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
     partlySoldOutProductPath: MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH,
     lastUnitProductPath: MOCK_LAST_UNIT_PRODUCT_PATH,
+    severalImagesProductPath: MOCK_SEVERAL_IMAGES_PRODUCT_PATH,
+    croppedPreviewProductPath: MOCK_CROPPED_PREVIEW_PRODUCT_PATH,
+    // Its categories' names fill more than the header holds
+    navigationOverflows: true,
+    // The first two entries of every third level open a fourth
+    menuHasFourthLevel: true,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
@@ -129,6 +140,12 @@ export const MOCK_DATA: IntegrationTestData = {
     multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
     partlySoldOutProductPath: MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH,
     lastUnitProductPath: MOCK_LAST_UNIT_PRODUCT_PATH,
+    severalImagesProductPath: MOCK_SEVERAL_IMAGES_PRODUCT_PATH,
+    croppedPreviewProductPath: MOCK_CROPPED_PREVIEW_PRODUCT_PATH,
+    // Its categories' names fill more than the header holds
+    navigationOverflows: true,
+    // The first two entries of every third level open a fourth
+    menuHasFourthLevel: true,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',

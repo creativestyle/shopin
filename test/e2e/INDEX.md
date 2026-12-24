@@ -22,6 +22,39 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - the open search with suggestions breaks no rule
   - the open add-to-cart sheet breaks no rule
 
+#### journeys/accessibility/focus-indicator.spec.ts
+
+- **Keyboard focus indicator**
+  - the header's links and buttons show a focus indicator
+  - the open language list shows a focus indicator on the option it is on, until Tab leaves the list
+  - the language list opened with the mouse shows no focus ring
+  - the search field shows a focus indicator once the search opens
+  - a product tile shows a focus indicator inside its frame
+  - a white button on a product image shows a focus indicator against the button and the image
+  - carousel arrows appear on keyboard focus and show a focus indicator
+  - a carousel's slide list shows a focus indicator when it takes the arrow keys
+  - linked images show a focus indicator inside their rounded frame
+  - a product page's accordion trigger shows a focus indicator
+  - a product's option selectors show a focus indicator
+  - a product gallery's image and the full-screen gallery's close button show a focus indicator
+  - on the phone, Tab brings the gallery's next image into view with its focus indicator
+  - the gallery's image cropped above Load more shows its focus indicator on its frame
+  - the full-screen gallery's thumbnails show a focus indicator, the faded ones too
+  - the sort dropdown and its options show a focus indicator
+  - the sort dropdown marks the option under the pointer as it marks the keyboard's
+  - the filter menus and their options show a focus indicator
+  - the filters' radio buttons and checkboxes show a focus indicator
+  - the phone menu's entries and buttons show a focus indicator
+  - an open phone-menu accordion's first and last links show a focus indicator
+  - the cart's quantity buttons and promo code field show a focus indicator
+  - an applied promo code's Remove button shows a focus indicator after a reload
+  - in forced colours, a ring over an image keeps two colours, in the light and the dark palette
+  - in forced colours, a quantity button and a form field keep a focus indicator
+  - a dialog's close button shows a focus indicator
+  - a switch shows a focus indicator
+  - My Data's section links show a focus indicator
+  - a message's close button shows a focus indicator
+
 #### journeys/account/find-and-reorder.spec.ts
 
 - **Find and reorder a past order**
@@ -291,6 +324,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `EXCLUDED_ELEMENTS` _(this file only)_ — Elements the check leaves out, by CSS selector, each with its reason. The one place for them.
 - `waitForAnimations(page)` _(this file only)_ — Waits until every finite animation and transition has finished: contrast read mid-fade is wrong.
 - `expectNoAccessibilityViolations(page)` — Checks the page as it is now breaks no WCAG 2.2 A or AA rule; lists each violation with its elements.
+- `tabTo(control)` — Moves keyboard focus onto `control` with Tab from the element before it, as a keyboard user reaches it.
+- `readFocusRing(element, { reach })` _(this file only)_ — Reads the focus ring a keyboard user sees on `element` from computed styles (the outline of the element, of its ::after, or of the frame around a focused field) and checks it keeps the shared style's terms: what breaks them, and where on the screen to read each side of the ring and the bands beside it. Runs in the browser.
+- `readPixels({ png, points, })` _(this file only)_ — The colours of the screenshot `png` (the viewport) at `points` in CSS pixels, as RGBA. Runs in the browser.
+- `contrast(a, b)` _(this file only)_ — The WCAG contrast ratio of two sRGB colours, as channels 0 to 255.
+- `focusRingProblems(control, reach)` _(this file only)_ — What keeps a keyboard user from seeing the focus ring on `control`; none when nothing does. The terms from the computed styles, then the screen: on each side the ring has 3:1 against the band inside and outside it, as drawn, whatever lies under or over it.
+- `expectFocusRing(control, reach)` _(this file only)_
+- `expectVisibleFocusIndicator(control)` — Checks the focused `control` shows the focus ring a keyboard user sees (WCAG 2.4.7, 1.4.11, 2.4.13): solid, 2 px wide around the control or 3 px inside its edge, with a halo, opaque, not cut off by a container or the screen, and on the screen 3:1 against the bands on both sides of it. A control larger than the screen may have sides of its ring off it.
+- `expectVisibleActiveOption(option)` — Checks the option a focused list points at (aria-activedescendant) shows the focus ring, as expectVisibleFocusIndicator() does.
+- `expectVisibleHighlight(option)` — Checks the option under the pointer, which the menu or list focused, shows the same ring as one reached by keyboard.
 
 #### journeys/support/bff-api.ts
 
@@ -410,7 +452,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### journeys/support/pages.ts
 
-- `layout`: `header`, `main`, `footer`, `cartLink`, `accountLink`, `pageHeadings`, `canonical`
+- `layout`: `header`, `main`, `footer`, `cartLink`, `wishlistLink`, `accountLink`, `pageHeadings`, `canonical`
 - `openForwardedFor(page, path, host)` — Opens a route with `x-forwarded-host` set to `host` on every request, as openRoute does, and returns the page response's headers.
 - `readMatch(element, pattern, what)` _(this file only)_ — Reads the first group of `pattern` in a visible element's text: test data, not a check.
 - `productLinks(scope, locale)` _(this file only)_ — Product cards' links inside `scope`, named after their product.
@@ -422,9 +464,15 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readUniqueProductName(links, containing)` — A product name used once among the links and containing `containing` (any case), to open it by name.
 - `readProductHref(link)` — The product page a product link leads to.
 - `outsideInert(page)` _(this file only)_
-- `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links`, `megaMenu` — The main navigation: links in the header on desktop, a menu sheet on the phone.
+- `focusedIn(scope)` — The element inside `scope` that has focus: what a menu or list focused itself on opening, by no name the test knows.
+- `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links`, `megaMenu`, `close`, `levelEntries`, `closedAccordions`, `accordionLinks`, `accordionLink`, `scrollRight` — The main navigation: links in the header on desktop, a menu sheet on the phone.
+- `readNames(controls)` — The text of each of `controls`, in page order: test data, not a check.
 - `openPhoneMenu(page)` — Opens the phone menu.
 - `siteFrame`: `logo`, `fallbackCopyright` — The frame around every page: the header's logo, and the copyright the footer shows without CMS data.
+- `carousel`: `region`, `next`, `slides` — A carousel holding the link `slide`: its arrows, and its slide list, which takes focus for the arrow keys.
+- `contentTeasers`: `link` — Links of the CMS teasers on a content page, named by the image, title and caption they hold.
+- `cookiePreferences`: `opener`, `dialog`, `close`, `category` — The cookie preferences dialog, opened from the footer: a switch per optional category.
+- `openCookiePreferences(page)` — Opens the cookie preferences from the footer.
 - `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
 - `openMegaMenu(page, name)` _(this file only)_ — Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it.
 - `openMainMenu(page, isMobile)` — Opens the main menu: the test-data entry's mega menu on desktop, the menu sheet on the phone.
@@ -432,11 +480,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `languageName(locale)` _(this file only)_ — A language as the switcher names it, in its own language: English, Deutsch.
 - `languageSwitcher`: `headerOpener`, `blockOpener`, `list`, `option` — The language switcher of the header (desktop) and of the Region & Language block (phone menu, footer).
 - `expectStorefrontLanguage(page, locale)` — Checks the page's document language is `locale`.
+- `openLanguageList(page, locale)` — Opens the header's language list (desktop) with a click, on a page shown in `locale`.
 - `switchLanguage(page, { from, to, path }, isMobile)` — Switches the page from `from` to `to` through the header's switcher on desktop, the menu's on the phone, and waits for `path` in `to`.
 - `expectPagination(page, totalPages)` — Checks the result list's pagination shows its first page of `totalPages`, or is absent with one page.
 - `startsWith(text)` _(this file only)_
 - `h1(page, name)` _(this file only)_
-- `categoryPage`: `sortBy`, `sortMenu`, `sortOptions`, `sortOption`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`
+- `categoryPage`: `sortBy`, `sortMenu`, `sortOptions`, `sortOption`, `sortOptionLabelled`, `allFilters`, `filterDrawer`, `facet`, `facetOption`, `facetOptionText`, `applyFilters`, `activeFilter`, `drawerSort`, `drawerSortChoice`, `filterMenuOpener`, `filterMenu`
+- `readFilterMenuNames(page)` — The facet labels of the toolbar's menus (desktop), one per facet it shows: test data, not a check.
 - `facetOptionLabel(option)` _(this file only)_
 - `applyFilter(page, { facet, option })` — Applies one facet option in the filter drawer.
 - `expectFilteredList(page, { listedBefore, optionCount })` — Checks the list shows fewer products than before the filter, but some, and no more than the option counted.
@@ -445,13 +495,16 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `chooseSort(page, option)` — Chooses a sort order and waits until the dropdown shows it; expectSortedByPrice() checks the list follows.
 - `expectSortedByPrice(page, option)` — Checks the listed products' prices, one per tile and at least two, never go down (or up, for `price-desc`).
 - `withSearchParam(name, value)` — Matches a URL whose query has this parameter value.
-- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `optionGroups`, `option`, `soldOutMessage`, `productSoldOutMessage`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
+- `productPage`: `buyBox`, `addToBasket`, `heading`, `prices`, `details`, `image`, `imageOpeners`, `imageOpener`, `loadMorePhotos`, `detailsToggle`, `optionGroups`, `option`, `soldOutMessage`, `productSoldOutMessage`, `discountBadge`, `earlierPrice`, `reducedPrice`, `lowestPriceOf30Days`
 - `toCents(amount)` _(this file only)_ — An amount as the storefront prints it, in cents: USD and EUR show two fraction digits, so the digits alone are the cents.
 - `amountOf(price)` _(this file only)_ — The amount of a price element's text, in cents.
 - `formatPrice(priceInCents, locale)` _(this file only)_ — A price in minor units as the storefront prints it in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectPricesIn(prices, locale)` — Checks every price inside `prices` reads in `locale` and its store's currency, e.g. 12,34 € in de-DE.
 - `expectPrice(prices, priceInCents, locale)` — Checks `prices` shows one price, of this amount in minor units, in `locale` and its store's currency.
 - `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
+- `readOptions(page)` — The product page's options, each with its group's label and whether it is selected and enabled: test data, not a check.
+- `readOptionPerGroup(page)` — An enabled option of each of the product page's option groups: test data, not a check.
+- `readUniqueGalleryAlt(page)` — The alt text of a gallery image the page shows once, to open that image: test data, not a check.
 - `pickOtherVariant(page, stock)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id. Picks an option in stock, or one named out of stock with `stock: 'outOfStock'`.
 - `sendsToBff(page, method, route, act)` _(this file only)_ — Runs `act` and checks the BFF answered the first request it sends (`method` to a route ending in `route`); returns that request.
 - `sendsNoBffRequest(page, method, route, act)` — Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS.
@@ -460,6 +513,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
 - `readOnlyCartLine(scope)` — The product name of the only line of the cart shown inside `scope`.
 - `addToCartDialog`: `dialog`, `goToCart` — The sheet that opens after adding to the cart, titled with the cart's item count.
+- `galleryDialog`: `dialog`, `close`, `shownThumbnail`, `thumbnail` — The product gallery full screen: the image shown, a thumbnail per image and a close button.
 - `searchPopup`: `opener`, `dialog`, `input`, `suggestions`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
 - `openSearch(page, locale)` — Opens the header search.
 - `typeInSearch(page, text, locale)` — Types into the open search key by key, as a shopper does.
@@ -508,7 +562,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectWishlist(page, names)` — Opens the wishlist and checks it holds exactly these products.
 - `removeFromWishlist(page, name)` — Takes a product off the open wishlist with its heart and waits for its card to go.
 - `addWishlistItemToCart(page, name)` — Adds a product of the open wishlist to the cart from its card.
-- `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`, `passwordReset`, `accountsUnavailable`, `resetPasswordButton`
+- `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`, `passwordReset`, `accountsUnavailable`, `resetPasswordButton`, `signedInMessage`, `closeSignedInMessage`
 - `sendSignUpForm(page, account)` — Fills and sends the sign-up form, terms accepted.
 - `register(page, account)` — Fills and sends the sign-up form and waits for the page asking to confirm the e-mail.
 - `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.
@@ -617,13 +671,14 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `SEARCH_PREFIX` — The shortest start of the search term the search popup answers.
 - `PAYMENT_METHOD` — Non-default payment method, as the mock psp (the only payment integration) labels it.
 - `OTHER_PAYMENT_METHOD` — Another payment method of the mock payment service: its default.
+- `HOME_TEASERS` — Links of the teaser showcase the mock CMS serves as the English home page (the German one is its plain default page): a linked image teaser, a tile of a carousel of linked images and a brand tile, each named by its image, title and caption. Undefined on another CMS and in another language.
 - `INVALID_DISCOUNT_CODE` — A promo code no integration knows: the shopper's typo.
 - `INVALID_EMAIL` — An e-mail address without its @: the shopper's typo.
 - `FORGED_HOST` — A host no site lists, sent as x-forwarded-host the way a client could forge it.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
 - `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
 - `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute`, `signIn`, `signUp`, `confirmEmail`, `forgotPassword`, `resetPassword`, `signOut` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `unknownCategory`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `unknownCategory`, `partlySoldOutProduct`, `lastUnitProduct`, `severalImagesProduct`, `croppedPreviewProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`
 - `SIGN_IN_ROUTES` — The sign-in, sign-up, password and account pages: a shop without sign-in has none of them.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.

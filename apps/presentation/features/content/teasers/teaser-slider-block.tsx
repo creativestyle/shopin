@@ -69,7 +69,7 @@ export function TeaserSliderBlock({
               ) : item.link?.url ? (
                 <CmsLink
                   link={item.link}
-                  className='block flex-1'
+                  className='relative block flex-1 rounded-[inherit] outline-none focus-visible:focus-ring-overlay'
                 >
                   <SliderCaptionSlideContent
                     item={item}

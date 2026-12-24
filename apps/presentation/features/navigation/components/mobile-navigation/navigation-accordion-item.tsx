@@ -34,7 +34,7 @@ export function NavigationAccordionItem({
             aria-hidden='true'
           />
         </AccordionTrigger>
-        <AccordionContent className='px-3 pb-0'>
+        <AccordionContent className='px-3 py-2'>
           <ul>
             {item.children.map((child) => (
               <li

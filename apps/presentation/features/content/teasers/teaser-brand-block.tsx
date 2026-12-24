@@ -78,7 +78,7 @@ export function TeaserBrandBlock({
               {item.link?.url ? (
                 <CmsLink
                   link={item.link}
-                  className='block'
+                  className='relative block rounded-[inherit] outline-none focus-visible:focus-ring-overlay'
                 >
                   <TeaserBrandItemContent
                     item={item}
