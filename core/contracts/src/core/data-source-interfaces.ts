@@ -291,6 +291,7 @@ export interface CartPaymentService {
   getPaymentAttempts(cartId: string): Promise<PaymentAttempt[]>
 }
 
+/** Every method throws `CustomerGoneError` for a customer the platform has deleted or blocked. */
 export interface CustomerService {
   getCurrentCustomer(): Promise<CustomerResponse>
   updateCustomer(
@@ -304,6 +305,7 @@ export interface CustomerService {
   ): Promise<CustomerResponse>
 }
 
+/** Every method throws `CustomerGoneError` for a customer the platform has deleted or blocked. */
 export interface CustomerAddressService {
   getAddresses(): Promise<AddressesResponse>
   addAddress(addAddressRequest: AddAddressRequest): Promise<AddressResponse>
@@ -348,6 +350,14 @@ export interface RegisterService {
 
 export interface LogoutService {
   logout(logoutRequest: LogoutRequest): Promise<void>
+}
+
+/**
+ * Ends the sign-in of the identity these tokens belong to on every device, so no session of it refreshes again; called
+ * once per identity whose customer is gone (`CustomerGoneError`). Repeating it changes nothing.
+ */
+export interface EndSignInService {
+  endSignIn(session: LogoutRequest): Promise<void>
 }
 
 export interface RefreshTokenService {
@@ -546,6 +556,7 @@ export interface AllAuthServices {
   generateEmailTokenService: GenerateEmailTokenService
   forgotPasswordService: ForgotPasswordService
   resetPasswordService: ResetPasswordService
+  endSignInService: EndSignInService
 }
 
 // Base service provider interface - modules can extend this with Pick to select which services they support

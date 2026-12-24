@@ -26,7 +26,9 @@ export function ProtectedPageGuard({
   isVerifiedOnServer = false,
 }: ProtectedPageGuardProps) {
   const t = useTranslations('account.myAccount')
-  const { isLoggedIn, isLoading, error, refetch } = useCustomer()
+  // The server saw a customer: a guest cached before (signed in since, e.g. in another tab) counts only once read again
+  const { isLoggedIn, isLoading, error, refetch, isFetchedAfterMount } =
+    useCustomer(isVerifiedOnServer ? { refetchOnMount: 'always' } : undefined)
   const pathname = usePathname()
   const search = useSearchParams().toString()
 
@@ -55,7 +57,11 @@ export function ProtectedPageGuard({
 
   return (
     <RedirectWhen
-      when={!isLoading && !isLoggedIn}
+      when={
+        !isLoading &&
+        !isLoggedIn &&
+        (!isVerifiedOnServer || isFetchedAfterMount)
+      }
       redirectTo={query ? `${redirectTo}?${query}` : redirectTo}
       isLoading={isLoading && !isVerifiedOnServer}
     >

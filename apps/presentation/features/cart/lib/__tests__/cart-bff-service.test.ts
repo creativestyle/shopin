@@ -6,6 +6,8 @@ import { CartService } from '../cart-bff-service'
 import { PromoCodeError } from '../../promo-code-error'
 import { InsufficientStockError } from '@core/contracts/cart/cart'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
+import { SignedOutError } from '@/lib/bff/utils/signed-out'
+import { SIGNED_OUT_CODE } from '@core/contracts/auth/signed-out'
 import type { BffFetchClient } from '@/lib/bff/types'
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -106,6 +108,16 @@ describe('CartService.applyDiscountCode', () => {
 
     await expect(service.applyDiscountCode({ code: 'SAVE10' })).rejects.toThrow(
       RateLimitError
+    )
+  })
+
+  it('throws SignedOutError when the BFF ended the sign-in, not a refused code', async () => {
+    const { service } = createService(
+      jsonResponse(401, { statusCode: 401, code: SIGNED_OUT_CODE })
+    )
+
+    await expect(service.applyDiscountCode({ code: 'SAVE10' })).rejects.toThrow(
+      SignedOutError
     )
   })
 })

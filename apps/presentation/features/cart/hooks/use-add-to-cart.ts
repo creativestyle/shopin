@@ -11,6 +11,7 @@ import { useTranslations } from 'next-intl'
 import { cartKeys } from '../cart-keys'
 import { InsufficientStockError } from '@core/contracts/cart/cart'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
+import { SignedOutError } from '@/lib/bff/utils/signed-out'
 
 /** A refused add: the message the shopper is told, and whether it was refused for stock (the shown stock is stale). */
 export type AddToCartOutcome =
@@ -24,6 +25,7 @@ export function useAddToCart({ showError = true } = {}) {
   const { setOpen } = useAddToCartModal()
   const tCart = useTranslations('cart.errors')
   const tCommon = useTranslations('common')
+  const tSignIn = useTranslations('account.signIn')
   const handleError = useMutationErrorHandler()
 
   const messageFor = (error: unknown) =>
@@ -31,7 +33,9 @@ export function useAddToCart({ showError = true } = {}) {
       ? tCart('insufficientStock', { count: error.availableQuantity })
       : error instanceof RateLimitError
         ? tCommon('errors.tooManyRequests')
-        : tCart('addToCart')
+        : error instanceof SignedOutError
+          ? tSignIn('signedOut')
+          : tCart('addToCart')
 
   const mutation = useBffClientMutation({
     mutationKey: cartKeys.mutations.add(),

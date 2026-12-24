@@ -26,6 +26,8 @@ export interface MockCustomer extends Omit<
   passwordHash: string
   version: number
   isEmailVerified: boolean
+  /** Set by the back office only: the customer is kept, but gone for the shop */
+  blocked?: boolean
   addresses: MockAddress[]
   defaultShippingAddressId?: string
   defaultBillingAddressId?: string
@@ -50,6 +52,8 @@ const accessTokens = new Map<string, ExpiringEntry<string>>()
 const refreshTokens = new Map<string, ExpiringEntry<string>>()
 const emailTokens = new Map<string, ExpiringEntry<string>>()
 const passwordTokens = new Map<string, ExpiringEntry<string>>()
+// The ids the back office deleted: an id the store merely lost (a BFF restart, an eviction) is no such customer
+const deletedCustomers = new Map<string, true>()
 
 let lastSweep = 0
 
@@ -173,6 +177,37 @@ export function endSession(sessionId: string) {
     }
   }
   sessions.delete(sessionId)
+}
+
+/** Ends every session of the customer these tokens belong to (a guest's: only its own), the tokens included. */
+export function endCustomerSessions(
+  accessToken?: string,
+  refreshToken?: string
+) {
+  const sessionId =
+    getSessionId(accessToken) ??
+    (refreshToken ? readLive(refreshTokens, refreshToken) : undefined)
+  const customerId = getSessionCustomerId(sessionId)
+  for (const [id, session] of sessions) {
+    if (id === sessionId || (customerId && session.customerId === customerId)) {
+      endSession(id)
+    }
+  }
+  revokeTokens(accessToken, refreshToken)
+}
+
+/** Deletes a customer, as the back office does; their sessions stay until they next read the customer. */
+export function deleteCustomer(customerId: string): boolean {
+  const deleted = customers.delete(customerId)
+  if (deleted) {
+    setCapped(deletedCustomers, customerId, true)
+  }
+  return deleted
+}
+
+/** Whether the back office deleted this customer. */
+export function wasDeleted(customerId: string): boolean {
+  return deletedCustomers.has(customerId)
 }
 
 export function refreshSession(refreshToken: string) {

@@ -14,6 +14,7 @@ import {
 } from '../schemas/customer-address'
 import { MyCustomerUpdateAction } from '@commercetools/platform-sdk'
 import { isConcurrentModificationError } from '@integrations/commercetools-core'
+import { readCustomer } from '../helpers/read-customer'
 
 // Another update of the customer (a second click, another tab) can take the version first
 const MAX_UPDATE_ATTEMPTS = 3
@@ -156,14 +157,16 @@ export class CommercetoolsCustomerAddressService {
 
   private async getCustomerWithAddresses() {
     const client = await this.userClientService.getClient()
-    const response = await client.me().get().execute()
-    return MyCustomerWithAddressesResponseSchema.parse(response.body)
+    return MyCustomerWithAddressesResponseSchema.parse(
+      await readCustomer(client)
+    )
   }
 
   private async getCurrentCustomer() {
     const client = await this.userClientService.getClient()
-    const response = await client.me().get().execute()
-    const customer = MyCustomerApiResponseSchema.parse(response.body)
+    const customer = MyCustomerApiResponseSchema.parse(
+      await readCustomer(client)
+    )
     return { client, customer }
   }
 

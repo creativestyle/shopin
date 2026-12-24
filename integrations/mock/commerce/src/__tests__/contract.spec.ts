@@ -8,7 +8,13 @@ import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
 import { commerceContract } from '@core/integration-kit/testing'
-import { MockApiModule, deliverOrder, integration, shipOrder } from '..'
+import {
+  MockApiModule,
+  deliverOrder,
+  integration,
+  removeCustomer,
+  shipOrder,
+} from '..'
 import { CURRENCY_PRICES, STOCK_PRODUCTS } from '../generators'
 import { orderStore } from '../services/order.service'
 
@@ -71,6 +77,7 @@ async function contract(
       shipOrder(orderId, 1)
       deliverOrder(orderId)
     },
+    removeCustomer: async (customerId, as) => removeCustomer(customerId, as),
   })
 }
 
@@ -475,6 +482,29 @@ const sabotages: Sabotage[] = [
         throw new TypeError('a bug, not a refusal')
       }),
     'throws a bug',
+  ],
+  [
+    'getCurrentCustomer',
+    (s) => {
+      // as a platform answering from a cache: the removed customer still reads
+      const customers = s.customerService
+      const { getCurrentCustomer } = customers
+      customers.getCurrentCustomer = () =>
+        getCurrentCustomer
+          .call(customers)
+          .catch(() => ({ id: 'cached', email: 'cached@example.com' }))
+    },
+    'answers a removed customer',
+  ],
+  [
+    'getAddresses',
+    (s) => {
+      const addresses = s.customerAddressService
+      const { getAddresses } = addresses
+      addresses.getAddresses = () =>
+        getAddresses.call(addresses).catch(() => ({ addresses: [] }))
+    },
+    "answers a removed customer's address book",
   ],
   [
     'changeCustomerEmail',

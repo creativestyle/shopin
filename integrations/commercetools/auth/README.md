@@ -74,8 +74,12 @@ export class YourService {
 
 The services throw appropriate NestJS exceptions:
 
-- `UnauthorizedException` - When login credentials are invalid (thrown by `CommercetoolsLoginService`)
+- `UnauthorizedException` - When login credentials are invalid (thrown by `CommercetoolsLoginService`), and when a refresh is refused (`invalid_grant`: the token expired or was revoked, or the customer was deleted), so the session ends signed out (thrown by `CommercetoolsRefreshTokenService`)
 - `ConflictException` - When attempting to register with an existing email (thrown by `CommercetoolsRegisterService`)
+
+## Ending a customer's sign-in
+
+When the commerce platform reports the customer gone, the BFF calls `endSignIn` with the session's own tokens: `CommercetoolsEndSignInService` revokes them, as sign-out does, and the BFF revokes the new access token its refresh check got through sign-out too. commercetools has no call that ends a customer's other tokens. The BFF ends those sessions at their next read of the customer or their next refresh: commercetools refuses a deleted customer's tokens itself, and a blocked customer (the custom field `blocked`, see the [commerce README](../commerce/README.md)) is found gone when the BFF reads them.
 
 ## Integration
 

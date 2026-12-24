@@ -34,5 +34,18 @@
         }
       }
     ]
+  },
+  {
+    "key": "shopin-customer",
+    "name": { "en-US": "SHOPin customer", "de-DE": "SHOPin-Kunde" },
+    "resourceTypeIds": ["customer"],
+    "fieldDefinitions": [
+      {
+        "name": "blocked",
+        "type": { "name": "Boolean" },
+        "required": false,
+        "label": { "en-US": "Blocked", "de-DE": "Gesperrt" }
+      }
+    ]
   }
 ]

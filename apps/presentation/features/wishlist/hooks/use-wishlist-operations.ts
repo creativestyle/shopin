@@ -5,6 +5,7 @@ import { useWishlistService } from './use-wishlist-service'
 import { addToast } from '@/components/ui/toast'
 import { useTranslations } from 'next-intl'
 import { wishlistKeys } from '../wishlist-keys'
+import { SignedOutError } from '@/lib/bff/utils/signed-out'
 
 /**
  * Hook for wishlist operations
@@ -27,7 +28,11 @@ export function useWishlistOperations() {
         children: t('addSuccess'),
       })
     },
-    onError: () => {
+    onError: (error) => {
+      // the signed-out notice tells it, never as an error
+      if (error instanceof SignedOutError) {
+        return
+      }
       addToast({
         type: 'error',
         children: t('addError'),
@@ -47,7 +52,10 @@ export function useWishlistOperations() {
         children: t('removeSuccess'),
       })
     },
-    onError: () => {
+    onError: (error) => {
+      if (error instanceof SignedOutError) {
+        return
+      }
       addToast({
         type: 'error',
         children: t('removeError'),

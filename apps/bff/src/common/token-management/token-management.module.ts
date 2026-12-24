@@ -13,6 +13,7 @@ import { CommerceSessionProvider } from './commerce-session.provider'
 import { StorageModule } from '../storage/storage.module'
 import { DataSourceModule } from '../../data-source/data-source.module'
 import { CartIdModule } from '../../features/cart-id/cart-id.module'
+import { WishlistIdModule } from '../../features/wishlist-id/wishlist-id.module'
 import { outsideSignIn, SHOP_INTEGRATIONS } from '../../shop/shop'
 
 /**
@@ -24,7 +25,13 @@ import { outsideSignIn, SHOP_INTEGRATIONS } from '../../shop/shop'
  */
 @Global()
 @Module({
-  imports: [ConfigModule, StorageModule, DataSourceModule, CartIdModule],
+  imports: [
+    ConfigModule,
+    StorageModule,
+    DataSourceModule,
+    CartIdModule,
+    WishlistIdModule,
+  ],
   providers: [
     TokenStorageService,
     TokenEncryptionService,

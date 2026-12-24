@@ -17,6 +17,7 @@ import {
 import { isInvalidCurrentPasswordError } from '../helpers/is-invalid-current-password-error'
 import { isInvalidCredentialsError } from '../helpers/is-invalid-credentials-error'
 import { hasStatusCode } from '../helpers/has-status-code'
+import { readCustomer } from '../helpers/read-customer'
 import { InvalidCurrentPasswordException } from '../exceptions/invalid-current-password.exception'
 import { EmailInUseException } from '../exceptions/email-in-use.exception'
 import { EmailUnchangedException } from '../exceptions/email-unchanged.exception'
@@ -30,8 +31,9 @@ export class CommercetoolsCustomerService {
 
   async getCurrentCustomer(): Promise<CustomerResponse & { version: number }> {
     const client = await this.userClientService.getClient()
-    const response = await client.me().get().execute()
-    const customer = MyCustomerApiResponseSchema.parse(response.body)
+    const customer = MyCustomerApiResponseSchema.parse(
+      await readCustomer(client)
+    )
 
     return mapCustomerToResponse(customer)
   }
