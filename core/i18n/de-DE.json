@@ -999,7 +999,8 @@
       "search": "Suche",
       "cms": "Inhalte",
       "psp": "Zahlung",
-      "auth": "Anmeldung"
+      "auth": "Anmeldung",
+      "email": "E-Mail"
     }
   },
   "shippingSplit": {

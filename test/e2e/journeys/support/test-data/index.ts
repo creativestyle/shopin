@@ -282,7 +282,7 @@ export const DEMO_INTEGRATIONS = {
 
 /**
  * Per category, the first integration the demo config names, as the BFF's capabilities report it. It configures no
- * search.
+ * search and no email.
  */
 export const DEMO_DEFAULTS = {
   commerce: 'mock',
@@ -290,6 +290,7 @@ export const DEMO_DEFAULTS = {
   cms: 'mock',
   psp: 'mock',
   auth: 'mock',
+  email: null,
 } as const
 
 /**

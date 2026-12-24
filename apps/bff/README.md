@@ -14,7 +14,7 @@ The BFF sits between the Next.js storefront and e-commerce/CMS back ends. It pro
 
 ### Integrations
 
-The BFF serves each category (commerce, search, cms, psp, auth) from the integration the shop config chooses
+The BFF serves each category (commerce, search, cms, psp, auth, email) from the integration the shop config chooses
 (`config/shop/shopin.config.ts`). Implementations live in **[integrations](../../integrations)** (see the
 [integrations README](../../integrations/README.md)).
 

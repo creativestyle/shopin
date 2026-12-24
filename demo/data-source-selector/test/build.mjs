@@ -20,6 +20,7 @@ export const build = {
     ],
     cms: [],
     psp: [],
+    email: [],
     auth: [
       {
         id: 'mock',
@@ -35,7 +36,7 @@ export const build = {
       },
     ],
   },
-  selections: ['commercetools_algolia_none_none_commercetools'],
+  selections: ['commercetools_algolia_none_none_commercetools_none'],
 }
 
 // The same demo with a second, mock search, started without commercetools' variables: the BFF leaves out the
@@ -56,11 +57,11 @@ export const withoutCommercetools = {
     },
     selections: [
       ...build.selections,
-      'commercetools_mock_none_none_commercetools',
-      'mock_mock_none_none_mock',
-      'mock_none_none_none_mock',
+      'commercetools_mock_none_none_commercetools_none',
+      'mock_mock_none_none_mock_none',
+      'mock_none_none_none_mock_none',
     ],
   },
-  current: 'mock_none_none_none_mock',
+  current: 'mock_none_none_none_mock_none',
   leftOut: { commerce: ['commercetools'], auth: ['commercetools'] },
 }

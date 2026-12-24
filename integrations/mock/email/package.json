@@ -1,0 +1,31 @@
+{
+  "name": "@integrations/mock-email",
+  "description": "Mock email: keeps every message and list subscription in BFF memory for tests to read.",
+  "author": "creativestyle GmbH",
+  "private": true,
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc --build tsconfig.build.json",
+    "dev": "tsc --build tsconfig.build.json --watch",
+    "lint": "eslint --fix ./src --max-warnings=0",
+    "format": "prettier --write ./src",
+    "format:check": "prettier --check --ignore-unknown ./src",
+    "check-types": "tsc --noEmit",
+    "test": "rm -rf .test && tsc -p tsconfig.json --outDir .test --incremental false && node --test --test-timeout=10000 \".test/**/*.spec.js\""
+  },
+  "dependencies": {
+    "@core/contracts": "*",
+    "@core/integration-kit": "*",
+    "@integrations/mock-core": "*"
+  },
+  "devDependencies": {
+    "@core/eslint-config": "*",
+    "@core/prettier-config": "*",
+    "@core/typescript-config": "*"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^11.1.14"
+  }
+}

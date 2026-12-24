@@ -6,7 +6,7 @@ Storefront (apps/presentation) → BFF (apps/bff) → integration packages (inte
                           @core/contracts (Zod schemas + service interfaces)
 ```
 
-The storefront talks only to the BFF. The BFF serves each category (`commerce`, `search`, `cms`, `psp`, `auth`;
+The storefront talks only to the BFF. The BFF serves each category (`commerce`, `search`, `cms`, `psp`, `auth`, `email`;
 `CATEGORIES` in `@core/integration-kit`) from the integration the shop config names. Integrations fetch from their
 platform and map the answers to the contracts' types; nothing outside `integrations/` knows which platform serves.
 

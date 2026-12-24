@@ -46,7 +46,7 @@ const description = (el) =>
   el.ownerDocument.getElementById(el.getAttribute('aria-describedby'))
     ?.textContent ?? ''
 
-const page = render(build, 'commercetools_algolia_none_none_commercetools')
+const page = render(build, 'commercetools_algolia_none_none_commercetools_none')
 
 test('an option no installed combination supports is marked disabled, its reason as its description', () => {
   const mock = button(page, 'Mock')
@@ -64,11 +64,11 @@ test('an option that can be chosen is not disabled, chosen or not', () => {
     {
       integrations: { ...build.integrations, search: [] },
       selections: [
-        'mock_none_none_none_mock',
-        'commercetools_none_none_none_commercetools',
+        'mock_none_none_none_mock_none',
+        'commercetools_none_none_none_commercetools_none',
       ],
     },
-    'commercetools_none_none_none_commercetools'
+    'commercetools_none_none_none_commercetools_none'
   )
   for (const name of ['Mock', 'commercetools']) {
     assert.notEqual(button(both, name).getAttribute('aria-disabled'), 'true')
