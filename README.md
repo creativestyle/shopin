@@ -17,28 +17,23 @@ A storefront you build your shop from: a Next.js storefront (catalog, search, ca
 
 **Prerequisites:** Node.js ≥ 24 and npm ≥ 11.11 (`engines` in [package.json](package.json)).
 
-The first 10 minutes: steps 1–3 run the whole shop on the mock, no account needed. Open the storefront, put a product in the cart and check out (the mock payment page confirms it), then switch one part to a real platform: put its credentials in `.env` (the names are in [.env.example](.env.example)) and run `npm run use <category> <integration>`, e.g. `npm run use cms contentful` (its demo content links to products and categories of the commercetools demo project, which [the mock doesn't hold](integrations/contentful/demo/README.md)). [docs/](docs/README.md) covers what comes after.
+The first 10 minutes: steps 1 and 2 run the whole shop on the mock, no account needed. Open the storefront, put a product in the cart and check out (the mock payment page confirms it), then switch one part to a real platform: run `npm run use <category> <integration>`, e.g. `npm run use cms contentful` (its demo content links to products and categories of the commercetools demo project, which [the mock doesn't hold](integrations/contentful/demo/README.md)), then `npm run setup`, which asks for its credentials. commercetools needs `COMMERCETOOLS_STORE_KEYS` in `.env` first, then `npm run use commerce commercetools auth commercetools`. [docs/](docs/README.md) covers what comes after.
 
-1. **Clone and install**
+1. **Clone and set up**, in a terminal:
 
    ```bash
    git clone <repository-url>
    cd shopin
-   npm ci
-   ```
-
-2. **Environment** — Copy the template and set required values (see [.env.example](.env.example) for descriptions):
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   Minimum for local dev: BFF URLs (with `/bff`), `FRONTEND_URL` and the four BFF security keys (JWT/CSRF); the committed shop config runs on the mock. Commercetools, Contentful and Algolia credentials are needed only once the shop config chooses them. See the table in [.env.example](.env.example). Credentials go in `.env`: variables exported in your shell don't reach the turbo tasks (`dev`, `start:local`, `e2e`).
-
-3. **Setup and run**
-
-   ```bash
    npm run setup
+   ```
+
+   Setup checks the Node and npm versions, installs, and creates `.env` from [.env.example](.env.example) with the local URLs and generated keys, readable by you only. It asks for each value a configured integration requires (Enter skips one) and ends with what is still empty, where to find it and which account it needs; the same texts are in [SETUP-NOTES.md](SETUP-NOTES.md). The committed shop config runs on the mock and asks for nothing.
+
+   Run it again at any time: it never changes a filled value. The generated keys are for this machine only. Without a terminal (or with `CI` set) setup neither creates nor changes `.env`: a deployment gets its values, keys included, from the hosting platform's environment.
+
+2. **Run**
+
+   ```bash
    npm run dev
    ```
 
@@ -46,6 +41,8 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
    - **BFF API:** http://localhost:4000 — Swagger: http://localhost:4000/api (not served when `NODE_ENV=production`)
    - **Storybook:** http://localhost:6006
    - **Typedoc:** http://localhost:5000
+
+   Credentials go in `.env`: variables exported in your shell don't reach the turbo tasks (`dev`, `start:local`, `e2e`); setup copies the ones the shop needs into `.env`.
 
    Setup runs `npm` and `npx` directly: it works on macOS and Linux; on Windows, use WSL.
 
@@ -67,7 +64,7 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 
 | Script                       | Description                                                                        |
 | ---------------------------- | ---------------------------------------------------------------------------------- |
-| `npm run setup`              | Check `config/shop/shopin.config.ts`, install only its integrations.               |
+| `npm run setup`              | Install the shop config's integrations; in a terminal, create or complete `.env`.  |
 | `npm run use <cat> <name> …` | Switch categories' integrations in the shop config (checked together), then setup. |
 | `npm run config:check`       | Fail when setup would change a file or an unconfigured integration is installed.   |
 | `npm run dev`                | Start all development servers (presentation, BFF, Storybook, Typedoc).             |

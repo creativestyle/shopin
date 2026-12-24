@@ -1,7 +1,8 @@
 // npm run setup: checks config/shop/shopin.config.ts against the integrations in integrations/<id>/<category>,
 // and only when everything holds writes the files that make exactly those integrations part of the shop
-// (root workspaces, app dependencies, the generated wiring), then installs and builds the core packages. It never
-// writes .env: it lists the variables the configured integrations read that .env does not name.
+// (root workspaces, app dependencies, the generated wiring, SETUP-NOTES.md), then installs and builds the core
+// packages. At a terminal it also creates and completes .env (setup-env.mjs); without one, and from npm run use, it
+// leaves .env alone and lists what is missing. npm run setup gets here through setup-start.mjs.
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -12,7 +13,20 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parseEnv } from "node:util";
+import {
+  KEYS_NOTICE,
+  NOTES_FILE,
+  NO_ACCOUNT,
+  canAsk,
+  emptyText,
+  envGroups,
+  notes,
+  readEnv,
+  reviewEnv,
+  terminalAsk,
+  writeEnv,
+} from "./setup-env.mjs";
+import { QUIET_TURBO } from "./setup-start.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const CONFIG_FILE = "config/shop/shopin.config.ts";
@@ -176,15 +190,13 @@ function returnsCostErrors(root, returns) {
 
 /**
  * What .env lacks and what it holds for nothing: the variables the configured integrations read that neither .env nor
- * the environment names and `unset` does not already list, and the names .env holds that an integration in
- * integrations/ declares under its vendor's prefix but no configured one reads (a deleted package's names are not
- * known). Setup lists them; it never writes .env.
+ * the environment names and `unset` does not already list, and the names .env gives a value other than
+ * .env.example's that an integration in integrations/ declares under its vendor's prefix but no configured one reads
+ * (a deleted package's names are not known).
  */
 function envNames(root, { shop, available }, env, unset) {
-  const envFile = join(root, ".env");
-  const inFile = existsSync(envFile)
-    ? parseEnv(readFileSync(envFile, "utf8"))
-    : {};
+  const inFile = readEnv(root);
+  const template = readEnv(root, ".env.example");
   const present = { ...inFile, ...env };
   const names = (a) => [
     ...a.descriptor.env,
@@ -205,7 +217,11 @@ function envNames(root, { shop, available }, env, unset) {
       (name) => !(name in present) && !unset.includes(name),
     ),
     unusedEnv: Object.keys(inFile).filter(
-      (name) => declared.has(name) && !read.has(name),
+      (name) =>
+        declared.has(name) &&
+        !read.has(name) &&
+        inFile[name] &&
+        inFile[name] !== template[name],
     ),
   };
 }
@@ -232,11 +248,7 @@ const inUse = (shop, category) =>
 
 /** The variables with a non-empty value as the BFF reads them: .env, where the environment does not set them already. */
 function setEnv(root, env) {
-  const envFile = join(root, ".env");
-  const file = existsSync(envFile)
-    ? parseEnv(readFileSync(envFile, "utf8"))
-    : {};
-  const merged = { ...file, ...env };
+  const merged = { ...readEnv(root), ...env };
   return new Set(Object.keys(merged).filter((name) => merged[name]));
 }
 
@@ -285,6 +297,10 @@ export async function planFiles(root, { shop, available, support }) {
     const blocks = envBlocks(readFileSync(join(root, ".env.example"), "utf8"));
     const kept = blocks.filter(
       ({ vendor }) => !vendor || existsSync(join(root, INTEGRATIONS, vendor)),
+    );
+    update(
+      NOTES_FILE,
+      await formatted(root, NOTES_FILE, notes(envGroups(selected, kept, shop))),
     );
     if (kept.length < blocks.length) {
       update(
@@ -582,15 +598,15 @@ export function writeFiles(root, files) {
 }
 
 const run = (command, args, cwd) =>
-  execFileSync(command, args, { cwd, stdio: "inherit" });
+  execFileSync(command, args, {
+    cwd,
+    stdio: "inherit",
+    env: { ...process.env, ...QUIET_TURBO },
+  });
 
 /** The required variables of the configured integrations that neither .env nor the environment sets (or sets empty). */
 function unsetEnv(root, { shop, available }, env) {
-  const envFile = join(root, ".env");
-  const values = {
-    ...(existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {}),
-    ...env,
-  };
+  const values = { ...readEnv(root), ...env };
   return [
     ...new Set(
       available
@@ -600,38 +616,101 @@ function unsetEnv(root, { shop, available }, env) {
   ].filter((name) => !values[name]);
 }
 
+/** The config checked as if every variable that can give an option were set: ok when nothing else is wrong. */
+async function checkWithoutUnset(root, config, env) {
+  const { available } = await findIntegrations(root, config);
+  const given = available
+    .flatMap((a) => Object.values(a.descriptor.options))
+    .filter((option) => option.env)
+    .map((option) => [option.env, "set"]);
+  return checkShop(root, config, { ...env, ...Object.fromEntries(given) });
+}
+
+/**
+ * `dotenv` runs the .env step: `{ ask }`, with no `ask` when nobody can type. Left out (npm run use), .env is not
+ * touched. `steps` in the result: what was done, each with its status in a word.
+ */
 export async function setup(
   root = REPO,
-  { install = true, exec = run, env = process.env } = {},
+  { install = true, exec = run, env = process.env, dotenv } = {},
 ) {
   const config = await loadConfig(root);
-  const checked = await checkShop(root, config, env);
+  let checked = await checkShop(root, config, env);
+  const refused = checked;
+  if (!checked.ok && dotenv) {
+    // A variable alone is missing: the .env step asks for it, or the report lists it
+    checked = await checkWithoutUnset(root, config, env);
+  }
   if (!checked.ok) {
-    return checked;
+    return refused;
   }
   const files = await planFiles(root, checked);
+  const steps = [["Shop config", refused.ok ? "done" : "failed"]];
+  let groups;
+  if (dotenv) {
+    const template = join(root, ".env.example");
+    const example =
+      files[".env.example"] ??
+      (existsSync(template) ? readFileSync(template, "utf8") : "");
+    groups = envGroups(
+      shopPackages(checked).selected,
+      envBlocks(example),
+      checked.shop,
+    );
+    const { stopped, status, detail } = await writeEnv(root, {
+      ...{ groups, example, env, log: console.log },
+      ask: dotenv.ask,
+    });
+    if (stopped) {
+      steps.push([".env", "skipped", "stopped at a prompt"]);
+      return {
+        ok: false,
+        errors: ["stopped at a prompt"],
+        exitCode: 130,
+        steps,
+      };
+    }
+    steps.push([".env", status, detail]);
+    const again = await checkShop(root, config, env);
+    if (!again.ok && dotenv.ask) {
+      return { ...again, steps };
+    }
+    steps[0][1] = "done";
+  }
   writeFiles(root, files);
   const written = Object.keys(files);
-  if (install) {
-    for (const [command, ...args] of [
-      ["npm", "install"],
-      ["npx", "turbo", "run", "setup"],
-    ]) {
-      try {
-        exec(command, args, root);
-      } catch {
-        // The step printed its own error above; the files are written, so say how to finish or undo
-        return { ok: false, written, failed: [command, ...args].join(" ") };
-      }
+  steps.push(["Wiring", "done", written.join(", ") || "nothing to change"]);
+  for (const [command, ...args] of install
+    ? [
+        ["npm", "install"],
+        ["npx", "turbo", "run", "setup"],
+      ]
+    : []) {
+    const step = [command, ...args].join(" ");
+    try {
+      exec(command, args, root);
+      steps.push([step, "done"]);
+    } catch {
+      // The step printed its own error above; the files are written, so say how to finish or undo
+      steps.push([step, "failed"]);
+      return { ok: false, written, failed: step, steps };
     }
+  }
+  if (!install) {
+    steps.push(["npm install", "skipped", "SHOPIN_SETUP_NO_INSTALL"]);
   }
   const unset = unsetEnv(root, checked, env);
   return {
     ok: true,
     shop: checked.shop,
     written,
+    steps,
     unset,
     ...envNames(root, checked, env, unset),
+    // at a terminal .env alone counts: npm run dev passes only the shell's NEXT_* variables on
+    ...(dotenv && {
+      review: { ...reviewEnv(root, groups, dotenv.ask ? {} : env), groups },
+    }),
   };
 }
 
@@ -670,7 +749,14 @@ export async function configCheck(root = REPO) {
 }
 
 export function report(result) {
+  const statuses = (result.steps ?? [["Shop config", "failed"]])
+    .map(
+      ([step, status, detail]) =>
+        `${step}: ${status}${detail ? ` (${detail})` : ""}`,
+    )
+    .join("\n");
   if (!result.ok) {
+    console.log(statuses);
     console.error(
       result.failed
         ? [
@@ -678,9 +764,9 @@ export function report(result) {
             "To finish: fix the cause and run npm run setup again.",
             "To undo: restore those files and package-lock.json from version control.",
           ].join("\n")
-        : `Setup stopped, nothing was changed:\n${result.errors.map((e) => `  - ${e}`).join("\n")}`,
+        : `Setup stopped, nothing ${result.steps?.some(([step, status]) => step === ".env" && status !== "skipped") ? "outside .env " : ""}was changed:\n${result.errors.map((e) => `  - ${e}`).join("\n")}`,
     );
-    process.exitCode = 1;
+    process.exitCode = result.exitCode ?? 1;
     return;
   }
   const lines = Object.entries({
@@ -692,8 +778,22 @@ export function report(result) {
   console.log(
     `Shop${result.shop.demo ? " (demo on)" : ""}:\n${lines.join("\n")}`,
   );
+  console.log(statuses);
+  if (result.unusedEnv.length) {
+    console.log(
+      `No configured integration reads (remove from .env): ${result.unusedEnv.join(", ")}`,
+    );
+  }
+  if (result.review) {
+    reportReview(result.review);
+    if (result.steps.some(([, status]) => status === "failed")) {
+      process.exitCode = 1;
+    }
+    return;
+  }
   if (result.unset.length) {
     // Without them the BFF does not start (a demo leaves their integration out)
+    console.log("npm run setup, in a terminal, asks for the required ones:");
     console.log(`Set before starting the BFF: ${result.unset.join(", ")}`);
   }
   if (result.missingEnv.length) {
@@ -701,11 +801,28 @@ export function report(result) {
       `Set in .env (described in .env.example): ${result.missingEnv.join(", ")}`,
     );
   }
-  if (result.unusedEnv.length) {
+}
+
+/** The end of npm run setup: the values still to give, where the shop runs, and what the keys are for. */
+function reportReview({ empty, invalid, groups }) {
+  if (empty.length) {
     console.log(
-      `No configured integration reads (remove from .env): ${result.unusedEnv.join(", ")}`,
+      `Still empty (set in .env, or in the environment of a deployment; required ones before starting the BFF):\n${emptyText(groups, empty)}`,
     );
   }
+  if (invalid.length) {
+    console.log(`Invalid:\n${invalid.map((i) => `  ${i}`).join("\n")}`);
+  }
+  console.log(
+    [
+      // the first group is every shop's own; a second needs an account
+      ...(groups.length > 1 ? [] : [NO_ACCOUNT]),
+      "Storefront: http://localhost:3000",
+      "BFF: http://localhost:4000/bff",
+      "Next: npm run dev",
+      KEYS_NOTICE,
+    ].join("\n"),
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -719,9 +836,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exitCode = 1;
     }
   } else {
-    // SHOPIN_SETUP_NO_INSTALL: check and write only (used by the setup tests)
+    const ask = canAsk(process.stdin, process.stdout, process.env)
+      ? terminalAsk()
+      : undefined;
     report(
-      await setup(root, { install: !process.env.SHOPIN_SETUP_NO_INSTALL }),
+      await setup(root, {
+        // SHOPIN_SETUP_NO_INSTALL: check and write only (used by the setup tests)
+        install: !process.env.SHOPIN_SETUP_NO_INSTALL,
+        // --no-env: npm run use switches integrations and leaves .env alone
+        dotenv: process.argv.includes("--no-env") ? undefined : { ask },
+      }),
     );
   }
 }

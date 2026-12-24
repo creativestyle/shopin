@@ -4,9 +4,8 @@ Thank you for your interest in contributing to the SHOPin storefront accelerator
 
 ## Development setup
 
-1. Clone the repository and install dependencies: `npm ci`
-2. Copy `.env.example` to `.env` and set required variables (see [README](README.md)).
-3. Run `npm run setup` then `npm run dev`.
+1. Clone the repository and run `npm run setup` in a terminal: it installs and creates `.env` (see [README](README.md)).
+2. Run `npm run dev`.
 
 ## Code quality
 

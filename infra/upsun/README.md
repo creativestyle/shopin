@@ -55,7 +55,7 @@ values in these files.
 
 Upsun project variables reach both apps unless `--app-scope` names one. It follows the App column: `--app-scope bff` or
 `--app-scope storefront` for a variable one app reads, no flag for `both`; do not create the `none` rows on the host.
-`COMMERCETOOLS_STORE_KEYS` stays without a scope: the build of both apps runs setup, which can need it.
+`COMMERCETOOLS_STORE_KEYS` stays without a scope: the build of both apps runs setup, which lists it as missing without it.
 Create each with the `env:` prefix so the apps see it under its own name.
 
 A secret is a sensitive runtime variable, hidden from the build. Leave out `--value`: the CLI asks for it, so the
