@@ -30,9 +30,9 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   const { loginMutation } = useLogin()
   const { resendVerificationEmailMutation } = useResendVerificationEmail()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [showErrorToast, setShowErrorToast] = useState(false)
   const [emailNotVerified, setEmailNotVerified] = useState(false)
   const [verifyEmailHref, setVerifyEmailHref] = useState<string | null>(null)
+  const [resent, setResent] = useState(false)
 
   const form = useForm<LoginRequest>({
     mode: 'onTouched',
@@ -43,9 +43,14 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
     },
   })
 
+  const isPending = form.formState.isSubmitting || loginMutation.isPending
+
   async function onSubmit(data: LoginRequest) {
+    // Emptied first, so a repeated refusal is announced again
+    setErrorMessage(null)
     setEmailNotVerified(false)
     setVerifyEmailHref(null)
+    setResent(false)
     const result = await loginMutation.mutateAsync(data)
     if (!result.success) {
       setErrorMessage(
@@ -53,22 +58,16 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           ? t('errors.tooManyRequests')
           : t('errors.loginFailed')
       )
-      setShowErrorToast(true)
       return
     }
     const response = result.data
-    if (
-      !response.success &&
-      response.errorTranslationKey === 'errors.emailNotVerified'
-    ) {
-      setEmailNotVerified(true)
-      return
-    }
     if (!response.success && response.errorTranslationKey) {
+      setEmailNotVerified(
+        response.errorTranslationKey === 'errors.emailNotVerified'
+      )
       setErrorMessage(
         t(response.errorTranslationKey as Parameters<typeof t>[0])
       )
-      setShowErrorToast(true)
       return
     }
 
@@ -80,6 +79,11 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   }
 
   async function onResendVerificationEmail() {
+    // The button stays focusable while sending, so a second press is refused here
+    if (resendVerificationEmailMutation.isPending) {
+      return
+    }
+    setResent(false)
     const email = form.getValues('email')
     const result = await resendVerificationEmailMutation.mutateAsync({ email })
     if (!result.success) {
@@ -106,45 +110,13 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         `/sign-up/verify-email?token=${result.data.emailToken}`
       )
     }
+    setResent(true)
   }
 
   return (
     <div className='flex w-full flex-col content-stretch gap-6'>
-      {emailNotVerified && (
-        <div className='flex flex-col gap-3'>
-          <Toast
-            type='error'
-            withCloseButton={false}
-            withIcon={false}
-            className='max-w-full sm:max-w-full'
-          >
-            <div className='flex flex-col gap-2'>
-              <span>{t('errors.emailNotVerified')}</span>
-              {!verifyEmailHref && (
-                <Button
-                  type='button'
-                  variant='tertiary'
-                  size='auto'
-                  className='h-auto justify-start p-0 text-sm underline'
-                  disabled={resendVerificationEmailMutation.isPending}
-                  onClick={onResendVerificationEmail}
-                >
-                  {resendVerificationEmailMutation.isPending
-                    ? t('resendPending')
-                    : t('resendButton')}
-                </Button>
-              )}
-            </div>
-          </Toast>
-          {verifyEmailHref && (
-            <TemporaryVerifyEmailButton
-              href={verifyEmailHref}
-              label={t('verifyEmailButton')}
-            />
-          )}
-        </div>
-      )}
-      {showErrorToast && errorMessage && (
+      {/* Mounted before any refusal or resend, so screen readers announce their messages when they appear */}
+      <div className={errorMessage ? 'flex flex-col gap-3' : 'sr-only'}>
         <Toast
           type='error'
           withCloseButton={false}
@@ -153,10 +125,45 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         >
           {errorMessage}
         </Toast>
-      )}
+        {emailNotVerified && (
+          <Button
+            type='button'
+            variant='tertiary'
+            size='auto'
+            className='h-auto justify-start p-0 text-sm underline'
+            // aria-disabled, not disabled, so the pressed button keeps keyboard focus
+            aria-disabled={resendVerificationEmailMutation.isPending}
+            aria-busy={resendVerificationEmailMutation.isPending}
+            onClick={onResendVerificationEmail}
+          >
+            {resendVerificationEmailMutation.isPending
+              ? t('resendPending')
+              : t('resendButton')}
+          </Button>
+        )}
+        <p
+          role='status'
+          className='text-sm text-gray-700 empty:-mt-3'
+        >
+          {resent ? t('resendSuccess') : null}
+        </p>
+        {verifyEmailHref && (
+          <TemporaryVerifyEmailButton
+            href={verifyEmailHref}
+            label={t('verifyEmailButton')}
+          />
+        )}
+      </div>
       <form
         method='post'
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={(event) => {
+          // The button stays focusable while signing in, so a second send is refused here
+          if (isPending) {
+            event.preventDefault()
+            return
+          }
+          return form.handleSubmit(onSubmit)(event)
+        }}
         className='flex w-full flex-col content-stretch gap-6'
         noValidate
       >
@@ -205,13 +212,12 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 
         <Button
           type='submit'
-          disabled={form.formState.isSubmitting || loginMutation.isPending}
-          aria-busy={form.formState.isSubmitting || loginMutation.isPending}
+          // aria-disabled, not disabled, so the pressed button keeps keyboard focus
+          aria-disabled={isPending}
+          aria-busy={isPending}
           className='w-full'
         >
-          {form.formState.isSubmitting || loginMutation.isPending
-            ? t('signingIn')
-            : t('signInButton')}
+          {isPending ? t('signingIn') : t('signInButton')}
         </Button>
       </form>
     </div>

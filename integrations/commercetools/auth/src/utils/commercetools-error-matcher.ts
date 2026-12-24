@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { isInvalidCredentialsError as isRefusedApiSignIn } from '@integrations/commercetools-core'
 
 interface HttpError {
   statusCode: number
@@ -36,7 +37,9 @@ export class CommercetoolsErrorMatcher {
       // Check for OAuth error format - invalid_grant or invalid_customer_account_credentials
       return (
         error.body?.error === 'invalid_grant' ||
-        error.body?.error === 'invalid_customer_account_credentials'
+        error.body?.error === 'invalid_customer_account_credentials' ||
+        // The API's own sign-in (me/login, which takes the guest cart over)
+        isRefusedApiSignIn(error)
       )
     }
     return false
