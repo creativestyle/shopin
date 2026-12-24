@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import request from 'supertest'
 import { nestApp } from './support/nest-app.mjs'
-import { browser } from './support/browser.mjs'
+import { browser, readyToPay } from './support/browser.mjs'
 
 process.env.MOCK_AUTH_TEST_PROVIDER = 'true'
 const { cases: CASES, server } = await nestApp()
@@ -284,11 +284,7 @@ test(
         country: 'DE',
       })
     )
-    await shopper.send('put', '/bff/payment/method', {
-      paymentMethodId: 'invoice',
-      provider: 'mocked',
-      paymentMethodName: 'Invoice',
-    })
+    await readyToPay(shopper.send)
     const started = keep(await shopper.send('post', '/bff/payment/initiate'))
     assert.equal(started.status, 201, JSON.stringify(started.body))
     const back = keep(

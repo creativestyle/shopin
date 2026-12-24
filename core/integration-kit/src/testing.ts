@@ -1128,6 +1128,46 @@ export async function commerceContract({
   return problems
 }
 
+/** One call to a platform that never answers, as an integration's client sends it. */
+export interface HungCallTarget {
+  call(): Promise<unknown>
+  /** The integration's `classifyError` */
+  classifyError(error: unknown): unknown
+  /** The timeout the client documents for this type of call */
+  timeoutMs: number
+  /** Lets this much time pass (on fake timers) and what is pending settle */
+  pass(ms: number): Promise<void>
+}
+
+/**
+ * A hung platform ends a call exactly at its timeout, as the kind `timeout`, which the BFF answers with 504. Returns
+ * the problems; none when the timeout holds.
+ */
+export async function hungCallContract({
+  call,
+  classifyError,
+  timeoutMs,
+  pass,
+}: HungCallTarget): Promise<string[]> {
+  const ends: unknown[] = []
+  void call().then(
+    () => ends.push(undefined),
+    (error: unknown) => ends.push(error)
+  )
+  await pass(timeoutMs - 1)
+  if (ends.length) {
+    return [`ended before its ${timeoutMs} ms`]
+  }
+  await pass(1)
+  if (!ends.length) {
+    return [`still open after its ${timeoutMs} ms`]
+  }
+  const kind = classifyError(ends[0])
+  return kind === 'timeout'
+    ? []
+    : [`ended as ${String(kind)}, not as a timeout`]
+}
+
 /**
  * A payment port's services; with `refunds`, a payment paid at the provider is given back too. `methods`: queries and
  * the ids of the methods the provider (its test account) offers for each, in its order; at least two different lists.

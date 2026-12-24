@@ -19,6 +19,7 @@ function splitCart(home: number, withMethods: boolean): CartResponse {
         quantity: 3,
         name: 'Shirt',
         price,
+        total: price,
       },
     ],
     subtotal: price,
