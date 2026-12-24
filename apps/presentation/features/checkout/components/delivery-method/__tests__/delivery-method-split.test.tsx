@@ -5,6 +5,7 @@ import type { CartResponse } from '@core/contracts/cart/cart'
 import { DeliveryMethodSplit } from '../delivery-method-split'
 
 const price = { regularPriceInCents: 300, currency: 'EUR' }
+const priced = { price, total: price }
 const mockSetMethod = jest.fn()
 const mockNextStep = jest.fn()
 let mockCart: CartResponse
@@ -50,7 +51,7 @@ function renderSplit() {
   mockCart = {
     id: 'cart-1',
     lineItems: [
-      { id: 'line-1', productId: 'p-1', quantity: 3, name: 'Shirt', price },
+      { id: 'line-1', productId: 'p-1', quantity: 3, name: 'Shirt', ...priced },
     ],
     subtotal: price,
     grandTotal: price,

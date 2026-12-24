@@ -12,6 +12,8 @@ interface ShowMoreProductsProps {
   hiddenCount?: number
   /** Called when the "more products (X+)" button is clicked. */
   onExpand?: () => void
+  /** Called when the end of the list is in view. Leave it out while the list is collapsed. */
+  onAllSeen?: () => void
 }
 
 export function ShowMoreProducts({
@@ -19,9 +21,9 @@ export function ShowMoreProducts({
   sentinelRef,
   hiddenCount,
   onExpand,
+  onAllSeen,
 }: ShowMoreProductsProps) {
   const t = useTranslations('cart')
-  const [showMoreProducts, setShowMoreProducts] = React.useState(false)
   const [isScrolledToBottom, setIsScrolledToBottom] = React.useState(false)
   const [hasScrollableContent, setHasScrollableContent] = React.useState(false)
 
@@ -53,9 +55,13 @@ export function ShowMoreProducts({
         const isVisible = entries[0]?.isIntersecting ?? false
         setIsScrolledToBottom(isVisible)
         checkScrollability()
+        if (isVisible) {
+          onAllSeen?.()
+        }
       },
       {
-        root: scrollElement,
+        // The window: below 1024 px the list box is as tall as the list, so its end would always be in view
+        root: null,
         rootMargin: '0px',
         threshold: 0,
       }
@@ -75,7 +81,7 @@ export function ShowMoreProducts({
       intersectionObserver.disconnect()
       resizeObserver.disconnect()
     }
-  }, [scrollRef, sentinelRef])
+  }, [scrollRef, sentinelRef, onAllSeen])
 
   const showCountButton =
     hiddenCount !== undefined && hiddenCount > 0 && onExpand !== undefined
@@ -83,7 +89,7 @@ export function ShowMoreProducts({
   // Desktop count button takes priority over scroll-based button
   if (showCountButton) {
     return (
-      <div className='mb-6 hidden w-full shrink-0 items-center gap-3 md:flex'>
+      <div className='mb-6 flex w-full shrink-0 items-center gap-3'>
         <div className='h-px flex-1 bg-gray-100' />
         <button
           type='button'
@@ -110,16 +116,15 @@ export function ShowMoreProducts({
           scheme='black'
           variant='tertiary'
           onClick={() => {
-            setShowMoreProducts(!showMoreProducts)
             if (scrollRef.current) {
+              // This button goes at the end of the list: hand focus on first
+              scrollRef.current.focus({ preventScroll: true })
               scrollRef.current.scrollTo({
                 top: scrollRef.current.scrollHeight,
                 behavior: 'smooth',
               })
             }
           }}
-          // className='flex cursor-pointer items-center gap-2 p-0'
-          aria-expanded={showMoreProducts}
         >
           {t('addToCartModal.moreProducts')}
           <ChevronDownIcon className='h-6 w-6 shrink-0 text-gray-700' />

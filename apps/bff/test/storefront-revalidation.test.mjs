@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { nestApp } from './support/nest-app.mjs'
-import { browser } from './support/browser.mjs'
+import { browser, readyToPay } from './support/browser.mjs'
 
 // A storefront that records what it is sent
 const calls = []
@@ -33,11 +33,7 @@ process.env.STOREFRONT_REVALIDATE_SECRET = 'shared-secret'
 async function pay(result) {
   const shopper = browser(server)
   await shopper.send('post', '/bff/cart/items', { productId: 'p-1' })
-  await shopper.send('put', '/bff/payment/method', {
-    paymentMethodId: 'invoice',
-    provider: 'mocked',
-    paymentMethodName: 'Invoice',
-  })
+  await readyToPay(shopper.send)
   const cart = (await shopper.send('get', '/bff/cart')).body
   const started = await shopper.send('post', '/bff/payment/initiate')
   assert.equal(started.status, 201, JSON.stringify(started.body))

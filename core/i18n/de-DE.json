@@ -876,7 +876,13 @@
     "paymentPending": "Ihre Zahlung wird bearbeitet. Ihre Bestellung wird aufgegeben, sobald der Zahlungsanbieter sie bestätigt.",
     "paymentFailure": "Zahlung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "paymentUnconfirmed": "Wir haben noch keine Rückmeldung vom Zahlungsanbieter. Wenn Ihre Zahlung erfolgreich ist, wird Ihre Bestellung ohne weiteres Zutun aufgegeben.",
-    "paymentUnordered": "Wir haben Ihre Zahlung erhalten, Ihre Bestellung konnte aber nicht aufgegeben werden. Sie müssen nicht erneut bezahlen: Die Zahlung wird erstattet.",
+    "paymentUnordered": "Wir haben Ihre Zahlung erhalten, Ihre Bestellung konnte aber nicht aufgegeben werden. Die Zahlung wird erstattet.",
+    "orderRefused": {
+      "missingPrice": "Für einen Artikel in Ihrem Warenkorb gibt es derzeit keinen Preis. Bitte entfernen Sie ihn, um die übrigen Artikel zu bestellen.",
+      "missingTaxRate": "Für einen Artikel in Ihrem Warenkorb oder für Ihre Lieferadresse können wir die Steuer nicht berechnen. Bitte ändern Sie den Warenkorb oder die Adresse.",
+      "cartChanged": "Ihr Warenkorb oder seine Preise haben sich geändert, nachdem Sie die Zahlung gestartet haben. Bitte prüfen Sie Ihren Warenkorb.",
+      "alreadyOrdered": "Dieser Warenkorb wurde bereits bestellt. Sie finden die Bestellung in Ihrer E-Mail und in Ihrer Bestellübersicht."
+    },
     "orderAlreadyExists": "Dieser Warenkorb kann nicht mehr bezahlt werden. Falls Sie bereits bezahlt haben, finden Sie die Bestellbestätigung in Ihrer E-Mail und in Ihrer Bestellhistorie.",
     "steps": {
       "continueTo": "Weiter zu {step}",
@@ -929,6 +935,7 @@
       "privacyPolicy": "Datenschutz"
     },
     "shippingSplitIncomplete": "Einige Artikel haben noch keine Lieferadresse oder Versandart. Bitte schließen Sie die Schritte Lieferadresse und Versand ab.",
+    "checkoutIncomplete": "{count, plural, one {Bitte schließen Sie zuerst diesen Schritt ab: {steps}.} other {Bitte schließen Sie zuerst diese Schritte ab: {steps}.}}",
     "quantityAboveStock": "Nicht genug vorrätig: {items}. Bitte ändern Sie die Menge im Warenkorb, um fortzufahren.",
     "quantityAboveStockUnnamed": "Einige Artikel sind nicht in der Menge in Ihrem Warenkorb vorrätig. Bitte ändern Sie die Menge im Warenkorb, um fortzufahren."
   },

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import { AddToCartModal } from '../add-to-cart-modal'
 import { cartWithTwoLines } from '@/test-utils/cart'
@@ -24,6 +24,7 @@ jest.mock('@/features/wishlist/hooks/use-wishlist-product-ids', () => ({
 beforeAll(stubObservers)
 afterEach(() => {
   mockCart = cartWithTwoLines
+  jest.restoreAllMocks()
 })
 
 describe('AddToCartModal with cart lines', () => {
@@ -93,5 +94,27 @@ describe('AddToCartModal with cart lines', () => {
       Node.DOCUMENT_POSITION_FOLLOWING
     )
     await expectNoAxeViolations(dialog)
+  })
+
+  it('hands focus to the list box when "More products" is pressed', () => {
+    // jsdom has no layout: make the list taller than its box
+    jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(900)
+    Element.prototype.scrollTo = jest.fn()
+    renderWithQueryClient(
+      <AddToCartModal
+        open
+        onOpenChange={jest.fn()}
+      />
+    )
+    const button = screen.getByRole('button', {
+      name: 'cart.addToCartModal.moreProducts',
+    })
+    button.focus()
+
+    fireEvent.click(button)
+
+    expect(
+      screen.getByRole('region', { name: 'common.scrollableDialogContent' })
+    ).toHaveFocus()
   })
 })
