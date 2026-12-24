@@ -15,7 +15,7 @@ export const ProductGalleryVideoSchema = z.object({
   poster: z.string().optional(),
   /** Names the video for assistive technology */
   alt: z.string(),
-  /** A WebVTT file; on another host than the storefront, it and the video's host must send CORS headers */
+  /** A WebVTT file; on another host than the storefront, the browser fetches it, so that host must send CORS headers */
   captionsUrl: z.string().optional(),
 })
 

@@ -1,7 +1,7 @@
 /**
- * The product gallery's video and 360° view: the video plays in place with the browser's controls and its poster,
- * the 360° view opens in place, shows its keyboard focus and turns from the keyboard. On the phone the gallery is a carousel, on the desktop a
- * grid.
+ * The product gallery's video and 360° view: the video plays in place with the browser's controls, its poster and a
+ * visible focus; the 360° view opens in place, shows its keyboard focus and turns from the keyboard. On the phone the
+ * gallery is a carousel, on the desktop a grid.
  */
 
 import { expect, test } from '../support/fixtures'
@@ -17,7 +17,7 @@ const TAGS = ['@desktop', '@mobile', '@priority-medium', '@unverified']
 
 test.describe('Product gallery', { tag: '@browse' }, () => {
   test(
-    'the product video plays in the gallery, with controls and a poster',
+    'the product video plays in the gallery from the keyboard, with controls, a poster and its focus shown',
     { tag: TAGS },
     async ({ page }) => {
       test.skip(
@@ -30,6 +30,7 @@ test.describe('Product gallery', { tag: '@browse' }, () => {
       await expect(video).toHaveAttribute('controls')
       await expect(video).toHaveAttribute('poster', /\S/)
       await playVideo(video)
+      await expectFocusRingAboveContent(video)
     }
   )
 

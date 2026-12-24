@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 
@@ -14,8 +14,45 @@ export interface GalleryVideoProps {
   still?: boolean
 }
 
-// A captions track on another host needs the video in CORS mode; a relative URL is the page's own origin
+// A relative URL is the page's own origin
 const isOtherOrigin = (url: string) => /^([a-z][a-z\d+.-]*:)?\/\//i.test(url)
+
+/** The track's source: captions on another host are fetched and handed over as an object URL, so the video's host needs no CORS headers. */
+function useCaptionsSrc(captionsUrl: string | undefined) {
+  const remote = captionsUrl !== undefined && isOtherOrigin(captionsUrl)
+  const [loaded, setLoaded] = useState<{ from: string; src: string }>()
+
+  useEffect(() => {
+    if (captionsUrl === undefined || !isOtherOrigin(captionsUrl)) {
+      return
+    }
+    const controller = new AbortController()
+    let src: string | undefined
+    fetch(captionsUrl, { signal: controller.signal })
+      .then((response) =>
+        response.ok
+          ? response.text()
+          : Promise.reject(new Error(`captions: ${response.status}`))
+      )
+      .then((text) => {
+        src = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }))
+        setLoaded({ from: captionsUrl, src })
+      })
+      // Unreachable or refused (no CORS headers): the video plays without captions
+      .catch(() => undefined)
+    return () => {
+      controller.abort()
+      if (src) {
+        URL.revokeObjectURL(src)
+      }
+    }
+  }, [captionsUrl])
+
+  if (!remote) {
+    return captionsUrl
+  }
+  return loaded?.from === captionsUrl ? loaded.src : undefined
+}
 
 /** A product video that plays in place with the browser's controls; nothing loads before it is played. */
 export const GalleryVideo: React.FC<GalleryVideoProps> = ({
@@ -27,40 +64,27 @@ export const GalleryVideo: React.FC<GalleryVideoProps> = ({
   still = false,
 }) => {
   const t = useTranslations('product.gallery')
-  const playRequested = useRef(false)
-  // A video host without CORS headers fails the video in CORS mode: it then plays without captions
-  const [fallback, setFallback] = useState<'idle' | 'autoplay' | null>(null)
-  const captions = still || fallback ? undefined : captionsUrl
-  const corsMode = captions !== undefined && isOtherOrigin(captions)
+  const captions = useCaptionsSrc(still ? undefined : captionsUrl)
 
   return (
     <div
       className={cn(
         'relative aspect-square overflow-hidden rounded-lg bg-gray-100',
+        // The tile clips the video's own outline: the ring is drawn above the video instead
+        "has-focus-visible:after:pointer-events-none has-focus-visible:after:absolute has-focus-visible:after:inset-0 has-focus-visible:after:rounded-lg has-focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-gray-950),inset_0_0_0_4px_var(--color-white)] has-focus-visible:after:content-['']",
         className
       )}
     >
       <video
-        key={fallback ?? 'with-captions'}
         src={src}
         poster={poster}
         aria-label={alt}
         controls={!still}
-        // Focusable in every browser, so Space plays it from the keyboard
+        // WebKit gives a video no tab stop of its own
         tabIndex={still ? undefined : 0}
         playsInline
         preload={poster && !still ? 'none' : 'metadata'}
-        autoPlay={fallback === 'autoplay'}
-        crossOrigin={corsMode ? 'anonymous' : undefined}
-        onPlay={() => {
-          playRequested.current = true
-        }}
-        onError={
-          corsMode
-            ? () => setFallback(playRequested.current ? 'autoplay' : 'idle')
-            : undefined
-        }
-        className='size-full object-contain'
+        className='size-full object-contain outline-none'
       >
         {captions && (
           <track

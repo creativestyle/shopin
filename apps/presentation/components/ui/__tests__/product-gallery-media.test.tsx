@@ -158,6 +158,30 @@ describe('ProductGallery media', () => {
     )
   })
 
+  it('gives another video a new player, as on a variant switch', () => {
+    const { rerender } = renderGallery()
+    const before = carousel().getByLabelText('Table turning')
+
+    const otherVariant = MEDIA.map((item) =>
+      item.type === 'video' ? { ...item, src: '/other-table.webm' } : item
+    )
+    rerender(
+      <NextIntlClientProvider
+        locale='en'
+        messages={enUS}
+      >
+        <ProductGallery
+          media={otherVariant}
+          initialVisible={otherVariant.length}
+        />
+      </NextIntlClientProvider>
+    )
+
+    const after = carousel().getByLabelText('Table turning')
+    expect(after).not.toBe(before)
+    expect(after).toHaveAttribute('src', '/other-table.webm')
+  })
+
   it('names each image tile after its image', () => {
     renderGallery()
 

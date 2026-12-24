@@ -101,6 +101,8 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
       case 'video':
         return (
           <GalleryVideo
+            // Another video (another variant's) gets a new player, with nothing carried over
+            key={`${item.src} ${item.captionsUrl ?? ''}`}
             src={item.src}
             alt={item.alt}
             poster={item.poster}

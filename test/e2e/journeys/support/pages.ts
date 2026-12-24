@@ -599,16 +599,20 @@ export const productPage = {
       .getByText(startsWith(t('product.buyBox.omnibusPrice'))),
 }
 
-/** Checks a focused control draws its focus ring in a layer above its content (its ::after), which no image inside can cover. */
+/** Checks a focused control, or the tile around it, draws its focus ring in a layer above the content (its ::after), which nothing inside can cover or clip. */
 export async function expectFocusRingAboveContent(control: Locator) {
   await expect(control).toBeFocused()
   await expect
     .poll(
       () =>
-        control.evaluate((element) => {
-          const after = getComputedStyle(element, '::after')
-          return after.content !== 'none' && after.boxShadow !== 'none'
-        }),
+        control.evaluate((element) =>
+          [element, element.parentElement].some((drawer) => {
+            const after = drawer && getComputedStyle(drawer, '::after')
+            return (
+              after && after.content !== 'none' && after.boxShadow !== 'none'
+            )
+          })
+        ),
       { message: 'a focus ring above the content' }
     )
     .toBe(true)
