@@ -70,6 +70,21 @@ const standInPort = {
         }
       },
     },
+    // the provider's answer names the person it signed in: the test writes it as the code
+    socialSignInService: {
+      providers: [{ id: 'standin-social', name: 'Stand-in Social' }],
+      start: async ({ state }) => ({
+        url: `https://social.example/authorize?state=${state}`,
+      }),
+      complete: async ({ params }) => ({
+        success: true,
+        ...tokens(),
+        identity: {
+          provider: 'standin-social',
+          ...JSON.parse(Buffer.from(params.code, 'base64url').toString()),
+        },
+      }),
+    },
     logoutService: { logout: async (session) => signOuts.push(session) },
     refreshTokenService: {
       refreshToken: async ({ refreshToken }) => {
@@ -279,5 +294,84 @@ test(
       'kay@example.com',
       'still signed in'
     )
+  }
+)
+
+/** Signs in with the stand-in's social provider as the person `answer` names. */
+async function socialSignIn(shopper, answer) {
+  const started = await shopper.post(
+    '/bff/auth/social/standin-social/start',
+    {}
+  )
+  const state = new URL(started.body.url).searchParams.get('state')
+  const code = Buffer.from(JSON.stringify(answer)).toString('base64url')
+  return shopper.post('/bff/auth/social/standin-social/complete', {
+    params: { state, code },
+  })
+}
+
+test(
+  "a social sign-in links an existing customer only by an e-mail address the provider verified; the guest's cart becomes the customer's",
+  CASES,
+  async () => {
+    const email = `social-${randomBytes(4).toString('hex')}@example.com`
+    const first = browser()
+    await first.post('/bff/cart/items', { productId: 'social-product' })
+    const created = await socialSignIn(first, {
+      subject: 'first',
+      email,
+      emailVerified: true,
+    })
+    assert.equal(created.status, 200, JSON.stringify(created.body))
+    const customer = await first.get('/bff/customer/me')
+    assert.match(customer.body.id, /^mock-customer-/)
+    assert.deepEqual(
+      (await first.get('/bff/cart')).body.lineItems.map((i) => i.productId),
+      ['social-product']
+    )
+
+    // another account at the provider, the same verified address: the same customer
+    const verified = browser()
+    await socialSignIn(verified, {
+      subject: 'second',
+      email,
+      emailVerified: true,
+    })
+    assert.equal(
+      (await verified.get('/bff/customer/me')).body.id,
+      customer.body.id
+    )
+
+    // an unverified claim to that address: refused, the guest's cart kept
+    const unverified = browser()
+    await unverified.post('/bff/cart/items', { productId: 'guest-product' })
+    const refused = await socialSignIn(unverified, {
+      subject: 'third',
+      email: email.toUpperCase(),
+      emailVerified: false,
+    })
+    assert.equal(refused.status, 409)
+    assert.equal(
+      (await unverified.get('/bff/customer/me')).body.email,
+      undefined
+    )
+    assert.deepEqual(
+      (await unverified.get('/bff/cart')).body.lineItems.map(
+        (i) => i.productId
+      ),
+      ['guest-product']
+    )
+
+    // an unverified address nobody has: a new customer, the address not stored on it (a stand-in, never answered)
+    const other = browser()
+    const otherEmail = `other-${email}`
+    await socialSignIn(other, {
+      subject: 'fourth',
+      email: otherEmail,
+      emailVerified: false,
+    })
+    const newCustomer = (await other.get('/bff/customer/me')).body
+    assert.equal(newCustomer.email, '')
+    assert.notEqual(newCustomer.id, customer.body.id)
   }
 )

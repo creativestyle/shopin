@@ -7,13 +7,22 @@ const settings: ReturnsSettings = {
   cost: { USD: 0, EUR: 495 },
 }
 
+const PROVIDER = { id: 'social', name: 'Social' }
+
 const createService = (
   returnsSettings: ReturnsSettings | undefined,
   language = 'de-DE',
-  signIn = true
+  signIn = true,
+  socialSignInService: object | null = { providers: [PROVIDER] }
 ) =>
   new StoreConfigService(
     {
+      getAuthServices: () => {
+        if (!signIn) {
+          throw new Error('No auth integration is configured')
+        }
+        return { socialSignInService: socialSignInService ?? undefined }
+      },
       getServices: () => ({
         storeConfigService: {
           getStoreConfig: async () => ({
@@ -63,5 +72,21 @@ describe('StoreConfigService', () => {
     ).getStoreConfig()
 
     expect(config.signIn).toBe(false)
+  })
+
+  it('offers the social providers the auth integration declares', async () => {
+    expect(
+      (await createService(settings).getStoreConfig()).socialProviders
+    ).toEqual([PROVIDER])
+  })
+
+  it('offers no social provider when the auth integration declares none, or without sign-in', async () => {
+    for (const service of [
+      createService(settings, 'de-DE', true, null),
+      createService(settings, 'de-DE', true, { providers: [] }),
+      createService(settings, 'de-DE', false),
+    ]) {
+      expect((await service.getStoreConfig()).socialProviders).toEqual([])
+    }
   })
 })

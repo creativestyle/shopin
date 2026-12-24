@@ -47,6 +47,7 @@ export const STORE_CONFIG_FIXTURE = {
   projectCountries: ['DE', 'AT'],
   // A shop without sign-in: this BFF serves no auth route
   signIn: false,
+  socialProviders: [],
 }
 
 // ─── Product card helper ──────────────────────────────────────────────────────

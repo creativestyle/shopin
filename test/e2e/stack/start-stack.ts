@@ -157,6 +157,8 @@ async function main() {
     BFF_RATE_LIMIT_ENABLED: 'false',
     // Mock auth's reset-token inbox, read by @mock-only journeys
     MOCK_AUTH_TEST_INBOX: 'true',
+    // Mock auth's test social provider, signed in with by @mock-only journeys
+    MOCK_AUTH_TEST_PROVIDER: 'true',
     // Mock commerce's back office (stock, shipping, delivery), driven by @mock-only journeys
     MOCK_COMMERCE_TEST_HOOKS: 'true',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',

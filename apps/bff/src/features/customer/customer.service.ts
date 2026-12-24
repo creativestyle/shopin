@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { BadRequestException, Injectable } from '@nestjs/common'
 import type {
   ChangeCustomerEmailRequest,
   ChangeCustomerEmailResponse,
@@ -12,7 +12,12 @@ import type {
   AddressesResponse,
 } from '@core/contracts/customer/address'
 import type { LogoutRequest } from '@core/contracts/auth/logout'
+import { isUnverifiedStandIn } from '@core/contracts/auth/identity'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
+
+/** A stand-in address stays inside the BFF: the customer has no address the shop may use. */
+const shown = (customer: CustomerResponse): CustomerResponse =>
+  isUnverifiedStandIn(customer.email) ? { ...customer, email: '' } : customer
 
 @Injectable()
 export class CustomerService {
@@ -20,14 +25,14 @@ export class CustomerService {
 
   async getCurrentCustomer(): Promise<CustomerResponse> {
     const { customerService } = this.dataSourceFactory.getServices()
-    return customerService.getCurrentCustomer()
+    return shown(await customerService.getCurrentCustomer())
   }
 
   async updateCustomer(
     updateCustomerRequest: UpdateCustomerRequest
   ): Promise<CustomerResponse> {
     const { customerService } = this.dataSourceFactory.getServices()
-    return customerService.updateCustomer(updateCustomerRequest)
+    return shown(await customerService.updateCustomer(updateCustomerRequest))
   }
 
   async changeCustomerPassword(changeCustomerPasswordRequest: {
@@ -47,13 +52,17 @@ export class CustomerService {
   async changeCustomerEmail(
     changeCustomerEmailRequest: ChangeCustomerEmailRequest
   ): Promise<ChangeCustomerEmailResponse> {
+    // Stand-in addresses belong to social sign-ins: taking one would block that sign-in's account
+    if (isUnverifiedStandIn(changeCustomerEmailRequest.email)) {
+      throw new BadRequestException('This email address cannot be used')
+    }
     const { customerService } = this.dataSourceFactory.getServices()
     const customer = await customerService.changeCustomerEmail(
       changeCustomerEmailRequest
     )
 
     if (customer.isEmailVerified !== false) {
-      return { customer }
+      return { customer: shown(customer) }
     }
 
     // TODO: temporary solution to return email token to frontend, it should send email.

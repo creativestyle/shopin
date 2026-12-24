@@ -90,6 +90,14 @@ export async function signInThroughBff(
   await api.post('auth/login', { email, password })
 }
 
+/** The names of the social providers the BFF tells the storefront to offer at sign-in, in their order. */
+export async function readSocialProviderNames(api: ReturnType<typeof bffApi>) {
+  const { socialProviders } = await api.get<{
+    socialProviders: { name: string }[]
+  }>('store-config')
+  return socialProviders.map(({ name }) => name)
+}
+
 /** The signed-in customer's orders, newest first. */
 export async function listOrders(api: ReturnType<typeof bffApi>) {
   return api.get<OrdersResponse>('order')

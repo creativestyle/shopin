@@ -43,7 +43,7 @@ import {
   type Address,
   type CheckoutStep,
 } from './test-data'
-import { MOCK_PSP_PAGE } from './test-data/mock'
+import { MOCK_PSP_PAGE, MOCK_TEST_PROVIDER } from './test-data/mock'
 
 export const layout = {
   header: (page: Page) => page.getByRole('banner'),
@@ -1650,9 +1650,132 @@ export async function resetPasswordThroughLink(
   await expect(authPages.passwordReset(page)).toBeVisible()
 }
 
+/** Social sign-in on the sign-in and sign-up pages, and the page a provider sends the shopper back to. */
+export const socialSignIn = {
+  /** Every "Continue with" button, one per provider the sign-in declares. */
+  buttons: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: tPattern('account.socialSignIn.continueWith'),
+    }),
+  continueWith: (page: Page, provider: string) =>
+    layout.main(page).getByRole('button', {
+      name: t('account.socialSignIn.continueWith', { provider }),
+      exact: true,
+    }),
+  /** What the return page says when the sign-in may not take the account that has the e-mail address. */
+  accountExists: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('alert')
+      .getByText(t('account.socialSignIn.errors.accountExists'), {
+        exact: true,
+      }),
+  /** What the return page says when the provider or the BFF refused the sign-in, naming the provider. */
+  failed: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('alert')
+      .getByText(tPattern('account.socialSignIn.errors.failed')),
+  backToSignIn: (page: Page) =>
+    layout.main(page).getByRole('link', {
+      name: t('account.signUp.backToSignIn'),
+      exact: true,
+    }),
+}
+
+/** Checks the open sign-in or sign-up page offers a "Continue with" button for each of `providers`, in their order, and no other. */
+export async function expectSocialProviders(page: Page, providers: string[]) {
+  await expect(socialSignIn.buttons(page)).toHaveText(
+    providers.map((provider) =>
+      t('account.socialSignIn.continueWith', { provider })
+    )
+  )
+}
+
+/** The stand-in address a customer gets for an e-mail address their social provider did not verify. */
+const STAND_IN_ADDRESS = /@unverified\.invalid/i
+
+/** Checks the open page shows no stand-in address: not in its text, not in a field. */
+export async function expectNoStandInAddress(page: Page) {
+  await expect(page.locator('body')).not.toContainText(STAND_IN_ADDRESS)
+  const values = await page
+    .locator('input, textarea')
+    .evaluateAll((fields) =>
+      fields.map((field) => (field as HTMLInputElement).value)
+    )
+  expect(values.filter((value) => STAND_IN_ADDRESS.test(value))).toEqual([])
+}
+
+/** The mock sign-in's test provider's consent page: an imitation of a foreign page, its copy not translated. */
+export const testProviderPage = {
+  email: (page: Page) =>
+    page.getByRole('textbox', {
+      name: MOCK_TEST_PROVIDER.emailLabel,
+      exact: true,
+    }),
+  firstName: (page: Page) =>
+    page.getByRole('textbox', {
+      name: MOCK_TEST_PROVIDER.firstNameLabel,
+      exact: true,
+    }),
+  lastName: (page: Page) =>
+    page.getByRole('textbox', {
+      name: MOCK_TEST_PROVIDER.lastNameLabel,
+      exact: true,
+    }),
+  verified: (page: Page) =>
+    page.getByRole('checkbox', {
+      name: MOCK_TEST_PROVIDER.verifiedLabel,
+      exact: true,
+    }),
+  continue: (page: Page) =>
+    page.getByRole('button', {
+      name: MOCK_TEST_PROVIDER.continue,
+      exact: true,
+    }),
+  cancel: (page: Page) =>
+    page.getByRole('button', { name: MOCK_TEST_PROVIDER.cancel, exact: true }),
+}
+
+/**
+ * From the open sign-in or sign-up page, continues with the mock's test provider and consents there as `email`, the
+ * provider having verified it or not, with `name` when given. The provider then sends the shopper back to the shop.
+ */
+export async function consentWithTestProvider(
+  page: Page,
+  {
+    email,
+    emailVerified,
+    name,
+  }: {
+    email: string
+    emailVerified: boolean
+    name?: { firstName: string; lastName: string }
+  }
+) {
+  await socialSignIn.continueWith(page, MOCK_TEST_PROVIDER.name).click()
+  await testProviderPage.email(page).fill(email)
+  if (name) {
+    await testProviderPage.firstName(page).fill(name.firstName)
+    await testProviderPage.lastName(page).fill(name.lastName)
+  }
+  await testProviderPage.verified(page).setChecked(emailVerified)
+  await testProviderPage.continue(page).click()
+}
+
+/** Cancels on the mock's test provider's consent page, reached from the open sign-in or sign-up page. */
+export async function cancelAtTestProvider(page: Page) {
+  await socialSignIn.continueWith(page, MOCK_TEST_PROVIDER.name).click()
+  await testProviderPage.cancel(page).click()
+}
+
 export const accountPages = {
-  overviewHeading: (page: Page) =>
-    h1(page, tPattern('account.myAccount.overviewWelcomeMessage')),
+  /** The account overview's heading; with `name`, welcoming that customer. */
+  overviewHeading: (page: Page, name?: string) =>
+    h1(
+      page,
+      tPattern('account.myAccount.overviewWelcomeMessage', name ? { name } : {})
+    ),
   ordersHeading: (page: Page) => h1(page, t('account.myAccount.ordersLabel')),
   /** What the toast after a sign-out says when the BFF serves no sign-in. */
   accountsUnavailable: (page: Page) =>

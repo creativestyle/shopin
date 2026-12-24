@@ -20,6 +20,7 @@ import {
   ResendVerificationEmailRequest,
   ResendVerificationEmailResponse,
 } from '@core/contracts/auth/resend-verification-email'
+import type { SocialSignInStartResponse } from '@core/contracts/auth/social-sign-in'
 import { BaseService } from '@/lib/bff/services/base-service'
 
 /**
@@ -31,6 +32,27 @@ export class AuthService extends BaseService {
     return await this.post<LoginResponse>('/auth/login', request, {
       onError: (res) => handleErrorResponse<LoginResponse>(res),
     })
+  }
+
+  /** The provider's page to send the shopper to, for a social sign-in with `provider`. */
+  async startSocialSignIn(
+    provider: string
+  ): Promise<SocialSignInStartResponse> {
+    return await this.post<SocialSignInStartResponse>(
+      `/auth/social/${encodeURIComponent(provider)}/start`
+    )
+  }
+
+  /** Signs in with the provider's answer: the query it sent the shopper back with. */
+  async completeSocialSignIn(
+    provider: string,
+    params: Record<string, string>
+  ): Promise<LoginResponse> {
+    return await this.post<LoginResponse>(
+      `/auth/social/${encodeURIComponent(provider)}/complete`,
+      { params },
+      { onError: (res) => handleErrorResponse<LoginResponse>(res) }
+    )
   }
 
   async register(request: RegisterRequest): Promise<RegisterResponse> {

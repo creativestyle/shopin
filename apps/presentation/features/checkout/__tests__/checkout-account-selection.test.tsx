@@ -17,6 +17,12 @@ jest.mock('@/features/auth/auth-login-form', () => ({
   LoginForm: () => <form aria-label='login' />,
 }))
 
+jest.mock('@/features/auth/auth-social-sign-in', () => ({
+  SocialSignIn: ({ returnTo }: { returnTo?: string }) => (
+    <section aria-label={`social sign-in back to ${returnTo}`} />
+  ),
+}))
+
 describe('CheckoutAccountSelection', () => {
   beforeEach(() => {
     jest.clearAllMocks()
@@ -32,6 +38,18 @@ describe('CheckoutAccountSelection', () => {
     )
 
     expect(mockPush).toHaveBeenCalledWith('/sign-up?returnTo=%2Fcheckout')
+  })
+
+  it('offers social sign-in below the sign-in form, coming back to billing', () => {
+    render(<CheckoutAccountSelection />)
+
+    const form = screen.getByRole('form', { name: 'login' })
+    const social = screen.getByRole('region', {
+      name: 'social sign-in back to /checkout/billing',
+    })
+    expect(
+      form.compareDocumentPosition(social) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
   })
 
   it('sends a guest to billing', async () => {

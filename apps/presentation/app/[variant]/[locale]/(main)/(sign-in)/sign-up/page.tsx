@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server'
 import { initRouteContext } from '@/lib/request-context/route-context'
 import { Link, redirect } from '@/lib/navigation'
 import { SignUpFormWithRedirect } from './sign-up-form-with-redirect'
+import { SocialSignIn } from '@/features/auth/auth-social-sign-in'
 import ChevronLeftIcon from '@/public/icons/chevron-left.svg'
 import { AuthPageGuard } from '../auth-page-guard'
 import { getReturnToServer, setReturnTo } from '@/lib/return-to'
@@ -57,7 +58,10 @@ export default async function Page({
           <h1 className='mb-6 w-full text-center text-2xl/[1.1] font-normal text-gray-950 sm:text-left'>
             {t('title')}
           </h1>
-          <SignUpFormWithRedirect />
+          <div className='flex w-full flex-col gap-6'>
+            <SignUpFormWithRedirect />
+            <SocialSignIn terms />
+          </div>
         </div>
       </StandardContainer>
     </AuthPageGuard>

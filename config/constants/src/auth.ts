@@ -123,3 +123,9 @@ export const JWT_CONFIG = {
   ENCRYPTION_ALGORITHM: 'dir',
   ENCRYPTION_METHOD: 'A256GCM',
 } as const
+
+/**
+ * The storefront page a social provider sends the shopper back to, `<path>/<provider id>` on FRONTEND_URL: the redirect
+ * URI the BFF gives the provider. Its App Router directory, (sign-in)/sign-in/social/[provider], must match.
+ */
+export const SOCIAL_SIGN_IN_RETURN_PATH = '/sign-in/social'

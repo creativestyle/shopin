@@ -13,6 +13,13 @@ export interface Identity {
   lastName?: string
 }
 
+/** An unverified address is never stored on a customer: one at this domain stands in, which nobody can own (RFC 2606). */
+export const UNVERIFIED_EMAIL_DOMAIN = 'unverified.invalid'
+
+/** Whether an address is such a stand-in. */
+export const isUnverifiedStandIn = (email: string) =>
+  email.trim().toLowerCase().endsWith(`@${UNVERIFIED_EMAIL_DOMAIN}`)
+
 /**
  * A platform's own sign-in may bring the customer's commerce session with it (the guest session taken over).
  * The BFF accepts it only from an auth integration whose descriptor requires the active commerce.

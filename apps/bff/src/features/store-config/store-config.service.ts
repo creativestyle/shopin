@@ -28,6 +28,12 @@ export class StoreConfigService {
       ...(await storeConfigService.getStoreConfig()),
       returns: this.returnPolicy(),
       signIn: this.signIn,
+      socialProviders: this.signIn
+        ? [
+            ...(this.dataSourceFactory.getAuthServices().socialSignInService
+              ?.providers ?? []),
+          ]
+        : [],
     }
   }
 

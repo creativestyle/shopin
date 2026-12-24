@@ -35,6 +35,8 @@ import {
   type OrderResponse,
 } from '@core/contracts/order/order'
 import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
+import type { Identity } from '@core/contracts/auth/identity'
+import { SocialProviderSchema } from '@core/contracts/auth/social-sign-in'
 import type { PortServices } from './index'
 
 interface Schema {
@@ -1320,5 +1322,138 @@ export async function paymentContract({
       `a ${payment.status} payment given back reads as ${status}`
     )
   })
+  return problems
+}
+
+/**
+ * An auth port's services. `consent` signs in on the provider's page at `url` (`start`'s answer) as a test account
+ * whose e-mail address the provider verified or not (the same account each time for the same answer), and answers
+ * that address and the query the provider sent the shopper back with. Needed only when the port declares providers.
+ */
+export interface SocialSignInContractTarget {
+  services: PortServices['auth']
+  consent?(
+    url: string,
+    account: { emailVerified: boolean }
+  ): Promise<{ email: string; params: Record<string, string> }>
+}
+
+/**
+ * The social sign-in contract: the providers the port declares, and for each a sign-in whose e-mail the provider
+ * verified and one whose it did not, each identity reporting it as the provider does, the same subject at the next
+ * sign-in, and an answer that signs in once. A handover names the customer the shop linked. A port that declares no
+ * provider holds it. Returns the problems; none when the port holds.
+ */
+export async function socialSignInContract({
+  services,
+  consent,
+}: SocialSignInContractTarget): Promise<string[]> {
+  const problems: string[] = []
+  const check = checker(problems)
+  const social = services.socialSignInService
+  const providers =
+    social &&
+    (await check('providers', SocialProviderSchema.array(), async () => [
+      ...social.providers,
+    ]))
+  if (!social || !providers?.length) {
+    return problems
+  }
+  if (new Set(providers.map(({ id }) => id)).size < providers.length) {
+    problems.push('providers: two providers share an id')
+  }
+  if (!consent) {
+    problems.push(
+      'consent: the port declares providers, so the target needs it'
+    )
+    return problems
+  }
+  const run = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  let states = 0
+  await check('start', undefined, async () => {
+    const answer = await social
+      .start({
+        provider: `contract-no-such-provider-${run}`,
+        redirectUri: 'https://shop.example/sign-in/social/none',
+        state: `contract-state-${run}`,
+      })
+      .catch(refused)
+    expect(
+      answer === REFUSED,
+      'starts a sign-in with a provider it does not declare'
+    )
+  })
+
+  for (const { id } of providers) {
+    const redirectUri = `https://shop.example/sign-in/social/${id}`
+    const customerId = `contract-customer-${run}`
+    const signIn = async (emailVerified: boolean) => {
+      const state = `contract-state-${run}-${++states}`
+      const { url, verifier } = await social.start({
+        provider: id,
+        redirectUri,
+        state,
+      })
+      expect(
+        typeof url === 'string' && url !== '',
+        'gives no URL to send the shopper to'
+      )
+      const { email, params } = await consent(url, { emailVerified })
+      expect(params.state === state, 'the provider sends back another state')
+      const request = { provider: id, redirectUri, params, verifier }
+      const linked: Identity[] = []
+      const link = async (identity: Identity) => {
+        linked.push(identity)
+        return customerId
+      }
+      const result = await social.complete(request, link)
+      expect(result.success, 'does not sign in')
+      const { identity } = result
+      expect(
+        typeof identity?.provider === 'string' &&
+          identity.provider !== '' &&
+          typeof identity.subject === 'string' &&
+          identity.subject !== '',
+        'reports no provider or subject'
+      )
+      expect(
+        identity.email.toLowerCase() === email.toLowerCase(),
+        'reports another e-mail address than the account has'
+      )
+      expect(
+        identity.emailVerified === emailVerified,
+        emailVerified
+          ? 'reports a verified e-mail address as unverified'
+          : 'reports an unverified e-mail address as verified'
+      )
+      expect(
+        !!result.accessToken && !!result.refreshToken && !!result.expiresIn,
+        'gives no tokens to keep'
+      )
+      expect(linked.length <= 1, 'asks for the customer more than once')
+      if (result.handover) {
+        expect(
+          linked.length === 1 &&
+            linked[0]!.subject === identity.subject &&
+            result.handover.customerId === customerId,
+          'hands over another customer than the shop linked'
+        )
+      }
+      const again = await social.complete(request, link).catch(refused)
+      expect(again === REFUSED, 'signs in twice with one answer')
+      return identity
+    }
+    const first = await check(`complete (${id}, verified)`, undefined, () =>
+      signIn(true)
+    )
+    await check(`complete (${id}, verified, again)`, undefined, async () => {
+      const next = await signIn(true)
+      expect(
+        !first || next.subject === first.subject,
+        'gives the same account another subject at its next sign-in'
+      )
+    })
+    await check(`complete (${id}, unverified)`, undefined, () => signIn(false))
+  }
   return problems
 }
