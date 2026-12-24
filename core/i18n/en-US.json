@@ -876,7 +876,13 @@
     "paymentPending": "Your payment is being processed. Your order is placed as soon as the payment provider confirms it.",
     "paymentFailure": "Payment failed. Please try again.",
     "paymentUnconfirmed": "We haven't heard from the payment provider yet. If your payment goes through, your order is placed with nothing more for you to do.",
-    "paymentUnordered": "We received your payment, but your order could not be placed. You don't need to pay again: your payment is being refunded.",
+    "paymentUnordered": "We received your payment, but your order could not be placed. Your payment is being refunded.",
+    "orderRefused": {
+      "missingPrice": "An item in your cart has no price at the moment. Please remove it from your cart to order the rest.",
+      "missingTaxRate": "We can't calculate the tax for an item in your cart or for your delivery address. Please change your cart or the address.",
+      "cartChanged": "Your cart or its prices changed after you started the payment. Please check your cart.",
+      "alreadyOrdered": "This cart has already been ordered. You'll find the order in your email and your order history."
+    },
     "orderAlreadyExists": "This cart can no longer be paid for. If you have already paid, your order confirmation is in your email and your order history.",
     "steps": {
       "continueTo": "Continue to {step}",
@@ -929,6 +935,7 @@
       "privacyPolicy": "Privacy Policy"
     },
     "shippingSplitIncomplete": "Some items have no delivery address or delivery method yet. Please complete the shipping and delivery steps.",
+    "checkoutIncomplete": "{count, plural, one {Please complete this checkout step first: {steps}.} other {Please complete these checkout steps first: {steps}.}}",
     "quantityAboveStock": "Not enough in stock: {items}. Please change the quantity in your cart to continue.",
     "quantityAboveStockUnnamed": "Some items are not in stock in the quantity in your cart. Please change the quantity in your cart to continue."
   },

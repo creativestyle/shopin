@@ -1,5 +1,6 @@
 import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import {
   CartVersionConflictError,
   ShippingSplitError,
@@ -323,6 +324,7 @@ function createService(
     { id: 'express', name: 'Express', zoneRates: [] },
   ]
   const shopper = {
+    inStoreKeyWithStoreKeyValue: (): unknown => shopper,
     me: () => ({
       carts: () => ({
         withId: () => ({
@@ -344,9 +346,10 @@ function createService(
       }),
     }),
   }
-  const server = {
+  const serverInStore = mock.fn<(store: unknown) => unknown>(() => ({
     carts: () => ({ withId: () => ({ post: serverPosts }) }),
-  }
+  }))
+  const server = { inStoreKeyWithStoreKeyValue: serverInStore }
   const service = new CartService(
     { getClient: async () => shopper } as never,
     { getClient: () => server } as never,
@@ -355,7 +358,7 @@ function createService(
   )
   const actionsSent = (posts: typeof shopperPosts) =>
     posts.mock.calls.map((c) => c.arguments[0].body.actions)
-  return { service, shopperPosts, serverPosts, actionsSent }
+  return { service, shopperPosts, serverPosts, serverInStore, actionsSent }
 }
 
 /** commercetools' answer to a write at a version the cart has moved past */
@@ -392,11 +395,14 @@ const SPLIT = [
 
 describe('commercetools CartService split', () => {
   it('sends the split with the shop client at the version read as the shopper, each address with its default method', async () => {
-    const { service, shopperPosts, serverPosts } = createService(splitCart())
+    const { service, shopperPosts, serverPosts, serverInStore } =
+      createService(splitCart())
 
     await service.setShippingSplit('cart-1', SPLIT)
 
     assert.equal(shopperPosts.mock.callCount(), 0)
+    // in the language's Store, as every cart write
+    assert.ok(calledWith(serverInStore, { storeKey: 'eu-store' }))
     const sent = serverPosts.mock.calls[0]?.arguments[0].body
     assert.equal(sent?.version, 7)
     assert.deepEqual(

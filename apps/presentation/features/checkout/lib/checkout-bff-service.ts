@@ -10,9 +10,11 @@ import {
 } from '@core/contracts/cart/cart'
 import type { AddressBase } from '@core/contracts/address/address-base'
 import {
+  CheckoutIncompleteResponseSchema,
   PaymentMethodsResponseSchema,
   PaymentReturnResponseSchema,
   SetPaymentMethodRequestSchema,
+  type CheckoutIncompleteResponse,
   type PaymentMethodsResponse,
   type PaymentReturnRequest,
   type PaymentReturnResponse,
@@ -29,6 +31,16 @@ import { toPromoCodeError } from '@/features/cart/promo-code-error'
 import { throwShippingSplitError } from '../shipping-split-error'
 import { throwPaymentMethodNotOfferedError } from '../payment-method-not-offered-error'
 import { throwQuantityAboveStockError } from '../quantity-above-stock-error'
+
+/** Payment refused to start while the cart lacks an address, a delivery method or a payment method. */
+export class CheckoutIncompleteRefusal extends Error {
+  constructor(
+    readonly missing: CheckoutIncompleteResponse['details']['missing']
+  ) {
+    super(`Payment refused: checkout lacks ${missing.join(', ')}`)
+    this.name = 'CheckoutIncompleteRefusal'
+  }
+}
 
 /**
  * Service for checkout operations (shipping, addresses, payment).
@@ -144,7 +156,8 @@ export class CheckoutService extends BaseService {
       {
         // 400 with a code's reason: the code stopped applying; with a split's reason: a quantity or address is
         // incomplete; quantityAboveStock: lines ask for more than their stock; paymentMethodNotOffered: the chosen
-        // method is not offered for the cart (any more). Any other error: the default handling.
+        // method is not offered for the cart (any more); checkoutIncomplete: a step is not done. Any other error: the
+        // default handling.
         onError: async (response) => {
           if (response.status !== 400) {
             return undefined
@@ -152,6 +165,15 @@ export class CheckoutService extends BaseService {
           await throwQuantityAboveStockError(response.clone())
           await throwPaymentMethodNotOfferedError(response.clone())
           await throwShippingSplitError(response.clone())
+          const incomplete = CheckoutIncompleteResponseSchema.safeParse(
+            await response
+              .clone()
+              .json()
+              .catch(() => undefined)
+          )
+          if (incomplete.success) {
+            throw new CheckoutIncompleteRefusal(incomplete.data.details.missing)
+          }
           const error = await toPromoCodeError(response.clone())
           if (error.reason) {
             throw error

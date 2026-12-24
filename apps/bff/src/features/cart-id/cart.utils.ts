@@ -1,37 +1,25 @@
 import {
   CART_ID_COOKIE_PREFIX_GUEST,
   CART_ID_COOKIE_PREFIX_LOGGED,
+  I18N_CONFIG,
 } from '@config/constants'
 
 /**
- * Generate a cart cookie key based on currency and user type.
+ * The cart cookie's name: `{prefix}-{language}`, plus the commerce integration's id when it is not the config's
+ * default (a demo visitor's choice). Each language has one store, so a store's cart is found again after a switch, also
+ * when two stores share a currency. Two languages given the same store keep a guest cart each.
  *
- * The key format is: `{prefix}-{currency}` where:
- * - prefix is either `cart-guest` or `cart-logged` depending on user type
- * - currency is the ISO 4217 currency code that identifies the pricing context (e.g. 'USD', 'EUR')
- *
- * Using currency (not a store or language key) ensures stores sharing a currency
- * share a guest cart, and avoids breaking existing cookies when stores are reconfigured.
- *
- * Examples:
- * - Guest cart on the US store:     `cart-guest-USD`
- * - Logged-in cart on the EU store: `cart-logged-EUR`
- * - Guest cart of a demo visitor on another commerce (mock): `cart-guest-USD-mock`
- *
- * @param currency - The ISO 4217 currency code (e.g. 'USD', 'EUR')
- * @param isGuest - Whether the cart is for a guest user (default: true)
- * @param suffix - The commerce integration's id when it is not the config's default (a demo visitor's choice)
- * @returns The cart cookie key
+ * Examples: `cart-guest-en-US`, `cart-logged-de-DE`, `cart-guest-en-US-mock`
  */
 export function getCartKey(
-  currency: string,
-  isGuest: boolean = true,
+  language: string,
+  isGuest: boolean,
   suffix?: string
 ): string {
   const prefix = isGuest
     ? CART_ID_COOKIE_PREFIX_GUEST
     : CART_ID_COOKIE_PREFIX_LOGGED
-  return suffix ? `${prefix}-${currency}-${suffix}` : `${prefix}-${currency}`
+  return [prefix, language, ...(suffix ? [suffix] : [])].join('-')
 }
 
 /** Whether a cart cookie key belongs to this commerce (its suffix, or none of the others'). */
@@ -40,7 +28,10 @@ export function isCartKeyOfCommerce(
   suffix: string | undefined,
   otherSuffixes: string[]
 ): boolean {
-  // What follows `<prefix>-<currency>`: currencies hold no `-`, integration ids may
-  const keySuffix = key.split('-').slice(3).join('-')
-  return suffix ? keySuffix === suffix : !otherSuffixes.includes(keySuffix)
+  // Whole names: a language tag and an integration id may both hold a `-`
+  const isKeyWith = (ending: string) =>
+    I18N_CONFIG.supportedLocales.some((language) =>
+      [true, false].some((guest) => key === getCartKey(language, guest, ending))
+    )
+  return suffix ? isKeyWith(suffix) : !otherSuffixes.some(isKeyWith)
 }
