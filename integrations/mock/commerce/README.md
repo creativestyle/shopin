@@ -40,6 +40,7 @@ The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.
 | `SAVE10`                                  | Summer sale          | 10.00 off the items                                                                              |
 | `SAVE5`                                   | Newsletter thank-you | 5.00 off the items                                                                               |
 | `OVER100`                                 | Large basket bonus   | 10.00 off the items while they sum to 100.00 or more; fewer items make it stop applying          |
+| `MEMBERS10`                               | Members' offer       | 10.00 off the items for customers in the group `mock-members`, `notApplicable` for others        |
 | `ORDER5`                                  | Welcome offer        | 5.00 off the total, items and shipping together (`discountOnTotal`)                              |
 | `SHIP2`                                   | Cheaper shipping     | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
 | `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | -                    | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
@@ -62,7 +63,10 @@ for example). `POST /bff/mock-commerce/orders/<order id>/returns/<return item id
 `POST /bff/mock-commerce/stock/<slug>` with `{ "variantId": "<variant id>", "availableQuantity": 1 }` sets the stock of
 a variant of a `STOCK_PRODUCTS` fixture for every cart and page until `"availableQuantity": null` restores
 the fixture's, so a line can become short after it was added, and clears what orders took off. It changes the whole BFF
-process: restore it after the test.
+process: restore it after the test. `POST /bff/mock-commerce/customers/<customer id>/groups` with
+`{ "customerGroupIds": ["mock-members"] }` replaces the customer's groups, `[]` for none; the id is the `id` of
+`GET /bff/customer/me`. No shopper request sets a group. A code limited to a group a customer left stops applying at the
+next change of their cart.
 `POST /bff/mock-commerce/orders/missing-price/<cart id>` has that cart's order refused for a missing price from then on,
 as when a price goes after the payment started (`removeCartPrice`).
 

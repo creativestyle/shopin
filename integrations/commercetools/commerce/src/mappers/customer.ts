@@ -13,5 +13,8 @@ export function mapCustomerToResponse(
     dateOfBirth: customer.dateOfBirth,
     version: customer.version,
     isEmailVerified: customer.isEmailVerified,
+    customerGroupIds: (customer.customerGroupAssignments ?? []).map(
+      ({ customerGroup }) => customerGroup.id
+    ),
   }
 }

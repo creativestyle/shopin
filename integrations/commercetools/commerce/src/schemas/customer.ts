@@ -10,6 +10,10 @@ export const MyCustomerApiResponseSchema = z.object({
   dateOfBirth: z.string().optional(),
   version: z.number(),
   isEmailVerified: z.boolean().optional(),
+  // Not the single legacy `customerGroup`
+  customerGroupAssignments: z
+    .array(z.object({ customerGroup: z.object({ id: z.string() }) }))
+    .optional(),
 })
 
 export type MyCustomerApiResponse = z.infer<typeof MyCustomerApiResponseSchema>

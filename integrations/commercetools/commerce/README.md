@@ -166,17 +166,29 @@ What else the project lacks is named in one error before any test runs. The gues
 
 ### Store assortment through the BFF routes
 
-`npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections. It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock.
+`npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections, and the [customer groups](#customer-groups) of a signed-in member and a guest. It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock. The customer groups part is also skipped without the commercetools sign-in (`auth`).
+
+## Customer groups
+
+`GET /bff/customer/me` returns the ids of every group the signed-in customer is assigned to as `customerGroupIds`, `[]` for none; a guest gets an empty body, still with status 200. They come from the customer's `customerGroupAssignments`; the single legacy `customerGroup` is not read. [Synthetic checks](#synthetic-orders) are the one place that still needs the legacy field. commercetools recommends using [only the assignments](https://docs.commercetools.com/api/customers-apis-overview) in new projects.
+
+A cart discount for members needs no code: commercetools checks the cart's customer itself. Limit it with this cart predicate, with your group's key:
+
+```
+customer.customerGroupAssignments.customerGroup.key contains "members"
+```
+
+A predicate on `customer.customerGroup` reads the legacy field and misses customers who have only assignments ([migration guide](https://docs.commercetools.com/guides/migration-guides/multiple-customer-groups)).
 
 ## Synthetic orders
 
 An order a synthetic check places is flagged by its customer, never by the `x-synthetic-traffic` header (any client can send a header; that one only tags logs and spans). Synthetic checks that order on a real project sign in as a test account in the customer group `synthetic-checks`:
 
 1. Merchant Center → Customers → Customer groups: add one with the key `synthetic-checks`.
-2. Assign each test account to it before the account shops: commercetools takes the group onto a cart when the customer is set, so a cart the account already has keeps no group (delete it).
+2. Set each test account's `customerGroup` field to it before the account shops, and don't rely on a group assignment instead. Place a test order and check that its `customerGroup` is this group before you rely on the skip in step 3. commercetools takes the group onto a cart when the customer is set, so a cart the account already has keeps no group (delete it).
 3. In every consumer of new orders (fulfilment, the order e-mail, an OMS subscription): skip orders in that group. An order's `customerGroup` is a reference (`{ "typeId": "customer-group", "id": "…" }`), not the key: look up the group's id once (`GET /{projectKey}/customer-groups/key=synthetic-checks`) and compare `customerGroup.id` with it, or expand `customerGroup` and compare `customerGroup.obj.key`.
 
-commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account missing from the group, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
+commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account without this `customerGroup`, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
 
 ## Search keywords
 
