@@ -79,7 +79,7 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)             |
 | `npm run format`             | Format the codebase.                                                               |
 | `npm run check-types`        | Type-check TypeScript.                                                             |
-| `npm run check-dependencies` | `npm audit --audit-level=critical`.                                                |
+| `npm run check-dependencies` | Fail on open High and Critical advisories without an exception.                    |
 | `npm run start:local`        | Run production builds locally (run `npm run build` first).                         |
 
 **Git hooks** — before a commit, lint-staged runs Prettier on the staged JSON, CSS and Markdown files, and, in each workspace that has a `.lintstagedrc`, ESLint with `--fix` and Prettier on the staged `.js`, `.ts` and `.tsx` files. Then `npm run format`, `npm run check-types` and `npm run test` run, not limited to the staged files. `commit-msg` checks the message format (`<type>(<scope>): <summary>`).

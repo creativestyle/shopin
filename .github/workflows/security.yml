@@ -1,0 +1,93 @@
+name: Security
+
+# Pull requests: what they add. main and weekly: what became known since. SECURITY.md has the policy.
+# No path filter and fixed job names: a required check has to report on every pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # With the event: a push to main must not replace a waiting weekly run
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Pull requests from forks and Dependabot get a read-only token and no secrets; no job needs more there
+jobs:
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          config-file: .github/dependency-review.yml
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      # Every commit, merge resolutions included: a secret removed again is still in the history. gitleaks exits 0
+      # when git fails under it and only logs ERR, so that fails here too
+      - shell: bash
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  gitleaks.tar.gz" | sha256sum -c
+          tar -xzf gitleaks.tar.gz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/gitleaks" git --no-banner --no-color --redact -v --log-opts="--remerge-diff HEAD" . 2>&1 | tee "$RUNNER_TEMP/scan.log"
+          ! grep ' ERR ' "$RUNNER_TEMP/scan.log"
+
+  codeql:
+    # Not "CodeQL": GitHub's own results check has that name
+    name: CodeQL analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Uploads the findings. On a pull request GitHub accepts the upload without it
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript, actions
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+  # Not on pull requests: a new advisory in a package we already use is not the pull request's fault
+  advisories:
+    name: Open advisories
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: 'package.json'
+      - run: npm run check-dependencies
+      # The committed lockfile holds only the shop's own integrations: again with every one in the repository
+      - if: ${{ !cancelled() }}
+        run: |
+          npm pkg set 'workspaces[]=integrations/*/*'
+          npm install --package-lock-only --ignore-scripts
+          npm run check-dependencies
