@@ -82,10 +82,8 @@ An integration for a real provider needs:
   in the query, and the integration exchanges the code with the URI it registered. Apple's `user` field is unsigned
   and comes only at the first authorization: take the name from it at most, the address and `email_verified` from the
   ID token;
-- no confirmation token in the BFF's answers. Today sign-up and "resend verification email" return it (a stand-in
-  until an e-mail service sends it), so anyone can confirm an address they do not own, and a provider's verified
-  address would then link to that account. Offer no real provider in a shop with password accounts until the token
-  goes out by e-mail only.
+- the confirmation link going out by e-mail only (issue #750). Until then, offer no real provider in a shop with
+  password accounts.
 
 Social sign-in works on one site: the redirect URI is on `FRONTEND_URL`, so a shopper on another host of `SITE_URLS`
 returns to a host without their cookies.
