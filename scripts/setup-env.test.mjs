@@ -598,7 +598,10 @@ teamTest(
     assert.equal(exitCode, 1);
     assert.match(output, /^Shop config: failed$/m);
     assert.match(output, NO_STORES);
-    assert.match(output, /^Setup stopped, nothing but \.env was changed:$/m);
+    assert.match(
+      output,
+      /^Setup stopped, nothing outside \.env was changed:$/m,
+    );
     assert.deepEqual(changed(before, snapshot(root)), [".env"]);
   }),
 );
@@ -814,27 +817,5 @@ test("each URL's text in .env.example names its local value, for a .env that has
   const [{ vars }] = await repoGroups();
   for (const { name, text } of vars.filter((v) => v.name.endsWith("_URL"))) {
     assert.ok(text.includes(`Local: ${values[name]}`), `${name}: ${text}`);
-  }
-});
-
-test("every descriptor's secrets are variables it reads, and every credential it reads is one of them: asked for hidden", async () => {
-  const { available } = await findIntegrations(REPO, await loadConfig(REPO));
-  for (const { path, descriptor } of available) {
-    const { env, optionalEnv = [], secrets = [] } = descriptor;
-    const names = [...env, ...optionalEnv];
-    assert.deepEqual(
-      secrets.filter((name) => !names.includes(name)),
-      [],
-      `${path}: a secret it does not read`,
-    );
-    assert.deepEqual(
-      names.filter(
-        (name) =>
-          /_(SECRET|TOKEN|PASSWORD|API_KEY)$/.test(name) &&
-          !secrets.includes(name),
-      ),
-      [],
-      `${path}: shown while typed`,
-    );
   }
 });

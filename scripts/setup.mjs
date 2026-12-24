@@ -432,6 +432,7 @@ function generatedConfig(shop) {
     HEADER,
     "export const config = {",
     `  demo: ${shop.demo},`,
+    ...(shop.allowDemoInProduction ? ["  allowDemoInProduction: true,"] : []),
     ...(Object.keys(shop.own).length
       ? [`  categories: ${JSON.stringify(Object.keys(shop.own))} as const,`]
       : []),
@@ -763,7 +764,7 @@ export function report(result) {
             "To finish: fix the cause and run npm run setup again.",
             "To undo: restore those files and package-lock.json from version control.",
           ].join("\n")
-        : `Setup stopped, nothing ${result.steps?.some(([step, status]) => step === ".env" && status !== "skipped") ? "but .env " : ""}was changed:\n${result.errors.map((e) => `  - ${e}`).join("\n")}`,
+        : `Setup stopped, nothing ${result.steps?.some(([step, status]) => step === ".env" && status !== "skipped") ? "outside .env " : ""}was changed:\n${result.errors.map((e) => `  - ${e}`).join("\n")}`,
     );
     process.exitCode = result.exitCode ?? 1;
     return;

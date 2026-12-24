@@ -17,7 +17,7 @@ A storefront you build your shop from: a Next.js storefront (catalog, search, ca
 
 **Prerequisites:** Node.js ≥ 24 and npm ≥ 11.11 (`engines` in [package.json](package.json)).
 
-The first 10 minutes: steps 1 and 2 run the whole shop on the mock, no account needed. Open the storefront, put a product in the cart and check out (the mock payment page confirms it), then switch one part to a real platform: run `npm run use <category> <integration>`, e.g. `npm run use cms contentful`, then `npm run setup`, which asks for its credentials. commercetools needs `COMMERCETOOLS_STORE_KEYS` in `.env` first, then `npm run use commerce commercetools auth commercetools`. [docs/](docs/README.md) covers what comes after.
+The first 10 minutes: steps 1 and 2 run the whole shop on the mock, no account needed. Open the storefront, put a product in the cart and check out (the mock payment page confirms it), then switch one part to a real platform: run `npm run use <category> <integration>`, e.g. `npm run use cms contentful` (its demo content links to products and categories of the commercetools demo project, which [the mock doesn't hold](integrations/contentful/demo/README.md)), then `npm run setup`, which asks for its credentials. commercetools needs `COMMERCETOOLS_STORE_KEYS` in `.env` first, then `npm run use commerce commercetools auth commercetools`. [docs/](docs/README.md) covers what comes after.
 
 1. **Clone and set up**, in a terminal:
 
@@ -71,12 +71,15 @@ The first 10 minutes: steps 1 and 2 run the whole shop on the mock, no account n
 | `npm run build`              | Production build for apps.                                                         |
 | `npm run test`               | Run the apps' and scripts' tests (vendor and demo tests: see below).               |
 | `npm run integrations:check` | Type-check, lint and test every installed integration and demo package.            |
-| `npm run lint`               | Lint the codebase.                                                                 |
+| `npm run lint`               | Lint the codebase, as CI does: warnings fail, no file is changed.                  |
+| `npm run lint:fix`           | Lint the workspaces and repair what ESLint can.                                    |
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)             |
 | `npm run format`             | Format the codebase.                                                               |
 | `npm run check-types`        | Type-check TypeScript.                                                             |
 | `npm run check-dependencies` | `npm audit --audit-level=critical`.                                                |
 | `npm run start:local`        | Run production builds locally (run `npm run build` first).                         |
+
+**Git hooks** — before a commit, lint-staged runs Prettier on the staged JSON, CSS and Markdown files, and, in each workspace that has a `.lintstagedrc`, ESLint with `--fix` and Prettier on the staged `.js`, `.ts` and `.tsx` files. Then `npm run format`, `npm run check-types` and `npm run test` run, not limited to the staged files. `commit-msg` checks the message format (`<type>(<scope>): <summary>`).
 
 **Performance budgets** — CI fails on a client chunk or a page's first-load JavaScript over its budget, and runs Lighthouse on the shop build; see [test/e2e/README.md](test/e2e/README.md#performance-budgets). Per-route bundle breakdown: `npm run analyze -w @apps/presentation`.
 

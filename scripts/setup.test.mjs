@@ -616,6 +616,153 @@ test("with the demo on, a selection that breaks an own category's pairing is not
   assert.equal(isValidSelection({ commerce: "mock" }, result.shop, all), false);
 });
 
+// --- secrets: a config key named like a variable an integration marks as one ---
+
+const secretShop = [
+  {
+    id: "acme",
+    descriptor: {
+      category: "commerce",
+      env: ["ACME_CLIENT_SECRET", "ACME_TOKEN"],
+      secrets: ["ACME_CLIENT_SECRET", "ACME_TOKEN"],
+      options: {
+        storeKeys: {},
+        clientSecret: {},
+        clientSecretName: {},
+        pass: { env: "ACME_TOKEN" },
+      },
+    },
+  },
+  {
+    id: "other",
+    descriptor: { category: "search", env: [], options: { token: {} } },
+  },
+];
+const VALUE = "s3cret-value";
+const secretErrors = (config) =>
+  resolveShop({ demo: false, commerce: "acme", ...config }, secretShop).errors;
+const acme = (options, rest) => ({
+  commerce: { use: "acme", options, ...rest },
+});
+
+for (const [name, config, key, where, variable = "ACME_CLIENT_SECRET"] of [
+  [
+    "as an option its integration declares",
+    acme({ clientSecret: VALUE }),
+    "clientSecret",
+    'commerce "acme": ',
+  ],
+  [
+    "in another case",
+    acme({ CLIENT_SECRET: VALUE }),
+    "CLIENT_SECRET",
+    'commerce "acme": ',
+  ],
+  [
+    "in an option's value",
+    acme({ storeKeys: { "en-US": { acmeClientSecret: VALUE } } }),
+    "acmeClientSecret",
+    'commerce "acme": ',
+  ],
+  [
+    "beside use and options",
+    acme({}, { clientSecret: VALUE }),
+    "clientSecret",
+    'commerce "acme": ',
+  ],
+  [
+    "beside use",
+    { commerce: { use: "acme", clientSecret: VALUE } },
+    "clientSecret",
+    'commerce "acme": ',
+  ],
+  [
+    "in a list",
+    { demo: true, commerce: ["acme", acme({ clientSecret: VALUE }).commerce] },
+    "clientSecret",
+    'commerce "acme": ',
+  ],
+  ["at the top level", { clientSecret: VALUE }, "clientSecret", ""],
+  [
+    "in another integration's options, by its full name",
+    { search: { use: "other", options: { ACME_CLIENT_SECRET: VALUE } } },
+    "ACME_CLIENT_SECRET",
+    'search "other": ',
+  ],
+  [
+    "as an option a secret variable gives",
+    acme({ pass: VALUE }),
+    "pass",
+    'commerce "acme": ',
+    "ACME_TOKEN",
+  ],
+]) {
+  test(`a secret ${name} is refused, naming its variable and not its value`, () => {
+    assert.deepEqual(secretErrors(config), [
+      `${where}"${key}" is a secret, and the shop config is committed. Fix: remove it and set ${variable} in .env or the environment; if it was committed, replace the secret.`,
+    ]);
+  });
+}
+
+test("a key only close to a secret, and another vendor's option of the same short name, are no secrets", () => {
+  assert.equal(
+    secretErrors({
+      ...acme({ clientSecretName: "x", storeKeys: { "en-US": "us" } }),
+      search: { use: "other", options: { token: "x" } },
+    }),
+    undefined,
+  );
+});
+
+test(
+  "setup stops on a secret in the config, writes nothing and prints no value",
+  withShop(
+    `  demo: false,\n  commerce: { use: 'commercetools', options: { storeKeys: { 'en-US': 'a', 'de-DE': 'b' }, clientSecret: '${VALUE}' } },`,
+    {},
+    async (root) => {
+      const before = snapshot(root);
+      const result = await setup(root, { install: false });
+      const printed = mock.method(console, "error", () => {});
+      report(result);
+      process.exitCode = 0;
+      printed.mock.restore();
+      const output = printed.mock.calls[0].arguments.join("\n");
+      assert.match(output, /set COMMERCETOOLS_CLIENT_SECRET in \.env/);
+      assert.doesNotMatch(output, new RegExp(VALUE));
+      assert.deepEqual(changed(before, snapshot(root)), []);
+    },
+  ),
+);
+
+test("allowDemoInProduction is true or false", () => {
+  const { errors } = resolveShop(
+    { demo: false, commerce: "mock", allowDemoInProduction: "yes" },
+    available,
+  );
+  assert.deepEqual(errors, ["allowDemoInProduction must be true or false."]);
+});
+
+test(
+  "allowDemoInProduction reaches the generated config, and stays through the demo and back",
+  withShop(
+    "  demo: false,\n  allowDemoInProduction: true,\n  commerce: 'mock',\n  auth: 'mock',",
+    STORE_KEYS_ENV,
+    async (root) => {
+      for (const args of [undefined, ["demo"], ["demo", "off"]]) {
+        if (args) {
+          assert.deepEqual(await use(root, args), { ok: true });
+        }
+        assert.equal((await setup(root, { install: false })).ok, true);
+        assert.match(
+          readFileSync(join(root, CONFIG_GENERATED), "utf8"),
+          /^ {2}allowDemoInProduction: true,$/m,
+          String(args),
+        );
+      }
+    },
+  ),
+);
+
 test("several integrations in one category need the demo", () => {
   const shop = resolveShop(
     { demo: false, commerce: ["mock", "acme"] },
@@ -634,7 +781,10 @@ test("several integrations in one category need the demo", () => {
 // --- the repository's descriptors ---
 
 test("every descriptor in the repository loads and sits in the folder of its category", async () => {
-  const { available: found, errors } = await findIntegrations(REPO);
+  const { available: found, errors } = await findIntegrations(
+    REPO,
+    await loadConfig(REPO),
+  );
   assert.deepEqual(errors, []);
   assert.ok(found.length > 0);
   for (const { path, descriptor } of found) {
@@ -642,6 +792,33 @@ test("every descriptor in the repository loads and sits in the folder of its cat
     assert.equal(typeof descriptor.name, "string", path);
     assert.equal(typeof descriptor.description, "string", path);
     assert.ok(Array.isArray(descriptor.env), path);
+  }
+});
+
+test("every descriptor marks its secrets, by names it declares; the mock's are marked as a mock, and none with secrets is", async () => {
+  const { available: found } = await findIntegrations(
+    REPO,
+    await loadConfig(REPO),
+  );
+  for (const { id, path, descriptor: d } of found) {
+    const names = [...d.env, ...(d.optionalEnv ?? [])];
+    const secrets = d.secrets ?? [];
+    for (const name of secrets) {
+      assert.ok(names.includes(name), `${path}: ${name} is not declared`);
+    }
+    for (const name of names.filter((n) =>
+      /(SECRET|TOKEN|PASSWORD|API_KEY)$/.test(n),
+    )) {
+      assert.ok(secrets.includes(name), `${path}: list ${name} in secrets`);
+    }
+    if (id === "mock") {
+      assert.equal(d.mock, true, `${path}: set mock: true`);
+    }
+    // a stand-in of the shop's own may be marked too; one that needs a secret serves a real platform
+    assert.ok(
+      !(d.mock && secrets.length),
+      `${path}: remove mock: true, it has secrets`,
+    );
   }
 });
 
