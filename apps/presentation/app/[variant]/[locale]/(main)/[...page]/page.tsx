@@ -5,12 +5,15 @@ import { initRouteContext } from '@/lib/request-context/route-context'
 import { getPathname } from '@/lib/navigation'
 import { ContentPage } from '@/features/content/content-page'
 import { LocalizedPageRedirect } from '@/features/content/localized-page-redirect'
+import { localizedRedirectScript } from '@/features/content/localized-redirect-script'
 import { buildContentPageMetadata } from '@/features/content/build-content-page-metadata'
 import { getContentPage } from '@/features/content/get-content-page'
 import { findLocalizedContentSlug } from '@/features/content/find-localized-content-slug'
 import { isHomepageSlug } from '@/features/content/homepage-slug'
 import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
-import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
+import { HttpError } from '@/lib/error-utils'
+import { isSafeRelativePath } from '@/lib/safe-relative-path'
+import { buildCanonicalUrl } from '@/lib/site-url'
 
 /** Paths with a file extension (e.g. .html, .json) are not CMS pages — 404. */
 function hasFileExtension(slug: string): boolean {
@@ -28,17 +31,25 @@ function getCmsSlug(pageSegments: string[] | undefined): string | null {
   return slug
 }
 
-/** This locale's path of a CMS page found by another locale's slug (`about` → `/ueber-uns`), or null. */
-async function findLocalizedPath(
+/** This locale's slug and path of a CMS page found by another locale's slug (`about` → `/ueber-uns`), or null. */
+async function findLocalizedPage(
   slug: string,
   locale: string
-): Promise<string | null> {
+): Promise<{ slug: string; path: string } | null> {
   const localizedSlug = await findLocalizedContentSlug(slug, locale)
   if (!localizedSlug) {
     return null
   }
-  const href = isHomepageSlug(localizedSlug) ? '/' : `/${localizedSlug}`
-  return getPathname({ href, locale })
+  const isHomepage = isHomepageSlug(localizedSlug)
+  const href = isHomepage ? '/' : `/${localizedSlug}`
+  // CMS data becomes the redirect target: never another host (`//evil.example`)
+  if (!isSafeRelativePath(href)) {
+    return null
+  }
+  return {
+    slug: isHomepage ? '' : localizedSlug,
+    path: getPathname({ href, locale }),
+  }
 }
 
 async function notFoundMetadata(locale: string): Promise<Metadata> {
@@ -77,11 +88,24 @@ export async function generateMetadata({
       baseUrl,
     })
   } catch (error) {
-    if (
-      !(error instanceof BffUnreachableError) &&
-      (await findLocalizedPath(cmsSlug, locale))
-    ) {
-      return { robots: 'noindex, follow' }
+    if (!HttpError.hasStatusCode(error, 404)) {
+      // The page throws too and answers 500 through error.tsx, uncached; this only titles it
+      const t = await getTranslations({ locale, namespace: 'common' })
+      return { title: t('pageLoadErrorTitle') }
+    }
+    const localized = await findLocalizedPage(cmsSlug, locale)
+    if (localized) {
+      const [t, baseUrl] = await Promise.all([
+        getTranslations({ locale, namespace: 'common' }),
+        tryGetSiteBaseUrl(),
+      ])
+      // A canonical, not noindex: a crawler that runs no script still learns the page's address
+      return {
+        title: t('pageMovedTitle'),
+        alternates: baseUrl
+          ? { canonical: buildCanonicalUrl(baseUrl, locale, localized.slug) }
+          : undefined,
+      }
     }
     return notFoundMetadata(locale)
   }
@@ -101,15 +125,25 @@ export default async function Page({
   try {
     await getContentPage(cmsSlug)
   } catch (error) {
-    if (error instanceof BffUnreachableError) {
-      notFound()
+    // Only the BFF's own 404 means the page is missing: a failure throws (500 via error.tsx), so nothing is cached
+    if (!HttpError.hasStatusCode(error, 404)) {
+      throw error
     }
     // Another locale's slug (e.g. /de/about after the locale redirect) goes to this locale's page
-    const localizedPath = await findLocalizedPath(cmsSlug, locale)
-    if (!localizedPath) {
+    const localized = await findLocalizedPage(cmsSlug, locale)
+    if (!localized) {
       notFound()
     }
-    return <LocalizedPageRedirect href={localizedPath} />
+    return (
+      <>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: localizedRedirectScript(localized.path),
+          }}
+        />
+        <LocalizedPageRedirect href={localized.path} />
+      </>
+    )
   }
 
   return <ContentPage slug={cmsSlug} />

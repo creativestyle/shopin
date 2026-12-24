@@ -23,9 +23,11 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, '../../'),
   reactCompiler: true,
   experimental: {
-    // The E2E storefronts share one build folder but not one BFF: each keeps its cached pages in its own memory
-    isrFlushToDisk: process.env.E2E_TEST !== 'true',
+    // Pages and data in memory only, bounded by cacheMaxMemorySize: unknown addresses cannot fill a disk
+    isrFlushToDisk: false,
   },
+  // A cached page older than this is rendered again before it is served, not answered stale
+  expireTime: 300,
   turbopack: {
     rules: {
       '*.svg': {

@@ -45,12 +45,12 @@ values in these files.
   relationship (`http://bff.internal/bff`), not the public route.
 - The edge caches only `/_next/static` (file names carry a content hash). Pages and `/bff` are never cached at the
   edge: the storefront picks the variant from a cookie, and BFF answers are per shopper. Next.js caches the
-  data the pages fetch (mount `.next/cache`) and the home and content pages it renders (mount
-  `.next/server/route-cache`, the folder Next.js 16 writes them to; check it after a Next.js upgrade).
-- After a deploy no page or data of the previous release is served: the storefront's deploy hook empties both Next.js
-  cache mounts before the new release takes requests, and the restart drops the in-memory cache. `pre_start` empties
-  them on every other start too. This counts on Upsun's default stop-start deployment: in a rolling one the old
-  release serves during the deploy, and may write to the mounts after the hook.
+  home and content pages and the data pages fetch, in each instance's memory (`isrFlushToDisk` is off), so
+  instances do not share them. The cache mount holds only the image optimizer's files.
+- After a deploy no data of the previous release is served: the storefront's deploy hook empties the Next.js cache
+  mount before the new release takes requests, and the restart drops the in-memory cache. `pre_start` empties the
+  mount on every other start too. This counts on Upsun's default stop-start deployment: in a rolling one the old
+  release serves during the deploy, and may write to the mount after the hook.
 
 ## Variables
 

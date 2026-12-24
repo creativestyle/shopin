@@ -13,9 +13,15 @@
  *
  * requestsFor()           — filters recorded requests to a path prefix.
  *
- * publishContentEdit()    — changes a live probe content page in the mock BFF, as a CMS publish does.
+ * publishContentEdit()    — publishes a content page or a change to one in the mock BFF, as a CMS publish does.
+ *
+ * unpublishContentPage()  — unpublishes a content page in the mock BFF.
+ *
+ * failBff() / endBffFailure() — makes the mock BFF answer every request with an error status, and stops it.
  *
  * routeCacheStatus()      — how the storefront answered from its page cache.
+ *
+ * searchEngineHints()     — the page's robots directive and canonical address.
  */
 
 import { createHmac } from 'node:crypto'
@@ -94,7 +100,7 @@ export async function requestsFor(
   return all.filter((r) => r.path.startsWith(pathPrefix))
 }
 
-/** Publishes `fields` over the live probe content page `slug` in the mock BFF, as an editor's CMS publish would. */
+/** Publishes `fields` over the live content page `slug` in the mock BFF (a new page for a slug it has none for), as an editor's CMS publish would. */
 export async function publishContentEdit(
   slug: string,
   fields: Record<string, unknown>
@@ -105,6 +111,36 @@ export async function publishContentEdit(
   )
   if (!res.ok) {
     throw new Error(`publishContentEdit: ${res.status}`)
+  }
+}
+
+/** Unpublishes the live content page `slug` in the mock BFF, as an editor's CMS unpublish would: it answers 404 from then on. */
+export async function unpublishContentPage(slug: string) {
+  const res = await fetch(
+    `${MOCK_BFF_BASE}/__content/${encodeURIComponent(slug)}`,
+    { method: 'DELETE' }
+  )
+  if (!res.ok) {
+    throw new Error(`unpublishContentPage: ${res.status}`)
+  }
+}
+
+/** Makes the mock BFF answer every request with `status`, as a failing BFF does, until endBffFailure(). */
+export async function failBff(status: number) {
+  const res = await fetch(`${MOCK_BFF_BASE}/__fail`, {
+    method: 'PUT',
+    body: JSON.stringify({ status }),
+  })
+  if (!res.ok) {
+    throw new Error(`failBff: ${res.status}`)
+  }
+}
+
+/** Ends failBff(): the mock BFF answers again. */
+export async function endBffFailure() {
+  const res = await fetch(`${MOCK_BFF_BASE}/__fail`, { method: 'DELETE' })
+  if (!res.ok) {
+    throw new Error(`endBffFailure: ${res.status}`)
   }
 }
 
@@ -153,6 +189,22 @@ export function routeCacheStatus(
   response: Response | null
 ): string | undefined {
   return response?.headers()['x-nextjs-cache']
+}
+
+/** What the page tells search engines: its robots directive and canonical address (null where it sets none). */
+export async function searchEngineHints(
+  page: Page
+): Promise<{ robots: string | null; canonical: string | null }> {
+  return {
+    robots: await page
+      .locator('head meta[name="robots"]')
+      .getAttribute('content', { timeout: 1_000 })
+      .catch(() => null),
+    canonical: await page
+      .locator('head link[rel="canonical"]')
+      .getAttribute('href', { timeout: 1_000 })
+      .catch(() => null),
+  }
 }
 
 // ─── Preview URL builder ──────────────────────────────────────────────────────

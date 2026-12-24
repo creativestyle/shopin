@@ -1,6 +1,7 @@
-// npm run check:cached-routes: the storefront build serves the home and content pages from its cache (ISR): generated
-// on the first request, then revalidated, never rendered per request. Reads the build's prerender manifest; run after
-// `next build`.
+// npm run check:cached-routes: the home and content page routes are still set up for the page cache (ISR): generated
+// on their first request, not forced to render per request. Reads the build's prerender manifest; run after
+// `next build`. It cannot see a request-time read (headers(), cookies(), searchParams) in a page or layout: the build
+// renders none of these pages, so such a read shows at runtime, as a 500, which the ISR specs catch.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +13,7 @@ export const CACHED_ROUTES = [
 ];
 
 /**
- * Each route of `routes` the build in `dir` does not serve from its cache, with the reason. A route the build renders
+ * Each route of `routes` the build in `dir` does not set up for the page cache, with the reason. A route the build renders
  * per request has no prerender entry; one with `fallback: false` would 404 every path not generated at build time.
  */
 export function findUncachedRoutes(dir, routes = CACHED_ROUTES) {
@@ -49,14 +50,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   if (uncached.length) {
     console.error(
-      `Routes the build should serve from its cache:\n${uncached.map(([r, why]) => `  ${r}: ${why}`).join("\n")}\n` +
-        "Fix: keep generateStaticParams in the page, and no request-time API (headers, cookies, searchParams, " +
-        "useSearchParams) in the page or its layouts.",
+      `Routes the build no longer sets up for the page cache:\n${uncached.map(([r, why]) => `  ${r}: ${why}`).join("\n")}\n` +
+        "Fix: keep generateStaticParams in the page, and no dynamic = 'force-dynamic' or revalidate = 0 in it or " +
+        "its layouts.",
     );
     process.exitCode = 1;
   } else {
     console.log(
-      `Served from the cache in ${relative(process.cwd(), build)}: ${CACHED_ROUTES.join(", ")}`,
+      `Set up for the page cache, generated on first request, in ${relative(process.cwd(), build)}: ${CACHED_ROUTES.join(", ")}`,
     );
   }
 }

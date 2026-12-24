@@ -24,7 +24,11 @@ import { test, expect } from '../../fixtures'
 import {
   mintPreviewToken,
   buildDirectPreviewUrl,
+  endBffFailure,
+  failBff,
   publishContentEdit,
+  searchEngineHints,
+  unpublishContentPage,
   resetRequests,
   requestsFor,
   revalidateBffCache,
@@ -45,7 +49,8 @@ const PROBE = {
   liveProductHeader: 'probe-isr-live-prod-hdr',
   liveCollection: 'probe-isr-live-coll',
   liveContent: 'probe-isr-live-cont',
-  regeneratedContent: 'probe-isr-regen-cont',
+  outageContent: 'probe-isr-outage-cont',
+  unpublishedContent: 'probe-isr-unpublished-cont',
   draftContent: 'probe-isr-draft-cont',
   draftProduct: 'probe-isr-draft-prod',
   draftCollection: 'probe-isr-draft-coll',
@@ -184,6 +189,10 @@ test.describe('Live pages are served from ISR cache on second load', () => {
         'Second homepage load: expect 0 BFF calls (cached)'
       ).toBe(0)
       expect(routeCacheStatus(second), 'Served from the page cache').toBe('HIT')
+      expect(
+        second?.headers()['cache-control'],
+        'Kept by no browser or CDN cache: the variant comes from a cookie'
+      ).toBe('private, no-cache, no-store, max-age=0, must-revalidate')
       await expect(page.locator('html')).toHaveAttribute('lang', /^en/)
     }
   )
@@ -191,24 +200,25 @@ test.describe('Live pages are served from ISR cache on second load', () => {
 
 test.describe('Cached content pages are regenerated after their revalidate period', () => {
   test(
-    'live content page: a request after the revalidate period regenerates it, and a later one shows the published change',
+    'a page published after its address was opened: a request after the revalidate period regenerates it, and a later one shows it, indexable, with its title and canonical',
     { tag: ['@desktop', '@priority-high', '@unverified'] },
     async ({ page }) => {
       // The content pages' revalidate period is 60 s (DEFAULT_CONTENT_REVALIDATE_SECONDS)
       test.setTimeout(180_000)
       // A slug of its own per attempt: the publish below stays in the mock BFF
-      const slug = `${PROBE.regeneratedContent}-${Date.now()}`
+      const slug = `isr-published-${Date.now()}`
       const path = `/en/${slug}`
       const published = `published — ${slug}`
 
-      expect(routeCacheStatus(await page.goto(path))).toBe('MISS')
+      const unpublished = await page.goto(path)
+      expect(unpublished?.status()).toBe(404)
+      expect(routeCacheStatus(unpublished)).toBe('MISS')
       await publishContentEdit(slug, { pageTitle: published })
 
-      // Within the period the cached page is served unchanged
-      expect(routeCacheStatus(await page.goto(path))).toBe('HIT')
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-        new RegExp(`^probe — ${slug}$`)
-      )
+      // Within the period the cached 404 is served unchanged
+      const cached = await page.goto(path)
+      expect(cached?.status()).toBe(404)
+      expect(routeCacheStatus(cached)).toBe('HIT')
 
       // The first request past it still gets the cached page and starts the regeneration
       await resetRequests()
@@ -222,12 +232,104 @@ test.describe('Cached content pages are regenerated after their revalidate perio
         .poll(async () => (await requestsFor(`/content/page/${slug}`)).length)
         .toBeGreaterThan(0)
 
+      await expect.poll(async () => (await page.goto(path))?.status()).toBe(200)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        published
+      )
+      await expect(page).toHaveTitle(new RegExp(`^${published}`))
+      // Not the not-found page's metadata carried over from the 404 it replaced
+      expect(await searchEngineHints(page)).toEqual({
+        robots: null,
+        canonical: expect.stringMatching(new RegExp(`/${slug}$`)),
+      })
+    }
+  )
+
+  test(
+    'a page unpublished in the CMS answers 404 within the revalidate period plus one request',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page }) => {
+      // The content pages' revalidate period is 60 s (DEFAULT_CONTENT_REVALIDATE_SECONDS)
+      test.setTimeout(180_000)
+      const slug = `${PROBE.unpublishedContent}-${Date.now()}`
+      const path = `/en/${slug}`
+
+      expect(routeCacheStatus(await page.goto(path))).toBe('MISS')
+      await unpublishContentPage(slug)
+
+      // The first request past the period still gets the cached page and starts the regeneration
       await expect
-        .poll(async () => {
-          await page.goto(path)
-          return page.getByRole('heading', { level: 1 }).textContent()
+        .poll(async () => routeCacheStatus(await page.goto(path)), {
+          timeout: 90_000,
+          intervals: [5_000],
         })
-        .toBe(published)
+        .toBe('STALE')
+
+      // The BFF's 404 wins over the answer stored for the page
+      await expect.poll(async () => (await page.goto(path))?.status()).toBe(404)
+    }
+  )
+
+  test(
+    'cached pages keep their content while the BFF fails: a regeneration reads the answers stored last',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page }) => {
+      // Past the 60 s revalidate period, with the BFF failing
+      test.setTimeout(180_000)
+      const slug = `${PROBE.outageContent}-${Date.now()}`
+      const path = `/en/${slug}`
+      const title = new RegExp(`^probe — ${slug}$`)
+
+      // Both cached at the same time, so both are stale together
+      await revalidateBffCache()
+      expect(routeCacheStatus(await page.goto(path))).toBe('MISS')
+      expect(routeCacheStatus(await page.goto('/'))).toBe('MISS')
+
+      await failBff(503)
+      try {
+        await resetRequests()
+        await expect
+          .poll(async () => routeCacheStatus(await page.goto(path)), {
+            timeout: 90_000,
+            intervals: [5_000],
+          })
+          .toBe('STALE')
+        await expect
+          .poll(async () => routeCacheStatus(await page.goto('/')))
+          .toBe('STALE')
+
+        // Regenerated and stored again from the answers stored last: the page, not a 404; the homepage, not its note
+        for (const url of [path, '/']) {
+          await expect
+            .poll(async () => routeCacheStatus(await page.goto(url)))
+            .toBe('HIT')
+        }
+        expect(
+          (await requestsFor(`/content/page/${slug}`)).length
+        ).toBeGreaterThan(0)
+        expect((await page.goto(path))?.status()).toBe(200)
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+        await page.goto('/')
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home')
+      } finally {
+        await endBffFailure()
+      }
+    }
+  )
+})
+
+test.describe("Another locale's content page address", () => {
+  test(
+    "moves to this locale's address, keeping the query and hash",
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page }) => {
+      // about-us is the English slug of the page whose German slug is ueber-uns
+      await page.goto('/de/about-us?utm_source=news#team')
+
+      await expect(page).toHaveURL(/\/de\/ueber-uns\?utm_source=news#team$/)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Über Uns'
+      )
     }
   )
 })

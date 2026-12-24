@@ -27,7 +27,7 @@ function nextFetchCacheKey(url: string, init: RequestInit): Promise<string> {
   )
 }
 
-/** The url and init of the one BFF request `read` sends in `locale`; the request itself fails. */
+/** The url and init of the one BFF request `read` sends in `locale`; the BFF answers 404, so no stored answer is read. */
 async function sentRequest(
   locale: string,
   read: () => Promise<unknown>
@@ -35,7 +35,7 @@ async function sentRequest(
   getLocale.mockResolvedValue(locale)
   const fetchSpy = jest
     .spyOn(global, 'fetch')
-    .mockRejectedValue(new Error('not sent'))
+    .mockResolvedValue(new Response(null, { status: 404 }))
   await read().catch(() => undefined)
   expect(fetchSpy).toHaveBeenCalledTimes(1)
   const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit]

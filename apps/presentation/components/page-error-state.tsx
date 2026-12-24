@@ -16,7 +16,7 @@ const focusMainContent = () => {
 
 /**
  * A page's load error with a retry. The retry re-renders the Server Components
- * (router.refresh, no full reload) and refuses presses until the new render is in;
+ * (router.refresh, or an error boundary's retry; no full reload) and refuses presses until the new render is in;
  * aria-disabled, not disabled, so the pressed button keeps keyboard focus. Each attempt
  * remounts the alert, so a failed retry is announced again. No retry when it cannot help.
  * When a retry removes the button (the page loads, or the error turns final), focus moves
@@ -25,9 +25,12 @@ const focusMainContent = () => {
 export function PageErrorState({
   children,
   retryable,
+  retry,
 }: {
   children: React.ReactNode
   retryable: boolean
+  /** An error boundary's retry; without it the retry refreshes the route. */
+  retry?: () => void
 }) {
   const router = useRouter()
   const t = useTranslations('common')
@@ -79,7 +82,11 @@ export function PageErrorState({
             retried.current = true
             startTransition(() => {
               setAttempt((a) => a + 1)
-              router.refresh()
+              if (retry) {
+                retry()
+              } else {
+                router.refresh()
+              }
             })
           }
         }}

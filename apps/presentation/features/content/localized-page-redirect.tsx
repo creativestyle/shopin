@@ -7,8 +7,8 @@ import { useTranslations } from 'next-intl'
 import { StandardContainer } from '@/components/ui/standard-container'
 
 /**
- * Moves to `href`, this locale's path of the page, keeping the query and hash. A cached page cannot redirect on the
- * server with them: its response is shared by every query.
+ * Moves to `href`, this locale's path of the page, keeping the query and hash, on a client navigation (a document load
+ * has moved on already, by localizedRedirectScript). Without JavaScript the link stays.
  */
 export function LocalizedPageRedirect({ href }: { href: string }) {
   const t = useTranslations('common')

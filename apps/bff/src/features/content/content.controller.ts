@@ -30,13 +30,13 @@ export class ContentController {
     description: 'Page not found',
   })
   async getContentPage(
-    @ZodParam(ContentSlugSchema, 'slug') slugParam: string,
+    // Express has decoded it: decoding again breaks a slug with `%` in it
+    @ZodParam(ContentSlugSchema, 'slug') slug: string,
     @Req() req?: Request,
     @Res({ passthrough: true }) res?: Response
   ): Promise<ContentPageResponse> {
     const usePreview = req ? this.draftMode.isDraftModeRequest(req) : false
     this.draftMode.applyNoCacheIfPreview(res, usePreview)
-    const slug = decodeURIComponent(slugParam)
     return ContentPageResponseSchema.strip().parse(
       await this.contentService.getContentPage(slug, usePreview)
     )
