@@ -35,6 +35,29 @@ export const ANALYTICS_ID_COOKIE = '_analytics_id'
 /** The event the demo's analytics tag pushes to the data layer when it runs. */
 export const ANALYTICS_EVENT = 'analytics_consent_granted'
 
+/** The demo's tracking tag per consent category: the cookie it keeps its id in and the event it pushes when it runs. */
+export const TRACKING_TAGS = {
+  analytics: { cookie: ANALYTICS_ID_COOKIE, event: ANALYTICS_EVENT },
+  marketing: { cookie: '_mkt_id', event: 'marketing_consent_granted' },
+}
+
+export type ConsentCategory = keyof typeof TRACKING_TAGS
+
+/** All a page may store without consent, as storedNames() names it. A new name goes into SECURITY.md as well. */
+export const STORED_WITHOUT_CONSENT = [
+  // The page's language, when it is not the browser's
+  'cookie NEXT_LOCALE',
+  // A random id per tab that ties the shopper's requests to log lines
+  'sessionStorage correlationId',
+]
+
+/** All a page may store once a visit from firstVisitStorageState() allowed only essential cookies. */
+export const STORED_WITH_ESSENTIAL_ONLY = [
+  ...STORED_WITHOUT_CONSENT,
+  'cookie cookie_consent',
+  'cookie demo-disclaimer-acknowledged',
+]
+
 /**
  * Stores analytics consent and an earlier analytics id in `context`: the page then either runs the analytics tag
  * or clears the id (the sign that it decided not to).
@@ -74,5 +97,14 @@ export function journeyStorageState(
       ...(selection ? [cookie('integrations', selection)] : []),
     ],
     origins: [],
+  }
+}
+
+/** journeyStorageState() with the consent banner still to answer; the demo notice, which would open after it, is answered. */
+export function firstVisitStorageState(storefrontUrl: string): StorageState {
+  const { cookies, origins } = journeyStorageState(storefrontUrl)
+  return {
+    cookies: cookies.filter(({ name }) => name !== 'cookie_consent'),
+    origins,
   }
 }
