@@ -1934,6 +1934,8 @@ export async function expectDefaultAddress(page: Page, address: Address) {
 export async function deleteSavedAddress(page: Page, address: Address) {
   await addressBook.delete(page, address).click()
   await addressBook.confirmDelete(page, address).click()
+  // While the confirmation is open the page behind it is hidden, so no card is found
+  await expect(addressBook.removal(page, address)).toBeHidden()
   await expect(addressBook.card(page, address)).toHaveCount(0)
 }
 

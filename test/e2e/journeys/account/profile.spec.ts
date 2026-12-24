@@ -222,8 +222,8 @@ test.describe(
         ).toBeFocused()
         await page.keyboard.press('Enter')
 
-        await expect(addressBook.card(page, TEST_DATA.address)).toHaveCount(0)
         await expect(addressBook.removal(page, TEST_DATA.address)).toBeHidden()
+        await expect(addressBook.card(page, TEST_DATA.address)).toHaveCount(0)
         await expect(addressBook.delete(page, EDITED_ADDRESS)).toBeFocused()
       }
     )
