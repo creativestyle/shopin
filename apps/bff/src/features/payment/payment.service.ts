@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
@@ -22,10 +23,14 @@ import {
   addressesWithoutShippingMethod,
   unassignedQuantities,
 } from '@core/contracts/cart/shipping-split'
-import type {
-  PaymentMethodsResponse,
-  PaymentReturnResponse,
-  SetPaymentMethodRequest,
+import {
+  KeptRefusalReasonSchema,
+  OrderRefusalSchema,
+  type CheckoutIncompleteResponse,
+  type OrderRefusal,
+  type PaymentMethodsResponse,
+  type PaymentReturnResponse,
+  type SetPaymentMethodRequest,
 } from '@core/contracts/cart/payment-method'
 import {
   CartVersionConflictError,
@@ -41,6 +46,8 @@ import type {
 type Settled = {
   status: PaymentReturnResponse['status']
   order?: OrderResponse
+  /** Why an unordered payment has no order, if known. */
+  refusal?: OrderRefusal
   /** False when an unordered payment is not given back yet and asking again may still give it back. */
   givenBack?: false
 }
@@ -244,6 +251,22 @@ export class PaymentService {
         keys: withoutMethod,
       })
     }
+    // An unsplit cart ships to its one address
+    const missing: CheckoutIncompleteResponse['details']['missing'] = []
+    if (!current.shippingSplit?.length) {
+      if (!current.shippingAddress) {
+        missing.push('shippingAddress')
+      }
+      if (!current.shippingInfo) {
+        missing.push('shippingMethod')
+      }
+    }
+    if (!current.paymentInfo) {
+      missing.push('paymentMethod')
+    }
+    if (missing.length > 0) {
+      throw new FrontendSafeException('checkoutIncomplete', { missing })
+    }
     // Offered when chosen, the method may not be for the billing country or total the cart has now
     const { paymentMethods } = await this.offeredMethods(current)
     const chosen = current.paymentInfo
@@ -323,11 +346,35 @@ export class PaymentService {
       this.logger.warn('Payment return from another browser or cart')
       return { status: 'pending' }
     }
-    const { status, order } = await this.settle(own.paymentId, params)
+    const { status, order, refusal } = await this.settle(own.paymentId, params)
     if (order && ownCartId) {
       await this.orderService.forgetOwnCart()
     }
-    return { status, orderId: order?.id }
+    return {
+      status,
+      orderId: order?.id,
+      refusal:
+        refusal ??
+        (status === 'unordered' && ownCartId
+          ? await this.stockRefusal()
+          : undefined),
+    }
+  }
+
+  /**
+   * The caller's cart lines above their stock, for a payment refused before this return (by the provider's
+   * notification): short stock is not kept with the refund mark, but a short line still shows.
+   */
+  private async stockRefusal(): Promise<OrderRefusal | undefined> {
+    const cart = await this.cartService
+      .getCart({ withInventory: true })
+      .catch(() => null)
+    const lines = [...linesAboveStock(cart?.lineItems ?? [])].map(
+      ([lineItemId, availableQuantity]) => ({ lineItemId, availableQuantity })
+    )
+    return lines.length > 0
+      ? { reason: 'outOfStock', details: { lines } }
+      : undefined
   }
 
   /**
@@ -336,8 +383,8 @@ export class PaymentService {
    * the provider's notification and the shopper's return may come in either order, and both end with the same order.
    * A payment the cart's order does not name (another paid it, or the order was refused) is marked refund due, logged,
    * then cancelled or refunded through the payment integration and recorded as given back: unordered (`givenBack`
-   * false while a failure other than a refusal leaves it to give back). `params`: the query of the shopper's return,
-   * if it is one.
+   * false while a failure other than a refusal leaves it to give back). A refused mark is logged and rejects with 503,
+   * so the provider sends the notification again. `params`: the query of the shopper's return, if it is one.
    */
   async settle(
     paymentId: string,
@@ -357,16 +404,42 @@ export class PaymentService {
       amount: result.amount,
       status: result.status,
     }
-    const unordered = async (reason: string): Promise<Settled> => {
+    const unordered = async (
+      reason: string,
+      refusal?: OrderRefusal
+    ): Promise<Settled> => {
       // Paid with no order: marked for a refund first, so a failed mark is left for the next return or notification.
       // A return and a notification marking at once: the loser's 409 marks once more, which then finds the mark
+      const refused = {
+        ...confirmed,
+        // Kept with the mark: the next return or notification is answered it
+        refused: KeptRefusalReasonSchema.safeParse(refusal?.reason).data,
+      }
       await paidOrderService
-        .markRefundDue(result.cartId, confirmed)
+        .markRefundDue(result.cartId, refused)
         .catch((error: unknown) => {
           if (!(error instanceof ConflictException)) {
             throw error
           }
-          return paidOrderService.markRefundDue(result.cartId, confirmed)
+          return paidOrderService.markRefundDue(result.cartId, refused)
+        })
+        .catch((error: unknown) => {
+          if (
+            error instanceof HttpException &&
+            error.getStatus() >= 400 &&
+            error.getStatus() < 500
+          ) {
+            // Neither ordered nor given back, and asking again won't mark it: an operator needs the ids
+            this.logger.error(
+              { paymentId, cartId: result.cartId, error },
+              'Payment not marked for a refund'
+            )
+            throw new ServiceUnavailableException(
+              'The payment is not marked for a refund yet',
+              { cause: error }
+            )
+          }
+          throw error
         })
       // Read once more: a settle of this payment racing the mark may have ordered the cart after all
       const now = await paidOrderService.findOrder(result.cartId)
@@ -413,9 +486,11 @@ export class PaymentService {
             )
           )
       }
-      return done
-        ? { status: 'unordered' }
-        : { status: 'unordered', givenBack: false }
+      return {
+        status: 'unordered',
+        refusal: now ? { reason: 'alreadyOrdered' } : refusal,
+        ...(!done && { givenBack: false }),
+      }
     }
     // The cart's order answers as paid only the payment that paid it; any other payment of it is refunded
     const ordered = async ({
@@ -438,6 +513,7 @@ export class PaymentService {
     // once more; a second 5xx is left for the next return or notification
     for (let attempt = 1; ; attempt++) {
       let refused = 'Paid amount differs from the cart total'
+      let refusal: OrderRefusal | undefined = { reason: 'cartChanged' }
       let retry = false
       let lost: HttpException | undefined
       try {
@@ -462,6 +538,10 @@ export class PaymentService {
           (lost !== undefined || error instanceof ConflictException) &&
           attempt === 1
         refused = `Order refused: ${error.message}`
+        // A conflict with no reason of its own: the cart kept changing
+        refusal =
+          OrderRefusalSchema.safeParse(error.getResponse()).data ??
+          (error instanceof ConflictException ? refusal : undefined)
       }
       const found = await paidOrderService
         .findOrder(result.cartId)
@@ -472,7 +552,7 @@ export class PaymentService {
         return ordered(found)
       }
       if (!retry) {
-        return unordered(refused)
+        return unordered(refused, refusal)
       }
     }
   }

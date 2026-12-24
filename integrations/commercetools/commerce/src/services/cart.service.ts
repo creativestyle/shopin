@@ -46,6 +46,7 @@ import {
   ServerClientService,
   isConcurrentModificationError,
   mayHaveLanded,
+  type Client,
 } from '@integrations/commercetools-core'
 import { mapCartToResponse, type LineItemProducts } from '../mappers/cart'
 import { fetchLineItemProducts } from '../helpers/line-item-products'
@@ -55,7 +56,11 @@ import {
   findRejectedDiscountCode,
   toDiscountCodeError,
 } from '../helpers/discount-code'
-import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
+import {
+  CartApiResponseSchema,
+  DISCOUNT_EXPAND,
+  type CartApiResponse,
+} from '../schemas/cart'
 import { isNotFoundError } from '../helpers/is-not-found-error'
 import { isProductNotSoldError } from '../helpers/is-product-not-sold-error'
 import { offeredVariants } from '../helpers/assortment'
@@ -138,6 +143,7 @@ export class CartService {
     'paymentInfo.payments[*]',
     // Required to read the shopper-facing code; CT returns only a reference id otherwise.
     'discountCodes[*].discountCode',
+    ...DISCOUNT_EXPAND,
   ] satisfies string[]
 
   constructor(
@@ -161,6 +167,20 @@ export class CartService {
 
   private async getClient() {
     return this.userClientService.getClient()
+  }
+
+  private inStore(client: Client) {
+    const language = this.languageProvider.getCurrentLanguage()
+    return client.inStoreKeyWithStoreKeyValue({
+      storeKey: this.stores.storeKey(language),
+    })
+  }
+
+  /** The shopper's carts of the language's Store: commercetools answers 404 for a cart of another Store, or of none. */
+  async myCarts() {
+    return this.inStore(await this.getClient())
+      .me()
+      .carts()
   }
 
   private async updateCartWithAction(
@@ -196,11 +216,9 @@ export class CartService {
     cartId: string,
     expand?: string[]
   ): Promise<CartApiResponse> {
-    const client = await this.getClient()
+    const carts = await this.myCarts()
     try {
-      const response = await client
-        .me()
-        .carts()
+      const response = await carts
         .withId({ ID: cartId })
         .get(expand && { queryArgs: { expand } })
         .execute()
@@ -333,7 +351,7 @@ export class CartService {
     expectedVersion?: number,
     known?: KnownCartVersion
   ): Promise<unknown> {
-    const client = await this.getClient()
+    const carts = await this.myCarts()
 
     const cartVersion =
       expectedVersion ?? known?.version ?? (await this.getCartVersion(cartId))
@@ -344,9 +362,7 @@ export class CartService {
 
     const send = async (version: number) =>
       (
-        await client
-          .me()
-          .carts()
+        await carts
           .withId({ ID: cartId })
           .post({
             body: { version, actions: validatedActions },
@@ -476,11 +492,16 @@ export class CartService {
     const currentLanguage = await this.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const country = resolveCountryFromLanguage(currentLanguage)
-    const client = await this.getClient()
+    // Before the cart is made, so a key that names no Store fails naming the key and the language; a read that fails
+    // otherwise leaves it to the cart call
+    await this.stores.getStore(currentLanguage, true).catch((error) => {
+      if (isNotFoundError(error.cause)) {
+        throw error
+      }
+    })
+    const carts = await this.myCarts()
 
-    const response = await client
-      .me()
-      .carts()
+    const response = await carts
       .post({
         body: {
           currency,
@@ -1026,8 +1047,7 @@ export class CartService {
       if (actions.every((a) => CartUpdateActionSchema.safeParse(a).success)) {
         return this.updateCartWithActionsRaw(cartId, actions, cart.version)
       }
-      const response = await this.serverClientService
-        .getClient()
+      const response = await this.inStore(this.serverClientService.getClient())
         .carts()
         .withId({ ID: cartId })
         .post({
@@ -1179,18 +1199,16 @@ export class CartService {
   }
 
   /**
-   * Get the customer's active cart
+   * Get the customer's active cart in the language's Store
    * @returns The active cart, or null if no active cart exists
    */
   async getActiveCart(): Promise<CartResponse | null> {
     const currentLanguage = await this.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
-    const client = await this.getClient()
+    const carts = await this.myCarts()
 
     try {
-      const response = await client
-        .me()
-        .carts()
+      const response = await carts
         .get({
           queryArgs: {
             limit: 1,

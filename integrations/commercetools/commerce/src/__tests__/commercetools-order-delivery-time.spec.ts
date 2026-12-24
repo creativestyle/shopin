@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { OrderService } from '..'
+import { DISCOUNT_EXPAND } from '../schemas/cart'
 
 function order(deliveryTime: unknown) {
   return {
@@ -96,6 +97,10 @@ describe('CommercetoolsOrderService discount codes', () => {
 
     assert.ok(
       requests[0]?.queryArgs?.expand?.includes('discountCodes[*].discountCode')
+    )
+    assert.partialDeepStrictEqual(
+      new Set(requests[0]?.queryArgs?.expand),
+      new Set(DISCOUNT_EXPAND)
     )
     assert.deepEqual(result.discountCodes, [
       { id: 'code-1', code: 'SAVE5', applied: true },

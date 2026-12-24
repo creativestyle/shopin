@@ -81,6 +81,7 @@ function createService(body: unknown) {
     }),
   }
   const cartService = {
+    myCarts: async () => client.me().carts(),
     updateCartWithActions: mock.fn<(...args: unknown[]) => Promise<unknown>>(
       async () => ({})
     ),

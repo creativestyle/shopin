@@ -72,3 +72,48 @@ test(
     assert.equal(shopper.jar.has('payment-id'), false)
   }
 )
+
+/** Each line's full total and, when reduced, what it is charged. */
+const lineTotals = ({ lineItems }) =>
+  lineItems.map(({ total }) => [
+    total.regularPriceInCents,
+    total.discountedPriceInCents,
+  ])
+
+test(
+  'a matching discount is on each line and named with its amount, and goes once the line that triggers it is removed',
+  CASES,
+  async () => {
+    const shopper = await shopperWithItems(9)
+    const second = { productId: 'p-2', quantity: 2 }
+    await shopper.send('post', '/bff/cart/items', second)
+
+    const { body: cart } = await shopper.send(
+      'post',
+      '/bff/cart/discount-code',
+      { code: 'OVER100' }
+    )
+
+    // 10.00 over lines of 90.00 and 20.00, which add up to the total
+    assert.deepEqual(lineTotals(cart), [
+      [9000, 8182],
+      [2000, 1818],
+    ])
+    assert.equal(cart.subtotal.regularPriceInCents, 11000)
+    assert.equal(cart.grandTotal.regularPriceInCents, 8182 + 1818)
+    const [{ name, target, amount }, ...others] = cart.discounts
+    assert.deepEqual(
+      [name, target, amount.regularPriceInCents, others],
+      ['Large basket bonus', 'items', 1000, []]
+    )
+
+    const { body: left } = await shopper.send('delete', '/bff/cart/items', {
+      lineItemId: cart.lineItems[1].id,
+    })
+
+    assert.deepEqual(lineTotals(left), [[9000, undefined]])
+    assert.equal(left.discounts, undefined)
+    assert.equal(left.discountAmount, undefined)
+    assert.equal(left.grandTotal.regularPriceInCents, 9000)
+  }
+)

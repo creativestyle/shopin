@@ -151,6 +151,8 @@ const variantIds = async (
 /** The variant of each line the services asked the fake to add */
 const addedVariants = ({ fake }: Shop) =>
   fake.requests
+    // carts are the Store's: the path without it
+    .map((r) => ({ ...r, path: r.path.replace(/^\/in-store\/key=[^/]+/, '') }))
     .filter((r) => r.method === 'POST' && /^\/(me\/)?carts\/./.test(r.path))
     .map(
       (r) =>

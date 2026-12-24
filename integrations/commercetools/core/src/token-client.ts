@@ -1,6 +1,6 @@
 import { createApiBuilderFromCtpClient } from '@commercetools/platform-sdk'
 import { ClientBuilder } from '@commercetools/ts-client'
-import { COMMERCETOOLS_TIMEOUT_MS, type Client } from './client'
+import type { Client } from './client'
 import { apiHttpClient } from './http-client'
 
 /**
@@ -20,7 +20,6 @@ export function createTokenClient({
     .withExistingTokenFlow(`Bearer ${accessToken}`, { force: true })
     .withHttpMiddleware({
       host: apiUrl,
-      timeout: COMMERCETOOLS_TIMEOUT_MS,
       httpClient: apiHttpClient,
     })
     .build()

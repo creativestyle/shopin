@@ -1,6 +1,8 @@
 import { describe, it, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
+import { classifyAlgoliaError } from '../errors'
 import {
+  ALGOLIA_HOST_TIMEOUT_MS,
   createAlgoliaClient,
   rateLimitRequester,
 } from '../create-algolia-client'
@@ -98,4 +100,46 @@ describe('rateLimitRequester', () => {
     await search
     assert.equal(send.mock.callCount(), 2)
   })
+})
+
+describe('hosts that never answer', () => {
+  afterEach(() => mock.timers.reset())
+
+  /** A host that lets each send run into the timeout it was given, as Node's requester does. */
+  const silent = (part: 'connectTimeout' | 'responseTimeout') =>
+    mock.fn(
+      (sent: typeof request) =>
+        new Promise<Answer>((resolve) =>
+          setTimeout(
+            () => resolve({ ...answer(0), isTimedOut: true }),
+            sent[part]
+          )
+        )
+    )
+
+  for (const part of ['connectTimeout', 'responseTimeout'] as const) {
+    it(`end a search after the ${part} of four hosts, each time`, async () => {
+      mock.timers.enable({ apis: ['setTimeout'] })
+      const send = silent(part)
+      const { client } = createAlgoliaClient(
+        { appId: 'APP', searchApiKey: 'key', indexName: 'products' },
+        { send } as Requester
+      )
+      // The second search starts with all four hosts marked as timed out
+      for (const sends of [4, 8]) {
+        let error: unknown
+        void client
+          .searchSingleIndex({ indexName: 'products' })
+          .catch((e: unknown) => (error = e))
+        for (let host = 1; host <= 4; host++) {
+          await settle()
+          assert.equal(error, undefined)
+          mock.timers.tick(ALGOLIA_HOST_TIMEOUT_MS)
+        }
+        await settle()
+        assert.equal(classifyAlgoliaError(error), 'timeout')
+        assert.equal(send.mock.callCount(), sends)
+      }
+    })
+  }
 })
