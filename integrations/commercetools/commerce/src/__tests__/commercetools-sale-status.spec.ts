@@ -161,6 +161,7 @@ describe('CommercetoolsCartService.addToCart refused', () => {
       },
     }))
     const client = {
+      inStoreKeyWithStoreKeyValue: (): unknown => client,
       me: () => ({ carts: () => ({ withId: () => ({ post }) }) }),
     }
     // The stock check has tests of its own
@@ -225,6 +226,7 @@ describe('CommercetoolsCartService.addLineItems', () => {
       },
     }))
     const client = {
+      inStoreKeyWithStoreKeyValue: (): unknown => client,
       me: () => ({ carts: () => ({ withId: () => ({ post }) }) }),
     }
     mock.method(

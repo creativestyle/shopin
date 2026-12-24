@@ -160,13 +160,19 @@ function createService({
   const userClient = {
     me: () => ({ orders: () => ({ withId: () => ({ get: meGet }) }) }),
   }
-  const serverClient = { orders: () => ({ withId }) }
+  const inStore = mock.fn<(store: unknown) => unknown>(() => ({
+    orders: () => ({ withId }),
+  }))
+  const serverClient = {
+    orders: () => ({ withId }),
+    inStoreKeyWithStoreKeyValue: inStore,
+  }
   const service = new OrderService(
     { getClient: async () => userClient } as never,
     { getClient: () => serverClient } as never,
     { getCurrentLanguage: () => 'en-US' } as never
   )
-  return { service, meGet, post, withId }
+  return { service, meGet, post, withId, inStore }
 }
 
 const request = {
@@ -197,6 +203,26 @@ describe('commercetools OrderService.createReturn', () => {
       },
     ])
     assert.equal(order.returnItems[0]?.status, 'requested')
+  })
+
+  it("adds the return in the order's own Store, whatever the language; in none for an order without one", async () => {
+    const german = createService({
+      read: async () => ({
+        ...rawOrder(),
+        store: { typeId: 'store', key: 'eu-store' },
+      }),
+    })
+    const old = createService()
+
+    await german.service.createReturn('order-1', 4, request)
+    await old.service.createReturn('order-1', 4, request)
+
+    assert.deepEqual(
+      german.inStore.mock.calls.map((c) => c.arguments),
+      [[{ storeKey: 'eu-store' }]]
+    )
+    assert.equal(old.inStore.mock.callCount(), 0)
+    assert.equal(old.post.mock.callCount(), 1)
   })
 
   it('writes nothing to an order the customer cannot read', async () => {
