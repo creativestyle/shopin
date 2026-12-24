@@ -4,11 +4,11 @@ import { notFound } from 'next/navigation'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages } from 'next-intl/server'
 import { DM_Sans } from 'next/font/google'
-import { Toaster } from 'sonner'
 import { AddToCartModalProvider } from '@/features/cart/cart-add-to-cart-modal-provider'
 import { StoreConfigProvider } from '@/features/store-config/store-config-provider'
 import { getStoreConfig } from '@/features/store-config/get-store-config-server'
 import { SkipToContent } from '@/components/layout/skip-to-content'
+import { Toaster } from '@/components/ui/toaster'
 import { QueryProvider } from '../../query-provider'
 import { DemoDisclaimerModalWrapper } from './demo-disclaimer-modal-wrapper'
 import { ConsentProvider } from '@/features/cookie-consent/consent-provider'
@@ -118,7 +118,7 @@ export default async function LocaleLayout({
                   <div className='container-type-inline-size flex min-h-screen flex-col'>
                     {children}
                   </div>
-                  <Toaster position='bottom-right' />
+                  <Toaster />
                   <DemoDisclaimerModalWrapper />
                   <CookieConsent />
                   <DemoTrackingTagsWrapper />
