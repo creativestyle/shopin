@@ -50,7 +50,7 @@ const stores = (
 /** The variant of each line the BFF asked the fake to add */
 const addedVariants = (requests: FakeRequest[]) =>
   requests
-    .filter((r) => r.method === 'POST' && /^\/(me\/)?carts\/./.test(r.path))
+    .filter((r) => r.method === 'POST' && /\/carts\/./.test(r.path))
     .map(
       (r) =>
         (r.body as { actions: { variantId?: number }[] }).actions[0]?.variantId

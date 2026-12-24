@@ -1078,6 +1078,15 @@ export async function readPageHeadings(page: Page): Promise<string[]> {
   return layout.pageHeadings(page).allTextContents()
 }
 
+/** Checks `heading` is the page's only level-1 heading and holds the focus. */
+export async function expectOnlyPageHeadingFocused(
+  page: Page,
+  heading: Locator
+) {
+  await expect(layout.pageHeadings(page)).toHaveCount(1)
+  await expect(heading).toBeFocused()
+}
+
 /** Checks the shopper is on the home page, not a not-found page; with `headings`, showing exactly these. */
 export async function expectHomePage(page: Page, headings?: string[]) {
   await expect(page).toHaveURL(atPath(ROUTES.home))
@@ -1541,10 +1550,15 @@ export async function sendSignUpForm(page: Page, account: Account) {
   await authPages.signUpButton(page).click()
 }
 
+/** Fills and sends the sign-up form and waits for the page asking to confirm the e-mail. */
+export async function register(page: Page, account: Account) {
+  await sendSignUpForm(page, account)
+  await authPages.confirmEmail(page).waitFor()
+}
+
 /** Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in. */
 export async function registerAndConfirm(page: Page, account: Account) {
-  await sendSignUpForm(page, account)
-
+  await register(page, account)
   await authPages.confirmEmail(page).click()
   await expect(page).toHaveURL(atPath(ROUTES.signIn))
   await expect(authPages.emailVerified(page)).toBeVisible()
@@ -1651,18 +1665,72 @@ export const accountPages = {
       exact: true,
     }),
   myDataHeading: (page: Page) => h1(page, t('account.myAccount.myDataLabel')),
-  /** The submit button of My Data's password tab. */
+  /** The submit button of My Data's password section. */
   changePassword: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('account.myAccount.changePassword.submitButtonLabel'),
       exact: true,
     }),
-  /** The selected tab of My Data: personalDataLabel, addressesLabel or changePasswordLabel. */
-  myDataTab: (page: Page, labelKey: string) =>
-    page.getByRole('tab', {
-      name: t(`account.myAccount.${labelKey}`),
-      selected: true,
-    }),
+  /** A section's link in My Data's navigation, which is named after the page's heading. */
+  myDataSection: (page: Page, section: MyDataSection) =>
+    page
+      .getByRole('navigation', {
+        name: t('account.myAccount.myDataLabel'),
+        exact: true,
+      })
+      .getByRole('link', {
+        name: t(`account.myAccount.${section}`),
+        exact: true,
+      }),
+  /** My Data's level-1 and level-2 headings, in page order. */
+  myDataOutline: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('heading', { level: 1 })
+      .or(layout.main(page).getByRole('heading', { level: 2 })),
+}
+
+/** My Data's sections, by their label key: the route each one opens and a control only its content shows. */
+const MY_DATA_SECTIONS = {
+  personalDataLabel: {
+    route: ROUTES.accountMyData,
+    content: (page: Page) => contactData.edit(page),
+  },
+  addressesLabel: {
+    route: ROUTES.accountAddresses,
+    content: (page: Page) => addressBook.add(page),
+  },
+  changePasswordLabel: {
+    route: ROUTES.accountChangePassword,
+    content: (page: Page) => accountPages.changePassword(page),
+  },
+}
+
+type MyDataSection = keyof typeof MY_DATA_SECTIONS
+
+/** Opens a My Data section from My Data's navigation and waits for its route. */
+export async function openMyDataSection(page: Page, section: MyDataSection) {
+  await accountPages.myDataSection(page, section).click()
+  await expect(page).toHaveURL(atPath(MY_DATA_SECTIONS[section].route))
+}
+
+/** Checks My Data shows `section`: its content and title, its link alone marked as the current page, and the outline "My Data" then the section's heading. */
+export async function expectMyDataSection(page: Page, section: MyDataSection) {
+  const label = t(`account.myAccount.${section}`)
+  await expect(MY_DATA_SECTIONS[section].content(page)).toBeVisible()
+  await expect(page).toHaveTitle(pageTitle(label))
+  for (const key of Object.keys(MY_DATA_SECTIONS) as MyDataSection[]) {
+    const link = accountPages.myDataSection(page, key)
+    if (key === section) {
+      await expect(link).toHaveAttribute('aria-current', 'page')
+    } else {
+      await expect(link).not.toHaveAttribute('aria-current')
+    }
+  }
+  await expect(accountPages.myDataOutline(page)).toHaveText([
+    t('account.myAccount.myDataLabel'),
+    label,
+  ])
 }
 
 /** My Data's contact data: a card listing the customer's details, edited in a sheet. */
@@ -1685,6 +1753,11 @@ export const contactData = {
   save: (page: Page) =>
     contactData.sheet(page).getByRole('button', {
       name: t('account.myAccount.save'),
+      exact: true,
+    }),
+  close: (page: Page) =>
+    contactData.sheet(page).getByRole('button', {
+      name: t('common.close'),
       exact: true,
     }),
   /** A value the card lists, such as the first name. */
@@ -1783,15 +1856,24 @@ export const addressBook = {
       }),
       exact: true,
     }),
-  /** The card's confirmation of a delete. */
-  confirmDelete: (page: Page, address: Address) =>
-    addressBook
-      .card(page, address)
-      .getByRole('alertdialog')
-      .getByRole('button', {
-        name: t('account.myAccount.addresses.delete'),
-        exact: true,
+  /** The modal that asks to confirm a saved address's delete, named after the address. */
+  removal: (page: Page, address: Address) =>
+    page.getByRole('alertdialog', {
+      name: t('account.myAccount.addresses.deleteConfirmation', {
+        addressLabel: savedAddressName(address),
       }),
+      exact: true,
+    }),
+  confirmDelete: (page: Page, address: Address) =>
+    addressBook.removal(page, address).getByRole('button', {
+      name: t('account.myAccount.addresses.delete'),
+      exact: true,
+    }),
+  cancelDelete: (page: Page, address: Address) =>
+    addressBook.removal(page, address).getByRole('button', {
+      name: t('account.myAccount.cancel'),
+      exact: true,
+    }),
   /** The card's button that makes the address the default one of this kind. */
   setDefault: (page: Page, address: Address, kind: DefaultKind) =>
     addressBook.card(page, address).getByRole('button', {
@@ -1855,7 +1937,7 @@ export async function deleteSavedAddress(page: Page, address: Address) {
   await expect(addressBook.card(page, address)).toHaveCount(0)
 }
 
-/** Changes the password on My Data's password tab; the storefront then signs the customer out to sign-in. */
+/** Changes the password on My Data's password section; the storefront then signs the customer out to sign-in. */
 export async function changePassword(
   page: Page,
   currentPassword: string,
@@ -1955,6 +2037,16 @@ export const checkoutPages = {
   /** The product links of the summary, one per cart line. */
   orderSummaryItems: (page: Page) =>
     checkoutPages.orderSummary(page).getByRole('link'),
+  /** The button that shows the `count` lines a long summary holds back at first (desktop). */
+  showMoreItems: (page: Page, count: number) =>
+    checkoutPages.orderSummary(page).getByRole('button', {
+      name: t('cart.moreProductsCount', { count }),
+    }),
+  /** The button that scrolls the summary's list to its end, while that end is out of view. */
+  scrollToLastItem: (page: Page) =>
+    checkoutPages.orderSummary(page).getByRole('button', {
+      name: t('cart.addToCartModal.moreProducts'),
+    }),
   /** The summary's shipping row with a shipping discount: the full price struck through, then the reduced one. */
   summaryDiscountedShipping: (page: Page) =>
     checkoutPages.orderSummary(page).getByText(discountedShippingRowText()),
@@ -2566,6 +2658,8 @@ export const authSubpages = {
     h1(page, t('account.forgotPassword.successTitle')),
   forgotPasswordSuccessDescription: (page: Page) =>
     page.getByText(t('account.forgotPassword.successDescription')),
+  registrationSuccess: (page: Page) =>
+    h1(page, t('account.registrationSuccess.title')),
   verifyEmailTokenRequired: (page: Page) =>
     page.getByText(t('account.registrationSuccess.errors.tokenRequired')),
 }

@@ -40,9 +40,7 @@ describe(
     const cartCustomers = (from: number) =>
       shop.fake.requests
         .slice(from)
-        .filter(
-          (r) => r.method === 'POST' && /^\/(me\/)?carts(\?|$)/.test(r.path)
-        )
+        .filter((r) => r.method === 'POST' && /\/carts(\?|$)/.test(r.path))
         .map((r) => r.customerId)
 
     it("names a signed-in member's groups", async () => {

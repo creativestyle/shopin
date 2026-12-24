@@ -6,6 +6,8 @@ NestJS module that provides the mock commerce of the SHOPin storefront accelerat
 
 Implements the commerce port, like `@integrations/commercetools-commerce`. Its product search also serves the shop's search when no search integration is configured. Customers and sessions live in `@integrations/mock-core`, shared with `@integrations/mock-auth`; at sign-in the guest's carts and orders move to the customer through `onSignIn` there, a cart joining theirs by `mergeGuestCart`; at sign-up the account gets a copy of the guest's carts through `onSignUp`.
 
+The mock answers 404 for a product or category slug it does not hold, and a product under the slug it was asked for. It keeps no list of its slugs but knows how it builds them (`src/generators/shopin-held-slugs.ts`), the same in every language and after a restart: a product is `<adjective>-<material>-<product>` in faker's words (`sleek-bamboo-chair`), a fixture named below (but not `e2e-discontinued-product`: its page answers 404, as commercetools does for a product it no longer sells), `e2e-regular-product`, `e2e-discounted-product` or a product id, which cart and order lines link by; a category is a link of the main navigation (`beauty-0`), a department (`beauty`), an adjective and a department (`sleek-beauty`), a fixture or `women`. A new fixture needs its slug in that file.
+
 A search term starting with `zzz` finds nothing, so tests can reach the empty search state.
 
 A few products carry search keywords per language, the way a merchant adds them to a product in the commerce platform's back office (`SEARCH_CATALOGUE`). The search finds them by the start of a word of their name or of one of their keywords in the request's language, never by a keyword of another language, and a term that finds one of them finds only these, in a fixed order. So a name and its keyword find the same products:
@@ -31,17 +33,17 @@ Store-specific product data is `STORE_PRODUCT_DATA` in `src/generators/shopin-st
 
 Prices per currency are `CURRENCY_PRICES` in `src/generators/shopin-currency-prices.ts`; its three products are the only ones listed on `e2e-currency-prices`, so its price range, price sort and sale filter are theirs (the commerce contract suite checks them there, in en-US and de-DE). In USD `e2e-currency-priced-lamp` costs 15.00, `e2e-currency-priced-chair` 49.00 reduced to 39.00 and `e2e-currency-priced-desk` 99.00; in EUR the lamp costs 129.00, the chair 45.00 and the desk 59.00 reduced to 19.00, a discount that moves it past the chair. So en-US ranges from 15.00 to 99.00, sorts lamp, chair, desk and has the chair on sale; de-DE ranges from 19.00 to 129.00, sorts desk, chair, lamp and has the desk on sale. Unsorted, both list chair, lamp, desk, in neither currency's price order. Their product pages show the same prices, the discounted one with its discount badge (-20% for the chair in USD, -68% for the desk in EUR); their cart lines cost 10.00, as every other.
 
-The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.service.ts`, matched exactly as written; any other code is refused as invalid. Each kind of discount comes off only what it names, at most all of it, as a commercetools cart discount's target does:
+The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.service.ts`, matched exactly as written; any other code is refused as invalid. Each kind of discount comes off only what it names, at most all of it, as a commercetools cart discount's target does. The cart names each discount in `discounts` with what it took off, and a discount off the items is spread over the lines' `total` by their price:
 
-| Code                                      | Discount                                                                                         |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `SAVE10`                                  | 10.00 off the items                                                                              |
-| `SAVE5`                                   | 5.00 off the items                                                                               |
-| `OVER100`                                 | 10.00 off the items while they sum to 100.00 or more; fewer items make it stop applying          |
-| `MEMBERS10`                               | 10.00 off the items for customers in the group `mock-members`, `notApplicable` for others        |
-| `ORDER5`                                  | 5.00 off the total, items and shipping together (`discountOnTotal`)                              |
-| `SHIP2`                                   | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
-| `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
+| Code                                      | Name                 | Discount                                                                                         |
+| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------ |
+| `SAVE10`                                  | Summer sale          | 10.00 off the items                                                                              |
+| `SAVE5`                                   | Newsletter thank-you | 5.00 off the items                                                                               |
+| `OVER100`                                 | Large basket bonus   | 10.00 off the items while they sum to 100.00 or more; fewer items make it stop applying          |
+| `MEMBERS10`                               | Members' offer       | 10.00 off the items for customers in the group `mock-members`, `notApplicable` for others        |
+| `ORDER5`                                  | Welcome offer        | 5.00 off the total, items and shipping together (`discountOnTotal`)                              |
+| `SHIP2`                                   | Cheaper shipping     | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
+| `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | -                    | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
 
 Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
 
@@ -65,6 +67,8 @@ process: restore it after the test. `POST /bff/mock-commerce/customers/<customer
 `{ "customerGroupIds": ["mock-members"] }` replaces the customer's groups, `[]` for none; the id is the `id` of
 `GET /bff/customer/me`. No shopper request sets a group. A code limited to a group a customer left stops applying at the
 next change of their cart.
+`POST /bff/mock-commerce/orders/missing-price/<cart id>` has that cart's order refused for a missing price from then on,
+as when a price goes after the payment started (`removeCartPrice`).
 
 ## Service Provider
 

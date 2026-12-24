@@ -303,14 +303,14 @@ function testDataAddress(email: string, address: Address = TEST_DATA.address) {
   return { ...fields, country: countryCode, email }
 }
 
-/** Saves the test-data address with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address. */
+/** Saves the test-data address (or `address`) with `email` to the signed-in customer's address book; `asDefault` makes it the default billing and shipping address. */
 export async function saveAddress(
   page: Page,
   email: string,
-  { asDefault = false } = {}
+  { asDefault = false, address = TEST_DATA.address } = {}
 ) {
   await bffApi(page.context().request).post('customer/me/addresses', {
-    ...testDataAddress(email),
+    ...testDataAddress(email, address),
     isDefaultBilling: asDefault,
     isDefaultShipping: asDefault,
   })
@@ -377,9 +377,12 @@ function refuseOrderUnlessAllowed() {
   }
 }
 
-/** A prepared checkout placed from the review step: the shopper is on the payment integration's page. */
-export async function placeOrderToPaymentPage(page: Page) {
-  await prepareCheckout(page)
+/** A prepared checkout placed from the review step: the shopper is on the payment integration's page. `keepCart` orders the cart's own lines instead. */
+export async function placeOrderToPaymentPage(
+  page: Page,
+  { keepCart = false } = {}
+) {
+  await prepareCheckout(page, { keepCart })
   await openRoute(page, ROUTES.checkoutStep('review'))
   await checkoutPages.acceptTerms(page).check()
   await checkoutPages.buyNow(page).click()

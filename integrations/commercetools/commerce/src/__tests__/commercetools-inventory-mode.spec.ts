@@ -6,6 +6,7 @@ import {
   CartInventoryMode,
   resolveInventoryMode,
 } from '../config/inventory-mode'
+import { descriptor } from '../descriptor'
 
 /** A CartService whose shopper creates carts; the options, if given, as the shop config has them. */
 function createService(options?: Record<string, unknown>) {
@@ -24,6 +25,7 @@ function createService(options?: Record<string, unknown>) {
     }),
   }))
   const shopper = { me: () => ({ carts: () => ({ post: posts }) }) }
+  Object.assign(shopper, { inStoreKeyWithStoreKeyValue: () => shopper })
   const service = new CartService(
     { getClient: async () => shopper } as never,
     { getClient: () => ({}) } as never,
@@ -39,6 +41,7 @@ function createService(options?: Record<string, unknown>) {
 describe('commercetools inventoryMode option', () => {
   it('is ReserveOnOrder when the shop config names none, and the named mode otherwise', () => {
     assert.equal(resolveInventoryMode(undefined), 'ReserveOnOrder')
+    assert.equal(descriptor.options.inventoryMode?.default, 'ReserveOnOrder')
     assert.equal(resolveInventoryMode('TrackOnly'), 'TrackOnly')
     assert.equal(resolveInventoryMode('None'), 'None')
   })

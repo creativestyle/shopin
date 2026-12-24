@@ -18,6 +18,7 @@ import {
 } from '@core/contracts/cart/cart'
 import { isOverAssigned } from '@core/contracts/cart/shipping-split'
 import type {
+  AppliedDiscountResponse,
   CartResponse,
   DiscountCodeResponse,
   SetCartFieldsRequest,
@@ -87,9 +88,10 @@ export const cartStore = new Map<string, CartResponse>()
 
 /** Every write is a new version and re-evaluates the codes, as on commercetools. Stock is read, never stored. */
 export function saveCart(cart: CartResponse) {
+  const priced = withDiscountCodes(cart, cart.discountCodes ?? [])
   cartStore.set(cart.id, {
-    ...withDiscountCodes(cart, cart.discountCodes ?? []),
-    lineItems: cart.lineItems.map((line) => {
+    ...priced,
+    lineItems: priced.lineItems.map((line) => {
       const stored = { ...line }
       delete stored.maxQuantity
       return stored
@@ -99,6 +101,8 @@ export function saveCart(cart: CartResponse) {
 }
 // Cart id -> owner: the customer once known, the guest session before
 export const cartOwnerStore = new Map<string, string>()
+// Cart id -> its store, named by the language: each language has a store of its own here
+const cartStoreNames = new Map<string, string>()
 
 /**
  * Fixture codes covering each outcome. Anything unlisted is treated as invalid. As on commercetools, a code matches
@@ -109,6 +113,8 @@ export const cartOwnerStore = new Map<string, string>()
 export const MOCK_DISCOUNT_CODES: Record<
   string,
   | {
+      // The discount's name, the same in every language, as the mock's product names
+      name: string
       discountInCents: number
       // What it comes off, as a commercetools cart discount's target: lineItems, shipping or totalPrice
       target?: 'items' | 'shipping' | 'total'
@@ -118,16 +124,24 @@ export const MOCK_DISCOUNT_CODES: Record<
     }
   | { reason: NonNullable<DiscountCodeResponse['reason']> }
 > = {
-  SAVE10: { discountInCents: 1000 },
-  SAVE5: { discountInCents: 500 },
+  SAVE10: { name: 'Summer sale', discountInCents: 1000 },
+  SAVE5: { name: 'Newsletter thank-you', discountInCents: 500 },
   // Applies while the items sum to 100.00 or more; fewer items make it stop applying
-  OVER100: { discountInCents: 1000, minSubtotalInCents: 10000 },
+  OVER100: {
+    name: 'Large basket bonus',
+    discountInCents: 1000,
+    minSubtotalInCents: 10000,
+  },
   // For customers in this group only; leaving it makes the code stop applying at the next cart change
-  MEMBERS10: { discountInCents: 1000, customerGroupId: 'mock-members' },
+  MEMBERS10: {
+    name: "Members' offer",
+    discountInCents: 1000,
+    customerGroupId: 'mock-members',
+  },
   // Off the shipping price, once a delivery method is chosen
-  SHIP2: { discountInCents: 200, target: 'shipping' },
+  SHIP2: { name: 'Cheaper shipping', discountInCents: 200, target: 'shipping' },
   // Off items and shipping together
-  ORDER5: { discountInCents: 500, target: 'total' },
+  ORDER5: { name: 'Welcome offer', discountInCents: 500, target: 'total' },
   INACTIVE: { reason: 'inactive' },
   EXPIRED: { reason: 'outOfPeriod' },
   // commercetools refuses a code before its validFrom with reason "TimeRangeNonApplicable", and holds it as "NotValid"
@@ -148,12 +162,32 @@ const isOwnerInGroup = (cartId: string, groupId: string) =>
     groupId
   ) ?? false
 
+/** The lines with their totals, `cents` spread by price: each share is rounded on what is left, so no cent is lost. */
+function withLineTotals(cart: CartResponse, cents: number) {
+  let discountLeft = cents
+  let priceLeft = cart.subtotal.regularPriceInCents
+  return cart.lineItems.map((line) => {
+    const price = line.price.regularPriceInCents * line.quantity
+    const share =
+      priceLeft > 0 ? Math.round((discountLeft * price) / priceLeft) : 0
+    discountLeft -= share
+    priceLeft -= price
+    return {
+      ...line,
+      total: {
+        ...createShopinPrice(price, cart.currency),
+        ...(share > 0 && { discountedPriceInCents: price - share }),
+      },
+    }
+  })
+}
+
 /** The cart with these codes, each applied or not with its reason; each discount at most what it comes off. */
 function withDiscountCodes(
   cart: CartResponse,
   codes: Pick<DiscountCodeResponse, 'id' | 'code'>[]
 ): CartResponse {
-  const offered = { items: 0, shipping: 0, total: 0 }
+  const offered: AppliedDiscountResponse[] = []
   const evaluated = codes.map(({ id, code }): DiscountCodeResponse => {
     const fixture = mockDiscountCode(code)
     if (fixture && 'reason' in fixture) {
@@ -168,35 +202,58 @@ function withDiscountCodes(
     ) {
       return { id, code, applied: false, reason: 'notApplicable' }
     }
-    offered[fixture.target ?? 'items'] += fixture.discountInCents
+    offered.push({
+      id: `mock-cart-discount-${code}`,
+      name: fixture.name,
+      target: fixture.target ?? 'items',
+      amount: createShopinPrice(fixture.discountInCents, cart.currency),
+    })
     return { id, code, applied: true }
   })
   // As on commercetools, where "negative values are rounded to zero" (https://docs.commercetools.com/api/projects/cartDiscounts)
   const subtotal = cart.subtotal.regularPriceInCents
   const shippingPrice = cart.shippingInfo?.price.regularPriceInCents ?? 0
-  const items = Math.min(offered.items, subtotal)
-  const shipping = Math.min(offered.shipping, shippingPrice)
   // A split's shipping has no single price to reduce, but the total still covers it
-  const total = Math.min(
-    offered.total,
-    subtotal - items + shippingInCents(cart) - shipping
-  )
+  const left = {
+    items: subtotal,
+    shipping: shippingPrice,
+    total: subtotal + shippingInCents(cart),
+  }
+  const taken = { items: 0, shipping: 0, total: 0 }
+  const discounts: AppliedDiscountResponse[] = []
+  // The total last: it takes from what the others left
+  for (const target of ['items', 'shipping', 'total'] as const) {
+    for (const discount of offered.filter((d) => d.target === target)) {
+      const cents = Math.min(discount.amount.regularPriceInCents, left[target])
+      if (cents > 0) {
+        taken[target] += cents
+        left.total -= cents
+        if (target !== 'total') {
+          left[target] -= cents
+        }
+        const amount = createShopinPrice(cents, cart.currency)
+        discounts.push({ ...discount, amount })
+      }
+    }
+  }
   const priced = (cents: number) =>
     cents > 0 ? createShopinPrice(cents, cart.currency) : undefined
-  const discountAmount = priced(items + shipping + total)
+  const discountAmount = priced(taken.items + taken.shipping + taken.total)
   const shippingInfo = cart.shippingInfo && {
     ...cart.shippingInfo,
     price: {
       ...cart.shippingInfo.price,
       discountedPriceInCents:
-        shipping > 0 ? shippingPrice - shipping : undefined,
+        taken.shipping > 0 ? shippingPrice - taken.shipping : undefined,
     },
   }
   return {
     ...cart,
+    lineItems: withLineTotals(cart, taken.items),
     discountCodes: evaluated.length > 0 ? evaluated : undefined,
+    discounts: discounts.length > 0 ? discounts : undefined,
     discountAmount,
-    discountOnTotal: priced(total),
+    discountOnTotal: priced(taken.total),
     shippingInfo,
     grandTotal: computeGrandTotal({ ...cart, discountAmount }),
   }
@@ -238,7 +295,7 @@ function mergeLineItems(target: CartResponse, source: CartResponse) {
   return { ...merged, lineItems: [...merged.lineItems, ...add] }
 }
 
-/** The guest's carts join the customer's by the project's rule (`mergeGuestCart`); a cart in a new currency becomes theirs. */
+/** The guest's carts join the customer's by the project's rule (`mergeGuestCart`), store by store; one of a store they have no cart in becomes theirs. */
 export function moveGuestCartsToCustomer(
   guestSessionId: string,
   customerId: string
@@ -246,15 +303,16 @@ export function moveGuestCartsToCustomer(
   const owner = customerOwner(customerId)
   for (const guestCartId of ownCartIds(guestOwner(guestSessionId))) {
     const guestCart = cartStore.get(guestCartId)!
-    const customerCart = ownCartIds(owner)
-      .map((cartId) => cartStore.get(cartId)!)
-      .filter(({ currency }) => currency === guestCart.currency)
+    const customerCartId = ownCartIds(owner)
+      .filter(
+        (id) => cartStoreNames.get(id) === cartStoreNames.get(guestCartId)
+      )
       .at(-1)
-    if (!customerCart) {
+    if (!customerCartId) {
       cartOwnerStore.set(guestCartId, owner)
       continue
     }
-    saveCart(mergeLineItems(customerCart, guestCart))
+    saveCart(mergeLineItems(cartStore.get(customerCartId)!, guestCart))
     cartStore.delete(guestCartId)
     cartOwnerStore.delete(guestCartId)
   }
@@ -294,6 +352,7 @@ export function copyGuestCartsToCustomer(
       })
     )
     cartOwnerStore.set(cartId, customerOwner(customerId))
+    cartStoreNames.set(cartId, cartStoreNames.get(guestCartId)!)
   }
 }
 
@@ -361,12 +420,19 @@ export class CartService {
     { withInventory = true }: GetCartOptions = {}
   ): Promise<CartResponse> {
     const cart = cartStore.get(cartId)
-    if (!cart) {
+    // A cart of another store is not found, as on commercetools
+    if (!cart || !this.isOfThisStore(cartId)) {
       this.logger.warn({ cartId }, 'Cart not found')
       throw new NotFoundException(`Cart not found: ${cartId}`)
     }
     return CartResponseSchema.parse(
       withInventory ? withLineStock(() => this.mockApi.getFaker(), cart) : cart
+    )
+  }
+
+  private isOfThisStore(cartId: string): boolean {
+    return (
+      cartStoreNames.get(cartId) === this.languageProvider.getCurrentLanguage()
     )
   }
 
@@ -418,6 +484,7 @@ export class CartService {
       splittable: true,
     }
     cartStore.set(cartId, cart)
+    cartStoreNames.set(cartId, currentLanguage)
     const owner = await this.sessionService.getOwner()
     if (owner) {
       cartOwnerStore.set(cartId, owner)
@@ -609,8 +676,10 @@ export class CartService {
     if (!customerId) {
       return null
     }
-    // Newest cart the customer owns, as commercetools' activeCart
-    const activeCartId = ownCartIds(customerOwner(customerId)).at(-1)
+    // Newest cart the customer owns in this store, as commercetools' activeCart
+    const activeCartId = ownCartIds(customerOwner(customerId))
+      .filter((cartId) => this.isOfThisStore(cartId))
+      .at(-1)
     return activeCartId ? this.getCart(activeCartId) : null
   }
 

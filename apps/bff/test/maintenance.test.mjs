@@ -9,7 +9,7 @@ import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
 import { onlyTheMock } from './support/mock-shop.mjs'
-import { browser } from './support/browser.mjs'
+import { browser, readyToPay } from './support/browser.mjs'
 
 const key = () => randomBytes(32).toString('base64')
 Object.assign(process.env, {
@@ -79,11 +79,7 @@ async function shopperReadyToPay() {
   const atOpen = shopper(open)
   const atClosed = shopper(closed, atOpen.jar)
   await atOpen.send('post', '/bff/cart/items', { productId: 'p-1' })
-  await atOpen.send('put', '/bff/payment/method', {
-    paymentMethodId: 'invoice',
-    provider: 'mocked',
-    paymentMethodName: 'Invoice',
-  })
+  await readyToPay(atOpen.send)
   return { atOpen, atClosed }
 }
 
