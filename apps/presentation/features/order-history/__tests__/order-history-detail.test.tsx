@@ -48,6 +48,7 @@ const order: OrderResponse = {
       name: 'Blue Shirt',
       quantity: 1,
       price,
+      total: price,
     },
     {
       id: 'line-2',
@@ -55,6 +56,7 @@ const order: OrderResponse = {
       name: 'Red Shoes',
       quantity: 2,
       price,
+      total: { ...price, regularPriceInCents: 4000 },
     },
   ],
   subtotal: price,
@@ -227,6 +229,12 @@ describe('OrderHistoryDetail', () => {
         {
           ...order.lineItems[1],
           price: { ...price, discountedPriceInCents: 1500 },
+          // Less than two reduced units: a cart discount on top
+          total: {
+            ...price,
+            regularPriceInCents: 4000,
+            discountedPriceInCents: 2800,
+          },
         },
       ],
     }
@@ -237,7 +245,10 @@ describe('OrderHistoryDetail', () => {
     ).getAllByRole('listitem')
     const total = valueOf(line, 'orderHistory.lineTotal')
     expect(total.querySelector('del')).toHaveTextContent('€40.00')
-    expect(total.querySelector('ins')).toHaveTextContent('€30.00')
+    expect(total.querySelector('ins')).toHaveTextContent('€28.00')
+    expect(total.querySelector('ins')?.parentElement).toHaveClass(
+      'text-primary'
+    )
     expect(line).toHaveTextContent('orderHistory.perUnit €15.00')
   })
 

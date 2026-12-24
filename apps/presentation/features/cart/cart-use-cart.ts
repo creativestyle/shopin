@@ -10,6 +10,7 @@ export function useCart() {
   const {
     data: cart,
     isLoading,
+    isFetchedAfterMount,
     error,
     refetch,
   } = useQuery({
@@ -25,6 +26,7 @@ export function useCart() {
   return {
     cart: cart ?? null,
     isLoading,
+    isFetchedAfterMount,
     error,
     refetch,
   }
