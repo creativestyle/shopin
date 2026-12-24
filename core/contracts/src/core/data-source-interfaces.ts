@@ -55,6 +55,7 @@ import type {
   SetShippingMethodRequest,
 } from '@core/contracts/cart/shipping-method'
 import type {
+  KeptRefusalReason,
   PaymentMethodsQuery,
   PaymentMethodsResponse,
   PaymentResult,
@@ -171,7 +172,10 @@ export interface CartLineInput {
 }
 
 export interface CartService {
-  /** NotFoundException also for a cart that already has its order: for the shop it is gone (no second payment). */
+  /**
+   * A cart is found only in the language that made it: NotFoundException for a cart of another language's store. Also
+   * for a cart that already has its order: for the shop it is gone (no second payment).
+   */
   getCart(cartId: string, options?: GetCartOptions): Promise<CartResponse>
   createCart(): Promise<CartResponse>
   /**
@@ -248,6 +252,7 @@ export interface CartService {
     cartId: string,
     discountCodeId: string
   ): Promise<CartResponse>
+  /** The shopper's newest active cart of the language's store, never another store's. */
   getActiveCart(): Promise<CartResponse | null>
   /** Names `setCartFields` accepts from the shopper; the BFF checks every request against them. */
   readonly writableCartFields: readonly string[]
@@ -413,6 +418,9 @@ export type ConfirmedPayment = {
   status: 'paid' | 'authorized'
 }
 
+/** A confirmed payment that ended in no order, with the reason to keep, if it is one of those kept. */
+export type RefusedPayment = ConfirmedPayment & { refused?: KeptRefusalReason }
+
 /** A cart's order and the id of the payment that paid it (absent when the order recorded none). */
 export type PaidOrder = { order: OrderResponse; paymentId?: string }
 
@@ -429,7 +437,8 @@ export interface PaidOrderService {
    * cart changed after the check is not ordered. ConflictException when the cart changed meanwhile or already has its
    * order. A refusal that will not change (cart gone, an order rule refused, no attempt of that id on the cart, an
    * attempt marked refund due) is a 4xx HttpException such as NotFoundException or UnprocessableEntityException;
-   * anything else is retried.
+   * anything else is retried. An attempt marked with a reason (`refused`) is refused with it in the response, whatever
+   * the cart's total is now.
    */
   createOrder(
     cartId: string,
@@ -439,8 +448,9 @@ export interface PaidOrderService {
    * Marks the cart's attempt of `payment.id` refund due, durably: it is never ordered after this, not even by an order
    * already being created. An attempt that ordered the cart (that order landed first) is left alone, and the cart's
    * order still names it. Repeating it changes nothing; an id with no attempt on the cart is left alone.
+   * `payment.refused` is kept with the mark, for createOrder to answer; a repeated mark never changes it.
    */
-  markRefundDue(cartId: string, payment: ConfirmedPayment): Promise<void>
+  markRefundDue(cartId: string, payment: RefusedPayment): Promise<void>
   /**
    * Records that the payment integration gave `payment` back (`cancelOrRefundPayment` answered), settling its
    * refund-due mark; the attempt stays refund due. Repeating it changes nothing; an attempt not marked refund due is
