@@ -33,16 +33,16 @@ Store-specific product data is `STORE_PRODUCT_DATA` in `src/generators/shopin-st
 
 Prices per currency are `CURRENCY_PRICES` in `src/generators/shopin-currency-prices.ts`; its three products are the only ones listed on `e2e-currency-prices`, so its price range, price sort and sale filter are theirs (the commerce contract suite checks them there, in en-US and de-DE). In USD `e2e-currency-priced-lamp` costs 15.00, `e2e-currency-priced-chair` 49.00 reduced to 39.00 and `e2e-currency-priced-desk` 99.00; in EUR the lamp costs 129.00, the chair 45.00 and the desk 59.00 reduced to 19.00, a discount that moves it past the chair. So en-US ranges from 15.00 to 99.00, sorts lamp, chair, desk and has the chair on sale; de-DE ranges from 19.00 to 129.00, sorts desk, chair, lamp and has the desk on sale. Unsorted, both list chair, lamp, desk, in neither currency's price order. Their product pages show the same prices, the discounted one with its discount badge (-20% for the chair in USD, -68% for the desk in EUR); their cart lines cost 10.00, as every other.
 
-The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.service.ts`, matched exactly as written; any other code is refused as invalid. Each kind of discount comes off only what it names, at most all of it, as a commercetools cart discount's target does:
+The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.service.ts`, matched exactly as written; any other code is refused as invalid. Each kind of discount comes off only what it names, at most all of it, as a commercetools cart discount's target does. The cart names each discount in `discounts` with what it took off, and a discount off the items is spread over the lines' `total` by their price:
 
-| Code                                      | Discount                                                                                         |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `SAVE10`                                  | 10.00 off the items                                                                              |
-| `SAVE5`                                   | 5.00 off the items                                                                               |
-| `OVER100`                                 | 10.00 off the items while they sum to 100.00 or more; fewer items make it stop applying          |
-| `ORDER5`                                  | 5.00 off the total, items and shipping together (`discountOnTotal`)                              |
-| `SHIP2`                                   | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
-| `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
+| Code                                      | Name                 | Discount                                                                                         |
+| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------ |
+| `SAVE10`                                  | Summer sale          | 10.00 off the items                                                                              |
+| `SAVE5`                                   | Newsletter thank-you | 5.00 off the items                                                                               |
+| `OVER100`                                 | Large basket bonus   | 10.00 off the items while they sum to 100.00 or more; fewer items make it stop applying          |
+| `ORDER5`                                  | Welcome offer        | 5.00 off the total, items and shipping together (`discountOnTotal`)                              |
+| `SHIP2`                                   | Cheaper shipping     | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
+| `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | -                    | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
 
 Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
 

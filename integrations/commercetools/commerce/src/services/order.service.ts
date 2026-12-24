@@ -25,6 +25,7 @@ import {
   mapOrdersToResponse,
   ordersWhere,
 } from '../mappers/order'
+import { DISCOUNT_EXPAND } from '../schemas/cart'
 import {
   OrderApiResponseSchema,
   OrdersListApiResponseSchema,
@@ -37,6 +38,7 @@ export class OrderService {
   static readonly ORDER_EXPAND = [
     'lineItems[*].variant',
     'paymentInfo.payments[*]',
+    ...DISCOUNT_EXPAND,
   ] satisfies string[]
 
   // Order detail resolves the shipping method for its deliveryTime custom field, and the applied codes' text

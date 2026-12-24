@@ -55,7 +55,11 @@ import {
   findRejectedDiscountCode,
   toDiscountCodeError,
 } from '../helpers/discount-code'
-import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
+import {
+  CartApiResponseSchema,
+  DISCOUNT_EXPAND,
+  type CartApiResponse,
+} from '../schemas/cart'
 import { isNotFoundError } from '../helpers/is-not-found-error'
 import { isProductNotSoldError } from '../helpers/is-product-not-sold-error'
 import { offeredVariants } from '../helpers/assortment'
@@ -138,6 +142,7 @@ export class CartService {
     'paymentInfo.payments[*]',
     // Required to read the shopper-facing code; CT returns only a reference id otherwise.
     'discountCodes[*].discountCode',
+    ...DISCOUNT_EXPAND,
   ] satisfies string[]
 
   constructor(

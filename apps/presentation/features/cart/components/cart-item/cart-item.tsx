@@ -135,11 +135,7 @@ export function CartItem({ item, stock }: CartItemProps) {
               fractionDigits={item.price.fractionDigits}
               locale={locale}
               stacked
-              variant={
-                item.price.discountedPriceInCents !== undefined
-                  ? 'discount'
-                  : 'regular'
-              }
+              variant={originalPrice !== undefined ? 'discount' : 'regular'}
               className='text-sm font-bold md:text-base'
               originalPriceClassName='text-xs/[1.6] text-gray-500'
             />

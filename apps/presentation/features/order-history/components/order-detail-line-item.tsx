@@ -45,7 +45,7 @@ export const OrderDetailLineItem: FC<OrderDetailLineItemProps> = ({
   const t = useTranslations('orderHistory')
   const tCart = useTranslations('cart')
   const { totalPrice, originalPrice } = calculateItemPrices(item)
-  const isDiscounted = item.price.discountedPriceInCents !== undefined
+  const isDiscounted = originalPrice !== undefined
   const variant = variantOf(item, (key) => labelForAttribute(key, tCart))
   const unitPrice = formatPriceWithPrefix(getUnitPrice(item), locale, {
     currency,

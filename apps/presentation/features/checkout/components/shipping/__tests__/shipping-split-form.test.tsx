@@ -13,6 +13,7 @@ const ADDRESS = {
   email: 'ada@example.com',
 }
 const price = { regularPriceInCents: 1000, currency: 'EUR' }
+const priced = { price, total: price }
 
 let mockCart: CartResponse
 const mockSetSplit = jest.fn()
@@ -57,7 +58,7 @@ function cart(shippingSplit?: CartResponse['shippingSplit']): CartResponse {
   return {
     id: 'cart-1',
     lineItems: [
-      { id: 'line-1', productId: 'p-1', quantity: 3, name: 'Shirt', price },
+      { id: 'line-1', productId: 'p-1', quantity: 3, name: 'Shirt', ...priced },
     ],
     subtotal: price,
     grandTotal: price,

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common'
 import { outOfStockLines } from '@core/contracts/order/order-out-of-stock'
 import { PaidOrderService } from '../services/paid-order.service'
+import { DISCOUNT_EXPAND } from '../schemas/cart'
 
 /** The lines an order was refused for stock, read from its 422; undefined for any other refusal. */
 const linesOf = (error: unknown) =>
@@ -155,6 +156,11 @@ describe('commercetools PaidOrderService.findOrder', () => {
     }
     assert.equal(queryArgs.where, 'cart(id="cart-1")')
     assert.ok(queryArgs.expand.includes('paymentInfo.payments[*]'))
+    // The confirmation names the discounts, as the checkout did
+    assert.partialDeepStrictEqual(
+      new Set(queryArgs.expand),
+      new Set(DISCOUNT_EXPAND)
+    )
   })
 
   it('still names the payer after a refund of its own (a return of goods)', async () => {

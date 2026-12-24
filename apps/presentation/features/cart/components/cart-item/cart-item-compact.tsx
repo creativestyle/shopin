@@ -42,7 +42,7 @@ export function CartItemCompact({
     handleCancel,
   } = useCartItemRemoval({ item })
 
-  const isDiscounted = Boolean(item.price.discountedPriceInCents)
+  const isDiscounted = originalPrice !== undefined
   const variantAttributes = item.variantAttributes ?? []
 
   const productName = productHref ? (
