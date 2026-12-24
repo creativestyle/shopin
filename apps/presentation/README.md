@@ -19,6 +19,16 @@ Variables used by this app:
 
 The `bffFetch` utility uses the internal URL on the server and the public URL in the browser, so the BFF base URL is never exposed to the client. For the full list of env variables (the integrations', logging, etc.), see [.env.example](../../.env.example) and the [root README – Quick start](../../README.md#quick-start).
 
+## Cached pages
+
+The home page and the content pages (`[...page]`, the CMS catch-all) are generated on their first request for each variant, locale and site, then served from the Next.js cache (ISR): a later request renders nothing and calls no BFF. The first request after the revalidate period (60 s, `DEFAULT_CONTENT_REVALIDATE_SECONDS` of the content fetch) still gets the cached page and regenerates it in the background; the request after it shows the change. A page older than `expireTime` (5 minutes) is rendered again before it is answered. Pages and the data they fetch are kept in each instance's memory only (`isrFlushToDisk` off), up to `cacheMaxMemorySize` (Next's default 50 MB, oldest dropped first; raise it for a shop with many pages).
+
+- Nothing on them reads the request while rendering: no `headers()`, `cookies()`, `searchParams` or `useSearchParams()` in the pages, their layouts or the root `not-found`. Such a read answers 500 at runtime, on every page of the route; the build cannot show it, because it renders none of these pages. `npm run check:cached-routes` only checks that both routes are still set up for the cache (`generateStaticParams`, not forced to render per request), and the ISR specs catch a request-time read on the pages they open. What differs per visitor (signed-in state, cart and wishlist badges, consent, the draft banner) renders in the browser, and the language switcher reads the query when it is clicked.
+- A content page asked for by another locale's slug (`/de/about-us`) answers with a page whose inline script moves the browser to this locale's address (`/de/ueber-uns`) before it is painted, keeping the query and hash: a cached server redirect would drop them. Without JavaScript it shows a link; its title says the page has moved and its canonical is the new address. The target must be a path on the same host, or the page answers 404.
+- When the BFF fails (an error, 429 or 5xx) while a page is regenerated, the storefront reads the answer it stored last, however old, so a visited page keeps its content. Only the BFF's own 404 makes a content page "not found", and it wins over the stored answer: a page unpublished in the CMS answers 404 from the second request after the revalidate period. A content page first opened while the BFF fails answers 500 with a translated message and a retry, and is not cached; the home page shows its welcome note (docs/failure-modes.md).
+- The proxy sends them, like every page, with `Cache-Control: private, no-cache, no-store`: the variant comes from a cookie, so no browser or CDN cache may keep a page by its URL. The cache is the storefront's own.
+- A draft session bypasses them: the proxy routes content URLs into the `/preview` subtree, rendered per request.
+
 ## Draft session behaviour
 
 `/api/draft` starts a draft session that lasts up to an hour. While it is active:

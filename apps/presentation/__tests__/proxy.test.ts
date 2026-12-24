@@ -71,6 +71,8 @@ import { APP_ROUTE_SEGMENTS } from '@/lib/app-route-segments'
 
 // ─── Constants (from the @/lib/variant/registry mock in jest.setup.ts) ──────────────────────────
 const DEFAULT_VARIANT = '~acme_none_pages_none_acme'
+// What a live page answers with: per request or from the storefront's page cache, never from a cache keyed by URL
+const LIVE_PAGE = 'private, no-cache, no-store, max-age=0, must-revalidate'
 const ALT_VARIANT = '~acme_finder_pages_none_acme'
 const BASE = 'http://localhost'
 
@@ -687,6 +689,14 @@ describe('intlMiddleware fallthrough', () => {
     const res = proxy(makeRequest('/foo/bar'))
     expect(rewritePath(res)).toBe(`/${DEFAULT_VARIANT}/en/foo/bar`)
   })
+
+  it("keeps a live page out of every cache but the storefront's own: the variant comes from a cookie", () => {
+    for (const path of ['/', '/about-us', '/de/ueber-uns', '/en/cart']) {
+      expect(proxy(makeRequest(path)).headers.get('cache-control')).toBe(
+        LIVE_PAGE
+      )
+    }
+  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -948,7 +958,7 @@ describe('synthetic-traffic marker', () => {
     const res = proxy(request)
 
     expect(res.cookies.get('synthetic_traffic')).toBeUndefined()
-    expect(res.headers.get('cache-control')).toBeNull()
+    expect(res.headers.get('cache-control')).toBe(LIVE_PAGE)
   })
 
   function unmarkedWithCookie(headers: Record<string, string>) {
@@ -975,6 +985,6 @@ describe('synthetic-traffic marker', () => {
     const res = proxy(unmarkedWithCookie(headers))
 
     expect(res.cookies.get('synthetic_traffic')).toBeUndefined()
-    expect(res.headers.get('cache-control')).toBeNull()
+    expect(res.headers.get('cache-control')).toBe(LIVE_PAGE)
   })
 })

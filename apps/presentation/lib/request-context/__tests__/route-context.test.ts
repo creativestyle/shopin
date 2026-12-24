@@ -81,6 +81,17 @@ describe('initRouteContext', () => {
     expect(m.setRequestVariantFromSegment).toHaveBeenCalledTimes(1)
   })
 
+  it('tells whether it set the context: a cached page without it must read nothing locale-bound', () => {
+    const m = mocks()
+    m.isVariantSegment.mockReturnValueOnce(true).mockReturnValueOnce(false)
+    expect(
+      initRouteContext({ variant: '~acme_none_pages_none_acme', locale: 'en' })
+    ).toBe(true)
+    expect(initRouteContext({ variant: '.well-known', locale: 'x' })).toBe(
+      false
+    )
+  })
+
   it('no-ops on a non-variant segment without throwing', () => {
     // Routing decisions (notFound()) belong in the layout. initRouteContext must
     // not interfere with paths it does not own — e.g. dot-prefixed paths that

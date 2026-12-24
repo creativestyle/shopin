@@ -24,7 +24,8 @@ applications:
         # The BFF through the relationship, not the public route
         NEXT_BFF_INTERNAL_URL: http://bff.internal/bff
     mounts:
-      # The only path Next.js writes to at runtime (fetch cache); the rest of the app disk is read-only
+      # The only path Next.js writes to at runtime (image optimizer cache; pages and data stay in memory); the rest of the
+      # app disk is read-only
       apps/presentation/.next/standalone/apps/presentation/.next/cache:
         source: storage
         source_path: next_cache
@@ -67,7 +68,7 @@ applications:
           allow: true
 
 routes:
-  # HTML is never cached at the edge: the storefront picks the variant from a cookie; Next.js caches the data pages fetch
+  # HTML is never cached at the edge: the storefront picks the variant from a cookie; Next.js caches pages and data
   https://{default}/:
     type: upstream
     upstream: storefront:http

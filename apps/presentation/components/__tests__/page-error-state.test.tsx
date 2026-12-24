@@ -181,4 +181,19 @@ describe('PageErrorState', () => {
       expect(screen.getByRole('main')).not.toHaveFocus()
     })
   })
+
+  it("retries through an error boundary's retry when given one, not by refreshing the route", async () => {
+    const retry = jest.fn()
+    render(
+      <PageErrorState
+        retryable
+        retry={retry}
+      >
+        Could not load
+      </PageErrorState>
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'common.retry' }))
+    expect(retry).toHaveBeenCalledTimes(1)
+    expect(mockRefresh).not.toHaveBeenCalled()
+  })
 })

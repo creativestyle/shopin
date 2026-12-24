@@ -29,12 +29,13 @@ export {
 
 // ─── Shared (source-agnostic) ────────────────────────────────────────────────
 
+// Locale-less hrefs, as a BFF sends them: the storefront's links add the page's locale
 export const NAVIGATION_FIXTURE = {
   items: [
     // "Shop" → content page; used in variant-navigation nav-click test
-    { text: 'Shop', href: '/en/c/probe-var-nav-dest' },
+    { text: 'Shop', href: '/c/probe-var-nav-dest' },
     // "About" → stable content page for non-navigation tests
-    { text: 'About', href: '/en/about-us' },
+    { text: 'About', href: '/about-us' },
   ],
 }
 
@@ -330,6 +331,11 @@ export const CONTENT_PAGES: Record<string, object> = {
   'kontakt': makeContentPage('kontakt', 'Kontakt', {
     'en-US': 'contact',
     'de-DE': 'kontakt',
+  }),
+  // The cookie banner's link: a missing page linked from every page would 404 its first <Link> prefetch
+  'privacy': makeContentPage('privacy', 'Privacy', {
+    'en-US': 'privacy',
+    'de-DE': 'privacy',
   }),
 }
 

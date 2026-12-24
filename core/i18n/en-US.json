@@ -98,6 +98,9 @@
     "reducedPrice": "Reduced price",
     "contentFallbackTitle": "Welcome to our shop",
     "contentFallbackText": "Find our products in the menu above or with the search.",
+    "pageMovedTitle": "This page has a new address",
+    "pageMovedLink": "Continue to the page",
+    "pageLoadErrorTitle": "Page not available",
     "errors": {
       "tooManyRequests": "Too many requests. Please wait a moment and try again.",
       "internalServerError": "Something went wrong. Please try again.",

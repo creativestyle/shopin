@@ -73,7 +73,7 @@ const journeyProjects: Project[] = [
     use: { ...devices['Pixel 7'], ...journeyUse },
   },
   {
-    // Fault rules and cache expiry reach every server sharing the build, so
+    // Fault rules reach every test on the journey stack, a cache expiry every test on its storefront, so
     // these run alone: only in the fault pass (E2E_FAULT_RUN=1, see scripts/e2e.ts)
     name: 'faults',
     testDir: '.',

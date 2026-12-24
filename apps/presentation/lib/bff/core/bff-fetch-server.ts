@@ -13,6 +13,12 @@ import {
   isBffUnreachableCode,
 } from '../utils/bff-unreachable-error'
 
+/** Longer than any cached answer is kept: a read with it gets the stored answer, however old. */
+const LAST_GOOD_REVALIDATE_SECONDS = 365 * 24 * 60 * 60
+
+/** The BFF failed to answer (a 404 is an answer): down, failing or refusing for the rate limit. */
+const isFailure = ({ status }: Response) => status === 429 || status >= 500
+
 /**
  * Server-side BFF client
  *
@@ -67,12 +73,40 @@ export async function createBffFetchServer(opts?: {
         if (opts?.isDraft === true) {
           extraOpts.draftToken = getDraftModeHeaderValue()
         }
-        return await baseBffFetch(
-          baseUrl,
-          path,
-          { ...options, ...extraOpts },
-          effectiveLocale
-        )
+        const send = (init?: RequestInit) =>
+          baseBffFetch(
+            baseUrl,
+            path,
+            { ...init, ...extraOpts },
+            effectiveLocale
+          )
+        // A page rendered for the page cache waits for fresh data instead of the stored answer: on a failure, read it
+        const readLastGood = options?.next?.revalidate
+          ? () =>
+              send({
+                ...options,
+                next: {
+                  ...options.next,
+                  revalidate: LAST_GOOD_REVALIDATE_SECONDS,
+                },
+              })
+          : undefined
+        let response: Response
+        try {
+          response = await send(options)
+        } catch (error) {
+          if (!readLastGood) {
+            throw error
+          }
+          log.warn(
+            { path, bffUrl: baseUrl, code: getNetworkErrorCode(error) },
+            'BFF request failed, reading the stored answer'
+          )
+          return await readLastGood()
+        }
+        return readLastGood && isFailure(response)
+          ? await readLastGood()
+          : response
       } catch (error) {
         const code = getNetworkErrorCode(error)
         const unreachable = isBffUnreachableCode(code)

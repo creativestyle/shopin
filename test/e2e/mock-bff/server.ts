@@ -7,6 +7,13 @@
  * Control endpoints (for test assertions / reset):
  *   GET  /__requests  → JSON array of recorded requests
  *   DELETE /__requests → empties the array, returns 204
+ *   PUT  /__content/:slug → publishes a live content page change: the JSON body's fields replace a probe page's own;
+ *                           a slug the mock has no page for is published as a new page
+ *   DELETE /__content/:slug → unpublishes a live content page: it answers 404 from then on
+ *   PUT  /__fail          → every other request answers the JSON body's `status` (an outage); DELETE ends it
+ *
+ * Named content pages exist only under their own language's slug (Accept-Language), as in a CMS: another language's
+ * slug answers 404.
  *
  * Response routing mirrors the paths used by the presentation-app services:
  *   /navigation                           NavigationService
@@ -60,6 +67,20 @@ export type RecordedRequest = {
 }
 
 const requests: RecordedRequest[] = []
+/** Fields published per content page slug, laid over its live fixture (or a new page's). */
+const contentEdits = new Map<string, object>()
+/** Live content page slugs unpublished in the "CMS": they answer 404. */
+const unpublished = new Set<string>()
+/** The status every non-control request answers while set: the BFF failing. */
+let failureStatus: number | undefined
+
+function readJson(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => {
+    let body = ''
+    req.on('data', (chunk) => (body += chunk))
+    req.on('end', () => resolve(JSON.parse(body || '{}')))
+  })
+}
 
 function json(res: http.ServerResponse, status: number, body: unknown) {
   const payload = JSON.stringify(body)
@@ -94,6 +115,39 @@ export function createHandler(): http.RequestListener {
       }
     }
 
+    const contentEdit = pathname.match(/^\/__content\/(.+)$/)
+    if (contentEdit && method === 'DELETE') {
+      unpublished.add(decodeURIComponent(contentEdit[1]))
+      res.writeHead(204)
+      res.end()
+      return
+    }
+    if (contentEdit && method === 'PUT') {
+      void readJson(req).then((fields) => {
+        contentEdits.set(decodeURIComponent(contentEdit[1]), fields)
+        res.writeHead(204)
+        res.end()
+      })
+      return
+    }
+
+    if (pathname === '/__fail') {
+      if (method === 'PUT') {
+        void readJson(req).then(({ status }) => {
+          failureStatus = Number(status)
+          res.writeHead(204)
+          res.end()
+        })
+        return
+      }
+      if (method === 'DELETE') {
+        failureStatus = undefined
+        res.writeHead(204)
+        res.end()
+        return
+      }
+    }
+
     // Record every non-control request
     const headers: Record<string, string> = {}
     for (const [k, v] of Object.entries(req.headers)) {
@@ -104,6 +158,10 @@ export function createHandler(): http.RequestListener {
       }
     }
     requests.push({ method, path: pathname, headers, ts: Date.now() })
+
+    if (failureStatus) {
+      return json(res, failureStatus, { error: 'Mock BFF failing' })
+    }
 
     // ─── Determine variant and draft mode ─────────────────────────────────────
     const dataSource =
@@ -145,15 +203,31 @@ export function createHandler(): http.RequestListener {
     const contentMatch = pathname.match(/^\/content\/page\/(.+)$/)
     if (contentMatch) {
       const slug = decodeURIComponent(contentMatch[1])
+      if (!isDraft && unpublished.has(slug)) {
+        return notFound(res)
+      }
       // Probe catalog: any probe-* slug for all sources, including locale-prefixed
       // variants (e.g. "de-probe-*").
       if (slug.startsWith('probe-') || /^[a-z]{2}-probe-/.test(slug)) {
-        return json(res, 200, makeProbeContentPage(slug, isDraft))
+        return json(res, 200, {
+          ...makeProbeContentPage(slug, isDraft),
+          ...(isDraft ? {} : contentEdits.get(slug)),
+        })
       }
       const pages = isDraft ? CONTENT_PAGES_DRAFT : CONTENT_PAGES
-      const page = pages[slug] ?? CONTENT_PAGES[slug]
-      if (page) {
+      const page = (pages[slug] ?? CONTENT_PAGES[slug]) as
+        | { slugByLocale: Record<string, string> }
+        | undefined
+      const language = String(req.headers['accept-language'] ?? '').split(
+        /[,;]/
+      )[0]
+      const ownSlug = page?.slugByLocale[language]
+      if (page && (!ownSlug || ownSlug === slug)) {
         return json(res, 200, page)
+      }
+      const published = !isDraft && !page && contentEdits.get(slug)
+      if (published) {
+        return json(res, 200, { ...makeProbeContentPage(slug), ...published })
       }
       return notFound(res)
     }

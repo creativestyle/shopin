@@ -44,7 +44,7 @@ export default async function globalSetup() {
   // Which integration served each category, as the BFF reports it
   console.log(formatCapabilitiesReport(await fetchCapabilities(BFF_URL)))
 
-  // Flush both the in-memory Data Cache and on-disk fetch-cache entries.
+  // Expire the cached BFF fetches and the pages built from them (their tag).
   // revalidateTag('*', { expire: 0 }) sets expired = Date.now() on every entry
   // (Next.js file-system-cache.js), so the next request treats them as cold —
   // no rm -rf needed.
