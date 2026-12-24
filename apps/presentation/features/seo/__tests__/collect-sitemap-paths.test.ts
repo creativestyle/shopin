@@ -101,11 +101,6 @@ describe('collectContentPaths', () => {
       title: 'Service',
       contactUs: { label: 'Contact', url: '/contact' },
     },
-    newsletter: {
-      title: 'Newsletter',
-      description: 'News',
-      signUp: { label: 'Sign up', url: '/newsletter' },
-    },
   }
 
   it('keeps unique indexable CMS paths from all footer link groups', () => {
@@ -115,7 +110,6 @@ describe('collectContentPaths', () => {
       '/help',
       '/imprint',
       '/contact',
-      '/newsletter',
     ])
   })
 

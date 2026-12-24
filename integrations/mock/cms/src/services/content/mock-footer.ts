@@ -17,7 +17,7 @@ export function getMockFooter(): FooterResponse {
       description: 'Get the latest news and',
       voucherText: '10% discount',
       descriptionEnd: 'for new subscribers.',
-      signUp: { label: 'Sign up', url: '/newsletter' },
+      signUpLabel: 'Sign up',
     },
     customerService: {
       title: 'Customer service',

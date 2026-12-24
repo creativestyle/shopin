@@ -123,12 +123,13 @@ describe('the footer with links Contentful cannot resolve', () => {
     ...path,
   ]
 
-  it('keeps the footer without the newsletter sign-up when its link entry is unpublished', async () => {
+  it('keeps the footer without the contact link when its link entry is unpublished', async () => {
     mock.method(Logger.prototype, 'warn', () => {})
     answer({
-      errors: [unresolvable(at('newsletterSignUpLink'), 'link')],
+      errors: [unresolvable(at('customerServiceContactUs'), 'link')],
       data: footer({
-        newsletterSignUpLink: null,
+        customerServiceHours: 'Mon–Fri',
+        customerServiceContactUs: null,
         legalLinksCollection: {
           items: [{ label: 'Imprint', url: '/imprint' }],
         },
@@ -138,23 +139,9 @@ describe('the footer with links Contentful cannot resolve', () => {
     const result = await new LayoutService(contentful()).getFooter('en-US')
 
     assert.equal(result?.newsletter?.title, 'Newsletter')
-    assert.equal(result?.newsletter?.signUp, undefined)
+    assert.equal(result?.customerService?.hours, 'Mon–Fri')
+    assert.equal(result?.customerService?.contactUs, undefined)
     assert.equal(result?.legalLinks[0]?.label, 'Imprint')
-  })
-
-  it('keeps the footer without the newsletter sign-up when its linked page is unpublished, as the shipped link entry has no url', async () => {
-    mock.method(Logger.prototype, 'warn', () => {})
-    answer({
-      errors: [unresolvable(at('newsletterSignUpLink', 'linkedPage'), 'page')],
-      data: footer({
-        newsletterSignUpLink: { label: 'Sign up', url: null, linkedPage: null },
-      }),
-    })
-
-    const result = await new LayoutService(contentful()).getFooter('en-US')
-
-    assert.equal(result?.newsletter?.title, 'Newsletter')
-    assert.equal(result?.newsletter?.signUp, undefined)
   })
 
   it('leaves out a column, legal or contact link whose linked page is unpublished, and a column left without links', async () => {

@@ -1,37 +1,58 @@
 /**
- * Footer: the newsletter block's sign-up is a link to the page the CMS names,
- * opened in the storefront's language.
+ * Footer: until the newsletter sign-up form exists, the newsletter block's
+ * button opens a dialog saying sign-up isn't online yet; it opens by click and
+ * by keyboard, keeps focus, and gives it back to the button when it closes.
  */
 
-import { bffApi, readNewsletterSignUp } from '../support/bff-api'
+import { bffApi, readNewsletterSignUpLabel } from '../support/bff-api'
 import { expect, test } from '../support/fixtures'
-import { localePath } from '../support/i18n'
-import {
-  atPath,
-  footerBlocks,
-  layout,
-  notFoundPage,
-  openRoute,
-} from '../support/pages'
+import { t } from '../support/i18n'
+import { footerBlocks, openNewsletterDialog, openRoute } from '../support/pages'
 import { ROUTES } from '../support/test-data'
 
 test.describe('Footer', { tag: '@footer' }, () => {
   test(
-    'the newsletter sign-up opens the page the CMS links it to, in the storefront language',
+    'the newsletter sign-up opens its dialog by click, and the Close button closes it and gives focus back',
     { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
     async ({ page }) => {
-      const signUp = await readNewsletterSignUp(bffApi(page.context().request))
-      test.skip(
-        !signUp,
-        'the CMS footer links no newsletter sign-up to a page of the shop'
+      const label = await readNewsletterSignUpLabel(
+        bffApi(page.context().request)
       )
-
+      test.skip(!label, 'the CMS footer has no newsletter sign-up button')
       await openRoute(page, ROUTES.home)
-      await footerBlocks.newsletterSignUp(page, signUp!.name).click()
+      const signUp = footerBlocks.newsletterSignUp(page, label!)
+      await expect(signUp).toHaveAttribute('aria-haspopup', 'dialog')
 
-      await expect(page).toHaveURL(atPath(localePath(signUp!.path)))
-      await expect(layout.pageHeadings(page)).not.toHaveCount(0)
-      await expect(notFoundPage.heading(page)).toBeHidden()
+      await openNewsletterDialog(page, label!, 'click')
+
+      await expect(footerBlocks.newsletterDialog(page)).toContainText(
+        t('footer.newsletterDialog.text')
+      )
+      await expect(footerBlocks.newsletterDialogClose(page)).toBeFocused()
+      await footerBlocks.newsletterDialogClose(page).click()
+      await expect(footerBlocks.newsletterDialog(page)).toBeHidden()
+      await expect(signUp).toBeFocused()
+    }
+  )
+
+  test(
+    'the newsletter sign-up opens its dialog by keyboard, keeps focus in it, and Escape closes it and gives focus back',
+    { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
+    async ({ page }) => {
+      const label = await readNewsletterSignUpLabel(
+        bffApi(page.context().request)
+      )
+      test.skip(!label, 'the CMS footer has no newsletter sign-up button')
+      await openRoute(page, ROUTES.home)
+
+      await openNewsletterDialog(page, label!, 'keyboard')
+
+      await expect(footerBlocks.newsletterDialogClose(page)).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(footerBlocks.newsletterDialogClose(page)).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(footerBlocks.newsletterDialog(page)).toBeHidden()
+      await expect(footerBlocks.newsletterSignUp(page, label!)).toBeFocused()
     }
   )
 })

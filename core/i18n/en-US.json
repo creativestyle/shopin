@@ -34,7 +34,11 @@
     "copyright": "© 2026 SHOPin frontend accelerator / creativestyle GmbH."
   },
   "footer": {
-    "callUs": "Call us: {phone}"
+    "callUs": "Call us: {phone}",
+    "newsletterDialog": {
+      "title": "Newsletter",
+      "text": "Newsletter sign-up isn't available online yet."
+    }
   },
   "common": {
     "welcomeMessage": "Welcome to our application!",

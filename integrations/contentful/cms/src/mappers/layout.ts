@@ -128,10 +128,6 @@ export function mapFooterItemToFooterResponse(
         }
       : undefined
 
-  const newsletterSignUp = toCmsLinks(
-    footer.newsletterSignUpLink && [footer.newsletterSignUpLink]
-  )[0]
-
   const built = {
     sections,
     legalLinks,
@@ -144,7 +140,7 @@ export function mapFooterItemToFooterResponse(
             description: optionalString(footer.newsletterDescription) ?? '',
             voucherText: optionalString(footer.newsletterVoucherText),
             descriptionEnd: optionalString(footer.newsletterDescriptionEnd),
-            signUp: newsletterSignUp,
+            signUpLabel: optionalString(footer.newsletterSignUpLabel),
           }
         : undefined,
     customerService,

@@ -243,14 +243,12 @@ export async function applyDiscountCode(
   await api.post('cart/discount-code', { code })
 }
 
-/** The name and storefront path of the newsletter sign-up the CMS footer links to a page of the shop; undefined without one: test data, not a check. */
-export async function readNewsletterSignUp(api: ReturnType<typeof bffApi>) {
+/** The label of the newsletter sign-up button the CMS footer names; undefined without one: test data, not a check. */
+export async function readNewsletterSignUpLabel(
+  api: ReturnType<typeof bffApi>
+) {
   const footer = await api.get<FooterResponse | null>('content/footer')
-  const signUp = footer?.newsletter?.signUp
-  if (!signUp?.url || !/^\/[^/\\]/.test(signUp.url)) {
-    return undefined
-  }
-  return { name: signUp.ariaLabel ?? signUp.label, path: signUp.url }
+  return footer?.newsletter?.signUpLabel?.trim() || undefined
 }
 
 /** The token of the latest password reset mail to `email`, from the inbox only mock auth serves. */

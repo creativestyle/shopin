@@ -1,22 +1,13 @@
 import type { FooterNewsletter } from '@core/contracts/content/layout'
-import { CmsLink } from '@/features/content/cms-link'
-import { Button } from '../../ui/button'
 import { StandardContainer } from '../../ui/standard-container'
-import ArrowRightIcon from '../../../public/icons/arrow-right.svg'
 import MailIcon from '../../../public/icons/mail.svg'
+import { NewsletterSignUp } from './newsletter-sign-up'
 
 export function NewsletterBlock({
   newsletter,
 }: {
   newsletter: FooterNewsletter
 }) {
-  const destination = newsletter.signUp?.url?.trim()
-  // Without a destination the CTA would do nothing, so it is left out.
-  const signUp =
-    newsletter.signUp?.label && destination && destination !== '#'
-      ? newsletter.signUp
-      : undefined
-
   return (
     <StandardContainer className='pt-8'>
       <div className='relative h-72 overflow-hidden rounded-2xl bg-white md:h-72'>
@@ -40,19 +31,9 @@ export function NewsletterBlock({
               )}{' '}
               {newsletter.descriptionEnd}
             </p>
-            {signUp && (
-              <Button
-                asChild
-                className='mx-auto w-full md:w-auto'
-              >
-                <CmsLink link={signUp}>
-                  <span className='text-sm font-bold'>{signUp.label}</span>
-                  <ArrowRightIcon
-                    className='ml-2 size-5'
-                    aria-hidden='true'
-                  />
-                </CmsLink>
-              </Button>
+            {/* The label is optional in the CMS: no label, no unnamed button. */}
+            {newsletter.signUpLabel && (
+              <NewsletterSignUp label={newsletter.signUpLabel} />
             )}
           </div>
         </div>
