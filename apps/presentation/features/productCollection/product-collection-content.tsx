@@ -97,7 +97,8 @@ export function ProductCollectionContent({
             currentCategoryId={currentCategoryId}
           />
         )}
-        <div className='flex-1'>
+        {/* A window high at least: while the list changes the page stays tall enough to keep its scroll position */}
+        <div className='min-h-dvh flex-1'>
           <ActiveFilters
             facets={facets}
             saleOnly={saleOnly}

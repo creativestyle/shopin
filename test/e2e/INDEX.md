@@ -89,6 +89,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Filtering**
   - **at 320 CSS px**
     - a filter applied and removed by keyboard in the drawer keeps the scroll position and says how many products are left
+  - **in a tall window**
+    - removing the filter that left the list empty keeps the scroll position
   - a filter applied and removed by keyboard in a toolbar dropdown keeps the scroll position and says how many products are left
   - on the search page, a filter applied and removed by keyboard keeps the scroll position and says how many products are left
   - the same typed lowest and highest price lists only the products at that price, and its chip takes the range off

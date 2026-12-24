@@ -22,21 +22,63 @@ export const FacetSchema = z.object({
 
 export type Facet = z.infer<typeof FacetSchema>
 
-const sameLabel = (label: string) => label.trim().toLocaleLowerCase()
-const spelledOut = (name: string) => name.replace(/[-_]+/g, ' ').trim()
+const read = (text: string) => text.trim().toLocaleLowerCase()
+const spelledOut = (name: string) => name.replace(/[-_\s]+/g, ' ').trim()
 
-/** No two labels alike: a facet sharing its label gets its attribute name after it, "Scale (demo scale length)" */
+/** The names spelled out, without the leading words all of them share */
+function distinctParts(names: string[]): string[] {
+  const words = names.map((name) => spelledOut(name).split(' '))
+  const first = words[0] ?? []
+  let shared = 0
+  while (words.every((w) => w.length > shared && w[shared] === first[shared])) {
+    shared++
+  }
+  return words.map((w) => w.slice(shared).join(' '))
+}
+
+/**
+ * No two labels alike: of facets sharing a label one keeps it, the others get what sets their attribute name apart,
+ * "Scale" and "Scale (length)" for demo_scale and demo_scale_length.
+ */
 export function withDistinctFacetLabels(facets: Facet[]): Facet[] {
-  const shared = new Map<string, number>()
-  for (const { label } of facets) {
-    shared.set(sameLabel(label), (shared.get(sameLabel(label)) ?? 0) + 1)
+  const groups = new Map<string, Facet[]>()
+  for (const facet of facets) {
+    groups.set(read(facet.label), [
+      ...(groups.get(read(facet.label)) ?? []),
+      facet,
+    ])
+  }
+  const labels = new Map<Facet, string>()
+  for (const [label, group] of groups) {
+    if (group.length < 2) {
+      continue
+    }
+    const names = group.map((facet) => facet.name)
+    const parts = distinctParts(names)
+    const readsAsLabel = (texts: string[]) =>
+      texts.findIndex((text) => read(text) === label)
+    let plain = readsAsLabel(names.map(spelledOut))
+    if (plain === -1) {
+      plain = readsAsLabel(parts)
+    }
+    if (plain === -1) {
+      plain = parts.indexOf('')
+    }
+    const notes = parts.map((part, i) => part || spelledOut(names[i] ?? ''))
+    const others = notes.filter((_, i) => i !== plain).map(read)
+    const alike = new Set(others).size !== others.length
+    group.forEach((facet, i) => {
+      if (i !== plain) {
+        labels.set(
+          facet,
+          `${facet.label.trim()} (${alike ? facet.name : notes[i]})`
+        )
+      }
+    })
   }
   return facets.map((facet) => {
-    const label = sameLabel(facet.label)
-    const name = spelledOut(facet.name)
-    return (shared.get(label) ?? 0) > 1 && sameLabel(name) !== label
-      ? { ...facet, label: `${facet.label} (${name})` }
-      : facet
+    const label = labels.get(facet)
+    return label === undefined ? facet : { ...facet, label }
   })
 }
 

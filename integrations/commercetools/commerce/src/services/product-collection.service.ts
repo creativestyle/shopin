@@ -22,6 +22,7 @@ import {
 } from '../helpers/product-collection-filters'
 import { CommercetoolsStores } from '../config/stores'
 import { assortmentFilter } from '../helpers/assortment'
+import { onSaleIn } from '../helpers/price-scope'
 import { executeFacetedSearch } from '../helpers/faceted-search'
 import { mapCategoryTree } from '../mappers/product-collection'
 import { buildCategoryBreadcrumb } from '../mappers/category-breadcrumb'
@@ -138,8 +139,11 @@ export class ProductCollectionService {
     const sortExpressions = buildSortExpressions(sort, currentLanguage, prices)
     const facets = buildFacets(currentLanguage, filterableAttributes, prices)
 
-    const baseQuery =
-      queryFilters.length === 1 ? queryFilters[0] : { and: queryFilters }
+    // On sale after the facets, as every other filter, so Sale only takes no facet off the list; the counts follow it
+    const [baseQuery] = buildQueryFilters(categoryId, prices)
+    if (saleOnly) {
+      postFilters.push(onSaleIn(prices))
+    }
 
     const hasActiveFilters =
       attributeFilters.length > 0 ||

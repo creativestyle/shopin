@@ -70,6 +70,35 @@ test.describe('Filtering', { tag: '@browse' }, () => {
     )
   })
 
+  test.describe('in a tall window', () => {
+    // Full HD: the window is taller than an empty list and the header above it
+    test.use({ viewport: { width: 1920, height: 1080 } })
+
+    test(
+      'removing the filter that left the list empty keeps the scroll position',
+      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      async ({ page }) => {
+        test.skip(
+          !TEST_DATA.priceFilter,
+          'the test data names no category with known prices'
+        )
+        const { gapPrice } = TEST_DATA.priceFilter!
+        await openRoute(page, ROUTES.priceFilterCategory!)
+        await openPriceFilter(page)
+        await typePrice(page, 'min', gapPrice)
+        await typePrice(page, 'max', gapPrice)
+        await categoryPage.applyFilters(page).click()
+        await expect(categoryPage.noResults(page)).toBeVisible()
+        const scrolled = await scrollToListingToolbar(page)
+
+        await removeFilterByKeyboard(page, categoryPage.priceFilterChip(page))
+
+        await expect(productList.tiles(page)).not.toHaveCount(0)
+        await expectScrolledTo(page, scrolled)
+      }
+    )
+  })
+
   test(
     'a filter applied and removed by keyboard in a toolbar dropdown keeps the scroll position and says how many products are left',
     { tag: ['@desktop', '@priority-high', '@unverified'] },

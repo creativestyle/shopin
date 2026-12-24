@@ -144,9 +144,6 @@ describe('ProductCollectionService', () => {
       ITEMS_PER_PAGE
     )
 
-    expect(facets?.map((f) => f.label)).toEqual([
-      'Scale (demo scale)',
-      'Scale (demo scale length)',
-    ])
+    expect(facets?.map((f) => f.label)).toEqual(['Scale', 'Scale (length)'])
   })
 })

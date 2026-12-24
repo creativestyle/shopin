@@ -1,6 +1,5 @@
 import { I18N_CONFIG } from '@config/constants'
-
-const baseLanguage = (tag: string) => tag.split('-')[0] ?? tag
+import { LanguageTagUtils } from './language-tag-utils'
 
 /**
  * Resolve a value from a localized string map (Record<string, string>).
@@ -17,9 +16,9 @@ export function getLocalizedString(
   const fallback = I18N_CONFIG.defaultLocale
   return (
     localizedValue[currentLanguage] ??
-    localizedValue[baseLanguage(currentLanguage)] ??
+    localizedValue[LanguageTagUtils.getBaseLanguage(currentLanguage)] ??
     localizedValue[fallback] ??
-    localizedValue[baseLanguage(fallback)] ??
+    localizedValue[LanguageTagUtils.getBaseLanguage(fallback)] ??
     Object.values(localizedValue)[0]
   )
 }

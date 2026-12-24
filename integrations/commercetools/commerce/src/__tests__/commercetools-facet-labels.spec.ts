@@ -113,6 +113,17 @@ describe('commercetools facet labels', () => {
     assert.equal(facetsIn('de-DE')[2]?.label, 'Marke')
   })
 
+  it("names a facet labelled in neither the language nor its base in the default language's base, not the first label", () => {
+    const [fit] = mapFacetsFromResponse(
+      [buckets('fit', 'slim')] as never,
+      mapFilterableAttributes(
+        productTypes([{ ...FIT, label: { fr: 'Coupe', en: 'Fit' } }])
+      ),
+      'de-DE'
+    )
+    assert.equal(fit?.label, 'Fit')
+  })
+
   it('keeps a term the enum has no label for as its key', () => {
     const [color] = mapFacetsFromResponse(
       [buckets('color', 'green')] as never,

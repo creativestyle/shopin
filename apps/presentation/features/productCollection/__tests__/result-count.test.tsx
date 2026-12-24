@@ -131,6 +131,18 @@ describe('the count a filter leaves', () => {
     // Another page of the same list is no new count
     rerender(category({ total: 24, saleOnly: true, currentPage: 2 }))
     expect(lastToolbarProps().resultsKey).toBe(onSale)
+    const keys = new Set([unfiltered, onSale])
+    for (const filtered of [
+      { currentFilters: { size: ['M'] } },
+      { currentFilters: { size: ['M', 'L'] } },
+      { currentPriceMin: 1200 },
+      { currentPriceMax: 5000 },
+      { currentSort: SORT_OPTIONS.PRICE_ASC },
+    ]) {
+      rerender(category({ total: 24, ...filtered }))
+      keys.add(lastToolbarProps().resultsKey)
+    }
+    expect(keys.size).toBe(7)
     expect(screen.queryByRole('status')).toBeNull()
   })
 

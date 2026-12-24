@@ -54,8 +54,11 @@ The storefront offers every sort in `SORT_OPTIONS` (`config/constants/src/sortin
 search query, offered only by search, see `SORT_OPTIONS_BY_LISTING`): implement each one, in
 an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort. Facets carry their
 names and value labels in the request's language, each value's `term` the same in every language, since it is what a
-filtered URL holds (the mock's `FACET_LABELS`). The BFF tells facets that share a label apart, and hands on a price
-filter lowest bound first: equal bounds ask for the products at exactly that price.
+filtered URL holds (the mock's `FACET_LABELS`). The BFF tells facets that share a label apart by
+what sets their attribute names apart ("Scale" and "Scale (length)"), untranslated, so give attributes distinct labels
+in the platform instead. It hands on a price filter lowest bound first: equal bounds ask for the products at exactly
+that price. Read facets before applying any filter, Sale only included, so a filter never leaves the list while it is
+applied.
 
 The cart and order summary shows the money fields as rows that add up to `grandTotal`, all amounts tax-inclusive
 (gross): `subtotal` (the items at their price before cart discounts; sale prices are already in it) minus

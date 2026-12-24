@@ -8,25 +8,60 @@ const facet = (name: string, label: string): Facet => ({
   displayType: 'text',
   terms: [{ term: 'a', label: 'A', count: 1 }],
 })
-const labels = (facets: Facet[]) =>
-  withDistinctFacetLabels(facets).map((f) => f.label)
+const labels = (...facets: [string, string][]) =>
+  withDistinctFacetLabels(
+    facets.map(([name, label]) => facet(name, label))
+  ).map((f) => f.label)
 
 describe('withDistinctFacetLabels', () => {
-  it('follows each shared label with the attribute name, spelled out', () => {
+  it('follows a shared label with what sets the attribute name apart, the shortest name keeping it plain', () => {
     assert.deepEqual(
-      labels([
-        facet('demo_scale', 'Scale'),
-        facet('brand', 'Brand'),
-        facet('demo_scale-length', 'Scale'),
-      ]),
-      ['Scale (demo scale)', 'Brand', 'Scale (demo scale length)']
+      labels(
+        ['demo_scale', 'Scale'],
+        ['brand', 'Brand'],
+        ['demo_scale_length', 'Scale']
+      ),
+      ['Scale', 'Brand', 'Scale (length)']
+    )
+    assert.deepEqual(
+      labels(['demo_scale', 'Mensur'], ['demo_scale_length', 'Mensur']),
+      ['Mensur', 'Mensur (length)']
     )
   })
 
-  it('keeps the label of the facet whose name reads the same, in any case or spacing', () => {
+  it('names each facet by its distinct words when none of them reads as the label', () => {
     assert.deepEqual(
-      labels([facet('size', 'Size'), facet('demo_size', ' size ')]),
-      ['Size', ' size  (demo size)']
+      labels(['demo_body_material', 'Body'], ['demo_material', 'Body']),
+      ['Body (body material)', 'Body (material)']
+    )
+  })
+
+  it('keeps the label plain for the facet whose name, or distinct part, reads as it', () => {
+    assert.deepEqual(
+      labels(['demo_pickups', 'Pickups'], ['demo_pickup_config', 'Pickups']),
+      ['Pickups', 'Pickups (pickup config)']
+    )
+    assert.deepEqual(labels(['size', 'Size'], ['demo_size', ' size ']), [
+      'Size',
+      'size (demo size)',
+    ])
+  })
+
+  it('gives every facet its full name when the label is no attribute name, as a German one', () => {
+    assert.deepEqual(labels(['color', 'Farbe'], ['demo_color', 'Farbe']), [
+      'Farbe (color)',
+      'Farbe (demo color)',
+    ])
+  })
+
+  it('falls back to the raw names where the spelled-out ones read alike', () => {
+    assert.deepEqual(labels(['demo_scale', 'Scale'], ['demo-scale', 'Scale']), [
+      'Scale',
+      'Scale (demo scale)',
+    ])
+    assert.deepEqual(
+      labels(['a_size', 'Fit'], ['b-size', 'Fit'], ['b_size', 'Fit']),
+      ['Fit (a_size)', 'Fit (b-size)', 'Fit (b_size)']
     )
   })
 
