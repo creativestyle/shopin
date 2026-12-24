@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
+import { markDegraded } from '@core/logger-config/request-record'
 import { initRouteContext } from '@/lib/request-context/route-context'
 import { redirect } from '@/lib/navigation'
 import { ContentPage } from '@/features/content/content-page'
@@ -10,6 +11,7 @@ import { findLocalizedContentSlug } from '@/features/content/find-localized-cont
 import { isHomepageSlug } from '@/features/content/homepage-slug'
 import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
 import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
+import { isRetryableError } from '@/lib/error-translation-keys'
 
 type SearchParams = Record<string, string | string[] | undefined>
 
@@ -91,6 +93,9 @@ export default async function Page({
   try {
     await getContentPage(cmsSlug)
   } catch (error) {
+    if (isRetryableError(error)) {
+      markDegraded()
+    }
     if (error instanceof BffUnreachableError) {
       notFound()
     }

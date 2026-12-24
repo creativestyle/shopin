@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { markDegraded } from '@core/logger-config/request-record'
 import { getProductCollectionPage } from './get-product-collection-page'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { StandardContainer } from '@/components/ui/standard-container'
@@ -56,6 +57,9 @@ export async function ProductCollectionPage({
       notFound()
     }
     error = await getPageError(err, () => getTranslations('common'))
+    if (error.retryable) {
+      markDegraded()
+    }
   }
 
   if (error) {

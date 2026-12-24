@@ -1,5 +1,6 @@
 import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
 import type { ReactNode } from 'react'
+import { markDegraded } from '@core/logger-config/request-record'
 import { getProductPage } from './get-product-page'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { ProductGallery } from '@/components/ui/product-gallery'
@@ -53,6 +54,9 @@ export async function ProductPage({
       notFound()
     }
     error = await getPageError(err, () => getTranslations('common'))
+    if (error.retryable) {
+      markDegraded()
+    }
   }
 
   if (error) {

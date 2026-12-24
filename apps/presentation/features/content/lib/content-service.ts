@@ -11,6 +11,7 @@ import type {
   HeaderResponse,
   FooterResponse,
 } from '@core/contracts/content/layout'
+import { markDegraded } from '@core/logger-config/request-record'
 import { BaseService } from '@/lib/bff/services/base-service'
 import type { BffCacheOptions } from '@/lib/bff/bff-cache-options'
 
@@ -38,6 +39,7 @@ export class ContentService extends BaseService {
       )
       return data ? HeaderResponseSchema.parse(data) : null
     } catch {
+      markDegraded()
       return null
     }
   }
@@ -52,6 +54,7 @@ export class ContentService extends BaseService {
       )
       return data ? FooterResponseSchema.parse(data) : null
     } catch {
+      markDegraded()
       return null
     }
   }

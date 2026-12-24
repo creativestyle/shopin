@@ -31,6 +31,7 @@ jest.mock('@/lib/variant/variant-key', () => ({
   isVariantSegment: jest.fn(),
 }))
 
+import { setDegradedMarker } from '@core/logger-config/request-record'
 import { resolveLocalizedPath } from '../resolve-localized-path'
 import { decodeVariant, isVariantSegment } from '@/lib/variant/variant-key'
 import { getRequestVariant } from '@/lib/request-context/variant'
@@ -189,6 +190,21 @@ describe('resolveLocalizedPath', () => {
     })
 
     expect(result).toBe('/de/p/broken-slug')
+  })
+
+  it.each([
+    ['503 Service Unavailable', 1],
+    ['404 Not Found', 0],
+  ])('falls back on a %s, marked %i time(s)', async (error, marks) => {
+    const degraded = jest.fn()
+    setDegradedMarker(degraded)
+    mocks().getProductPage.mockRejectedValue(new Error(error))
+    await resolveLocalizedPath({
+      path: '/en/p/shirt',
+      targetUrlPrefix: 'de',
+      variantSegment: null,
+    })
+    expect(degraded).toHaveBeenCalledTimes(marks)
   })
 
   it('returns fallback path when slugByLocale has no entry for target locale', async () => {

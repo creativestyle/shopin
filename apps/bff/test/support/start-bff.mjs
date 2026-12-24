@@ -23,7 +23,7 @@ const freePort = () =>
 
 /**
  * Resolves, once it listens, with its `url`, the lines it wrote and a `stop`; `env` adds to the start's env. Tracing
- * is off unless `env` names an endpoint: a collector on the machine would get the tests' spans.
+ * and metrics are off unless `env` names an endpoint: a collector on the machine would get the tests' data.
  */
 export async function startBff(env = {}) {
   const port = env.PORT ?? String(await freePort())
@@ -40,6 +40,8 @@ export async function startBff(env = {}) {
       PORT: port,
       OTEL_EXPORTER_OTLP_ENDPOINT: '',
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: '',
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: '',
+      OTEL_METRICS_EXPORTER: '',
       LOG_LEVEL: 'info',
       LOG_PRETTY_PRINT: 'false',
       ...env,

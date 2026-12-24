@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common'
+import { markDegraded } from '@core/integration-kit'
 import { getLocale } from '@config/constants'
 import type {
   CartResponse,
@@ -407,6 +408,7 @@ function readCartFields(
   try {
     return cartFields.read(cart)
   } catch (error) {
+    markDegraded()
     logger.warn(
       `The cartFields.read hook threw; the cart is read without fields: ${String(error)}`
     )

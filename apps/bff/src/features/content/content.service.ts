@@ -8,6 +8,7 @@ import type {
   FooterResponse,
 } from '@core/contracts/content/layout'
 import { LANGUAGE_TOKEN } from '@core/i18n'
+import { markDegraded } from '@core/logger-config/request-record'
 import { PRODUCT_CAROUSEL_PAGE_SIZE } from '@config/constants'
 import type { LanguageProvider } from '../../common/language/language.provider'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
@@ -73,6 +74,7 @@ export class ContentService {
         )
       return collection.productList ?? []
     } catch (error) {
+      markDegraded()
       this.logger.warn(
         { err: error, categorySlug },
         'Product collection fetch failed for product carousel; returning empty list'

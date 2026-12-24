@@ -1,4 +1,6 @@
+import { setDegradedMarker } from '@core/logger-config/request-record'
 import getI18nRequestConfig from '../request'
+import { I18nService } from '../../lib/bff/services/i18n-service'
 import {
   I18N_CONFIG,
   listLocales,
@@ -92,6 +94,20 @@ describe('i18n/request getRequestConfig', () => {
     expect(mockGetTranslations).toHaveBeenCalledWith(expectedRfc, validPrefix)
     expect(cfg.locale).toBe(validPrefix)
     expect(cfg.messages).toStrictEqual({})
+  })
+})
+
+describe('translations the BFF does not answer', () => {
+  it.each([
+    ['a 503', async () => ({ ok: false, status: 503 })],
+    ['a failed fetch', () => Promise.reject(new Error('down'))],
+  ])('%s leaves the messages empty, marked', async (_, fetch) => {
+    const degraded = jest.fn()
+    setDegradedMarker(degraded)
+    const service = new I18nService({ fetch } as never)
+    const { messages } = await service.getTranslations('en-US', 'en')
+    expect(messages).toEqual({})
+    expect(degraded).toHaveBeenCalledTimes(1)
   })
 })
 

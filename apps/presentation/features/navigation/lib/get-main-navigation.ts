@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import type { MainNavigationResponse } from '@core/contracts/navigation/main-navigation'
+import { markDegraded } from '@core/logger-config/request-record'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
 import { getBffCacheOptions } from '@/lib/bff/bff-cache-options'
 import { NAVIGATION_REVALIDATE_SECONDS } from '@config/constants'
@@ -18,6 +19,7 @@ export const getMainNavigation = cache(
         getBffCacheOptions(NAVIGATION_REVALIDATE_SECONDS, { isDraft })
       )
     } catch {
+      markDegraded()
       return null
     }
   }

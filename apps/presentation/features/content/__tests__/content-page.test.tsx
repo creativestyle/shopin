@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { setDegradedMarker } from '@core/logger-config/request-record'
 import { ContentPage } from '../content-page'
 import { getContentPage } from '../get-content-page'
 
@@ -13,6 +14,13 @@ jest.mock('next/navigation', () => ({
 jest.mock('../get-content-page', () => ({ getContentPage: jest.fn() }))
 
 describe('ContentPage with the CMS down', () => {
+  const degraded = jest.fn()
+  beforeEach(() => {
+    degraded.mockClear()
+    setDegradedMarker(degraded)
+  })
+  afterAll(() => setDegradedMarker(undefined))
+
   it('shows fallback content in place of the body, not an error', async () => {
     jest
       .mocked(getContentPage)
@@ -27,6 +35,7 @@ describe('ContentPage with the CMS down', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('common.contentFallbackText')).toBeInTheDocument()
     expect(screen.queryByText(/errors\./)).not.toBeInTheDocument()
+    expect(degraded).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the error for a draft, so an editor in the preview sees why it failed', async () => {
@@ -45,6 +54,7 @@ describe('ContentPage with the CMS down', () => {
     expect(
       screen.queryByText('common.contentFallbackTitle')
     ).not.toBeInTheDocument()
+    expect(degraded).not.toHaveBeenCalled()
   })
 
   it('tells an editor a refused draft could not be loaded, not to check input', async () => {

@@ -34,6 +34,15 @@ type PageErrorTranslationKey =
   | 'errors.internalServerError'
   | 'errors.loadFailed'
 
+/** Whether the failure is the shop's, so a retry can help: 429, 5xx or no status (BFF unreachable). */
+export function isRetryableError(error: unknown): boolean {
+  const statusCode = HttpError.getStatusCode(error)
+  return (
+    !(error instanceof ZodError) &&
+    (statusCode === null || statusCode === 429 || statusCode >= 500)
+  )
+}
+
 /**
  * Server components: decides the message and whether a retry can help, in one place.
  * Retryable: 429 → errors.tooManyRequests; no status (BFF unreachable) or 5xx → errors.internalServerError.
@@ -44,9 +53,7 @@ export async function getPageError(
   getTCommon: () => Promise<(key: PageErrorTranslationKey) => string>
 ): Promise<{ message: string; retryable: boolean }> {
   const statusCode = HttpError.getStatusCode(error)
-  const retryable =
-    !(error instanceof ZodError) &&
-    (statusCode === null || statusCode === 429 || statusCode >= 500)
+  const retryable = isRetryableError(error)
   const retryKey =
     statusCode === 429 ? 'errors.tooManyRequests' : 'errors.internalServerError'
   const tCommon = await getTCommon()

@@ -1,4 +1,5 @@
 import { I18N_REVALIDATE_SECONDS } from '@config/constants'
+import { markDegraded } from '@core/logger-config/request-record'
 import { BaseService } from './base-service'
 import { logger } from '@/lib/logger'
 
@@ -24,6 +25,7 @@ export class I18nService extends BaseService {
           revalidate: I18N_REVALIDATE_SECONDS,
         },
         onError: (res) => {
+          markDegraded()
           logger.warn(
             {
               path: `i18n/translations/${rfcLocale}`,
@@ -36,6 +38,7 @@ export class I18nService extends BaseService {
           return {}
         },
         onNetworkError: (error) => {
+          markDegraded()
           logger.error(
             {
               path: `i18n/translations/${rfcLocale}`,

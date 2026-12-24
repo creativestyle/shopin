@@ -67,7 +67,8 @@ const config: StorybookConfig = {
         // Due to the import compatibility of the used components, the @ alias must point to the `../../presentation` directory.
         '@': resolve(__dirname, '../../presentation'),
         // Resolve @core/logger-config (used by presentation lib/bff). Point to dist so Docker build finds it after turbo builds it.
-        '@core/logger-config': resolve(
+        // `$`: only the package itself, its subpaths go through its exports.
+        '@core/logger-config$': resolve(
           __dirname,
           '../../../core/logger-config/dist/index.js'
         ),

@@ -3,7 +3,6 @@
 import { useMemo } from 'react'
 import { useLocale } from 'next-intl'
 import { usePathname } from 'next/navigation'
-import { generateCorrelationId } from '@core/logger-config'
 import { bffFetch as baseBffFetch } from './bff-fetch'
 import { getBffClientUrl } from './bff-utils-client'
 import {
@@ -30,7 +29,7 @@ function getOrCreateClientCorrelationId(): string {
   }
   let id = sessionStorage.getItem(CLIENT_CORRELATION_ID_KEY)
   if (!id) {
-    id = generateCorrelationId()
+    id = crypto.randomUUID()
     sessionStorage.setItem(CLIENT_CORRELATION_ID_KEY, id)
   }
   return id

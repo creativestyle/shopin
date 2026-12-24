@@ -276,6 +276,9 @@ describe('the price channel', () => {
   })
 
   it('is none when the store read fails, and the next request reads it again', async () => {
+    // What the kit's markDegraded calls while metrics are on
+    const degraded = mock.fn()
+    Object.assign(globalThis, { [Symbol.for('shopin.markDegraded')]: degraded })
     const warn = silenceWarnings()
     const { stores } = fakeStoreClient(new Error('down'), {
       distributionChannels: [channel('eu-channel')],
@@ -289,7 +292,9 @@ describe('the price channel', () => {
         'Failed to read commercetools Store "eu-store".'
       )
     )
+    assert.equal(degraded.mock.callCount(), 1)
     assert.equal(await priceChannel(stores), 'eu-channel')
+    assert.equal(degraded.mock.callCount(), 1)
   })
 })
 

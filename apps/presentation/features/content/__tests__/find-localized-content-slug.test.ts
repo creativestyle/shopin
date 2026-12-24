@@ -16,6 +16,7 @@ jest.mock('../lib/content-service', () => ({
   })),
 }))
 
+import { setDegradedMarker } from '@core/logger-config/request-record'
 import { findLocalizedContentSlug } from '../find-localized-content-slug'
 
 describe('findLocalizedContentSlug', () => {
@@ -51,6 +52,17 @@ describe('findLocalizedContentSlug', () => {
     await expect(
       findLocalizedContentSlug('does-not-exist', 'de')
     ).resolves.toBeNull()
+  })
+
+  it.each([
+    ['503 Service Unavailable', 1],
+    ['404 Not Found', 0],
+  ])('returns null on a %s, marked %i time(s)', async (error, marks) => {
+    const degraded = jest.fn()
+    setDegradedMarker(degraded)
+    mockGetContentPage.mockRejectedValue(new Error(error))
+    await expect(findLocalizedContentSlug('about', 'de')).resolves.toBeNull()
+    expect(degraded).toHaveBeenCalledTimes(marks)
   })
 
   it('returns null when the page has no slug for the target locale', async () => {

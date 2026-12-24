@@ -149,6 +149,36 @@ describe('AlgoliaSearchService.searchProducts', () => {
     })
   }
 
+  for (const [status, marks] of [
+    [400, 2],
+    [403, 0],
+  ] as const) {
+    it(`searches twice without facet labels after the settings answered ${status}, marked ${marks} time(s), and not once they are read`, async (t) => {
+      t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+      const degraded = mock.fn()
+      Object.assign(globalThis, {
+        [Symbol.for('shopin.markDegraded')]: degraded,
+      })
+      answer = (request) =>
+        request.url.includes('/settings')
+          ? { status, content: '{"message":"no"}', isTimedOut: false }
+          : NO_HITS
+
+      const service = newService()
+      const search = () =>
+        service.searchProducts({ query: 'shirt', language: 'de-DE' })
+      await search()
+      await search()
+      assert.equal(degraded.mock.callCount(), marks)
+
+      answer = (request) =>
+        request.url.includes('/settings') ? SETTINGS : NO_HITS
+      t.mock.timers.tick(5 * 60 * 1000)
+      await search()
+      assert.equal(degraded.mock.callCount(), marks)
+    })
+  }
+
   it('searches the names alone in an index synced before it had keywords', async () => {
     answer = (request) => {
       if (request.url.includes('/settings')) {

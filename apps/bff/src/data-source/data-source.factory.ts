@@ -7,6 +7,7 @@ import type { CapabilitiesResponse } from '@core/contracts/capabilities/capabili
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
 import { refusePort, translatePort } from './port-errors'
 import { createBreakers, type CircuitBreaker } from './circuit-breaker'
+import { traceOwnPort, tracePort } from './trace-port'
 import {
   isPlatformSignIn,
   type InstalledIntegration,
@@ -56,13 +57,19 @@ export class DataSourceFactory {
     return !chosen || !this.unavailable.has(chosen)
   }
 
-  /** The chosen integration's port, its failures read by the integration's own classifier and counted by its
-   * breaker when it has one. */
+  /** The chosen integration's port, its calls traced. */
   private port<C extends Category>(category: C): Port<C> | undefined {
     const chosen = this.chosen(category)
-    if (!chosen) {
-      return undefined
-    }
+    return (
+      chosen && tracePort(this.guarded(chosen, category), category, chosen.id)
+    )
+  }
+
+  /** The port, its failures read by the integration's own classifier and counted by its breaker when it has one. */
+  private guarded<C extends Category>(
+    chosen: InstalledIntegration,
+    category: C
+  ): Port<C> {
     const port = this.ports.get(chosen) as Port<C>
     if (this.unavailable.has(chosen)) {
       return refusePort(port, category)
@@ -88,7 +95,7 @@ export class DataSourceFactory {
     if (!chosen) {
       throw new Error(`No ${category} integration is configured.`)
     }
-    return this.ports.get(chosen) as P
+    return traceOwnPort(this.ports.get(chosen) as P, category, chosen.id)
   }
 
   private id(category: Category): string | undefined {

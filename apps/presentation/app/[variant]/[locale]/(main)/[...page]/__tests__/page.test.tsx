@@ -40,6 +40,7 @@ jest.mock('@/features/content/find-localized-content-slug', () => ({
     mockFindLocalizedContentSlug(slug, locale),
 }))
 
+import { setDegradedMarker } from '@core/logger-config/request-record'
 import { BffUnreachableError } from '@/lib/bff/utils/bff-unreachable-error'
 import Page, { generateMetadata } from '../page'
 
@@ -104,6 +105,19 @@ describe('CMS catch-all page', () => {
     )
     await expect(renderPage(['about'])).rejects.toThrow('NEXT_NOT_FOUND')
     expect(mockFindLocalizedContentSlug).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [new BffUnreachableError('http://bff', 'ECONNREFUSED'), 1],
+    [new Error('503 Service Unavailable'), 1],
+    [new Error('404 Not Found'), 0],
+  ])('answers "%s" with a 404, marked %i time(s)', async (error, marks) => {
+    const degraded = jest.fn()
+    setDegradedMarker(degraded)
+    mockGetContentPage.mockRejectedValue(error)
+    mockFindLocalizedContentSlug.mockResolvedValue(null)
+    await expect(renderPage(['about'])).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(degraded).toHaveBeenCalledTimes(marks)
   })
 
   it('404s a path with a file extension without asking the CMS', async () => {

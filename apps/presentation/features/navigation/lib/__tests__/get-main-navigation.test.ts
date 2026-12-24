@@ -16,6 +16,7 @@ jest.mock('../navigation-service', () => ({
   NavigationService: jest.fn(),
 }))
 
+import { setDegradedMarker } from '@core/logger-config/request-record'
 import { getMainNavigation } from '../get-main-navigation'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
 import { getBffCacheOptions } from '@/lib/bff/bff-cache-options'
@@ -76,9 +77,13 @@ describe('getMainNavigation', () => {
   })
 
   it('returns null on error without throwing', async () => {
+    const degraded = jest.fn()
+    setDegradedMarker(degraded)
     mocks().createBffFetchServer.mockRejectedValue(new Error('network'))
     mocks().getBffCacheOptions.mockReturnValue(LIVE_CACHE_OPTS)
     const result = await getMainNavigation()
+    setDegradedMarker(undefined)
     expect(result).toBeNull()
+    expect(degraded).toHaveBeenCalledTimes(1)
   })
 })

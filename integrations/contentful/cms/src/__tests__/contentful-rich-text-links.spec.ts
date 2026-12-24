@@ -230,7 +230,10 @@ describe('ContentfulPageService rich text links', () => {
     })
   })
 
-  it('still resolves assets when the entries query fails', async () => {
+  it('still resolves assets when the entries query fails, counted as degraded', async () => {
+    // What the kit's markDegraded calls while metrics are on
+    const degraded = mock.fn()
+    Object.assign(globalThis, { [Symbol.for('shopin.markDegraded')]: degraded })
     const { service, logger } = createService(
       [
         richTextTeaser(
@@ -261,6 +264,7 @@ describe('ContentfulPageService rich text links', () => {
         (message: unknown) => typeof message === 'string'
       )
     )
+    assert.equal(degraded.mock.callCount(), 1)
   })
 
   it('makes no link queries when the rich text has no links', async () => {

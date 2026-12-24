@@ -1,6 +1,7 @@
 import { Injectable, Inject, Logger, Scope } from '@nestjs/common'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
+import { markDegraded } from '@core/integration-kit'
 import { ServerClientService } from '@integrations/commercetools-core'
 import type { PlatformStoreConfig } from '@core/contracts/store-config/store-config'
 import { CommercetoolsStores } from '../config/stores'
@@ -27,6 +28,7 @@ export class StoreConfigService {
         .get()
         .execute()
         .catch((err: unknown) => {
+          markDegraded()
           this.logger.warn(
             { err },
             'Failed to fetch commercetools project countries; returning empty list.'

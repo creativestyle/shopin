@@ -7,6 +7,8 @@ import {
   SITEMAP_MAX_COLLECTION_RESULTS,
   SITEMAP_REVALIDATE_SECONDS,
 } from '@config/constants'
+import { setDegradedMarker } from '@core/logger-config/request-record'
+import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
 import { logger } from '@/lib/logger'
 import { getSitemapEntries } from '../get-sitemap-entries'
 
@@ -110,5 +112,35 @@ describe('getSitemapEntries product paging', () => {
       },
       expect.stringContaining('more products than its listing can be paged to')
     )
+  })
+})
+
+describe('a sitemap read the BFF does not answer', () => {
+  it('holds the homepage only without a BFF client, marked', async () => {
+    const degraded = jest.fn()
+    setDegradedMarker(degraded)
+    jest.mocked(createBffFetchServer).mockRejectedValueOnce(new Error('down'))
+    await getSitemapEntries(BASE)
+    setDegradedMarker(undefined)
+    expect(degraded).toHaveBeenCalledTimes(1)
+  })
+
+  const { SitemapService } = jest.requireActual<
+    typeof import('../lib/sitemap-service')
+  >('../lib/sitemap-service')
+
+  it.each([
+    ['a 503', async () => new Response(null, { status: 503 }), 1],
+    ['a failed fetch', () => Promise.reject(new Error('down')), 1],
+    ['an unknown body', async () => Response.json({ items: 1 }), 1],
+    ['a 404', async () => new Response(null, { status: 404 }), 0],
+  ])('%s is left out, counted as degraded or not', async (_, fetch, marks) => {
+    const degraded = jest.fn()
+    setDegradedMarker(degraded)
+    const sitemap = new SitemapService({ fetch } as never)
+
+    expect(await sitemap.getNavigation({} as never)).toBeNull()
+    setDegradedMarker(undefined)
+    expect(degraded).toHaveBeenCalledTimes(marks)
   })
 })
