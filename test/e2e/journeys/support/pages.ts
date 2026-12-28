@@ -2907,12 +2907,14 @@ export async function cookieValue(context: BrowserContext, name: string) {
   return (await context.cookies()).find((cookie) => cookie.name === name)?.value
 }
 
-/** Runs `load`, which loads a page, and waits until its hydrated header has asked the BFF for the cart and, in a shop with sign-in, who is signed in. */
+/** Runs `load`, which loads a page, and waits until the BFF answered its hydrated header's queries for the cart and, in a shop with sign-in, who is signed in. */
 async function awaitHeaderQueries(page: Page, load: () => Promise<unknown>) {
-  const answers = [
-    page.waitForResponse(`${BFF_URL}/cart`),
-    ...(SIGNS_IN ? [page.waitForResponse(`${BFF_URL}/customer/me`)] : []),
-  ]
+  const bffPath = new URL(BFF_URL).pathname
+  const answers = ['cart', ...(SIGNS_IN ? ['customer/me'] : [])].map((route) =>
+    page.waitForResponse(
+      (r) => r.ok() && new URL(r.url()).pathname === `${bffPath}/${route}`
+    )
+  )
   await Promise.all([...answers, load()])
 }
 
