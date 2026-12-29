@@ -3,7 +3,6 @@ import {
   MIN_PAGE,
   DEFAULT_SUGGESTION_LIMIT,
 } from '@config/constants'
-import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import type {
   SearchProvider,
   SearchProductsOptions,
@@ -22,7 +21,10 @@ import {
   mapAlgoliaFacets,
   mergeAlgoliaFacets,
 } from './mappers/algolia-facets'
-import { mapAlgoliaPriceRange } from './mappers/algolia-price-range'
+import {
+  algoliaPriceMoney,
+  mapAlgoliaPriceRange,
+} from './mappers/algolia-price-range'
 import {
   type AlgoliaFieldNames,
   buildAlgoliaFieldNames,
@@ -32,6 +34,9 @@ import {
   resolveAlgoliaSortIndex,
 } from './mappers/algolia-query-utils'
 import { buildAlgoliaAssortmentFilter } from './mappers/algolia-assortment'
+
+/** Algolia pages only the first `paginationLimitedTo` hits: its default, which the index sync leaves as it is */
+const PAGINATION_LIMITED_TO = 1_000
 
 const METADATA_CACHE_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
@@ -175,7 +180,8 @@ export class AlgoliaSearchService implements SearchProvider {
       searchParams: {
         query,
         hitsPerPage: limit,
-        page: page - 1, // Algolia is 0-indexed
+        // 0-indexed; Algolia refuses a page that starts past the window, so a later one is sent as the last with hits
+        page: Math.min(page, Math.ceil(PAGINATION_LIMITED_TO / limit)) - 1,
         restrictSearchableAttributes: searchAttrs,
         typoTolerance: false,
         facets: facetAttrNames,
@@ -198,10 +204,10 @@ export class AlgoliaSearchService implements SearchProvider {
         })
       : Promise.resolve(null)
 
-    const [response, unfiltered, priceRange] = await Promise.all([
+    const [response, unfiltered, priceStats] = await Promise.all([
       mainQuery,
       unfilteredQuery,
-      this.getPriceRange(
+      this.getPriceStats(
         query,
         searchAttrs,
         priceField,
@@ -209,6 +215,11 @@ export class AlgoliaSearchService implements SearchProvider {
         numericFilters
       ),
     ])
+    const priceRange = mapAlgoliaPriceRange(
+      priceStats,
+      priceField,
+      algoliaPriceMoney(response.hits, language)
+    )
 
     const allFacets =
       hasActiveFilters && unfiltered
@@ -225,36 +236,34 @@ export class AlgoliaSearchService implements SearchProvider {
       facets,
       priceRange,
       total: response.nbHits ?? 0,
+      maxPageableResults: PAGINATION_LIMITED_TO,
     }
   }
 
-  private async getPriceRange(
+  private async getPriceStats(
     query: string,
     searchAttrs: string[],
     priceField: string,
     facetFilters: string[][],
     numericFilters: string[]
-  ): Promise<PriceRange | undefined> {
+  ): Promise<SearchResponse<AlgoliaProductHit>> {
     const priceNumericFilters = numericFilters.filter(
       (f) => !f.includes(priceField)
     )
 
-    const statsResponse: SearchResponse<AlgoliaProductHit> =
-      await this.client.searchSingleIndex({
-        indexName: this.indexName,
-        searchParams: {
-          query,
-          hitsPerPage: 0,
-          restrictSearchableAttributes: searchAttrs,
-          typoTolerance: false,
-          facets: [priceField],
-          ...(facetFilters.length > 0 && { facetFilters }),
-          ...(priceNumericFilters.length > 0 && {
-            numericFilters: priceNumericFilters,
-          }),
-        },
-      })
-
-    return mapAlgoliaPriceRange(statsResponse, priceField)
+    return this.client.searchSingleIndex<AlgoliaProductHit>({
+      indexName: this.indexName,
+      searchParams: {
+        query,
+        hitsPerPage: 0,
+        restrictSearchableAttributes: searchAttrs,
+        typoTolerance: false,
+        facets: [priceField],
+        ...(facetFilters.length > 0 && { facetFilters }),
+        ...(priceNumericFilters.length > 0 && {
+          numericFilters: priceNumericFilters,
+        }),
+      },
+    })
   }
 }

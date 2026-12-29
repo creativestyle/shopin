@@ -40,9 +40,9 @@ export interface AuthLogContextBase {
   action: AuthAction
   /** Customer/user identifier when available (e.g. after login). Never log email in auth logs. */
   userId?: string
-  /** Client IP (from request). */
+  /** Client IP (from request); logged only as a keyed hash. */
   ip?: string
-  /** User-Agent (from request). */
+  /** User-Agent (from request); logged only as a keyed hash. */
   userAgent?: string
   /** Request correlation ID for tracing. */
   correlationId?: string

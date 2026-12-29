@@ -5,6 +5,7 @@ import { useCustomerService } from './hooks/use-customer-service'
 import { customerKeys } from './customer-keys'
 import type {
   AddAddressRequest,
+  AddressesResponse,
   AddressResponse,
   UpdateAddressRequest,
 } from '@core/contracts/customer/address'
@@ -12,6 +13,23 @@ import { addToast } from '@/components/ui/toast'
 import { useBffClientMutation } from '@/lib/bff/utils/mutations'
 import { useTranslations } from 'next-intl'
 import { cleanAddressData } from '@/features/address/address-utils'
+
+/** The address book without one address, cleared as its default and from the shipping and billing ids. */
+function withoutAddress(
+  data: AddressesResponse,
+  addressId: string
+): AddressesResponse {
+  const clearIfRemoved = (id?: string) => (id === addressId ? undefined : id)
+  const isKept = (id: string) => id !== addressId
+  return {
+    ...data,
+    addresses: data.addresses.filter(({ id }) => id !== addressId),
+    defaultShippingAddressId: clearIfRemoved(data.defaultShippingAddressId),
+    defaultBillingAddressId: clearIfRemoved(data.defaultBillingAddressId),
+    shippingAddressIds: data.shippingAddressIds?.filter(isKept),
+    billingAddressIds: data.billingAddressIds?.filter(isKept),
+  }
+}
 
 /**
  * Hook for customer address mutations.
@@ -48,9 +66,6 @@ export function useCustomerAddressOperations() {
       return await customerService.deleteAddress(addressId)
     },
     errorMessage: t('addresses.deleteError'),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: customerKeys.addresses() })
-    },
   })
 
   const setDefaultShippingMutation = useBffClientMutation({
@@ -108,6 +123,12 @@ export function useCustomerAddressOperations() {
   ): Promise<void> => {
     const result = await deleteAddressMutation.mutateAsync(addressId)
     if (result.success) {
+      // The card leaves with the confirmation, not after the refetch
+      queryClient.setQueryData<AddressesResponse>(
+        customerKeys.addresses(),
+        (data) => data && withoutAddress(data, addressId)
+      )
+      queryClient.invalidateQueries({ queryKey: customerKeys.addresses() })
       addToast({ type: 'success', children: t('addresses.deleteSuccess') })
       onSuccess?.()
     }

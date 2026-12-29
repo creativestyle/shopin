@@ -11,12 +11,16 @@ import {
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { TextInput } from '@/components/ui/inputs/text-input'
+import { focusFellToPage } from '@/lib/focus'
 import { usePromoCode } from '../hooks/use-promo-code'
 import type {
   CartResponse,
   DiscountCodeResponse,
 } from '@core/contracts/cart/cart'
 import type { OrderResponse } from '@core/contracts/order/order'
+
+// Kept as long as an info toast, time enough to be spoken
+const STALE_ANNOUNCEMENT_MS = 7000
 
 interface PromoCodeSectionProps {
   label: string
@@ -56,18 +60,41 @@ export function PromoCodeSection({
   // Prefer a working code; otherwise surface a stale one so it can be removed.
   const appliedCode =
     appliedCodes?.find((entry) => entry.applied) ?? appliedCodes?.[0]
+  const stale = appliedCode?.applied === false
+  const staleMessage = stale
+    ? [
+        appliedCode.reason && t(`errors.${appliedCode.reason}`),
+        t('notApplied', { code: appliedCode.code }),
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : ''
 
   // Open by default so an active code stays visible; reopen when the code stops applying, so the reason and Remove
   // show even after a collapse.
   const [open, setOpen] = useState(appliedCode ? 'promo-code' : '')
-  const stale = appliedCode?.applied === false
   const [wasStale, setWasStale] = useState(stale)
+  // Only a code that stops applying here is announced, not one already stale on load
+  const [announceStale, setAnnounceStale] = useState(false)
   if (stale !== wasStale) {
     setWasStale(stale)
+    setAnnounceStale(stale)
     if (stale) {
       setOpen('promo-code')
     }
   }
+
+  // Emptied once spoken, so reading the page finds the reason only in its row
+  useEffect(() => {
+    if (!announceStale) {
+      return
+    }
+    const timer = setTimeout(
+      () => setAnnounceStale(false),
+      STALE_ANNOUNCEMENT_MS
+    )
+    return () => clearTimeout(timer)
+  }, [announceStale])
 
   // The Remove button unmounts on success, so hand focus to the input that replaces it.
   useEffect(() => {
@@ -135,12 +162,9 @@ export function PromoCodeSection({
                 tabIndex={-1}
                 className='text-sm text-gray-950 outline-none'
               >
-                {!appliedCode.applied &&
-                  appliedCode.reason &&
-                  `${t(`errors.${appliedCode.reason}`)} `}
                 {appliedCode.applied
                   ? t('applied', { code: appliedCode.code })
-                  : t('notApplied', { code: appliedCode.code })}
+                  : staleMessage}
               </span>
               <Button
                 type='button'
@@ -219,13 +243,15 @@ export function PromoCodeSection({
             {feedback?.type === 'error' ? feedback.message : ''}
           </p>
         </AccordionContent>
+        {/* Outside the content, which unmounts when collapsed: mounted before a code stops applying */}
+        <p
+          role='status'
+          aria-live='polite'
+          className='sr-only'
+        >
+          {announceStale ? staleMessage : ''}
+        </p>
       </AccordionItem>
     </Accordion>
   )
-}
-
-// Rescue focus only when it was lost, not when the shopper moved on.
-function focusFellToPage() {
-  const active = document.activeElement
-  return !active || active === document.body
 }

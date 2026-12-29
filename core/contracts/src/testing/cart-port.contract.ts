@@ -7,8 +7,9 @@ export interface CartPortContractSetup {
   /** The integration's cart port, as the BFF gets it. */
   service: () => CartService | Promise<CartService>
   /**
-   * A new cart that discount codes can match and reduce (e.g. holding an item); returns its id. Its subtotal must be
-   * lower than the two valid codes together, or the cap case proves nothing.
+   * A new cart that discount codes can match and reduce (e.g. holding an item); returns its id. The code cases use it
+   * without a delivery method, so the cap (the subtotal plus shipping) is its subtotal: that must be lower than the two
+   * valid codes together, or the cap case proves nothing.
    */
   newCart: (service: CartService) => Promise<string>
   /**
@@ -72,6 +73,36 @@ export function describeCartPortContract(
       cart.grandTotal.regularPriceInCents,
       'subtotal - discountAmount + full shipping is not the grand total'
     )
+  }
+  // The lines and the listed discounts behind those rows
+  const assertDiscountsAddUp = (cart: CartResponse) => {
+    const shipping = cart.shippingInfo?.price
+    const rows = {
+      total: cart.discountOnTotal?.regularPriceInCents ?? 0,
+      shipping: shipping
+        ? shipping.regularPriceInCents -
+          (shipping.discountedPriceInCents ?? shipping.regularPriceInCents)
+        : 0,
+      items: cart.discountAmount?.regularPriceInCents ?? 0,
+    }
+    rows.items -= rows.total + rows.shipping
+
+    assert.equal(
+      cart.lineItems.reduce(
+        (sum, { total }) =>
+          sum + (total.discountedPriceInCents ?? total.regularPriceInCents),
+        0
+      ),
+      cart.subtotal.regularPriceInCents - rows.items,
+      'the lines do not add up to the subtotal minus the item discount'
+    )
+    const listed = { items: 0, shipping: 0, total: 0 }
+    // A name is optional; the amount counts either way
+    for (const { id, target, amount } of cart.discounts ?? []) {
+      assert.ok(amount.regularPriceInCents > 0, `discount ${id} takes nothing`)
+      listed[target] += amount.regularPriceInCents
+    }
+    assert.deepEqual(listed, rows, 'the discounts do not add up to their rows')
   }
 
   describe(`${name} cart port: discount codes`, () => {
@@ -170,19 +201,20 @@ export function describeCartPortContract(
       assert.deepEqual(codesOf(await service.getCart(cartId)), [])
     })
 
-    it('shows only the reduction applied, never more than the subtotal', async () => {
+    it('shows only the reduction applied, never more than the subtotal and shipping', async () => {
       const { service, cartId } = await start()
       await service.addDiscountCode(cartId, first)
 
-      const { subtotal, discountAmount } = await service.addDiscountCode(
-        cartId,
-        second
-      )
+      const { subtotal, shippingInfo, discountAmount } =
+        await service.addDiscountCode(cartId, second)
 
       const discount = discountAmount?.regularPriceInCents ?? 0
+      const charged =
+        subtotal.regularPriceInCents +
+        (shippingInfo?.price.regularPriceInCents ?? 0)
       assert.ok(
-        discount <= subtotal.regularPriceInCents,
-        `discount ${discount} exceeds subtotal ${subtotal.regularPriceInCents}`
+        discount <= charged,
+        `discount ${discount} exceeds subtotal and shipping ${charged}`
       )
     })
   })
@@ -190,6 +222,7 @@ export function describeCartPortContract(
   describe(`${name} cart port: money fields`, () => {
     it('shows the discount the codes give, its parts within it and the summary adding up to the total', async () => {
       const { service, cartId } = await start()
+      assertDiscountsAddUp(await service.getCart(cartId))
       await service.addDiscountCode(cartId, first)
 
       const cart = await service.addDiscountCode(cartId, second)
@@ -197,6 +230,7 @@ export function describeCartPortContract(
       const discount = cart.discountAmount?.regularPriceInCents ?? 0
       assert.ok(discount > 0, `the valid codes gave no discount (${discount})`)
       assertSummaryAddsUp(cart)
+      assertDiscountsAddUp(cart)
     })
 
     it(
@@ -220,6 +254,7 @@ export function describeCartPortContract(
 
         assert.ok(cart.shippingInfo, 'the cart lost its shipping method')
         assertSummaryAddsUp(cart)
+        assertDiscountsAddUp(cart)
       }
     )
   })

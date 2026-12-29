@@ -1,9 +1,14 @@
 /**
  * @jest-environment node
  */
-import { CheckoutService } from '../checkout-bff-service'
+import {
+  CheckoutIncompleteRefusal,
+  CheckoutService,
+} from '../checkout-bff-service'
 import { PromoCodeError } from '@/features/cart/promo-code-error'
 import { ShippingSplitRefusal } from '../../shipping-split-error'
+import { QuantityAboveStockRefusal } from '../../quantity-above-stock-error'
+import { PaymentMethodNotOfferedRefusal } from '../../payment-method-not-offered-error'
 import type { BffFetchClient } from '@/lib/bff/types'
 
 function serviceAnswering(status: number, body: unknown) {
@@ -46,5 +51,45 @@ describe('CheckoutService.initiatePayment', () => {
 
     expect(error).toBeInstanceOf(ShippingSplitRefusal)
     expect((error as ShippingSplitRefusal).reason).toBe('unassignedQuantity')
+  })
+
+  it('throws QuantityAboveStockRefusal naming the lines above their stock', async () => {
+    const error = await serviceAnswering(400, {
+      reason: 'quantityAboveStock',
+      details: { lineItemIds: ['line-1', 'line-3'] },
+    })
+      .initiatePayment()
+      .catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(QuantityAboveStockRefusal)
+    expect((error as QuantityAboveStockRefusal).lineItemIds).toEqual([
+      'line-1',
+      'line-3',
+    ])
+  })
+
+  it('throws PaymentMethodNotOfferedRefusal when the method is no longer offered for the cart', async () => {
+    const error = await serviceAnswering(400, {
+      reason: 'paymentMethodNotOffered',
+    })
+      .initiatePayment()
+      .catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(PaymentMethodNotOfferedRefusal)
+  })
+
+  it('throws CheckoutIncompleteRefusal naming what the cart lacks', async () => {
+    const error = await serviceAnswering(400, {
+      reason: 'checkoutIncomplete',
+      details: { missing: ['shippingMethod', 'paymentMethod'] },
+    })
+      .initiatePayment()
+      .catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(CheckoutIncompleteRefusal)
+    expect((error as CheckoutIncompleteRefusal).missing).toEqual([
+      'shippingMethod',
+      'paymentMethod',
+    ])
   })
 })

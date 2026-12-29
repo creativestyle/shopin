@@ -1,15 +1,23 @@
 'use client'
 
-import { useTranslations } from 'next-intl'
+import { useId } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
 import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion'
 import { Slider } from '@/components/ui/range-slider'
+import { formatPriceWithPrefix } from '@/lib/price-formatter'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import { usePriceRange } from '../hooks/use-price-range'
-import { formatPrice, parsePriceInput } from '../lib/price-utils'
+import {
+  currencySymbol,
+  formatPriceInput,
+  rangeMoney,
+  sliderBounds,
+  sliderStep,
+} from '../lib/price-utils'
 
 interface PriceRangeAccordionProps {
   priceRange: PriceRange
@@ -30,20 +38,39 @@ export function PriceRangeAccordion({
   onPriceRangeApply,
 }: PriceRangeAccordionProps) {
   const t = useTranslations('productCollection')
+  const locale = useLocale()
+  const money = rangeMoney(priceRange, locale)
+  const { currency, fractionDigits } = money
+  const symbol = currencySymbol(currency, locale)
+  const minId = useId()
+  const maxId = useId()
   const {
     minPrice,
     maxPrice,
     localPriceMin,
     localPriceMax,
-    setLocalPriceMin,
-    setLocalPriceMax,
-    applyPriceRange,
+    slide,
+    commitSlide,
+    typed,
+    setTyped,
+    commitTyped,
   } = usePriceRange(
     priceRange,
     currentPriceMin,
     currentPriceMax,
     onPriceRangeApply
   )
+  const step = sliderStep(minPrice, maxPrice)
+  const [sliderMin, sliderMax] = sliderBounds(minPrice, maxPrice, step)
+  const minLabel = t('filters.priceMin' as Parameters<typeof t>[0])
+  const maxLabel = t('filters.priceMax' as Parameters<typeof t>[0])
+  const inputProps = {
+    currency,
+    symbol,
+    min: formatPriceInput(minPrice, fractionDigits),
+    max: formatPriceInput(maxPrice, fractionDigits),
+    step: 10 ** -fractionDigits,
+  }
 
   return (
     <AccordionItem value='price'>
@@ -63,7 +90,8 @@ export function PriceRangeAccordion({
           </span>
           {(currentPriceMin !== undefined || currentPriceMax !== undefined) && (
             <span className='font-normal text-gray-700'>
-              : ${formatPrice(localPriceMin)} — ${formatPrice(localPriceMax)}
+              : {formatPriceWithPrefix(localPriceMin, locale, money)} —{' '}
+              {formatPriceWithPrefix(localPriceMax, locale, money)}
             </span>
           )}
         </span>
@@ -71,69 +99,97 @@ export function PriceRangeAccordion({
       <AccordionContent className='pt-2 pb-4'>
         <div className='mb-4 px-1'>
           <Slider
-            min={minPrice}
-            max={maxPrice}
-            step={100}
+            min={sliderMin}
+            max={sliderMax}
+            step={step}
             value={[localPriceMin, localPriceMax]}
-            onValueChange={([min, max]) => {
-              setLocalPriceMin(min)
-              setLocalPriceMax(max)
-            }}
-            onValueCommit={applyPriceRange}
+            thumbLabels={[minLabel, maxLabel]}
+            formatValueText={(value) =>
+              formatPriceWithPrefix(value, locale, money)
+            }
+            onValueChange={slide}
+            onValueCommit={commitSlide}
           />
         </div>
-        <div className='flex items-center gap-3'>
-          <div className='flex-1'>
-            <label className='mb-1 block text-xs text-gray-500'>Min</label>
-            <div className='relative'>
-              <span className='absolute top-1/2 left-3 -translate-y-1/2 text-sm text-gray-500'>
-                $
-              </span>
-              <input
-                type='number'
-                value={formatPrice(localPriceMin)}
-                onChange={(e) => {
-                  const cents = parsePriceInput(e.target.value)
-                  setLocalPriceMin(
-                    Math.max(minPrice, Math.min(cents, localPriceMax))
-                  )
-                }}
-                onBlur={applyPriceRange}
-                onKeyDown={(e) => e.key === 'Enter' && applyPriceRange()}
-                className='w-full rounded border border-gray-300 py-2 pr-3 pl-7 text-sm focus:border-gray-500 focus:outline-none'
-                min={formatPrice(minPrice)}
-                max={formatPrice(maxPrice)}
-                step='0.01'
-              />
-            </div>
-          </div>
+        <div className='flex items-center gap-3 px-1'>
+          <PriceInput
+            id={minId}
+            label={minLabel}
+            value={typed.min ?? formatPriceInput(localPriceMin, fractionDigits)}
+            onType={(text) => setTyped('min', text)}
+            onCommit={() => commitTyped('min')}
+            {...inputProps}
+          />
           <div className='mt-5 text-gray-400'>—</div>
-          <div className='flex-1'>
-            <label className='mb-1 block text-xs text-gray-500'>Max</label>
-            <div className='relative'>
-              <span className='absolute top-1/2 left-3 -translate-y-1/2 text-sm text-gray-500'>
-                $
-              </span>
-              <input
-                type='number'
-                value={formatPrice(localPriceMax)}
-                onChange={(e) => {
-                  const cents = parsePriceInput(e.target.value)
-                  setLocalPriceMax(
-                    Math.min(maxPrice, Math.max(cents, localPriceMin))
-                  )
-                }}
-                onBlur={applyPriceRange}
-                onKeyDown={(e) => e.key === 'Enter' && applyPriceRange()}
-                className='w-full rounded border border-gray-300 py-2 pr-3 pl-7 text-sm focus:border-gray-500 focus:outline-none'
-                min={formatPrice(minPrice)}
-                max={formatPrice(maxPrice)}
-                step='0.01'
-              />
-            </div>
-          </div>
+          <PriceInput
+            id={maxId}
+            label={maxLabel}
+            value={typed.max ?? formatPriceInput(localPriceMax, fractionDigits)}
+            onType={(text) => setTyped('max', text)}
+            onCommit={() => commitTyped('max')}
+            {...inputProps}
+          />
         </div>
       </AccordionContent>
     </AccordionItem>
+  )
+}
+
+interface PriceInputProps {
+  id: string
+  label: string
+  currency: string
+  symbol: string
+  value: string
+  onType: (text: string) => void
+  onCommit: () => void
+  min: string
+  max: string
+  step: number
+}
+
+/** An amount input named by its label and the currency; what is typed is read on blur or Enter */
+function PriceInput({
+  id,
+  label,
+  currency,
+  symbol,
+  value,
+  onType,
+  onCommit,
+  min,
+  max,
+  step,
+}: PriceInputProps) {
+  return (
+    <div className='flex-1'>
+      <label
+        htmlFor={id}
+        className='mb-1 block text-xs text-gray-500'
+      >
+        {label}
+        <span className='sr-only'> ({currency})</span>
+      </label>
+      <div className='flex items-center rounded border border-gray-300 focus-within:ring-2 focus-within:ring-gray-950 focus-within:ring-offset-2'>
+        <span
+          aria-hidden
+          className='pl-3 text-sm text-gray-500'
+        >
+          {symbol}
+        </span>
+        <input
+          id={id}
+          type='number'
+          value={value}
+          onChange={(e) => onType(e.target.value)}
+          onBlur={onCommit}
+          onKeyDown={(e) => e.key === 'Enter' && onCommit()}
+          className='w-full min-w-0 py-2 pr-3 pl-1 text-sm focus:outline-hidden'
+          min={min}
+          max={max}
+          step={step}
+        />
+      </div>
+    </div>
   )
 }

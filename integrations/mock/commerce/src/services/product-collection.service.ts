@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common'
+import { Injectable, Inject, NotFoundException } from '@nestjs/common'
 import { MOCK_API, MockApi } from '../client/client.module'
 import { LANGUAGE_TOKEN, resolveCurrencyFromLanguage } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
@@ -12,6 +12,7 @@ import {
   type SortOption,
 } from '@config/constants'
 import { generateSeed } from '../helpers/generateSeed'
+import { isInMainNavigation } from './navigation.service'
 import {
   createShopinProductCardForSlug,
   createShopinProductCardList,
@@ -22,9 +23,12 @@ import {
   buildFacetsFromProducts,
   withShopinVariantSummary,
   isInMockAssortment,
+  isMockCategorySlug,
   STORE_ASSORTMENT,
   STORE_PRODUCT_DATA,
   withStoreCardData,
+  CURRENCY_PRICES,
+  withCurrencyCardPrice,
   type ProductCardWithAttributes,
 } from '../generators'
 import {
@@ -52,31 +56,47 @@ export class ProductCollectionService {
   ): Promise<ProductCollectionResponse> {
     const productCollectionSlug = canonicalCategorySlug(requestedSlug)
     const faker = this.mockApi.getFaker()
+    if (
+      !isMockCategorySlug(faker, productCollectionSlug) &&
+      !isInMainNavigation(faker, productCollectionSlug)
+    ) {
+      throw new NotFoundException(
+        `Category not found for slug: ${requestedSlug}`
+      )
+    }
     faker.seed(generateSeed(productCollectionSlug))
     const category = faker.commerce.department()
-    const generatedCategorySlug = faker.helpers
-      .slugify(category)
-      .toLocaleLowerCase()
     const currentLanguage = this.languageProvider.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
+    const slugByLocale =
+      productCollectionSlug === LOCALIZED_CATEGORY.slugByLocale['en-US']
+        ? LOCALIZED_CATEGORY.slugByLocale
+        : undefined
+    const linkedSlug = slugByLocale?.[currentLanguage] ?? productCollectionSlug
 
     faker.seed(generateSeed(`${productCollectionSlug}-categories`))
     const { categoryTree, currentCategoryId } = generateMockCategoryTree(
       faker,
-      generatedCategorySlug,
+      linkedSlug,
       category
     )
 
     faker.seed(generateSeed(`${productCollectionSlug}-all`))
-    const generatedProducts = createShopinProductCardList(faker, 100)
+    // The currency fixtures alone, so its range and order are theirs
+    const generatedProducts =
+      productCollectionSlug === CURRENCY_PRICES.categorySlug
+        ? []
+        : createShopinProductCardList(faker, 100)
     const allProducts = [
       ...this.fixtureProducts(productCollectionSlug),
       ...generatedProducts,
     ]
       .filter((p) => isInMockAssortment(currentLanguage, p.slug))
-      .map((p) => withStoreCardData(p, currentLanguage))
+      .map((p) =>
+        withCurrencyCardPrice(withStoreCardData(p, currentLanguage), currency)
+      )
 
-    const priceRange = calculatePriceRange(allProducts)
+    const priceRange = calculatePriceRange(allProducts, currency)
     const filteredProducts = sortProductCards(
       filterProductCards(allProducts, {
         filters,
@@ -110,18 +130,13 @@ export class ProductCollectionService {
 
     return {
       productList,
-      breadcrumb: [
-        { label: category, path: buildCategoryPath(generatedCategorySlug) },
-      ],
+      breadcrumb: [{ label: category, path: buildCategoryPath(linkedSlug) }],
       total,
       facets,
       priceRange,
       categoryTree,
       currentCategoryId,
-      ...(productCollectionSlug ===
-        LOCALIZED_CATEGORY.slugByLocale['en-US'] && {
-        slugByLocale: LOCALIZED_CATEGORY.slugByLocale,
-      }),
+      ...(slugByLocale && { slugByLocale }),
     }
   }
 
@@ -137,6 +152,14 @@ export class ProductCollectionService {
       return [
         STORE_ASSORTMENT.productOutsideAssortment,
         STORE_ASSORTMENT.productWithExcludedVariant,
+      ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
+    }
+    if (slug === CURRENCY_PRICES.categorySlug) {
+      // In neither currency's price order, so a sort that is not applied shows
+      return [
+        CURRENCY_PRICES.chair,
+        CURRENCY_PRICES.lamp,
+        CURRENCY_PRICES.desk,
       ].map((fixture) => createShopinProductCardForSlug(faker, fixture))
     }
     if (slug === STORE_PRODUCT_DATA.categorySlug) {

@@ -44,7 +44,7 @@ export function Pagination({
       <Button
         size='icon'
         onClick={() => goToPage(currentPage - 1)}
-        disabled={!canGoPrevious}
+        aria-disabled={!canGoPrevious}
         aria-label={t('previousPage')}
       >
         <ArrowLeftIcon
@@ -65,7 +65,7 @@ export function Pagination({
       <Button
         size='icon'
         onClick={() => goToPage(currentPage + 1)}
-        disabled={!canGoNext}
+        aria-disabled={!canGoNext}
         aria-label={t('nextPage')}
       >
         <ArrowRightIcon

@@ -15,7 +15,6 @@ import type { OrdersResponse } from '@core/contracts/order/order'
 import {
   CART_ID_COOKIE_PREFIX_GUEST,
   CORRELATION_ID_HEADER,
-  LOCALE_CONFIG,
 } from '@config/constants'
 import { BFF_URL } from '../../config'
 import { LOCALE, type Locale } from './i18n'
@@ -189,6 +188,43 @@ export async function readProductId(
   return product.id
 }
 
+/** Sets the stock of the variant a mock stock fixture's page (`/p/<slug>`) shows, through the mock's back office. */
+export async function setMockStock(
+  api: ReturnType<typeof bffApi>,
+  path: string,
+  availableQuantity: number
+) {
+  const slug = new URL(path, 'http://x').pathname.replace(/^\/p\//, '')
+  const { product } = await api.get<{ product: { variantId: string } }>(
+    `product/slug/${encodeURIComponent(slug)}/page`
+  )
+  await api.post(`mock-commerce/stock/${encodeURIComponent(slug)}`, {
+    variantId: product.variantId,
+    availableQuantity,
+  })
+}
+
+/** Ships an order through the mock's back office: one delivery per address it goes to, each with a tracked parcel. */
+export async function shipMockOrder(
+  api: ReturnType<typeof bffApi>,
+  orderId: string
+) {
+  await api.post(`mock-commerce/orders/${encodeURIComponent(orderId)}/ship`, {
+    deliveries: 1,
+  })
+}
+
+/** Marks a shipped order delivered today through the mock's back office, so its items can be returned. */
+export async function deliverMockOrder(
+  api: ReturnType<typeof bffApi>,
+  orderId: string
+) {
+  await api.post(
+    `mock-commerce/orders/${encodeURIComponent(orderId)}/deliver`,
+    { daysAgo: 0 }
+  )
+}
+
 /** Status of adding one piece of a product to the session's cart, as a product card does: no variant, the store's first. */
 export async function addToCartStatus(
   api: ReturnType<typeof bffApi>,
@@ -216,8 +252,8 @@ export async function readPasswordResetToken(
   return token
 }
 
-/** The guest cart cookie the BFF sets for the run's language (its currency): the cart's plain id. */
-const GUEST_CART_COOKIE = `${CART_ID_COOKIE_PREFIX_GUEST}-${LOCALE_CONFIG[LOCALE].currency}`
+/** The guest cart cookie the BFF sets for the run's language: the cart's plain id. */
+const GUEST_CART_COOKIE = `${CART_ID_COOKIE_PREFIX_GUEST}-${LOCALE}`
 
 /** The guest cart cookie's value, as the BFF last set it; undefined without one. */
 export async function readGuestCartCookie(context: BrowserContext) {

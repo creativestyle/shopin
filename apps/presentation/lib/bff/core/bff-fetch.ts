@@ -23,6 +23,14 @@ export type BffFetchOptions = RequestInit & {
   variantHeaders?: Record<string, string>
 }
 
+/** A BFF read. Longer than the BFF's own wait on a platform that hangs: a token request (10 s), then a query (7 s). */
+export const BFF_READ_TIMEOUT_MS = 20_000
+/**
+ * A BFF write. Longer than the slowest cart write (39 s): giving up first would tell the shopper it failed while it
+ * still goes through. A payment start is the exception: when nearly every platform call in it hangs, it can take longer.
+ */
+export const BFF_WRITE_TIMEOUT_MS = 60_000
+
 type HeadersInput =
   | Headers
   | Record<string, string>
@@ -56,6 +64,13 @@ function isSafeOrigin(url: string): boolean {
   } catch {
     return false
   }
+}
+
+/** Waits for the body too: one that stalls after the headers must meet the timeout, not the caller's `json()`. */
+async function fetchWhole(input: Request, init: RequestInit) {
+  const response = await fetch(input, init)
+  await response.clone().arrayBuffer()
+  return response
 }
 
 /**
@@ -107,5 +122,28 @@ export async function bffFetch(
       ...normalizeHeaders(options?.headers),
     },
   }
-  return fetch(url, defaultOptions)
+
+  const isRead = /^(GET|HEAD)$/i.test(options?.method ?? 'GET')
+  const timeout = AbortSignal.timeout(
+    isRead ? BFF_READ_TIMEOUT_MS : BFF_WRITE_TIMEOUT_MS
+  )
+  // The timeout goes on a Request: Next sends identical reads of one render once only when the options carry no
+  // signal. A caller's own signal opts out of that, and AbortSignal.any needs Safari 17.4 or Chrome 116.
+  const init = options?.signal
+    ? { ...defaultOptions, signal: AbortSignal.any([options.signal, timeout]) }
+    : defaultOptions
+  const request = new Request(url, { ...init, signal: timeout })
+  // Node holds a Request's signal weakly: garbage collected during the wait, it never aborts the fetch or its body.
+  // The wait for both ends here either way.
+  const timedOut = new Promise<never>((_, reject) =>
+    timeout.addEventListener('abort', () => reject(request.signal.reason))
+  )
+  try {
+    return await Promise.race([fetchWhole(request, init), timedOut])
+  } catch (error) {
+    // Read as a BFF that cannot be reached (bff-unreachable-error.ts), like a connection that times out
+    throw timeout.aborted
+      ? new Error('BFF request timed out', { cause: { code: 'ETIMEDOUT' } })
+      : error
+  }
 }

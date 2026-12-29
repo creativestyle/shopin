@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus } from '@nestjs/common'
+import { HttpException, HttpStatus, Logger } from '@nestjs/common'
 import {
   EMAIL_IN_USE_CODE,
   EMAIL_UNCHANGED_CODE,
@@ -51,6 +51,8 @@ function createController(
 const req = { headers: {} } as Request
 
 describe('CustomerController.changeCustomerPassword', () => {
+  afterEach(() => jest.restoreAllMocks())
+
   it('logs success and ends the session of every data source, as sign-out does', async () => {
     const {
       controller,
@@ -94,10 +96,12 @@ describe('CustomerController.changeCustomerPassword', () => {
   })
 
   it('still succeeds and clears the session when revoking the old tokens fails', async () => {
+    const revokeError = new Error('revoke failed for Jane Doe, +49 170 1234567')
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
     const { controller, authLogger, tokenStorageService } = createController(
       jest.fn().mockResolvedValue(undefined),
       jest.fn(),
-      jest.fn().mockRejectedValue(new Error('revoke failed'))
+      jest.fn().mockRejectedValue(revokeError)
     )
 
     await expect(
@@ -108,6 +112,10 @@ describe('CustomerController.changeCustomerPassword', () => {
       expect.objectContaining({ action: 'password_change', outcome: 'success' })
     )
     expect(tokenStorageService.clearAllTokens).toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(
+      { err: revokeError },
+      'Revoking the old session after a password change failed'
+    )
   })
 
   it.each([

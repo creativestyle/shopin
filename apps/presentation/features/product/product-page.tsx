@@ -14,8 +14,8 @@ import { SEOTextSection } from '@/components/ui/seo-text-section'
 import { StandardContainer } from '@/components/ui/standard-container'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
-import { getCommonErrorMessage } from '@/lib/error-translation-keys'
-import { ErrorDisplay } from '@/components/ui/error-display'
+import { getPageError } from '@/lib/error-translation-keys'
+import { PageErrorState } from '@/components/page-error-state'
 import { HttpError } from '@/lib/error-utils'
 import { JsonLd } from '@/features/seo/json-ld'
 import { buildProductJsonLd } from '@/features/seo/build-product-json-ld'
@@ -44,7 +44,7 @@ export async function ProductPage({
 }: ProductPageProps) {
   const t = await getTranslations('product')
   let productData = null
-  let error: string | null = null
+  let error: Awaited<ReturnType<typeof getPageError>> | null = null
 
   try {
     productData = await getProductPage(slug, variantId, isDraft)
@@ -52,13 +52,15 @@ export async function ProductPage({
     if (HttpError.hasStatusCode(err, 404)) {
       notFound()
     }
-    error = await getCommonErrorMessage(err, () => getTranslations('common'))
+    error = await getPageError(err, () => getTranslations('common'))
   }
 
   if (error) {
     return (
       <StandardContainer className='p-4'>
-        <ErrorDisplay centered>{error}</ErrorDisplay>
+        <PageErrorState retryable={error.retryable}>
+          {error.message}
+        </PageErrorState>
       </StandardContainer>
     )
   }

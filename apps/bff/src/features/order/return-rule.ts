@@ -1,4 +1,5 @@
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
+import { currencyMinorUnits } from '@core/contracts/core/currency-minor-units'
 import type { OrderResponse } from '@core/contracts/order/order'
 import {
   RETURN_NOT_DELIVERED_CODE,
@@ -36,7 +37,11 @@ export function returnCost(
   const amount = settings.cost[currency]
   return amount === undefined
     ? undefined
-    : { regularPriceInCents: amount, currency }
+    : {
+        regularPriceInCents: amount,
+        currency,
+        fractionDigits: currencyMinorUnits(currency),
+      }
 }
 
 interface LineTerms extends ReturnableLineResponse {

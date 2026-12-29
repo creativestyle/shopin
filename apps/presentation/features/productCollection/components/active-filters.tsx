@@ -4,6 +4,7 @@ import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import CloseIcon from '@/public/icons/close.svg'
 import type { Facet } from '@core/contracts/product-collection/facet'
+import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import {
   SEARCH_PARAM_PAGE,
   SEARCH_PARAM_FILTERS,
@@ -22,6 +23,7 @@ interface ActiveFiltersProps {
   saleOnly?: boolean
   currentPriceMin?: number
   currentPriceMax?: number
+  priceRange?: PriceRange
 }
 
 export function ActiveFilters({
@@ -29,6 +31,7 @@ export function ActiveFilters({
   saleOnly,
   currentPriceMin,
   currentPriceMax,
+  priceRange,
 }: ActiveFiltersProps) {
   const router = useRouter()
   const pathname = usePathname()
@@ -40,6 +43,7 @@ export function ActiveFilters({
     saleOnly,
     currentPriceMin,
     currentPriceMax,
+    priceRange,
   })
 
   const updateParams = (updater: (params: URLSearchParams) => void) => {

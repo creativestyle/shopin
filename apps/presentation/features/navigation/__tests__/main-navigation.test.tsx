@@ -13,4 +13,27 @@ describe('MainNavigation', () => {
 
     await expectNoAxeViolations(document.body)
   })
+
+  it('shows the featured product’s real amount in a currency without decimals', async () => {
+    const items = navigationItems.map((item) =>
+      item.featuredProduct
+        ? {
+            ...item,
+            featuredProduct: {
+              ...item.featuredProduct,
+              price: {
+                regularPriceInCents: 1200,
+                currency: 'JPY',
+                fractionDigits: 0,
+              },
+            },
+          }
+        : item
+    )
+    render(<MainNavigation items={items} />)
+
+    await userEvent.hover(screen.getByRole('link', { name: 'Women' }))
+
+    expect(await screen.findByText('¥1,200')).toBeVisible()
+  })
 })

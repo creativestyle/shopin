@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-test("every setup task that builds dist/ declares it as a cached output", () => {
+/** The tasks `turbo run setup` would run, without the ones a package has no script for. */
+function setupTasks() {
   const dry = JSON.parse(
     execFileSync("npx", ["turbo", "run", "setup", "--dry=json"], {
       cwd: REPO,
@@ -17,9 +18,11 @@ test("every setup task that builds dist/ declares it as a cached output", () => 
       env: { ...process.env, TURBO_TELEMETRY_DISABLED: "1" },
     }),
   );
-  const setups = dry.tasks.filter(
-    (task) => task.task === "setup" && task.command !== "<NONEXISTENT>",
-  );
+  return dry.tasks.filter((task) => task.command !== "<NONEXISTENT>");
+}
+
+test("every setup task that builds dist/ declares it as a cached output", () => {
+  const setups = setupTasks().filter((task) => task.task === "setup");
   assert.ok(
     setups.some((task) => task.package === "@config/shop"),
     "the shop wiring has a setup task",
@@ -28,6 +31,28 @@ test("every setup task that builds dist/ declares it as a cached output", () => 
     .filter((task) => !task.outputs.includes("dist/**"))
     .map((task) => `${task.package}: ${JSON.stringify(task.outputs)}`);
   assert.deepEqual(missing, []);
+});
+
+// Two tasks writing one dist/ at once let turbo cache a half-written file, which a later replay restores.
+test("a package's build that shares dist/ with its setup runs after it", () => {
+  const tasks = setupTasks();
+  const shared = tasks.filter(
+    (build) =>
+      build.task === "build" &&
+      build.outputs.includes("dist/**") &&
+      tasks.some(
+        (setup) =>
+          setup.taskId === `${build.package}#setup` &&
+          setup.outputs.includes("dist/**"),
+      ),
+  );
+  assert.ok(shared.length > 0, "a package builds dist/ in setup and build");
+  assert.deepEqual(
+    shared
+      .filter((build) => !build.dependencies.includes(`${build.package}#setup`))
+      .map((build) => build.taskId),
+    [],
+  );
 });
 
 /** The vendor variables (`<VENDOR>_…`) the turbo configs pass to their tasks, as `<path>: <name>`. */

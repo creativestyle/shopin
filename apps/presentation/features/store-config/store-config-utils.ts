@@ -1,4 +1,5 @@
 import type { useTranslations } from 'next-intl'
+import type { StoreConfigResponse } from '@core/contracts/store-config/store-config'
 
 /**
  * Gets the translated label for a country code
@@ -12,4 +13,11 @@ export function getCountryLabel(
 ): string {
   const key = `countries.${country}` as Parameters<typeof tCommon>[0]
   return tCommon(key)
+}
+
+/** Whether the shop offers sign-in. A store config cached before the BFF answered `signIn` has none: sign-in stays. */
+export function offersSignIn(
+  storeConfig: Pick<StoreConfigResponse, 'signIn'>
+): boolean {
+  return storeConfig.signIn !== false
 }

@@ -103,15 +103,42 @@ jobs:
       - name: Check integrations
         run: npm run integrations:check
 
-  # The shop config, the demo config, and a tree with the demo removed
-  e2e:
-    name: E2E (Playwright, ${{ matrix.leg }})
+  # The Upsun build hook of each app on a fresh checkout and the committed shop config, as Upsun runs it
+  # (infra/upsun/config.yaml); its config tests run in npm run test
+  upsun-build:
+    name: Upsun build (${{ matrix.app }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        leg: [shop, demo, demo-removed]
+        app: [storefront, bff]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          # The Node.js of both apps in infra/upsun/config.yaml; no npm cache, build.sh gives npm its own
+          node-version-file: '.nvmrc'
+
+      - name: Build hook
+        run: bash infra/upsun/build.sh ${{ matrix.app }}
+        env:
+          NODE_ENV: production
+          PLATFORM_CACHE_DIR: ${{ runner.temp }}/upsun-cache
+
+  # The shop config, the demo config, a tree with the demo removed, and a shop without sign-in
+  e2e:
+    name: E2E (Playwright, ${{ matrix.leg }})
+    runs-on: ubuntu-latest
+    # Lighthouse adds 24 page loads on the shop leg
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [shop, demo, demo-removed, no-auth]
 
     steps:
       - name: Checkout
@@ -129,6 +156,11 @@ jobs:
       - name: Demo on
         if: matrix.leg == 'demo'
         run: npm run use demo
+
+      # A shop for guests only: tests that need sign-in skip, saying why
+      - name: Sign-in left out
+        if: matrix.leg == 'no-auth'
+        run: npm run use auth none
 
       # What the README says removes the demo: its folder and the storefront's style sources in it
       - name: Remove the demo
@@ -157,8 +189,14 @@ jobs:
         if: matrix.leg != 'demo'
         run: npm run check:shop-build
 
+      # Every client chunk within its budget (test/e2e/performance/budgets.ts)
+      - name: Chunk budget
+        if: matrix.leg != 'demo'
+        run: npm run budget:chunks -w @test/e2e
+
       # Only the browser the projects use
       - name: Install Chromium
+        id: chromium
         working-directory: test/e2e
         run: npx playwright install --with-deps chromium
 
@@ -174,4 +212,24 @@ jobs:
           path: |
             test/e2e/playwright-report
             test/e2e/test-results
+          retention-days: 14
+
+      # Thresholds and the switch to failing: test/e2e/performance/lighthouserc.cjs.
+      # Also after a failed E2E run, not without a build and Chromium.
+      - name: Lighthouse (mobile)
+        if: ${{ matrix.leg == 'shop' && !cancelled() && steps.chromium.outcome == 'success' }}
+        timeout-minutes: 10
+        run: npm run lighthouse:mobile -w @test/e2e
+
+      - name: Lighthouse (desktop)
+        if: ${{ matrix.leg == 'shop' && !cancelled() && steps.chromium.outcome == 'success' }}
+        timeout-minutes: 10
+        run: npm run lighthouse:desktop -w @test/e2e
+
+      - name: Upload Lighthouse reports
+        if: ${{ matrix.leg == 'shop' && !cancelled() && steps.chromium.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lighthouse-report
+          path: test/e2e/lighthouse-report
           retention-days: 14

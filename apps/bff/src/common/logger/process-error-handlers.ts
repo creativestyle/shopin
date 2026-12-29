@@ -1,11 +1,29 @@
-import pino, { type Logger } from 'pino'
+import pino, { type DestinationStream, type Logger } from 'pino'
+import { createGcpFormatters, scrubLog } from '@core/logger-config'
 import { BFF_LAYER, createBaseLoggerOptions } from './logger.config'
 
 type ProcessLike = Pick<typeof process, 'on' | 'exit'>
 
-/** Standalone logger for failures outside any request, before or after Nest's logger exists. */
-export function createProcessLogger(): Logger {
-  return pino(createBaseLoggerOptions())
+/**
+ * Standalone logger for failures outside any request, before or after Nest's logger exists. A crash must name its
+ * cause, so its `error` keeps message and stack, with e-mail addresses and credentials still cut from the text; the
+ * shared formatter would reduce it to status and code.
+ */
+export function createProcessLogger(destination?: DestinationStream): Logger {
+  const { log, ...formatters } = createGcpFormatters('bff')
+  const options = {
+    ...createBaseLoggerOptions(),
+    formatters: {
+      ...formatters,
+      log: ({ error, ...object }: Record<string, unknown>) => ({
+        ...log(object),
+        ...(error instanceof Object && {
+          error: scrubLog(error as Record<string, unknown>),
+        }),
+      }),
+    },
+  }
+  return destination ? pino(options, destination) : pino(options)
 }
 
 function toLoggedError(reason: unknown) {

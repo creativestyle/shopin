@@ -127,6 +127,7 @@ export const OrderHistoryDetail: FC<OrderHistoryDetailProps> = ({
       <OrderDetailDeliveries
         deliveries={order.deliveries}
         lineItems={order.lineItems}
+        shippingSplit={order.shippingSplit}
         locale={locale}
       />
 

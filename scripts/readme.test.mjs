@@ -73,7 +73,7 @@ test("every variable the README names in code is in .env.example", () => {
 
 test("the README names every integration package on disk, and no other", () => {
   const row = README.match(/^\| \*\*integrations\/\*\* .*$/m)[0];
-  const named = [...row.matchAll(/(\w+) \(([^)]*)\)/g)].flatMap(
+  const named = [...row.matchAll(/([\w-]+) \(([^)]*)\)/g)].flatMap(
     ([, vendor, folders]) => folders.split(", ").map((f) => `${vendor}/${f}`),
   );
   const onDisk = readdirSync(join(REPO, "integrations"), {

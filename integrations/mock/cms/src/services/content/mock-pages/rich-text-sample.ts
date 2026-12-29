@@ -1,7 +1,6 @@
 /**
- * Rich text document matching Contentful migration "all possibilities" (en-US).
- * Same structure and copy as richTextWithAllPossibilities() in
- * integrations/contentful/migration/migrations/02-01-demo-content/shared/rich-text.ts
+ * Rich text document matching the Contentful demo's "all possibilities" rich text (en-US), in
+ * integrations/contentful/demo/snapshot/space.json
  * including headings 1–6, all marks (bold, italic, underline, code), lists, blockquote,
  * hr, table, external hyperlink, asset hyperlink, and embedded-asset-block.
  */

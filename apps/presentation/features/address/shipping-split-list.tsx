@@ -6,6 +6,7 @@ import type {
   LineItemResponse,
   SplitShippingResponse,
 } from '@core/contracts/cart/cart'
+import { lineItemLabel } from '@/lib/line-item-attributes'
 import { useFormatAddressLines } from './use-format-address-lines'
 
 interface ShippingSplitListProps {
@@ -18,11 +19,7 @@ interface ShippingSplitListProps {
 }
 
 function lineLabel(item: LineItemResponse | undefined, fallback: string) {
-  if (!item) {
-    return fallback
-  }
-  const variant = item.variantAttributes?.map(({ value }) => value).join(', ')
-  return variant ? `${item.name} (${variant})` : item.name
+  return item ? lineItemLabel(item) : fallback
 }
 
 function SplitEntry({

@@ -26,6 +26,8 @@ The BFF serves each category (commerce, search, cms, psp, auth) from the integra
 - [`src/shop/shop.ts`](src/shop/shop.ts) checks that config against the installed descriptors once, at start
   (`SHOP_INTEGRATIONS`); a config changed without running setup stops the BFF with the fix, and so does a required
   variable (a descriptor's `env`) unset or empty, by name — a demo leaves that integration out instead.
+  With `NODE_ENV=production` the demo or a mock integration stops it too, unless the config sets
+  `allowDemoInProduction` ([docs/shop-config.md](../../docs/shop-config.md#production)).
   [`src/shop/shop-env.ts`](src/shop/shop-env.ts) loads the root `.env` before that check; the environment wins.
 - [`DataSourceModule`](src/data-source/data-source.module.ts) imports the configured modules and builds
   [`DataSourceFactory`](src/data-source/data-source.factory.ts) from their ports. Feature services keep calling
@@ -48,7 +50,7 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 - **`BFF_ERROR_DETAILS`** – When `true`, 5xx responses carry `layer` and the error message (`detail`); off when unset. For local debugging only, never in production: the message can include upstream error text
 - **`BFF_RATE_LIMIT_*`** – Rate limiting (optional)
 - **`BFF_INTERNAL_SECRET`** – Shared secret for the presentation server's per-shopper calls (checkout guard, and the session check on every account, sign-in and sign-up page view); requests carrying it skip rate limiting. Set the same value for **both** the presentation and BFF apps; when unset, those calls are rate-limited by the Next.js server's IP and share one bucket, and once it runs out the account and auth pages fall back to the client-side guard
-- **`JWT_ENCRYPTION_KEY`**, **`JWT_SIGNING_KEY`** – Token encryption/signing
+- **`JWT_ENCRYPTION_KEY`**, **`JWT_SIGNING_KEY`** – Token encryption/signing (the signing key also seeds the hash of IP and user agent in auth logs)
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling
 - **`MAINTENANCE_MODE`** – `true`: `POST /bff/payment/initiate` answers 503; return and notify still settle payments started before. Read at start; another value than true, false or empty stops the BFF
 - **`NEXT_DRAFT_MODE_SECRET`** – CMS draft/preview (only when the configured CMS has a preview)

@@ -17,6 +17,9 @@ export function ReviewActive() {
   const [hasError, setHasError] = useState(false)
 
   const handlePlaceOrder = async () => {
+    if (isPending) {
+      return
+    }
     if (!termsAccepted) {
       setHasError(true)
       return
@@ -81,7 +84,8 @@ export function ReviewActive() {
           scheme='red'
           onClick={handlePlaceOrder}
           className='w-full'
-          disabled={isPending}
+          // aria-disabled, not disabled, so the pressed button keeps keyboard focus
+          aria-disabled={isPending}
           aria-busy={isPending}
         >
           {isPending

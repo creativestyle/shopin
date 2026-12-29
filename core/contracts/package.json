@@ -5,8 +5,9 @@
   "private": true,
   "scripts": {
     "check-types": "tsc --noEmit",
+    "test": "rm -rf .test && tsc -p tsconfig.json --outDir .test --rootDir src --incremental false && node --test \".test/**/*.spec.js\"",
     "setup": "npm run build",
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "lint": "eslint --fix . --max-warnings=0",
     "format": "prettier --write --ignore-unknown .",
     "format:check": "prettier --check --ignore-unknown .",

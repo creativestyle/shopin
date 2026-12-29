@@ -42,19 +42,13 @@ export class SitemapService extends BaseService {
           return null
         },
         onNetworkError: (error) => {
-          logger.warn(
-            { path, error: error.message },
-            'Sitemap: BFF request errored'
-          )
+          logger.warn({ path, err: error }, 'Sitemap: BFF request errored')
           return null
         },
       })
       return data ? schema.parse(data) : null
     } catch (error) {
-      logger.warn(
-        { path, error: error instanceof Error ? error.message : String(error) },
-        'Sitemap: unexpected BFF response'
-      )
+      logger.warn({ path, err: error }, 'Sitemap: unexpected BFF response')
       return null
     }
   }

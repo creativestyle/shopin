@@ -78,7 +78,6 @@ export class ProductSearchService {
         return {
           ...product,
           name,
-          slug: faker.helpers.slugify(name).toLocaleLowerCase(),
           image: { ...product.image, alt: name },
         }
       }
@@ -115,7 +114,7 @@ export class ProductSearchService {
     }
 
     const currency = resolveCurrencyFromLanguage(language)
-    const priceRange = calculatePriceRange(allProducts)
+    const priceRange = calculatePriceRange(allProducts, currency)
     const filteredProducts = sortProductCards(
       filterProductCards(allProducts, {
         filters,

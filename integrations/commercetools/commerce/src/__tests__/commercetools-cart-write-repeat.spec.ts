@@ -12,7 +12,7 @@ const cart = (version: number) =>
   ({
     id: 'cart-1',
     version,
-    totalPrice: { centAmount: 2000, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 2000, currencyCode: 'EUR', fractionDigits: 2 },
     discountCodes: [],
   }) as unknown as CartApiResponse
 
@@ -62,6 +62,7 @@ function createService({
     },
   }))
   const client = {
+    inStoreKeyWithStoreKeyValue: (): unknown => client,
     me: () => ({ carts: () => ({ withId: () => ({ get, post }) }) }),
   }
   const service = new CartService(

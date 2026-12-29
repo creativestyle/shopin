@@ -5,12 +5,13 @@ import { MockClientModule } from './client/client.module'
 import * as services from './services'
 import { MockServiceProviderImpl } from './mock-service-provider'
 import { MockOrderHooksController } from './test-hooks/mock-order-hooks.controller'
+import { MockStockHooksController } from './test-hooks/mock-stock-hooks.controller'
 
 export const MOCK_SERVICE_PROVIDER = 'MOCK_SERVICE_PROVIDER'
 
 @Module({
   imports: [ConfigModule, MockClientModule, MockCoreModule],
-  controllers: [MockOrderHooksController],
+  controllers: [MockOrderHooksController, MockStockHooksController],
   providers: [
     ...Object.values(services),
     {

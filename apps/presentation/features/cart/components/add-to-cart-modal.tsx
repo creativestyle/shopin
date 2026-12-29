@@ -10,6 +10,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { linesAboveStock } from '@core/contracts/cart/cart'
 import { CartItemCompact } from './cart-item/cart-item-compact'
 import { useCart } from '../cart-use-cart'
 import { CartSummary } from './cart-summary'
@@ -34,7 +35,9 @@ export function AddToCartModal({
   onClosed,
 }: AddToCartModalProps) {
   const t = useTranslations('cart')
+  const tCommon = useTranslations('common')
   const { cart, refetch, error } = useCart()
+  const aboveStock = linesAboveStock(cart?.lineItems ?? [])
   const productsScrollRef = React.useRef<HTMLDivElement>(null)
   const scrollSentinelRef = React.useRef<HTMLDivElement>(null)
   const wasOpenRef = React.useRef(false)
@@ -68,7 +71,10 @@ export function AddToCartModal({
 
         <div
           ref={productsScrollRef}
-          className='flex flex-1 flex-col overflow-y-auto p-4'
+          tabIndex={0}
+          role='region'
+          aria-label={tCommon('scrollableDialogContent')}
+          className='flex flex-1 flex-col overflow-y-auto p-4 focus:outline-none focus-visible:shadow-[inset_0_0_3px_rgba(0,0,0,0.3)]'
         >
           {/* Doubles as the dialog description so the confirmation is announced on open. */}
           <SheetDescription
@@ -99,6 +105,7 @@ export function AddToCartModal({
               <CartItemCompact
                 key={item.id}
                 item={item}
+                stock={aboveStock.get(item.id)}
               />
             ))}
           </div>

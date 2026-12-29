@@ -6,6 +6,10 @@ import type { WishlistResponse } from '@core/contracts/wishlist/wishlist'
 import { WishlistResponseSchema } from '@core/contracts/wishlist/wishlist'
 import { getLocalizedString as mapLocalized } from '../helpers/get-localized-string'
 import { fetchProjectionsByIds } from '../helpers/fetch-projections'
+import {
+  createBasicPrice,
+  moneyFractionDigits,
+} from '../helpers/create-basic-price'
 import type { ProductProjectionApiResponse } from '../schemas/product-projection'
 import type { PriceSelection } from '../config/stores'
 import type { ByProjectKeyRequestBuilder } from '@commercetools/platform-sdk'
@@ -59,12 +63,13 @@ export async function mapShoppingListToWishlist(
         )
       : undefined
     const variantPrice = variant?.price
-    const price = variantPrice && {
-      regularPriceInCents: variantPrice.value.centAmount,
-      discountedPriceInCents: variantPrice.discounted?.value.centAmount,
-      currency: variantPrice.value.currencyCode,
-      fractionDigits: variantPrice.value.fractionDigits,
-    }
+    const price =
+      variantPrice &&
+      createBasicPrice(variantPrice.value.centAmount, {
+        currency: variantPrice.value.currencyCode,
+        discountedPriceInCents: variantPrice.discounted?.value.centAmount,
+        fractionDigits: moneyFractionDigits(variantPrice.value),
+      })
 
     return {
       id: lineItem.id,

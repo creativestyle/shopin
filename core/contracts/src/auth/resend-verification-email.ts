@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { EmailSchema } from '../core/email'
 
 export const ResendVerificationEmailRequestSchema = z.object({
-  email: z.email(),
+  email: EmailSchema,
 })
 
 export type ResendVerificationEmailRequest = z.infer<

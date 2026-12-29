@@ -20,10 +20,15 @@ export const LineItemResponseSchema = z.object({
   id: z.string(),
   productId: z.string(),
   productSlug: z.string().optional(),
+  /** Product slug per RFC 5646 locale, where it differs by language; productSlug is the request language's. */
+  slugByLocale: z.record(z.string(), z.string()).optional(),
   variantId: z.string().optional(),
   sku: z.string().optional(),
   quantity: z.number().int().positive(),
+  // Of one unit
   price: BasicPriceResponseSchema,
+  // Of the whole line. regularPriceInCents: at the full unit price; discountedPriceInCents: what the platform charges, when lower
+  total: BasicPriceResponseSchema,
   name: z.string(),
   imageUrl: z.string().optional(),
   attributes: z.record(z.string(), z.string()).optional(),
@@ -132,6 +137,21 @@ export const DiscountCodeResponseSchema = z.object({
 
 export type DiscountCodeResponse = z.infer<typeof DiscountCodeResponseSchema>
 
+/** A discount the platform applied to the cart, with what it took off. */
+export const AppliedDiscountResponseSchema = z.object({
+  // The discount's own id, not that of a code that triggered it
+  id: z.string(),
+  // In the request's language; absent when the platform gives none
+  name: z.string().optional(),
+  // What it reduces: the lines, shipping, or the cart total (items and shipping together)
+  target: z.enum(['items', 'shipping', 'total']),
+  amount: BasicPriceResponseSchema,
+})
+
+export type AppliedDiscountResponse = z.infer<
+  typeof AppliedDiscountResponseSchema
+>
+
 export const CART_FIELDS_MAX = 20
 
 /** A cart field's name: what an integration declares and the shopper may send. */
@@ -180,6 +200,8 @@ export const CartResponseSchema = z.object({
   discountAmount: BasicPriceResponseSchema.optional(),
   // The part of discountAmount taken off the cart total, items and shipping together
   discountOnTotal: BasicPriceResponseSchema.optional(),
+  // The discounts behind discountAmount, one entry per discount and target
+  discounts: z.array(AppliedDiscountResponseSchema).optional(),
   // Array even though only one code may be active, so relaxing that is not a breaking change.
   discountCodes: z.array(DiscountCodeResponseSchema).optional(),
   grandTotal: BasicPriceResponseSchema,
@@ -300,6 +322,52 @@ export class InsufficientStockError extends Error {
     this.name = 'InsufficientStockError'
   }
 }
+
+/**
+ * The lines that ask for more than their stock, by id, with that stock: every line of a variant whose lines together
+ * ask for more than it. A line without `maxQuantity` tracks none. A stock at CART_LINE_ITEM_MAX_QUANTITY may be
+ * more, so there only a line above it on its own counts.
+ */
+export function linesAboveStock(
+  lines: readonly Pick<
+    LineItemResponse,
+    'id' | 'productId' | 'variantId' | 'quantity' | 'maxQuantity'
+  >[]
+): Map<string, number> {
+  const variant = (line: (typeof lines)[number]) =>
+    `${line.productId}/${line.variantId ?? ''}`
+  const asked = new Map<string, number>()
+  for (const line of lines) {
+    if (line.maxQuantity !== undefined) {
+      asked.set(variant(line), (asked.get(variant(line)) ?? 0) + line.quantity)
+    }
+  }
+  const short = new Map<string, number>()
+  for (const line of lines) {
+    const stock = line.maxQuantity
+    if (stock === undefined) {
+      continue
+    }
+    const quantity =
+      stock < CART_LINE_ITEM_MAX_QUANTITY
+        ? (asked.get(variant(line)) ?? 0)
+        : line.quantity
+    if (quantity > stock) {
+      short.set(line.id, stock)
+    }
+  }
+  return short
+}
+
+/** The BFF's 400 body for a payment refused to start while lines ask for more than their stock: those lines' ids. */
+export const QuantityAboveStockResponseSchema = z.object({
+  reason: z.literal('quantityAboveStock'),
+  details: z.object({ lineItemIds: z.array(z.string()).min(1) }),
+})
+
+export type QuantityAboveStockResponse = z.infer<
+  typeof QuantityAboveStockResponseSchema
+>
 
 /** Thrown when the cart changed after the version the caller checked. */
 export class CartVersionConflictError extends Error {

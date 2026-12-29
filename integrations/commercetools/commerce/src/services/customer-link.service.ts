@@ -29,15 +29,6 @@ const mergeableLines = (cart: Cart) =>
 
 const channel = ({ id }: { id: string }) => ({ typeId: 'channel' as const, id })
 
-/** The platform's error code, or the message: no request details in the log. */
-const errorText = (error: unknown) => {
-  const { body, message } = error as {
-    body?: { errors?: { code?: string }[] }
-    message?: string
-  }
-  return body?.errors?.[0]?.code ?? message ?? String(error)
-}
-
 /**
  * commercetools customers for identities from an outside identity provider, through the project API (the server
  * client). commercetools' own sign-in never comes here: it hands its customer over.
@@ -199,7 +190,8 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
       return true
     } catch (error) {
       this.logger.warn(
-        `Guest cart ${guestCart.id} did not join cart ${target.id}, it becomes the customer's as it is: ${errorText(error)}`
+        { err: error, guestCartId: guestCart.id, cartId: target.id },
+        "A guest cart did not join the customer's cart; it becomes the customer's as it is"
       )
       return false
     }
@@ -216,7 +208,8 @@ export class CommercetoolsCustomerLinkService implements CustomerLinkPort {
         .execute()
     } catch (error) {
       this.logger.warn(
-        `Merged guest cart ${guestCart.id} was not deleted: ${errorText(error)}`
+        { err: error, guestCartId: guestCart.id },
+        'A merged guest cart was not deleted'
       )
     }
   }

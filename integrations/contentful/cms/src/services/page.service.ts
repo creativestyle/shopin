@@ -4,6 +4,7 @@ import { ClientError } from 'graphql-request'
 import type { ContentPageResponse } from '@core/contracts/content/page'
 import type { TeaserResponse } from '@core/contracts/content/teaser'
 import { ContentfulGraphQLClientService } from '../client/contentful-graphql-client.service'
+import { DEMO_DATA_COMMAND } from '../constants/demo-data'
 import {
   PageCollectionApiResponseSchema,
   TeaserEntryApiResponseSchema,
@@ -51,9 +52,8 @@ export class PageService extends ContentfulBaseService {
       ) {
         throw new Error(
           `Contentful GraphQL schema is missing teaser content types (e.g. TeaserBanner, TeaserHero). ` +
-            `Create them by running migrations in the Contentful space used by this app: ` +
-            `\`cd integrations/contentful/migration && npm run migrate\`. ` +
-            `Ensure CONTENTFUL_SPACE and CONTENTFUL_ENVIRONMENT match the space you migrate. Original error: ${err.message}`
+            `Load SHOPin's content model into an empty space with \`${DEMO_DATA_COMMAND}\`, ` +
+            `and point CONTENTFUL_SPACE and CONTENTFUL_ENVIRONMENT at it. Original error: ${err.message}`
         )
       }
       throw err

@@ -21,7 +21,7 @@ export function recalculateCartTotals(
 }
 
 /** The cart's shipping: its one method, or each address's method of a split once. */
-function shippingInCents(
+export function shippingInCents(
   cart: Pick<CartResponse, 'shippingInfo' | 'shippingSplit'>
 ): number {
   if (cart.shippingSplit?.length) {
@@ -34,7 +34,7 @@ function shippingInCents(
   return cart.shippingInfo?.price.regularPriceInCents ?? 0
 }
 
-/** Subtotal minus discount (at most the subtotal), plus shipping. */
+/** Subtotal plus shipping, minus every discount (on the items, on shipping and on the total). */
 export function computeGrandTotal(
   cart: Pick<
     CartResponse,

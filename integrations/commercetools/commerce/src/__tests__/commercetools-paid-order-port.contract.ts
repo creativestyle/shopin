@@ -12,17 +12,19 @@ import { ServerClientService } from '@integrations/commercetools-core'
 import { CartPaymentService, CartService } from '..'
 import { PaidOrderService } from '../services/paid-order.service'
 import { ownerScopedClient } from '../client/owner-scoped-client'
-import { attemptState } from '../mappers/cart'
+import { attemptState, refundMark } from '../mappers/cart'
 import { prepareContractProject } from './cart-port-contract-setup'
-import { fakeStores } from './fake-stores'
+import { projectStores } from './fake-stores'
 
 const language = I18N_CONFIG.defaultLocale
 const languageProvider = { getCurrentLanguage: () => language } as never
 const server = new ServerClientService(new ConfigService(process.env))
 let productId = ''
 let carts: CartService
+let stores: Awaited<ReturnType<typeof projectStores>>
 
 before(async () => {
+  stores = await projectStores()
   const project = await prepareContractProject(server.getClient(), {
     codes: [],
     currency: resolveCurrencyFromLanguage(language),
@@ -31,6 +33,18 @@ before(async () => {
   productId = project.productId
 })
 
+/** The commercetools Payment of the provider's payment, read by itself. */
+const paymentOf = async (paymentId: string) =>
+  (
+    await server
+      .getClient()
+      .payments()
+      .get({
+        queryArgs: { where: `interfaceId=${JSON.stringify(paymentId)}` },
+      })
+      .execute()
+  ).body.results[0]
+
 describePaidOrderPortContract('commercetools', {
   // A guest of its own per test, served through the project API as for a sign-in outside commercetools
   services: async () => {
@@ -38,7 +52,7 @@ describePaidOrderPortContract('commercetools', {
       anonymousId: randomUUID(),
     })
     const shopper = { getClient: async () => client } as never
-    carts = new CartService(shopper, server, languageProvider, fakeStores())
+    carts = new CartService(shopper, server, languageProvider, stores)
     return {
       cartPayment: new CartPaymentService(
         shopper,
@@ -67,15 +81,9 @@ describePaidOrderPortContract('commercetools', {
     await carts.delete({ queryArgs: { version } }).execute()
   },
   attemptState: async (paymentId) => {
-    const { results } = (
-      await server
-        .getClient()
-        .payments()
-        .get({
-          queryArgs: { where: `interfaceId=${JSON.stringify(paymentId)}` },
-        })
-        .execute()
-    ).body
-    return results[0] && attemptState(results[0])
+    const payment = await paymentOf(paymentId)
+    return payment && attemptState(payment)
   },
+  refundRecorded: async (paymentId) =>
+    refundMark(await paymentOf(paymentId))?.state === 'Success',
 })

@@ -7,6 +7,10 @@ import { PageSeoSchema } from '../page/page'
 export const PriceRangeSchema = z.object({
   minPriceInCents: z.number().int().min(0),
   maxPriceInCents: z.number().int().min(0),
+  /** ISO 4217 code of the amounts; without it, the store's currency */
+  currency: z.string().optional(),
+  /** Decimal places of the amounts, which are in units of 10^-fractionDigits; without them, the currency's ISO 4217 ones */
+  fractionDigits: z.number().int().min(0).optional(),
 })
 
 export type PriceRange = z.infer<typeof PriceRangeSchema>

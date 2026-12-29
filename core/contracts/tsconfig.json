@@ -4,7 +4,8 @@
     "outDir": "./dist",
     "rootDir": "./src",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@core/contracts/*": ["./src/*"]
     }
   },
   "include": ["env.d.ts", "src/**/*", "src/**/*.vue"],

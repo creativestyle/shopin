@@ -6,6 +6,7 @@ import { imageProps } from '@/lib/image-loader'
 import type { LineItemResponse } from '@core/contracts/cart/cart'
 import { CartItemActions } from './cart-item-actions'
 import { CartItemQuantitySwitcher } from './cart-item-quantity-switcher'
+import { CartItemStockNote } from './cart-item-stock-note'
 import { useLocale, useTranslations } from 'next-intl'
 import { calculateItemPrices, getUnitPrice } from '@/lib/line-item-prices'
 import { labelForAttribute } from '@/lib/line-item-attributes'
@@ -17,12 +18,14 @@ import { useCartItemRemoval } from '../../hooks/use-cart-item-removal'
 
 interface CartItemProps {
   item: LineItemResponse
+  /** Its stock when the cart asks for more of its variant (linesAboveStock) */
+  stock?: number
 }
 
-export function CartItem({ item }: CartItemProps) {
+export function CartItem({ item, stock }: CartItemProps) {
   const locale = useLocale()
   const t = useTranslations('cart')
-  const productHref = getProductHref(item.productSlug)
+  const productHref = getProductHref(item, locale)
   const { totalPrice, originalPrice } = calculateItemPrices(item)
   const variantText = formatItemAttributes(item, (key) =>
     labelForAttribute(key, t)
@@ -58,12 +61,18 @@ export function CartItem({ item }: CartItemProps) {
 
         {/* Product Name, Variant & Unit Price */}
         <div className='min-w-0 md:col-start-2 md:row-start-1'>
-          <Link
-            href={productHref}
-            className='text-sm/[1.6] font-bold text-gray-950 hover:underline md:text-base'
-          >
-            {item.name}
-          </Link>
+          {productHref ? (
+            <Link
+              href={productHref}
+              className='text-sm/[1.6] font-bold text-gray-950 hover:underline md:text-base'
+            >
+              {item.name}
+            </Link>
+          ) : (
+            <span className='text-sm/[1.6] font-bold text-gray-950 md:text-base'>
+              {item.name}
+            </span>
+          )}
           {variantText && (
             <p className='mt-1 text-xs text-gray-500 md:text-sm'>
               {variantText}
@@ -74,6 +83,10 @@ export function CartItem({ item }: CartItemProps) {
             {unitPriceFormatted}
             <span> {t('item.perUnit')}</span>
           </p>
+          <CartItemStockNote
+            stock={stock}
+            className='mt-1 md:text-sm/[1.6]'
+          />
         </div>
 
         {/* Mobile: Actions, Quantity, Price Row - single grid cell with flex layout, sticks to bottom */}
@@ -122,11 +135,7 @@ export function CartItem({ item }: CartItemProps) {
               fractionDigits={item.price.fractionDigits}
               locale={locale}
               stacked
-              variant={
-                item.price.discountedPriceInCents !== undefined
-                  ? 'discount'
-                  : 'regular'
-              }
+              variant={originalPrice !== undefined ? 'discount' : 'regular'}
               className='text-sm font-bold md:text-base'
               originalPriceClassName='text-xs/[1.6] text-gray-500'
             />

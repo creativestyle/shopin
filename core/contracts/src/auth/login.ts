@@ -1,10 +1,11 @@
 import { z } from 'zod'
+import { EmailSchema } from '../core/email'
 
 export const LoginRequestSchema = z.object({
   email: z
     .string()
     .min(1, 'account.signIn.errors.emailRequired')
-    .pipe(z.email('account.signIn.errors.emailInvalid')),
+    .pipe(EmailSchema),
   password: z.string().min(1, 'account.signIn.errors.passwordRequired'),
 })
 

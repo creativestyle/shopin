@@ -269,6 +269,38 @@ describe('commercetools customer link (project API)', () => {
     )
   })
 
+  it("logs a refused merge and a refused delete with the error as `err`, never the platform's message in the log text", async () => {
+    const refusal = Object.assign(
+      new Error('Refused for shopper@example.com'),
+      { statusCode: 400, body: { errors: [{ code: 'MatchingPriceNotFound' }] } }
+    )
+    for (const refusedId of ['customer-cart', 'guest-cart']) {
+      const { service } = fakeClient(
+        [],
+        {
+          carts: [cart('guest-cart', 4, [['g-1', 'cap', 1]])],
+          customerCarts: [cart('customer-cart', 9, [['c-1', 'shirt', 1]])],
+        },
+        { [refusedId]: refusal }
+      )
+      const warn = mock.method(
+        (service as unknown as { logger: { warn: () => void } }).logger,
+        'warn',
+        () => {}
+      )
+
+      await service.adoptGuest('guest', 'ct-1')
+
+      assert.equal(warn.mock.callCount(), 1, refusedId)
+      const [fields, text] = warn.mock.calls[0].arguments as unknown as [
+        { err?: unknown },
+        string,
+      ]
+      assert.equal(fields.err, refusal, refusedId)
+      assert.doesNotMatch(text, /Refused|shopper@|MatchingPriceNotFound/)
+    }
+  })
+
   it("looks for the customer's cart in the guest cart's store", async () => {
     const { service, calls } = fakeClient([], {
       carts: [cart('guest-cart', 4, [['g-1', 'shirt', 1]], 'b2c-retail-store')],

@@ -10,42 +10,23 @@ function createItem(
     name: 'Shirt',
     quantity: 2,
     price: { regularPriceInCents: 2000, currency: 'EUR', ...price },
+    total: { regularPriceInCents: 4000, currency: 'EUR' },
   }
 }
 
-function item(price: LineItemResponse['price'], quantity = 2) {
-  return { price, quantity } as LineItemResponse
-}
+const EUR = { currency: 'EUR' }
 
 describe('calculateItemPrices', () => {
-  it('uses the discounted price and keeps the original for display', () => {
-    expect(
-      calculateItemPrices(
-        item({
-          regularPriceInCents: 1000,
-          discountedPriceInCents: 800,
-          currency: 'EUR',
-        })
-      )
-    ).toEqual({ totalPrice: 1600, originalPrice: 2000 })
-  })
+  // Two units at 20.00 in every case: the platform's total counts, not the units
+  it.each([
+    [{ regularPriceInCents: 3900 }, 3900, undefined],
+    [{ regularPriceInCents: 4000, discountedPriceInCents: 3500 }, 3500, 4000],
+    [{ regularPriceInCents: 4000, discountedPriceInCents: 0 }, 0, 4000],
+    [{ regularPriceInCents: 0 }, 0, undefined],
+  ])('reads the line total %j', (total, totalPrice, originalPrice) => {
+    const item = { ...createItem({}), total: { ...total, ...EUR } }
 
-  it('treats a discount to 0 as a discount', () => {
-    expect(
-      calculateItemPrices(
-        item({
-          regularPriceInCents: 1000,
-          discountedPriceInCents: 0,
-          currency: 'EUR',
-        })
-      )
-    ).toEqual({ totalPrice: 0, originalPrice: 2000 })
-  })
-
-  it('shows a free item at 0 without an original price', () => {
-    expect(
-      calculateItemPrices(item({ regularPriceInCents: 0, currency: 'EUR' }))
-    ).toEqual({ totalPrice: 0, originalPrice: undefined })
+    expect(calculateItemPrices(item)).toEqual({ totalPrice, originalPrice })
   })
 })
 

@@ -2,6 +2,7 @@ import type {
   SearchSorting,
   _SearchQuery,
   ProductSearchFacetExpression,
+  ProductSearchFacetDistinctExpression,
 } from '@commercetools/platform-sdk'
 import type { Client } from '@integrations/commercetools-core'
 import type { Facet } from '@core/contracts/product-collection/facet'
@@ -10,6 +11,7 @@ import type { ProductCardResponse } from '@core/contracts/product-collection/pro
 import {
   mapFacetsFromResponse,
   extractPriceRange,
+  centAmountDigits,
   mergeFacetCounts,
   type FilterableAttribute,
 } from '../mappers/product-collection'
@@ -32,6 +34,8 @@ export interface FacetedSearchParams {
   storeKey: string
   limit: number
   offset: number
+  /** Send a page past result 10,000 as the last page inside it; search results only, category listings page as asked */
+  searchWindow?: boolean
   filterableAttributes: FilterableAttribute[]
   /** The store's assortment criterion, when it has one */
   assortment?: _SearchQuery
@@ -44,6 +48,31 @@ export interface FacetedSearchResult {
   total: number
 }
 
+/** Product Search returns only the first 10,000 results, at most 100 a page (docs.commercetools.com/api/search-query-language) */
+export const SEARCH_RESULT_WINDOW = 10_000
+const SEARCH_MAX_LIMIT = 100
+/** The documented maximum of terms per facet (docs.commercetools.com/api/limits) */
+const MAX_FACET_VALUES = 200
+
+/** The page as commercetools can serve it: past the window, the last page inside it */
+function withinSearchWindow(offset: number, limit: number) {
+  const size = Math.min(limit, SEARCH_MAX_LIMIT)
+  if (offset + size <= SEARCH_RESULT_WINDOW) {
+    return { offset, limit: size }
+  }
+  const last = Math.floor((SEARCH_RESULT_WINDOW - 1) / size) * size
+  return { offset: last, limit: SEARCH_RESULT_WINDOW - last }
+}
+
+function withValueLimit(facet: ProductSearchFacetExpression) {
+  if (!('distinct' in facet)) {
+    return facet
+  }
+  const { distinct } = facet as ProductSearchFacetDistinctExpression
+  const limit = Math.min(distinct.limit ?? MAX_FACET_VALUES, MAX_FACET_VALUES)
+  return { distinct: { ...distinct, limit } }
+}
+
 export async function executeFacetedSearch(
   params: FacetedSearchParams
 ): Promise<FacetedSearchResult> {
@@ -53,16 +82,17 @@ export async function executeFacetedSearch(
     countQuery,
     hasActiveFilters,
     postFilters,
-    facets,
     sortExpressions,
     language,
     prices,
     storeKey,
-    limit,
-    offset,
     filterableAttributes,
     assortment,
   } = params
+  const { offset, limit } = params.searchWindow
+    ? withinSearchWindow(params.offset, params.limit)
+    : params
+  const facets = params.facets.map(withValueLimit)
 
   const mainSearchPromise = client
     .products()
@@ -117,7 +147,10 @@ export async function executeFacetedSearch(
   return {
     products: mapProjectionsToCards(ids, projections, language),
     facets: mapFacetsFromResponse(facetResults, filterableAttributes, language),
-    priceRange: extractPriceRange(facetResults),
+    priceRange: extractPriceRange(facetResults, {
+      currency: prices.priceCurrency,
+      fractionDigits: centAmountDigits(projections, prices.priceCurrency),
+    }),
     total,
   }
 }

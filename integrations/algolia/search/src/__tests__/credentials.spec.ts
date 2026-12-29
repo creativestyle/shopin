@@ -67,6 +67,16 @@ describe("Algolia's check at start", () => {
     assert.equal(warn.mock.callCount(), 1)
   })
 
+  it('logs a failed check with its error, keeping the error text out of the message', async () => {
+    const warn = mock.method(Logger.prototype, 'warn', () => {})
+    const failure = new Error('Jane Doe, +49 170 1234567: request failed')
+    assert.equal(await check(() => Promise.reject(failure)), true)
+    assert.deepEqual(warn.mock.calls[0].arguments, [
+      { err: failure },
+      'Could not check the Algolia credentials at start',
+    ])
+  })
+
   it('passes with a warning when Algolia does not answer within the time limit, so the start goes on', async () => {
     mock.timers.enable({ apis: ['setTimeout'] })
     const warn = mock.method(Logger.prototype, 'warn', () => {})

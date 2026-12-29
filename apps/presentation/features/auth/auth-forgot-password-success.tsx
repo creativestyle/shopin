@@ -1,17 +1,14 @@
 'use client'
 
-import { FC, useEffect, useId, useRef } from 'react'
+import { FC, useId } from 'react'
 import { useTranslations } from 'next-intl'
+import { useFocusOnMount } from '@/hooks/use-focus-on-mount'
 
 export const ForgotPasswordSuccess: FC = () => {
   const t = useTranslations('account.forgotPassword')
-  const headingRef = useRef<HTMLHeadingElement>(null)
-  const descriptionId = useId()
-
   // The form's button is gone: focus moves here so screen readers read the confirmation
-  useEffect(() => {
-    headingRef.current?.focus()
-  }, [])
+  const headingRef = useFocusOnMount<HTMLHeadingElement>()
+  const descriptionId = useId()
 
   return (
     <div className='flex w-full flex-col gap-4'>

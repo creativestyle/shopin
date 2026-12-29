@@ -92,6 +92,7 @@ export function ProductCollectionContent({
             saleOnly={saleOnly}
             currentPriceMin={currentPriceMin}
             currentPriceMax={currentPriceMax}
+            priceRange={priceRange}
           />
           {products.length === 0 ? (
             <div className='flex flex-col items-center justify-center py-24 text-center'>

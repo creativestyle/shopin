@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { ReviewActive } from '../checkout-review-active'
 
 const mockHandleInitiatePayment = jest.fn()
+let mockIsPending = false
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace: jest.fn() }),
@@ -17,7 +18,7 @@ jest.mock('@/features/cart/cart-use-cart', () => ({
 jest.mock('../hooks/use-initiate-payment', () => ({
   useInitiatePayment: () => ({
     handleInitiatePayment: mockHandleInitiatePayment,
-    isPending: false,
+    isPending: mockIsPending,
   }),
 }))
 
@@ -32,6 +33,24 @@ describe('ReviewActive', () => {
   beforeEach(() => {
     mockHandleInitiatePayment.mockReset()
     mockHandleInitiatePayment.mockResolvedValue(null)
+    mockIsPending = false
+  })
+
+  it('keeps Buy now focusable while the payment starts, and starts nothing more', async () => {
+    mockIsPending = true
+    const user = userEvent.setup()
+    render(<ReviewActive />)
+    await user.click(screen.getByRole('checkbox'))
+    const button = screen.getByRole('button', {
+      name: 'checkout.steps.review.processing',
+    })
+
+    await user.click(button)
+
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    expect(button).not.toBeDisabled()
+    expect(mockHandleInitiatePayment).not.toHaveBeenCalled()
   })
 
   it('renders no error state initially', () => {

@@ -1,6 +1,9 @@
 import type { ProductVariantApiResponse } from '../schemas/product-variant'
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
-import { createBasicPrice } from '../helpers/create-basic-price'
+import {
+  createBasicPrice,
+  moneyFractionDigits,
+} from '../helpers/create-basic-price'
 
 interface MoneyAttributeValue {
   currencyCode: string
@@ -60,5 +63,6 @@ export function mapVariantPriceToShopin(
     discountedPriceInCents,
     recommendedRetailPriceInCents,
     omnibusPriceInCents,
+    fractionDigits: moneyFractionDigits(selectedPrice.value),
   })!
 }

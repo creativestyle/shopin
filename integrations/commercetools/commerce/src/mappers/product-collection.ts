@@ -1,5 +1,8 @@
 export { mapFacetsFromResponse } from './product-collection-facets'
-export { extractPriceRange } from './product-collection-price-range'
+export {
+  extractPriceRange,
+  centAmountDigits,
+} from './product-collection-price-range'
 export {
   mapFilterableAttributes,
   type FilterableAttribute,

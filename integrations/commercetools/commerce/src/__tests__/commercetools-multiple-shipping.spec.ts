@@ -1,5 +1,6 @@
 import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
+import { calledWith } from '@core/contracts/testing/mock-calls'
 import {
   CartVersionConflictError,
   ShippingSplitError,
@@ -13,6 +14,7 @@ import {
   type ShippingEntry,
 } from '../helpers/multiple-shipping'
 import { resolveShippingMode } from '../config/shipping-mode'
+import { descriptor } from '../descriptor'
 
 const BERLIN = {
   firstName: 'Ada',
@@ -26,7 +28,7 @@ const HAMBURG = { ...BERLIN, city: 'Hamburg' }
 
 const method = (id: string, centAmount: number) => ({
   shippingMethodName: `method-${id}`,
-  price: { centAmount, currencyCode: 'EUR' },
+  price: { centAmount, currencyCode: 'EUR', fractionDigits: 2 },
   shippingMethod: { typeId: 'shipping-method' as const, id },
 })
 
@@ -36,7 +38,7 @@ function splitCart(): CartApiResponse {
     id: 'cart-1',
     version: 7,
     shippingMode: 'Multiple',
-    totalPrice: { centAmount: 3600, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 3600, currencyCode: 'EUR', fractionDigits: 2 },
     lineItems: [
       {
         id: 'line-1',
@@ -75,7 +77,7 @@ function singleCart(): CartApiResponse {
     id: 'cart-1',
     version: 3,
     shippingMode: 'Multiple',
-    totalPrice: { centAmount: 2300, currencyCode: 'EUR' },
+    totalPrice: { centAmount: 2300, currencyCode: 'EUR', fractionDigits: 2 },
     lineItems: [
       {
         id: 'line-1',
@@ -142,7 +144,7 @@ describe('commercetools Multiple carts as the contract has them', () => {
       {
         id: 'cart-1',
         version: 1,
-        totalPrice: { centAmount: 0, currencyCode: 'EUR' },
+        totalPrice: { centAmount: 0, currencyCode: 'EUR', fractionDigits: 2 },
         shippingAddress: BERLIN,
         shippingInfo: method('standard', 0),
       } as CartApiResponse,
@@ -322,6 +324,7 @@ function createService(
     { id: 'express', name: 'Express', zoneRates: [] },
   ]
   const shopper = {
+    inStoreKeyWithStoreKeyValue: (): unknown => shopper,
     me: () => ({
       carts: () => ({
         withId: () => ({
@@ -343,9 +346,10 @@ function createService(
       }),
     }),
   }
-  const server = {
+  const serverInStore = mock.fn<(store: unknown) => unknown>(() => ({
     carts: () => ({ withId: () => ({ post: serverPosts }) }),
-  }
+  }))
+  const server = { inStoreKeyWithStoreKeyValue: serverInStore }
   const service = new CartService(
     { getClient: async () => shopper } as never,
     { getClient: () => server } as never,
@@ -354,7 +358,7 @@ function createService(
   )
   const actionsSent = (posts: typeof shopperPosts) =>
     posts.mock.calls.map((c) => c.arguments[0].body.actions)
-  return { service, shopperPosts, serverPosts, actionsSent }
+  return { service, shopperPosts, serverPosts, serverInStore, actionsSent }
 }
 
 /** commercetools' answer to a write at a version the cart has moved past */
@@ -391,11 +395,14 @@ const SPLIT = [
 
 describe('commercetools CartService split', () => {
   it('sends the split with the shop client at the version read as the shopper, each address with its default method', async () => {
-    const { service, shopperPosts, serverPosts } = createService(splitCart())
+    const { service, shopperPosts, serverPosts, serverInStore } =
+      createService(splitCart())
 
     await service.setShippingSplit('cart-1', SPLIT)
 
     assert.equal(shopperPosts.mock.callCount(), 0)
+    // in the language's Store, as every cart write
+    assert.ok(calledWith(serverInStore, { storeKey: 'eu-store' }))
     const sent = serverPosts.mock.calls[0]?.arguments[0].body
     assert.equal(sent?.version, 7)
     assert.deepEqual(
@@ -466,6 +473,7 @@ describe('commercetools CartService split', () => {
 describe('commercetools shippingMode option', () => {
   it('is Multiple unless the shop config says Single', () => {
     assert.equal(resolveShippingMode(undefined), 'Multiple')
+    assert.equal(descriptor.options.shippingMode?.default, 'Multiple')
     assert.equal(resolveShippingMode('Single'), 'Single')
     assert.throws(() => resolveShippingMode('multiple'), /must be 'Multiple'/)
   })
@@ -697,7 +705,7 @@ describe('commercetools Multiple cart shipping saving', () => {
   it("adds every method's saving once to the cart discount", () => {
     const cart = splitCart()
     const discounted = (centAmount: number) => ({
-      value: { centAmount, currencyCode: 'EUR' },
+      value: { centAmount, currencyCode: 'EUR', fractionDigits: 2 },
     })
     const mapped = mapCartToResponse(
       {
@@ -706,7 +714,7 @@ describe('commercetools Multiple cart shipping saving', () => {
           ...s,
           shippingInfo: {
             ...s.shippingInfo!,
-            price: { centAmount: 500, currencyCode: 'EUR' },
+            price: { centAmount: 500, currencyCode: 'EUR', fractionDigits: 2 },
             discountedPrice: discounted(index === 0 ? 200 : 300),
           },
         })),

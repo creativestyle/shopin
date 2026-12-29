@@ -21,7 +21,7 @@ function cart(
   return {
     id: 'cart-1',
     version: 7,
-    totalPrice: money(2000),
+    totalPrice: { ...money(2000), fractionDigits: 2 },
     lineItems: [],
     ...owner,
     paymentInfo: {
@@ -35,10 +35,10 @@ function cart(
             method: payment.method,
             paymentInterface: 'psp',
           },
-          amountPlanned: money(2000),
+          amountPlanned: { ...money(2000), fractionDigits: 2 },
           transactions: payment.transactions?.map((t, i) => ({
             id: `tx-${i}`,
-            amount: money(2000),
+            amount: { ...money(2000), fractionDigits: 2 },
             ...t,
           })),
         },
@@ -81,6 +81,7 @@ function createService(body: unknown) {
     }),
   }
   const cartService = {
+    myCarts: async () => client.me().carts(),
     updateCartWithActions: mock.fn<(...args: unknown[]) => Promise<unknown>>(
       async () => ({})
     ),
@@ -148,6 +149,24 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 
     assert.equal(createPayment.mock.callCount(), 0)
     assert.equal(cartService.updateCartWithActions.mock.callCount(), 0)
+  })
+
+  it('replaces an open payment of the same method from another provider', async () => {
+    const { service, cartService } = createService(
+      cart([{ method: 'invoice' }])
+    )
+
+    await service.setPaymentMethod('cart-1', { ...request, provider: 'other' })
+
+    assert.ok(
+      calledWith(cartService.updateCartWithActions, 'cart-1', [
+        {
+          action: 'removePayment',
+          payment: { typeId: 'payment', id: 'pay-1' },
+        },
+        addNew,
+      ])
+    )
   })
 
   it('replaces an open payment of another method', async () => {

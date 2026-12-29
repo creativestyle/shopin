@@ -41,5 +41,11 @@ export const MAINTENANCE_APP_BASE = `http://localhost:${MAINTENANCE_APP_PORT}`
 export const E2E_MAINTENANCE_BYPASS_SECRET =
   'e2e-maintenance-bypass-do-not-use-in-prod'
 
+/** A storefront whose cached reads are all stale, started by its own test (helpers/stale-storefront.ts). */
+export const STALE_APP_PORT = 3400
+
 /** The draft secret used in .env.e2e and minted in test helpers. */
 export const E2E_DRAFT_SECRET = 'e2e-test-secret-do-not-use-in-prod'
+
+/** The storefront revalidation secret in .env.e2e, given to the journey stack's BFF too. */
+export const E2E_REVALIDATE_SECRET = 'e2e-revalidate-secret-do-not-use-in-prod'

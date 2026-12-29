@@ -155,7 +155,7 @@ test("the storefront's wiring files import integrations only through their own e
 test("a vendor's tooling package passes: two folders deep, named after them, process in its scripts", async () => {
   assert.deepEqual(
     await errors(
-      "integrations/contentful/migration/scripts/lib/x.ts",
+      "integrations/contentful/demo/scripts/lib/x.ts",
       "export const space = process.env.SPACE\n",
     ),
     [],
@@ -294,9 +294,7 @@ test("a vendor folder with no package is not a vendor", () => {
 // reach an integration through its descriptor.
 test("CI, tasks, scripts, git hooks and lint-staged name no vendor but the mock", () => {
   const read = (path) => readFileSync(join(REPO, path), "utf8");
-  const { scripts, "lint-staged": lintStaged } = JSON.parse(
-    read("package.json"),
-  );
+  const { scripts } = JSON.parse(read("package.json"));
   const files = [
     ...globSync(".github/workflows/*.{yml,yaml}", { cwd: REPO }),
     "turbo.json",
@@ -318,17 +316,11 @@ test("CI, tasks, scripts, git hooks and lint-staged name no vendor but the mock"
   ]) {
     assert.ok(files.includes(path), `${path} is checked`);
   }
-  assert.ok(lintStaged, "package.json lint-staged is checked");
   const lines = [
     ...Object.entries(scripts).map(([name, line]) => [
       `package.json scripts.${name}`,
       line,
     ]),
-    ...Object.entries(lintStaged).flatMap(([glob, commands]) =>
-      [commands]
-        .flat()
-        .map((line) => [`package.json lint-staged.${glob}`, line]),
-    ),
     ...files.flatMap((path) =>
       read(path)
         .split("\n")

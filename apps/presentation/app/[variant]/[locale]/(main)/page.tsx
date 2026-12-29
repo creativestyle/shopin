@@ -30,7 +30,7 @@ export async function generateMetadata({
   } catch (error) {
     logger.error(
       {
-        error: error instanceof Error ? error.message : String(error),
+        err: error,
       },
       'Failed to build homepage metadata'
     )

@@ -67,6 +67,7 @@ function order(
       name: id,
       quantity: 3,
       price,
+      total: price,
     })),
     subtotal: price,
     grandTotal: price,
@@ -85,6 +86,38 @@ const lines = (o: OrderResponse) =>
       l.returnableQuantity,
     ])
   )
+
+describe('an order shipped to several addresses', () => {
+  // line-1: 2 delivered home, 1 delivered to the gift address
+  const o = order([
+    {
+      ...delivery('d-home', daysAgo(2), [
+        ['line-1', 2],
+        ['line-2', 1],
+      ]),
+      shippingKey: 'home',
+    },
+    { ...delivery('d-gift', daysAgo(3), [['line-1', 1]]), shippingKey: 'gift' },
+  ])
+
+  it('can return what each address received, a line over several adding up', () => {
+    expect(lines(o)).toEqual({ 'line-1': 3, 'line-2': 1 })
+    expect(
+      checkReturn(
+        o,
+        {
+          items: [
+            { lineItemId: 'line-1', quantity: 3 },
+            { lineItemId: 'line-2', quantity: 1 },
+          ],
+          reason: 'damaged',
+        },
+        settings.windowDays,
+        NOW
+      )
+    ).toBeUndefined()
+  })
+})
 
 describe('the return window', () => {
   it('has its last day the setting’s days after the delivery', () => {
@@ -234,11 +267,22 @@ describe('returnCost', () => {
     expect(returnCost(settings, 'EUR')).toEqual({
       regularPriceInCents: 495,
       currency: 'EUR',
+      fractionDigits: 2,
     })
     expect(returnCost(settings, 'USD')).toEqual({
       regularPriceInCents: 0,
       currency: 'USD',
+      fractionDigits: 2,
     })
+  })
+
+  it.each([
+    ['HUF', 50000, 2],
+    ['JPY', 500, 0],
+  ])('carries the minor units of %s', (currency, amount, fractionDigits) => {
+    expect(
+      returnCost({ ...settings, cost: { [currency]: amount } }, currency)
+    ).toEqual({ regularPriceInCents: amount, currency, fractionDigits })
   })
 
   it('is none for a currency without a cost', () => {

@@ -2,12 +2,12 @@ import { notFound } from 'next/navigation'
 import { getProductCollectionPage } from './get-product-collection-page'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { StandardContainer } from '@/components/ui/standard-container'
-import { ErrorDisplay } from '@/components/ui/error-display'
+import { PageErrorState } from '@/components/page-error-state'
 import { ProductCollectionContent } from './product-collection-content'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import { ITEMS_PER_PAGE, type SortOption } from '@config/constants'
 import { getTranslations } from 'next-intl/server'
-import { getCommonErrorMessage } from '@/lib/error-translation-keys'
+import { getPageError } from '@/lib/error-translation-keys'
 import { HttpError } from '@/lib/error-utils'
 import { JsonLd } from '@/features/seo/json-ld'
 import { buildBreadcrumbJsonLd } from '@/features/seo/build-breadcrumb-json-ld'
@@ -37,7 +37,7 @@ export async function ProductCollectionPage({
   isDraft = false,
 }: ProductCollectionPageProps) {
   let productCollectionData = null
-  let error: string | null = null
+  let error: Awaited<ReturnType<typeof getPageError>> | null = null
 
   try {
     productCollectionData = await getProductCollectionPage(
@@ -55,13 +55,15 @@ export async function ProductCollectionPage({
     if (HttpError.hasStatusCode(err, 404)) {
       notFound()
     }
-    error = await getCommonErrorMessage(err, () => getTranslations('common'))
+    error = await getPageError(err, () => getTranslations('common'))
   }
 
   if (error) {
     return (
       <StandardContainer className='py-4'>
-        <ErrorDisplay centered>{error}</ErrorDisplay>
+        <PageErrorState retryable={error.retryable}>
+          {error.message}
+        </PageErrorState>
       </StandardContainer>
     )
   }

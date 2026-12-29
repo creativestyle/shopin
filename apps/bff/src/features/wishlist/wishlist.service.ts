@@ -142,7 +142,8 @@ export class WishlistService extends BaseAuthenticatedService {
       }))
     } catch (error) {
       this.logger.warn(
-        `Failed to fetch guest wishlist items for merge: ${error}`
+        { err: error },
+        'Failed to fetch guest wishlist items for merge'
       )
       return []
     }
@@ -189,7 +190,8 @@ export class WishlistService extends BaseAuthenticatedService {
               )
             } catch (error) {
               this.logger.warn(
-                `Failed to merge product ${item.productId} from guest wishlist: ${error}`
+                { err: error },
+                `Failed to merge product ${item.productId} from guest wishlist`
               )
             }
           }

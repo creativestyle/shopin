@@ -171,7 +171,7 @@ ruleTester.run("integration-boundaries", integrationBoundaries, {
       code: "import { key } from './env'",
     },
     {
-      filename: integration("acme/migration/migrations/client.ts"),
+      filename: integration("acme/demo/lib/client.ts"),
       code: "const space = process.env.SPACE",
     },
     // outside integration packages the rule does nothing
@@ -672,7 +672,7 @@ ruleTester.run("integration-package-layout", integrationPackageLayout, {
     { filename: commerce("src/nested/x.ts"), code: "export {}" },
     // a vendor's tooling, two folders deep and named after them
     {
-      filename: integration("acme/migration/scripts/run.ts"),
+      filename: integration("acme/demo/scripts/run.ts"),
       code: "export {}",
     },
     { filename: app("src/x.ts"), code: "export {}" },

@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import type { Logger } from 'pino'
 import {
+  createProcessLogger,
   logFatal,
   registerProcessErrorHandlers,
 } from '../process-error-handlers'
@@ -86,5 +87,28 @@ describe('logFatal', () => {
       'BFF failed to start'
     )
     expect(proc.exit).toHaveBeenCalledWith(1)
+  })
+})
+
+describe('createProcessLogger', () => {
+  it('keeps a crash message and stack, with e-mail addresses cut out', () => {
+    let line = ''
+    const logger = createProcessLogger({ write: (written) => (line = written) })
+    const proc = { on: jest.fn(), exit: jest.fn() }
+
+    logFatal(
+      logger,
+      'Uncaught exception',
+      new Error('no customer jane@example.com'),
+      proc as unknown as Parameters<typeof logFatal>[3]
+    )
+
+    const { layer, error } = JSON.parse(line)
+    expect(layer).toBe('bff')
+    expect(error).toEqual({
+      name: 'Error',
+      message: 'no customer [REDACTED]',
+      stack: expect.stringMatching(/^Error: no customer \[REDACTED\]\n {4}at /),
+    })
   })
 })

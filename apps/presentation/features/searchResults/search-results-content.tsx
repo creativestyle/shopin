@@ -58,7 +58,10 @@ export function SearchResultsContent({
     query.length >= MIN_SEARCH_QUERY_LENGTH && !results && !isError
 
   const productCount = results?.total ?? 0
-  const totalPages = Math.ceil(productCount / ITEMS_PER_PAGE)
+  const totalPages = Math.ceil(
+    Math.min(productCount, results?.maxPageableResults ?? productCount) /
+      ITEMS_PER_PAGE
+  )
 
   return (
     <>
@@ -95,6 +98,7 @@ export function SearchResultsContent({
         saleOnly={saleOnly}
         currentPriceMin={priceMin}
         currentPriceMax={priceMax}
+        priceRange={results?.priceRange}
       />
 
       {/* Always rendered, so screen readers announce the message when it appears */}
@@ -159,7 +163,7 @@ export function SearchResultsContent({
           />
           {totalPages > 1 && (
             <PaginationWrapper
-              currentPage={currentPage}
+              currentPage={Math.min(currentPage, totalPages)}
               totalPages={totalPages}
               className='my-12'
             />

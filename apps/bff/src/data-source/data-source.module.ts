@@ -37,7 +37,8 @@ async function checkCredentials(
       } catch (error) {
         // A check that throws is no answer: the kit's rule, kept here for every integration
         logger.warn(
-          `Could not check the credentials of ${integration.descriptor.category} "${id}" at start: ${error instanceof Error ? error.message : String(error)}`
+          { err: error },
+          `Could not check the credentials of ${integration.descriptor.category} "${id}" at start`
         )
         return true
       }

@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
+import { useLocale } from 'next-intl'
 import { resolveLocalizedPath } from './resolve-localized-path'
+import { localeSwitchQuery } from './locale-switch-query'
 import {
   isVariantSegment,
   getVariantSegmentFromPathname,
@@ -12,6 +14,7 @@ import { getActiveVariantSegment } from '@/lib/variant/active-variant-client'
 export function useLocaleSwitcher() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const locale = useLocale()
   const [isPending, setIsPending] = useState(false)
 
   async function switchTo(targetUrlPrefix: string) {
@@ -51,7 +54,11 @@ export function useLocaleSwitcher() {
       const variantPrefix = pathVariantSegment ? `/${pathVariantSegment}` : ''
       const final = variantPrefix + next
 
-      const qs = searchParams.toString()
+      const qs = localeSwitchQuery(
+        searchParams.toString(),
+        locale,
+        targetUrlPrefix
+      )
       // Hard navigation ensures the intl context fully reloads for the new locale,
       // preventing stale state when using the browser back button.
       window.location.assign(qs ? `${final}?${qs}` : final)

@@ -38,6 +38,14 @@ describe('ResendVerificationEmailForm', () => {
     jest.clearAllMocks()
   })
 
+  it('uses an email input', () => {
+    renderForm()
+
+    expect(
+      screen.getByLabelText(`${NS}.resendEmailLabel`, { exact: false })
+    ).toHaveAttribute('type', 'email')
+  })
+
   it('announces success in a status region that was mounted before submit', async () => {
     mockResend.mockResolvedValue({ success: true })
     const user = renderForm()
@@ -61,6 +69,22 @@ describe('ResendVerificationEmailForm', () => {
     await submit(user)
 
     expect(await screen.findByText(`${NS}.errors.resendFailed`)).toBe(alert)
+  })
+
+  it('says accounts are not available, not that the email was sent, when the shop serves no sign-in', async () => {
+    mockResend.mockResolvedValue({ success: false, statusCode: 404 })
+    const user = renderForm()
+    const status = screen.getByRole('status')
+    const alert = screen
+      .getAllByRole('alert')
+      .find((region) => !region.closest('[data-slot="field"]'))
+
+    await submit(user)
+
+    expect(await screen.findByText(`${NS}.errors.accountsUnavailable`)).toBe(
+      alert
+    )
+    expect(status).toBeEmptyDOMElement()
   })
 
   it('posts natively, so a submit before hydration keeps the email out of the URL', () => {

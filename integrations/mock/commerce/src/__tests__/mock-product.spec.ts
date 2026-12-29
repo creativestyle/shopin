@@ -10,33 +10,23 @@ import {
 import { generateSeed } from '../helpers/generateSeed'
 import { enUsMockApi } from './create-cart-service'
 
-// faker is ESM-only, so the stub stops the service where it would start generating a product
-function createService() {
-  const mockApi = {
-    getFaker: () => {
-      throw new Error('generates a product')
-    },
-  }
-  return new ProductService(
-    mockApi as never,
-    {
-      getCurrentLanguage: () => 'en-US',
-    } as never
-  )
-}
+const createService = () =>
+  new ProductService(enUsMockApi, {
+    getCurrentLanguage: () => 'en-US',
+  } as never)
 
 describe('mock ProductService', () => {
-  for (const slug of ['zzz-no-such-product', 'ZZZ']) {
-    it(`finds no product for the reserved slug "${slug}"`, async () => {
+  for (const slug of ['zzz-no-such-product', 'ZZZ', 'pizzza-oven']) {
+    it(`finds no product for the unknown slug "${slug}"`, async () => {
       await assert.rejects(createService().getProduct(slug), NotFoundException)
     })
   }
 
-  for (const slug of ['pizzza-oven', 'e2e-regular-product']) {
-    it(`generates a product for "${slug}", which does not start with the reserved prefix`, async () => {
-      await assert.rejects(createService().getProduct(slug), {
-        message: 'generates a product',
-      })
+  for (const slug of ['e2e-discounted-product', 'e2e-regular-product']) {
+    it(`generates a product for "${slug}", under that slug`, async () => {
+      const found = await createService().getProduct(slug)
+      assert.equal(found.product.slug, slug)
+      assert.equal(found.breadcrumb.at(-1)?.path, `/p/${slug}`)
     })
   }
 })
@@ -75,12 +65,6 @@ describe('mock product details', () => {
 })
 
 describe('mock ProductService.getSaleStatus', () => {
-  // With faker: a product id is checked against the stock fixtures, which are named by slug
-  const createService = () =>
-    new ProductService(enUsMockApi, {
-      getCurrentLanguage: () => 'en-US',
-    } as never)
-
   it('tells each variant apart, in the order asked', async () => {
     const statuses = await createService().getSaleStatus([
       { productId: 'p-1', variantId: '3' },

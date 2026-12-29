@@ -44,11 +44,9 @@ export class CartPaymentService {
 
   /** The shopper's cart with its payments expanded: the platform's cart, and the cart as the shop sees it. */
   private async getCartWithPayments(cartId: string) {
-    const client = await this.userClientService.getClient()
+    const carts = await this.cartService.myCarts()
     try {
-      const response = await client
-        .me()
-        .carts()
+      const response = await carts
         .withId({ ID: cartId })
         .get({ queryArgs: { expand: ['paymentInfo.payments[*]'] } })
         .execute()
@@ -78,9 +76,10 @@ export class CartPaymentService {
     const validatedRequest = SetPaymentMethodRequestSchema.parse(request)
     const { cart, raw, payments } = await this.getCartWithPayments(cartId)
     const latest = payments.at(-1)
+    const info = latest?.obj?.paymentMethodInfo
     if (
-      latest?.obj?.paymentMethodInfo?.method ===
-      validatedRequest.paymentMethodId
+      info?.method === validatedRequest.paymentMethodId &&
+      info.paymentInterface === validatedRequest.provider
     ) {
       return this.cartService.mapCart(
         raw,

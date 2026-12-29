@@ -7,6 +7,9 @@ jest.mock('next-intl/server', () => ({
     async (namespace: string) => (key: string) => `${namespace}.${key}`
   ),
 }))
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: jest.fn() }),
+}))
 jest.mock('../get-content-page', () => ({ getContentPage: jest.fn() }))
 
 describe('ContentPage with the CMS down', () => {
@@ -30,14 +33,30 @@ describe('ContentPage with the CMS down', () => {
     jest
       .mocked(getContentPage)
       .mockRejectedValue(
-        Object.assign(new Error('cms unavailable'), { statusCode: 503 })
+        new Error('503 Service Unavailable (BFF GET /content/page/home)')
       )
 
     render(await ContentPage({ slug: 'home', isDraft: true }))
 
     expect(screen.getByText(/^common\.errors\./)).toBeInTheDocument()
     expect(
+      screen.getByRole('button', { name: 'common.retry' })
+    ).toBeInTheDocument()
+    expect(
       screen.queryByText('common.contentFallbackTitle')
     ).not.toBeInTheDocument()
+  })
+
+  it('tells an editor a refused draft could not be loaded, not to check input', async () => {
+    jest
+      .mocked(getContentPage)
+      .mockRejectedValue(
+        new Error('400 Bad Request (BFF GET /content/page/home)')
+      )
+
+    render(await ContentPage({ slug: 'home', isDraft: true }))
+
+    expect(screen.getByText('common.errors.loadFailed')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })

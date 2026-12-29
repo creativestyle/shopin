@@ -63,6 +63,19 @@ describe("the API client's token at start", () => {
     )
     assert.equal(warn.mock.callCount(), 2)
   })
+
+  it('logs a failed check with its error, keeping the error text out of the message', async () => {
+    const warn = silenceWarnings()
+    const failure = new Error('Jane Doe, +49 170 1234567: request failed')
+    const failing = mock.fn(async () => {
+      throw failure
+    })
+    await requestClientToken(config, failing as never)
+    assert.deepEqual(warn.mock.calls[0].arguments, [
+      { err: failure },
+      'Could not check the commercetools credentials at start',
+    ])
+  })
 })
 
 describe('the start-up check commerce and sign-in share', () => {

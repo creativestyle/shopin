@@ -17,7 +17,7 @@ A storefront you build your shop from: a Next.js storefront (catalog, search, ca
 
 **Prerequisites:** Node.js ≥ 24 and npm ≥ 11.11 (`engines` in [package.json](package.json)).
 
-The first 10 minutes: steps 1–3 run the whole shop on the mock, no account needed. Open the storefront, put a product in the cart and check out (the mock payment page confirms it), then switch one part to a real platform: put its credentials in `.env` (the names are in [.env.example](.env.example)) and run `npm run use <category> <integration>`, e.g. `npm run use cms contentful`. [docs/](docs/README.md) covers what comes after.
+The first 10 minutes: steps 1–3 run the whole shop on the mock, no account needed. Open the storefront, put a product in the cart and check out (the mock payment page confirms it), then switch one part to a real platform: put its credentials in `.env` (the names are in [.env.example](.env.example)) and run `npm run use <category> <integration>`, e.g. `npm run use cms contentful` (its demo content links to products and categories of the commercetools demo project, which [the mock doesn't hold](integrations/contentful/demo/README.md)). [docs/](docs/README.md) covers what comes after.
 
 1. **Clone and install**
 
@@ -51,17 +51,17 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 
 ## Project structure
 
-| Area                  | Description                                                                                                                                                       | README                                                                                                                                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **apps/bff**          | NestJS BFF (API gateway, auth, cart, content, products).                                                                                                          | [apps/bff/README.md](apps/bff/README.md)                                                                                                                                                       |
-| **apps/presentation** | Next.js storefront (App Router).                                                                                                                                  | [apps/presentation/README.md](apps/presentation/README.md)                                                                                                                                     |
-| **apps/storybook**    | UI component documentation and playground.                                                                                                                        | [apps/storybook/README.md](apps/storybook/README.md)                                                                                                                                           |
-| **apps/typedoc**      | Generated TypeScript API documentation.                                                                                                                           | [apps/typedoc/README.md](apps/typedoc/README.md)                                                                                                                                               |
-| **core/contracts**    | **Shared interfaces, types, and Zod schemas** consumed by apps and integrations (API contracts, request/response shapes).                                         | [core/contracts/README.md](core/contracts/README.md)                                                                                                                                           |
-| **core/** (other)     | i18n, logger, ESLint/Prettier/TypeScript configs.                                                                                                                 | See each package in `core/`                                                                                                                                                                    |
-| **config/constants**  | Shared constants and types (data source, auth, i18n).                                                                                                             | [config/constants/README.md](config/constants/README.md)                                                                                                                                       |
-| **integrations/**     | By vendor and by category: commercetools (core, commerce, auth, bootstrap), algolia (search), contentful (cms, migration), mock (core, commerce, cms, psp, auth). | [contentful](integrations/contentful/cms/README.md), [contentful-migration](integrations/contentful/migration/README.md), [commercetools](integrations/commercetools/commerce/README.md), etc. |
-| **demo/**             | Optional demo packages (data-source selector, demo notice, sample tracking tags). Can be removed for production.                                                  | [demo/README.md](demo/README.md)                                                                                                                                                               |
+| Area                  | Description                                                                                                                                                  | README                                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **apps/bff**          | NestJS BFF (API gateway, auth, cart, content, products).                                                                                                     | [apps/bff/README.md](apps/bff/README.md)                                                                                                                                             |
+| **apps/presentation** | Next.js storefront (App Router).                                                                                                                             | [apps/presentation/README.md](apps/presentation/README.md)                                                                                                                           |
+| **apps/storybook**    | UI component documentation and playground.                                                                                                                   | [apps/storybook/README.md](apps/storybook/README.md)                                                                                                                                 |
+| **apps/typedoc**      | Generated TypeScript API documentation.                                                                                                                      | [apps/typedoc/README.md](apps/typedoc/README.md)                                                                                                                                     |
+| **core/contracts**    | **Shared interfaces, types, and Zod schemas** consumed by apps and integrations (API contracts, request/response shapes).                                    | [core/contracts/README.md](core/contracts/README.md)                                                                                                                                 |
+| **core/** (other)     | i18n, logger, ESLint/Prettier/TypeScript configs.                                                                                                            | See each package in `core/`                                                                                                                                                          |
+| **config/constants**  | Shared constants and types (data source, auth, i18n).                                                                                                        | [config/constants/README.md](config/constants/README.md)                                                                                                                             |
+| **integrations/**     | By vendor and by category: commercetools (core, commerce, auth, bootstrap), algolia (search), contentful (cms, demo), mock (core, commerce, cms, psp, auth). | [contentful](integrations/contentful/cms/README.md), [contentful-demo](integrations/contentful/demo/README.md), [commercetools](integrations/commercetools/commerce/README.md), etc. |
+| **demo/**             | Optional demo packages (data-source selector, demo notice, sample tracking tags). Can be removed for production.                                             | [demo/README.md](demo/README.md)                                                                                                                                                     |
 
 ## Scripts
 
@@ -74,20 +74,27 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 | `npm run build`              | Production build for apps.                                                         |
 | `npm run test`               | Run the apps' and scripts' tests (vendor and demo tests: see below).               |
 | `npm run integrations:check` | Type-check, lint and test every installed integration and demo package.            |
-| `npm run lint`               | Lint the codebase.                                                                 |
+| `npm run lint`               | Lint the codebase, as CI does: warnings fail, no file is changed.                  |
+| `npm run lint:fix`           | Lint the workspaces and repair what ESLint can.                                    |
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)             |
 | `npm run format`             | Format the codebase.                                                               |
 | `npm run check-types`        | Type-check TypeScript.                                                             |
 | `npm run check-dependencies` | `npm audit --audit-level=critical`.                                                |
 | `npm run start:local`        | Run production builds locally (run `npm run build` first).                         |
 
-**Contentful migrations** — Run from the package: `npm run migrate -w @integrations/contentful-migration --` (from root) or `npm run migrate --` from [integrations/contentful/migration](integrations/contentful/migration/README.md). See that README for subcommands.
+**Git hooks** — before a commit, lint-staged runs Prettier on the staged JSON, CSS and Markdown files, and, in each workspace that has a `.lintstagedrc`, ESLint with `--fix` and Prettier on the staged `.js`, `.ts` and `.tsx` files. Then `npm run format`, `npm run check-types` and `npm run test` run, not limited to the staged files. `commit-msg` checks the message format (`<type>(<scope>): <summary>`).
+
+**Performance budgets** — CI fails on a client chunk or a page's first-load JavaScript over its budget, and runs Lighthouse on the shop build; see [test/e2e/README.md](test/e2e/README.md#performance-budgets). Per-route bundle breakdown: `npm run analyze -w @apps/presentation`.
+
+**Contentful demo state** — `npm run demo-data -w @integrations/contentful-demo` loads the content model and demo content into an empty Contentful space; see [integrations/contentful/demo](integrations/contentful/demo/README.md).
 
 ## Vendor and demo tests
 
 Each integration's tests live in its package and run on `node:test`. The commerce contract (`commerceContract` in
 [core/integration-kit/src/testing.ts](core/integration-kit/src/testing.ts)) runs against every commerce integration:
 the whole suite against the mock, its catalog part (`commerceCatalogContract`) against commercetools through a fake API.
+The payment contract (`paymentContract`, same file) runs against the mock payment integration. The timeout check
+(`hungCallContract`, same file) runs once per call type against an integration's client: today commercetools'.
 
 - **CI** ("Integrations (mock)") runs `npm run integrations:check` with the committed config: the mock integrations,
   the contract against the mock, and the demo's tests.
@@ -133,7 +140,7 @@ the whole suite against the mock, its catalog part (`commerceCatalogContract`) a
 `urlPrefix` must be unique across all locales. After editing it, rebuild `@config/constants` (`npm run build -w @config/constants`), then also:
 
 1. **commercetools** — create or designate a Store in the Merchant Center with the language, its currency and countries, and give its key for the new language in the shop config's `storeKeys` (e.g. `'fr-FR': 'fr-store'`), else in `COMMERCETOOLS_STORE_KEYS`; a language with neither stops the BFF at start. See [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md).
-2. **Translations** — add `core/i18n/{locale}.json`.
+2. **Translations** — add `core/i18n/{locale}.json`, then import it and add it to the maps in `apps/bff/src/features/i18n/i18n.service.ts` and `apps/presentation/lib/maintenance.ts`. With the mock commerce integration, also add the language to `integrations/mock/commerce/src/services/store-config.service.ts`, `integrations/mock/commerce/src/generators/shopin-search-catalogue.ts` and `integrations/mock/commerce/src/generators/shopin-category-tree.ts`.
 3. **Contentful** _(if used)_ — ensure CMS content is translated for the new locale.
 
 ## How integrations work
@@ -174,7 +181,7 @@ This repo ships with guidance for AI coding agents (Claude Code, Codex, Cursor, 
 ## Documentation and community
 
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — How to set up for development and submit changes.
-- **[SECURITY.md](SECURITY.md)** — How to report vulnerabilities and what not to commit.
+- **[SECURITY.md](SECURITY.md)** — How to report vulnerabilities, what not to commit, which personal data SHOPin processes and the access each part needs.
 - **License** — [OSL-3.0](LICENSE). See [LICENSE](LICENSE) for the full text.
 
 ---

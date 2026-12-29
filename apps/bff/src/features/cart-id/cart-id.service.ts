@@ -58,7 +58,7 @@ export class CartIdService {
 
   /**
    * Get cart ID from cookie by key
-   * @param key - Cart key (e.g., 'cart-guest-USD')
+   * @param key - Cart key (e.g., 'cart-guest-en-US')
    * @returns Cart ID or undefined if not found
    */
   private async getCartId(key: string): Promise<string | undefined> {
@@ -87,7 +87,7 @@ export class CartIdService {
   /**
    * Set cart ID in cookie
    * @param cartId - Cart ID to store
-   * @param key - Cart key (e.g., 'cart-guest-USD')
+   * @param key - Cart key (e.g., 'cart-guest-en-US')
    */
   private async setCartId(cartId: string, key: string): Promise<void> {
     // Validate cartId is not empty
@@ -100,7 +100,7 @@ export class CartIdService {
       throw new Error('Cart key cannot be empty')
     }
 
-    // Cookie name is the key (e.g., "cart-guest-USD"), value is the cartId
+    // Cookie name is the key (e.g., "cart-guest-en-US"), value is the cartId
     // Cart IDs should be encoded to handle special characters safely
     const maxAgeMs = CART_ID_COOKIE_CONFIG.MAX_AGE * 1000
     const options = this.cookieService.createCookieOptions(maxAgeMs, {
@@ -128,7 +128,7 @@ export class CartIdService {
 
   /**
    * Delete cart ID from cookie by key
-   * @param key - Cart key (e.g., 'cart-guest-USD')
+   * @param key - Cart key (e.g., 'cart-guest-en-US')
    */
   private async deleteCartId(key: string): Promise<void> {
     this.cookieService.clearCookie(key)

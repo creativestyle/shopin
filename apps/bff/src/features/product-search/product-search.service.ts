@@ -44,6 +44,7 @@ export class ProductSearchService {
       facets: searchResult.facets,
       priceRange: searchResult.priceRange,
       total: searchResult.total,
+      maxPageableResults: searchResult.maxPageableResults,
     }
   }
 }

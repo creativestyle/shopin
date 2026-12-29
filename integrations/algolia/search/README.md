@@ -12,7 +12,7 @@ Env are set in the **repo root `.env`**. See [root `.env.example`](../../../.env
 
 ## Filling the index
 
-The index is filled from commercetools by the sync script: it pushes every published product, syncs the filterable variant attributes and configures faceting.
+The index is filled from commercetools by the sync script: it pushes every published product, syncs the filterable variant attributes and configures faceting. An index synced before prices were stored in the currency's own digits shows a high-precision price wrong (€0.1235 instead of €12.35) until the sync runs again, so run it with this release.
 
 ```sh
 npm run sync -w @integrations/algolia-search            # from the repo root

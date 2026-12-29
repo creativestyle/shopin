@@ -66,23 +66,31 @@ function createCartIdService(
 }
 
 describe('getCartKey', () => {
+  it('names a cart by its store, also when two stores share a currency', () => {
+    expect(getCartKey('de-DE', true)).not.toBe(getCartKey('de-AT', true))
+  })
+
   it("keeps main's key for the config's default commerce", () => {
     expect(
-      getCartKey('USD', true, selectionFor(DEMO, undefined).cookieSuffix)
-    ).toBe('cart-guest-USD')
+      getCartKey('en-US', true, selectionFor(DEMO, undefined).cookieSuffix)
+    ).toBe('cart-guest-en-US')
     expect(
       getCartKey(
-        'USD',
+        'en-US',
         false,
         selectionFor(DEMO, VISITOR['acme-finder']).cookieSuffix
       )
-    ).toBe('cart-logged-USD')
+    ).toBe('cart-logged-en-US')
   })
 
   it('gives another commerce its own key (mock: as on main)', () => {
     const { cookieSuffix } = selectionFor(DEMO, VISITOR.mock)
-    expect(getCartKey('USD', true, cookieSuffix)).toBe('cart-guest-USD-mock')
-    expect(getCartKey('EUR', false, cookieSuffix)).toBe('cart-logged-EUR-mock')
+    expect(getCartKey('en-US', true, cookieSuffix)).toBe(
+      'cart-guest-en-US-mock'
+    )
+    expect(getCartKey('de-DE', false, cookieSuffix)).toBe(
+      'cart-logged-de-DE-mock'
+    )
   })
 })
 
@@ -111,8 +119,8 @@ describe('CartIdService across commerce integrations', () => {
   })
 
   it.each([
-    ['mock', 'cart-guest-USD'],
-    ['acme', 'cart-logged-USD-mock'],
+    ['mock', 'cart-guest-en-US'],
+    ['acme', 'cart-logged-en-US-mock'],
   ] as const)(
     'clears only the cart cookies of %s, keeping %s',
     async (dataSource, keptKey) => {
@@ -141,21 +149,21 @@ describe('CartIdService across commerce integrations', () => {
 
 describe('isCartKeyOfCommerce', () => {
   it('matches the whole suffix: an id ending like another does not claim its cart', () => {
-    expect(isCartKeyOfCommerce('cart-guest-USD-other-mock', 'mock', [])).toBe(
+    expect(isCartKeyOfCommerce('cart-guest-en-US-other-mock', 'mock', [])).toBe(
       false
     )
     expect(
-      isCartKeyOfCommerce('cart-guest-USD-other-mock', 'other-mock', [])
+      isCartKeyOfCommerce('cart-guest-en-US-other-mock', 'other-mock', [])
     ).toBe(true)
     // the default commerce: no suffix, and none of the others'
-    expect(isCartKeyOfCommerce('cart-guest-USD', undefined, ['mock'])).toBe(
+    expect(isCartKeyOfCommerce('cart-guest-en-US', undefined, ['mock'])).toBe(
       true
     )
     expect(
-      isCartKeyOfCommerce('cart-guest-USD-other-mock', undefined, ['mock'])
+      isCartKeyOfCommerce('cart-guest-en-US-other-mock', undefined, ['mock'])
     ).toBe(true)
     expect(
-      isCartKeyOfCommerce('cart-guest-USD-mock', undefined, ['mock'])
+      isCartKeyOfCommerce('cart-guest-en-US-mock', undefined, ['mock'])
     ).toBe(false)
   })
 })

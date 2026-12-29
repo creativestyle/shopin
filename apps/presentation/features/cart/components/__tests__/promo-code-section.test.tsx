@@ -1,7 +1,11 @@
 import type { ComponentProps } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { CartResponse } from '@core/contracts/cart/cart'
+import type {
+  CartResponse,
+  DiscountCodeResponse,
+} from '@core/contracts/cart/cart'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { PromoCodeSection } from '../promo-code-section'
 
 const mockApplyCode = jest.fn()
@@ -62,6 +66,29 @@ async function openSection(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Promo code' }))
 }
 
+// The open section's content, with the success line; the stale code's region sits outside it
+function sectionContent() {
+  return within(screen.getByRole('region', { name: 'Promo code' }))
+}
+
+const workingCode: DiscountCodeResponse = {
+  id: 'dc-1',
+  code: 'OVER100',
+  applied: true,
+}
+const staleCode: DiscountCodeResponse = {
+  id: 'dc-1',
+  code: 'OVER100',
+  applied: false,
+  reason: 'notApplicable',
+}
+const staleMessage =
+  'cart.promoCode.errors.notApplicable cart.promoCode.notApplied:OVER100'
+
+function announced(text: string) {
+  return screen.queryByText(text, { selector: '[role="status"]' })
+}
+
 describe('PromoCodeSection', () => {
   beforeEach(() => {
     jest.clearAllMocks()
@@ -70,6 +97,8 @@ describe('PromoCodeSection', () => {
     mockApplyCode.mockResolvedValue({ success: true, data: {} })
     mockRemoveCode.mockResolvedValue({ success: true, data: {} })
   })
+
+  afterEach(() => jest.useRealTimers())
 
   it('renders a labelled input and an apply button', async () => {
     const user = userEvent.setup()
@@ -203,7 +232,9 @@ describe('PromoCodeSection', () => {
     render(section())
     await openSection(user)
 
-    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+    expect(sectionContent().getByRole('status')).toHaveTextContent(
+      'Promo code applied.'
+    )
   })
 
   it('drops the success message once the cart version changes', async () => {
@@ -216,13 +247,17 @@ describe('PromoCodeSection', () => {
     const user = userEvent.setup()
     const { rerender } = render(section({ cart: applied }))
     await openSection(user)
-    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+    expect(sectionContent().getByRole('status')).toHaveTextContent(
+      'Promo code applied.'
+    )
 
     rerender(section({ cart: { ...applied } }))
-    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+    expect(sectionContent().getByRole('status')).toHaveTextContent(
+      'Promo code applied.'
+    )
 
     rerender(section({ cart: cartOf({ version: 4 }) }))
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(sectionContent().getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('drops the success message for another cart with the same version, as after a login', async () => {
@@ -235,10 +270,12 @@ describe('PromoCodeSection', () => {
     const user = userEvent.setup()
     const { rerender } = render(section({ cart: applied }))
     await openSection(user)
-    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+    expect(sectionContent().getByRole('status')).toHaveTextContent(
+      'Promo code applied.'
+    )
 
     rerender(section({ cart: cartOf({ id: 'cart-2', version: 3 }) }))
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(sectionContent().getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('drops the success message once the cart changes, for a cart without versions', async () => {
@@ -251,13 +288,17 @@ describe('PromoCodeSection', () => {
     const user = userEvent.setup()
     const { rerender } = render(section({ cart: applied }))
     await openSection(user)
-    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+    expect(sectionContent().getByRole('status')).toHaveTextContent(
+      'Promo code applied.'
+    )
 
     rerender(section({ cart: applied }))
-    expect(screen.getByRole('status')).toHaveTextContent('Promo code applied.')
+    expect(sectionContent().getByRole('status')).toHaveTextContent(
+      'Promo code applied.'
+    )
 
     rerender(section({ cart: cartOf({ itemCount: 2 }) }))
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(sectionContent().getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('waits for the cart the success message describes', async () => {
@@ -270,7 +311,7 @@ describe('PromoCodeSection', () => {
     render(section({ cart: cartOf() }))
     await openSection(user)
 
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(sectionContent().getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('shows no status icon on a rejected code, only the red border and message', async () => {
@@ -328,36 +369,121 @@ describe('PromoCodeSection', () => {
 
   it('reopens a collapsed section when the code stops applying', async () => {
     const user = userEvent.setup()
-    const { rerender } = render(
-      section({
-        appliedCodes: [{ id: 'dc-1', code: 'OVER100', applied: true }],
-      })
-    )
+    const { rerender } = render(section({ appliedCodes: [workingCode] }))
     await openSection(user)
 
-    rerender(
-      section({
-        appliedCodes: [
-          {
-            id: 'dc-1',
-            code: 'OVER100',
-            applied: false,
-            reason: 'notApplicable',
-          },
-        ],
-      })
-    )
+    rerender(section({ appliedCodes: [staleCode] }))
 
-    expect(
-      screen.getByText(
-        'cart.promoCode.errors.notApplicable cart.promoCode.notApplied:OVER100'
-      )
-    ).toBeInTheDocument()
+    expect(sectionContent().getByText(staleMessage)).toBeInTheDocument()
     expect(
       screen.getByRole('button', {
         name: 'cart.promoCode.removeAriaLabel:OVER100',
       })
     ).toBeInTheDocument()
+  })
+
+  it('announces once why the code stopped applying when a cart refresh turns it stale', () => {
+    const { rerender } = render(
+      section({ cart: cartOf({ version: 1 }), appliedCodes: [workingCode] })
+    )
+
+    rerender(
+      section({ cart: cartOf({ version: 2 }), appliedCodes: [staleCode] })
+    )
+
+    const announcement = screen.getByText(staleMessage, {
+      selector: '[role="status"]',
+    })
+    expect(announcement).toBeInTheDocument()
+
+    const changes = new MutationObserver(() => {})
+    changes.observe(announcement, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    })
+    rerender(
+      section({ cart: cartOf({ version: 3 }), appliedCodes: [staleCode] })
+    )
+    expect(changes.takeRecords()).toEqual([])
+    expect(announced(staleMessage)).toBe(announcement)
+    changes.disconnect()
+  })
+
+  it('announces it from a region mounted before the change, also with the section collapsed', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(
+      section({ cart: cartOf({ version: 1 }), appliedCodes: [workingCode] })
+    )
+    // Open with a code: the click collapses it, unmounting the content
+    await openSection(user)
+    const region = screen.getByRole('status')
+    expect(region).toBeEmptyDOMElement()
+
+    rerender(
+      section({ cart: cartOf({ version: 2 }), appliedCodes: [staleCode] })
+    )
+
+    expect(region).toHaveTextContent(staleMessage)
+  })
+
+  it('announces it while a dialog hides the rest of the page', () => {
+    const page = (code: DiscountCodeResponse) => (
+      <>
+        {section({ appliedCodes: [code] })}
+        <Sheet open>
+          <SheetContent aria-describedby={undefined}>
+            <SheetTitle>Menu</SheetTitle>
+          </SheetContent>
+        </Sheet>
+      </>
+    )
+    const { rerender } = render(page(workingCode))
+
+    rerender(page(staleCode))
+
+    expect(
+      screen.getAllByRole('status').map((region) => region.textContent)
+    ).toContain(staleMessage)
+  })
+
+  it('empties the hidden copy once spoken, leaving the reason in its row', () => {
+    jest.useFakeTimers()
+    const { rerender } = render(section({ appliedCodes: [workingCode] }))
+    rerender(section({ appliedCodes: [staleCode] }))
+    expect(announced(staleMessage)).toBeInTheDocument()
+
+    act(() => jest.runOnlyPendingTimers())
+
+    expect(announced(staleMessage)).not.toBeInTheDocument()
+    expect(sectionContent().getByText(staleMessage)).toBeInTheDocument()
+    rerender(
+      section({ cart: cartOf({ version: 2 }), appliedCodes: [staleCode] })
+    )
+    expect(announced(staleMessage)).not.toBeInTheDocument()
+  })
+
+  it('does not announce a code already stale on load, however often the cart renders', () => {
+    const { rerender } = render(section({ appliedCodes: [staleCode] }))
+
+    rerender(
+      section({ cart: cartOf({ version: 2 }), appliedCodes: [staleCode] })
+    )
+
+    expect(
+      screen.getAllByRole('status').map((region) => region.textContent)
+    ).toEqual(['', ''])
+  })
+
+  it('announces the code again when it stops applying a second time', () => {
+    const { rerender } = render(section({ appliedCodes: [workingCode] }))
+    rerender(section({ appliedCodes: [staleCode] }))
+
+    rerender(section({ appliedCodes: [workingCode] }))
+    expect(announced(staleMessage)).not.toBeInTheDocument()
+
+    rerender(section({ appliedCodes: [staleCode] }))
+    expect(announced(staleMessage)).toBeInTheDocument()
   })
 
   it('keeps the section open and focuses the input after a stale code is removed', async () => {
@@ -424,7 +550,7 @@ describe('PromoCodeSection', () => {
     const user = userEvent.setup()
     const { rerender } = render(section())
     await openSection(user)
-    const status = screen.getByRole('status')
+    const status = sectionContent().getByRole('status')
 
     await user.type(
       screen.getByRole('textbox', { name: 'cart.promoCode.label' }),
@@ -437,7 +563,7 @@ describe('PromoCodeSection', () => {
     await waitFor(() =>
       expect(screen.getByText('cart.promoCode.applied:SAVE10')).toHaveFocus()
     )
-    expect(screen.getByRole('status')).toBe(status)
+    expect(sectionContent().getByRole('status')).toBe(status)
   })
 
   it('keeps focus in the field after a rejected code', async () => {

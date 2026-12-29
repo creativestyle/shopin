@@ -1,10 +1,15 @@
 import type { IntegrationTestData } from './types'
 
-// A fixture code of the mock cart: a fixed 10.00 off
+// Fixture codes of the mock cart: a fixed 10.00 off the items, 5.00 off the total, 2.00 off shipping
 const MOCK_DISCOUNT_CODE = { code: 'SAVE10', discount: () => 1000 }
+const MOCK_ORDER_DISCOUNT_CODE = { code: 'ORDER5', discount: () => 500 }
+const MOCK_SHIPPING_DISCOUNT_CODE = {
+  code: 'SHIP2',
+  shippingPrice: (price: number) => Math.max(0, price - 200),
+}
 
 // Generated from the slug or term; a term starting with zzz finds nothing, a
-// product slug starting with zzz names no product.
+// slug the mock does not hold (integrations/mock/commerce README) opens nothing.
 // Navigation, catalog and product pages are generated from fixed seeds and
 // slugs; the same in both locales. The two product slugs were picked because
 // their seeds give a discount and none: recheck them when the mock's price
@@ -25,6 +30,8 @@ const MOCK_MULTI_VARIANT_PRODUCT = {
 
 // The mock's STOCK_PRODUCTS (integrations/mock/commerce): its default variant 1 has stock, every other one is sold out
 const MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH = '/p/e2e-partly-sold-out?variantId=1'
+// Its STOCK_PRODUCTS.lastUnit: one unit of its default variant, every other sold out; only one journey changes it
+const MOCK_LAST_UNIT_PRODUCT_PATH = '/p/e2e-last-unit'
 
 // The mock names products and slugs alike in every locale
 const MOCK_LOCALIZED_PRODUCT = {
@@ -68,6 +75,7 @@ export const MOCK_DATA: IntegrationTestData = {
     regularProductPath: '/p/e2e-regular-product',
     multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
     partlySoldOutProductPath: MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH,
+    lastUnitProductPath: MOCK_LAST_UNIT_PRODUCT_PATH,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
@@ -86,7 +94,13 @@ export const MOCK_DATA: IntegrationTestData = {
       option: 'DHL Express Delivery',
       name: 'DHL Express Delivery',
     },
+    otherDeliveryMethod: {
+      option: 'DHL Standard Delivery',
+      name: 'DHL Standard Delivery',
+    },
     discountCode: MOCK_DISCOUNT_CODE,
+    orderDiscountCode: MOCK_ORDER_DISCOUNT_CODE,
+    shippingDiscountCode: MOCK_SHIPPING_DISCOUNT_CODE,
     storeAssortmentProduct: { ...MOCK_STORE_ASSORTMENT_PRODUCT, sold: true },
     storeTailoredProduct: {
       ...MOCK_TAILORED_PRODUCT,
@@ -114,6 +128,7 @@ export const MOCK_DATA: IntegrationTestData = {
     regularProductPath: '/p/e2e-regular-product',
     multiVariantProduct: MOCK_MULTI_VARIANT_PRODUCT,
     partlySoldOutProductPath: MOCK_PARTLY_SOLD_OUT_PRODUCT_PATH,
+    lastUnitProductPath: MOCK_LAST_UNIT_PRODUCT_PATH,
     localizedProduct: MOCK_LOCALIZED_PRODUCT,
     productInTwoCategories: {
       name: 'Sleek Marble Gloves',
@@ -132,7 +147,13 @@ export const MOCK_DATA: IntegrationTestData = {
       option: 'DHL Expresslieferung',
       name: 'DHL Expresslieferung',
     },
+    otherDeliveryMethod: {
+      option: 'DHL Standardlieferung',
+      name: 'DHL Standardlieferung',
+    },
     discountCode: MOCK_DISCOUNT_CODE,
+    orderDiscountCode: MOCK_ORDER_DISCOUNT_CODE,
+    shippingDiscountCode: MOCK_SHIPPING_DISCOUNT_CODE,
     storeAssortmentProduct: { ...MOCK_STORE_ASSORTMENT_PRODUCT, sold: false },
     storeTailoredProduct: {
       ...MOCK_TAILORED_PRODUCT,

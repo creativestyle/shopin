@@ -1,14 +1,17 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import type { Facet } from '@core/contracts/product-collection/facet'
+import type { PriceRange } from '@core/contracts/product-collection/product-collection'
 import {
   SEARCH_PARAM_FILTERS,
   SEARCH_PARAM_SALE_ONLY,
   SEARCH_PARAM_PRICE_MIN,
 } from '@config/constants'
 import { parseFilters } from './use-filter-params'
+import { formatPriceWithPrefix } from '@/lib/price-formatter'
+import { rangeMoney } from '../lib/price-utils'
 
 export interface ActiveFilterChip {
   id: string
@@ -22,6 +25,8 @@ interface UseActiveFilterChipsParams {
   saleOnly?: boolean
   currentPriceMin?: number
   currentPriceMax?: number
+  /** The listing's price range, whose money the price chip shows */
+  priceRange?: PriceRange
 }
 
 export function useActiveFilterChips({
@@ -29,9 +34,11 @@ export function useActiveFilterChips({
   saleOnly,
   currentPriceMin,
   currentPriceMax,
+  priceRange,
 }: UseActiveFilterChipsParams): ActiveFilterChip[] {
   const searchParams = useSearchParams()
   const t = useTranslations('productCollection')
+  const locale = useLocale()
 
   const chips: ActiveFilterChip[] = []
 
@@ -62,13 +69,14 @@ export function useActiveFilterChips({
   }
 
   if (currentPriceMin !== undefined || currentPriceMax !== undefined) {
+    const money = rangeMoney(priceRange, locale)
     const min =
       currentPriceMin !== undefined
-        ? `$${(currentPriceMin / 100).toFixed(2)}`
+        ? formatPriceWithPrefix(currentPriceMin, locale, money)
         : ''
     const max =
       currentPriceMax !== undefined
-        ? `$${(currentPriceMax / 100).toFixed(2)}`
+        ? formatPriceWithPrefix(currentPriceMax, locale, money)
         : ''
     const rangeText = min && max ? `${min} — ${max}` : min || max
     chips.push({

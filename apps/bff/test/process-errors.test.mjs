@@ -1,5 +1,5 @@
 // The built BFF's failed starts as a process: each path ends with exit code 1 and one fatal JSON line naming the
-// BFF's layer. Nest prints its own text line first on a provider failure, so lines are searched, not all parsed.
+// BFF's layer. Lines are searched: a start writes other lines before it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -64,11 +64,51 @@ test('a shop check that throws while app.module loads', async () => {
   assertFatal(result, 'Uncaught exception', /BOOT_TEST_UNSET/)
 })
 
+test('NODE_ENV=production on the mock', onlyMock, async () => {
+  const result = await start({ env: { NODE_ENV: 'production' } })
+
+  assertFatal(result, 'Uncaught exception', /allowDemoInProduction: true/)
+})
+
+test('a secret in the shop config: the log names it, without its value', async () => {
+  const code = `import { createRequire } from 'node:module'
+    const { config, installed } = createRequire(process.cwd() + '/')('@config/shop')
+    const descriptor = { category: 'search', env: [], options: {}, secrets: ['ACME_TOKEN'] }
+    installed.push({ id: 'acme', integration: { descriptor } })
+    config.returns = { acmeToken: 's3cret-value' }`
+  const result = await start({
+    env: {
+      NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(code)}`,
+    },
+  })
+
+  assertFatal(result, 'Uncaught exception', /"acmeToken" is a secret/)
+  assert.doesNotMatch(result.lines.join('\n'), /s3cret-value/)
+})
+
 test('a provider that fails while Nest creates the app', onlyMock, async () => {
   const result = await start({ env: { JWT_SIGNING_KEY: 'too-short' } })
 
   assertFatal(result, 'BFF failed to start', /JWT_SIGNING_KEY/)
 })
+
+test(
+  'a failed start logs what came before it scrubbed, as JSON',
+  onlyMock,
+  async () => {
+    const result = await start({ preload: './support/warn-then-fail.cjs' })
+    const output = result.lines.join('\n')
+
+    assertFatal(result, 'BFF failed to start', /the provider failed/)
+    assert.doesNotMatch(output, /Jane Doe|170 1234567/)
+    const warned = result.lines
+      .filter((line) => line.startsWith('{'))
+      .map((line) => JSON.parse(line))
+      .find(({ msg }) => msg === 'Could not check at start')
+    assert.ok(warned, output)
+    assert.equal(warned.context, 'StartCheck')
+  }
+)
 
 test('a port already in use', onlyMock, async () => {
   const held = createServer()

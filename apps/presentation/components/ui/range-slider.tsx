@@ -5,14 +5,23 @@ import * as SliderPrimitive from '@radix-ui/react-slider'
 
 import { cn } from '@/lib/utils'
 
+type SliderProps = React.ComponentProps<typeof SliderPrimitive.Root> & {
+  /** Each thumb's accessible name, in thumb order */
+  thumbLabels?: string[]
+  /** A thumb's value as a screen reader should say it; with `value` only */
+  formatValueText?: (value: number) => string
+}
+
 function Slider({
   className,
   defaultValue,
   value,
   min = 0,
   max = 100,
+  thumbLabels,
+  formatValueText,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root>) {
+}: SliderProps) {
   const _values = value ?? defaultValue ?? [min, max]
 
   return (
@@ -37,11 +46,15 @@ function Slider({
           className='absolute h-full bg-gray-950'
         />
       </SliderPrimitive.Track>
-      {_values.map((_, index) => (
+      {_values.map((thumbValue, index) => (
         <SliderPrimitive.Thumb
           key={index}
           data-slot='slider-thumb'
-          className='block size-4 rounded-full border border-gray-300 bg-white shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50'
+          aria-label={thumbLabels?.[index]}
+          aria-valuetext={
+            value && formatValueText ? formatValueText(thumbValue) : undefined
+          }
+          className='block size-4 rounded-full border border-gray-300 bg-white shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50'
         />
       ))}
     </SliderPrimitive.Root>

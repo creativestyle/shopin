@@ -96,7 +96,7 @@ async function collectLocaleEntries(
     )
   } catch (error) {
     logger.error(
-      { error: error instanceof Error ? error.message : String(error) },
+      { err: error },
       'Sitemap: BFF client unavailable; emitting homepage only'
     )
     return [{ url: url(), priority: PRIORITY.home }]

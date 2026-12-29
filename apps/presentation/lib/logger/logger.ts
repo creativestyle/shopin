@@ -2,9 +2,9 @@ import pino from 'pino'
 import {
   getLogLevel,
   isPrettyPrintEnabled,
-  createRedactConfig,
   createGcpFormatters,
   createPrettyTransport,
+  scrubLogMethod,
   createTimestamp,
 } from '@core/logger-config'
 
@@ -15,15 +15,22 @@ import {
  *
  * In development we skip the pino-pretty transport (worker thread) so logs go to
  * the main process stdout and show in the Next.js dev terminal.
+ * A destination stream replaces stdout (tests).
  */
-function createLogger() {
+export function createLogger(destination?: pino.DestinationStream) {
   const useTransport =
     process.env.NODE_ENV !== 'development' && isPrettyPrintEnabled()
-  return pino({
+  const options = {
     level: getLogLevel(),
-    redact: createRedactConfig(),
     formatters: createGcpFormatters('presentation'),
+    hooks: { logMethod: scrubLogMethod },
     timestamp: () => createTimestamp(),
+  }
+  if (destination) {
+    return pino(options, destination)
+  }
+  return pino({
+    ...options,
     ...(useTransport ? { transport: createPrettyTransport() } : { dest: 1 }),
   })
 }

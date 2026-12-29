@@ -46,22 +46,26 @@ import {
   ServerClientService,
   isConcurrentModificationError,
   mayHaveLanded,
+  type Client,
 } from '@integrations/commercetools-core'
 import { mapCartToResponse, type LineItemProducts } from '../mappers/cart'
 import { fetchLineItemProducts } from '../helpers/line-item-products'
 import { CART_TYPE_KEY, cartFields } from '../cart-fields'
 import { mapShippingMethodsToResponse } from '../mappers/shipping-method'
-import { buildInClause } from '../helpers/build-in-clause'
 import {
   findRejectedDiscountCode,
   toDiscountCodeError,
 } from '../helpers/discount-code'
-import { CART_INVENTORY_MODE } from '@config/constants'
-import { CartApiResponseSchema, type CartApiResponse } from '../schemas/cart'
+import {
+  CartApiResponseSchema,
+  DISCOUNT_EXPAND,
+  type CartApiResponse,
+} from '../schemas/cart'
 import { isNotFoundError } from '../helpers/is-not-found-error'
 import { isProductNotSoldError } from '../helpers/is-product-not-sold-error'
 import { offeredVariants } from '../helpers/assortment'
 import { toMaxQuantity, variantStock } from '../helpers/variant-stock'
+import { fetchStockByKey, toStockKey } from '../helpers/inventory-stock'
 import {
   CartUpdateActionSchema,
   ShopCartUpdateActionSchema,
@@ -69,6 +73,10 @@ import {
   type ShopCartUpdateAction,
 } from '../schemas/cart-update-action'
 import { CartShippingMode } from '../config/shipping-mode'
+import {
+  CartInventoryMode,
+  resolveInventoryMode,
+} from '../config/inventory-mode'
 import {
   currentEntries,
   rebuildShipping,
@@ -88,16 +96,19 @@ interface KnownCartVersion {
   reread: () => Promise<number | undefined>
 }
 
-function toStockKey(sku: string, supplyChannelId?: string): string {
-  return JSON.stringify([sku, supplyChannelId ?? null])
-}
-
 /** Every line in full, as a `Multiple` cart's one address takes them. */
 function allLines(cart: CartApiResponse) {
   return (cart.lineItems ?? []).map(({ id, quantity }) => ({
     lineItemId: id,
     quantity,
   }))
+}
+
+function removeDiscountCodeAction(id: string): CartUpdateAction {
+  return {
+    action: 'removeDiscountCode',
+    discountCode: { typeId: 'discount-code', id },
+  }
 }
 
 const ADDRESS_FIELDS = [
@@ -132,8 +143,8 @@ export class CartService {
     'paymentInfo.payments[*]',
     // Required to read the shopper-facing code; CT returns only a reference id otherwise.
     'discountCodes[*].discountCode',
+    ...DISCOUNT_EXPAND,
   ] satisfies string[]
-  private static readonly INVENTORY_PAGE_LIMIT = 500
 
   constructor(
     private readonly userClientService: UserClientService,
@@ -141,7 +152,9 @@ export class CartService {
     @Inject(LANGUAGE_TOKEN) private readonly languageProvider: LanguageProvider,
     private readonly stores: CommercetoolsStores,
     // Absent where a test builds the service by hand: carts are then created in `Single` mode
-    @Optional() private readonly shippingMode?: CartShippingMode
+    @Optional() private readonly shippingMode?: CartShippingMode,
+    // Absent where a test builds the service by hand: carts are then created in the default mode (`ReserveOnOrder`)
+    @Optional() private readonly inventoryMode?: CartInventoryMode
   ) {}
 
   get writableCartFields() {
@@ -154,6 +167,20 @@ export class CartService {
 
   private async getClient() {
     return this.userClientService.getClient()
+  }
+
+  private inStore(client: Client) {
+    const language = this.languageProvider.getCurrentLanguage()
+    return client.inStoreKeyWithStoreKeyValue({
+      storeKey: this.stores.storeKey(language),
+    })
+  }
+
+  /** The shopper's carts of the language's Store: commercetools answers 404 for a cart of another Store, or of none. */
+  async myCarts() {
+    return this.inStore(await this.getClient())
+      .me()
+      .carts()
   }
 
   private async updateCartWithAction(
@@ -189,11 +216,9 @@ export class CartService {
     cartId: string,
     expand?: string[]
   ): Promise<CartApiResponse> {
-    const client = await this.getClient()
+    const carts = await this.myCarts()
     try {
-      const response = await client
-        .me()
-        .carts()
+      const response = await carts
         .withId({ ID: cartId })
         .get(expand && { queryArgs: { expand } })
         .execute()
@@ -284,7 +309,10 @@ export class CartService {
     }
 
     try {
-      const stockByKey = await this.getStockByKey([...skus])
+      const stockByKey = await fetchStockByKey(
+        this.serverClientService.getClient(),
+        [...skus]
+      )
       const maxQuantities = new Map<string, number>()
       for (const [lineItemId, stockKey] of stockKeyByLineItemId) {
         const availableQuantity = stockByKey.get(stockKey)
@@ -303,43 +331,6 @@ export class CartService {
     }
   }
 
-  private async getStockByKey(skus: string[]): Promise<Map<string, number>> {
-    const client = this.serverClientService.getClient()
-    const stockByKey = new Map<string, number>()
-    let offset = 0
-
-    while (true) {
-      const response = await client
-        .inventory()
-        .get({
-          queryArgs: {
-            where: buildInClause('sku', skus),
-            limit: CartService.INVENTORY_PAGE_LIMIT,
-            offset,
-          },
-        })
-        .execute()
-
-      const results = response.body.results ?? []
-
-      for (const entry of results) {
-        if (entry.sku == null || entry.availableQuantity == null) {
-          continue
-        }
-        stockByKey.set(
-          toStockKey(entry.sku, entry.supplyChannel?.id),
-          entry.availableQuantity
-        )
-      }
-
-      if (results.length < CartService.INVENTORY_PAGE_LIMIT) {
-        return stockByKey
-      }
-
-      offset += results.length
-    }
-  }
-
   /**
    * Returns the raw CT response so callers can read fields the mapped shape drops. Without `expectedVersion`, a
    * version conflict is sent once more with the current version. A write that failed without a usable answer is read
@@ -352,7 +343,7 @@ export class CartService {
     expectedVersion?: number,
     known?: KnownCartVersion
   ): Promise<unknown> {
-    const client = await this.getClient()
+    const carts = await this.myCarts()
 
     const cartVersion =
       expectedVersion ?? known?.version ?? (await this.getCartVersion(cartId))
@@ -363,9 +354,7 @@ export class CartService {
 
     const send = async (version: number) =>
       (
-        await client
-          .me()
-          .carts()
+        await carts
           .withId({ ID: cartId })
           .post({
             body: { version, actions: validatedActions },
@@ -447,12 +436,10 @@ export class CartService {
     }: GetCartOptions = {}
   ): Promise<CartResponse> {
     const currentLanguage = await this.getCurrentLanguage()
-    const client = await this.getClient()
+    const carts = await this.myCarts()
     let body
     try {
-      const response = await client
-        .me()
-        .carts()
+      const response = await carts
         .withId({ ID: cartId })
         .get({
           queryArgs: {
@@ -521,16 +508,22 @@ export class CartService {
     const currentLanguage = await this.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
     const country = resolveCountryFromLanguage(currentLanguage)
-    const client = await this.getClient()
+    // Before the cart is made, so a key that names no Store fails naming the key and the language; a read that fails
+    // otherwise leaves it to the cart call
+    await this.stores.getStore(currentLanguage, true).catch((error) => {
+      if (isNotFoundError(error.cause)) {
+        throw error
+      }
+    })
+    const carts = await this.myCarts()
 
-    const response = await client
-      .me()
-      .carts()
+    const response = await carts
       .post({
         body: {
           currency,
           country,
-          inventoryMode: CART_INVENTORY_MODE,
+          inventoryMode:
+            this.inventoryMode?.mode ?? resolveInventoryMode(undefined),
           shippingMode: this.shippingMode?.mode ?? 'Single',
         },
       })
@@ -1070,8 +1063,7 @@ export class CartService {
       if (actions.every((a) => CartUpdateActionSchema.safeParse(a).success)) {
         return this.updateCartWithActionsRaw(cartId, actions, cart.version)
       }
-      const response = await this.serverClientService
-        .getClient()
+      const response = await this.inStore(this.serverClientService.getClient())
         .carts()
         .withId({ ID: cartId })
         .post({
@@ -1103,12 +1095,7 @@ export class CartService {
     }: AddDiscountCodeOptions = {}
   ): Promise<CartResponse> {
     const actions: CartUpdateAction[] = [
-      ...replaceDiscountCodeIds.map(
-        (id): CartUpdateAction => ({
-          action: 'removeDiscountCode',
-          discountCode: { typeId: 'discount-code', id },
-        })
-      ),
+      ...replaceDiscountCodeIds.map(removeDiscountCodeAction),
       { action: 'addDiscountCode', code },
     ]
 
@@ -1130,7 +1117,10 @@ export class CartService {
     const rawCart = CartApiResponseSchema.parse(responseBody)
     const rejection = findRejectedDiscountCode(rawCart, code)
     if (rejection) {
-      await this.removeDiscountCode(cartId, rejection.id).catch((error) => {
+      // Its answer is dropped, so no stock is read for it
+      await this.updateCartWithActionsRaw(cartId, [
+        removeDiscountCodeAction(rejection.id),
+      ]).catch((error) => {
         // The code stays on the cart; it maps as not applied, so it can still be removed.
         Logger.warn(
           `Failed to roll back discount code ${rejection.id} on cart ${cartId}`,
@@ -1141,22 +1131,19 @@ export class CartService {
       throw new DiscountCodeError(rejection.reason)
     }
 
-    return this.mapCart(rawCart, await this.getCurrentLanguage())
+    // With stock, as after a quantity change: the answer replaces the cart the shopper sees
+    return this.mapCart(rawCart, await this.getCurrentLanguage(), true)
   }
 
   async removeDiscountCode(
     cartId: string,
     discountCodeId: string
   ): Promise<CartResponse> {
-    const actionData: CartUpdateAction = {
-      action: 'removeDiscountCode',
-      discountCode: {
-        typeId: 'discount-code',
-        id: discountCodeId,
-      },
-    }
-
-    return this.updateCartWithAction(cartId, actionData)
+    return this.updateCartWithAction(
+      cartId,
+      removeDiscountCodeAction(discountCodeId),
+      true
+    )
   }
 
   /** The first field on a cart without a custom Type sets the cart Type; null removes a field. */
@@ -1228,18 +1215,16 @@ export class CartService {
   }
 
   /**
-   * Get the customer's active cart
+   * Get the customer's active cart in the language's Store
    * @returns The active cart, or null if no active cart exists
    */
   async getActiveCart(): Promise<CartResponse | null> {
     const currentLanguage = await this.getCurrentLanguage()
     const currency = resolveCurrencyFromLanguage(currentLanguage)
-    const client = await this.getClient()
+    const carts = await this.myCarts()
 
     try {
-      const response = await client
-        .me()
-        .carts()
+      const response = await carts
         .get({
           queryArgs: {
             limit: 1,

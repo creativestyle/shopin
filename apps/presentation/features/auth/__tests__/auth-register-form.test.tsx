@@ -70,6 +70,15 @@ describe('RegisterForm terms', () => {
 })
 
 describe('RegisterForm', () => {
+  it('uses an email input', () => {
+    mockMessages = enUS
+    render(<RegisterForm />)
+
+    expect(
+      screen.getByLabelText(enUS.account.signUp.emailLabel, { exact: false })
+    ).toHaveAttribute('type', 'email')
+  })
+
   it('posts natively, so a submit before hydration keeps the password out of the URL', () => {
     mockMessages = enUS
     render(<RegisterForm />)

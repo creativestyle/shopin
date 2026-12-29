@@ -2,10 +2,12 @@
 
 import * as React from 'react'
 import { createPortal } from 'react-dom'
+import { useLocale } from 'next-intl'
 import { Link } from '@/lib/navigation'
 import Image from 'next/image'
 import { imageProps } from '@/lib/image-loader'
 import { cn } from '@/lib/utils'
+import { formatPriceWithPrefix } from '@/lib/price-formatter'
 import { HorizontalScroller } from '@/components/ui/horizontal-scroller'
 import type { MainNavigationResponse } from '@core/contracts/navigation/main-navigation'
 import type { LinkResponse } from '@core/contracts/core/link'
@@ -24,6 +26,7 @@ export const MainNavigation: React.FC<MainNavigationProps> = ({
   items,
   className,
 }) => {
+  const locale = useLocale()
   const [activeItem, setActiveItem] = React.useState<LinkResponse | null>(null)
   // Portal target (document.body) only exists on the client
   const mounted = React.useSyncExternalStore(
@@ -214,15 +217,18 @@ export const MainNavigation: React.FC<MainNavigationProps> = ({
                     </div>
                     {activeItem.featuredProduct.price && (
                       <div className='text-center text-base font-bold text-gray-900'>
-                        {(
-                          (activeItem.featuredProduct.price
+                        {formatPriceWithPrefix(
+                          activeItem.featuredProduct.price
                             .discountedPriceInCents ??
                             activeItem.featuredProduct.price
-                              .regularPriceInCents) / 100
-                        ).toFixed(
-                          activeItem.featuredProduct.price.fractionDigits
-                        )}{' '}
-                        {activeItem.featuredProduct.price.currency}
+                              .regularPriceInCents,
+                          locale,
+                          {
+                            currency: activeItem.featuredProduct.price.currency,
+                            fractionDigits:
+                              activeItem.featuredProduct.price.fractionDigits,
+                          }
+                        )}
                       </div>
                     )}
                   </Link>

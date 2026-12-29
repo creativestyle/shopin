@@ -97,6 +97,7 @@ export function AddressForm({
       onSubmit={onSubmit ? form.handleSubmit(onSubmit) : undefined}
       className='w-full space-y-4'
       id={formId}
+      noValidate
     >
       {/* Salutation/Gender Selection */}
       <Field>
@@ -193,7 +194,7 @@ export function AddressForm({
               id='streetName'
               label={t('fields.streetName')}
               required
-              autoComplete='street-address'
+              autoComplete='address-line1'
               validationState={validationState}
             />
           )}
@@ -209,7 +210,6 @@ export function AddressForm({
               id='streetNumber'
               label={t('fields.streetNumber')}
               required
-              autoComplete='address-line2'
               validationState={validationState}
             />
           )}
@@ -237,7 +237,7 @@ export function AddressForm({
               {...field}
               id='additionalStreetInfo'
               label={t('fields.additionalStreetInfo')}
-              autoComplete='address-line3'
+              autoComplete='address-line2'
               validationState={validationState}
             />
           )}
@@ -309,6 +309,7 @@ export function AddressForm({
                   key={countryValue}
                   value={countryValue}
                   label={t('fields.country')}
+                  autoComplete='country'
                   options={countryOptions}
                   required
                   invalid={fieldState.invalid}

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { SALUTATION_OPTIONS } from '@config/constants'
+import { EmailSchema } from '../core/email'
 
 /**
  * Address type - single source of truth for address type values
@@ -34,7 +35,7 @@ export const AddressBaseSchema = z.object({
   postalCode: z.string().min(1, 'address.errors.postalCodeRequired').optional(),
   city: z.string().min(1, 'address.errors.cityRequired').optional(),
   country: z.string().min(2, 'address.errors.countryRequired').optional(),
-  email: z.email('address.errors.emailInvalid').optional(),
+  email: EmailSchema.optional(),
   isDefaultShipping: z.boolean().optional(),
   isDefaultBilling: z.boolean().optional(),
 })

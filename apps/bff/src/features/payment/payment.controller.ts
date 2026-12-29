@@ -5,6 +5,7 @@ import {
   Put,
   HttpCode,
   HttpStatus,
+  ServiceUnavailableException,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common'
@@ -129,7 +130,8 @@ export class PaymentController {
 }
 
 /** The provider's notification: no session and no CSRF token, so it reads only the payment id and asks the
- * payment integration for the rest. Return and notify keep the default rate limit: a pending return polls. */
+ * payment integration for the rest. Return and notify keep the default rate limit: a pending return polls. A payment
+ * not ordered and not yet given back answers 503, so the provider delivers the notification again. */
 @Controller('payment')
 @ApiTags('payment')
 export class PaymentNotifyController {
@@ -138,9 +140,16 @@ export class PaymentNotifyController {
   @Post('notify')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Notification handled' })
+  @ApiServiceUnavailableResponse({
+    description:
+      'The payment is not ordered and not given back yet: send it again',
+  })
   async notify(
     @ZodBody(PaymentNotifyRequestSchema) request: PaymentNotifyRequest
   ): Promise<void> {
-    await this.paymentService.settle(request.paymentId)
+    const { givenBack } = await this.paymentService.settle(request.paymentId)
+    if (givenBack === false) {
+      throw new ServiceUnavailableException('The payment is not given back yet')
+    }
   }
 }

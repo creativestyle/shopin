@@ -19,8 +19,12 @@ import {
 } from '../helpers/product-collection-filters'
 import { CommercetoolsStores, type PriceSelection } from '../config/stores'
 import { assortmentFilter, withAssortment } from '../helpers/assortment'
-import { executeFacetedSearch } from '../helpers/faceted-search'
+import {
+  executeFacetedSearch,
+  SEARCH_RESULT_WINDOW,
+} from '../helpers/faceted-search'
 import { buildSearchTextQuery } from '../helpers/search-text-query'
+import { onSaleIn } from '../helpers/price-scope'
 import { mapProjectionsToCards } from '../mappers/search-results'
 import { fetchProjectionsByIds } from '../helpers/fetch-projections'
 import { FilterableAttributesCacheService } from './filterable-attributes-cache.service'
@@ -37,13 +41,12 @@ export class ProductSearchService {
   private buildQueryParts(
     query: string,
     language: string,
+    prices: PriceSelection,
     saleOnly: boolean
   ): _SearchQuery[] {
     const textQuery = buildSearchTextQuery(query, language)
 
-    return saleOnly
-      ? [textQuery, { exists: { field: 'variants.prices.discounted' } }]
-      : [textQuery]
+    return saleOnly ? [textQuery, onSaleIn(prices)] : [textQuery]
   }
 
   async searchProducts({
@@ -77,7 +80,12 @@ export class ProductSearchService {
     // Full faceted search (results page)
     const filterableAttributes =
       await this.filterableAttributesCache.getFilterableAttributes()
-    const queryParts = this.buildQueryParts(query, currentLanguage, saleOnly)
+    const queryParts = this.buildQueryParts(
+      query,
+      currentLanguage,
+      prices,
+      saleOnly
+    )
     const baseQuery =
       queryParts.length === 1 ? queryParts[0] : { and: queryParts }
 
@@ -90,12 +98,12 @@ export class ProductSearchService {
       filters,
       currentLanguage,
       filterableAttributes,
-      prices.priceCurrency,
+      prices,
       priceMin,
       priceMax
     )
-    const sortExpressions = buildSortExpressions(sort, currentLanguage)
-    const facets = buildFacets(currentLanguage, filterableAttributes)
+    const sortExpressions = buildSortExpressions(sort, currentLanguage, prices)
+    const facets = buildFacets(currentLanguage, filterableAttributes, prices)
 
     const hasActiveFilters =
       attributeFilters.length > 0 ||
@@ -127,6 +135,7 @@ export class ProductSearchService {
       storeKey: this.stores.storeKey(currentLanguage),
       limit,
       offset,
+      searchWindow: true,
       filterableAttributes,
       assortment,
     })
@@ -136,6 +145,7 @@ export class ProductSearchService {
       facets: mappedFacets,
       priceRange,
       total,
+      maxPageableResults: SEARCH_RESULT_WINDOW,
     }
   }
 
@@ -146,7 +156,7 @@ export class ProductSearchService {
     prices: PriceSelection,
     assortment: _SearchQuery | undefined
   ): Promise<ProductSearchResponse> {
-    const [baseQuery] = this.buildQueryParts(query, language, false)
+    const [baseQuery] = this.buildQueryParts(query, language, prices, false)
 
     const searchResponse = await this.client
       .products()

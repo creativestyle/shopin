@@ -56,6 +56,7 @@ import {
   resolveStoreKeys,
   shopConfigStoreKeys,
 } from '../src/mappers/algolia-assortment'
+import { mapPriceFields } from '../src/mappers/algolia-price'
 
 const BATCH_SIZE = 100
 const SELECTION_PRODUCTS_PAGE_SIZE = 500
@@ -424,22 +425,7 @@ function mapToAlgoliaRecord(
       continue
     }
 
-    record[`${prefix}_centAmount`] = selectedPrice.value.centAmount
-    record[`${prefix}_currency`] = selectedPrice.value.currencyCode
-    record[`${prefix}_fractionDigits`] = selectedPrice.value.fractionDigits ?? 2
-
-    if (selectedPrice.discounted?.value?.centAmount != null) {
-      record[`${prefix}_discountedCentAmount`] =
-        selectedPrice.discounted.value.centAmount
-    }
-
-    const fields = selectedPrice.custom?.fields
-    if (fields?.recommendedRetailPrice != null) {
-      record[`${prefix}_rrpCentAmount`] = fields.recommendedRetailPrice
-    }
-    if (fields?.omnibusPrice != null) {
-      record[`${prefix}_omnibusCentAmount`] = fields.omnibusPrice
-    }
+    Object.assign(record, mapPriceFields(prefix, selectedPrice))
   }
 
   const attrFields = extractVariantAttributes(allVariants, filterableAttributes)

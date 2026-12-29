@@ -91,6 +91,12 @@ describe('mock store assortment', () => {
       assert.equal(de.total, en.total - 1)
     })
 
+    it('names no limit on how many results can be paged', async () => {
+      const result = await search('en-US', 'shirt')
+      assert.ok(result.total > 0)
+      assert.equal(result.maxPageableResults, undefined)
+    })
+
     for (const query of ['shirt', 'hemd', 'shi', 'hem', 'e', 'ma']) {
       it(`adds no fixture to the search for "${query}"`, async () => {
         for (const language of LANGUAGES) {
