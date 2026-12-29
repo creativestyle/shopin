@@ -144,7 +144,8 @@
       "dialogDescription": "Durch Produktbilder blättern",
       "openLightbox": "Bild in Großansicht öffnen",
       "closeButtonAria": "Galerie schließen",
-      "thumbnailAria": "Bild {current} von {total}"
+      "thumbnailAria": "Bild {current} von {total}",
+      "thumbnailAriaWithAlt": "Bild {current} von {total}: {alt}"
     },
     "buyBox": {
       "notSoldHere": "In diesem Shop nicht erhältlich",

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { throttle } from '@/lib/throttle'
+import { preferredScrollBehavior } from '@/lib/reduced-motion'
 
 const SCROLL_THRESHOLD = 1
 
@@ -9,7 +10,6 @@ interface UseCarouselStateProps {
   slides: React.ReactElement[]
   slidesPerView: number
   maxSlidesPerView: number
-  scrollBehaviorPreference: 'smooth' | 'auto'
   onSlideChange?: (currentIndex: number) => void
   navigationStep?: number
 }
@@ -18,7 +18,6 @@ export function useCarouselState({
   slides,
   slidesPerView,
   maxSlidesPerView,
-  scrollBehaviorPreference,
   onSlideChange,
   navigationStep,
 }: UseCarouselStateProps) {
@@ -61,7 +60,7 @@ export function useCarouselState({
       const currentScroll = scrollerRef.current.scrollLeft
       scrollerRef.current.scrollTo({
         left: Math.max(0, currentScroll - groupWidth),
-        behavior: scrollBehaviorPreference,
+        behavior: preferredScrollBehavior(),
       })
     }
   }
@@ -78,7 +77,7 @@ export function useCarouselState({
       const currentScroll = scrollerRef.current.scrollLeft
       scrollerRef.current.scrollTo({
         left: currentScroll + groupWidth,
-        behavior: scrollBehaviorPreference,
+        behavior: preferredScrollBehavior(),
       })
     }
   }
@@ -168,7 +167,7 @@ export function useCarouselState({
 
     scroller.scrollTo({
       left: targetScrollLeft,
-      behavior: scrollBehaviorPreference,
+      behavior: preferredScrollBehavior(),
     })
   }
 

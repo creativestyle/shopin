@@ -144,7 +144,8 @@
       "dialogDescription": "Browse through product images",
       "openLightbox": "Open image in lightbox",
       "closeButtonAria": "Close gallery",
-      "thumbnailAria": "Image {current} of {total}"
+      "thumbnailAria": "Image {current} of {total}",
+      "thumbnailAriaWithAlt": "Image {current} of {total}: {alt}"
     },
     "buyBox": {
       "notSoldHere": "Not available in this store",

@@ -151,4 +151,125 @@ describe('HorizontalScroller', () => {
 
     expect(mockScrollTo).toHaveBeenCalledTimes(2)
   })
+
+  describe('scrolling with a button', () => {
+    const scrollTo = jest.fn()
+
+    beforeEach(() => {
+      Element.prototype.scrollTo = scrollTo
+      Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+        configurable: true,
+        value: 0,
+      })
+      Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+        configurable: true,
+        value: 100,
+      })
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        value: 50,
+      })
+    })
+
+    afterEach(() => {
+      scrollTo.mockClear()
+      Reflect.deleteProperty(window, 'matchMedia')
+    })
+
+    const scrollRight = async () => {
+      render(
+        <HorizontalScroller>
+          <div>Wide content</div>
+        </HorizontalScroller>
+      )
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'common.scrollRight' })
+      )
+    }
+
+    it('scrolls smoothly by default', async () => {
+      await scrollRight()
+
+      expect(scrollTo).toHaveBeenCalledWith({ left: 200, behavior: 'smooth' })
+    })
+
+    it('scrolls at once when the user asks for reduced motion', async () => {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: (query: string) => ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+        }),
+      })
+
+      await scrollRight()
+
+      expect(scrollTo).toHaveBeenCalledWith({ left: 200, behavior: 'auto' })
+    })
+  })
+
+  describe('focus on a button that hides at its end', () => {
+    let scrollLeft = 0
+    let scrollWidth = 300
+
+    beforeEach(() => {
+      scrollLeft = 0
+      scrollWidth = 300
+      Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+        configurable: true,
+        get: () => scrollLeft,
+      })
+      Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+        configurable: true,
+        get: () => scrollWidth,
+      })
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        value: 100,
+      })
+      Element.prototype.scrollTo = function (
+        this: Element,
+        options?: ScrollToOptions | number
+      ) {
+        scrollLeft = (options as ScrollToOptions).left ?? 0
+        this.dispatchEvent(new Event('scroll'))
+      } as Element['scrollTo']
+    })
+
+    const focusScrollRight = async () => {
+      render(
+        <HorizontalScroller>
+          <div>Wide content</div>
+        </HorizontalScroller>
+      )
+      const right = await screen.findByRole('button', {
+        name: 'common.scrollRight',
+      })
+      right.focus()
+      return right
+    }
+
+    it('moves to the other button once the list reaches its end', async () => {
+      const right = await focusScrollRight()
+
+      fireEvent.click(right)
+
+      const left = await screen.findByRole('button', {
+        name: 'common.scrollLeft',
+      })
+      await waitFor(() => expect(left).toHaveFocus())
+      expect(right).toHaveAttribute('aria-hidden', 'true')
+    })
+
+    it('moves to the list when neither button scrolls any more', async () => {
+      await focusScrollRight()
+
+      scrollWidth = 100
+      fireEvent(window, new Event('resize'))
+
+      await waitFor(() =>
+        expect(screen.getByText('Wide content').parentElement).toHaveFocus()
+      )
+    })
+  })
 })

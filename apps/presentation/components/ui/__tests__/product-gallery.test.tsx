@@ -26,6 +26,16 @@ global.requestAnimationFrame = jest.fn((cb) => {
 // Mock scrollTo for jsdom
 Element.prototype.scrollTo = jest.fn()
 
+jest.mock('next-intl', () => ({
+  useTranslations:
+    (ns?: string) =>
+    (key: string, values?: { current: number; total: number; alt?: string }) =>
+      values
+        ? `${ns}.${key} ${values.current}/${values.total}${values.alt ? ` ${values.alt}` : ''}`
+        : `${ns}.${key}`,
+  useLocale: () => 'en',
+}))
+
 /* eslint-disable @next/next/no-img-element -- Mock for testing */
 jest.mock('next/image', () => {
   const MockNextImage = (props: ImgHTMLAttributes<HTMLImageElement>) => {
@@ -86,6 +96,10 @@ describe('ProductGallery', () => {
   })
 
   describe('lightbox thumbnails', () => {
+    /** A thumbnail's name: its position, then its image's alt text. */
+    const thumbnail = (alt: string) =>
+      `product.gallery.thumbnailAriaWithAlt ${images.findIndex((image) => image.alt === alt) + 1}/${images.length} ${alt}`
+
     const openDialogAt = (index: number) => {
       render(
         <ProductGallery
@@ -126,7 +140,7 @@ describe('ProductGallery', () => {
     ) => {
       expect(
         dialog.getByRole('button', { pressed: true })
-      ).toHaveAccessibleName(name)
+      ).toHaveAccessibleName(thumbnail(name))
     }
 
     afterEach(() => {
@@ -143,13 +157,12 @@ describe('ProductGallery', () => {
       const user = userEvent.setup()
       const dialog = openDialogAt(0)
 
-      await user.click(dialog.getByRole('button', { name: 'C' }))
+      await user.click(dialog.getByRole('button', { name: thumbnail('C') }))
 
       expectSelected(dialog, 'C')
-      expect(dialog.getByRole('button', { name: 'A' })).toHaveAttribute(
-        'aria-pressed',
-        'false'
-      )
+      expect(
+        dialog.getByRole('button', { name: thumbnail('A') })
+      ).toHaveAttribute('aria-pressed', 'false')
     })
 
     it('follows the main carousel when it is scrolled', () => {
@@ -180,7 +193,7 @@ describe('ProductGallery', () => {
       jest.useFakeTimers()
       const dialog = openDialogAt(0)
 
-      fireEvent.click(dialog.getByRole('button', { name: 'D' }))
+      fireEvent.click(dialog.getByRole('button', { name: thumbnail('D') }))
       scrollMainCarouselTo(screen.getByRole('dialog'), 1)
       expectSelected(dialog, 'D')
 

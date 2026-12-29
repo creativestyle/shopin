@@ -1,5 +1,6 @@
 'use client'
 
+import type { Ref } from 'react'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
 import ChevronRightIcon from '@/public/icons/chevron-right.svg'
@@ -10,6 +11,7 @@ export interface ScrollButtonProps {
   onClick: () => void
   ariaLabel: string
   className?: string
+  ref?: Ref<HTMLButtonElement>
 }
 
 export function ScrollButton({
@@ -18,9 +20,11 @@ export function ScrollButton({
   onClick,
   ariaLabel,
   className,
+  ref,
 }: ScrollButtonProps) {
   return (
     <Button
+      ref={ref}
       size='icon-sm'
       variant='secondary'
       scheme='white'

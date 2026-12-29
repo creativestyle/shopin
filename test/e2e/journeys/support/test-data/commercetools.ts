@@ -32,6 +32,10 @@ const CT_MULTI_VARIANT_PRODUCT = {
   shownVariantId: '1',
 }
 
+// Four images without a label: the storefront names each after the product and its place, so only the first is "… 1"
+const CT_GALLERY_PRODUCT_PATH =
+  '/p/creativestyle-modeling-condenser-microphone?variantId=1'
+
 export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/microphones',
@@ -49,6 +53,10 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
     multiVariantProduct: CT_MULTI_VARIANT_PRODUCT,
+    galleryProduct: {
+      path: CT_GALLERY_PRODUCT_PATH,
+      firstImageAlt: 'Creativestyle Modeling Condenser Microphone 1',
+    },
     localizedProduct: {
       path: '/p/shopin-xlr-microphone-cable',
       name: 'SHOPin XLR Microphone Cable',
@@ -87,6 +95,10 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
     multiVariantProduct: CT_MULTI_VARIANT_PRODUCT,
+    galleryProduct: {
+      path: CT_GALLERY_PRODUCT_PATH,
+      firstImageAlt: 'Creativestyle Modeling-Kondensatormikrofon 1',
+    },
     localizedProduct: {
       path: '/p/shopin-xlr-microphone-cable',
       name: 'SHOPin XLR Mikrofonkabel',
