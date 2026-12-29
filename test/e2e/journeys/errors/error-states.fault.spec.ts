@@ -6,6 +6,7 @@
  * that closes every connection unanswered. The shopper sees a translated
  * message without technical detail, and the shop works again once the backend
  * answers.
+ * A card whose product cannot be read says so in its variant sheet.
  */
 
 import { prepareCheckout, startPaymentThroughBff } from '../support/checkout'
@@ -19,13 +20,17 @@ import {
   layout,
   openRoute,
   orderCompletePage,
+  productCards,
   productList,
   productPage,
+  readUniqueProductName,
   retryWithoutReload,
   siteFrame,
   storefrontStatus,
+  variantSheet,
 } from '../support/pages'
 import { BFF_ROUTES, ROUTES } from '../support/test-data'
+import { TEST_DATA } from '../support/test-data'
 
 test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
   test(
@@ -86,6 +91,35 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await expectNoTechnicalDetail(page, 400)
     }
   )
+
+  for (const [listing, route] of [
+    ['category', ROUTES.category],
+    ['search results', ROUTES.search(TEST_DATA.searchTerm)],
+  ]) {
+    test(
+      `a product a ${listing} card cannot read shows a message in the variant sheet, and a retry opens the choice`,
+      { tag: ['@desktop', '@priority-high', '@unverified'] },
+      async ({ page, faults }) => {
+        await openRoute(page, route)
+        const name = await readUniqueProductName(productList.tiles(page))
+        await faults.fail(BFF_ROUTES.product, { status: 503 })
+
+        const sheet = variantSheet.dialog(page, name)
+        await variantSheet.open(page, name)
+        await expect(variantSheet.loadFailed(sheet)).toBeVisible()
+        await expectNoTechnicalDetail(page, 503)
+
+        await faults.reset()
+        await variantSheet.retry(sheet).click()
+        await expect(variantSheet.optionGroups(sheet)).not.toHaveCount(0)
+        // Closed, the page behind it is still there
+        await page.keyboard.press('Escape')
+        await expect(
+          productCards.addToBasket(layout.main(page), name)
+        ).toBeFocused()
+      }
+    )
+  }
 
   test(
     'a paid payment whose order the BFF cannot place yet shows only the translated message, and is placed once it answers',

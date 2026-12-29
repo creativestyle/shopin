@@ -167,7 +167,9 @@
       "recommendedRetailPrice": "UVP",
       "omnibusPrice": "30-Tage Bestpreis:",
       "variantOutOfStock": "Nicht vorrätig. Bitte wählen Sie eine andere Option.",
-      "productOutOfStock": "Dieser Artikel ist nicht vorrätig."
+      "productOutOfStock": "Dieser Artikel ist nicht vorrätig.",
+      "productLoadFailed": "Dieser Artikel konnte nicht geladen werden.",
+      "productUnavailable": "Dieser Artikel ist nicht mehr verfügbar."
     },
     "seo": {
       "about": "Über dieses Produkt"

@@ -807,6 +807,24 @@ export async function readOnlyCartLine(scope: Locator): Promise<string> {
   return name
 }
 
+/** The sheet a product card opens to choose one of several variants, titled with the product's name. */
+export const variantSheet = {
+  dialog: (page: Page, name: string) =>
+    page.getByRole('dialog', { name, exact: true }),
+  open: (page: Page, name: string) =>
+    clickUntilVisible(
+      productCards.addToBasket(layout.main(page), name),
+      variantSheet.dialog(page, name)
+    ),
+  loadFailed: (sheet: Locator) =>
+    sheet
+      .getByRole('status')
+      .filter({ hasText: t('product.buyBox.productLoadFailed') }),
+  retry: (sheet: Locator) =>
+    sheet.getByRole('button', { name: t('common.retry'), exact: true }),
+  optionGroups: (sheet: Locator) => sheet.getByRole('group'),
+}
+
 /** The sheet that opens after adding to the cart, titled with the cart's item count. */
 export const addToCartDialog = {
   dialog: (page: Page, count?: number) =>
