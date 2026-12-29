@@ -29,8 +29,9 @@ platform and map the answers to the contracts' types; nothing outside `integrati
   packages it declares, and never reads `process`; code outside `integrations/` imports no integration and names no
   vendor. `npm run lint:boundaries` enforces it with no exceptions: [integrations/README.md](../integrations/README.md#boundaries).
 - **Setup owns the wiring** — `npm run setup` writes the workspaces, the apps' dependencies, the `*.generated.ts`
-  files from the shop config, and lists the `.env` names still missing. `npm run config:check` fails when the committed tree is not
-  what the config asks for; CI runs it.
+  files and `SETUP-NOTES.md` from the shop config. In a terminal it also creates or completes `.env`; without one it
+  only lists what is missing. `npm run config:check` fails when the committed tree is not what the config asks for;
+  CI runs it.
 - **Contracts first** — a new or changed shape goes into `core/contracts` before an integration or the storefront
   uses it. See [Extension points](extension-points.md) for what counts as a breaking change.
 - **CI runs every config** — every pull request runs the shop config, the demo config and a tree without the demo;

@@ -263,6 +263,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       [
         ...process.execArgv,
         join(dirname(fileURLToPath(import.meta.url)), "setup.mjs"),
+        "--no-env",
       ],
       { stdio: "inherit", env: process.env },
     );

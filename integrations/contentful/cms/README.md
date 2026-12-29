@@ -20,7 +20,7 @@ The module provides `ContentfulServiceProvider` with `pageService` and `layoutSe
 
 ## Using it in a shop
 
-Set `cms: 'contentful'` in `config/shop/shopin.config.ts` (or `npm run use cms contentful`), set the `CONTENTFUL_*` variables in `.env` (setup lists the ones it does not name yet), and run `npm run setup`. The BFF then serves pages and layout from `ContentfulServiceProviderImpl` (token `CONTENTFUL_SERVICE_PROVIDER`, `Port<'cms'>`).
+Set `cms: 'contentful'` in `config/shop/shopin.config.ts` (or `npm run use cms contentful`) and run `npm run setup`: in a terminal it creates or completes `.env`, asking for the required `CONTENTFUL_*` values; without one it only lists what is missing. The BFF then serves pages and layout from `ContentfulServiceProviderImpl` (token `CONTENTFUL_SERVICE_PROVIDER`, `Port<'cms'>`).
 
 ## Content model and demo content
 
