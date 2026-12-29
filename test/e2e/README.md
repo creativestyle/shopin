@@ -116,7 +116,7 @@ Journey and smoke projects send `x-synthetic-traffic: 1` on every request (`play
 
 ## CI
 
-The `e2e` job in `.github/workflows/ci.yml` runs on every pull request and push to `main`: builds, checks the chunk budget, installs Chromium only, runs `npm run e2e` on the mock, and uploads the HTML report and traces (also on failure). Its legs: the shop config, the demo config (`npm run e2e:demo`), a tree with the demo removed, and the shop without sign-in (`no-auth`: `npm run use auth none`). A test that passes only on retry fails the job (`failOnFlakyTests`) and is listed as flaky in the job summary. On the shop leg it then runs Lighthouse (mobile and desktop) and uploads the reports as the `lighthouse-report` artefact.
+The `e2e` job in `.github/workflows/ci.yml` runs on every pull request and push to `main`: builds, checks the chunk budget, installs Chromium only, runs `npm run e2e` on the mock, and uploads the HTML report and traces (also on failure). Its legs: the shop config, the demo config (`npm run e2e:demo`), a tree with the demo removed, and the shop without sign-in (`no-auth`: `npm run use auth none`). The `demo-removed` leg runs its journey, smoke and fault specs in German (`E2E_LOCALE=de-DE`). The other legs, and the platform and maintenance specs on every leg, run in English. The job summary and the report's title name the language. A test that passes only on retry fails the job (`failOnFlakyTests`) and is listed as flaky in the job summary. On the shop leg it then runs Lighthouse (mobile and desktop) and uploads the reports as the `lighthouse-report` artefact.
 
 ## Performance budgets
 

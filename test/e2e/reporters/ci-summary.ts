@@ -1,8 +1,9 @@
 /**
  * Writes a run summary to the GitHub job summary ($GITHUB_STEP_SUMMARY):
- * counts per outcome, and every flaky, failed or not-run test by name, so a
- * test that passed only on retry is visible instead of looking green. Then the
- * errors the browser logged (console-errors.ts), which fail no test.
+ * the run's language, counts per outcome, and every flaky, failed or not-run
+ * test by name, so a test that passed only on retry is visible instead of
+ * looking green. Then the errors the browser logged (console-errors.ts), which
+ * fail no test.
  */
 
 import { appendFileSync } from 'node:fs'
@@ -12,6 +13,7 @@ import type {
   TestCase,
   TestResult,
 } from '@playwright/test/reporter'
+import { LOCALE } from '../journeys/support/i18n'
 
 type Outcome = ReturnType<TestCase['outcome']>
 
@@ -89,7 +91,7 @@ export default class CiSummaryReporter implements Reporter {
       test.annotations.find((a) => a.type === 'skip')?.description
 
     const lines = [
-      `## E2E${process.env.E2E_FAULT_RUN === '1' ? ' (fault specs)' : ''}: ${result.status}`,
+      `## E2E in ${LOCALE}${process.env.E2E_FAULT_RUN === '1' ? ' (fault specs)' : ''}: ${result.status}`,
       '',
       ...(['expected', 'flaky', 'unexpected', 'skipped'] as Outcome[]).map(
         (outcome) =>
