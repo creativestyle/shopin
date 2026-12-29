@@ -73,4 +73,20 @@ test.describe('Payment return', { tag: ['@checkout', '@mock-psp'] }, () => {
       await expect(checkoutPages.paymentFailedMessage(page)).toBeVisible()
     }
   )
+
+  test(
+    'the message of a failed payment survives a reload and its link leads to the cart',
+    { tag: TAGS },
+    async ({ page }) => {
+      await placeOrderToPaymentPage(page)
+      await demoPaymentPage.fail(page).click()
+      await expect(checkoutPages.paymentFailedMessage(page)).toBeVisible()
+
+      await page.reload()
+      await expect(checkoutPages.paymentFailedMessage(page)).toBeVisible()
+
+      await checkoutPages.paymentFailedCartLink(page).click()
+      await expect(page).toHaveURL(atPath(ROUTES.cart))
+    }
+  )
 })

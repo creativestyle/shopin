@@ -871,7 +871,7 @@
     "retry": "Retry",
     "paymentProcessing": "Processing payment result...",
     "paymentPending": "Your payment is being processed. Your order is placed as soon as the payment provider confirms it.",
-    "paymentFailure": "Payment failed. Please try again.",
+    "paymentFailure": "Your payment was not completed. You can try again or choose another payment method.",
     "paymentUnconfirmed": "We haven't heard from the payment provider yet. If your payment goes through, your order is placed with nothing more for you to do.",
     "paymentUnordered": "We received your payment, but your order could not be placed. Your payment is being refunded.",
     "orderRefused": {

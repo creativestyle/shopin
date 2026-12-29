@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { CartResponse } from '@core/contracts/cart/cart'
@@ -14,7 +15,19 @@ type PaymentMethodsState = {
 let mockPaymentMethodsState: PaymentMethodsState
 let mockCart: Partial<CartResponse>
 let mockIsSaving = false
+let mockQuery = ''
 const mockSetPaymentMethod = jest.fn()
+const mockNextStep = jest.fn()
+
+jest.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(mockQuery),
+}))
+
+jest.mock('@/lib/navigation', () => ({
+  Link: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}))
 
 jest.mock('next-intl', () => ({
   useTranslations: (ns?: string) => (key: string) =>
@@ -38,7 +51,7 @@ jest.mock('../hooks/use-set-payment-method', () => ({
 }))
 
 jest.mock('../components/checkout-steps-frame/use-checkout-navigation', () => ({
-  useCheckoutNavigation: () => ({ handleNextStep: jest.fn() }),
+  useCheckoutNavigation: () => ({ handleNextStep: mockNextStep }),
 }))
 
 jest.mock(
@@ -48,6 +61,7 @@ jest.mock(
 
 const NO_METHODS = 'checkout.payment.noMethodsAvailable'
 const NOT_OFFERED = 'checkout.paymentMethodNotOffered'
+const FAILURE = 'checkout.paymentFailure'
 
 const method = (
   overrides: Partial<PaymentMethodResponse> = {}
@@ -77,11 +91,11 @@ const loaded = (
   }
 }
 
-/** The status region that is not the spinner's: the step's own, mounted in every state. */
-const stepStatus = () =>
-  screen
-    .getAllByRole('status')
-    .find((status) => status.tagName === 'P') as HTMLElement
+/** The status regions that are not the spinner's: the failed payment's and the step's own, mounted in every state. */
+const statuses = () =>
+  screen.getAllByRole('status').filter((status) => status.tagName === 'P')
+const failureStatus = () => statuses()[0]
+const stepStatus = () => statuses()[1]
 
 const nextFrame = () =>
   act(
@@ -92,7 +106,9 @@ describe('PaymentActive', () => {
   beforeEach(() => {
     mockCart = { id: 'cart-1' }
     mockIsSaving = false
+    mockQuery = ''
     mockSetPaymentMethod.mockReset()
+    mockNextStep.mockReset()
   })
 
   it('shows a spinner while the methods load, beside an empty status region and alert', () => {
@@ -257,5 +273,60 @@ describe('PaymentActive', () => {
     await nextFrame()
 
     expect(stepStatus()).toBeEmptyDOMElement()
+  })
+
+  describe('after a failed payment', () => {
+    const cartLink = () =>
+      screen.queryByRole('link', { name: 'checkout.backToCart' })
+
+    beforeEach(() => {
+      mockQuery = 'payment=failed'
+      window.history.replaceState(null, '', '/checkout/payment?payment=failed')
+      loaded([prepayment])
+    })
+
+    it('says so a frame after it mounts, with a link to the cart, apart from the notice about the method', async () => {
+      const amount = { regularPriceInCents: 1990, currency: 'EUR' }
+      const chosen = { method: 'invoice', provider: 'psp', amount }
+      mockCart.paymentInfo = { ...chosen, status: 'pending' }
+      render(<PaymentActive />)
+      const status = failureStatus()
+      expect(status).toBeEmptyDOMElement()
+      await nextFrame()
+
+      expect(status.textContent).toBe(FAILURE)
+      expect(stepStatus().textContent).toBe(NOT_OFFERED)
+      expect(cartLink()).toHaveAttribute('href', '/cart')
+    })
+
+    it.each([
+      ['', false],
+      ['payment=paid', false],
+      ['payment=x&payment=failed', false],
+      ['payment=failed&payment=x', true],
+    ])('with the query "%s", shows the message: %s', async (query, shown) => {
+      mockQuery = query
+
+      render(<PaymentActive />)
+      await nextFrame()
+
+      expect(failureStatus().textContent).toBe(shown ? FAILURE : '')
+      expect(!!cartLink()).toBe(shown)
+    })
+
+    it.each([
+      ['clears it from the address once the method is saved', {}, '', 1],
+      ['keeps it when saving fails', null, '?payment=failed', 0],
+    ])('on Continue, %s', async (_, saved, search, steps) => {
+      mockSetPaymentMethod.mockResolvedValue(saved)
+      render(<PaymentActive />)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+      expect(mockSetPaymentMethod).toHaveBeenCalledTimes(1)
+      expect(window.location.pathname).toBe('/checkout/payment')
+      expect(window.location.search).toBe(search)
+      expect(mockNextStep).toHaveBeenCalledTimes(steps)
+    })
   })
 })

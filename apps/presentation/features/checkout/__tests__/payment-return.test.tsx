@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { act, render, screen, waitFor } from '@testing-library/react'
-import { addToast } from '@/components/ui/toast'
 import {
   PaymentReturn,
   PENDING_POLL_ATTEMPTS,
@@ -44,14 +43,11 @@ jest.mock('../hooks/use-checkout-service', () => ({
   }),
 }))
 
-jest.mock('@/components/ui/toast', () => ({ addToast: jest.fn() }))
-
 describe('PaymentReturn', () => {
   beforeEach(() => {
     mockReturnPayment.mockReset()
     mockReplace.mockReset()
     mockUseCart.mockReset().mockReturnValue({ cart: null, isLoading: false })
-    jest.mocked(addToast).mockReset()
   })
   afterEach(() => jest.useRealTimers())
 
@@ -84,7 +80,6 @@ describe('PaymentReturn', () => {
       'checkout.paymentPending'
     )
     expect(mockReplace).not.toHaveBeenCalled()
-    expect(addToast).not.toHaveBeenCalled()
 
     await act(() => jest.advanceTimersByTimeAsync(PENDING_POLL_MS))
 
@@ -102,7 +97,6 @@ describe('PaymentReturn', () => {
     render(<PaymentReturn />)
     await act(() => Promise.resolve())
 
-    expect(addToast).not.toHaveBeenCalled()
     expect(mockReplace).not.toHaveBeenCalled()
 
     await act(() => jest.advanceTimersByTimeAsync(PENDING_POLL_MS))
@@ -148,18 +142,16 @@ describe('PaymentReturn', () => {
     expect(mockReplace).not.toHaveBeenCalled()
   })
 
-  it('goes back to the payment step with a message when the payment failed', async () => {
+  it('goes back to the payment step, which says so, when the payment failed', async () => {
     mockReturnPayment.mockResolvedValue({ status: 'failed' })
 
     render(<PaymentReturn />)
 
     await waitFor(() =>
-      expect(mockReplace).toHaveBeenCalledWith('/checkout/payment')
+      expect(mockReplace).toHaveBeenCalledWith(
+        '/checkout/payment?payment=failed'
+      )
     )
-    expect(addToast).toHaveBeenCalledWith({
-      type: 'error',
-      children: 'checkout.paymentFailure',
-    })
   })
 
   it('says the payment arrived but no order was placed, and neither asks again nor sends the shopper to pay', async () => {
@@ -176,7 +168,6 @@ describe('PaymentReturn', () => {
     )
     expect(mockReturnPayment).toHaveBeenCalledTimes(1)
     expect(mockReplace).not.toHaveBeenCalled()
-    expect(addToast).not.toHaveBeenCalled()
   })
 
   describe('an order refused after payment', () => {
