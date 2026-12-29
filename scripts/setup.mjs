@@ -644,7 +644,7 @@ export async function setup(
   if (!checked.ok) {
     return refused;
   }
-  const files = await planFiles(root, checked);
+  let files = await planFiles(root, checked);
   const steps = [["Shop config", refused.ok ? "done" : "failed"]];
   let groups;
   if (dotenv) {
@@ -676,6 +676,8 @@ export async function setup(
       return { ...again, steps };
     }
     steps[0][1] = "done";
+    // A file may have been saved while the prompts waited
+    files = await planFiles(root, checked);
   }
   writeFiles(root, files);
   const written = Object.keys(files);

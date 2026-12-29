@@ -9,6 +9,7 @@ import fs, {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -506,6 +507,85 @@ test(
     assert.equal(exitCode, 130);
     assert.match(output, /^\.env: skipped \(stopped at a prompt\)$/m);
     assert.deepEqual(changed(before, snapshot(root)), []);
+  }),
+);
+
+/** Answers every question with `answers`; `save` runs once, while the first question waits. */
+const meanwhile = (answers, save) => async (question) => {
+  save?.();
+  save = undefined;
+  return answers[question.split(" ")[0]] ?? "";
+};
+
+test(
+  "what is saved in .env while setup asks stays, a typed value for the same name included, which the output says",
+  withAcme({ env: "ACME_SPACE=\nACME_TOKEN=\n" }, async (root) => {
+    const saved =
+      "# SENTINEL note\nACME_SPACE=SENTINEL-saved\nACME_TOKEN='SENTINEL $#'\n";
+    const { output } = await runSetup(root, {
+      ask: meanwhile(
+        { ACME_SPACE: "SENTINEL-typed", ACME_URL: "https://acme.example" },
+        () => writeFileSync(join(root, ".env"), saved),
+      ),
+    });
+    const env = read(root, ".env");
+    assert.ok(env.startsWith(saved), env);
+    assert.equal(parseEnv(env).ACME_URL, "https://acme.example");
+    assert.ok(KEYS.every((name) => parseEnv(env)[name]));
+    assert.match(
+      output,
+      /entered: ACME_URL; not set: ACME_SPACE was set in \.env meanwhile/,
+    );
+    assert.doesNotMatch(output, /SENTINEL/);
+  }),
+);
+
+test(
+  "a .env created while setup asks is completed like one that was there, for its owner only",
+  withAcme({}, async (root) => {
+    const saved = "ACME_TOKEN=saved\nFRONTEND_URL=http://localhost:3001\n";
+    const { output } = await runSetup(root, {
+      ask: meanwhile({ ACME_SPACE: "shop" }, () =>
+        writeFileSync(join(root, ".env"), saved, { mode: 0o644 }),
+      ),
+    });
+    assert.ok(read(root, ".env").startsWith(saved));
+    assert.equal(parseEnv(read(root, ".env")).ACME_SPACE, "shop");
+    assert.equal(mode(root), 0o600);
+    assert.match(
+      output,
+      /^\.env: done \(generated: .*; entered: ACME_SPACE\)$/m,
+    );
+  }),
+);
+
+test(
+  "a .env deleted while setup asks is created again with what was typed, also over a template default, and the output says so",
+  withAcme({ env: "ACME_SPACE=\n" }, async (root) => {
+    const example = setValue(read(root, ".env.example"), "ACME_SPACE", "main");
+    writeFileSync(join(root, ".env.example"), example);
+    const { output } = await runSetup(root, {
+      ask: meanwhile({ ACME_SPACE: "shop" }, () => rmSync(join(root, ".env"))),
+    });
+    assert.equal(parseEnv(read(root, ".env")).ACME_SPACE, "shop");
+    assert.match(output, /^\.env: done \(created again .*deleted meanwhile; /m);
+  }),
+);
+
+test(
+  "a script added to package.json while setup asks survives the wiring",
+  withAcme({}, async (root) => {
+    const { result } = await runSetup(root, {
+      ask: meanwhile({}, () => {
+        const pkg = JSON.parse(read(root, "package.json"));
+        pkg.scripts.mine = "true";
+        writeFileSync(join(root, "package.json"), JSON.stringify(pkg));
+      }),
+    });
+    assert.ok(result.written.includes("package.json"));
+    const { scripts, workspaces } = JSON.parse(read(root, "package.json"));
+    assert.equal(scripts.mine, "true");
+    assert.ok(workspaces.includes("integrations/acme/cms"));
   }),
 );
 

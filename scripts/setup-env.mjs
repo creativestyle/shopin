@@ -35,6 +35,8 @@ const BASE = [...URLS, ...KEYS];
 export const KEYS_NOTICE =
   "The keys setup generates in .env are for this machine only. Every deployment needs its own, set in the hosting platform's environment. Replacing a key signs every shopper out.";
 export const NO_ACCOUNT = "No account of any service is needed.";
+const RECREATED =
+  "created again from .env.example, as it was deleted meanwhile";
 
 const uncomment = (comment) =>
   comment
@@ -252,8 +254,8 @@ export function terminalAsk(input = process.stdin, screen = process.stdout) {
 
 /**
  * Creates or completes .env, asking for the required values it lacks. Without `ask` (no terminal) it touches
- * nothing. The answers come first: stopped at a prompt, .env is as it was. Returns { status, detail }, or
- * { stopped: true }.
+ * nothing. The answers come first, then .env is read again: stopped at a prompt, it is as it was, and what was saved
+ * in it meanwhile stays. Returns { status, detail }, or { stopped: true }.
  */
 export async function writeEnv(root, { groups, example, env, ask, log }) {
   if (!ask) {
@@ -263,8 +265,39 @@ export async function writeEnv(root, { groups, example, env, ask, log }) {
     };
   }
   const file = join(root, ".env");
-  const isNew = !existsSync(file);
-  const original = isNew ? example : readFileSync(file, "utf8");
+  const readNow = () =>
+    existsSync(file) ? readFileSync(file, "utf8") : undefined;
+  const before = readNow();
+  const filled = parseEnv(before ?? example);
+  const answers = new Map();
+  for (const { account, ...group } of groups.slice(1)) {
+    const missing = group.vars.filter(
+      ({ name, optional }) =>
+        !optional && !filled[name] && !answers.has(name) && !env[name],
+    );
+    for (const { name, secret } of missing) {
+      log(
+        emptyText(
+          [name === missing[0].name ? { ...group, account } : group],
+          [name],
+        ),
+      );
+      let answer = await ask(`${name} (Enter to skip): `, secret);
+      while (answer && unwritable(name, answer)) {
+        log(`  Not accepted: the value ${unwritable(name, answer)}`);
+        answer = await ask(`${name} (Enter to skip): `, secret);
+      }
+      if (answer === undefined) {
+        return { stopped: true };
+      }
+      if (answer) {
+        answers.set(name, answer);
+      }
+    }
+  }
+  const now = readNow();
+  const isNew = now === undefined;
+  const original = now ?? example;
   let text = original;
   const done = { generated: [], entered: [], "taken from the environment": [] };
   const refused = [];
@@ -297,28 +330,11 @@ export async function writeEnv(root, { groups, example, env, ask, log }) {
       put("generated", name, randomBytes(32).toString(encoding));
     }
   }
-  for (const { account, ...group } of groups.slice(1)) {
-    const missing = group.vars.filter(
-      ({ name, optional }) => !optional && isEmpty(name) && !env[name],
-    );
-    for (const { name, secret } of missing) {
-      log(
-        emptyText(
-          [name === missing[0].name ? { ...group, account } : group],
-          [name],
-        ),
-      );
-      let answer = await ask(`${name} (Enter to skip): `, secret);
-      while (answer && unwritable(name, answer)) {
-        log(`  Not accepted: the value ${unwritable(name, answer)}`);
-        answer = await ask(`${name} (Enter to skip): `, secret);
-      }
-      if (answer === undefined) {
-        return { stopped: true };
-      }
-      if (answer) {
-        put("entered", name, answer);
-      }
+  for (const [name, answer] of answers) {
+    if (isNew || isEmpty(name)) {
+      put("entered", name, answer);
+    } else {
+      refused.push(`${name} was set in .env meanwhile, which is kept`);
     }
   }
 
@@ -341,7 +357,7 @@ export async function writeEnv(root, { groups, example, env, ask, log }) {
     return { status: "failed", detail: `it cannot be written (${error.code})` };
   }
   const details = [
-    ...(isNew ? ["created"] : []),
+    ...(isNew ? [before === undefined ? "created" : RECREATED] : []),
     ...Object.entries(done)
       .filter(([, names]) => names.length)
       .map(([how, names]) => `${how}: ${names.join(", ")}`),
