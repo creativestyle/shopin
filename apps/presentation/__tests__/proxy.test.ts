@@ -241,6 +241,71 @@ describe('site per host', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Server Actions: only from the configured sites
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('Server Action origin', () => {
+  const original = process.env
+  let warn: jest.SpyInstance
+  beforeEach(() => {
+    process.env = { ...original }
+    process.env.SITE_URLS =
+      'https://Shop.Example:443/,https://other.example/demo'
+    warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+  })
+  afterEach(() => {
+    process.env = original
+    warn.mockRestore()
+  })
+
+  const post = (headers: Record<string, string>) =>
+    proxy(new NextRequest(`${BASE}/de/foo`, { method: 'POST', headers })).status
+  const action = (origin?: string) =>
+    post({ 'next-action': 'id', ...(origin !== undefined && { origin }) })
+
+  it('lets every listed site through', () => {
+    expect(action('https://shop.example')).toBe(200)
+    expect(action('https://other.example')).toBe(200)
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    'https://evil.example',
+    'http://shop.example',
+    'https://shop.example:8443',
+    'https://shop.example.evil.example',
+    'null',
+    undefined,
+  ])('refuses %p, naming SITE_URLS in the log', (origin) => {
+    expect(action(origin)).toBe(403)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('SITE_URLS'))
+  })
+
+  it('refuses a form post without JavaScript too', () => {
+    const form = { 'content-type': 'Multipart/Form-Data; boundary=x' }
+    expect(post({ ...form, origin: 'https://evil.example' })).toBe(403)
+    expect(post({ ...form, origin: 'https://shop.example' })).toBe(200)
+  })
+
+  it('leaves page loads and other posts alone', () => {
+    const origin = 'https://evil.example'
+    expect(proxy(makeRequest('/de/foo', { headers: { origin } })).status).toBe(
+      200
+    )
+    expect(post({ origin, 'content-type': 'application/json' })).toBe(200)
+  })
+
+  it("reads FRONTEND_URL without SITE_URLS, and leaves it to Next's own check without both", () => {
+    process.env.SITE_URLS = ''
+    process.env.FRONTEND_URL = 'http://localhost:3000'
+    expect(action('http://localhost:3000')).toBe(200)
+    expect(action('https://shop.example')).toBe(403)
+    process.env.FRONTEND_URL = ''
+    expect(action('https://any.example')).toBe(200)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 1. Variant-segment guard — 308 canonicalisation
 // ─────────────────────────────────────────────────────────────────────────────
 // The [variant] segment is an internal implementation detail and must never appear

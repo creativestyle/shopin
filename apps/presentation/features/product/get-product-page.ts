@@ -1,3 +1,4 @@
+import 'server-only'
 import { cache } from 'react'
 import { getLocale } from 'next-intl/server'
 import type { ProductPageResponse } from '@core/contracts/product/product-page'

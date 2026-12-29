@@ -4,6 +4,16 @@ import path from 'path'
 // Checks the image CDN setting when dev, build and start load this file; a malformed one stops them with the
 // variable named. The bundles keep the values of the build, so start must get the same ones.
 import './lib/image-loader'
+import { hasServerActionsKey } from './lib/server-actions-key'
+
+if (
+  !hasServerActionsKey(process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY) &&
+  process.env.NODE_ENV === 'production'
+) {
+  console.warn(
+    'NEXT_SERVER_ACTIONS_ENCRYPTION_KEY is not set: this build gets a key of its own, so instances of another build cannot run its Server Actions. See .env.example.'
+  )
+}
 
 const withNextIntl = createNextIntlPlugin()
 const svgLoader = {

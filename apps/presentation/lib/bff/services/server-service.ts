@@ -1,5 +1,4 @@
-'use server'
-
+import 'server-only'
 import { createBffFetchServer } from '../core/bff-fetch-server'
 import { I18nService } from './i18n-service'
 

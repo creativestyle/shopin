@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useLocale } from 'next-intl'
+import { stripLocalePrefix } from '@config/constants'
 import { resolveLocalizedPath } from './resolve-localized-path'
 import { localeSwitchQuery } from './locale-switch-query'
 import {
@@ -46,7 +47,8 @@ export function useLocaleSwitcher() {
         path: cleanPathname,
         targetUrlPrefix,
         variantSegment: resolutionVariantSegment,
-      })
+        // Refused (proxy.ts) or failed: the action's own fallback, the same path in the other language
+      }).catch(() => `/${targetUrlPrefix}${stripLocalePrefix(cleanPathname)}`)
 
       // Re-prepend only when the current URL already carries a ~ variant prefix
       // (alt-variant ~ URL). For clean URLs (cookie-based variant) keep the result

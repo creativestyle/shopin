@@ -1,3 +1,4 @@
+import 'server-only'
 import { I18N_CONFIG, getLocale, listLocales } from '@config/constants'
 
 /**

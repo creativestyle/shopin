@@ -1,5 +1,4 @@
-'use server'
-
+import 'server-only'
 import { cache } from 'react'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
 import { StoreConfigService } from './store-config-service'

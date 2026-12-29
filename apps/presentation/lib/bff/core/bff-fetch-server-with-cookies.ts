@@ -1,3 +1,4 @@
+import 'server-only'
 import {
   CART_ID_COOKIE_PREFIX_GUEST,
   CART_ID_COOKIE_PREFIX_LOGGED,

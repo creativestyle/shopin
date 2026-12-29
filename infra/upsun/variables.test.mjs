@@ -24,6 +24,11 @@ const notHostVariables = {
   SHOP_ENV_SPEC_B: "a test fixture's",
 };
 
+// The one secret the build reads, and why hiding it there would protect nothing
+const buildSecrets = {
+  NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: "Next.js writes it into the build output",
+};
+
 const rows = new Map(
   [
     ...read("infra/upsun/README.md").matchAll(
@@ -111,7 +116,7 @@ test("every secret is a sensitive runtime variable the config does not set", () 
   for (const [name, [, when, , where]] of sensitive) {
     assert.equal(
       when,
-      "runtime",
+      name in buildSecrets ? "build, runtime" : "runtime",
       `${name} is a secret: runtime only, hidden from the build`,
     );
     assert.ok(
@@ -158,6 +163,7 @@ test("the README creates secrets without a value on the command line", () => {
   for (const command of secretCommands) {
     assert.match(command, /--sensitive true/, command);
     assert.doesNotMatch(command, /--value\b/, command);
-    assert.match(command, /--visible-build false/, command);
+    const atBuild = nameIn(command) in buildSecrets;
+    assert.ok(command.includes(`--visible-build ${atBuild} `), command);
   }
 });

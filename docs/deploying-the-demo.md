@@ -37,7 +37,10 @@ over the storefront before building. These notes are what each deploy needs from
    checkout fail without it, and an `http:` value in `SITE_URLS`, or in `FRONTEND_URL` when `SITE_URLS` is unset, stops
    the storefront at start.
    Set `SITE_URLS` to the demo's origin plus its base path (format as in `.env.example`), or canonical URLs, hreflang,
-   the sitemap and the Open Graph images lose the base path; an invalid value stops the storefront at start.
+   the sitemap and the Open Graph images lose the base path; an invalid value stops the storefront at start. At an
+   address not listed there, the language switch keeps the untranslated path, so a product or category whose slug
+   differs per language may end on the not-found page.
+   Build and run every instance with the same `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (see `.env.example`).
    `FRONTEND_URL` stays a bare origin: the BFF uses it as its CORS origin.
 4. **Check `/bff/capabilities` after each deploy** (`CapabilitiesResponse` in
    `core/contracts/src/capabilities/capabilities.ts`). Read `leftOut` first: an id listed there means that vendor's

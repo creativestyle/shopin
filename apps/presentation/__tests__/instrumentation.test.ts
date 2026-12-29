@@ -87,8 +87,19 @@ it('stops the server on a maintenance value it cannot read, naming the variable'
   expect(exit).toHaveBeenCalledWith(1)
 })
 
+it('stops the server on a malformed Server Actions key, naming the variable', async () => {
+  process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY = 'too-short'
+  await register()
+  expect(fatal).toHaveBeenCalledWith(
+    expect.stringContaining('NEXT_SERVER_ACTIONS_ENCRYPTION_KEY')
+  )
+  expect(exit).toHaveBeenCalledWith(1)
+})
+
 it('starts on valid settings', async () => {
   process.env.SITE_URLS = 'https://shop.example'
+  process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY =
+    Buffer.alloc(32).toString('base64')
   await register()
   expect(exit).not.toHaveBeenCalled()
 })
