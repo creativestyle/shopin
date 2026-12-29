@@ -94,28 +94,9 @@ export class ProductSearchService {
       currentLanguage,
       filterableAttributes
     )
-    const postFilters = buildPostFilters(
-      filters,
-      currentLanguage,
-      filterableAttributes,
-      prices,
-      priceMin,
-      priceMax
-    )
+    const postFilters = buildPostFilters(prices, priceMin, priceMax)
     const sortExpressions = buildSortExpressions(sort, currentLanguage, prices)
     const facets = buildFacets(currentLanguage, filterableAttributes, prices)
-
-    const hasActiveFilters =
-      attributeFilters.length > 0 ||
-      priceMin !== undefined ||
-      priceMax !== undefined ||
-      saleOnly
-
-    const countQueryParts = [...queryParts, ...attributeFilters]
-    const countQuery =
-      countQueryParts.length === 1
-        ? countQueryParts[0]
-        : { and: countQueryParts }
 
     const {
       products,
@@ -125,9 +106,8 @@ export class ProductSearchService {
     } = await executeFacetedSearch({
       client: this.client,
       baseQuery,
-      countQuery,
-      hasActiveFilters,
       postFilters,
+      attributeFilters,
       facets,
       sortExpressions,
       language: currentLanguage,

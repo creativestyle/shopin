@@ -1,14 +1,18 @@
 import type { Facet } from '@core/contracts/product-collection/facet'
 import type { ProductCardWithAttributes } from './shopin-product-cards'
+import {
+  filterProductCards,
+  type ProductCardFilterOptions,
+} from '../helpers/product-card-filters'
 
 const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
 
 /**
- * Builds facets with all options visible but counts reflecting filtered results.
+ * Builds facets with all options visible; a facet's counts follow every active filter but its own.
  */
 export function buildFacetsFromProducts(
   allProducts: ProductCardWithAttributes[],
-  filteredProducts: ProductCardWithAttributes[]
+  active: ProductCardFilterOptions
 ): Facet[] {
   const allColors = new Set<string>()
   const allSizes = new Set<string>()
@@ -22,17 +26,17 @@ export function buildFacetsFromProducts(
     allBrands.add(product.attributes.brand)
   }
 
-  const colorCounts = new Map<string, number>()
-  const sizeCounts = new Map<string, number>()
-  const materialCounts = new Map<string, number>()
-  const brandCounts = new Map<string, number>()
-
-  for (const product of filteredProducts) {
-    const { color, size, material, brand } = product.attributes
-    colorCounts.set(color, (colorCounts.get(color) || 0) + 1)
-    sizeCounts.set(size, (sizeCounts.get(size) || 0) + 1)
-    materialCounts.set(material, (materialCounts.get(material) || 0) + 1)
-    brandCounts.set(brand, (brandCounts.get(brand) || 0) + 1)
+  const countsOf = (name: keyof ProductCardWithAttributes['attributes']) => {
+    const counts = new Map<string, number>()
+    const matching = filterProductCards(allProducts, {
+      ...active,
+      filters: { ...active.filters, [name]: [] },
+    })
+    for (const { attributes } of matching) {
+      const value = attributes[name]
+      counts.set(value, (counts.get(value) || 0) + 1)
+    }
+    return counts
   }
 
   const mapToTerms = (allValues: Set<string>, counts: Map<string, number>) =>
@@ -93,25 +97,25 @@ export function buildFacetsFromProducts(
       name: 'color',
       label: 'Color',
       displayType: 'color' as const,
-      terms: mapColorToTerms(allColors, colorCounts),
+      terms: mapColorToTerms(allColors, countsOf('color')),
     },
     {
       name: 'size',
       label: 'Size',
       displayType: 'size' as const,
-      terms: mapSizeToTerms(allSizes, sizeCounts),
+      terms: mapSizeToTerms(allSizes, countsOf('size')),
     },
     {
       name: 'material',
       label: 'Material',
       displayType: 'text' as const,
-      terms: mapToTerms(allMaterials, materialCounts),
+      terms: mapToTerms(allMaterials, countsOf('material')),
     },
     {
       name: 'brand',
       label: 'Brand',
       displayType: 'text' as const,
-      terms: mapToTerms(allBrands, brandCounts),
+      terms: mapToTerms(allBrands, countsOf('brand')),
     },
   ].filter((facet) => facet.terms.length > 0)
 }

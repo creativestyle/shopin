@@ -97,17 +97,13 @@ export class ProductCollectionService {
       )
 
     const priceRange = calculatePriceRange(allProducts, currency)
+    const active = { filters, saleOnly, priceMin, priceMax }
     const filteredProducts = sortProductCards(
-      filterProductCards(allProducts, {
-        filters,
-        saleOnly,
-        priceMin,
-        priceMax,
-      }),
+      filterProductCards(allProducts, active),
       sort
     )
 
-    const facets = buildFacetsFromProducts(allProducts, filteredProducts)
+    const facets = buildFacetsFromProducts(allProducts, active)
 
     const total = filteredProducts.length
 

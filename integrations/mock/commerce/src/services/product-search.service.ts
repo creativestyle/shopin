@@ -115,17 +115,13 @@ export class ProductSearchService {
 
     const currency = resolveCurrencyFromLanguage(language)
     const priceRange = calculatePriceRange(allProducts, currency)
+    const active = { filters, saleOnly, priceMin, priceMax }
     const filteredProducts = sortProductCards(
-      filterProductCards(allProducts, {
-        filters,
-        saleOnly,
-        priceMin,
-        priceMax,
-      }),
+      filterProductCards(allProducts, active),
       sort
     )
 
-    const facets = buildFacetsFromProducts(allProducts, filteredProducts)
+    const facets = buildFacetsFromProducts(allProducts, active)
     const offset = (page - 1) * limit
     const pageProducts = withShopinVariantSummary(
       this.mockApi.getFaker(),
