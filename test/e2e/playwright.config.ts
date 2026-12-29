@@ -32,27 +32,12 @@ const isFaultRun = process.env.E2E_FAULT_RUN === '1'
 
 const integrations = resolveIntegrations()
 
-const namesProjects = process.argv.some((arg) => arg.startsWith('--project'))
-
-/**
- * Whether a run that names projects may select this one. Playwright matches `--project` in any case, with `*` and
- * several values per flag, so any such argument counts; one too many costs a start at most.
- */
-const maySelect = (project: string) =>
-  namesProjects &&
-  process.argv.some(
-    (arg) => arg.includes('*') || arg.toLowerCase().includes(project)
-  )
-
-// The maintenance storefront starts unless a run names projects and none can be `maintenance`
-const runsMaintenance = !namesProjects || maySelect('maintenance')
-
-// WebKit is a browser install of its own, so its project runs only when a run selects it or sets E2E_WEBKIT=1.
-// Workers load this file without the arguments and inherit the variable
-if (maySelect('phone-webkit')) {
-  process.env.E2E_WEBKIT = '1'
-}
-const runsWebKit = process.env.E2E_WEBKIT === '1'
+// The maintenance storefront starts unless a run names projects and no argument can select `maintenance`. Playwright
+// matches `--project` in any case, with `*` and several values per flag, so any such argument counts; one too many
+// only costs a start
+const runsMaintenance =
+  !process.argv.some((arg) => arg.startsWith('--project')) ||
+  process.argv.some((arg) => /maintenance|\*/i.test(arg))
 
 // Consent banner and demo notice answered up front so neither modal hides the page
 const platformStorageState = journeyStorageState(APP_BASE)
@@ -88,12 +73,14 @@ const journeyProjects: Project[] = [
     use: { ...devices['Pixel 7'], ...journeyUse },
   },
   {
-    // A second engine on the phone, for the smoke tests and the journeys tagged for it
+    // A second engine on the phone, for the smoke tests and the journeys tagged for it. WebKit is a browser install of
+    // its own, so a run takes it only when it names the project or sets E2E_WEBKIT=1
     name: 'phone-webkit',
+    default: process.env.E2E_WEBKIT === '1',
     testDir: '.',
     grep: /(?=.*@mobile)(?=.*(@smoke|@webkit))/,
     testMatch: journeyFiles,
-    testIgnore: runsWebKit ? faultFiles : '**/*',
+    testIgnore: faultFiles,
     use: { ...devices['iPhone 15'], ...journeyUse },
   },
   {

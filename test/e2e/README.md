@@ -24,7 +24,7 @@ npx playwright install webkit       # only for the phone-webkit project
 
 ```bash
 # from the repo root or test/e2e
-npm run e2e                                    # every project, mock for every category
+npm run e2e                                    # every project but phone-webkit, mock for every category
 npm run e2e -- --project desktop               # Playwright args pass through
 npm run e2e -- --project phone-webkit          # the only project on WebKit; E2E_WEBKIT=1 adds it to a plain run
 
@@ -38,7 +38,7 @@ npm run test-index                             # rewrite INDEX.md after changing
 
 Playwright starts everything it needs (recording mock BFF, the three storefronts, the journey stack). Locally it reuses the platform storefront and the journey stack when they already run; in CI it always starts them fresh. These ports may hold a server from an earlier run: 3100 (platform storefront), 3200 (journey storefront), 4100 (fault proxy), 4101 (BFF). These must be free, or the run fails: 3001 (recording mock BFF, always started fresh so its request log is empty), 3002 (fake CMS, opened by the global setup), 3300 (maintenance storefront, always started fresh) whenever the `maintenance` project runs, and 3400 (a storefront the stale-refresh test starts itself) whenever the `platform` project runs.
 
-`npm run e2e` runs in two passes with one run id: every project except `faults`, then the fault specs alone (`E2E_FAULT_RUN=1`), and fails if either pass fails. A filtered run (a file, line, `--grep`, `--last-failed`) skips a pass it leaves without tests, and fails when neither pass has any. A plain `npx playwright test` skips the fault specs; run them with `E2E_FAULT_RUN=1 npx playwright test --project faults`.
+`npm run e2e` runs in two passes with one run id: every project except `faults` (and `phone-webkit`, unless asked for), then the fault specs alone (`E2E_FAULT_RUN=1`), and fails if either pass fails. A filtered run (a file, line, `--grep`, `--last-failed`) skips a pass it leaves without tests, and fails when neither pass has any. A plain `npx playwright test` skips the fault specs; run them with `E2E_FAULT_RUN=1 npx playwright test --project faults`.
 
 ### Repeatable runs
 
@@ -59,7 +59,7 @@ Playwright starts everything it needs (recording mock BFF, the three storefronts
 
 All storefronts, the stale-refresh test's own included, run from the same `build:e2e` output and share its on-disk cache. The browser's BFF URL is baked into that build and points at the journey fault proxy, so browser-side BFF calls from the platform storefront (`:3100`) never reach the recording mock BFF (the real BFF also refuses them by CORS). Platform specs therefore assert only the BFF calls the storefront server makes.
 
-`phone-webkit` needs a browser the other projects do not (`npx playwright install webkit`), so a plain `npm run e2e` leaves it out and runs without WebKit installed. It runs when `--project` selects it, by name or by a wildcard such as `phone*`, or with `E2E_WEBKIT=1`, which CI's shop leg sets. WebKit on Linux, unlike Chromium and WebKit on macOS, refuses `Secure` cookies over `http://localhost`, and every BFF cookie is `Secure`: the fault proxy drops that attribute from what it answers WebKit. The first-load JS budget is skipped there: it is measured through Chromium's DevTools protocol.
+`phone-webkit` needs a browser the other projects do not (`npx playwright install webkit`), so a plain `npm run e2e` leaves it out and runs without WebKit installed. It runs when `--project` selects it, by name or by a wildcard such as `phone*`, when it is picked in UI mode or an editor, or with `E2E_WEBKIT=1`, which CI's shop leg sets. WebKit on Linux, unlike Chromium and WebKit on macOS, refuses `Secure` cookies over `http://localhost`, and every BFF cookie is `Secure`: the fault proxy drops that attribute from what it answers WebKit. The first-load JS budget is skipped there: it is measured through Chromium's DevTools protocol.
 
 ### Integrations
 

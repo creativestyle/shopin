@@ -3,11 +3,12 @@
  *
  * Runs on the integrations the shop config installed (npm run setup); see stack/integration-choice.ts.
  *
- * Runs in two passes with one run id: every project but `faults`, then the
- * fault specs alone (E2E_FAULT_RUN=1), so their global fault rules never reach
- * another test and a failure elsewhere does not hide them. Exits non-zero when
- * either pass fails. A filtered run skips a pass it leaves without tests, and
- * fails when neither has any. `--ui` runs a single pass with the fault specs included.
+ * Runs in two passes with one run id: every project but `faults` (and
+ * `phone-webkit`, unless asked for), then the fault specs alone
+ * (E2E_FAULT_RUN=1), so their global fault rules never reach another test and a
+ * failure elsewhere does not hide them. Exits non-zero when either pass fails.
+ * A filtered run skips a pass it leaves without tests, and fails when neither
+ * has any. `--ui` runs a single pass with the fault specs included.
  */
 
 import { spawnSync } from 'node:child_process'

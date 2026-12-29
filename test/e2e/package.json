@@ -29,7 +29,7 @@
     "@core/integration-kit": "*",
     "@core/prettier-config": "*",
     "@lhci/cli": "0.16.1",
-    "@playwright/test": "^1.51.0",
+    "@playwright/test": "^1.64.0",
     "@types/node": "^22.0.0",
     "eslint": "^9.20.1"
   }
