@@ -357,8 +357,13 @@ function projectionFilter(
   return undefined
 }
 
+/** Carts, or one by id: the project's or the shopper's, of a Store or of the whole project */
+const CARTS = /^(?:\/in-store\/key=([^/]+))?\/(?:me\/)?carts(?:\/([^/]+))?$/
+
 type Query = Record<string, unknown>
 type Cart = {
+  /** The key of the Store it was made in; none for one made through the project's own carts */
+  store?: string
   version: number
   currency: string
   anonymousId?: string
@@ -481,6 +486,7 @@ function api(world: FakeWorld) {
     }
     return {
       id,
+      ...(found.store && { store: { typeId: 'store', key: found.store } }),
       version: found.version,
       anonymousId: found.anonymousId,
       customerId: found.customerId,
@@ -601,28 +607,47 @@ function api(world: FakeWorld) {
           ),
       }
     }
-    // `/me/carts` with a sign-in integration, `/carts` with the owner in the draft without one
-    if (method === 'POST' && /^\/(me\/)?carts$/.test(path)) {
-      const { currency, anonymousId, customerId } = body as Cart
-      const id = `cart-${carts.size + 1}`
-      carts.set(id, { version: 1, currency, anonymousId, customerId })
-      return cart(id)
-    }
-    match = /^\/(?:me\/)?carts\/([^/]+)$/.exec(path)
+    // `/me/carts` with a sign-in integration, `/carts` with the owner in the draft without one; both also in a Store
+    match = CARTS.exec(path)
     if (match && (method === 'GET' || method === 'POST')) {
-      const answer = cart(match[1]!)
-      if (method === 'POST') {
-        carts.get(match[1]!)!.version += 1
-        answer.version += 1
+      const [, inStore, id] = match
+      if (id) {
+        const answer = cart(id)
+        // As commercetools: a Store's carts hold none of another Store, nor one without a Store
+        if (inStore && carts.get(id)!.store !== inStore) {
+          throw new ApiError(404)
+        }
+        if (method === 'POST') {
+          carts.get(id)!.version += 1
+          answer.version += 1
+        }
+        return answer
       }
-      return answer
+      if (method === 'GET') {
+        const ids = [...carts.keys()].reverse()
+        return {
+          results: ids
+            .filter((key) => !inStore || carts.get(key)!.store === inStore)
+            .map(cart),
+        }
+      }
+      const { currency, anonymousId, customerId } = body as Cart
+      const created = `cart-${carts.size + 1}`
+      carts.set(created, {
+        store: inStore,
+        version: 1,
+        currency,
+        anonymousId,
+        customerId,
+      })
+      return cart(created)
     }
     throw unexpected(method, url)
   }
 }
 
 const statusOf = (method: string, path: string) =>
-  method === 'POST' && /^\/(me\/)?carts$/.test(path) ? 201 : 200
+  method === 'POST' && path.endsWith('/carts') ? 201 : 200
 
 const token = (access: string) =>
   Response.json({

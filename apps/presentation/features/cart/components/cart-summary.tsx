@@ -7,6 +7,7 @@ import { PromoCodeSection } from './promo-code-section'
 import { PriceRow } from './price-row'
 import { CartTotalDisplay } from './cart-total-display'
 import { Divider } from '@/components/ui/divider'
+import { FormattedPrice } from '@/components/ui/price/formatted-price'
 import { useTranslations, useLocale } from 'next-intl'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
@@ -34,6 +35,37 @@ export function CartSummary({
     : cart.shippingInfo?.price
   const discounts = summaryDiscounts(cart)
   const discountFractionDigits = cart.discountAmount?.fractionDigits ?? 2
+  // The discounts behind a row, by name; one without a name is only in the row's amount
+  const discountNames = (
+    target: 'items' | 'shipping' | 'total',
+    row: string
+  ) => {
+    const named = cart.discounts?.filter((d) => d.target === target && d.name)
+    return named?.length ? (
+      // Safari drops the list semantics of an unstyled list
+      <ul
+        role='list'
+        aria-label={row}
+        className='w-full pl-4 text-sm/[1.6] text-gray-600'
+      >
+        {named.map(({ id, name, amount }) => (
+          <li
+            key={id}
+            className='flex justify-between gap-4'
+          >
+            <span className='min-w-0 wrap-anywhere'>{name}</span>
+            <FormattedPrice
+              value={-amount.regularPriceInCents}
+              currency={amount.currency}
+              fractionDigits={amount.fractionDigits}
+              locale={locale}
+              className='shrink-0 text-inherit'
+            />
+          </li>
+        ))}
+      </ul>
+    ) : null
+  }
 
   const content = (
     <>
@@ -69,6 +101,7 @@ export function CartSummary({
               locale={locale}
             />
           )}
+          {discountNames('items', t('summary.discount'))}
           <PriceRow
             label={t('summary.shipping')}
             value={discounts.shipping?.price}
@@ -78,6 +111,7 @@ export function CartSummary({
             locale={locale}
             placeholder={t('summary.shippingAtCheckout')}
           />
+          {discountNames('shipping', t('summary.shipping'))}
           {/* After shipping: it comes off items and shipping together */}
           {discounts.onTotal > 0 && (
             <PriceRow
@@ -88,6 +122,7 @@ export function CartSummary({
               locale={locale}
             />
           )}
+          {discountNames('total', t('summary.orderDiscount'))}
         </div>
         <Divider />
         <CartTotalDisplay

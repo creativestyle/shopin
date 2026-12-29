@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import request from 'supertest'
 import { nestApp } from './support/nest-app.mjs'
 import { browser } from './support/browser.mjs'
+import { readyToPay } from './support/browser.mjs'
 import { refundsOf } from './support/mock-psp.mjs'
 
 process.env.MOCK_COMMERCE_TEST_HOOKS = 'true'
@@ -48,6 +49,7 @@ async function shopperWithTwo() {
     provider: 'mocked',
     paymentMethodName: 'Invoice',
   })
+  await readyToPay(shopper.send)
   const line = added.body.lineItems.find((l) => l.productId === productId)
   return { shopper, variantId, line: line.id }
 }
@@ -116,6 +118,12 @@ test(
 
     assert.equal(back.body.status, 'unordered')
     assert.equal(back.body.orderId, undefined)
+    const short = cart.lineItems.find(({ quantity }) => quantity === 2)
+    const refusal = {
+      reason: 'outOfStock',
+      details: { lines: [{ lineItemId: short.id, availableQuantity: 1 }] },
+    }
+    assert.deepEqual(back.body.refusal, refusal)
     // The provider's notification and a reload settle it once more, at once
     const [notified, reloaded] = await Promise.all([
       request(server()).post('/bff/payment/notify').send({ paymentId }),
@@ -123,6 +131,8 @@ test(
     ])
     assert.equal(notified.status, 204)
     assert.equal(reloaded.body.status, 'unordered')
+    // Refused for its mark this time, so the reason comes from the cart
+    assert.deepEqual(reloaded.body.refusal, refusal)
     assert.equal((await shopper.send('get', '/bff/cart')).body.id, cart.id)
     assert.deepEqual(refundsOf(paymentId), [
       { paymentId, cartId: cart.id, amount: cart.grandTotal, kind: 'refunded' },

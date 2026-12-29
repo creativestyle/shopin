@@ -1,7 +1,7 @@
 import { describe, it, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { ConfigService } from '@nestjs/config'
-import { isCommercetoolsRead } from '../http-client'
+import { commercetoolsTimeoutMs, isCommercetoolsRead } from '../http-client'
 import { ServerClientService } from '../server-client.service'
 import { createTokenClient } from '../token-client'
 import type { Client } from '../client'
@@ -22,6 +22,26 @@ describe('isCommercetoolsRead', () => {
   for (const [method, path, read] of cases) {
     it(`${method} ${path} is ${read ? 'a read' : 'a write'}`, () => {
       assert.equal(isCommercetoolsRead(API + path, { method }), read)
+    })
+  }
+})
+
+describe('commercetoolsTimeoutMs', () => {
+  const id = '5a1c1f0e-6d0f-4b43-9a5e-0a5b3f4c2d11'
+  const cases: [string, string, number][] = [
+    ['GET', `/p/carts/${id}?expand=x`, 3_000],
+    ['HEAD', '/p/in-store/key=eu/products/key=shirt', 3_000],
+    ['GET', '/p/product-projections?where=id%3D"1"', 7_000],
+    ['GET', '/p/in-store/key=eu/me/active-cart', 7_000],
+    ['GET', `/p/orders/order-number=${id}`, 7_000],
+    ['POST', '/p/products/search', 7_000],
+    ['POST', `/p/carts/${id}`, 10_000],
+    ['DELETE', `/p/carts/${id}?version=1`, 10_000],
+    ['POST', '/p/me/orders', 10_000],
+  ]
+  for (const [method, path, ms] of cases) {
+    it(`${method} ${path} gets ${ms} ms`, () => {
+      assert.equal(commercetoolsTimeoutMs(API + path, { method }), ms)
     })
   }
 })
