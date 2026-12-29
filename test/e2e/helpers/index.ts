@@ -33,7 +33,7 @@ import type { RecordedRequest } from '../mock-bff/server'
 // ─── Preview token helpers ────────────────────────────────────────────────────
 
 /**
- * Mints a valid preview token accepted by the presentation app.
+ * Mints a preview token the presentation app accepts; an expired one with a negative `maxAgeSec`.
  * Mirrors the createDraftToken() logic from @core/draft-token.
  */
 export function mintPreviewToken(

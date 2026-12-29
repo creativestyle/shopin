@@ -811,7 +811,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### helpers/index.ts
 
-- `mintPreviewToken(secret, maxAgeSec)` — Mints a valid preview token accepted by the presentation app. Mirrors the createDraftToken() logic from @core/draft-token.
+- `mintPreviewToken(secret, maxAgeSec)` — Mints a preview token the presentation app accepts; an expired one with a negative `maxAgeSec`. Mirrors the createDraftToken() logic from @core/draft-token.
 - `setPreviewCookie(context, token)` — Gives the browser a preview token cookie holding `token`, which may be stale or forged.
 - `previewCookies(context)` — The names of the preview session's cookies the browser holds: none, the token, its marker or both.
 - `setIntegrationsCookie(context, value, domain)` — Writes the integrations cookie in exactly the same format as the demo's /setup switcher (an encoded selection).

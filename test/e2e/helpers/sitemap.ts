@@ -47,7 +47,8 @@ export const SITEMAP_FOOTER = {
   ],
   legalLinks: [
     { label: 'Not indexed', url: '/en/not-indexed', noIndex: true },
-    { label: 'Other host', url: 'https://other.example/about-us' },
+    // A path of its own: at a listed one, a missing host check would go unnoticed
+    { label: 'Other host', url: 'https://other.example/other-host' },
   ],
 }
 
