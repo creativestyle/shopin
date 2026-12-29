@@ -14,6 +14,7 @@ import {
 } from './config'
 import { READY_PATH } from './fault-proxy/server'
 import { journeyStorageState } from './journeys/support/cookies'
+import { LOCALE } from './journeys/support/i18n'
 import { resolveIntegrations } from './stack/integration-choice'
 
 // One id per run, inherited by the workers: data a test creates carries it
@@ -45,7 +46,7 @@ const platformStorageState = journeyStorageState(APP_BASE)
 // Journey and smoke specs: black-box against STOREFRONT_URL and BFF_URL
 const journeyUse = {
   baseURL: STOREFRONT_URL,
-  locale: process.env.E2E_LOCALE ?? 'en-US',
+  locale: LOCALE,
   timezoneId: 'Europe/Berlin',
   storageState: journeyStorageState(STOREFRONT_URL),
   // Marks the run as synthetic traffic: tagged in logs and spans, kept out of the data layer
@@ -112,6 +113,7 @@ export default defineConfig({
           'html',
           {
             open: 'never',
+            title: `E2E in ${LOCALE}${isFaultRun ? ' (fault specs)' : ''}`,
             outputFolder: isFaultRun
               ? 'playwright-report/faults'
               : 'playwright-report',

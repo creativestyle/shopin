@@ -194,8 +194,11 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       # Mock data source for every category: no credentials, no outside service
+      # The demo-removed leg runs in German: it builds the same config as the shop leg, which runs in English
       - name: Run E2E suite
         run: npm run ${{ matrix.leg == 'demo' && 'e2e:demo' || 'e2e' }}
+        env:
+          E2E_LOCALE: ${{ matrix.leg == 'demo-removed' && 'de-DE' || 'en-US' }}
 
       - name: Upload report and traces
         if: ${{ !cancelled() }}
