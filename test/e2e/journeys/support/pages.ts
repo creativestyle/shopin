@@ -1088,16 +1088,22 @@ export async function retrySiteErrorPage(page: Page) {
   )
 }
 
-/** Checks the site error page speaks the language of the run: its document language, its heading and its retry. */
-export async function expectSiteErrorPageTranslated(page: Page) {
-  const [language] = LOCALE.split('-')
+/** Checks the site error page speaks the language `locale`: its document language, its heading and its retry. */
+export async function expectSiteErrorPageTranslated(
+  page: Page,
+  locale: Locale
+) {
+  const [language] = locale.split('-')
   await expect(page.locator('html')).toHaveAttribute(
     'lang',
     new RegExp(`^${language}\\b`)
   )
-  const [sentence] = t('common.errors.internalServerError').split('.')
+  const title = t('common.errors.internalServerError', {}, locale)
+  const [sentence] = title.split('.')
   await expect(siteErrorPage.heading(page)).toHaveText(startsWith(sentence))
-  await expect(siteErrorPage.retry(page)).toHaveText(t('common.retry'))
+  await expect(siteErrorPage.retry(page)).toHaveText(
+    t('common.retry', {}, locale)
+  )
 }
 
 /** Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. */

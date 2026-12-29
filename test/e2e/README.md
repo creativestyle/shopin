@@ -132,4 +132,4 @@ kB is 1000 bytes; sizes are gzipped by the check itself, so the server's compres
 
 ISR caching only works in a production build. Running against `next dev` would make all ISR tests meaningless.
 
-Built servers are **reused across local runs**. `globalSetup` calls `/api/e2e/revalidate` before each run, which hard-expires all Data Cache entries (both in-memory and on-disk) so platform specs always start cold.
+Built servers are **reused across local runs**. `globalSetup` calls `/api/e2e/revalidate` before each run, which hard-expires the cached BFF answers (both in-memory and on-disk) so platform specs always start cold. The store config and the translations stay cached; `?everything` expires them too.

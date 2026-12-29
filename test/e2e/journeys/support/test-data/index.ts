@@ -198,6 +198,7 @@ export const ROUTES = {
     TEST_DATA.lastUnitProductPath && localePath(TEST_DATA.lastUnitProductPath),
   /** Pages of `OTHER_LOCALE`, where a language switch leads. */
   otherLocale: {
+    home: localePath('/', OTHER_LOCALE),
     category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),
     cart: localePath('/cart', OTHER_LOCALE),
     localizedProduct: localePath(

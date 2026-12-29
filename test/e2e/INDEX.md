@@ -130,8 +130,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Checkout steps the BFF fails**
   - a ${step} address that is not saved says so and keeps what was entered, and is saved once the BFF answers and the shopper continues
   - ${methods} that do not load show their message, and are offered once the BFF answers and the shopper reloads
-  - a step whose server gets no answer about the cart shows the checkout error page, and its retry shows the step once the BFF answers
-  - the checkout error page leads back to the cart, which shows its line once the BFF answers
+  - a step whose server gets no answer about the cart shows the checkout error page, which links the cart, and its retry shows the step once the BFF answers
+  - a step whose cart the BFF fails leads to the cart, which says it could not be loaded, and shows its line once the BFF answers and the shopper reloads
 
 #### journeys/checkout/guest-checkout.spec.ts
 
@@ -524,7 +524,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `siteErrorPage`: `heading`, `retry` — The page shown in place of the whole site when its layout cannot be built: a heading and one button.
 - `openSiteErrorPage(page, path)` — Opens a route whose layout the storefront cannot build and checks it answers 500 with the site error page: no header, one button.
 - `retrySiteErrorPage(page)` — Presses the site error page's retry for some seconds, until the header shows the shop is back.
-- `expectSiteErrorPageTranslated(page)` — Checks the site error page speaks the language of the run: its document language, its heading and its retry.
+- `expectSiteErrorPageTranslated(page, locale)` — Checks the site error page speaks the language `locale`: its document language, its heading and its retry.
 - `retryWithoutReload(page, faults, route, rendered)` — Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear.
 - `textWithoutProductNames(page)` _(this file only)_ — The page's rendered text without the names of the products it links: the mock names a cart line by its product id, which reads like a correlation id and can hold a status.
 - `expectNoTechnicalDetail(page, status)` — Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id.

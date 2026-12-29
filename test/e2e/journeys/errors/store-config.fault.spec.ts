@@ -14,7 +14,7 @@ import {
   openSiteErrorPage,
   retrySiteErrorPage,
 } from '../support/pages'
-import { LOCALE } from '../support/i18n'
+import { OTHER_LOCALE } from '../support/i18n'
 import { BFF_ROUTES, ROUTES } from '../support/test-data'
 
 const TAGS = ['@desktop', '@priority-high', '@unverified']
@@ -78,13 +78,14 @@ test.describe(
         },
       },
       async ({ page }) => {
-        await openSiteErrorPage(page, ROUTES.home)
+        // The other language, so that a run in English checks German
+        await openSiteErrorPage(page, ROUTES.otherLocale.home)
         test.fail(
-          LOCALE !== 'en-US',
+          OTHER_LOCALE !== 'en-US',
           'app/global-error.tsx is hard-coded English'
         )
 
-        await expectSiteErrorPageTranslated(page)
+        await expectSiteErrorPageTranslated(page, OTHER_LOCALE)
       }
     )
   }
