@@ -1017,6 +1017,12 @@ export const addToCartDialog = {
           ? tPattern('cart.titleWithCount')
           : t('cart.titleWithCount', { count }),
     }),
+  /** The part of the sheet that scrolls, a stop for the keyboard. */
+  content: (page: Page) =>
+    addToCartDialog.dialog(page).getByRole('region', {
+      name: t('common.scrollableDialogContent'),
+      exact: true,
+    }),
   goToCart: (page: Page) =>
     addToCartDialog
       .dialog(page)
@@ -2266,6 +2272,12 @@ export const checkoutPages = {
   /** The product links of the summary, one per cart line. */
   orderSummaryItems: (page: Page) =>
     checkoutPages.orderSummary(page).getByRole('link'),
+  /** The summary's list of products, which scrolls and is a stop for the keyboard (desktop). */
+  orderSummaryList: (page: Page) =>
+    checkoutPages.orderSummary(page).getByRole('region', {
+      name: t('common.products'),
+      exact: true,
+    }),
   /** The button that shows the `count` lines a long summary holds back at first (desktop). */
   showMoreItems: (page: Page, count: number) =>
     checkoutPages.orderSummary(page).getByRole('button', {

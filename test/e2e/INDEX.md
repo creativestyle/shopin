@@ -47,6 +47,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - the phone menu's entries and buttons show a focus indicator
   - an open phone-menu accordion's first and last links show a focus indicator
   - the cart's quantity buttons and promo code field show a focus indicator
+  - the scrolling content of the add-to-cart sheet shows a focus indicator
+  - the checkout summary's scrolling product list shows a focus indicator
   - an applied promo code's Remove button shows a focus indicator after a reload
   - in forced colours, a ring over an image keeps two colours, in the light and the dark palette
   - in forced colours, a quantity button and a form field keep a focus indicator
@@ -518,7 +520,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
 - `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
 - `readOnlyCartLine(scope)` — The product name of the only line of the cart shown inside `scope`.
-- `addToCartDialog`: `dialog`, `goToCart` — The sheet that opens after adding to the cart, titled with the cart's item count.
+- `addToCartDialog`: `dialog`, `content`, `goToCart` — The sheet that opens after adding to the cart, titled with the cart's item count.
 - `galleryDialog`: `dialog`, `close`, `shownThumbnail`, `thumbnail` — The product gallery full screen: the image shown, a thumbnail per image and a close button.
 - `searchPopup`: `opener`, `dialog`, `input`, `suggestions`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
 - `openSearch(page, locale)` — Opens the header search.
@@ -596,7 +598,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectDefaultAddress(page, address)` — Checks a saved address's card says it is the default shipping and billing address.
 - `deleteSavedAddress(page, address)` — Deletes a saved address from its card, confirming the delete, and waits for the card to go.
 - `changePassword(page, currentPassword, newPassword)` — Changes the password on My Data's password section; the storefront then signs the customer out to sign-in.
-- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`, `showMoreItems`, `scrollToLastItem`, `summaryDiscountedShipping`, `summaryEarlierShipping`, `summaryReducedShipping`, `quantityAboveStockMessage`
+- `checkoutPages`: `step`, `activeStep`, `paymentReturnHeading`, `paymentProcessing`, `paymentPending`, `orderAsGuest`, `continueTo`, `savedAddress`, `sameAsBilling`, `deliveryMethod`, `paymentMethod`, `acceptTerms`, `buyNow`, `doneStepDetail`, `editStep`, `paymentFailedMessage`, `orderSummary`, `orderSummaryItems`, `orderSummaryList`, `showMoreItems`, `scrollToLastItem`, `summaryDiscountedShipping`, `summaryEarlierShipping`, `summaryReducedShipping`, `quantityAboveStockMessage`
 - `shippingSplitForm`: `toggle`, `address`, `enterAddress`, `addressSheet`, `useAddress`, `quantity`, `quantities`, `setQuantity`, `deliveryMethod` — The shipping step's split over several addresses: per address, where it goes and how many of each line.
 - `readSplitLineName(page)` — Reads the name the split form gives the cart's only line, from its quantity switcher for address 1.
 - `expectDiscountedCheckoutShipping(page, { price, reducedPrice })` — Checks, retrying, that the checkout summary strikes through `price` and charges `reducedPrice` for shipping (cents).

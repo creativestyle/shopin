@@ -71,7 +71,7 @@ export function CartPreview({
       {hasScroll && scrollRef && sentinelRef ? (
         <div
           ref={scrollRef}
-          className='flex-1 overflow-y-auto px-6 focus:outline-none focus-visible:shadow-[inset_0_0_3px_rgba(0,0,0,0.3)]'
+          className='flex-1 overflow-y-auto px-6 outline-none focus-visible:focus-ring-inset'
           {...(isDesktop && {
             'tabIndex': 0,
             'role': 'region',

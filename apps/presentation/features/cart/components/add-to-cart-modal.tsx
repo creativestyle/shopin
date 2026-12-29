@@ -74,7 +74,7 @@ export function AddToCartModal({
           tabIndex={0}
           role='region'
           aria-label={tCommon('scrollableDialogContent')}
-          className='flex flex-1 flex-col overflow-y-auto p-4 focus:outline-none focus-visible:shadow-[inset_0_0_3px_rgba(0,0,0,0.3)]'
+          className='flex flex-1 flex-col overflow-y-auto p-4 outline-none focus-visible:focus-ring-inset'
         >
           {/* Doubles as the dialog description so the confirmation is announced on open. */}
           <SheetDescription

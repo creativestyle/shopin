@@ -16,11 +16,13 @@ import { expect, SIGNS_IN, signedInTest, test } from '../support/fixtures'
 import { LOCALE } from '../support/i18n'
 import {
   accountPages,
+  addToCartDialog,
   applyPromoCode,
   authPages,
   carousel,
   cartPage,
   categoryPage,
+  checkoutPages,
   contentTeasers,
   cookiePreferences,
   focusedIn,
@@ -468,6 +470,30 @@ test.describe('Keyboard focus indicator', { tag: '@accessibility' }, () => {
         await tabTo(control)
         await expectVisibleFocusIndicator(control)
       }
+    }
+  )
+
+  test(
+    'the scrolling content of the add-to-cart sheet shows a focus indicator',
+    { tag: TAGS },
+    async ({ page }) => {
+      await addProductToCart(page)
+      await expect(addToCartDialog.dialog(page, 1)).toBeVisible()
+      await tabTo(addToCartDialog.content(page))
+
+      await expectVisibleFocusIndicator(addToCartDialog.content(page))
+    }
+  )
+
+  test(
+    "the checkout summary's scrolling product list shows a focus indicator",
+    { tag: DESKTOP_TAGS },
+    async ({ page }) => {
+      await addProductToCart(page)
+      await openRoute(page, ROUTES.checkoutStep('billing'))
+      await tabTo(checkoutPages.orderSummaryList(page))
+
+      await expectVisibleFocusIndicator(checkoutPages.orderSummaryList(page))
     }
   )
 
