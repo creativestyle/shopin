@@ -173,6 +173,7 @@
       "about": "Über dieses Produkt"
     },
     "details": "Details",
+    "attributes": "Eigenschaften",
     "optionChanged": "{option} geändert zu {value}",
     "optionOutOfStock": "{value}, nicht vorrätig"
   },
