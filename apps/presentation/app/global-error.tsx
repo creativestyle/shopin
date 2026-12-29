@@ -1,9 +1,12 @@
 'use client'
 
-import { useTransition } from 'react'
+import { useEffect, useRef, useTransition } from 'react'
 import { usePathname } from 'next/navigation'
 import { urlPrefixToRfc } from '@config/constants/i18n'
 import { SITE_ERROR_TEXT } from '@core/i18n/site-error'
+import { MAIN_CONTENT_ID } from '@/components/layout/page-shell'
+import { SITE_NAME } from '@/features/seo/site-metadata'
+import { focusFellToPage } from '@/lib/focus'
 import { RootFallbackShell } from './root-fallback-shell'
 
 /**
@@ -21,12 +24,23 @@ export default function GlobalError({
   retry: () => void
 }) {
   const [isPending, startTransition] = useTransition()
+  const retried = useRef(false)
   const language = urlPrefixToRfc(usePathname().split('/')[1] ?? '')
   const text = SITE_ERROR_TEXT[language]
 
+  // A retry that loads the page unmounts this one: hand focus to the main content
+  useEffect(
+    () => () => {
+      if (retried.current && focusFellToPage()) {
+        document.getElementById(MAIN_CONTENT_ID)?.focus()
+      }
+    },
+    []
+  )
+
   return (
     <RootFallbackShell lang={language}>
-      <title>{text.title}</title>
+      <title>{`${text.title} | ${SITE_NAME}`}</title>
       <h1 id='site-error'>{text.title}</h1>
       {/* A failed retry mounts this page anew: the button takes the focus back, read with the heading */}
       <button
@@ -36,12 +50,19 @@ export default function GlobalError({
         aria-busy={isPending}
         onClick={() => {
           if (!isPending) {
+            retried.current = true
             startTransition(retry)
           }
         }}
       >
         {isPending ? text.retrying : text.retry}
       </button>
+      <p
+        role='status'
+        className='fallback-status'
+      >
+        {isPending ? text.retrying : null}
+      </p>
     </RootFallbackShell>
   )
 }

@@ -11,6 +11,8 @@ import userEvent from '@testing-library/user-event'
 import enUS from '@core/i18n/en-US.json'
 import deDE from '@core/i18n/de-DE.json'
 import { listLocales, type SupportedLocale } from '@config/constants'
+import { MAIN_CONTENT_ID } from '@/components/layout/page-shell'
+import { SITE_NAME } from '@/features/seo/site-metadata'
 import GlobalError from '../global-error'
 
 let mockPathname = '/'
@@ -94,12 +96,14 @@ describe('GlobalError', () => {
     await user.click(button)
     expect(button).toHaveTextContent('Trying again...')
     expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('Trying again...')
     await user.click(button)
     expect(mockRetry).toHaveBeenCalledTimes(1)
 
     await act(async () => finish())
     expect(button).toHaveTextContent('Try again')
     expect(button).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('gives the button the focus, described by the heading, also after a failed retry mounted the page anew', async () => {
@@ -122,6 +126,29 @@ describe('GlobalError', () => {
     expect(screen.getByRole('button')).toHaveAccessibleDescription(
       enUS.common.errors.internalServerError
     )
+  })
+
+  it('hands the focus to the main content once a retry loads the page', async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderPage(
+      <GlobalError
+        error={new Error('boom')}
+        retry={mockRetry}
+      />
+    )
+    await user.click(screen.getByRole('button'))
+
+    rerender(
+      <html>
+        <body>
+          <main
+            id={MAIN_CONTENT_ID}
+            tabIndex={-1}
+          />
+        </body>
+      </html>
+    )
+    expect(screen.getByRole('main')).toHaveFocus()
   })
 })
 
@@ -158,22 +185,26 @@ describe('GlobalError language', () => {
     async (pathname, language) => {
       const user = userEvent.setup()
       mockPathname = pathname
+      let finish = () => {}
       renderPage(
         <GlobalError
           error={new Error('boom')}
-          retry={() => new Promise<void>(() => {})}
+          retry={() => new Promise<void>((resolve) => (finish = resolve))}
         />
       )
 
       const { common } = messages[language]
       const title = common.errors.internalServerError
       expect(document.documentElement).toHaveAttribute('lang', language)
-      expect(document.title).toBe(title)
+      expect(document.title).toBe(`${title} | ${SITE_NAME}`)
       expect(screen.getByRole('heading')).toHaveTextContent(title)
       expect(screen.getByRole('button')).toHaveAccessibleName(common.retry)
       await user.click(screen.getByRole('button'))
       expect(screen.getByRole('button')).toHaveAccessibleName(common.retrying)
+      expect(screen.getByRole('status')).toHaveTextContent(common.retrying)
       expect(global.fetch).not.toHaveBeenCalled()
+      // React carries a pending action over to the next test
+      await act(async () => finish())
     }
   )
 })

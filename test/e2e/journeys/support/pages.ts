@@ -1090,7 +1090,7 @@ export async function retrySiteErrorPageInVain(page: Page, faults: FaultProxy) {
   await expect(siteErrorPage.retry(page)).toBeFocused()
 }
 
-/** Delays `route` by 1 s, presses the site error page's retry once, checks it shows it is in progress, and waits for the header of the shop. */
+/** Delays `route` by 1 s, presses the site error page's retry once, checks it shows it is in progress, waits for the header of the shop, and checks focus moved to the main content. */
 export async function retrySiteErrorPage(
   page: Page,
   faults: FaultProxy,
@@ -1103,13 +1103,14 @@ export async function retrySiteErrorPage(
     'true'
   )
   await expect(mainNavigation.logo(page)).toBeVisible()
+  await expect(layout.main(page)).toBeFocused()
 }
 
 /** Checks the site error page speaks the language of the run: its document language, its title, its heading and its retry. */
 export async function expectSiteErrorPageTranslated(page: Page) {
   const title = t('common.errors.internalServerError')
   await expect(page.locator('html')).toHaveAttribute('lang', LOCALE)
-  await expect(page).toHaveTitle(title)
+  await expect(page).toHaveTitle(pageTitle(title))
   await expect(siteErrorPage.heading(page)).toHaveText(title)
   await expect(siteErrorPage.retry(page)).toHaveText(t('common.retry'))
 }
