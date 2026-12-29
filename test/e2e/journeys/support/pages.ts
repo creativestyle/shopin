@@ -69,6 +69,41 @@ export const layout = {
   canonical: (page: Page) => page.locator('link[rel="canonical"]'),
 }
 
+/** The global messages, bottom right: a region named with its shortcut, each message a list item that takes focus. */
+export const globalMessages = {
+  region: (page: Page) =>
+    page.getByRole('region', { name: tPattern('common.messages.region') }),
+  message: (page: Page, text: string) =>
+    globalMessages.region(page).getByRole('listitem').filter({ hasText: text }),
+  close: (page: Page, text: string) =>
+    globalMessages
+      .message(page, text)
+      .getByRole('button', { name: t('common.close'), exact: true }),
+  /** The line naming the shortcut, shown to a keyboard user. */
+  shortcutHint: (page: Page, text: string) =>
+    globalMessages
+      .message(page, text)
+      .getByText(tPattern('common.messages.shortcutHint')),
+}
+
+/** Longer than any global message stays by itself: an error's 15 s. */
+const MESSAGE_TIME_MS = 16_000
+
+/** Presses the shortcut that moves focus to the newest global message. */
+export async function goToNewestMessage(page: Page) {
+  await page.keyboard.press('Alt+T')
+}
+
+/** Lets more time pass than a global message stays by itself, on the clock the test installed first (page.clock.install()). */
+export async function outlastMessages(page: Page) {
+  await page.clock.fastForward(MESSAGE_TIME_MS)
+}
+
+/** Moves the mouse to the page's top left corner, off the global messages. */
+export async function movePointerOffMessages(page: Page) {
+  await page.mouse.move(0, 0)
+}
+
 /** Opens a route with `x-forwarded-host` set to `host` on every request, as openRoute does, and returns the page response's headers. */
 export async function openForwardedFor(page: Page, path: string, host: string) {
   await page.setExtraHTTPHeaders({ 'x-forwarded-host': host })
@@ -1418,25 +1453,34 @@ async function waitForBffQuery(page: Page, route: string) {
   await expect
     .poll(
       () =>
-        page.evaluate(
-          (route) =>
-            performance
-              .getEntriesByType('resource')
-              .some(({ name }) => new URL(name).pathname.endsWith(route)),
-          route
-        ),
+        page.evaluate((route) => {
+          // Through an observer: under page.clock, performance.getEntriesByType() returns nothing
+          const observer = new PerformanceObserver(() => {})
+          observer.observe({ type: 'resource', buffered: true })
+          const entries = observer.takeRecords()
+          observer.disconnect()
+          return entries.some(({ name }) =>
+            new URL(name).pathname.endsWith(route)
+          )
+        }, route),
       { message: `the page's ${route} query` }
     )
     .toBe(true)
 }
 
-/** Taps the heart of a product the page lists and waits until the wishlist holds it. */
-export async function saveToWishlist(page: Page, name: string) {
+/** Taps the heart of a product the page lists (`withKeyboard`: presses Enter on it) and waits until the wishlist holds it. */
+export async function saveToWishlist(
+  page: Page,
+  name: string,
+  { withKeyboard = false }: { withKeyboard?: boolean } = {}
+) {
   const heart = productCards.wishlistToggle(layout.main(page), name)
   await expect(heart).toHaveAttribute('aria-pressed', 'false')
   // The heart is server-rendered: a tap before React runs is lost, one after it is handled or replayed
   await waitForBffQuery(page, '/wishlist')
-  await sendsToBff(page, 'POST', '/wishlist/items', () => heart.click())
+  await sendsToBff(page, 'POST', '/wishlist/items', () =>
+    withKeyboard ? heart.press('Enter') : heart.click()
+  )
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
 }
 
@@ -1654,11 +1698,9 @@ export const accountPages = {
   overviewHeading: (page: Page) =>
     h1(page, tPattern('account.myAccount.overviewWelcomeMessage')),
   ordersHeading: (page: Page) => h1(page, t('account.myAccount.ordersLabel')),
-  /** What the toast after a sign-out says when the BFF serves no sign-in. */
+  /** The message after a sign-out when the BFF serves no sign-in. */
   accountsUnavailable: (page: Page) =>
-    page.getByText(t('account.myAccount.accountsUnavailable'), {
-      exact: true,
-    }),
+    globalMessages.message(page, t('account.myAccount.accountsUnavailable')),
   logout: (page: Page) =>
     layout.main(page).getByRole('button', {
       name: t('account.myAccount.logout'),
@@ -1880,6 +1922,12 @@ export const addressBook = {
       name: t(`account.myAccount.addresses.setDefault${kind}`),
       exact: true,
     }),
+  /** The edit sheet's button that makes its address the default one of this kind. */
+  setDefaultIn: (sheet: Locator, kind: DefaultKind) =>
+    sheet.getByRole('button', {
+      name: t(`account.myAccount.addresses.setDefault${kind}`),
+      exact: true,
+    }),
   /** The card's badge saying the address is the default one of this kind. */
   isDefault: (page: Page, address: Address, kind: DefaultKind) =>
     addressBook.card(page, address).getByRole('button', {
@@ -2026,11 +2074,9 @@ export const checkoutPages = {
       name: `${t('checkout.complete.edit')} ${t(`checkout.steps.${step}.title`)}`,
       exact: true,
     }),
-  /** The error toast the payment step shows after a declined or cancelled payment. */
+  /** The error message the payment step shows after a declined or cancelled payment. */
   paymentFailedMessage: (page: Page) =>
-    page.getByRole('alert').filter({
-      has: page.getByText(t('checkout.paymentFailure'), { exact: true }),
-    }),
+    globalMessages.message(page, t('checkout.paymentFailure')),
   /** The cart summary beside the steps. */
   orderSummary: (page: Page) =>
     page.getByRole('region', { name: t('cart.summary.title'), exact: true }),
@@ -2056,11 +2102,9 @@ export const checkoutPages = {
   /** The reduced shipping price in the summary's discounted shipping row. */
   summaryReducedShipping: (page: Page) =>
     checkoutPages.summaryDiscountedShipping(page).getByRole('insertion'),
-  /** The toast naming the lines the cart asks for more of than there is in stock, after Buy now. */
+  /** The message naming the lines the cart asks for more of than there is in stock, after Buy now. */
   quantityAboveStockMessage: (page: Page, items: string) =>
-    page
-      .getByRole('status')
-      .filter({ hasText: t('checkout.quantityAboveStock', { items }) }),
+    globalMessages.message(page, t('checkout.quantityAboveStock', { items })),
 }
 
 /** The shipping step's split over several addresses: per address, where it goes and how many of each line. */

@@ -48,6 +48,10 @@
     "logoHomeLink": "SHOPIN - Startseite",
     "close": "Schließen",
     "goBack": "Zurück",
+    "messages": {
+      "region": "Meldungen ({shortcut})",
+      "shortcutHint": "Mit {shortcut} gelangen Sie zu den Meldungen"
+    },
     "searchPlaceholder": "Wonach suchen Sie?",
     "search": "Suche",
     "submitSearch": "Suche abschicken",

@@ -4,7 +4,7 @@ import { createNavigation } from '@storybook/nextjs/navigation.mock'
 import { createRouter } from '@storybook/nextjs/router.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NextIntlClientProvider } from 'next-intl'
-import { Toaster } from 'sonner'
+import { Toaster } from '@/components/ui/toaster'
 import defaultMessages from '../../../core/i18n/en-US.json'
 import '../src/style.css'
 

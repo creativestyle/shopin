@@ -118,6 +118,22 @@ describe('Toast Component', () => {
       expect(screen.getByRole('button', { name: /close/i })).toBeInTheDocument()
     })
 
+    it('puts only its text in its live region, not the close button', () => {
+      render(<Toast critical>Critical message</Toast>)
+
+      const alert = screen.getByRole('alert')
+      expect(alert.textContent).toBe('Critical message')
+      expect(alert).not.toContainElement(
+        screen.getByRole('button', { name: /close/i })
+      )
+    })
+
+    it('keeps its live region mounted while it has no text, so text added later is announced', () => {
+      render(<Toast>{null}</Toast>)
+
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    })
+
     it('renders without close button when withCloseButton is false', () => {
       render(<Toast withCloseButton={false}>Message without close</Toast>)
 
@@ -128,9 +144,20 @@ describe('Toast Component', () => {
   })
 
   describe('Toast functions', () => {
-    it('addToast calls sonner toast.custom with correct parameters', () => {
-      const mockToast = sonnerToast as jest.Mocked<typeof sonnerToast>
+    const mockToast = sonnerToast as jest.Mocked<typeof sonnerToast>
 
+    /** The message addToast hands sonner, rendered for an id, and sonner's options. */
+    const added = () => {
+      const [render, options] = mockToast.custom.mock.calls[0]
+      return {
+        message: render('sonner-id') as React.ReactElement<
+          React.ComponentProps<typeof Toast>
+        >,
+        options,
+      }
+    }
+
+    it('addToast hands sonner the message without sonner timing it out', () => {
       addToast({
         id: 'test-id',
         type: 'success',
@@ -142,10 +169,40 @@ describe('Toast Component', () => {
 
       expect(mockToast.custom).toHaveBeenCalledWith(expect.any(Function), {
         id: 'test-id',
-        duration: 5000,
+        duration: Infinity,
         onDismiss: expect.any(Function),
-        onAutoClose: expect.any(Function),
       })
+      expect(added().message.props).toMatchObject({
+        id: 'test-id',
+        type: 'success',
+        duration: 5000,
+        children: 'Test message',
+      })
+    })
+
+    it('reports a message that closed by itself as auto-closed, not as dismissed', () => {
+      const onDismiss = jest.fn()
+      const onAutoClose = jest.fn()
+      addToast({ children: 'Test message', onDismiss, onAutoClose })
+      const { message, options } = added()
+
+      message.props.onAutoClose?.()
+      // sonner reports every close as a dismissal
+      options?.onDismiss?.(undefined as never)
+
+      expect(onAutoClose).toHaveBeenCalledTimes(1)
+      expect(onDismiss).not.toHaveBeenCalled()
+    })
+
+    it('reports a message the shopper closed as dismissed', () => {
+      const onDismiss = jest.fn()
+      const onAutoClose = jest.fn()
+      addToast({ children: 'Test message', onDismiss, onAutoClose })
+
+      added().options?.onDismiss?.(undefined as never)
+
+      expect(onDismiss).toHaveBeenCalledTimes(1)
+      expect(onAutoClose).not.toHaveBeenCalled()
     })
 
     it('addToast returns null when no children provided', () => {
@@ -158,48 +215,30 @@ describe('Toast Component', () => {
     })
 
     it('addToast uses default duration for error type', () => {
-      const mockToast = sonnerToast as jest.Mocked<typeof sonnerToast>
-
       addToast({
         type: 'error',
         children: 'Error message',
       })
 
-      expect(mockToast.custom).toHaveBeenCalledWith(
-        expect.any(Function),
-        expect.objectContaining({
-          duration: 15000,
-        })
-      )
+      expect(added().message.props.duration).toBe(15000)
     })
 
     it('addToast uses default duration for non-error type', () => {
-      const mockToast = sonnerToast as jest.Mocked<typeof sonnerToast>
-
       addToast({
         type: 'info',
         children: 'Info message',
       })
 
-      expect(mockToast.custom).toHaveBeenCalledWith(
-        expect.any(Function),
-        expect.objectContaining({
-          duration: 7000,
-        })
-      )
+      expect(added().message.props.duration).toBe(7000)
     })
 
     it('dismissToastById calls sonner toast.dismiss with id', () => {
-      const mockToast = sonnerToast as jest.Mocked<typeof sonnerToast>
-
       dismissToastById('test-id')
 
       expect(mockToast.dismiss).toHaveBeenCalledWith('test-id')
     })
 
     it('dismissAllToasts calls sonner toast.dismiss without parameters', () => {
-      const mockToast = sonnerToast as jest.Mocked<typeof sonnerToast>
-
       dismissAllToasts()
 
       expect(mockToast.dismiss).toHaveBeenCalledWith()

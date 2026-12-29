@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import HeartIcon from '@/public/icons/heart.svg'
 import HeartFilledIcon from '@/public/icons/heart-filled.svg'
@@ -36,6 +36,7 @@ export function WishlistToggleButton({
   const wishlistKey = getWishlistItemKey(productId, variantId)
   const isInWishlistOnServer = productKeys.has(wishlistKey)
   const [isInWishlist, setIsInWishlist] = useState(isInWishlistOnServer)
+  const saving = useRef(false)
 
   // Sync local state when server state changes (adjusting state during render)
   const [prevIsInWishlistOnServer, setPrevIsInWishlistOnServer] =
@@ -52,16 +53,19 @@ export function WishlistToggleButton({
     }
 
     const isPending = isAddingToWishlist || isRemovingFromWishlist
-    if (isPending) {
+    if (isPending || saving.current) {
       return
     }
 
+    saving.current = true
     const previousState = isInWishlist
     try {
       setIsInWishlist(!previousState)
       await toggleWishlist(productId, previousState, variantId)
     } catch {
       setIsInWishlist(previousState)
+    } finally {
+      saving.current = false
     }
   }
 
@@ -80,7 +84,8 @@ export function WishlistToggleButton({
           className
         )}
         onClick={handleClick}
-        disabled={isPending}
+        // Not disabled: the pressed heart keeps keyboard focus, and presses meanwhile are ignored
+        aria-disabled={isPending || undefined}
         aria-pressed={isInWishlist}
         aria-label={
           isInWishlist ? t('wishlistRemoveAria') : t('wishlistSaveAria')
@@ -101,7 +106,7 @@ export function WishlistToggleButton({
       scheme='black'
       variant='tertiary'
       onClick={() => handleClick()}
-      disabled={isPending}
+      aria-disabled={isPending || undefined}
       className={className}
       aria-pressed={isInWishlist}
       aria-label={

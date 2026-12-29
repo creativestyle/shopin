@@ -10,6 +10,7 @@ import CheckmarkIcon from '@/public/icons/checkmark.svg'
 import CloseIcon from '@/public/icons/close.svg'
 import NotificationIcon from '@/public/icons/notification.svg'
 import { Button } from './button'
+import { useToasterMessage } from './toaster'
 
 interface ToastProps {
   id?: string | number
@@ -60,25 +61,40 @@ const toastConfig: Record<
   },
 }
 
+let shownMessages = 0
+
 function addToast({ children, ...toast }: React.PropsWithChildren<ToastProps>) {
   if (!children) {
     return null
   }
 
+  let autoClosed = false
+  const shown = ++shownMessages
   return sonnerToast.custom(
     (id) => (
       <Toast
+        // A new key each time: a message shown again under its id starts its time and announcement over
+        key={shown}
         id={id}
         {...toast}
+        duration={toast.duration ?? (toast.type === 'error' ? 15000 : 7000)}
+        onAutoClose={() => {
+          autoClosed = true
+          toast.onAutoClose?.()
+        }}
       >
         {children}
       </Toast>
     ),
     {
       ...(toast.id ? { id: toast.id } : {}),
-      duration: toast.duration ?? (toast.type === 'error' ? 15000 : 7000),
-      onDismiss: toast.onDismiss,
-      onAutoClose: toast.onAutoClose,
+      // The Toast times itself out: sonner's timer runs on while a message has focus
+      duration: Infinity,
+      onDismiss: () => {
+        if (!autoClosed) {
+          toast.onDismiss?.()
+        }
+      },
     }
   )
 }
@@ -92,7 +108,7 @@ function dismissAllToasts() {
 }
 
 const types = cva(
-  'flex w-full items-center rounded-lg p-4 sm:max-w-96 sm:min-w-50',
+  'flex w-full items-center gap-3 rounded-lg p-4 sm:max-w-96 sm:min-w-50',
   {
     variants: {
       type: Object.fromEntries(
@@ -111,9 +127,11 @@ const types = cva(
 function Toast({
   type = 'info',
   id,
+  duration,
   critical,
   withIcon = true,
   withCloseButton = true,
+  onAutoClose,
   className,
   children,
 }: React.PropsWithChildren<ToastProps>) {
@@ -121,13 +139,35 @@ function Toast({
   const { icon: IconComponent, iconColorClass } = toastConfig[type ?? 'info']
   // Errors interrupt the screen reader, everything else waits its turn
   const isCritical = critical ?? type === 'error'
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  const textRef = React.useRef<HTMLDivElement>(null)
+  const message = useToasterMessage({
+    id,
+    duration,
+    assertive: isCritical,
+    onAutoClose,
+    rootRef,
+    textRef,
+    content: children,
+  })
+  // A Toast on the page announces itself; the Toaster announces the ones it shows
+  const liveRegion = message
+    ? {}
+    : ({
+        'role': isCritical ? 'alert' : 'status',
+        'aria-live': isCritical ? 'assertive' : 'polite',
+        'aria-atomic': true,
+      } as const)
 
   return (
     <div
-      className={cn(types({ type }), className)}
-      aria-live={isCritical ? 'assertive' : 'polite'}
-      aria-atomic='true'
-      role={isCritical ? 'alert' : 'status'}
+      ref={rootRef}
+      className={cn(
+        types({ type }),
+        // sonner's list item takes the focus: the message shows it
+        message && 'in-focus-visible:ring-2 in-focus-visible:ring-gray-950',
+        className
+      )}
     >
       <div className='flex flex-1 items-center'>
         <div className='flex w-full items-center gap-3 text-sm/[1.6] font-normal not-italic'>
@@ -137,7 +177,25 @@ function Toast({
               aria-hidden='true'
             />
           )}
-          {children && <div>{children}</div>}
+          <div>
+            <div
+              ref={textRef}
+              {...liveRegion}
+            >
+              {children}
+            </div>
+            {message?.shortcutHint && (
+              // The region's name tells screen readers the same
+              <p
+                aria-hidden='true'
+                className={cn('text-xs', message.shortcutHidden && 'invisible')}
+              >
+                {t('messages.shortcutHint', {
+                  shortcut: message.shortcutHint,
+                })}
+              </p>
+            )}
+          </div>
         </div>
       </div>
       {withCloseButton && (
@@ -145,9 +203,8 @@ function Toast({
           variant='tertiary'
           scheme='black'
           size='icon-sm'
-          className='focus-visible:ring-current/20'
           aria-label={t('close')}
-          onClick={() => sonnerToast.dismiss(id)}
+          onClick={message?.close ?? (() => sonnerToast.dismiss(id))}
         >
           <CloseIcon
             className='size-5 shrink-0'
