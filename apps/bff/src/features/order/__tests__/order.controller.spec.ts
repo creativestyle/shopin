@@ -24,6 +24,7 @@ const CART = {
       variantId: '2',
       quantity: 3,
       price: price(1000),
+      total: price(3000),
       name: 'Shirt',
     },
   ],

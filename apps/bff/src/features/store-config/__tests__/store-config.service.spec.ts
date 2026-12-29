@@ -9,7 +9,8 @@ const settings: ReturnsSettings = {
 
 const createService = (
   returnsSettings: ReturnsSettings | undefined,
-  language = 'de-DE'
+  language = 'de-DE',
+  signIn = true
 ) =>
   new StoreConfigService(
     {
@@ -23,7 +24,8 @@ const createService = (
       }),
     } as never,
     { getCurrentLanguage: () => language } as never,
-    returnsSettings
+    returnsSettings,
+    signIn
   )
 
 describe('StoreConfigService', () => {
@@ -47,5 +49,19 @@ describe('StoreConfigService', () => {
 
   it('promises no returns while they are off', async () => {
     expect((await createService(undefined).getStoreConfig()).returns).toBe(null)
+  })
+
+  it('offers sign-in while the shop serves an auth integration', async () => {
+    expect((await createService(settings).getStoreConfig()).signIn).toBe(true)
+  })
+
+  it('offers no sign-in without an auth integration', async () => {
+    const config = await createService(
+      settings,
+      'de-DE',
+      false
+    ).getStoreConfig()
+
+    expect(config.signIn).toBe(false)
   })
 })

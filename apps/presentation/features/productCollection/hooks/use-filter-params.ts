@@ -12,7 +12,11 @@ import {
   defaultSort,
   type Listing,
 } from '@config/constants'
-import { sortSchema } from '@core/contracts/product-collection/product-collection-page'
+import {
+  PriceMaxSchema,
+  PriceMinSchema,
+  sortSchema,
+} from '@core/contracts/product-collection/product-collection-page'
 
 export function parseFilters(
   raw: string | null | undefined
@@ -27,16 +31,6 @@ export function parseFilters(
   }
 }
 
-function parseOptionalNumber(
-  raw: string | null | undefined
-): number | undefined {
-  if (!raw) {
-    return undefined
-  }
-  const n = Number(raw)
-  return Number.isFinite(n) ? n : undefined
-}
-
 /** Read the current filter state from URL search params. */
 export function useFilterState(listing: Listing) {
   const searchParams = useSearchParams()
@@ -46,10 +40,11 @@ export function useFilterState(listing: Listing) {
     searchParams?.get(SEARCH_PARAM_SORT) ?? undefined
   )
   const saleOnly = searchParams?.get(SEARCH_PARAM_SALE_ONLY) === 'true'
-  const priceMin = parseOptionalNumber(
+  // A price the BFF would refuse is no bound
+  const priceMin = PriceMinSchema.catch(undefined).parse(
     searchParams?.get(SEARCH_PARAM_PRICE_MIN)
   )
-  const priceMax = parseOptionalNumber(
+  const priceMax = PriceMaxSchema.catch(undefined).parse(
     searchParams?.get(SEARCH_PARAM_PRICE_MAX)
   )
   const currentFilters = useMemo(

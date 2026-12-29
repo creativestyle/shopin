@@ -9,7 +9,13 @@ describe('handleErrorResponse', () => {
       {
         statusCode: 400,
         message: 'Validation failed',
-        issues: [{ code: 'too_big', path: ['email'] }],
+        issues: [
+          {
+            code: 'too_big',
+            path: ['email'],
+            message: 'Too big: expected string to have <=255 characters',
+          },
+        ],
       },
       { status: 400 }
     )

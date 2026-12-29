@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import request from 'supertest'
 import { nestApp } from './support/nest-app.mjs'
-import { browser } from './support/browser.mjs'
+import { browser, readyToPay } from './support/browser.mjs'
 
 process.env.MOCK_COMMERCE_TEST_HOOKS = 'true'
 const { cases: CASES, server } = await nestApp()
@@ -52,11 +52,7 @@ async function orderOf(productIds, deliveries, split) {
       })
     }
   }
-  await send('put', '/bff/payment/method', {
-    paymentMethodId: 'invoice',
-    provider: 'mocked',
-    paymentMethodName: 'Invoice',
-  })
+  await readyToPay(send, { split: Boolean(split) })
   const started = await send('post', '/bff/payment/initiate', {})
   const paymentId = started.body.paymentLink.split('/').pop()
   const paid = await send('post', '/bff/payment/return', {

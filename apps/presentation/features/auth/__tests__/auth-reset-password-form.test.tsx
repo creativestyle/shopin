@@ -65,6 +65,19 @@ describe('ResetPasswordForm', () => {
     ).toHaveAttribute('href', '/forgot-password')
   })
 
+  it('says accounts are not available when the shop serves no sign-in', async () => {
+    mockResetPassword.mockResolvedValue({ success: false, statusCode: 404 })
+    const onSuccess = jest.fn()
+    const user = renderForm(onSuccess)
+
+    await submitValidForm(user)
+
+    expect(
+      await screen.findByText(`${NS}.errors.accountsUnavailable`)
+    ).toBeInTheDocument()
+    expect(onSuccess).not.toHaveBeenCalled()
+  })
+
   it('shows the expired-token message for an expired token', async () => {
     mockResetPassword.mockResolvedValue({
       success: false,

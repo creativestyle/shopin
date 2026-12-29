@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { nestApp } from './support/nest-app.mjs'
-import { browser } from './support/browser.mjs'
+import { browser, readyToPay } from './support/browser.mjs'
 
 const { cases: CASES, server } = await nestApp()
 
@@ -43,11 +43,7 @@ async function placeDiscountedOrder(shopper) {
     code: 'SAVE5',
   })
   assert.equal(applied.status, 200, JSON.stringify(applied.body))
-  await shopper.send('put', '/bff/payment/method', {
-    paymentMethodId: 'invoice',
-    provider: 'mocked',
-    paymentMethodName: 'Invoice',
-  })
+  await readyToPay(shopper.send)
   const initiated = await shopper.send('post', '/bff/payment/initiate')
   assert.equal(initiated.status, 201, JSON.stringify(initiated.body))
   const back = await shopper.send('post', '/bff/payment/return', {

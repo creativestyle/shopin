@@ -1,6 +1,8 @@
-import type { IncomingMessage, ServerResponse } from 'http'
+import { IncomingMessage, ServerResponse } from 'http'
+import { Socket } from 'net'
+import type { Request, Response } from 'express'
 import { CORRELATION_ID_HEADER } from '@config/constants'
-import { createLoggerConfig } from '../logger.config'
+import { createLoggerConfig, createRequestLogger } from '../logger.config'
 
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -74,4 +76,37 @@ describe('createLoggerConfig customProps', () => {
   it('logs only the correlation id when no exception was attached', () => {
     expect(customProps({ id: 'req-1' })).toEqual({ correlationId: 'req-1' })
   })
+})
+
+describe('createRequestLogger', () => {
+  function send(path: string) {
+    const req = Object.assign(new IncomingMessage(new Socket()), {
+      method: 'POST',
+      url: path,
+      path,
+    })
+    const res = new ServerResponse(req)
+    const next = jest.fn()
+    createRequestLogger('bff')(
+      req as unknown as Request,
+      res as unknown as Response,
+      next
+    )
+    return { next, correlationId: res.getHeader(CORRELATION_ID_HEADER) }
+  }
+
+  it.each(['/bff', '/bff/cart/items', '/BFF/cart/items'])('logs %s', (path) => {
+    const { next, correlationId } = send(path)
+    expect(correlationId).toMatch(UUID_V4)
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['/health', '/bffx/cart', '/other/bff/cart'])(
+    'leaves %s outside the prefix unlogged',
+    (path) => {
+      const { next, correlationId } = send(path)
+      expect(correlationId).toBeUndefined()
+      expect(next).toHaveBeenCalledTimes(1)
+    }
+  )
 })

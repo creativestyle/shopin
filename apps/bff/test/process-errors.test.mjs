@@ -64,6 +64,28 @@ test('a shop check that throws while app.module loads', async () => {
   assertFatal(result, 'Uncaught exception', /BOOT_TEST_UNSET/)
 })
 
+test('NODE_ENV=production on the mock', onlyMock, async () => {
+  const result = await start({ env: { NODE_ENV: 'production' } })
+
+  assertFatal(result, 'Uncaught exception', /allowDemoInProduction: true/)
+})
+
+test('a secret in the shop config: the log names it, without its value', async () => {
+  const code = `import { createRequire } from 'node:module'
+    const { config, installed } = createRequire(process.cwd() + '/')('@config/shop')
+    const descriptor = { category: 'search', env: [], options: {}, secrets: ['ACME_TOKEN'] }
+    installed.push({ id: 'acme', integration: { descriptor } })
+    config.returns = { acmeToken: 's3cret-value' }`
+  const result = await start({
+    env: {
+      NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(code)}`,
+    },
+  })
+
+  assertFatal(result, 'Uncaught exception', /"acmeToken" is a secret/)
+  assert.doesNotMatch(result.lines.join('\n'), /s3cret-value/)
+})
+
 test('a provider that fails while Nest creates the app', onlyMock, async () => {
   const result = await start({ env: { JWT_SIGNING_KEY: 'too-short' } })
 

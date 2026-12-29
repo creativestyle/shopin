@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react'
+import { notFound } from 'next/navigation'
 import { initRouteContext } from '@/lib/request-context/route-context'
 import { getRequestPath } from '@/lib/request-context/request-path'
 import { redirect } from '@/lib/navigation'
 import { setReturnTo } from '@/lib/return-to'
 import { getServerSession } from '@/features/customer/customer-server-session'
+import { getStoreConfig } from '@/features/store-config/get-store-config-server'
+import { offersSignIn } from '@/features/store-config/store-config-utils'
 import { ProtectedPageGuard } from './protected-page-guard'
 import { StandardContainer } from '@/components/ui/standard-container'
 
@@ -20,6 +23,11 @@ export default async function Layout({
 }) {
   const { variant, locale } = await params
   initRouteContext({ variant, locale })
+
+  // A shop without sign-in has no account: 404, not a redirect to a sign-in page it lacks
+  if (!offersSignIn(await getStoreConfig())) {
+    notFound()
+  }
 
   const session = await getServerSession()
   if (session === 'signed-out') {

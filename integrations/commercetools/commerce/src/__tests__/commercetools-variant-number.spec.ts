@@ -13,7 +13,8 @@ type Write = { body: { actions: { variantId?: number }[] } }
 const post = mock.fn<(request: Write) => object>(() => answer(held))
 const lists = () => ({ withId: () => ({ get: () => answer(held), post }) })
 const me = () => ({ carts: lists, shoppingLists: lists })
-const user = { getClient: async () => ({ me }) } as never
+const client = { me, inStoreKeyWithStoreKeyValue: (): unknown => client }
+const user = { getClient: async () => client } as never
 const server = {
   productProjections: () => ({
     get: () => answer({ results: [] }),

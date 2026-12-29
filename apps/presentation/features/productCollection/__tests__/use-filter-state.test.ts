@@ -35,6 +35,22 @@ describe('useFilterState sort', () => {
   })
 })
 
+describe('useFilterState price', () => {
+  it.each([
+    ['0', '1000000000000', 0, 1_000_000_000_000],
+    ['2000000000000', '2000000000000', undefined, undefined],
+    ['-1', '12.5', undefined, undefined],
+    ['', 'x', undefined, undefined],
+  ])(
+    'reads "%s" to "%s" as the BFF takes it',
+    (min, max, priceMin, priceMax) => {
+      search = `priceMin=${min}&priceMax=${max}`
+      const { result } = renderHook(() => useFilterState('search'))
+      expect(result.current).toMatchObject({ priceMin, priceMax })
+    }
+  )
+})
+
 describe('useFilterParams sort', () => {
   const choose = (listing: Listing, sort: string) => {
     search = 'page=2'
