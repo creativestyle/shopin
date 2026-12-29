@@ -167,7 +167,9 @@
       "recommendedRetailPrice": "RRP",
       "omnibusPrice": "30-day best price:",
       "variantOutOfStock": "Out of stock. Choose another option.",
-      "productOutOfStock": "This product is out of stock."
+      "productOutOfStock": "This product is out of stock.",
+      "productLoadFailed": "This product could not be loaded.",
+      "productUnavailable": "This product is no longer available."
     },
     "seo": {
       "about": "About this product"

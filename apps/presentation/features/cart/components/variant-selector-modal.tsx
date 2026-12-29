@@ -22,8 +22,12 @@ import { Button } from '@/components/ui/button'
 import { useAddToCart } from '../hooks/use-add-to-cart'
 import { useTranslations } from 'next-intl'
 import { useBffFetchClient } from '@/lib/bff/core/bff-fetch-client'
-import type { ProductPageResponse } from '@core/contracts/product/product-page'
+import {
+  ProductPageResponseSchema,
+  type ProductPageResponse,
+} from '@core/contracts/product/product-page'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
+import { HttpError } from '@/lib/error-utils'
 import { cn } from '@/lib/utils'
 import { getProductStock } from '@/features/product/product-stock'
 
@@ -45,9 +49,13 @@ export function VariantSelectorModal({
   restoreFocusRef,
 }: VariantSelectorModalProps) {
   const t = useTranslations('product')
+  const tCommon = useTranslations('common')
   const [productData, setProductData] = useState<ProductPageResponse | null>(
     null
   )
+  const [loadFailure, setLoadFailure] = useState<
+    'productLoadFailed' | 'productUnavailable'
+  >()
   const [selectedOptions, setSelectedOptions] = useState<
     Record<string, string>
   >({})
@@ -64,30 +72,44 @@ export function VariantSelectorModal({
   const loadProduct = useCallback(() => {
     const opening = closings.current
     return fetch(`/product/slug/${productSlug}/page`)
-      .then((response) => response.json())
-      .then((data: ProductPageResponse) => {
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`${response.status} ${response.statusText}`)
+        }
+        const data = ProductPageResponseSchema.parse(await response.json())
         if (opening === closings.current) {
           setProductData(data)
         }
       })
       .catch((error) => {
         console.error('Failed to fetch product data:', error)
+        if (opening === closings.current) {
+          setLoadFailure(
+            HttpError.hasStatusCode(error, 404)
+              ? 'productUnavailable'
+              : 'productLoadFailed'
+          )
+        }
       })
   }, [fetch, productSlug])
 
   useEffect(() => {
-    if (open && !productData) {
+    // After a failure only the shopper's retry, which clears it, reads again
+    if (open && !productData && !loadFailure) {
       void loadProduct()
     }
-  }, [open, productData, loadProduct])
+  }, [open, productData, loadFailure, loadProduct])
 
-  const isLoading = open && !productData
+  // A failed re-read after a refused add keeps the product already shown
+  const failure = productData ? undefined : loadFailure
+  const isLoading = open && !productData && !failure
 
   // Closed, with or without an add: the next opening reads the product afresh
   const handleOpenChange = (next: boolean) => {
     if (!next) {
       closings.current++
       setProductData(null)
+      setLoadFailure(undefined)
       setSelectedOptions({})
       setRefusal(undefined)
     }
@@ -133,7 +155,7 @@ export function VariantSelectorModal({
         ? t('buyBox.variantOutOfStock')
         : undefined
 
-  const message = refusal ?? stockMessage
+  const message = refusal ?? stockMessage ?? (failure && t(`buyBox.${failure}`))
 
   const handleAddToBasket = async () => {
     const variantId = getSelectedVariantId()
@@ -160,8 +182,8 @@ export function VariantSelectorModal({
   }
 
   const isAddDisabled =
-    isLoading ||
-    (productData?.product.configurableOptions &&
+    !productData ||
+    (productData.product.configurableOptions &&
       productData.product.configurableOptions.length > 0 &&
       Object.keys(selectedOptions).length <
         productData.product.configurableOptions.length)
@@ -206,7 +228,7 @@ export function VariantSelectorModal({
         </SheetBody>
 
         <SheetFooter className='border-t border-gray-200'>
-          {/* Always mounted while open, so a sold-out pick or a refused add is announced */}
+          {/* Always mounted while open, so a sold-out pick, a refused add or a failed read is announced */}
           <p
             id={stockStatusId}
             role='status'
@@ -217,6 +239,16 @@ export function VariantSelectorModal({
           >
             {message}
           </p>
+          {failure === 'productLoadFailed' && (
+            <Button
+              variant='secondary'
+              scheme='black'
+              className='mb-2 w-full'
+              onClick={() => setLoadFailure(undefined)}
+            >
+              {tCommon('retry')}
+            </Button>
+          )}
           <Button
             onClick={handleAddToBasket}
             disabled={isAddDisabled}

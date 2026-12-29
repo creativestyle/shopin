@@ -1,6 +1,7 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ProductPageResponse } from '@core/contracts/product/product-page'
+import { AddToCart } from '../../cart-add-to-cart'
 import { VariantSelectorModal } from '../variant-selector-modal'
 import type { AddToCartOutcome } from '../../hooks/use-add-to-cart'
 
@@ -14,11 +15,21 @@ jest.mock('../../hooks/use-add-to-cart', () => ({
   },
 }))
 
+const answerWith = (body: unknown, status = 200) => ({
+  ok: status < 400,
+  status,
+  json: async () => body,
+})
+
 let mockProductPage: ProductPageResponse
 // One reference across renders: the sheet fetches again when it changes
-const mockFetch = jest.fn(async () => ({ json: async () => mockProductPage }))
+const mockFetch = jest.fn(async () => answerWith(mockProductPage))
 jest.mock('@/lib/bff/core/bff-fetch-client', () => ({
   useBffFetchClient: () => ({ fetch: mockFetch }),
+}))
+
+jest.mock('../../cart-add-to-cart-modal-provider', () => ({
+  useAddToCartModal: () => ({ setTrigger: jest.fn() }),
 }))
 
 jest.mock('next/navigation', () => ({
@@ -57,8 +68,13 @@ function productPage(stocks: (number | undefined)[]): ProductPageResponse {
     variant('4', 'Blue', 'M', stocks[3]),
   ]
   return {
+    breadcrumb: [],
     product: {
       id: 'product-1',
+      name: 'Shirt',
+      slug: 'shirt',
+      description: '',
+      gallery: { images: [] },
       variantId: '1',
       variants,
       configurableOptions: [
@@ -76,7 +92,7 @@ function productPage(stocks: (number | undefined)[]): ProductPageResponse {
         },
       ],
     },
-  } as unknown as ProductPageResponse
+  }
 }
 
 async function renderModal(page: ProductPageResponse) {
@@ -300,11 +316,11 @@ describe('VariantSelectorModal stock', () => {
     let answer: () => void = () => {}
     const stale = productPage([3, 0, 3, 3])
     mockFetch
-      .mockImplementationOnce(async () => ({ json: async () => stale }))
+      .mockImplementationOnce(async () => answerWith(stale))
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
-            answer = () => resolve({ json: async () => stale })
+            answer = () => resolve(answerWith(stale))
           })
       )
     const { addButton, reopen } = await renderModal(productPage([3, 3, 3, 3]))
@@ -331,5 +347,123 @@ describe('VariantSelectorModal stock', () => {
     await user.click(addButton())
 
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+})
+
+describe('VariantSelectorModal when the product cannot be read', () => {
+  const failed = 'buyBox.productLoadFailed'
+  const refuse = (status: number) => async () => answerWith({}, status)
+  const button = (name: string) => screen.getByRole('button', { name })
+  const findChoice = () => screen.findByRole('group', { name: 'Color' })
+  const press = (name: string) => userEvent.click(button(name))
+
+  /** The next product read answers only when the returned function makes it fail. */
+  function holdNextRead() {
+    let fail: () => void = () => {}
+    const read = new Promise<never>((_, reject) => {
+      fail = () => reject(new Error('Failed to fetch'))
+    })
+    mockFetch.mockImplementationOnce(() => read)
+    return () => act(async () => fail())
+  }
+
+  beforeEach(() => {
+    mockFetch.mockReset()
+    mockFetch.mockImplementation(async () => answerWith(mockProductPage))
+    mockProductPage = productPage([3, 0, 3, 3])
+    mockIsPending = false
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    render(
+      <AddToCart
+        productId='product-1'
+        productSlug='shirt'
+        productName='Shirt'
+        variantCount={4}
+      />
+    )
+  })
+  afterEach(() => jest.restoreAllMocks())
+
+  it.each([
+    ['503', refuse(503), failed, 1],
+    ['429', refuse(429), failed, 1],
+    ['no answer', () => Promise.reject(new Error('gone')), failed, 1],
+    ['the wrong shape', async () => answerWith({ product: {} }), failed, 1],
+    ['404', refuse(404), 'buyBox.productUnavailable', 0],
+  ])(
+    'on %s says why, and reads no second time by itself',
+    async (_, answer, message, retries) => {
+      mockFetch.mockImplementation(answer)
+      await press('addToBasket')
+
+      expect(await screen.findByText(message)).toHaveAttribute('role', 'status')
+      expect(screen.queryAllByText('retry')).toHaveLength(retries)
+      expect(button('buyBox.addToBasket')).toBeDisabled()
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it('reads once on a retry, announces it again when that fails too, and reads again when reopened', async () => {
+    mockFetch.mockImplementationOnce(refuse(503))
+    await press('addToBasket')
+    const status = await screen.findByText(failed)
+
+    const failRetry = holdNextRead()
+    await press('retry')
+    expect(status).toBeEmptyDOMElement()
+    expect(screen.getByText('loadingAriaLabel')).toBeInTheDocument()
+    expect(screen.queryByText('retry')).not.toBeInTheDocument()
+    await failRetry()
+    expect(status).toHaveTextContent(failed)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+
+    await press('close')
+    await press('addToBasket')
+    expect(await findChoice()).toBeInTheDocument()
+  })
+
+  it('opens the choice on a retry with focus kept in the sheet, and returns it to the card on closing', async () => {
+    mockFetch.mockImplementationOnce(refuse(503))
+    await press('addToBasket')
+    await screen.findByText(failed)
+    await press('retry')
+    await findChoice()
+    expect(screen.getByRole('dialog')).toHaveFocus()
+
+    await press('close')
+    await waitFor(() => expect(button('addToBasket')).toHaveFocus())
+  })
+
+  it('drops a failure that comes after the sheet closed', async () => {
+    const failFirst = holdNextRead()
+    await press('addToBasket')
+    await press('close')
+    holdNextRead()
+    await press('addToBasket')
+    await failFirst()
+
+    expect(screen.queryByText(failed)).not.toBeInTheDocument()
+    expect(screen.getByText('loadingAriaLabel')).toBeInTheDocument()
+  })
+
+  it('keeps the refusal and the picks when the read after a stock refusal fails', async () => {
+    mockHandleAddToCart.mockResolvedValue({
+      added: false,
+      message: 'Only 2 available',
+      stockChanged: true,
+    })
+    await press('addToBasket')
+    await findChoice()
+    mockFetch.mockImplementationOnce(refuse(503))
+    await press('Red')
+    await press('S')
+    await press('buyBox.addToBasket')
+
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(button('buyBox.addToBasket')).toHaveAccessibleDescription(
+      'Only 2 available'
+    )
+    expect(button('S')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('retry')).not.toBeInTheDocument()
   })
 })

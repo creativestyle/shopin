@@ -153,6 +153,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a category whose data request fails shows a message without technical detail, and lists its products once it answers and the shopper retries
   - a category whose data request is refused shows the load-failed message without technical detail and offers no retry
   - a product whose data request is refused shows the load-failed message without technical detail and offers no retry
+  - a product a ${listing} card cannot read shows a message in the variant sheet, and a retry opens the choice
   - a paid payment whose order the BFF cannot place yet shows only the translated message, and is placed once it answers
   - with every BFF connection dropped a product page shows a message instead of failing, and shows the product once the BFF is back and the shopper retries
   - with the header and footer content failing the home page renders its header and the fallback footer, not the error page, and the CMS footer once the content answers
@@ -465,6 +466,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
 - `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
 - `readOnlyCartLine(scope)` — The product name of the only line of the cart shown inside `scope`.
+- `variantSheet`: `dialog`, `open`, `loadFailed`, `retry`, `optionGroups` — The sheet a product card opens to choose one of several variants, titled with the product's name.
 - `addToCartDialog`: `dialog`, `goToCart` — The sheet that opens after adding to the cart, titled with the cart's item count.
 - `searchPopup`: `opener`, `dialog`, `input`, `suggestions`, `words`, `word`, `products`, `product` — The header search: a bar on desktop, an icon button on the phone; both open the same dialog.
 - `openSearch(page, locale)` — Opens the header search.
