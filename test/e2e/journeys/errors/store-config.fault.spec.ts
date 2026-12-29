@@ -70,7 +70,7 @@ test.describe(
       },
       async ({ page }) => {
         // The other language, so that a run in English checks German
-        await openSiteErrorPage(page, ROUTES.otherLocale.home)
+        await openSiteErrorPage(page, ROUTES.otherLocale.homeLink)
         // Only from here: a broken setup is not the known defect
         test.fail(
           OTHER_LOCALE !== 'en-US',
