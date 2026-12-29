@@ -47,10 +47,19 @@ describe('findLocalizedContentSlug', () => {
   })
 
   it('returns null when no other locale has the slug', async () => {
-    mockGetContentPage.mockRejectedValue(new Error('404'))
+    mockGetContentPage.mockRejectedValue(
+      new Error('404 Not Found (BFF GET /content/page/does-not-exist)')
+    )
     await expect(
       findLocalizedContentSlug('does-not-exist', 'de')
     ).resolves.toBeNull()
+  })
+
+  it('throws when the BFF fails: an outage must not read as a missing page', async () => {
+    mockGetContentPage.mockRejectedValue(
+      new Error('503 Service Unavailable (BFF GET /content/page/about)')
+    )
+    await expect(findLocalizedContentSlug('about', 'de')).rejects.toThrow('503')
   })
 
   it('returns null when the page has no slug for the target locale', async () => {

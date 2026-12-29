@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { notFound } from 'next/navigation'
 import { initRouteContext } from '@/lib/request-context/route-context'
 import { Header } from '../../../../components/layout/header'
 import { Footer } from '../../../../components/layout/footer'
@@ -17,7 +18,10 @@ export default async function Layout({
   children: ReactNode
 }) {
   const { variant, locale } = await params
-  initRouteContext({ variant, locale })
+  // Rendered beside the parent layout's 404 for a path that bypassed the proxy: it must not read the request
+  if (!initRouteContext({ variant, locale })) {
+    notFound()
+  }
 
   return (
     <PageShell>

@@ -46,6 +46,9 @@ const PAYMENT_FINISH =
   /^(checkout\/payment\/return|checkout\/complete|demo\/payment\/[^/]+)$/
 
 const knownLocalePrefixes = new Set(listLocales().map((l) => l.urlPrefix))
+/** What Next.js sends for a page rendered per request; cached pages get it too (it skips a header already set). */
+const LIVE_PAGE_CACHE_CONTROL =
+  'private, no-cache, no-store, max-age=0, must-revalidate'
 const defaultLocalePrefix = getLocale(I18N_CONFIG.defaultLocale).urlPrefix
 
 // ─── Small helpers ────────────────────────────────────────────────────────────
@@ -341,6 +344,8 @@ function handleStandardPath(
   }
 
   const response = rewrite(request, internalPathname, ctx, intlResponse)
+  // The variant comes from a cookie: only the storefront's own page cache may keep a page, no cache keyed by URL
+  response.headers.set('Cache-Control', LIVE_PAGE_CACHE_CONTROL)
   syncDraftMarkerCookie(request, response, ctx.isDraftActive)
   return response
 }

@@ -177,6 +177,10 @@ jobs:
       - name: Build for E2E
         run: npm run build -w @test/e2e
 
+      # Home and content page routes still set up for the page cache; a request-time read shows as a 500 in the ISR specs
+      - name: Check the home and content page routes are set up for the page cache
+        run: npm run check:cached-routes
+
       # The shop config has the demo off: its storefront build carries none of the demo
       - name: Check the shop build has no demo code
         if: matrix.leg != 'demo'

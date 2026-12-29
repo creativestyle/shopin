@@ -8,7 +8,9 @@
 jest.mock('../bff-fetch', () => ({ bffFetch: jest.fn() }))
 jest.mock('../bff-utils-server', () => ({ getBffServerUrl: jest.fn() }))
 jest.mock('next-intl/server', () => ({ getLocale: jest.fn() }))
-jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }))
+jest.mock('@/lib/logger', () => ({
+  logger: { error: jest.fn(), warn: jest.fn() },
+}))
 jest.mock('@/lib/request-context/variant', () => ({
   getRequestVariant: jest.fn(),
 }))
@@ -225,6 +227,75 @@ describe('createBffFetchServer', () => {
         expect.objectContaining({ error: 'timeout' }),
         'BFF request failed'
       )
+    })
+  })
+
+  // ─── a cached read keeps the last good answer ──────────────────────────
+
+  describe('a cached read the BFF fails', () => {
+    const cached = { next: { revalidate: 60, tags: ['bff-data'] } }
+    const answer = (status: number) =>
+      ({ ok: status < 400, status }) as unknown as Response
+    const stored = answer(200)
+
+    function readsAfterFailure() {
+      return mocks().bffFetch.mock.calls.map(
+        ([, , init]) => (init as RequestInit).next
+      )
+    }
+
+    it.each([
+      [
+        'answers 429',
+        () => mocks().bffFetch.mockResolvedValueOnce(answer(429)),
+      ],
+      [
+        'answers 503',
+        () => mocks().bffFetch.mockResolvedValueOnce(answer(503)),
+      ],
+      [
+        'cannot be reached',
+        () => mocks().bffFetch.mockRejectedValueOnce(new Error('ECONNREFUSED')),
+      ],
+    ])(
+      'reads the stored answer, however old, when the BFF %s',
+      async (_name, fail) => {
+        fail()
+        mocks().bffFetch.mockResolvedValueOnce(stored)
+        const client = await createBffFetchServer()
+        await expect(client.fetch('/content/page/about', cached)).resolves.toBe(
+          stored
+        )
+        // Same request, same tags: Next files it under the same key and serves its entry
+        expect(readsAfterFailure()).toEqual([
+          { revalidate: 60, tags: ['bff-data'] },
+          { revalidate: 365 * 24 * 60 * 60, tags: ['bff-data'] },
+        ])
+      }
+    )
+
+    it('passes a 404 through: the BFF answered, the page does not exist', async () => {
+      mocks().bffFetch.mockResolvedValueOnce(answer(404))
+      const client = await createBffFetchServer()
+      expect((await client.fetch('/content/page/gone', cached)).status).toBe(
+        404
+      )
+      expect(mocks().bffFetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns the failure when nothing is stored', async () => {
+      mocks().bffFetch.mockResolvedValue(answer(503))
+      const client = await createBffFetchServer()
+      expect((await client.fetch('/content/page/new', cached)).status).toBe(503)
+    })
+
+    it('asks only once for a read that is not cached', async () => {
+      mocks().bffFetch.mockResolvedValueOnce(answer(503))
+      const client = await createBffFetchServer()
+      expect((await client.fetch('/cart', { cache: 'no-store' })).status).toBe(
+        503
+      )
+      expect(mocks().bffFetch).toHaveBeenCalledTimes(1)
     })
   })
 

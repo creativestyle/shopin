@@ -22,6 +22,12 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname, '../../'),
   reactCompiler: true,
+  experimental: {
+    // Pages and data in memory only, bounded by cacheMaxMemorySize: unknown addresses cannot fill a disk
+    isrFlushToDisk: false,
+  },
+  // A cached page older than this is rendered again before it is served, not answered stale
+  expireTime: 300,
   turbopack: {
     rules: {
       '*.svg': {

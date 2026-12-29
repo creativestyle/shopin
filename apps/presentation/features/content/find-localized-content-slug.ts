@@ -2,6 +2,7 @@ import { cache } from 'react'
 import { listLocales, urlPrefixToRfc } from '@config/constants'
 import { getBffCacheOptions } from '@/lib/bff/bff-cache-options'
 import { createBffFetchServer } from '@/lib/bff/core/bff-fetch-server'
+import { HttpError } from '@/lib/error-utils'
 import { ContentService } from './lib/content-service'
 
 async function findInLocale(
@@ -17,8 +18,12 @@ async function findInLocale(
     )
     const localized = page.slugByLocale?.[targetRfc]
     return localized && localized !== slug ? localized : null
-  } catch {
-    return null
+  } catch (error) {
+    // Not in that locale either; any other failure must not turn the page into a cached 404
+    if (HttpError.hasStatusCode(error, 404)) {
+      return null
+    }
+    throw error
   }
 }
 

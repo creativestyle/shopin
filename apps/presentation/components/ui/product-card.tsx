@@ -1,8 +1,7 @@
-import React, { useId } from 'react'
+import React, { useId, type ComponentProps } from 'react'
 import Image from 'next/image'
 import { Link } from '@/lib/navigation'
 import { imageProps } from '@/lib/image-loader'
-import type { LinkProps } from 'next/link'
 import { cn } from '@/lib/utils'
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
 import { PriceBox } from '@/components/ui/price/price-box'
@@ -11,7 +10,11 @@ import { getProductHref } from '@/lib/product-utils'
 import { useTranslations } from 'next-intl'
 import { Badges } from './badge/badges'
 
-interface ProductCardProps extends Omit<LinkProps, 'href' | 'className'> {
+// The localized Link's own props: next/link's LinkProps allow prefetch values next-intl's Link does not
+interface ProductCardProps extends Omit<
+  ComponentProps<typeof Link>,
+  'href' | 'className'
+> {
   data: ProductCardResponse
   className?: string
   imageClassName?: string

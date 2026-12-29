@@ -12,6 +12,16 @@
  * getRecordedRequests()   — fetches the full recorded request list from mock BFF.
  *
  * requestsFor()           — filters recorded requests to a path prefix.
+ *
+ * publishContentEdit()    — publishes a content page or a change to one in the mock BFF, as a CMS publish does.
+ *
+ * unpublishContentPage()  — unpublishes a content page in the mock BFF.
+ *
+ * failBff() / endBffFailure() — makes the mock BFF answer every request with an error status, and stops it.
+ *
+ * routeCacheStatus()      — how the storefront answered from its page cache.
+ *
+ * searchEngineHints()     — the page's robots directive and canonical address.
  */
 
 import { createHmac } from 'node:crypto'
@@ -20,6 +30,7 @@ import {
   type APIRequestContext,
   type BrowserContext,
   type Page,
+  type Response,
 } from '@playwright/test'
 import { APP_BASE, APP_PORT, MOCK_BFF_BASE, E2E_DRAFT_SECRET } from '../config'
 import type { RecordedRequest } from '../mock-bff/server'
@@ -89,6 +100,50 @@ export async function requestsFor(
   return all.filter((r) => r.path.startsWith(pathPrefix))
 }
 
+/** Publishes `fields` over the live content page `slug` in the mock BFF (a new page for a slug it has none for), as an editor's CMS publish would. */
+export async function publishContentEdit(
+  slug: string,
+  fields: Record<string, unknown>
+) {
+  const res = await fetch(
+    `${MOCK_BFF_BASE}/__content/${encodeURIComponent(slug)}`,
+    { method: 'PUT', body: JSON.stringify(fields) }
+  )
+  if (!res.ok) {
+    throw new Error(`publishContentEdit: ${res.status}`)
+  }
+}
+
+/** Unpublishes the live content page `slug` in the mock BFF, as an editor's CMS unpublish would: it answers 404 from then on. */
+export async function unpublishContentPage(slug: string) {
+  const res = await fetch(
+    `${MOCK_BFF_BASE}/__content/${encodeURIComponent(slug)}`,
+    { method: 'DELETE' }
+  )
+  if (!res.ok) {
+    throw new Error(`unpublishContentPage: ${res.status}`)
+  }
+}
+
+/** Makes the mock BFF answer every request with `status`, as a failing BFF does, until endBffFailure(). */
+export async function failBff(status: number) {
+  const res = await fetch(`${MOCK_BFF_BASE}/__fail`, {
+    method: 'PUT',
+    body: JSON.stringify({ status }),
+  })
+  if (!res.ok) {
+    throw new Error(`failBff: ${res.status}`)
+  }
+}
+
+/** Ends failBff(): the mock BFF answers again. */
+export async function endBffFailure() {
+  const res = await fetch(`${MOCK_BFF_BASE}/__fail`, { method: 'DELETE' })
+  if (!res.ok) {
+    throw new Error(`endBffFailure: ${res.status}`)
+  }
+}
+
 /**
  * Waits until at least one BFF request matching the path prefix has been
  * recorded, then resolves with the matching requests.
@@ -126,6 +181,32 @@ export async function revalidateBffCache(): Promise<void> {
   }
 }
 
+/**
+ * How the storefront answered from its page cache: `HIT` (cached HTML), `STALE` (cached HTML past its revalidate
+ * period, regenerated in the background), `MISS` (rendered and cached), undefined for a page rendered per request.
+ */
+export function routeCacheStatus(
+  response: Response | null
+): string | undefined {
+  return response?.headers()['x-nextjs-cache']
+}
+
+/** What the page tells search engines: its robots directive and canonical address (null where it sets none). */
+export async function searchEngineHints(
+  page: Page
+): Promise<{ robots: string | null; canonical: string | null }> {
+  return {
+    robots: await page
+      .locator('head meta[name="robots"]')
+      .getAttribute('content', { timeout: 1_000 })
+      .catch(() => null),
+    canonical: await page
+      .locator('head link[rel="canonical"]')
+      .getAttribute('href', { timeout: 1_000 })
+      .catch(() => null),
+  }
+}
+
 // ─── Preview URL builder ──────────────────────────────────────────────────────
 
 /**
@@ -155,7 +236,7 @@ export function buildDraftApiUrl(
  *
  * For the default locale (en) the preview path is /preview/<slug>?__pt=<token>
  * (no locale prefix, matching localePrefix: 'as-needed').
- * For other locales: /<locale>/preview/<slug>?__pt=<token>.
+ * For other locales: /<locale>/preview/<slug>?__pt=<token>. An empty slug previews the homepage.
  */
 export function buildDirectPreviewUrl(
   slug: string,
@@ -163,8 +244,8 @@ export function buildDirectPreviewUrl(
   token: string,
   baseUrl = APP_BASE
 ): string {
-  const path =
-    locale === 'en' ? `/preview/${slug}` : `/${locale}/preview/${slug}`
+  const preview = slug ? `/preview/${slug}` : '/preview'
+  const path = locale === 'en' ? preview : `/${locale}${preview}`
   const url = new URL(path, baseUrl)
   url.searchParams.set('__pt', token)
   return url.toString()

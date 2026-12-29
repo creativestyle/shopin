@@ -10,17 +10,17 @@ import { createHandler } from '../mock-bff/server'
 
 const appDir = path.resolve(__dirname, '../../../apps/presentation')
 
-// Loaded before Next: the cache reads its age from performance.now() and stores entries under Date.now()
+// Loaded before Next, whose cache reads an entry's age from performance.now(): one millisecond counts as 100 seconds
 const PRELOAD = `
   const now = performance.now.bind(performance)
-  performance.now = () => now() + 86_400_000
+  performance.now = () => now() * 100_000
   const timeout = AbortSignal.timeout.bind(AbortSignal)
   AbortSignal.timeout = (ms) => timeout(Math.min(ms, 3_000))
 `
 
 /**
- * A storefront of its own on the E2E build, in front of a BFF that can stop answering. Its clock runs a day ahead of
- * its Data Cache, so every cached read is stale at once, and none of its timeouts is longer than 3 s.
+ * A storefront of its own on the E2E build, in front of a BFF that can stop answering. Its clock runs so fast that every
+ * cached read is stale by the next request, and none of its timeouts is longer than 3 s.
  */
 export async function startStaleStorefront() {
   const answer = createHandler()
