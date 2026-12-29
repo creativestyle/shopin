@@ -1,6 +1,8 @@
 'use client'
 
-import { useTransition } from 'react'
+import { useEffect, useRef, useTransition } from 'react'
+import { MAIN_CONTENT_ID } from '@/components/layout/page-shell'
+import { focusFellToPage } from '@/lib/focus'
 import { RootFallbackShell } from './root-fallback-shell'
 
 /**
@@ -17,6 +19,17 @@ export default function GlobalError({
   retry: () => void
 }) {
   const [isPending, startTransition] = useTransition()
+  const retried = useRef(false)
+
+  // A retry that loads the page unmounts this one: hand focus to the main content
+  useEffect(
+    () => () => {
+      if (retried.current && focusFellToPage()) {
+        document.getElementById(MAIN_CONTENT_ID)?.focus()
+      }
+    },
+    []
+  )
 
   return (
     <RootFallbackShell>
@@ -29,12 +42,19 @@ export default function GlobalError({
         aria-busy={isPending}
         onClick={() => {
           if (!isPending) {
+            retried.current = true
             startTransition(retry)
           }
         }}
       >
         {isPending ? 'Trying again...' : 'Try again'}
       </button>
+      <p
+        role='status'
+        className='fallback-status'
+      >
+        {isPending ? 'Trying again...' : null}
+      </p>
     </RootFallbackShell>
   )
 }

@@ -103,4 +103,20 @@ const FALLBACK_STYLES = `
   }
   .fallback-content a:hover,
   .fallback-content button:hover { background: #d82b55; }
+  .fallback-content a:focus-visible,
+  .fallback-content button:focus-visible { outline-offset: 2px; }
+  .fallback-content button[aria-disabled='true'] {
+    background: #f3f4f6;
+    color: #4b5563;
+    cursor: not-allowed;
+    transition: none;
+  }
+  .fallback-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 `

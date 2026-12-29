@@ -9,6 +9,7 @@
  */
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MAIN_CONTENT_ID } from '@/components/layout/page-shell'
 import GlobalError from '../global-error'
 
 // RootFallbackShell renders <html><body> which is invalid inside jsdom's <div>
@@ -92,12 +93,14 @@ describe('GlobalError', () => {
     await user.click(button)
     expect(button).toHaveTextContent('Trying again...')
     expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('Trying again...')
     await user.click(button)
     expect(mockRetry).toHaveBeenCalledTimes(1)
 
     await act(async () => finish())
     expect(button).toHaveTextContent('Try again')
     expect(button).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('gives the button the focus, described by the heading, also after a failed retry mounted the page anew', async () => {
@@ -120,5 +123,24 @@ describe('GlobalError', () => {
     expect(screen.getByRole('button')).toHaveAccessibleDescription(
       'Something went wrong'
     )
+  })
+
+  it('hands the focus to the main content once a retry loads the page', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <GlobalError
+        error={new Error('boom')}
+        retry={mockRetry}
+      />
+    )
+    await user.click(screen.getByRole('button'))
+
+    rerender(
+      <main
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+      />
+    )
+    expect(screen.getByRole('main')).toHaveFocus()
   })
 })
