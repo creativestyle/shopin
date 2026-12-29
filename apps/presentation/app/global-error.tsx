@@ -1,5 +1,6 @@
 'use client'
 
+import { useTransition } from 'react'
 import { RootFallbackShell } from './root-fallback-shell'
 
 /**
@@ -10,15 +11,30 @@ import { RootFallbackShell } from './root-fallback-shell'
  */
 export default function GlobalError({
   error: _error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string }
-  reset: () => void
+  retry: () => void
 }) {
+  const [isPending, startTransition] = useTransition()
+
   return (
     <RootFallbackShell>
-      <h1>Something went wrong</h1>
-      <button onClick={reset}>Try again</button>
+      <h1 id='site-error'>Something went wrong</h1>
+      {/* A failed retry mounts this page anew: the button takes the focus back, read with the heading */}
+      <button
+        autoFocus
+        aria-describedby='site-error'
+        aria-disabled={isPending}
+        aria-busy={isPending}
+        onClick={() => {
+          if (!isPending) {
+            startTransition(retry)
+          }
+        }}
+      >
+        {isPending ? 'Trying again...' : 'Try again'}
+      </button>
     </RootFallbackShell>
   )
 }

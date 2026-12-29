@@ -470,7 +470,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `mainNavigation`: `link`, `logo`, `menuButton`, `menu`, `menuEntry`, `viewAll`, `links`, `megaMenu` — The main navigation: links in the header on desktop, a menu sheet on the phone.
 - `openPhoneMenu(page)` — Opens the phone menu.
 - `siteFrame`: `logo`, `fallbackCopyright` — The frame around every page: the header's logo, and the copyright the footer shows without CMS data.
-- `clickUntilVisible(opener, opened, timeout)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows, for `timeout` ms at most (default: the test's): a click before hydration does nothing.
+- `clickUntilVisible(opener, opened)` _(this file only)_ — Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing.
 - `openMegaMenu(page, name)` _(this file only)_ — Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it.
 - `openMainMenu(page, isMobile)` — Opens the main menu: the test-data entry's mega menu on desktop, the menu sheet on the phone.
 - `openFromNavigation(page, name, isMobile)` — Opens a main-navigation entry with subcategories: its link on desktop, its "View all" in the phone menu.
@@ -523,7 +523,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `errorToast`: `addToCart`, `updateCartLine`, `saveAddress`, `startPayment`, `addToWishlist`, `removeFromWishlist`, `tooManyRequests` — The error toast a failed action shows, by the action; the page itself stays.
 - `siteErrorPage`: `heading`, `retry` — The page shown in place of the whole site when its layout cannot be built: a heading and one button.
 - `openSiteErrorPage(page, path)` — Opens a route whose layout the storefront cannot build and checks it answers 500 with the site error page: no header, one button.
-- `retrySiteErrorPage(page)` — Presses the site error page's retry for some seconds, until the header shows the shop is back.
+- `retrySiteErrorPageInVain(page, faults)` — Presses the site error page's retry by keyboard while the BFF still fails, waits until the page shows the new failure, and checks its retry has the focus, ready for another press.
+- `retrySiteErrorPage(page, faults, route)` — Delays `route` by 1 s, presses the site error page's retry once, checks it shows it is in progress, and waits for the header of the shop.
 - `expectSiteErrorPageTranslated(page)` — Checks the site error page speaks the language of the run: its document language, its heading and its retry.
 - `retryWithoutReload(page, faults, route, rendered)` — Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear.
 - `textWithoutProductNames(page)` _(this file only)_ — The page's rendered text without the names of the products it links: the mock names a cart line by its product id, which reads like a correlation id and can hold a status.
