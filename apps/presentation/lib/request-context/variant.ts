@@ -1,3 +1,4 @@
+import 'server-only'
 import { cache } from 'react'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { decodeVariant, isVariantSegment } from '@/lib/variant/variant-key'

@@ -220,6 +220,61 @@ describe('resolveLocalizedPath', () => {
     expect(m.decodeVariant).not.toHaveBeenCalled()
   })
 
+  describe('input from outside', () => {
+    const valid = {
+      path: '/en/p/product-slug',
+      targetUrlPrefix: 'de',
+      variantSegment: null,
+    }
+
+    it.each([
+      ['no input', undefined],
+      ['a path that is no string', { ...valid, path: ['/en'] }],
+      ['a path without a leading slash', { ...valid, path: 'en/p/x' }],
+      ['a protocol-relative path', { ...valid, path: '//evil.example/p/x' }],
+      [
+        'a path over 2048 characters',
+        { ...valid, path: `/${'a'.repeat(2048)}` },
+      ],
+      ['a query', { ...valid, path: '/en/p/x?variantId=1' }],
+      ['a hash', { ...valid, path: '/en/p/x#a' }],
+      ['a parent segment', { ...valid, path: '/en/p/x/../../../cart' }],
+      ['a parent segment at the end', { ...valid, path: '/en/p/..' }],
+      ['an encoded parent segment', { ...valid, path: '/en/p/x/%2E./cart' }],
+      ['an encoded slash', { ...valid, path: '/en/p/x%2f..%2fcart' }],
+      ['an encoded backslash', { ...valid, path: '/en/p/x%5Ccart' }],
+      ['an unknown language', { ...valid, targetUrlPrefix: 'fr' }],
+      [
+        'another host as language',
+        { ...valid, targetUrlPrefix: '/evil.example' },
+      ],
+      ['a variant that is no string', { ...valid, variantSegment: 1 }],
+    ])('refuses %s before it reads anything', async (_, input) => {
+      const m = mocks()
+      await expect(
+        resolveLocalizedPath(input as unknown as typeof valid)
+      ).rejects.toThrow('Invalid input')
+      expect(m.cookies).not.toHaveBeenCalled()
+      expect(m.getProductPage).not.toHaveBeenCalled()
+      expect(m.getContentPage).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['/', '/de'],
+      ['/en', '/de'],
+      [`/${'a'.repeat(2047)}`, `/de/${'a'.repeat(2047)}`],
+      ['/en/c/shoes/running', '/de/c/shoes/running'],
+      ['/de/%C3%BCber-uns', '/de/%C3%BCber-uns'],
+      ['/en/v1.2/a..b', '/de/v1.2/a..b'],
+    ])('takes the browser path %p', async (path, expected) => {
+      const m = mocks()
+      m.getContentPage.mockRejectedValue(new Error('no page'))
+      m.getProductCollectionPage.mockRejectedValue(new Error('no page'))
+      const result = await resolveLocalizedPath({ ...valid, path })
+      expect(result).toBe(expected)
+    })
+  })
+
   describe('draft session', () => {
     it('resolves an explicit /preview path from draft content and keeps the segment', async () => {
       const m = mocks()

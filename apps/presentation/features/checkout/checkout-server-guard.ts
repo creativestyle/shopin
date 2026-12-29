@@ -1,3 +1,4 @@
+import 'server-only'
 import { redirect } from '@/lib/navigation'
 import { getLocale } from 'next-intl/server'
 import { cookies } from 'next/headers'

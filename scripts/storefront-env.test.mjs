@@ -3,7 +3,7 @@
 // (FRONTEND_URL): an integration's own names carry its vendor's prefix, as setup's own rule has it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, globSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   DEMO_DEPENDENCIES,
@@ -68,4 +68,60 @@ test("the storefront names no variable an integration declares under its vendor'
       }),
   );
   assert.deepEqual(found, []);
+});
+
+/** Next puts every NEXT_PUBLIC_ variable into the browser bundle: each one, and why everyone may read it. */
+const PUBLIC = {
+  NEXT_PUBLIC_BFF_EXTERNAL_URL: "the address the browser calls the BFF at",
+  NEXT_PUBLIC_IMAGE_CDN_URL: "the pattern of the image addresses on a page",
+  NEXT_PUBLIC_IMAGE_CDN_HOSTS: "host names of images the shop shows",
+};
+const publicNames = (text) => text.match(/\bNEXT_PUBLIC_\w*[A-Za-z0-9]/g) ?? [];
+// The options of next.config.ts that write a value of any name into the bundle
+const inlinesValues = (config) =>
+  /(?<![.\w])(env|define|publicRuntimeConfig)['"]?\s*[:,}]|\bDefinePlugin\b/.test(
+    config,
+  );
+
+test("only the listed variables reach the browser", () => {
+  const sources = globSync("{apps,config,core,demo,integrations}/**/*", {
+    cwd: REPO,
+    exclude: (path) =>
+      /(^|\/)(node_modules|\.next|\.turbo|dist|docs|storybook-static|coverage)$/.test(
+        path,
+      ),
+  }).filter((path) => /\.([cm]?[jt]sx?|json)$/.test(path));
+  assert.ok(sources.includes("apps/presentation/lib/image-loader.ts"));
+  const found = new Set(
+    [".env.example", ...sources].flatMap((path) =>
+      publicNames(readFileSync(join(REPO, path), "utf8")),
+    ),
+  );
+  assert.deepEqual(
+    [...found].sort(),
+    Object.keys(PUBLIC).sort(),
+    "every visitor can read a NEXT_PUBLIC_ variable: list a new one with its reason, never a secret, and drop an unused one",
+  );
+  assert.ok(
+    !inlinesValues(
+      readFileSync(join(REPO, "apps/presentation/next.config.ts"), "utf8"),
+    ),
+    "next.config.ts puts a variable into the browser bundle: use a listed NEXT_PUBLIC_ one",
+  );
+});
+
+test("the check for public variables sees each way to publish one", () => {
+  assert.deepEqual(publicNames("process.env.NEXT_PUBLIC_API_KEY"), [
+    "NEXT_PUBLIC_API_KEY",
+  ]);
+  assert.deepEqual(
+    publicNames("every NEXT_PUBLIC_ variable, MY_NEXT_PUBLIC_X"),
+    [],
+  );
+  assert.ok(inlinesValues("{ env: { KEY: process.env.KEY } }"));
+  assert.ok(inlinesValues("{ compiler: { define: { KEY: key } } }"));
+  assert.ok(inlinesValues("{ env }"));
+  assert.ok(inlinesValues("{ compiler: { define } }"));
+  assert.ok(inlinesValues("new webpack.DefinePlugin({ KEY: key })"));
+  assert.ok(!inlinesValues("load(process.env, x)"));
 });

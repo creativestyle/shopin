@@ -24,7 +24,7 @@ import {
   encodeVariant,
   withSiteIndex,
 } from '@/lib/variant/variant-key'
-import { resolveSiteIndex } from '@/lib/site-url'
+import { getSiteUrls, resolveSiteIndex } from '@/lib/site-url'
 import {
   isSiteHttps,
   DRAFT_COOKIE_MAX_AGE_SEC,
@@ -411,7 +411,32 @@ function route(request: NextRequest): NextResponse {
   return handleStandardPath(request, ctx, intlResponse)
 }
 
+/**
+ * A Server Action call that does not come from a page of a configured site: refused, also without an `Origin` header.
+ * On top of Next's own check, which compares `Origin` with the request's host only. A path the matcher skips has only
+ * that one, and so has a shop with neither SITE_URLS nor FRONTEND_URL.
+ */
+function isForeignAction(request: NextRequest): boolean {
+  const isAction =
+    request.method === 'POST' &&
+    (request.headers.has('next-action') ||
+      // A form that posts to an action before its JavaScript has loaded
+      /^multipart\/form-data/i.test(request.headers.get('content-type') ?? ''))
+  const sites = isAction ? getSiteUrls() : []
+  const origin = request.headers.get('origin')
+  if (!sites.length || sites.some((url) => new URL(url).origin === origin)) {
+    return false
+  }
+  console.warn(
+    `Server Action refused: origin ${JSON.stringify(origin?.slice(0, 200))} is not in SITE_URLS (or FRONTEND_URL without it)`
+  )
+  return true
+}
+
 export default function proxy(request: NextRequest) {
+  if (isForeignAction(request)) {
+    return new NextResponse(null, { status: 403 })
+  }
   const response = route(request)
   // Synthetic traffic keeps the browser out of the data layer (spans are marked by tracing); grants nothing
   if (

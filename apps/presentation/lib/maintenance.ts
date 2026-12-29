@@ -5,6 +5,7 @@
  * the proxy redirects to the same URL without the secret and sets an HttpOnly cookie holding an HMAC of it, so the
  * secret shows in a URL only on that first request. Changing the secret ends every bypass cookie.
  */
+import 'server-only'
 import { createHash, createHmac } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import {

@@ -1,11 +1,4 @@
-'use server'
-
-/**
- * Server-only BFF utilities
- *
- * These utilities access server-side environment variables
- * and should NEVER be imported on the client side.
- */
+import 'server-only'
 
 /**
  * Get the server-side BFF URL

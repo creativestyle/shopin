@@ -6,8 +6,8 @@ const DRAIN_MS = 10_000
 
 /**
  * Runs once before the server takes requests. Under `next start` Next only logs an error thrown here and keeps
- * serving, so an invalid SITE_URLS (or FRONTEND_URL without it) or a maintenance value the proxy cannot read exits
- * the process itself, naming the variable, instead of failing every page.
+ * serving, so an invalid SITE_URLS (or FRONTEND_URL without it), a maintenance value the proxy cannot read or a
+ * malformed Server Actions key exits the process itself, naming the variable, instead of failing requests.
  *
  * Next.js emits its own spans once a tracer provider is registered; this registers one only when an OTLP endpoint
  * is configured (OTEL_EXPORTER_OTLP_ENDPOINT), so by default nothing leaves the process.
@@ -18,11 +18,13 @@ export async function register() {
     limitFetch(BFF_WRITE_TIMEOUT_MS + 5_000)
     const { getSiteUrls } = await import('@/lib/site-url')
     const { createMaintenance } = await import('@/lib/maintenance')
+    const { hasServerActionsKey } = await import('@/lib/server-actions-key')
     const { isSiteHttps } = await import('@/lib/draft-mode')
     const { logger } = await import('@/lib/logger')
     try {
       getSiteUrls()
       createMaintenance(process.env, isSiteHttps())
+      hasServerActionsKey(process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY)
     } catch (error) {
       logger.fatal(error instanceof Error ? error.message : String(error))
       process.exit(1)

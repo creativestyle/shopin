@@ -1,11 +1,13 @@
 'use server'
 
 import { cookies } from 'next/headers'
+import { z } from 'zod'
 import {
   buildCategoryPath,
   buildProductPath,
   getCategorySlugFromPath,
   getProductSlugFromPath,
+  listLocales,
   PREVIEW_TOKEN_COOKIE,
   stripLocalePrefix,
   urlPrefixToRfc,
@@ -18,8 +20,25 @@ import { getContentPage } from '@/features/content/get-content-page'
 import { isHomepageSlug } from '@/features/content/homepage-slug'
 import { runWithRequestVariantFromSegment } from '@/lib/request-context/variant'
 import { isVariantSegment } from '@/lib/variant/variant-key'
+import { isSafeRelativePath } from '@/lib/safe-relative-path'
 
 const PREVIEW_PREFIX = '/preview'
+
+// A query, a hash, an encoded slash or backslash, or a `.` or `..` segment: a browser's pathname has none, and in a
+// slug they would send the server's read to another BFF route
+const NOT_A_PAGE_PATH = /[?#]|%2f|%5c|\/(\.|%2e){1,2}(\/|$)/i
+
+/** Anyone can call the action with anything. */
+const InputSchema = z.object({
+  path: z
+    .string()
+    .max(2048)
+    .refine((path) => isSafeRelativePath(path) && !NOT_A_PAGE_PATH.test(path)),
+  targetUrlPrefix: z
+    .string()
+    .refine((prefix) => listLocales().some((l) => l.urlPrefix === prefix)),
+  variantSegment: z.string().nullable(),
+})
 
 function stripPreviewPrefix(rest: string): string | null {
   if (rest === PREVIEW_PREFIX || rest.startsWith(`${PREVIEW_PREFIX}/`)) {
@@ -63,15 +82,15 @@ async function resolveTargetPath(
   return isHomepageSlug(slug) ? '' : `/${slug}`
 }
 
-export async function resolveLocalizedPath({
-  path,
-  targetUrlPrefix,
-  variantSegment,
-}: {
-  path: string
-  targetUrlPrefix: string
-  variantSegment: string | null
-}): Promise<string> {
+/** Server Action, for no shopper: it reads public pages and an editor's preview cookie, so it checks no session. */
+export async function resolveLocalizedPath(
+  input: z.infer<typeof InputSchema>
+): Promise<string> {
+  const parsed = InputSchema.safeParse(input)
+  if (!parsed.success) {
+    throw new Error('Invalid input')
+  }
+  const { path, targetUrlPrefix, variantSegment } = parsed.data
   const localeRest = stripLocalePrefix(path)
   // Explicit /preview URLs: resolve the slug without the segment, then re-add it
   const previewRest = stripPreviewPrefix(localeRest)

@@ -1,3 +1,4 @@
+import 'server-only'
 import pino from 'pino'
 import {
   getLogLevel,
@@ -10,8 +11,6 @@ import {
 
 /**
  * Pino logger for the presentation layer.
- * Use only in server-side code (API routes, server actions, RSC, server-only modules).
- * Do not import in client components or client-side code.
  *
  * In development we skip the pino-pretty transport (worker thread) so logs go to
  * the main process stdout and show in the Next.js dev terminal.

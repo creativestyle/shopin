@@ -65,6 +65,12 @@ value is in no printed command and no shell history.
 upsun variable:create --level project --app-scope bff --name env:JWT_SIGNING_KEY --sensitive true --visible-build false --visible-runtime true
 ```
 
+One secret the build reads too, because Next.js writes it into the build output (`openssl rand -base64 32` makes one):
+
+```sh
+upsun variable:create --level project --app-scope storefront --name env:NEXT_SERVER_ACTIONS_ENCRYPTION_KEY --sensitive true --visible-build true --visible-runtime true
+```
+
 Any other project variable (`--visible-build true` where the table says build):
 
 ```sh
@@ -81,6 +87,8 @@ upsun variable:create --level environment --environment <production-environment>
 
 `FRONTEND_URL` and `NEXT_PUBLIC_BFF_EXTERNAL_URL` must hold the URL the environment is really served on: the generated
 one until the domain is attached (Upsun then turns production's generated URL off). Changing the second needs a new build.
+At an address that is neither in `SITE_URLS` nor, without it, `FRONTEND_URL`, the language switch keeps the untranslated
+path: a product or category whose slug differs per language may end on the not-found page.
 
 After changing a variable only the BFF gets, such as `CONTENTFUL_ENVIRONMENT` or `COMMERCETOOLS_PROJECT_KEY`, redeploy
 or restart the storefront too: otherwise it can show the old store config for an hour or longer.
@@ -101,6 +109,7 @@ are built into the storefront, so a change needs a new build.
 | `NEXT_DRAFT_MODE_SECRET`             | both       | runtime        | yes       | project variable                                                                 |
 | `BFF_INTERNAL_SECRET`                | both       | runtime        | yes       | project variable                                                                 |
 | `STOREFRONT_REVALIDATE_SECRET`       | both       | runtime        | yes       | project variable, optional, see below                                            |
+| `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | storefront | build, runtime | yes       | project variable                                                                 |
 | `LOG_LEVEL`                          | both       | runtime        | no        | project variable, optional                                                       |
 | `LOG_PRETTY_PRINT`                   | both       | runtime        | no        | project variable (`false`)                                                       |
 | `BFF_ERROR_DETAILS`                  | bff        | runtime        | no        | leave unset                                                                      |

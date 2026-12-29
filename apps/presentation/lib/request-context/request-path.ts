@@ -1,3 +1,4 @@
+import 'server-only'
 import { headers } from 'next/headers'
 
 /** Set by proxy.ts: the public path without locale prefix, plus the query string. */

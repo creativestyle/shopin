@@ -1,5 +1,4 @@
-'use server'
-
+import 'server-only'
 import { bffFetch as baseBffFetch, type BffFetchOptions } from './bff-fetch'
 import { getBffServerUrl } from './bff-utils-server'
 import { getLocale } from 'next-intl/server'
