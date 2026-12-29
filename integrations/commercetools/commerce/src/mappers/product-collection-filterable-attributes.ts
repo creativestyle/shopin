@@ -36,3 +36,21 @@ export function mapFilterableAttributes(
   }
   return Array.from(seen.values())
 }
+
+/** Searchable attributes Product Search indexes per product and per variant: docs.commercetools.com/api/limits */
+export const MAX_INDEXED_ATTRIBUTES = 50
+
+/** The levels on which a product type marks more attributes searchable than Product Search indexes. */
+export function attributesOverIndexLimit(productTypes: ProductType[]) {
+  return productTypes.flatMap(({ id, key, attributes = [] }) => {
+    const searchable = attributes.filter((attr) => attr.isSearchable)
+    // Without a level commercetools means Variant
+    const product = searchable.filter((a) => a.level === 'Product').length
+    return [
+      { level: 'product', count: product },
+      { level: 'variant', count: searchable.length - product },
+    ]
+      .filter(({ count }) => count > MAX_INDEXED_ATTRIBUTES)
+      .map((over) => ({ productType: key ?? id, ...over }))
+  })
+}

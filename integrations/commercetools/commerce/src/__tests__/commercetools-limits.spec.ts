@@ -1,5 +1,6 @@
 import { afterEach, describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
+import { setImmediate } from 'node:timers/promises'
 import { Logger } from '@nestjs/common'
 import type { ProductSearchFacetExpression } from '@commercetools/platform-sdk'
 import { outcomes } from '@core/contracts/testing/mock-calls'
@@ -260,5 +261,76 @@ describe('commercetools product types', () => {
       names,
       Array.from({ length: 49 }, (_, i) => `attr-${49 - i}`)
     )
+  })
+})
+
+/** `count` attributes of one level; without a level commercetools means the variant's */
+const attributes = (count: number, level?: string, isSearchable = true) =>
+  Array.from({ length: count }, (_, i) => ({
+    name: `${level}-${isSearchable}-${i}`,
+    label: {},
+    level,
+    isSearchable,
+    type: { name: 'number' },
+  }))
+
+describe('commercetools Product Search indexing limit', () => {
+  afterEach(() => mock.restoreAll())
+
+  for (const [name, attrs, warned] of [
+    ['50 on the product level', attributes(50, 'Product'), []],
+    ['51 on the product level', attributes(51, 'Product'), ['51 product']],
+    ['50 on the variant level', attributes(50, 'Variant'), []],
+    ['51 on the variant level', attributes(51, 'Variant'), ['51 variant']],
+    ['51 without a level', attributes(51), ['51 variant']],
+    [
+      '50 on each level',
+      [...attributes(50, 'Product'), ...attributes(50, 'Variant')],
+      [],
+    ],
+    [
+      '51 and 52, one level each',
+      [...attributes(51, 'Product'), ...attributes(52, 'Variant')],
+      ['51 product', '52 variant'],
+    ],
+    [
+      '50 searchable and 51 not',
+      [...attributes(50, 'Product'), ...attributes(51, 'Product', false)],
+      [],
+    ],
+  ] as const) {
+    it(`${name}: warns about ${warned.join(' and ') || 'nothing'}`, async () => {
+      const warn = mock.method(Logger.prototype, 'warn', () => {})
+      const { service } = productTypesAnswering([
+        { id: 'type-0', key: 'shoes', attributes: attrs },
+      ])
+
+      await service.getFilterableAttributes()
+
+      const lines = warn.mock.calls.map((call) => String(call.arguments[0]))
+      assert.equal(lines.length, warned.length)
+      warned.forEach((count, i) =>
+        assert.match(lines[i], new RegExp(`"shoes".* ${count}-level`))
+      )
+    })
+  }
+
+  it('reads at start and shares that read; a failed one is logged, read again and warned about once', async () => {
+    const warn = mock.method(Logger.prototype, 'warn', () => {})
+    const over = [{ id: 'type-0', attributes: attributes(51) }]
+    const { asked, service } = productTypesAnswering(new Error('down'), over)
+
+    assert.equal(service.onModuleInit(), undefined)
+    assert.equal(asked().length, 1)
+    await assert.rejects(service.getFilterableAttributes(), /down/)
+    await setImmediate()
+    assert.equal(asked().length, 1)
+    assert.equal(warn.mock.callCount(), 1)
+
+    await service.getFilterableAttributes()
+    await service.getFilterableAttributes()
+    assert.equal(asked().length, 2)
+    assert.equal(warn.mock.callCount(), 2)
+    assert.match(String(warn.mock.calls[1].arguments[0]), /"type-0"/)
   })
 })
