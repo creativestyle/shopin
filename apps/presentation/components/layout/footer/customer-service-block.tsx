@@ -4,10 +4,40 @@ import { CmsLink } from '@/features/content/cms-link'
 import PhoneIcon from '../../../public/icons/phone.svg'
 import ArrowRightIcon from '../../../public/icons/arrow-right.svg'
 
-// Drops a trunk "(0)" and everything but digits and a leading "+"
+// Digits and a leading "+", without a trunk "(0)" after a country code; none below 3 digits
 function toTelHref(phone: string) {
-  const digits = phone.replace(/\(0\)/g, '').replace(/[^\d+]/g, '')
-  return `tel:${digits.replace(/(?!^)\+/g, '')}`
+  const number = phone
+    .replace(/((?:\+|\b00)[\d\s)./–-]*)\(0\)/, '$1')
+    .replace(/[^\d+]/g, '')
+    .replace(/(?!^)\+/g, '')
+  return number.replace('+', '').length > 2 ? `tel:${number}` : undefined
+}
+
+function PhoneNumber({ phone, label }: { phone: string; label: string }) {
+  const href = toTelHref(phone)
+  const content = (
+    <>
+      <PhoneIcon
+        className='size-6'
+        aria-hidden='true'
+      />
+      <span className='text-base leading-normal font-bold'>{phone}</span>
+    </>
+  )
+  if (!href) {
+    return (
+      <p className='flex w-fit items-center gap-2.5 text-gray-600'>{content}</p>
+    )
+  }
+  return (
+    <a
+      href={href}
+      aria-label={label}
+      className='flex w-fit items-center gap-2.5 text-gray-600 transition-colors hover:text-gray-900'
+    >
+      {content}
+    </a>
+  )
 }
 
 export function CustomerServiceBlock({
@@ -26,19 +56,10 @@ export function CustomerServiceBlock({
       )}
       <div className='space-y-2.5'>
         {customerService.phone && (
-          <a
-            href={toTelHref(customerService.phone)}
-            aria-label={t('callUs', { phone: customerService.phone })}
-            className='flex w-fit items-center gap-2.5 text-gray-600 transition-colors hover:text-gray-900'
-          >
-            <PhoneIcon
-              className='size-6'
-              aria-hidden='true'
-            />
-            <span className='text-base leading-normal font-bold'>
-              {customerService.phone}
-            </span>
-          </a>
+          <PhoneNumber
+            phone={customerService.phone}
+            label={t('callUs', { phone: customerService.phone })}
+          />
         )}
         {customerService.hours && (
           <p className='text-sm leading-normal font-normal text-gray-600'>

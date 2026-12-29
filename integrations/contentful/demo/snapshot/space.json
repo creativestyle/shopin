@@ -5129,11 +5129,17 @@
           "en-US": "Contact us"
         },
         "url": {
-          "de-DE": "https://shopin.dev",
-          "en-US": "https://shopin.dev"
+          "de-DE": "/support",
+          "en-US": "/support"
         },
-        "target": {
-          "en-US": "_blank"
+        "linkedPage": {
+          "en-US": {
+            "sys": {
+              "type": "Link",
+              "linkType": "Entry",
+              "id": "3Gn1Ll2rMSisMqD9YxPpNU"
+            }
+          }
         }
       }
     },
@@ -6189,8 +6195,8 @@
           "en-US": "Customer service"
         },
         "customerServicePhone": {
-          "de-DE": "+49 DEMO · SHOPin Accelerator (bitte nicht anrufen — nur Demo)",
-          "en-US": "+49 DEMO · SHOPin accelerator (please don’t call — it’s pretend)"
+          "de-DE": "+49 30 23125 456",
+          "en-US": "+49 30 23125 456"
         },
         "customerServiceHours": {
           "de-DE": "Mo–Fr 9:00–18:00",

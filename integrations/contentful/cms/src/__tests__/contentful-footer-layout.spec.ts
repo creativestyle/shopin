@@ -88,7 +88,7 @@ describe('ContentfulLayoutService footer', () => {
   it('leaves out the fallback titles', async () => {
     const footer = await getFooter({
       paymentMethodsList: 'Visa\nPayPal',
-      customerServicePhone: '+49 30 123456789',
+      customerServicePhone: '+49 30 23125 456',
     })
     assert.deepEqual(footer?.paymentMethods, {
       title: '',
@@ -109,6 +109,20 @@ describe('ContentfulLayoutService footer', () => {
     })
   })
 
+  it('links the contact page by its slug, unprefixed and in the same tab', async () => {
+    const footer = await getFooter({
+      customerServiceContactUs: {
+        label: 'Kontakt',
+        url: '/support',
+        linkedPage: { slug: 'hilfe' },
+      },
+    })
+    assert.deepEqual(defined(footer?.customerService?.contactUs), {
+      label: 'Kontakt',
+      url: '/hilfe',
+    })
+  })
+
   it('omits customer service when it has only a title', async () => {
     const footer = await getFooter({ customerServiceTitle: 'Customer service' })
     assert.equal(footer?.customerService, undefined)
@@ -116,12 +130,12 @@ describe('ContentfulLayoutService footer', () => {
 
   it('keeps customer service without a title when it has a phone and hours', async () => {
     const footer = await getFooter({
-      customerServicePhone: '+49 30 123456789',
+      customerServicePhone: '+49 30 23125 456',
       customerServiceHours: 'Mon–Fri',
     })
     assert.deepEqual(defined(footer?.customerService), {
       title: '',
-      phone: '+49 30 123456789',
+      phone: '+49 30 23125 456',
       hours: 'Mon–Fri',
     })
   })
