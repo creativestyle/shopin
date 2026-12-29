@@ -260,7 +260,7 @@
       "subtotal": "Subtotal",
       "shipping": "Shipping",
       "shippingAtCheckout": "Calculated at checkout",
-      "tax": "Tax",
+      "includedTax": "Included tax",
       "discount": "Discount",
       "orderDiscount": "Order discount",
       "total": "Total",

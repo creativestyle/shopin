@@ -260,7 +260,7 @@
       "subtotal": "Zwischensumme",
       "shipping": "Versand",
       "shippingAtCheckout": "Wird an der Kasse berechnet",
-      "tax": "MwSt.",
+      "includedTax": "Enthaltene MwSt.",
       "discount": "Rabatt",
       "orderDiscount": "Bestellrabatt",
       "total": "Gesamtpreis",
