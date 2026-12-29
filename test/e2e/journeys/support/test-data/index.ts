@@ -146,8 +146,19 @@ const UNKNOWN_SLUG = 'e2e-no-such-slug'
 export const BFF_ROUTES = {
   all: '',
   productCollection: 'productCollection',
+  productSearch: 'productSearch',
   product: 'product/slug/',
   paymentReturn: 'payment/return',
+  paymentStart: 'payment/initiate',
+  paymentMethods: 'payment/methods',
+  /** The cart itself, not the routes below it. */
+  cart: 'cart$',
+  cartItems: 'cart/items',
+  billingAddress: 'cart/billing-address',
+  shippingAddress: 'cart/shipping-address',
+  deliveryMethods: 'cart/shipping-methods',
+  wishlistItems: 'wishlist/items',
+  storeConfig: 'store-config',
   csrfToken: 'csrf/token',
   contentHeader: 'content/header',
   contentFooter: 'content/footer',
@@ -187,6 +198,8 @@ export const ROUTES = {
     TEST_DATA.lastUnitProductPath && localePath(TEST_DATA.lastUnitProductPath),
   /** Pages of `OTHER_LOCALE`, where a language switch leads. */
   otherLocale: {
+    /** The home page by a link that names its language: a browser in `LOCALE` is redirected from the plain `/`. */
+    homeLink: linkPath('', OTHER_LOCALE),
     category: localePath(OTHER_TEST_DATA.categoryPath, OTHER_LOCALE),
     cart: localePath('/cart', OTHER_LOCALE),
     localizedProduct: localePath(
