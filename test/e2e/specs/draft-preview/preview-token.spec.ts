@@ -16,6 +16,7 @@ import {
   buildDraftApiUrl,
   buildDirectPreviewUrl,
   resetRequests,
+  setPreviewCookie,
   requestsFor,
 } from '../../helpers'
 import { E2E_DRAFT_SECRET, APP_BASE } from '../../config'
@@ -153,12 +154,7 @@ test.describe('Direct preview page — __pt URL param', () => {
   })
 
   test('expired __pt → 404', async ({ page }) => {
-    const exp = String(Math.floor(Date.now() / 1000) - 1)
-    const { createHmac } = await import('node:crypto')
-    const sig = createHmac('sha256', E2E_DRAFT_SECRET)
-      .update(exp)
-      .digest('base64url')
-    const expiredToken = `${exp}.${sig}`
+    const expiredToken = mintPreviewToken(E2E_DRAFT_SECRET, -1)
 
     const response = await page.goto(
       `${APP_BASE}/preview/about-us?__pt=${encodeURIComponent(expiredToken)}`,
@@ -254,24 +250,7 @@ test.describe('Cookie-driven preview on clean non-preview URLs', () => {
     page,
     context,
   }) => {
-    const exp = String(Math.floor(Date.now() / 1000) - 1)
-    const { createHmac } = await import('node:crypto')
-    const sig = createHmac('sha256', E2E_DRAFT_SECRET)
-      .update(exp)
-      .digest('base64url')
-    const expiredToken = `${exp}.${sig}`
-
-    await context.addCookies([
-      {
-        name: 'preview_token',
-        value: expiredToken,
-        domain: 'localhost',
-        path: '/',
-        httpOnly: true,
-        secure: false,
-        sameSite: 'Lax' as const,
-      },
-    ])
+    await setPreviewCookie(context, mintPreviewToken(E2E_DRAFT_SECRET, -1))
 
     const freshToken = mintPreviewToken(E2E_DRAFT_SECRET)
     const previewUrl = buildDirectPreviewUrl('about-us', 'en', freshToken)
@@ -286,17 +265,7 @@ test.describe('Cookie-driven preview on clean non-preview URLs', () => {
   }) => {
     // A cookie whose exp is beyond the maximum issuable window is rejected by the
     // proxy. The user gets the live page rather than a 404 from failed HMAC validation.
-    await context.addCookies([
-      {
-        name: 'preview_token',
-        value: '99999999999.fakedsig',
-        domain: 'localhost',
-        path: '/',
-        httpOnly: true,
-        secure: false,
-        sameSite: 'Lax' as const,
-      },
-    ])
+    await setPreviewCookie(context, '99999999999.fakedsig')
 
     await resetRequests()
     const response = await page.goto('/en/about-us', {

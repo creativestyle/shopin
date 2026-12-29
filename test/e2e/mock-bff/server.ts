@@ -7,6 +7,8 @@
  * Control endpoints (for test assertions / reset):
  *   GET  /__requests  → JSON array of recorded requests
  *   DELETE /__requests → empties the array, returns 204
+ *   PUT  /__footer    → serves the JSON body as the footer, returns 204
+ *   DELETE /__footer  → serves FOOTER_FIXTURE again, returns 204
  *
  * Response routing mirrors the paths used by the presentation-app services:
  *   /navigation                           NavigationService
@@ -60,6 +62,7 @@ export type RecordedRequest = {
 }
 
 const requests: RecordedRequest[] = []
+let footer: object = FOOTER_FIXTURE
 
 function json(res: http.ServerResponse, status: number, body: unknown) {
   const payload = JSON.stringify(body)
@@ -94,6 +97,23 @@ export function createHandler(): http.RequestListener {
       }
     }
 
+    if (pathname === '/__footer' && method === 'PUT') {
+      let body = ''
+      req.on('data', (chunk) => (body += chunk))
+      req.on('end', () => {
+        footer = JSON.parse(body) as object
+        res.writeHead(204)
+        res.end()
+      })
+      return
+    }
+    if (pathname === '/__footer' && method === 'DELETE') {
+      footer = FOOTER_FIXTURE
+      res.writeHead(204)
+      res.end()
+      return
+    }
+
     // Record every non-control request
     const headers: Record<string, string> = {}
     for (const [k, v] of Object.entries(req.headers)) {
@@ -125,7 +145,7 @@ export function createHandler(): http.RequestListener {
 
     // /content/footer
     if (pathname === '/content/footer') {
-      return json(res, 200, FOOTER_FIXTURE)
+      return json(res, 200, footer)
     }
 
     // /store-config

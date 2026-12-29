@@ -11,6 +11,8 @@ export const MOCK_BFF_PORT = 3001
 export const FAKE_CMS_PORT = 3002
 
 export const APP_BASE = `http://localhost:${APP_PORT}`
+/** The platform storefront answers on this host too, as the second site of its SITE_URLS (.env.e2e). */
+export const SECOND_APP_BASE = `http://127.0.0.1:${APP_PORT}`
 export const MOCK_BFF_BASE = `http://localhost:${MOCK_BFF_PORT}`
 export const FAKE_CMS_BASE = `http://localhost:${FAKE_CMS_PORT}`
 
