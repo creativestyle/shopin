@@ -63,6 +63,7 @@ function createService({
     },
   }))
   const client = {
+    inStoreKeyWithStoreKeyValue: (): unknown => client,
     me: () => ({ carts: () => ({ withId: () => ({ get, post }) }) }),
   }
   const service = new CartService(
@@ -400,6 +401,7 @@ it("a remembered version writes nothing to another shopper's cart (signed in els
     execute: async () => ({ body: { ...cart(5), anonymousId: 'other' } }),
   })
   const project = {
+    inStoreKeyWithStoreKeyValue: (): unknown => project,
     carts: () => ({ withId: () => ({ get, post }) }),
     orders: () => ({}),
   }

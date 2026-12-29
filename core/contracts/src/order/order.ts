@@ -5,6 +5,7 @@ import {
   ShippingInfoResponseSchema,
   PaymentInfoResponseSchema,
   DiscountCodeResponseSchema,
+  AppliedDiscountResponseSchema,
   CartResponseSchema,
   SplitShippingKeySchema,
   SplitShippingResponseSchema,
@@ -76,6 +77,7 @@ export const OrderResponseSchema = z.object({
   discountAmount: BasicPriceResponseSchema.optional(),
   // The part of discountAmount taken off the cart total, items and shipping together
   discountOnTotal: BasicPriceResponseSchema.optional(),
+  discounts: z.array(AppliedDiscountResponseSchema).optional(),
   discountCodes: z.array(DiscountCodeResponseSchema).optional(),
   grandTotal: BasicPriceResponseSchema,
   currency: z.string(),

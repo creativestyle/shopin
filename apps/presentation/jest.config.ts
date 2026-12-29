@@ -26,12 +26,16 @@ const config: Config = {
 
 // next-intl's middleware (and the @formatjs code it imports) ships ESM only: let next/jest compile it too,
 // so i18n/__tests__/routing.test.ts runs the real middleware. A next/jest pattern change shows as an ESM error there.
+// use-intl and intl-messageformat: for the real provider in test-utils/intl.
 const jestConfig = async (): Promise<Config> => {
   const resolved = await createJestConfig(config)()
   return {
     ...resolved,
     transformIgnorePatterns: resolved.transformIgnorePatterns?.map((p) =>
-      p.replace('(?!(geist', '(?!(next-intl|@formatjs|geist')
+      p.replace(
+        '(?!(geist',
+        '(?!(next-intl|use-intl|intl-messageformat|@formatjs|geist'
+      )
     ),
   }
 }

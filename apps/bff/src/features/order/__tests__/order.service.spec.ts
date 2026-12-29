@@ -14,6 +14,7 @@ const settings: ReturnsSettings = {
   cost: { EUR: 0 },
 }
 const price = { regularPriceInCents: 1000, currency: 'EUR' }
+const priced = { price, total: price }
 
 const delivered = (version: number): OrderResponse => ({
   id: 'order-1',
@@ -22,7 +23,7 @@ const delivered = (version: number): OrderResponse => ({
   createdAt: new Date().toISOString(),
   orderState: 'Delivered',
   lineItems: [
-    { id: 'line-1', productId: 'p-1', name: 'One', quantity: 2, price },
+    { id: 'line-1', productId: 'p-1', name: 'One', quantity: 2, ...priced },
   ],
   subtotal: price,
   grandTotal: price,

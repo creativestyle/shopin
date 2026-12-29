@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { createApiBuilderFromCtpClient } from '@commercetools/platform-sdk'
 import { ClientBuilder } from '@commercetools/ts-client'
-import { COMMERCETOOLS_TIMEOUT_MS, type Client } from './client'
+import type { Client } from './client'
 import { apiHttpClient, tokenHttpClient } from './http-client'
 
 @Injectable()
@@ -38,7 +38,6 @@ export class ServerClientService {
       })
       .withHttpMiddleware({
         host: apiUrl,
-        timeout: COMMERCETOOLS_TIMEOUT_MS,
         httpClient: apiHttpClient,
       })
       .build()

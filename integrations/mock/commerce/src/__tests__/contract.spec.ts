@@ -10,6 +10,7 @@ import type { Port } from '@core/integration-kit'
 import { commerceContract } from '@core/integration-kit/testing'
 import { MockApiModule, deliverOrder, integration, shipOrder } from '..'
 import { CURRENCY_PRICES, STOCK_PRODUCTS } from '../generators'
+import { setSlugStock } from '../generators/shopin-sale-status'
 import { orderStore } from '../services/order.service'
 
 let owner: CommerceOwner | undefined
@@ -57,6 +58,11 @@ async function contract(
   }).compile()
   const port = await app.resolve<Port<'commerce'>>(integration.port)
   const services = port.getServices()
+  // An earlier run may have ordered the stock product: a removeCartItem that does nothing leaves it in the cart
+  const { product } = await services.productService.getProduct(
+    STOCK_PRODUCTS.partlySoldOut
+  )
+  setSlugStock(STOCK_PRODUCTS.partlySoldOut, product.variantId!, undefined)
   sabotage?.(services)
   return commerceContract({
     services,
@@ -102,7 +108,7 @@ for (const [name, answer] of [
       collections.getProductCollection = async (slug, ...rest) => {
         const found = await getProductCollection.call(
           collections,
-          slug,
+          slug === 'none' ? CURRENCY_PRICES.categorySlug : slug,
           ...rest
         )
         return slug !== 'none'
@@ -539,6 +545,29 @@ const sabotages: Sabotage[] = [
         addItemsToWishlist!.call(wishlists, id, [first!])
     },
     'adds only the first item',
+  ],
+  [
+    'addItemsToWishlist',
+    (s) =>
+      (s.productSearchService.searchProducts = async () => ({
+        products: [],
+        facets: [],
+        total: 0,
+      })),
+    'is checked with one product',
+  ],
+  [
+    'addItemsToWishlist',
+    (s) => {
+      const wishlists = s.wishlistService
+      const { getWishlist } = wishlists
+      // the list gets a version, which the mock's add ignores
+      wishlists.getWishlist = async (id) => {
+        const list = await getWishlist.call(wishlists, id)
+        return { ...list, version: list.items.length }
+      }
+    },
+    'adds at any version',
   ],
 ]
 for (const [method, sabotage, label, shopper] of sabotages) {

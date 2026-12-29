@@ -111,7 +111,7 @@ export const Default: Story = {
         defaultValue='delivery'
         className='w-full'
       >
-        <TabsList>
+        <TabsList aria-label='Checkout steps'>
           {checkoutSteps.map((item) => (
             <TabsTrigger
               key={item.value}
@@ -204,7 +204,7 @@ export const RichContent: Story = {
         defaultValue='description'
         className='w-full'
       >
-        <TabsList>
+        <TabsList aria-label='Product details'>
           {richPanels.map((panel) => (
             <TabsTrigger
               key={panel.value}
@@ -238,7 +238,7 @@ export const WithIcons: Story = {
         defaultValue='delivery'
         className='w-full'
       >
-        <TabsList>
+        <TabsList aria-label='Checkout steps'>
           <TabsTrigger value='delivery'>
             <DeliveryIcon className='size-4 shrink-0' />
             Delivery

@@ -240,8 +240,45 @@ async function catalog(check: ReturnType<typeof checker>, s: CatalogServices) {
     await check('searchProducts', ProductSearchResponseSchema, () =>
       s.productSearchService.searchProducts({ query: listed.name, limit: PAGE })
     )
+    await catalogSlugs(check, s, listed.slug)
   }
   return listed
+}
+
+/** A slug no product and no category has */
+const NO_SUCH_SLUG = 'contract-no-such-slug'
+
+/** Unknown slugs answer 404, and the listed product opens under the slug its card links */
+async function catalogSlugs(
+  check: ReturnType<typeof checker>,
+  { productService, productCollectionService }: CatalogServices,
+  listedSlug: string
+) {
+  const reads: Record<string, () => Promise<unknown>> = {
+    getProduct: () => productService.getProduct(NO_SUCH_SLUG),
+    getProductCollection: () =>
+      productCollectionService.getProductCollection(NO_SUCH_SLUG, 1, PAGE),
+  }
+  for (const [name, read] of Object.entries(reads)) {
+    await check(name, undefined, async () => {
+      const got = await read().then(
+        () => 'an answer',
+        (error: unknown) => {
+          refused(error)
+          return `status ${statusOf(error)}`
+        }
+      )
+      expect(
+        got === 'status 404',
+        `an unknown slug gets ${got}, not status 404`
+      )
+    })
+  }
+  await check('getProduct', undefined, async () => {
+    // Only a slug a card gave: a platform may answer another one for a slug it replaced (a store's tailoring)
+    const { product } = await productService.getProduct(listedSlug)
+    expect(product.slug === listedSlug, 'a product under another slug')
+  })
 }
 
 const NO_PRODUCT = 'no navigation entry lists a product'
@@ -877,8 +914,10 @@ export async function commerceContract({
         query: listed.name,
         limit: PAGE,
       })
-      const another = products.find(({ id }) => id !== listed.id) ?? listed
-      const items = [listed, another].map(({ id }) => ({ productId: id }))
+      const another = products.find(({ id }) => id !== listed.id)
+      expect(!!another, 'the search finds no second product to add')
+      const items = [listed.id, another?.id].map((productId) => ({ productId }))
+      const { version } = await wishlists.getWishlist(wishlistId)
       await wishlists.addItemsToWishlist?.(wishlistId, items)
       const list = await wishlists.getWishlist(wishlistId)
       expect(
@@ -887,6 +926,17 @@ export async function commerceContract({
         ),
         'the wishlist does not hold every item of the call'
       )
+      // Lists without a version (the mock's) cannot refuse an old one
+      if (version !== undefined) {
+        const answer = await wishlists
+          .addItemsToWishlist?.(wishlistId, items, { expectedVersion: version })
+          .catch(refused)
+        const { items: kept } = await wishlists.getWishlist(wishlistId)
+        expect(
+          answer === REFUSED && kept.length === list.items.length,
+          'a call at an older version is not refused, or adds items'
+        )
+      }
       return list
     })
   }
@@ -1107,6 +1157,46 @@ export async function commerceContract({
       .catch(refused)
   )
   return problems
+}
+
+/** One call to a platform that never answers, as an integration's client sends it. */
+export interface HungCallTarget {
+  call(): Promise<unknown>
+  /** The integration's `classifyError` */
+  classifyError(error: unknown): unknown
+  /** The timeout the client documents for this type of call */
+  timeoutMs: number
+  /** Lets this much time pass (on fake timers) and what is pending settle */
+  pass(ms: number): Promise<void>
+}
+
+/**
+ * A hung platform ends a call exactly at its timeout, as the kind `timeout`, which the BFF answers with 504. Returns
+ * the problems; none when the timeout holds.
+ */
+export async function hungCallContract({
+  call,
+  classifyError,
+  timeoutMs,
+  pass,
+}: HungCallTarget): Promise<string[]> {
+  const ends: unknown[] = []
+  void call().then(
+    () => ends.push(undefined),
+    (error: unknown) => ends.push(error)
+  )
+  await pass(timeoutMs - 1)
+  if (ends.length) {
+    return [`ended before its ${timeoutMs} ms`]
+  }
+  await pass(1)
+  if (!ends.length) {
+    return [`still open after its ${timeoutMs} ms`]
+  }
+  const kind = classifyError(ends[0])
+  return kind === 'timeout'
+    ? []
+    : [`ended as ${String(kind)}, not as a timeout`]
 }
 
 /**

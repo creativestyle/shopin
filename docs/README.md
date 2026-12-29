@@ -7,6 +7,7 @@ page names a file, that file is the source of truth.
 | ----------------------------------------------------------- | -------------------------------------------------------------------- |
 | [Extending SHOPin](extending.md)                            | Where your code goes: integrations, the BFF, the storefront          |
 | [Extension points](extension-points.md)                     | What integrations and forks build on, and how a change to it is made |
+| [The shop config](shop-config.md)                           | Every key and option with its default; secrets; production           |
 | [Replacing commercetools](replacing-commercetools.md)       | Moving the shop to another commerce platform, or off one             |
 | [Adding a commerce platform](adding-a-commerce-platform.md) | Writing the integration for a platform SHOPin has no package for     |
 | [Swapping the sign-in](swapping-sign-in.md)                 | Using another sign-in than the commerce platform's own               |

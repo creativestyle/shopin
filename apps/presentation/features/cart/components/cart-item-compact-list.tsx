@@ -12,12 +12,15 @@ interface CartItemCompactListProps {
   visibleCount?: number
   /** Controlled expand state. Defaults to true (show all). */
   isExpanded?: boolean
+  /** The first line expanding reveals; it takes focus from code only. */
+  firstRevealedRef?: React.Ref<HTMLDivElement>
 }
 
 export function CartItemCompactList({
   items,
   visibleCount,
   isExpanded = true,
+  firstRevealedRef,
 }: CartItemCompactListProps) {
   const hasLimit = visibleCount !== undefined && visibleCount < items.length
   const visibleItems =
@@ -29,13 +32,20 @@ export function CartItemCompactList({
   return (
     <div>
       {visibleItems.map((item, index) => (
-        <CartItemCompact
+        <div
           key={item.id}
-          item={item}
-          stock={aboveStock.get(item.id)}
-          preview
-          isLast={isCollapsed && index === visibleItems.length - 1}
-        />
+          {...(index === visibleCount && {
+            ref: firstRevealedRef,
+            tabIndex: -1,
+          })}
+        >
+          <CartItemCompact
+            item={item}
+            stock={aboveStock.get(item.id)}
+            preview
+            isLast={isCollapsed && index === visibleItems.length - 1}
+          />
+        </div>
       ))}
     </div>
   )

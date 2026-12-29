@@ -25,7 +25,10 @@ export const LineItemResponseSchema = z.object({
   variantId: z.string().optional(),
   sku: z.string().optional(),
   quantity: z.number().int().positive(),
+  // Of one unit
   price: BasicPriceResponseSchema,
+  // Of the whole line. regularPriceInCents: at the full unit price; discountedPriceInCents: what the platform charges, when lower
+  total: BasicPriceResponseSchema,
   name: z.string(),
   imageUrl: z.string().optional(),
   attributes: z.record(z.string(), z.string()).optional(),
@@ -134,6 +137,21 @@ export const DiscountCodeResponseSchema = z.object({
 
 export type DiscountCodeResponse = z.infer<typeof DiscountCodeResponseSchema>
 
+/** A discount the platform applied to the cart, with what it took off. */
+export const AppliedDiscountResponseSchema = z.object({
+  // The discount's own id, not that of a code that triggered it
+  id: z.string(),
+  // In the request's language; absent when the platform gives none
+  name: z.string().optional(),
+  // What it reduces: the lines, shipping, or the cart total (items and shipping together)
+  target: z.enum(['items', 'shipping', 'total']),
+  amount: BasicPriceResponseSchema,
+})
+
+export type AppliedDiscountResponse = z.infer<
+  typeof AppliedDiscountResponseSchema
+>
+
 export const CART_FIELDS_MAX = 20
 
 /** A cart field's name: what an integration declares and the shopper may send. */
@@ -182,6 +200,8 @@ export const CartResponseSchema = z.object({
   discountAmount: BasicPriceResponseSchema.optional(),
   // The part of discountAmount taken off the cart total, items and shipping together
   discountOnTotal: BasicPriceResponseSchema.optional(),
+  // The discounts behind discountAmount, one entry per discount and target
+  discounts: z.array(AppliedDiscountResponseSchema).optional(),
   // Array even though only one code may be active, so relaxing that is not a breaking change.
   discountCodes: z.array(DiscountCodeResponseSchema).optional(),
   grandTotal: BasicPriceResponseSchema,

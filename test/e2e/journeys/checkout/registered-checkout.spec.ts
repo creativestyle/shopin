@@ -28,7 +28,7 @@ import { PAYMENT_METHOD, ROUTES } from '../support/test-data'
 
 test.describe(
   'Registered checkout',
-  { tag: ['@checkout', '@mock-psp'] },
+  { tag: ['@checkout', '@sign-in', '@mock-psp'] },
   () => {
     test(
       'signed-in customer checks out with the saved address and finds the order first in the order history',

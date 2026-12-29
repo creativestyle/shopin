@@ -1,5 +1,5 @@
-// A slug or id starting with this finds no product, so the not-found page can be shown
+// A product id starting with this is no product: not sold, and refused by the cart, which takes any other id
 const NO_PRODUCT_PREFIX = 'zzz'
 
-export const isNoProduct = (slugOrId: string) =>
-  slugOrId.toLocaleLowerCase().startsWith(NO_PRODUCT_PREFIX)
+export const isNoProduct = (productId: string) =>
+  productId.toLocaleLowerCase().startsWith(NO_PRODUCT_PREFIX)

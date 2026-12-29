@@ -186,6 +186,63 @@ describe('the variables a configured integration needs, at start', () => {
   })
 })
 
+describe('NODE_ENV=production', () => {
+  const production = { NODE_ENV: 'production' }
+  const asMock = (integration: InstalledIntegration) => ({
+    ...integration,
+    integration: {
+      ...integration.integration,
+      descriptor: { ...integration.integration.descriptor, mock: true },
+    },
+  })
+  const real = installed('acme', 'commerce')
+  const start = (
+    config: object,
+    packages: InstalledIntegration[],
+    env: Record<string, string> = production
+  ) =>
+    resolveIntegrations(
+      { demo: false, commerce: 'acme', ...config },
+      packages,
+      env
+    )
+
+  const refused: [string, object, InstalledIntegration, RegExp][] = [
+    ['the demo', { demo: true }, real, /- the demo \(/],
+    ['a mock', {}, asMock(real), /- commerce "acme", a mock integration/],
+  ]
+  it.each(refused)(
+    'refuses %s, naming it and the key',
+    (_name, config, pkg, on) => {
+      expect(() => start(config, [pkg])).toThrow(on)
+      expect(() => start(config, [pkg])).toThrow(
+        /set allowDemoInProduction: true in config\/shop\/shopin\.config\.ts/
+      )
+    }
+  )
+
+  it("refuses one mock next to real integrations, a shop's own category included, naming only it", () => {
+    const config = { categories: ['reviews'], reviews: 'fake' }
+    const packages = [real, asMock(installed('fake', 'reviews'))]
+    expect(() => start(config, packages)).toThrow(
+      /production on:\n {2}- reviews "fake", a mock integration[^\n]*\nOnly for/
+    )
+  })
+
+  it.each(refused)('starts on %s with the key', (_name, config, pkg) => {
+    const allowed = { ...config, allowDemoInProduction: true }
+    expect(ids(start(allowed, [pkg]).all)).toEqual(['acme'])
+  })
+
+  it.each(refused)('starts on %s outside production', (_name, config, pkg) => {
+    expect(ids(start(config, [pkg], {}).all)).toEqual(['acme'])
+  })
+
+  it('starts on real integrations with the demo off', () => {
+    expect(ids(start({}, [real]).all)).toEqual(['acme'])
+  })
+})
+
 describe('the root .env', () => {
   let dir: string
   beforeEach(() => {
