@@ -1106,19 +1106,15 @@ export async function retrySiteErrorPage(
   await expect(layout.main(page)).toBeFocused()
 }
 
-/** Checks the site error page speaks the language `locale`: its document language, its heading and its retry. */
+/** Checks the site error page speaks the language `locale`: its document language, its title, its heading and its retry. */
 export async function expectSiteErrorPageTranslated(
   page: Page,
   locale: Locale
 ) {
-  const [language] = locale.split('-')
-  await expect(page.locator('html')).toHaveAttribute(
-    'lang',
-    new RegExp(`^${language}\\b`)
-  )
   const title = t('common.errors.internalServerError', {}, locale)
-  const [sentence] = title.split('.')
-  await expect(siteErrorPage.heading(page)).toHaveText(startsWith(sentence))
+  await expect(page.locator('html')).toHaveAttribute('lang', locale)
+  await expect(page).toHaveTitle(pageTitle(title))
+  await expect(siteErrorPage.heading(page)).toHaveText(title)
   await expect(siteErrorPage.retry(page)).toHaveText(
     t('common.retry', {}, locale)
   )

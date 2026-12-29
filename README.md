@@ -140,7 +140,7 @@ The payment contract (`paymentContract`, same file) runs against the mock paymen
 `urlPrefix` must be unique across all locales. After editing it, rebuild `@config/constants` (`npm run build -w @config/constants`), then also:
 
 1. **commercetools** — create or designate a Store in the Merchant Center with the language, its currency and countries, and give its key for the new language in the shop config's `storeKeys` (e.g. `'fr-FR': 'fr-store'`) or in `COMMERCETOOLS_STORE_KEYS`. See [`integrations/commercetools/commerce/README.md`](integrations/commercetools/commerce/README.md).
-2. **Translations** — add `apps/presentation/messages/{locale}.json`.
+2. **Translations** — add `core/i18n/{locale}.json`, and the full-page error's texts to `core/i18n/site-error.ts` (the type check fails until they are there).
 3. **Contentful** _(if used)_ — ensure CMS content is translated for the new locale.
 
 ## How integrations work

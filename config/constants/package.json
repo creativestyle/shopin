@@ -6,6 +6,10 @@
   "private": true,
   "main": "./dist/constants/src/index.js",
   "types": "./dist/constants/src/index.d.ts",
+  "exports": {
+    ".": "./dist/constants/src/index.js",
+    "./i18n": "./dist/constants/src/i18n.js"
+  },
   "scripts": {
     "setup": "tsc",
     "build": "tsc",
