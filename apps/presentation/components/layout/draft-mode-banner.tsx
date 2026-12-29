@@ -57,7 +57,7 @@ export function DraftModeBanner() {
             onClick={refreshHref}
             onAuxClick={refreshHref}
             onContextMenu={refreshHref}
-            className='font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:outline-none'
+            className='font-semibold underline underline-offset-2 outline-none focus-visible:focus-ring'
           >
             {t('exit')}
           </a>

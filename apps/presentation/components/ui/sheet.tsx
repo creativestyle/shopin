@@ -112,7 +112,7 @@ function SheetContent({
         {...props}
       >
         {showCloseButton && (
-          <SheetPrimitive.Close className='absolute top-3 right-3 flex size-8 cursor-pointer items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-white hover:text-primary focus:bg-white focus:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-gray-950'>
+          <SheetPrimitive.Close className='absolute top-3 right-3 flex size-8 cursor-pointer items-center justify-center rounded-full text-gray-700 transition-colors outline-none hover:bg-white hover:text-primary focus:bg-white focus:text-primary focus-visible:focus-ring'>
             <CloseIcon
               className='pointer-events-none size-7 shrink-0'
               aria-hidden='true'
@@ -149,7 +149,7 @@ function SheetBody({ className, ...props }: React.ComponentProps<'div'>) {
       role='region'
       aria-label={t('scrollableDialogContent')}
       className={cn(
-        'flex h-full flex-col overflow-y-auto p-4 text-gray-500 focus:outline-none focus-visible:shadow-[inset_0_0_3px_rgba(0,0,0,0.3)]',
+        'flex h-full flex-col overflow-y-auto p-4 text-gray-500 outline-none focus-visible:focus-ring-inset',
         className
       )}
       {...props}

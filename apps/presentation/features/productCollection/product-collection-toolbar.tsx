@@ -131,7 +131,7 @@ export function ProductCollectionToolbar({
                 aria-haspopup='dialog'
                 aria-expanded={isFilterDrawerOpen}
                 aria-controls={filterDrawerId}
-                className='flex h-10 cursor-pointer items-center gap-1 rounded-3xl bg-gray-100 px-4 text-sm font-bold'
+                className='flex h-10 cursor-pointer items-center gap-1 rounded-3xl bg-gray-100 px-4 text-sm font-bold outline-none focus-visible:focus-ring'
               >
                 {t('topbar.allFilters')}
               </button>

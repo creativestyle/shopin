@@ -14,7 +14,7 @@ const BUTTON_BASE_CLASSES = [
   'flex items-center justify-center',
   'disabled:cursor-not-allowed disabled:opacity-50',
   'cursor-pointer transition-opacity hover:opacity-70',
-  'rounded focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 focus-visible:outline-none',
+  'rounded outline-none focus-visible:focus-ring',
 ] as const
 
 const POSITION_CLASSES = {

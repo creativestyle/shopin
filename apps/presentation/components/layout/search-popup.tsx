@@ -194,7 +194,8 @@ export function SearchPopup({ open, onOpenChange }: SearchPopupProps) {
 
             {/* Search Input */}
             <form
-              className='relative mx-auto flex h-12 w-full max-w-[920px] flex-1 items-center gap-3 rounded-full bg-gray-100 px-4 lg:mx-[70px]'
+              // The field has no frame of its own: the bar around it shows its focus
+              className='relative mx-auto flex h-12 w-full max-w-[920px] flex-1 items-center gap-3 rounded-full bg-gray-100 px-4 has-[input:focus-visible]:focus-ring lg:mx-[70px]'
               onSubmit={(e) => {
                 e.preventDefault()
                 if (query.trim().length >= MIN_SEARCH_QUERY_LENGTH) {

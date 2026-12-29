@@ -68,6 +68,10 @@
 
   /* ===== SHADOWS ===== */
   --shadow-card: 0px 5px 10px 0px rgba(0, 0, 0, 0.05);
+
+  /* ===== FOCUS INDICATOR ===== */
+  --color-focus-ring: var(--color-gray-950);
+  --color-focus-ring-halo: var(--color-white);
 }
 
 @layer base {
@@ -178,8 +182,41 @@
   scroll-behavior: smooth;
 }
 
+/* Keyboard focus: a dark ring between white bands, legible on any background */
+@utility focus-ring {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  @apply shadow-[0_0_0_6px_var(--color-focus-ring-halo)];
+}
+
+/* The ring inside the element's edge, where a container clips overflow; 3px, as a line off the edge needs (WCAG 2.4.13) */
+@utility focus-ring-inset {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: -5px;
+  @apply inset-shadow-[0_0_0_7px_var(--color-focus-ring-halo)];
+}
+
+/* The inset ring drawn above the element's content (an image, a video); needs a positioned element */
+@utility focus-ring-overlay {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    @apply focus-ring-inset;
+
+    /* Forced colours drop the halo but not the image: keep two colours, in the shopper's own */
+    @media (forced-colors: active) {
+      forced-color-adjust: none;
+      outline-color: CanvasText;
+      box-shadow: inset 0 0 0 7px Canvas;
+    }
+  }
+}
+
 @utility lord-of-the-focus-ring {
-  @apply rounded-md outline-none focus-visible:ring-1 focus-visible:ring-black/20;
+  @apply rounded-md outline-none focus-visible:focus-ring;
 }
 
 @utility container-type-inline-size {

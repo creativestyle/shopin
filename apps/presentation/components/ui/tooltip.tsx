@@ -55,7 +55,7 @@ function TooltipTrigger({
     <TooltipPrimitive.Trigger
       data-slot='tooltip-trigger'
       className={cn(
-        'rounded-sm ring-offset-3 focus-visible:ring-1 focus-visible:ring-current/20 focus-visible:outline-0',
+        'rounded-sm outline-none focus-visible:focus-ring',
         className
       )}
       {...props}

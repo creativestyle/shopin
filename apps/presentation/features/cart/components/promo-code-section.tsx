@@ -154,7 +154,7 @@ export function PromoCodeSection({
         <AccordionTrigger className='flex-none gap-1 p-0 text-sm/[1.6] font-normal text-gray-700 normal-case underline [&>svg]:ml-0'>
           {label}
         </AccordionTrigger>
-        <AccordionContent className='pt-2 pb-0'>
+        <AccordionContent className='pt-2 pb-2'>
           {appliedCode ? (
             <div className='flex items-center justify-between gap-4'>
               <span
@@ -205,8 +205,7 @@ export function PromoCodeSection({
                   aria-describedby={
                     feedback?.type === 'error' ? errorId : undefined
                   }
-                  // Inset ring: the accordion content clips overflow, so an outset ring is cut off.
-                  className='h-12 rounded-full py-0 placeholder-gray-400 data-[keyboard-focus]:ring-offset-0 data-[keyboard-focus]:ring-inset'
+                  className='h-12 rounded-full py-0 placeholder-gray-400'
                   onChange={(event) => {
                     setCode(event.target.value)
                     if (feedback) {
@@ -219,7 +218,6 @@ export function PromoCodeSection({
                 type='submit'
                 variant='secondary'
                 scheme='black'
-                className='focus-visible:ring-inset'
                 disabled={isApplying || code.trim().length === 0}
               >
                 {t('apply')}

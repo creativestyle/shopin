@@ -25,7 +25,8 @@ export function ScrollButton({
       variant='secondary'
       scheme='white'
       className={cn(
-        'absolute top-1/2 z-[var(--z-scroll-button)] -mt-0.5 -translate-y-1/2 shadow-sm [&:focus-visible>svg]:fill-primary pointer-fine:[&:hover>svg]:fill-primary',
+        // Inset: it sits at the edge of a box that clips overflow
+        'absolute top-1/2 z-[var(--z-scroll-button)] -mt-0.5 -translate-y-1/2 shadow-sm focus-visible:focus-ring-inset [&:focus-visible>svg]:fill-primary pointer-fine:[&:hover>svg]:fill-primary',
         {
           'left-0': side === 'left',
           'right-0': side === 'right',

@@ -104,7 +104,7 @@ export function QuantitySwitcher({
           'w-8 border-0 bg-transparent outline-none',
           'text-center text-base font-normal',
           'leading-6',
-          'rounded focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 focus-visible:outline-none',
+          'rounded focus-visible:focus-ring',
           {
             'cursor-not-allowed text-gray-500': disabled,
             'text-gray-700': !disabled,

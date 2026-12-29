@@ -21,7 +21,7 @@ export function BrandSearchInput({ value, onChange }: BrandSearchInputProps) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder=' '
-        className='peer w-full rounded-md border border-gray-300 py-2 pt-5 pr-10 pb-1 pl-10 text-sm placeholder-transparent focus:border-gray-500 focus:outline-none'
+        className='peer w-full rounded-md border border-gray-300 py-2 pt-5 pr-10 pb-1 pl-10 text-sm placeholder-transparent outline-none focus:border-gray-500 focus-visible:focus-ring'
       />
       <label
         className={cn(

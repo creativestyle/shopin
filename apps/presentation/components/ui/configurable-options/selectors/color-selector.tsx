@@ -41,7 +41,8 @@ export const ColorSelector: React.FC<ColorSelectorProps> = ({
             disabled={opt.disabled}
             onClick={() => onChange?.(opt.label)}
             className={cn(
-              'relative size-7 cursor-pointer lord-of-the-focus-ring rounded-full border transition-all focus-visible:ring-black focus-visible:ring-offset-2',
+              // Inset, so it never reads as the selected swatch's ring
+              'relative size-7 cursor-pointer rounded-full border transition-all outline-none focus-visible:focus-ring-inset',
               isSelected
                 ? 'border-transparent ring-2 ring-gray-700 ring-offset-2'
                 : 'border-gray-300 hover:scale-105 hover:border-gray-950 hover:shadow-sm',

@@ -135,7 +135,8 @@ function AccordionContent({
     <AccordionPrimitive.Content
       data-slot='accordion-content'
       className={cn(
-        'overflow-hidden',
+        // The padding leaves room for focus rings at the sides, which overflow-hidden would clip
+        '-mx-2 overflow-hidden px-2',
         isForcedMount
           ? getClosedHiddenClass(disabledMd, disabledLg)
           : 'data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down'

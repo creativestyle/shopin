@@ -30,7 +30,7 @@ export const Logo: React.FC<LogoProps> = ({
       <Link
         href={href}
         aria-label={resolvedLinkAriaLabel}
-        className='relative flex h-full w-full items-center justify-center transition-opacity outline-none hover:opacity-80 focus-visible:inset-ring-1 focus-visible:inset-ring-black/20'
+        className='relative flex h-full w-full items-center justify-center lord-of-the-focus-ring transition-opacity hover:opacity-80'
       >
         <Image
           src={src}

@@ -76,7 +76,8 @@ export function WishlistToggleButton({
         size={showText ? 'auto' : 'icon'}
         scheme='white'
         className={cn(
-          'absolute top-1 right-1 z-2 flex size-8 cursor-pointer border border-gray-100',
+          // Inset: the product image's frame clips an outer ring
+          'absolute top-1 right-1 z-2 flex size-8 cursor-pointer border border-gray-100 focus-visible:focus-ring-inset',
           className
         )}
         onClick={handleClick}

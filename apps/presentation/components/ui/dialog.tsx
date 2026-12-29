@@ -117,7 +117,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot='dialog-close'
-            className='fixed top-4 right-4 flex size-8 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white shadow-[0_2px_2px_0_rgba(0,0,0,0.05)] transition hover:ring-3 hover:ring-gray-200/50 focus:shadow-none focus:ring-3 focus:ring-gray-200/50 focus:outline-hidden md:size-12'
+            className='fixed top-4 right-4 flex size-8 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white shadow-[0_2px_2px_0_rgba(0,0,0,0.05)] transition outline-none hover:ring-3 hover:ring-gray-200/50 focus-visible:focus-ring md:size-12'
           >
             <CloseIcon
               aria-hidden='true'
@@ -155,7 +155,7 @@ function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
       role='region'
       aria-label={t('scrollableDialogContent')}
       className={cn(
-        'flex h-full flex-col overflow-y-auto p-6 pt-10 text-gray-500 group-has-[>div[data-slot=dialog-footer]]:pb-0 focus:outline-none focus-visible:shadow-[inset_0_0_3px_rgba(0,0,0,0.3)] md:p-12 md:group-has-[>div[data-slot=dialog-header]]:pt-0',
+        'flex h-full flex-col overflow-y-auto p-6 pt-10 text-gray-500 outline-none group-has-[>div[data-slot=dialog-footer]]:pb-0 focus-visible:focus-ring-inset md:p-12 md:group-has-[>div[data-slot=dialog-header]]:pt-0',
         className
       )}
       {...props}

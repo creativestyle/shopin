@@ -66,6 +66,20 @@ describe('LazyVideo', () => {
       expect(play).not.toHaveBeenCalled()
     })
 
+    it("draws the play button's focus ring inside the rounded frame, which clips overflow, above the poster", () => {
+      render(
+        <LazyVideo
+          src={SRC}
+          poster={POSTER}
+          eager
+        />
+      )
+
+      expect(
+        screen.getByRole('button', { name: 'teaser.video.play' })
+      ).toHaveClass('rounded-[inherit]', 'focus-visible:focus-ring-overlay')
+    })
+
     it('plays on click, keeps the poster until playback starts, then shows controls', async () => {
       const { container } = render(
         <LazyVideo
@@ -90,6 +104,41 @@ describe('LazyVideo', () => {
       fireEvent.playing(video)
 
       expect(container.querySelector('img')).not.toBeInTheDocument()
+    })
+
+    it('moves keyboard focus from the play button, which goes, to the video and its controls', async () => {
+      const focus = jest.spyOn(HTMLElement.prototype, 'focus')
+      const { container } = render(
+        <LazyVideo
+          src={SRC}
+          poster={POSTER}
+          eager
+        />
+      )
+
+      await userEvent.tab()
+      await userEvent.keyboard('{Enter}')
+
+      expect(
+        screen.queryByRole('button', { name: 'teaser.video.play' })
+      ).not.toBeInTheDocument()
+      // jsdom does not focus a video, as browsers do once it shows controls
+      expect(focus.mock.contexts).toContain(getVideo(container))
+    })
+
+    it('leaves focus where it is when the play button is clicked without having it', async () => {
+      const focus = jest.spyOn(HTMLElement.prototype, 'focus')
+      const { container } = render(
+        <LazyVideo
+          src={SRC}
+          poster={POSTER}
+          eager
+        />
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: 'teaser.video.play' }))
+
+      expect(focus.mock.contexts).not.toContain(getVideo(container))
     })
 
     it('shows the play button again when playback is rejected', async () => {

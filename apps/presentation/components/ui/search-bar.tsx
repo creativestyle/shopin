@@ -31,7 +31,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   return (
     <div
       className={cn(
-        'relative flex h-12 w-full items-center gap-3 rounded-full bg-gray-100 px-4',
+        'relative flex h-12 w-full items-center gap-3 rounded-full bg-gray-100 px-4 has-[input:focus-visible]:focus-ring',
         className
       )}
     >

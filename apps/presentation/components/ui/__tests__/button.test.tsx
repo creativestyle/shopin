@@ -42,6 +42,22 @@ describe('Button', () => {
       expect(button).toHaveClass('custom-class')
     })
 
+    it('shows the shared focus ring, or the inset one given for a container that clips', () => {
+      render(
+        <>
+          <Button>Outset</Button>
+          <Button className='focus-visible:focus-ring-inset'>Inset</Button>
+        </>
+      )
+
+      expect(screen.getByRole('button', { name: 'Outset' })).toHaveClass(
+        'focus-visible:focus-ring'
+      )
+      const inset = screen.getByRole('button', { name: 'Inset' })
+      expect(inset).toHaveClass('focus-visible:focus-ring-inset')
+      expect(inset).not.toHaveClass('focus-visible:focus-ring')
+    })
+
     it('renders with custom data attributes', () => {
       render(<Button data-testid='custom-button'>Button</Button>)
       expect(screen.getByTestId('custom-button')).toBeInTheDocument()

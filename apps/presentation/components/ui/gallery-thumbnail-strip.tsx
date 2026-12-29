@@ -37,10 +37,10 @@ function ThumbnailButton({
       type='button'
       onClick={() => onSelect(idx)}
       className={cn(
-        'aspect-[50/65] w-full overflow-hidden border bg-white transition-all outline-none focus-visible:ring-1 focus-visible:ring-black/20 md:aspect-auto md:h-[65px]',
+        'relative aspect-[50/65] w-full overflow-hidden border bg-white transition-all outline-none focus-visible:focus-ring-overlay md:aspect-auto md:h-[65px]',
         isSelected
           ? 'border-gray-700 shadow-sm'
-          : 'border-transparent opacity-70 hover:opacity-100'
+          : 'border-transparent opacity-70 hover:opacity-100 focus-visible:opacity-100'
       )}
       aria-label={item.alt || label}
       aria-pressed={isSelected}

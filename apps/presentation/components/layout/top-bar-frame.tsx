@@ -118,7 +118,7 @@ export function TopBarFrame({
       tabIndex={0}
       className={cn(
         'container-type-inline-size sticky top-0 z-50 w-full bg-gray-950 py-1.5',
-        'outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-inset',
+        'outline-none focus-visible:focus-ring-inset',
         className
       )}
     >
