@@ -1,33 +1,35 @@
 /**
  * GlobalError is the root-level Next.js error boundary rendered when an
- * unhandled exception reaches the top of the App Router tree. It must render
- * its own <html>/<body> because the root layout.tsx is a bare fragment, so
- * RootFallbackShell is mocked here to avoid the jsdom <html>-in-<div> warning.
- * Tests verify that the component shows a user-friendly message and provides
- * a retry() that fetches the page again. The error digest is intentionally NOT
+ * unhandled exception reaches the top of the App Router tree. It renders its
+ * own <html>/<body> because the root layout.tsx is a bare fragment. Tests verify
+ * that it shows a user-friendly message in the page's language and provides a
+ * retry() that fetches the page again. The error digest is intentionally NOT
  * displayed (it is a server-side correlation ID with no value to end-users).
  */
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import enUS from '@core/i18n/en-US.json'
+import deDE from '@core/i18n/de-DE.json'
+import { listLocales, type SupportedLocale } from '@config/constants'
 import GlobalError from '../global-error'
 
-// RootFallbackShell renders <html><body> which is invalid inside jsdom's <div>
-// container. Mock it to a plain fragment so GlobalError's own logic is testable.
-jest.mock('../root-fallback-shell', () => ({
-  RootFallbackShell: ({ children }: { children: React.ReactNode }) => (
-    <>{children}</>
-  ),
-}))
+let mockPathname = '/'
+jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }))
+
+// The page brings its own <html>: rendered as the whole document, as the browser shows it
+const renderPage = (page: React.ReactElement) =>
+  render(page, { container: document })
 
 describe('GlobalError', () => {
   const mockRetry = jest.fn()
 
   beforeEach(() => {
     jest.clearAllMocks()
+    mockPathname = '/'
   })
 
   it('renders the error heading', () => {
-    render(
+    renderPage(
       <GlobalError
         error={new Error('boom')}
         retry={mockRetry}
@@ -40,7 +42,7 @@ describe('GlobalError', () => {
 
   it('does not display the error digest (server-side correlation ID, not user-facing)', () => {
     const error = Object.assign(new Error('boom'), { digest: 'abc-123' })
-    render(
+    renderPage(
       <GlobalError
         error={error}
         retry={mockRetry}
@@ -51,7 +53,7 @@ describe('GlobalError', () => {
   })
 
   it('renders a "Try again" button', () => {
-    render(
+    renderPage(
       <GlobalError
         error={new Error('boom')}
         retry={mockRetry}
@@ -64,7 +66,7 @@ describe('GlobalError', () => {
 
   it('calls retry() when the "Try again" button is clicked', async () => {
     const user = userEvent.setup()
-    render(
+    renderPage(
       <GlobalError
         error={new Error('boom')}
         retry={mockRetry}
@@ -81,7 +83,7 @@ describe('GlobalError', () => {
     mockRetry.mockReturnValueOnce(
       new Promise<void>((resolve) => (finish = resolve))
     )
-    render(
+    renderPage(
       <GlobalError
         error={new Error('boom')}
         retry={mockRetry}
@@ -109,7 +111,7 @@ describe('GlobalError', () => {
         retry={mockRetry}
       />
     )
-    const { rerender } = render(page('first'))
+    const { rerender } = renderPage(page('first'))
     const pressed = screen.getByRole('button')
     await user.keyboard('{Enter}')
     expect(mockRetry).toHaveBeenCalledTimes(1)
@@ -118,7 +120,60 @@ describe('GlobalError', () => {
     expect(screen.getByRole('button')).not.toBe(pressed)
     expect(screen.getByRole('button')).toHaveFocus()
     expect(screen.getByRole('button')).toHaveAccessibleDescription(
-      'Something went wrong'
+      enUS.common.errors.internalServerError
     )
   })
+})
+
+describe('GlobalError language', () => {
+  const messages: Record<SupportedLocale, typeof enUS> = {
+    'en-US': enUS,
+    'de-DE': deDE,
+  }
+  const pages: [string, SupportedLocale][] = [
+    ['/', 'en-US'],
+    ['/c/shirts', 'en-US'],
+    // Starts like a language prefix, but is a page of the default language
+    ['/design', 'en-US'],
+    ...listLocales().flatMap(
+      ({ urlPrefix, language }): [string, SupportedLocale][] => [
+        [`/${urlPrefix}`, language],
+        [`/${urlPrefix}/c/shirts`, language],
+      ]
+    ),
+  ]
+  const originalFetch = global.fetch
+
+  // The BFF is down: no translation can be loaded
+  beforeEach(() => {
+    global.fetch = jest.fn().mockRejectedValue(new TypeError('fetch failed'))
+  })
+
+  afterEach(() => {
+    global.fetch = originalFetch
+  })
+
+  it.each(pages)(
+    'shows the texts of the locale file at %s, in a document marked as %s, without loading anything',
+    async (pathname, language) => {
+      const user = userEvent.setup()
+      mockPathname = pathname
+      renderPage(
+        <GlobalError
+          error={new Error('boom')}
+          retry={() => new Promise<void>(() => {})}
+        />
+      )
+
+      const { common } = messages[language]
+      const title = common.errors.internalServerError
+      expect(document.documentElement).toHaveAttribute('lang', language)
+      expect(document.title).toBe(title)
+      expect(screen.getByRole('heading')).toHaveTextContent(title)
+      expect(screen.getByRole('button')).toHaveAccessibleName(common.retry)
+      await user.click(screen.getByRole('button'))
+      expect(screen.getByRole('button')).toHaveAccessibleName(common.retrying)
+      expect(global.fetch).not.toHaveBeenCalled()
+    }
+  )
 })

@@ -4,4 +4,4 @@ Shared constants and small derived types (data source, auth, i18n, sorting, etc.
 
 ## Usage
 
-Import from `@config/constants` in apps and integration packages. Run `npm run setup` or `npm run build` from the repo root (or in this package) to compile before use.
+Import from `@config/constants` in apps and integration packages. `@config/constants/i18n` holds the language helpers alone, for code in every page's JavaScript. Run `npm run setup` or `npm run build` from the repo root (or in this package) to compile before use.

@@ -2,7 +2,7 @@
  * The store config failing while the storefront has no cached one, as right
  * after a deploy: no page can be built, so the shopper gets the site error page
  * (app/global-error.tsx) without technical detail, and the shop once the BFF
- * answers, by its retry or a reload. Its language is a known defect.
+ * answers, by its retry or a reload.
  */
 
 import { expect, test } from '../support/fixtures'
@@ -15,7 +15,6 @@ import {
   retrySiteErrorPage,
   retrySiteErrorPageInVain,
 } from '../support/pages'
-import { LOCALE } from '../support/i18n'
 import { BFF_ROUTES, ROUTES } from '../support/test-data'
 
 const TAGS = ['@desktop', '@priority-high', '@unverified']
@@ -61,20 +60,9 @@ test.describe(
 
     test(
       'the site error page is in the language of the shop',
-      {
-        tag: TAGS,
-        annotation: {
-          type: 'issue',
-          description: 'https://github.com/creativestyle/shopin/issues/774',
-        },
-      },
+      { tag: TAGS },
       async ({ page }) => {
         await openSiteErrorPage(page, ROUTES.home)
-        // Only from here: a broken setup is not the known defect
-        test.fail(
-          LOCALE !== 'en-US',
-          'app/global-error.tsx is hard-coded English'
-        )
 
         await expectSiteErrorPageTranslated(page)
       }

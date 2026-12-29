@@ -1105,15 +1105,12 @@ export async function retrySiteErrorPage(
   await expect(mainNavigation.logo(page)).toBeVisible()
 }
 
-/** Checks the site error page speaks the language of the run: its document language, its heading and its retry. */
+/** Checks the site error page speaks the language of the run: its document language, its title, its heading and its retry. */
 export async function expectSiteErrorPageTranslated(page: Page) {
-  const [language] = LOCALE.split('-')
-  await expect(page.locator('html')).toHaveAttribute(
-    'lang',
-    new RegExp(`^${language}\\b`)
-  )
-  const [sentence] = t('common.errors.internalServerError').split('.')
-  await expect(siteErrorPage.heading(page)).toHaveText(startsWith(sentence))
+  const title = t('common.errors.internalServerError')
+  await expect(page.locator('html')).toHaveAttribute('lang', LOCALE)
+  await expect(page).toHaveTitle(title)
+  await expect(siteErrorPage.heading(page)).toHaveText(title)
   await expect(siteErrorPage.retry(page)).toHaveText(t('common.retry'))
 }
 
