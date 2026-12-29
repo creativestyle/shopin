@@ -9,6 +9,7 @@ import {
   type BrowserContext,
   type Locator,
   type Page,
+  type Request,
   type Response,
 } from '@playwright/test'
 import {
@@ -722,27 +723,28 @@ async function sendsToBff(
   return request
 }
 
-/** Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS. */
+/** Runs `act` and checks no request (`method` to a route ending in `route`) is sent meanwhile or within NO_REQUEST_WINDOW_MS after it. */
 export async function sendsNoBffRequest(
   page: Page,
   method: 'POST' | 'PUT' | 'DELETE',
   route: string,
   act: () => Promise<void>
 ) {
-  const sent = page
-    .waitForRequest(
-      (request) =>
-        request.method() === method &&
-        new URL(request.url()).pathname.endsWith(route),
-      // A fixed wait: no request has no state to wait for; the token read and the write take far less on the stack
-      { timeout: NO_REQUEST_WINDOW_MS }
-    )
-    .then(
-      (request) => request.url(),
-      () => undefined
-    )
+  const sent: string[] = []
+  const watch = (request: Request) => {
+    if (
+      request.method() === method &&
+      new URL(request.url()).pathname.endsWith(route)
+    ) {
+      sent.push(request.url())
+    }
+  }
+  page.on('request', watch)
   await act()
-  expect(await sent, `a ${method} ${route} request`).toBeUndefined()
+  // A fixed wait: no request has no state to wait for; the token read and the write take far less on the stack
+  await page.waitForTimeout(NO_REQUEST_WINDOW_MS)
+  page.off('request', watch)
+  expect(sent, `${method} ${route} requests`).toEqual([])
 }
 
 /** How long sendsNoBffRequest() watches for a request that should not come. */
