@@ -51,7 +51,7 @@ export function ActiveFilters({
     updater(params)
     params.delete(SEARCH_PARAM_PAGE)
     const qs = params.toString()
-    router.push(qs ? `${pathname}?${qs}` : pathname)
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
   }
 
   const directParamKeys = new Set<string>([

@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common'
-import type {
-  ProductCollectionPageResponse,
-  Filters,
+import {
+  orderPriceBounds,
+  type ProductCollectionPageResponse,
+  type Filters,
 } from '@core/contracts/product-collection/product-collection-page'
+import { withDistinctFacetLabels } from '@core/contracts/product-collection/facet'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { defaultSort, type SortOption } from '@config/constants'
 
@@ -21,6 +23,7 @@ export class ProductCollectionService {
     priceMax?: number
   ): Promise<ProductCollectionPageResponse> {
     const { productCollectionService } = this.dataSourceFactory.getServices()
+    const prices = orderPriceBounds({ priceMin, priceMax })
     const response = await productCollectionService.getProductCollection(
       productCollectionSlug,
       page,
@@ -28,15 +31,15 @@ export class ProductCollectionService {
       sort,
       filters,
       saleOnly,
-      priceMin,
-      priceMax
+      prices.priceMin,
+      prices.priceMax
     )
 
     return {
       breadcrumb: response.breadcrumb,
       productList: response.productList,
       total: response.total,
-      facets: response.facets,
+      facets: response.facets && withDistinctFacetLabels(response.facets),
       priceRange: response.priceRange,
       categoryTree: response.categoryTree,
       currentCategoryId: response.currentCategoryId,

@@ -24,18 +24,26 @@ const CT_SHIPPING_DISCOUNT_CODE = {
 // 30-day lowest price. Only Microphones has a de-DE slug of its own
 // (mikrofone), so the language switch must look it up. No product is assigned
 // to two categories, so the two-category test reports as not run until one is.
-// The brand attribute is labelled only in `en` and `de`, not per region, so the
-// storefront shows its first label, Brand, in both
+// The brand attribute is labelled only in `en` and `de`, not per region: the
+// storefront shows the language's, Brand and Marke
 // The browse journey's product, sold in four cable lengths; without a variant asked for, its page shows the first
 const CT_MULTI_VARIANT_PRODUCT = {
   path: '/p/shopin-xlr-microphone-cable',
   shownVariantId: '1',
 }
 
+// Accessories lists 14 products, one page, from 8.91 up, two at 26.10 and none at 20.00, in USD and EUR alike
+const CT_PRICE_FILTER = {
+  categoryPath: '/c/accessories',
+  exactPrice: 2610,
+  gapPrice: 2000,
+}
+
 export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'en-US': {
     categoryPath: '/c/microphones',
     searchTerm: 'Modeling',
+    searchFilter: { facet: 'Brand', option: 'Creativestyle' },
     noMatchTerm: 'zzzqx',
     // Only the SHOPin Baby Grand Piano: its search keyword is "boudoir grand" in en-US
     searchSynonym: { term: 'baby', synonym: 'boudoir' },
@@ -43,8 +51,10 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
       navigationItem: 'Accessories',
       categoryPath: '/c/accessories',
       filter: { facet: 'Brand', option: 'SHOPin' },
+      dropdownFilter: { facet: 'Brand', option: 'SHOPin' },
       productName: 'SHOPin XLR Microphone Cable',
     },
+    priceFilter: CT_PRICE_FILTER,
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
@@ -74,15 +84,18 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
   'de-DE': {
     categoryPath: '/c/mikrofone',
     searchTerm: 'Modeling',
+    searchFilter: { facet: 'Marke', option: 'Creativestyle' },
     noMatchTerm: 'zzzqx',
     // Only the SHOPin Baby Grand: its search keyword is "Stutzflügel" in de-DE
     searchSynonym: { term: 'baby', synonym: 'stutzflügel' },
     browse: {
       navigationItem: 'Zubehör',
       categoryPath: '/c/accessories',
-      filter: { facet: 'Brand', option: 'SHOPin' },
+      filter: { facet: 'Marke', option: 'SHOPin' },
+      dropdownFilter: { facet: 'Marke', option: 'SHOPin' },
       productName: 'SHOPin XLR Mikrofonkabel',
     },
+    priceFilter: CT_PRICE_FILTER,
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',

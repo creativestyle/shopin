@@ -86,8 +86,8 @@ export class ProductSearchService {
       prices,
       saleOnly
     )
-    const baseQuery =
-      queryParts.length === 1 ? queryParts[0] : { and: queryParts }
+    // On sale after the facets, as every other filter, so Sale only takes no facet off the list; the counts follow it
+    const baseQuery = buildSearchTextQuery(query, currentLanguage)
 
     const attributeFilters = buildAttributeFilters(
       filters,
@@ -102,6 +102,9 @@ export class ProductSearchService {
       priceMin,
       priceMax
     )
+    if (saleOnly) {
+      postFilters.push(onSaleIn(prices))
+    }
     const sortExpressions = buildSortExpressions(sort, currentLanguage, prices)
     const facets = buildFacets(currentLanguage, filterableAttributes, prices)
 

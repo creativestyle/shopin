@@ -3,6 +3,7 @@ import {
   SaleOnlySchema,
   PriceMinSchema,
   PriceMaxSchema,
+  orderPriceBounds,
   sortSchema,
 } from '@core/contracts/product-collection/product-collection-page'
 import { MIN_PAGE, defaultSort, type SortOption } from '@config/constants'
@@ -38,7 +39,8 @@ export function parsePlpSearchParams(
   const priceMaxResult = PriceMaxSchema.safeParse(search.priceMax)
   const priceMax = priceMaxResult.success ? priceMaxResult.data : undefined
 
-  return { page, sort, filters, saleOnly, priceMin, priceMax }
+  // A minimum above the maximum asks for the prices between them
+  return orderPriceBounds({ page, sort, filters, saleOnly, priceMin, priceMax })
 }
 
 /**

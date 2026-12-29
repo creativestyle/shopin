@@ -107,7 +107,11 @@ export class ProductCollectionService {
       sort
     )
 
-    const facets = buildFacetsFromProducts(allProducts, filteredProducts)
+    const facets = buildFacetsFromProducts(
+      allProducts,
+      filteredProducts,
+      currentLanguage
+    )
 
     const total = filteredProducts.length
 

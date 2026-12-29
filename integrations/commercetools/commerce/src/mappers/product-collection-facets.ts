@@ -49,6 +49,22 @@ function inferFacetDisplayType(terms: FacetTerm[]): FacetDisplayType {
   return 'text'
 }
 
+/** A term's label: an enum value's label in the language, else the value up to a colour code after a colon */
+function termLabel(
+  key: string,
+  attr: FilterableAttribute,
+  language: string
+): string {
+  const enumLabel = attr.valueLabels?.[key]
+  if (typeof enumLabel === 'string') {
+    return enumLabel
+  }
+  if (enumLabel) {
+    return getLocalizedString(enumLabel, language) ?? key
+  }
+  return key.includes(':') ? key.slice(0, key.lastIndexOf(':')).trim() : key
+}
+
 export function mapFacetsFromResponse(
   facetResults: ProductSearchFacetResult[] | undefined,
   filterableAttributes: FilterableAttribute[],
@@ -72,9 +88,7 @@ export function mapFacetsFromResponse(
     const rawTerms: FacetTerm[] = facetResult.buckets.map(
       (b: ProductSearchFacetResultBucketEntry) => ({
         term: String(b.key),
-        label: String(b.key).includes(':')
-          ? String(b.key).slice(0, String(b.key).lastIndexOf(':')).trim()
-          : String(b.key),
+        label: termLabel(String(b.key), attr, language),
         count: b.count,
       })
     )

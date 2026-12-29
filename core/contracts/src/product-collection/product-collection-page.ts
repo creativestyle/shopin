@@ -92,6 +92,16 @@ export const PriceMinSchema = z.coerce.number().int().min(0).optional()
 
 export const PriceMaxSchema = z.coerce.number().int().min(0).optional()
 
+/** A price filter's bounds lowest first: a minimum above the maximum swaps places with it */
+export function orderPriceBounds<
+  T extends { priceMin?: number; priceMax?: number },
+>(bounds: T): T {
+  const { priceMin, priceMax } = bounds
+  return priceMin !== undefined && priceMax !== undefined && priceMin > priceMax
+    ? { ...bounds, priceMin: priceMax, priceMax: priceMin }
+    : bounds
+}
+
 export const ProductCollectionPageRequestSchema = z.object({
   productCollectionSlug: ProductCollectionSlugSchema,
   page: PageSchema,

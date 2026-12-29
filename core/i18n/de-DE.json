@@ -201,6 +201,8 @@
       "priceRange": "Preis",
       "priceMin": "Min",
       "priceMax": "Max",
+      "priceMinHandle": "Mindestpreis",
+      "priceMaxHandle": "Höchstpreis",
       "color": "Farbe",
       "size": "Größe",
       "brand": "Marke",
@@ -224,7 +226,8 @@
       "sizeShowMore": "+{count} mehr",
       "sizeShowLess": "Weniger anzeigen",
       "resetAll": "Alle löschen",
-      "applyFilters": "Filter anwenden"
+      "applyFilters": "Filter anwenden",
+      "resultCount": "{count, plural, =0 {Keine Produkte gefunden} one {# Produkt gefunden} other {# Produkte gefunden}}"
     },
     "metaDescription": "{categoryName} bei {siteName} kaufen und das gesamte Sortiment online entdecken."
   },

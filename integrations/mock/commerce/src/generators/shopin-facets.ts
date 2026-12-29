@@ -3,13 +3,54 @@ import type { ProductCardWithAttributes } from './shopin-product-cards'
 
 const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
 
-/**
- * Builds facets with all options visible but counts reflecting filtered results.
- */
+type FacetName = 'color' | 'size' | 'material' | 'brand'
+
+/** Each language's facet names and value labels, as a platform's localized attributes give them; others take en-US's */
+export const FACET_LABELS: Record<
+  string,
+  { facets: Record<FacetName, string>; values: Record<string, string> }
+> = {
+  'en-US': {
+    facets: {
+      color: 'Color',
+      size: 'Size',
+      material: 'Material',
+      brand: 'Brand',
+    },
+    values: {},
+  },
+  'de-DE': {
+    facets: {
+      color: 'Farbe',
+      size: 'Größe',
+      material: 'Material',
+      brand: 'Marke',
+    },
+    values: {
+      Red: 'Rot',
+      Blue: 'Blau',
+      Black: 'Schwarz',
+      White: 'Weiß',
+      Green: 'Grün',
+      Yellow: 'Gelb',
+      Pink: 'Rosa',
+      Gray: 'Grau',
+      Cotton: 'Baumwolle',
+      Leather: 'Leder',
+      Wool: 'Wolle',
+      Silk: 'Seide',
+    },
+  },
+}
+
+/** Facets with all options visible but counts of the filtered results, labelled in `language`; terms are the same in every language */
 export function buildFacetsFromProducts(
   allProducts: ProductCardWithAttributes[],
-  filteredProducts: ProductCardWithAttributes[]
+  filteredProducts: ProductCardWithAttributes[],
+  language: string
 ): Facet[] {
+  const labels = FACET_LABELS[language] ?? FACET_LABELS['en-US']!
+  const valueLabel = (value: string) => labels.values[value] ?? value
   const allColors = new Set<string>()
   const allSizes = new Set<string>()
   const allMaterials = new Set<string>()
@@ -39,10 +80,10 @@ export function buildFacetsFromProducts(
     Array.from(allValues)
       .map((term) => ({
         term,
-        label: term,
+        label: valueLabel(term),
         count: counts.get(term) || 0,
       }))
-      .sort((a, b) => a.term.localeCompare(b.term))
+      .sort((a, b) => a.label.localeCompare(b.label))
 
   const mapSizeToTerms = (
     allValues: Set<string>,
@@ -76,7 +117,9 @@ export function buildFacetsFromProducts(
     Array.from(allValues)
       .map((term) => {
         const colonIdx = term.lastIndexOf(':')
-        const label = colonIdx === -1 ? term : term.slice(0, colonIdx).trim()
+        const label = valueLabel(
+          colonIdx === -1 ? term : term.slice(0, colonIdx).trim()
+        )
         const colorHex =
           colonIdx === -1 ? '#888' : term.slice(colonIdx + 1).trim() || '#888'
         return {
@@ -91,25 +134,25 @@ export function buildFacetsFromProducts(
   return [
     {
       name: 'color',
-      label: 'Color',
+      label: labels.facets.color,
       displayType: 'color' as const,
       terms: mapColorToTerms(allColors, colorCounts),
     },
     {
       name: 'size',
-      label: 'Size',
+      label: labels.facets.size,
       displayType: 'size' as const,
       terms: mapSizeToTerms(allSizes, sizeCounts),
     },
     {
       name: 'material',
-      label: 'Material',
+      label: labels.facets.material,
       displayType: 'text' as const,
       terms: mapToTerms(allMaterials, materialCounts),
     },
     {
       name: 'brand',
-      label: 'Brand',
+      label: labels.facets.brand,
       displayType: 'text' as const,
       terms: mapToTerms(allBrands, brandCounts),
     },

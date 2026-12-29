@@ -12,7 +12,10 @@ import {
   defaultSort,
   type Listing,
 } from '@config/constants'
-import { sortSchema } from '@core/contracts/product-collection/product-collection-page'
+import {
+  orderPriceBounds,
+  sortSchema,
+} from '@core/contracts/product-collection/product-collection-page'
 
 export function parseFilters(
   raw: string | null | undefined
@@ -46,12 +49,11 @@ export function useFilterState(listing: Listing) {
     searchParams?.get(SEARCH_PARAM_SORT) ?? undefined
   )
   const saleOnly = searchParams?.get(SEARCH_PARAM_SALE_ONLY) === 'true'
-  const priceMin = parseOptionalNumber(
-    searchParams?.get(SEARCH_PARAM_PRICE_MIN)
-  )
-  const priceMax = parseOptionalNumber(
-    searchParams?.get(SEARCH_PARAM_PRICE_MAX)
-  )
+  // A minimum above the maximum asks for the prices between them
+  const { priceMin, priceMax } = orderPriceBounds({
+    priceMin: parseOptionalNumber(searchParams?.get(SEARCH_PARAM_PRICE_MIN)),
+    priceMax: parseOptionalNumber(searchParams?.get(SEARCH_PARAM_PRICE_MAX)),
+  })
   const currentFilters = useMemo(
     () => parseFilters(searchParams?.get(SEARCH_PARAM_FILTERS)),
     [searchParams]
@@ -68,7 +70,8 @@ export function useFilterParams(listing: Listing) {
 
   const pushParams = (params: URLSearchParams) => {
     const qs = params.toString()
-    router.push(qs ? `${pathname}?${qs}` : pathname)
+    // The list changes under the controls: the shopper stays where they are
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
   }
 
   const handleSortChange = (newSort: string) => {

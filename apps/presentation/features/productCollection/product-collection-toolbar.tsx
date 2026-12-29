@@ -35,6 +35,10 @@ interface ProductCollectionToolbarProps {
   priceRange?: PriceRange
   currentPriceMin?: number
   currentPriceMax?: number
+  /** The products the filters leave, once known */
+  total?: number
+  /** Changes with each newly filtered list, so a count it leaves unchanged is said again */
+  resultsKey?: string
   showCategoriesButton?: boolean
   showCategories?: boolean
   onToggleCategories?: () => void
@@ -53,6 +57,8 @@ export function ProductCollectionToolbar({
   priceRange,
   currentPriceMin,
   currentPriceMax,
+  total,
+  resultsKey,
   className,
 }: ProductCollectionToolbarProps) {
   const t = useTranslations('productCollection')
@@ -181,6 +187,21 @@ export function ProductCollectionToolbar({
         onPriceRangeApply={applyPriceRange}
         restoreFocusRef={filterButtonRef}
       />
+
+      {/* In the page before its count changes, and aria-live: the drawer and the dropdowns hide all else */}
+      <p
+        role='status'
+        aria-live='polite'
+        className='sr-only'
+      >
+        {total !== undefined && (
+          <span key={resultsKey}>
+            {t('filters.resultCount' as Parameters<typeof t>[0], {
+              count: total,
+            })}
+          </span>
+        )}
+      </p>
     </>
   )
 }

@@ -79,7 +79,9 @@ function renderFilter(
       `productCollection.filters.${name} (${code})`
     ) as HTMLInputElement
   const thumb = (name: string) =>
-    screen.getByRole('slider', { name: `productCollection.filters.${name}` })
+    screen.getByRole('slider', {
+      name: `productCollection.filters.${name}Handle`,
+    })
   return {
     container,
     onApply,

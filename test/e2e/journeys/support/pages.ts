@@ -14,7 +14,12 @@ import {
 import {
   ITEMS_PER_PAGE,
   LOCALE_CONFIG,
+  SEARCH_PARAM_FILTERS,
   SEARCH_PARAM_ORDER_NUMBER,
+  SEARCH_PARAM_PAGE,
+  SEARCH_PARAM_PRICE_MAX,
+  SEARCH_PARAM_PRICE_MIN,
+  SEARCH_PARAM_SALE_ONLY,
   SORT_OPTIONS,
   type SortOption,
 } from '@config/constants'
@@ -30,8 +35,10 @@ import type { FaultProxy } from './faults'
 import {
   escapeRegExp,
   LOCALE,
+  readCount,
   t,
   tCapture,
+  tCountPattern,
   tPattern,
   type Locale,
 } from './i18n'
@@ -410,6 +417,104 @@ export const categoryPage = {
       }),
       exact: true,
     }),
+  /** The chip of the applied price filter, whatever its range. */
+  priceFilterChip: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: chipName(`${t('productCollection.filters.priceRange')}: .+`),
+    }),
+  saleOnlyChip: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('productCollection.filters.removeChipAria', {
+        name: t('productCollection.filters.saleOnly'),
+      }),
+      exact: true,
+    }),
+  clearAll: (page: Page) =>
+    layout.main(page).getByRole('button', {
+      name: t('productCollection.filters.clearAll'),
+      exact: true,
+    }),
+  /** What the list shows when the filters leave no product: a paragraph, as the result count may say the same. */
+  noResults: (page: Page) =>
+    layout
+      .main(page)
+      .getByRole('paragraph')
+      .filter({
+        hasText: new RegExp(
+          `^${escapeRegExp(t('productCollection.filters.noResultsTitle'))}$`
+        ),
+      }),
+  /** The live region saying how many products the filters leave; with `count`, only while it says that many. */
+  resultCount: (page: Page, count?: number) =>
+    layout
+      .main(page)
+      .getByRole('status')
+      .filter({
+        hasText:
+          count === undefined
+            ? tCountPattern(RESULT_COUNT)
+            : new RegExp(`^${escapeRegExp(t(RESULT_COUNT, { count }))}$`),
+      }),
+  /** A facet's dropdown in the toolbar (desktop only), by the facet's label. */
+  facetDropdown: (page: Page, facet: string) =>
+    layout.main(page).getByRole('button', { name: facet, exact: true }),
+  /** The open facet dropdown: the page's only menu while it is open. */
+  facetMenu: (page: Page) => page.getByRole('menu'),
+  /** An option of the open facet dropdown, by its label: a menu item, or a checkbox item where it says it is chosen. */
+  facetMenuOption: (page: Page, option: string) => {
+    const name = new RegExp(`^${escapeRegExp(option)}( \\(\\d+\\))?$`)
+    const menu = categoryPage.facetMenu(page)
+    return menu
+      .getByRole('menuitem', { name })
+      .or(menu.getByRole('menuitemcheckbox', { name }))
+  },
+  /** The drawer's price range section; once chosen, its slider and fields follow. */
+  priceSection: (page: Page) =>
+    categoryPage.filterDrawer(page).getByRole('button', {
+      name: new RegExp(
+        `^${escapeRegExp(t('productCollection.filters.priceRange'))}(: .+)?$`
+      ),
+    }),
+  /** The drawer's field for the lowest or highest price, named by its label and the currency. */
+  priceField: (page: Page, bound: PriceBound) =>
+    categoryPage.filterDrawer(page).getByRole('spinbutton', {
+      name: new RegExp(`^${escapeRegExp(t(PRICE_FIELD[bound]))} \\(\\w+\\)$`),
+    }),
+  /** The price slider's handle for the lowest or highest price. */
+  priceHandle: (page: Page, bound: PriceBound) =>
+    categoryPage.filterDrawer(page).getByRole('slider', {
+      name: t(`${PRICE_FIELD[bound]}Handle`),
+      exact: true,
+    }),
+  saleOnly: (page: Page) =>
+    categoryPage.filterDrawer(page).getByRole('switch', {
+      name: t('productCollection.filters.saleOnly'),
+      exact: true,
+    }),
+  resetAll: (page: Page) =>
+    categoryPage.filterDrawer(page).getByRole('button', {
+      name: t('productCollection.filters.resetAll'),
+      exact: true,
+    }),
+}
+
+const RESULT_COUNT = 'productCollection.filters.resultCount'
+
+type PriceBound = 'min' | 'max'
+const PRICE_FIELD: Record<PriceBound, string> = {
+  min: 'productCollection.filters.priceMin',
+  max: 'productCollection.filters.priceMax',
+}
+
+/** The name of a chip that removes the filter `filterPattern` (a pattern source) names. */
+const chipName = (filterPattern: string) => {
+  const [before = '', after = ''] = t(
+    'productCollection.filters.removeChipAria',
+    { name: '\u0000' }
+  ).split('\u0000')
+  return new RegExp(
+    `^${escapeRegExp(before)}${filterPattern}${escapeRegExp(after)}$`
+  )
 }
 
 const facetOptionLabel = (option: string) =>
@@ -462,6 +567,200 @@ export async function expectFilteredList(
     .poll(listed, { message: 'no more products than the option counted' })
     .toBeLessThanOrEqual(Math.min(optionCount, ITEMS_PER_PAGE))
 }
+
+/** Reads how many products the filters leave, as the result count says: test data, not a check. */
+export async function readResultCount(page: Page): Promise<number> {
+  const status = categoryPage.resultCount(page)
+  await expect(status).toHaveCount(1)
+  const count = readCount(RESULT_COUNT, (await status.textContent()) ?? '')
+  expect(count, 'the result count says a number of products').toBeDefined()
+  return count ?? 0
+}
+
+/** Checks the result count says how many products the list holds (every one of them, while they fit on one page), and returns it. */
+export async function expectResultCountOfList(page: Page): Promise<number> {
+  let count = 0
+  await expect(async () => {
+    count = await readResultCount(page)
+    await expect(productList.tiles(page)).toHaveCount(
+      Math.min(count, ITEMS_PER_PAGE),
+      { timeout: 1_000 }
+    )
+  }).toPass()
+  return count
+}
+
+/** Scrolls the listing's toolbar to the top of the window, just below the sticky top bar, and returns how far down the page is: filtering from there must leave it there. */
+export async function scrollToListingToolbar(page: Page): Promise<number> {
+  const toolbarButton = categoryPage.allFilters(page)
+  await expect(toolbarButton).toBeVisible()
+  const scrolled = await toolbarButton.evaluate((element) => {
+    const topBar =
+      parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          '--top-bar-height'
+        )
+      ) || 0
+    window.scrollTo(
+      0,
+      element.getBoundingClientRect().top + window.scrollY - topBar - 16
+    )
+    return window.scrollY
+  })
+  expect(scrolled, 'the page scrolls past its top').toBeGreaterThan(0)
+  return scrolled
+}
+
+/** Checks, retrying, that the page is scrolled `y` down: a navigation that took it back to the top fails this. */
+export async function expectScrolledTo(page: Page, y: number) {
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY), {
+      message: 'the page stays where it was scrolled to',
+    })
+    .toBeCloseTo(y, 0)
+}
+
+/** Applies one facet option in the filter drawer by keyboard alone: opens the drawer, expands the facet, checks the option with Space and applies; focus returns to the drawer's opener. */
+export async function applyFilterByKeyboard(
+  page: Page,
+  { facet, option }: { facet: string; option: string }
+) {
+  await categoryPage.allFilters(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(categoryPage.filterDrawer(page)).toBeVisible()
+  await categoryPage.facet(page, facet).focus()
+  await page.keyboard.press('Enter')
+  await categoryPage.facetOption(page, option).focus()
+  await page.keyboard.press('Space')
+  await expect(categoryPage.facetOption(page, option)).toBeChecked()
+  await categoryPage.applyFilters(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(categoryPage.filterDrawer(page)).toBeHidden()
+  await expect(categoryPage.allFilters(page)).toBeFocused()
+}
+
+/** Chooses one option of a toolbar facet dropdown (desktop) by keyboard alone: opens it with Enter, chooses the option with Enter and closes it with Escape; focus returns to the dropdown. */
+export async function applyDropdownFilterByKeyboard(
+  page: Page,
+  { facet, option }: { facet: string; option: string }
+) {
+  const dropdown = categoryPage.facetDropdown(page, facet)
+  await dropdown.focus()
+  await page.keyboard.press('Enter')
+  await expect(categoryPage.facetMenu(page)).toBeVisible()
+  await categoryPage.facetMenuOption(page, option).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(hasSearchParam(SEARCH_PARAM_FILTERS))
+  await page.keyboard.press('Escape')
+  await expect(categoryPage.facetMenu(page)).toBeHidden()
+  await expect(dropdown).toBeFocused()
+}
+
+/** Removes an applied filter with Enter on its chip. */
+export async function removeFilterByKeyboard(page: Page, chip: Locator) {
+  await chip.focus()
+  await page.keyboard.press('Enter')
+  await expect(chip).toBeHidden()
+}
+
+/** Opens the filter drawer. */
+export async function openFilterDrawer(page: Page) {
+  await clickUntilVisible(
+    categoryPage.allFilters(page),
+    categoryPage.filterDrawer(page)
+  )
+}
+
+/** Opens the filter drawer with its price range section expanded. */
+export async function openPriceFilter(page: Page) {
+  await openFilterDrawer(page)
+  await categoryPage.priceSection(page).click()
+  await expect(categoryPage.priceField(page, 'min')).toBeVisible()
+}
+
+/** Types an amount in cents (two decimal places) into the drawer's lowest or highest price field, applies it with Enter and waits for the URL to carry it. */
+export async function typePrice(
+  page: Page,
+  bound: PriceBound,
+  priceInCents: number
+) {
+  const field = categoryPage.priceField(page, bound)
+  await field.fill((priceInCents / 100).toFixed(2))
+  await field.press('Enter')
+  await expect(page).toHaveURL(
+    withSearchParam(
+      bound === 'min' ? SEARCH_PARAM_PRICE_MIN : SEARCH_PARAM_PRICE_MAX,
+      String(priceInCents)
+    )
+  )
+}
+
+/** Checks, retrying, that the list shows products and each one's price lies within `min` and `max` (in minor units). */
+export async function expectListedPricesWithin(
+  page: Page,
+  { min = 0, max = Infinity }: { min?: number; max?: number }
+) {
+  await expect
+    .poll(
+      async () => {
+        const tiles = await productList.tiles(page).count()
+        const prices = await readListedPrices(page)
+        return (
+          tiles > 0 &&
+          prices.length === tiles &&
+          prices.every((price) => price >= min && price <= max)
+        )
+      },
+      { message: `one price per listed product, each within ${min}–${max}` }
+    )
+    .toBe(true)
+}
+
+/** The listed products' prices in minor units, in list order: test data, not a check. */
+const readListedPrices = (page: Page) =>
+  productList
+    .prices(page)
+    .evaluateAll((elements) =>
+      elements.map((element) => Number(element.getAttribute('value')))
+    )
+
+/** Checks, retrying, that the list shows products and every one of them strikes through an earlier price. */
+export async function expectListedProductsDiscounted(page: Page) {
+  await expect
+    .poll(
+      async () => {
+        const tiles = await productList.tiles(page).count()
+        const earlier = await layout.main(page).getByRole('deletion').count()
+        return tiles > 0 && earlier === tiles
+      },
+      { message: 'every listed product shows an earlier price' }
+    )
+    .toBe(true)
+}
+
+/** Turns Sale only on in the filter drawer and applies it. */
+export async function applySaleOnly(page: Page) {
+  await openFilterDrawer(page)
+  await categoryPage.saleOnly(page).click()
+  await expect(page).toHaveURL(withSearchParam(SEARCH_PARAM_SALE_ONLY, 'true'))
+  await expect(categoryPage.saleOnly(page)).toBeChecked()
+  await categoryPage.applyFilters(page).click()
+  await expect(categoryPage.filterDrawer(page)).toBeHidden()
+}
+
+/** Matches a URL whose query has this parameter, whatever its value. */
+export const hasSearchParam = (name: string) => (url: URL) =>
+  url.searchParams.has(name)
+
+/** Matches a URL whose query has no filter, price range, sale only or page parameter. */
+export const withoutFilters = (url: URL) =>
+  [
+    SEARCH_PARAM_FILTERS,
+    SEARCH_PARAM_SALE_ONLY,
+    SEARCH_PARAM_PRICE_MIN,
+    SEARCH_PARAM_PRICE_MAX,
+    SEARCH_PARAM_PAGE,
+  ].every((name) => !url.searchParams.has(name))
 
 /** A sort order's label, as the sort menu shows it. */
 export const sortLabel = (option: SortOption) =>

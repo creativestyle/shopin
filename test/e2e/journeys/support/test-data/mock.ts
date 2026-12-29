@@ -15,11 +15,29 @@ const MOCK_SHIPPING_DISCOUNT_CODE = {
 // their seeds give a discount and none: recheck them when the mock's price
 // generator changes. Only one product is in two categories: the mock's
 // PRODUCT_IN_TWO_CATEGORIES (integrations/mock/commerce)
+// Its category lists 100 products, several pages
 const MOCK_BROWSE = {
   navigationItem: 'Beauty',
   categoryPath: '/c/beauty-0',
-  filter: { facet: 'Brand', option: 'Nike' },
   productName: 'Oriental Cotton Computer',
+}
+// Facets are labelled per language (FACET_LABELS); the toolbar offers the first three: color, size and material
+const MOCK_FILTERS = {
+  'en-US': {
+    filter: { facet: 'Brand', option: 'Nike' },
+    dropdownFilter: { facet: 'Size', option: 'M' },
+  },
+  'de-DE': {
+    filter: { facet: 'Marke', option: 'Nike' },
+    dropdownFilter: { facet: 'Größe', option: 'M' },
+  },
+}
+
+// The mock's CURRENCY_PRICES (integrations/mock/commerce): the chair shows 39.00 USD and 45.00 EUR, the lowest price is
+// 15.00 USD and 19.00 EUR, and nothing costs 20.00
+const MOCK_PRICE_FILTER = {
+  categoryPath: '/c/e2e-currency-prices',
+  gapPrice: 2000,
 }
 
 // Without a variant asked for, the mock's product page shows its first generated variant
@@ -64,11 +82,14 @@ export const MOCK_DATA: IntegrationTestData = {
     // The mock's LOCALIZED_CATEGORY (integrations/mock/commerce): its slug differs per locale
     categoryPath: '/c/e2e-journeys',
     searchTerm: 'shirt',
+    searchFilter: { facet: 'Size', option: 'M' },
     noMatchTerm: 'zzzqx',
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
     searchSynonym: { term: 'pants', synonym: 'trousers' },
     cmsPagePath: '/about',
-    browse: MOCK_BROWSE,
+    browse: { ...MOCK_BROWSE, ...MOCK_FILTERS['en-US'] },
+    priceFilter: { ...MOCK_PRICE_FILTER, exactPrice: 3900 },
+    pagedCategoryPath: MOCK_BROWSE.categoryPath,
     cartLineShowsProductName: false,
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',
@@ -117,11 +138,14 @@ export const MOCK_DATA: IntegrationTestData = {
   'de-DE': {
     categoryPath: '/c/e2e-reisen',
     searchTerm: 'hemd',
+    searchFilter: { facet: 'Größe', option: 'M' },
     noMatchTerm: 'zzzqx',
     // The mock's search catalogue (integrations/mock/commerce) finds the same two products for both
     searchSynonym: { term: 'hose', synonym: 'beinkleid' },
     cmsPagePath: '/about',
-    browse: MOCK_BROWSE,
+    browse: { ...MOCK_BROWSE, ...MOCK_FILTERS['de-DE'] },
+    priceFilter: { ...MOCK_PRICE_FILTER, exactPrice: 4500 },
+    pagedCategoryPath: MOCK_BROWSE.categoryPath,
     cartLineShowsProductName: false,
     wishlistShowsProductName: false,
     discountedProductPath: '/p/e2e-discounted-product',

@@ -201,6 +201,8 @@
       "priceRange": "Price",
       "priceMin": "Min",
       "priceMax": "Max",
+      "priceMinHandle": "Minimum price",
+      "priceMaxHandle": "Maximum price",
       "color": "Color",
       "size": "Size",
       "brand": "Brand",
@@ -224,7 +226,8 @@
       "sizeShowMore": "+{count} more",
       "sizeShowLess": "Show less",
       "resetAll": "Reset all",
-      "applyFilters": "Apply filters"
+      "applyFilters": "Apply filters",
+      "resultCount": "{count, plural, =0 {No products found} one {# product found} other {# products found}}"
     },
     "metaDescription": "Shop {categoryName} at {siteName} and browse the full range online."
   },

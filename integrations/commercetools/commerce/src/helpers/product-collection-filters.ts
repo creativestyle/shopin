@@ -95,7 +95,11 @@ export function buildPostFilters(
           range: {
             field: SHOWN_AMOUNT,
             ...(priceMin !== undefined && { gte: priceMin }),
-            ...(priceMax !== undefined && { lte: priceMax }),
+            // commercetools refuses equal bounds; an amount is whole minor units, so below the next one
+            ...(priceMax !== undefined &&
+              (priceMax === priceMin
+                ? { lt: priceMax + 1 }
+                : { lte: priceMax })),
           },
         },
       ],

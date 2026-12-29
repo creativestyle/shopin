@@ -27,7 +27,29 @@ export const OTHER_LOCALE = (Object.keys(LOCALES) as Locale[]).find(
 
 type Values = Record<string, string | number>
 
-function message(key: string, locale: Locale): string {
+const isIcu = (value: string) => /\{\s*\w+\s*,/.test(value)
+
+/** A message that is one plural and nothing else, `{count, plural, =0 {…} one {# …} other {# …}}`, formatted for `values`. */
+function plural(text: string, values: Values, locale: Locale): string {
+  const [, name = '', body = ''] =
+    /^\{\s*(\w+)\s*,\s*plural\s*,(.*)\}$/s.exec(text) ?? []
+  const branches = new Map(
+    [...body.matchAll(/(=\d+|\w+)\s*\{([^{}]*)\}/g)].map(
+      ([, selector = '', branch = '']) => [selector, branch] as const
+    )
+  )
+  const count = Number(values[name])
+  const branch =
+    branches.get(`=${count}`) ??
+    branches.get(new Intl.PluralRules(locale).select(count)) ??
+    branches.get('other')
+  if (!name || branch === undefined || Number.isNaN(count)) {
+    throw new Error(`t() formats only a plain plural message, not "${text}"`)
+  }
+  return branch.replace(/#/g, new Intl.NumberFormat(locale).format(count))
+}
+
+function message(key: string, locale: Locale, icu = false): string {
   const value = key
     .split('.')
     .reduce<unknown>(
@@ -37,21 +59,51 @@ function message(key: string, locale: Locale): string {
   if (typeof value !== 'string') {
     throw new Error(`Missing translation "${key}" in ${locale}`)
   }
-  if (/\{\s*\w+\s*,/.test(value)) {
-    throw new Error(`ICU message "${key}" is not supported by t()`)
+  if (!icu && isIcu(value)) {
+    throw new Error(`ICU message "${key}" is supported by t() only`)
   }
   return value
 }
 
-/** Text for a core/i18n key, as the storefront renders it; in `locale` once a test switched the language. */
+/** Text for a core/i18n key, as the storefront renders it; in `locale` once a test switched the language. A plural message is formatted as next-intl does. */
 export function t(
   key: string,
   values: Values = {},
   locale: Locale = LOCALE
 ): string {
-  return message(key, locale).replace(/\{(\w+)\}/g, (match, name: string) =>
+  const text = message(key, locale, true)
+  if (isIcu(text)) {
+    return plural(text, values, locale)
+  }
+  return text.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in values ? String(values[name]) : match
   )
+}
+
+/** Pattern for any count a plural message (`{count, plural, …}`) says; the digits of one it says in digits are the first group. */
+export function tCountPattern(key: string, locale: Locale = LOCALE): RegExp {
+  const sample = 987654
+  const [before = '', after = ''] = t(key, { count: sample }, locale).split(
+    new Intl.NumberFormat(locale).format(sample)
+  )
+  const worded = [0, 1].map((count) => escapeRegExp(t(key, { count }, locale)))
+  return new RegExp(
+    `^(?:${worded.join('|')}|${escapeRegExp(before)}(\\d[\\d.,\\s]*)${escapeRegExp(after)})$`
+  )
+}
+
+/** Reads the count a plural message says in `text`; undefined when `text` is none of its wordings. */
+export function readCount(
+  key: string,
+  text: string,
+  locale: Locale = LOCALE
+): number | undefined {
+  const worded = [0, 1].find((count) => text === t(key, { count }, locale))
+  if (worded !== undefined) {
+    return worded
+  }
+  const digits = tCountPattern(key, locale).exec(text)?.[1]
+  return digits === undefined ? undefined : Number(digits.replace(/\D/g, ''))
 }
 
 export const escapeRegExp = (text: string) =>

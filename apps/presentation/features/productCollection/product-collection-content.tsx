@@ -26,6 +26,8 @@ interface ProductCollectionContentProps {
   currentSort: SortOption
   currentFilters?: Filters
   currentPage: number
+  /** The products the filters leave */
+  total: number
   totalPages: number
   saleOnly?: boolean
   currentPriceMin?: number
@@ -42,6 +44,7 @@ export function ProductCollectionContent({
   currentSort,
   currentFilters,
   currentPage,
+  total,
   totalPages,
   saleOnly,
   currentPriceMin,
@@ -74,6 +77,14 @@ export function ProductCollectionContent({
         priceRange={priceRange}
         currentPriceMin={currentPriceMin}
         currentPriceMax={currentPriceMax}
+        total={total}
+        resultsKey={JSON.stringify([
+          currentSort,
+          currentFilters,
+          saleOnly,
+          currentPriceMin,
+          currentPriceMax,
+        ])}
         showCategoriesButton={!!categoryTree && categoryTree.length > 0}
         showCategories={showCategories}
         onToggleCategories={() => setShowCategories(!showCategories)}
@@ -86,7 +97,8 @@ export function ProductCollectionContent({
             currentCategoryId={currentCategoryId}
           />
         )}
-        <div className='flex-1'>
+        {/* A window high at least: while the list changes the page stays tall enough to keep its scroll position */}
+        <div className='min-h-dvh flex-1'>
           <ActiveFilters
             facets={facets}
             saleOnly={saleOnly}
