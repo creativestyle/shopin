@@ -595,3 +595,52 @@ test(
     assert.equal((await initiate()).status, 201)
   }
 )
+
+/** Chooses prepayment for the shopper's cart and starts its payment: the payment id from the link. */
+async function payWithPrepayment(shopper) {
+  await shopper.send('put', '/bff/payment/method', {
+    paymentMethodId: 'prepayment',
+    provider: 'mocked',
+    paymentMethodName: 'Prepayment',
+  })
+  const { status, body } = await shopper.send('post', '/bff/payment/initiate')
+  assert.equal(status, 201, JSON.stringify(body))
+  return body.paymentLink.split('/').pop()
+}
+
+test(
+  'after a failed payment another method pays for the same cart, with exactly one order',
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.signUpAndIn()
+    const failed = await startPayment(shopper)
+    const entered = async () => {
+      const { id, lineItems, grandTotal, shippingAddress, shippingInfo } = (
+        await shopper.send('get', '/bff/cart')
+      ).body
+      return { id, lineItems, grandTotal, shippingAddress, shippingInfo }
+    }
+    const before = await entered()
+    assert.equal((await shopper.returnFrom(failed, 'failed')).status, 'failed')
+
+    const paid = await payWithPrepayment(shopper)
+    assert.deepEqual(await entered(), before)
+    assert.equal((await shopper.returnFrom(paid, 'paid')).status, 'paid')
+
+    assert.equal(await shopper.orders(), 1)
+    assert.deepEqual([...refundsOf(failed), ...refundsOf(paid)], [])
+  }
+)
+
+test('an open payment is closed before another starts', CASES, async () => {
+  const shopper = browser()
+  const open = await startPayment(shopper)
+  const openCookie = shopper.jar.get('payment-id')
+  await payWithPrepayment(shopper)
+
+  // The tab still on the first payment's page can no longer pay
+  shopper.jar.set('payment-id', openCookie)
+  assert.equal((await shopper.returnFrom(open, 'paid')).status, 'failed')
+  assert.equal(await shopper.lineItems(), 1)
+})

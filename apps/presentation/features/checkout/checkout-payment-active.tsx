@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
@@ -14,6 +15,7 @@ import { useSetPaymentMethod } from './hooks/use-set-payment-method'
 import { usePaymentMethodSelection } from './hooks/use-payment-method-selection'
 import { useCart } from '@/features/cart/cart-use-cart'
 import type { PaymentMethodResponse } from '@core/contracts/cart/payment-method'
+import { CheckoutBackLink } from './components/checkout-back-link'
 import { PaymentMethodOptions } from './components/payment/payment-method-options'
 
 // One empty list for every render: the selection hook compares lists by identity
@@ -58,12 +60,18 @@ export function PaymentActive() {
     notice = tCheckout('paymentMethodNotOffered')
   }
 
-  // A frame later, so the status region is mounted and the step has taken focus before the notice is announced
-  const [shownNotice, setShownNotice] = useState<string>()
+  // Set by the payment return; only this value counts, so a crafted link can show no other text
+  const failure =
+    useSearchParams().get('payment') === 'failed'
+      ? tCheckout('paymentFailure')
+      : undefined
+
+  // A frame later, so the status regions are mounted and the step has taken focus before they are announced
+  const [shown, setShown] = useState<{ failure?: string; notice?: string }>({})
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setShownNotice(notice))
+    const frame = requestAnimationFrame(() => setShown({ failure, notice }))
     return () => cancelAnimationFrame(frame)
-  }, [notice])
+  }, [failure, notice])
 
   // aria-disabled, not disabled, so the pressed button keeps keyboard focus
   const refused = !selectedMethod || isPending || isPlaceholderData
@@ -92,6 +100,8 @@ export function PaymentActive() {
     if (!updatedCart) {
       return
     }
+    // Back on this step, the message would be about the wrong payment
+    window.history.replaceState(null, '', window.location.pathname)
     handleNextStep()
   }
 
@@ -101,6 +111,17 @@ export function PaymentActive() {
 
   return (
     <>
+      <p
+        role='status'
+        className='text-gray-600'
+      >
+        {shown.failure}
+      </p>
+      {shown.failure && (
+        <div className='mt-4 mb-6'>
+          <CheckoutBackLink label={tCheckout('backToCart')} />
+        </div>
+      )}
       {isLoading && <LoadingSpinner className='size-6' />}
       {/* Both mounted while the methods load, so the message that replaces the spinner is announced */}
       <ErrorDisplay>
@@ -110,10 +131,10 @@ export function PaymentActive() {
         role='status'
         className={cn(
           'text-gray-600',
-          shownNotice && paymentMethods.length > 0 && 'mb-6'
+          shown.notice && paymentMethods.length > 0 && 'mb-6'
         )}
       >
-        {shownNotice}
+        {shown.notice}
       </p>
       {paymentMethods.length > 0 && (
         <>

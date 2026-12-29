@@ -7,7 +7,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { OrderRefusal } from '@core/contracts/cart/payment-method'
 import { useRouter } from '@/lib/navigation'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
-import { addToast } from '@/components/ui/toast'
 import { cartKeys } from '@/features/cart/cart-keys'
 import { useCart } from '@/features/cart/cart-use-cart'
 import { lineItemLabel } from '@/lib/line-item-attributes'
@@ -127,8 +126,7 @@ export function PaymentReturn() {
       return 'done'
     }
     if (result?.status === 'failed') {
-      addToast({ type: 'error', children: t('paymentFailure') })
-      router.replace('/checkout/payment')
+      router.replace('/checkout/payment?payment=failed')
       return 'done'
     }
     if (result) {

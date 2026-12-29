@@ -2026,11 +2026,17 @@ export const checkoutPages = {
       name: `${t('checkout.complete.edit')} ${t(`checkout.steps.${step}.title`)}`,
       exact: true,
     }),
-  /** The error toast the payment step shows after a declined or cancelled payment. */
+  /** The message the payment step shows after a declined or cancelled payment. */
   paymentFailedMessage: (page: Page) =>
-    page.getByRole('alert').filter({
-      has: page.getByText(t('checkout.paymentFailure'), { exact: true }),
-    }),
+    checkoutPages
+      .activeStep(page, 'payment')
+      .getByRole('status')
+      .filter({ hasText: t('checkout.paymentFailure') }),
+  /** The payment step's link to the cart, shown under that message. */
+  paymentFailedCartLink: (page: Page) =>
+    checkoutPages
+      .activeStep(page, 'payment')
+      .getByRole('link', { name: t('checkout.backToCart'), exact: true }),
   /** The cart summary beside the steps. */
   orderSummary: (page: Page) =>
     page.getByRole('region', { name: t('cart.summary.title'), exact: true }),
