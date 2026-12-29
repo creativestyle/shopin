@@ -479,6 +479,25 @@ const sabotages: Sabotage[] = [
     'ignores the tiers',
   ],
   [
+    'getCart',
+    (s) => {
+      // only the read that follows the tiered product's page: the mock's other cart calls read through getCart too
+      const { cartService: carts, productService: products } = s
+      const { getCart } = carts
+      const { getProduct } = products
+      products.getProduct = async (slug) => {
+        if (slug === TIERED_PRICES.product) {
+          carts.getCart = async () => {
+            carts.getCart = getCart
+            throw new Error('the platform is down')
+          }
+        }
+        return getProduct.call(products, slug)
+      }
+    },
+    'throws before the tier checks',
+  ],
+  [
     'removeCartItem',
     (s) => (s.cartService.removeCartItem = (id) => s.cartService.getCart(id)),
   ],

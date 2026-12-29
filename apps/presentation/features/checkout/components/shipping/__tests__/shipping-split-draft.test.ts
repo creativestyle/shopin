@@ -30,6 +30,7 @@ function cart(overrides: Partial<CartResponse> = {}): CartResponse {
       productId: `p-${id}`,
       name: id,
       price: { regularPriceInCents: 1000, currency: 'EUR' },
+      total: { regularPriceInCents: 1000 * quantity, currency: 'EUR' },
     })),
     subtotal: { regularPriceInCents: 4000, currency: 'EUR' },
     grandTotal: { regularPriceInCents: 4000, currency: 'EUR' },

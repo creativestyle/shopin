@@ -38,7 +38,7 @@ async function sentRequest(
     .mockRejectedValue(new Error('not sent'))
   await read().catch(() => undefined)
   expect(fetchSpy).toHaveBeenCalledTimes(1)
-  const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit]
+  const [{ url }, init] = fetchSpy.mock.calls[0] as [Request, RequestInit]
   fetchSpy.mockRestore()
   return [url, init]
 }

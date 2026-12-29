@@ -35,16 +35,16 @@ Prices per currency are `CURRENCY_PRICES` in `src/generators/shopin-currency-pri
 
 Quantity price tiers are `TIERED_PRICES` in the same file, the same amounts in USD and EUR; no category lists the two products. `e2e-tiered-price` costs 20.00, from 5 units 18.00 and from 10 units 16.50, on its product page and in the cart, where each line is priced at the tier its own quantity reaches, for all its units. `e2e-tiered-price-on-sale` has the same tiers and a product discount to 16.00: its page lists no tier and its cart line costs 16.00 at every quantity.
 
-The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.service.ts`, matched exactly as written; any other code is refused as invalid. Each kind of discount comes off only what it names, at most all of it, as a commercetools cart discount's target does:
+The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.service.ts`, matched exactly as written; any other code is refused as invalid. Each kind of discount comes off only what it names, at most all of it, as a commercetools cart discount's target does. The cart names each discount in `discounts` with what it took off, and a discount off the items is spread over the lines' `total` by their price:
 
-| Code                                      | Discount                                                                                         |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `SAVE10`                                  | 10.00 off the items                                                                              |
-| `SAVE5`                                   | 5.00 off the items                                                                               |
-| `OVER100`                                 | 10.00 off the items while they sum to 100.00 or more; fewer items make it stop applying          |
-| `ORDER5`                                  | 5.00 off the total, items and shipping together (`discountOnTotal`)                              |
-| `SHIP2`                                   | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
-| `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
+| Code                                      | Name                 | Discount                                                                                         |
+| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------ |
+| `SAVE10`                                  | Summer sale          | 10.00 off the items                                                                              |
+| `SAVE5`                                   | Newsletter thank-you | 5.00 off the items                                                                               |
+| `OVER100`                                 | Large basket bonus   | 10.00 off the items while they sum to 100.00 or more; fewer items make it stop applying          |
+| `ORDER5`                                  | Welcome offer        | 5.00 off the total, items and shipping together (`discountOnTotal`)                              |
+| `SHIP2`                                   | Cheaper shipping     | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
+| `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | -                    | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
 
 Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
 
@@ -65,6 +65,8 @@ for example). `POST /bff/mock-commerce/orders/<order id>/returns/<return item id
 a variant of a `STOCK_PRODUCTS` fixture for every cart and page until `"availableQuantity": null` restores
 the fixture's, so a line can become short after it was added, and clears what orders took off. It changes the whole BFF
 process: restore it after the test.
+`POST /bff/mock-commerce/orders/missing-price/<cart id>` has that cart's order refused for a missing price from then on,
+as when a price goes after the payment started (`removeCartPrice`).
 
 ## Service Provider
 

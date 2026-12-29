@@ -377,9 +377,12 @@ function refuseOrderUnlessAllowed() {
   }
 }
 
-/** A prepared checkout placed from the review step: the shopper is on the payment integration's page. */
-export async function placeOrderToPaymentPage(page: Page) {
-  await prepareCheckout(page)
+/** A prepared checkout placed from the review step: the shopper is on the payment integration's page. `keepCart` orders the cart's own lines instead. */
+export async function placeOrderToPaymentPage(
+  page: Page,
+  { keepCart = false } = {}
+) {
+  await prepareCheckout(page, { keepCart })
   await openRoute(page, ROUTES.checkoutStep('review'))
   await checkoutPages.acceptTerms(page).check()
   await checkoutPages.buyNow(page).click()

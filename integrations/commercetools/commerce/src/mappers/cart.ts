@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common'
 import { getLocale } from '@config/constants'
 import type {
+  AppliedDiscountResponse,
   CartResponse,
   BillingAddressResponse,
   LineItemResponse,
@@ -28,7 +29,13 @@ import { mapPriceTiers } from './price'
 import { mapVariantsToShopin } from './variants'
 import { parseColorPair } from '../helpers/color-utils'
 import { cartFields } from '../cart-fields'
-import { calculateShippingDiscount, mapCartShipping } from './cart-shipping'
+import {
+  calculateShippingDiscount,
+  centsFor,
+  discountPortion,
+  mapCartShipping,
+  shippingPortions,
+} from './cart-shipping'
 
 const logger = new Logger('CartMapper')
 
@@ -85,6 +92,43 @@ function mapBillingAddress(
   return result.success ? result.data : undefined
 }
 
+/** The cart discounts on a line. Without totalPrice nothing is deducted yet. */
+function linePortions(item: CartLineItemApiResponse, cart: CartApiResponse) {
+  return (
+    item.totalPrice ? (item.discountedPricePerQuantity ?? []) : []
+  ).flatMap(({ quantity, discountedPrice }) =>
+    discountedPrice.includedDiscounts.map((d) =>
+      discountPortion(d, cart, quantity)
+    )
+  )
+}
+
+/**
+ * The money of one unit at the tier the line's quantity reaches, as totalPrice counts it; whether price.value is at
+ * the tier too, commercetools does not document
+ */
+function unitMoney({ price, quantity }: CartLineItemApiResponse) {
+  const tier = price && tierFor(mapPriceTiers(price), quantity)
+  const reached = price?.tiers?.find(
+    ({ minimumQuantity }) => minimumQuantity === tier?.minimumQuantity
+  )
+  return reached?.value ?? price?.value
+}
+
+/** What the platform charges for the line, next to the full price of its units when that is more. */
+function mapLineTotal(
+  item: CartLineItemApiResponse,
+  money: { currency: string; fractionDigits: number },
+  cart: CartApiResponse
+): BasicPriceResponse {
+  const unit = unitMoney(item)
+  const full = unit ? centsFor(unit, item.quantity, cart) : 0
+  const charged = item.totalPrice?.centAmount ?? full
+  return charged < full
+    ? createBasicPrice(full, { ...money, discountedPriceInCents: charged })!
+    : createBasicPrice(charged, money)!
+}
+
 /**
  * Maps API line items to contract line items
  */
@@ -102,11 +146,13 @@ export function mapLineItems(
         ) || 'Unknown Product'
 
       const price = item.price
-      // totalPrice is at the tier the quantity reaches; whether price.value is too, commercetools does not document
-      const tier = price && tierFor(mapPriceTiers(price), item.quantity)
-      const regularPriceCents =
-        tier?.unitPriceInCents ?? price?.value.centAmount ?? 0
-      const discountedCents = price?.discounted?.value.centAmount
+      const regularPriceCents = unitMoney(item)?.centAmount ?? 0
+      // Where the cart discount won over the product discount, the line is not charged the product discount's price
+      const discountedCents =
+        cart.discountTypeCombination?.chosenDiscountType === 'CartDiscount' &&
+        linePortions(item, cart).length > 0
+          ? undefined
+          : price?.discounted?.value.centAmount
       const currency = price?.value.currencyCode ?? cart.totalPrice.currencyCode
       // A cart has one currency, and totalPrice is always centPrecision (a line price may be highPrecision)
       const fractionDigits = cart.totalPrice.fractionDigits
@@ -145,6 +191,7 @@ export function mapLineItems(
           fractionDigits,
           discountedPriceInCents: discountedCents,
         })!,
+        total: mapLineTotal(item, { currency, fractionDigits }, cart),
         imageUrl: item.variant?.images?.[0]?.url,
         name,
         attributes: Object.keys(attributes).length > 0 ? attributes : undefined,
@@ -176,28 +223,38 @@ export function calculateLineItemsSubtotal(
 }
 
 /** Sum of cart discounts CT has already deducted from line item totals. */
-export function calculateLineItemsDiscount(
-  lineItems: CartApiResponse['lineItems']
-): number {
-  return (
-    lineItems?.reduce(
-      (sum, item) =>
-        sum +
-        // Without totalPrice the subtotal falls back to undiscounted prices.
-        (item.totalPrice ? (item.discountedPricePerQuantity ?? []) : []).reduce(
-          (itemSum, entry) =>
-            itemSum +
-            entry.quantity *
-              entry.discountedPrice.includedDiscounts.reduce(
-                (unitSum, discount) =>
-                  unitSum + discount.discountedAmount.centAmount,
-                0
-              ),
-          0
-        ),
-      0
-    ) ?? 0
+export function calculateLineItemsDiscount(cart: CartApiResponse): number {
+  return (cart.lineItems ?? [])
+    .flatMap((item) => linePortions(item, cart))
+    .reduce((sum, { cents }) => sum + cents, 0)
+}
+
+/** The applied discounts, each once per target with all it took off there; a name needs DISCOUNT_EXPAND. */
+function mapDiscounts(
+  cart: CartApiResponse,
+  language: string
+): AppliedDiscountResponse[] | undefined {
+  const { currencyCode: currency, fractionDigits } = cart.totalPrice
+  const portions = {
+    items: (cart.lineItems ?? []).flatMap((item) => linePortions(item, cart)),
+    shipping: shippingPortions(cart),
+    total: (cart.discountOnTotalPrice?.includedDiscounts ?? []).map((d) =>
+      discountPortion(d, cart)
+    ),
+  }
+  const discounts = (['items', 'shipping', 'total'] as const).flatMap(
+    (target) => {
+      const ids = new Set(portions[target].map(({ discount }) => discount?.id))
+      return [...ids].flatMap((id) => {
+        const parts = portions[target].filter((p) => p.discount?.id === id)
+        const cents = parts.reduce((sum, part) => sum + part.cents, 0)
+        const name = getLocalizedString(parts[0]?.discount?.obj?.name, language)
+        const amount = { regularPriceInCents: cents, currency, fractionDigits }
+        return id && cents > 0 ? [{ id, name, target, amount }] : []
+      })
+    }
   )
+  return discounts.length > 0 ? discounts : undefined
 }
 
 /**
@@ -347,7 +404,7 @@ export function mapCartToResponse(
     cart.customLineItems
   )
   // Line item totals are net of cart discounts; add them back so subtotal − discount + shipping = total.
-  const lineItemsDiscountCents = calculateLineItemsDiscount(cart.lineItems)
+  const lineItemsDiscountCents = calculateLineItemsDiscount(cart)
   const subtotalCents =
     lineItemsSubtotalCents +
     lineItemsDiscountCents +
@@ -396,6 +453,7 @@ export function mapCartToResponse(
       discountOnTotalCents > 0 ? discountOnTotalCents : undefined,
       { currency, fractionDigits }
     ),
+    discounts: mapDiscounts(cart, language),
     discountCodes: mapDiscountCodes(cart.discountCodes),
     grandTotal,
     currency,
