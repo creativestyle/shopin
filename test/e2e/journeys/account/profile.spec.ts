@@ -50,7 +50,7 @@ test.describe(
   () => {
     freshAccountTest(
       'customer changes the name and sees it after a reload',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page }) => {
         await openRoute(page, ROUTES.accountMyData)
         await changeName(page, NEW_CUSTOMER_NAME)
@@ -62,7 +62,7 @@ test.describe(
 
     signedInTest(
       'customer moves between My Data sections, each marked as the current page and headed by one h2 under the h1',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page }) => {
         await openRoute(page, ROUTES.accountMyData)
         await expectMyDataSection(page, 'personalDataLabel')
@@ -80,7 +80,7 @@ test.describe(
 
     signedInTest(
       'closing the contact data sheet with Escape puts focus back on its edit button',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page }) => {
         await openRoute(page, ROUTES.accountMyData)
         await contactData.edit(page).click()
@@ -94,7 +94,7 @@ test.describe(
 
     signedInTest(
       'closing the contact data sheet with its close button puts focus back on its edit button',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page }) => {
         await openRoute(page, ROUTES.accountMyData)
         await contactData.edit(page).click()
@@ -107,7 +107,7 @@ test.describe(
 
     freshAccountTest(
       'saving the contact data sheet puts focus back on its edit button',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page }) => {
         await openRoute(page, ROUTES.accountMyData)
         await changeName(page, NEW_CUSTOMER_NAME)
@@ -118,7 +118,7 @@ test.describe(
 
     freshAccountTest(
       'customer adds an address and finds it after a reload',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page, freshAccount }) => {
         await openRoute(page, ROUTES.accountAddresses)
         await expect(addressBook.noAddresses(page)).toBeVisible()
@@ -132,7 +132,7 @@ test.describe(
 
     freshAccountTest(
       'customer edits a saved address and finds the change after a reload',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page, freshAccount }) => {
         await saveAddress(page, freshAccount.email)
         await openRoute(page, ROUTES.accountAddresses)
@@ -146,7 +146,7 @@ test.describe(
 
     freshAccountTest(
       'customer makes a saved address the default shipping and billing address',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page, freshAccount }) => {
         await saveAddress(page, freshAccount.email)
         await openRoute(page, ROUTES.accountAddresses)
@@ -159,7 +159,7 @@ test.describe(
 
     freshAccountTest(
       'customer deletes a saved address and it stays gone after a reload',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page, freshAccount }) => {
         await saveAddress(page, freshAccount.email)
         await openRoute(page, ROUTES.accountAddresses)
@@ -173,7 +173,7 @@ test.describe(
 
     freshAccountTest(
       'customer cancels deleting an address by keyboard: focus stays in the confirmation, then returns to its delete button',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page, freshAccount }) => {
         const address = TEST_DATA.address
         await saveAddress(page, freshAccount.email)
@@ -204,7 +204,7 @@ test.describe(
 
     freshAccountTest(
       'customer deletes an address by keyboard and focus moves to the next address',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page, freshAccount }) => {
         await saveAddress(page, freshAccount.email)
         await saveAddress(page, freshAccount.email, { address: EDITED_ADDRESS })
@@ -230,7 +230,7 @@ test.describe(
 
     freshAccountTest(
       'customer closes the address edit sheet with Escape and focus returns to its edit button',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page, freshAccount }) => {
         const address = TEST_DATA.address
         await saveAddress(page, freshAccount.email)
@@ -248,7 +248,7 @@ test.describe(
 
     freshAccountTest(
       'customer changes the password and signs in with the new one',
-      { tag: ['@desktop', '@priority-high', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
       async ({ page, freshAccount }) => {
         const password = newPassword()
 
@@ -262,7 +262,7 @@ test.describe(
 
     test(
       'a password reset request reads the same for a known and an unknown e-mail',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page, newAccount }) => {
         await requestPasswordReset(page, newAccount.email)
         await expectResetLinkMessage(page)
@@ -274,7 +274,7 @@ test.describe(
 
     test(
       'the password reset confirmation has its title as its one level-1 heading, focused on arrival',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page }) => {
         await requestPasswordReset(page, uniqueEmail('unknown'))
 
@@ -287,7 +287,15 @@ test.describe(
 
     test(
       'shopper sets a new password through the reset link and signs in with it',
-      { tag: ['@desktop', '@priority-high', '@mock-only', '@unverified'] },
+      {
+        tag: [
+          '@desktop',
+          '@mobile',
+          '@priority-high',
+          '@mock-only',
+          '@unverified',
+        ],
+      },
       async ({ page, mockInbox, newAccount }) => {
         const password = newPassword()
 

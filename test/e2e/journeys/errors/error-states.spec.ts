@@ -34,7 +34,7 @@ import { BFF_ROUTES, ROUTES } from '../support/test-data'
 test.describe('Error states', { tag: '@errors' }, () => {
   test(
     'an unknown product URL shows the not-found page with status 404',
-    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page }) => {
       const response = await page.goto(ROUTES.unknownProduct)
 
@@ -46,7 +46,7 @@ test.describe('Error states', { tag: '@errors' }, () => {
 
   test(
     'an unknown category URL shows the not-found page with status 404',
-    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page }) => {
       const response = await page.goto(ROUTES.unknownCategory)
 
@@ -58,7 +58,7 @@ test.describe('Error states', { tag: '@errors' }, () => {
 
   test(
     'a sold-out variant cannot be added to the cart',
-    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page }) => {
       test.skip(
         !ROUTES.partlySoldOutProduct,
@@ -92,7 +92,7 @@ test.describe('Error states', { tag: '@errors' }, () => {
 
   test(
     'a cart cookie of a cart that is gone gives a fresh cart without an error',
-    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page, context }) => {
       await addProductToCart(page)
       const outdated = await outdateGuestCartCookie(context)
@@ -112,6 +112,7 @@ test.describe('Error states', { tag: '@errors' }, () => {
     }
   )
 
+  // The correlation ids are desktop only: the BFF's headers are the same on any device
   test(
     'a valid correlation id sent to the BFF comes back unchanged',
     { tag: ['@desktop', '@priority-medium', '@unverified'] },

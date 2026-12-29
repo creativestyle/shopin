@@ -12,6 +12,7 @@
  *   a shop without sign-in (no auth line in its config), `@no-sign-in` tests in
  *   a shop with sign-in. All are reported as not run.
  * - A test that uses an account fixture without `@sign-in` fails, on every config.
+ * - A `@webkit` test without `@mobile` fails: the phone-webkit project would leave it out.
  * - On the local mock stack, any browser request to an outside host fails the test.
  * - Errors the browser logs are attached to the test's report, for its own
  *   context and for a second browser (console-errors.ts).
@@ -74,6 +75,8 @@ export const LOCAL_ONLY_TAG = '@local-only'
 export const PLACES_ORDER_TAG = '@places-order'
 export const SIGN_IN_TAG = '@sign-in'
 export const NO_SIGN_IN_TAG = '@no-sign-in'
+export const WEBKIT_TAG = '@webkit'
+export const MOBILE_TAG = '@mobile'
 
 /** Whether the run's shop offers sign-in: its config has an auth line. */
 export const SIGNS_IN = signsIn(INTEGRATIONS)
@@ -94,6 +97,12 @@ export const signInSkip = (tags: string[], signIn: boolean) => {
   }
   return undefined
 }
+
+/** Why a `@webkit` test never runs on WebKit: without `@mobile` the phone-webkit project does not pick it; none otherwise. */
+export const webkitTagError = (tags: string[]) =>
+  tags.includes(WEBKIT_TAG) && !tags.includes(MOBILE_TAG)
+    ? `${WEBKIT_TAG} runs on a phone: tag this test ${MOBILE_TAG} too, or take ${WEBKIT_TAG} off`
+    : undefined
 
 /**
  * For a fixture that makes or signs in an account, before it does: fails a test
@@ -296,6 +305,10 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   tagGuard: [
     async ({}, use, testInfo) => {
+      const tagError = webkitTagError(testInfo.tags)
+      if (tagError) {
+        throw new Error(tagError)
+      }
       if (testInfo.tags.includes(MOCK_ONLY_TAG) && !isMockRun(INTEGRATIONS)) {
         testInfo.skip(
           true,

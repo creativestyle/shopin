@@ -187,15 +187,17 @@ jobs:
         if: matrix.leg != 'demo'
         run: npm run budget:chunks -w @test/e2e
 
-      # Only the browser the projects use
-      - name: Install Chromium
+      # Only the browsers the leg's projects use: phone-webkit runs on the shop leg
+      - name: Install Chromium, and WebKit on the shop leg
         id: chromium
         working-directory: test/e2e
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium ${{ matrix.leg == 'shop' && 'webkit' || '' }}
 
       # Mock data source for every category: no credentials, no outside service
       - name: Run E2E suite
         run: npm run ${{ matrix.leg == 'demo' && 'e2e:demo' || 'e2e' }}
+        env:
+          E2E_WEBKIT: ${{ matrix.leg == 'shop' && '1' || '' }}
 
       - name: Upload report and traces
         if: ${{ !cancelled() }}

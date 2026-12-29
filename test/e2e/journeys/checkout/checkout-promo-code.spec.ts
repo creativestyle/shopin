@@ -21,7 +21,7 @@ import { TEST_DATA, uniqueEmail } from '../support/test-data'
 test.describe('Checkout promo code', { tag: '@checkout' }, () => {
   test(
     'a promo code on shipping strikes through the shipping price in the checkout summary and lowers the total',
-    { tag: ['@desktop', '@priority-medium', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
     async ({ page }) => {
       const { code, shippingPrice } = TEST_DATA.shippingDiscountCode
       await walkGuestCheckoutToPayment(page, {

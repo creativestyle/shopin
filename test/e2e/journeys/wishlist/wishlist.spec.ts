@@ -57,7 +57,15 @@ test.describe('Wishlist', { tag: '@wishlist' }, () => {
 
   test(
     'guest saves a product, keeps it after signing in, saves a second, removes the first and adds the second to the cart',
-    { tag: ['@desktop', '@priority-medium', '@sign-in', '@unverified'] },
+    {
+      tag: [
+        '@desktop',
+        '@mobile',
+        '@priority-medium',
+        '@sign-in',
+        '@unverified',
+      ],
+    },
     async ({ page, newAccount }) => {
       const [first, second] = await findProducts(page, 2)
       await saveToWishlist(page, first.name)

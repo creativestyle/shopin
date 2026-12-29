@@ -17,14 +17,16 @@ Node 24 (see `.nvmrc`). Once, and again after code changes:
 # from test/e2e
 npm run build                       # BFF + storefront build:e2e (uses apps/presentation/.env.e2e)
 npx playwright install chromium     # CI: npx playwright install --with-deps chromium
+npx playwright install webkit       # only for the phone-webkit project
 ```
 
 ## Running
 
 ```bash
 # from the repo root or test/e2e
-npm run e2e                                    # every project, mock for every category
+npm run e2e                                    # every project but phone-webkit, mock for every category
 npm run e2e -- --project desktop               # Playwright args pass through
+npm run e2e -- --project phone-webkit          # the only project on WebKit; E2E_WEBKIT=1 adds it to a plain run
 
 # from test/e2e
 npm run e2e:headed                             # visible browser
@@ -36,7 +38,7 @@ npm run test-index                             # rewrite INDEX.md after changing
 
 Playwright starts everything it needs (recording mock BFF, the three storefronts, the journey stack). Locally it reuses the platform storefront and the journey stack when they already run; in CI it always starts them fresh. These ports may hold a server from an earlier run: 3100 (platform storefront), 3200 (journey storefront), 4100 (fault proxy), 4101 (BFF). These must be free, or the run fails: 3001 (recording mock BFF, always started fresh so its request log is empty), 3002 (fake CMS, opened by the global setup), 3300 (maintenance storefront, always started fresh) whenever the `maintenance` project runs, and 3400 (a storefront the stale-refresh test starts itself) whenever the `platform` project runs.
 
-`npm run e2e` runs in two passes with one run id: every project except `faults`, then the fault specs alone (`E2E_FAULT_RUN=1`), and fails if either pass fails. A filtered run (a file, line, `--grep`, `--last-failed`) skips a pass it leaves without tests, and fails when neither pass has any. A plain `npx playwright test` skips the fault specs; run them with `E2E_FAULT_RUN=1 npx playwright test --project faults`.
+`npm run e2e` runs in two passes with one run id: every project except `faults` (and `phone-webkit`, unless asked for), then the fault specs alone (`E2E_FAULT_RUN=1`), and fails if either pass fails. A filtered run (a file, line, `--grep`, `--last-failed`) skips a pass it leaves without tests, and fails when neither pass has any. A plain `npx playwright test` skips the fault specs; run them with `E2E_FAULT_RUN=1 npx playwright test --project faults`.
 
 ### Repeatable runs
 
@@ -52,9 +54,12 @@ Playwright starts everything it needs (recording mock BFF, the three storefronts
 | `maintenance`                      | `specs/maintenance/`  | Desktop Chrome in English: unprefixed pages follow the browser language. Its own storefront `:3300` in maintenance mode |
 | `desktop`                          | `journeys/`, `smoke/` | Desktop Chrome; runs tests tagged `@desktop`                                                                            |
 | `phone`                            | `journeys/`, `smoke/` | Pixel 7 on Chromium; runs tests tagged `@mobile`                                                                        |
-| `faults`                           | `**/*.fault.spec.ts`  | One worker, in the second pass of `npm run e2e`: fault rules and cache expiry reach every server                        |
+| `phone-webkit`                     | `journeys/`, `smoke/` | iPhone 15 on WebKit; runs tests tagged `@mobile` that are `@smoke` or `@webkit`. Only when asked for (see below)        |
+| `faults`                           | `**/*.fault.spec.ts`  | Desktop Chrome, one worker, in the second pass of `npm run e2e`: fault rules and cache expiry reach every server        |
 
 All storefronts, the stale-refresh test's own included, run from the same `build:e2e` output and share its on-disk cache. The browser's BFF URL is baked into that build and points at the journey fault proxy, so browser-side BFF calls from the platform storefront (`:3100`) never reach the recording mock BFF (the real BFF also refuses them by CORS). Platform specs therefore assert only the BFF calls the storefront server makes.
+
+`phone-webkit` needs a browser the other projects do not (`npx playwright install webkit`), so a plain `npm run e2e` leaves it out and runs without WebKit installed. It runs when `--project` selects it, by name or by a wildcard such as `phone*`, when it is picked in UI mode or an editor, or with `E2E_WEBKIT=1`, which CI's shop leg sets. WebKit on Linux, unlike Chromium and WebKit on macOS, refuses `Secure` cookies over `http://localhost`, and every BFF cookie is `Secure`: the fault proxy drops that attribute from what it answers WebKit. The first-load JS budget is skipped there: it is measured through Chromium's DevTools protocol.
 
 ### Integrations
 
@@ -116,7 +121,7 @@ Journey and smoke projects send `x-synthetic-traffic: 1` on every request (`play
 
 ## CI
 
-The `e2e` job in `.github/workflows/ci.yml` runs on every pull request and push to `main`: builds, checks the chunk budget, installs Chromium only, runs `npm run e2e` on the mock, and uploads the HTML report and traces (also on failure). Its legs: the shop config, the demo config (`npm run e2e:demo`), a tree with the demo removed, and the shop without sign-in (`no-auth`: `npm run use auth none`). A test that passes only on retry fails the job (`failOnFlakyTests`) and is listed as flaky in the job summary. On the shop leg it then runs Lighthouse (mobile and desktop) and uploads the reports as the `lighthouse-report` artefact.
+The `e2e` job in `.github/workflows/ci.yml` runs on every pull request and push to `main`: builds, checks the chunk budget, installs Chromium (on the shop leg WebKit too), runs `npm run e2e` on the mock, and uploads the HTML report and traces (also on failure). Its legs: the shop config (the one that runs `phone-webkit`), the demo config (`npm run e2e:demo`), a tree with the demo removed, and the shop without sign-in (`no-auth`: `npm run use auth none`). A test that passes only on retry fails the job (`failOnFlakyTests`) and is listed as flaky in the job summary. On the shop leg it then runs Lighthouse (mobile and desktop) and uploads the reports as the `lighthouse-report` artefact.
 
 ## Performance budgets
 

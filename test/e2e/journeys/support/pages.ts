@@ -1581,9 +1581,14 @@ export async function signInAs(page: Page, account: Account) {
   await expect(accountPages.overviewHeading(page)).toBeVisible()
 }
 
-/** Signs out from the account overview and waits for the sign-in page it leads to. */
+/** Opens the account overview and signs out there. */
 export async function signOut(page: Page) {
   await openRoute(page, ROUTES.account)
+  await signOutFromOverview(page)
+}
+
+/** Signs out from the open account overview and waits for the sign-in page it leads to. */
+export async function signOutFromOverview(page: Page) {
   await accountPages.logout(page).click()
   await expect(page).toHaveURL(atPath(ROUTES.signIn))
   await expect(authPages.signInButton(page)).toBeVisible()
@@ -1664,6 +1669,18 @@ export const accountPages = {
       name: t('account.myAccount.logout'),
       exact: true,
     }),
+  /** The phone overview's link to My Data; on desktop its description joins the name. */
+  myData: (page: Page) =>
+    layout.main(page).getByRole('link', {
+      name: t('account.myAccount.myDataLabel'),
+      exact: true,
+    }),
+  /** The link back to the overview an account page shows on the phone only. */
+  backToOverview: (page: Page) =>
+    layout.main(page).getByRole('link', {
+      name: t('account.myAccount.backButtonLabel'),
+      exact: true,
+    }),
   myDataHeading: (page: Page) => h1(page, t('account.myAccount.myDataLabel')),
   /** The submit button of My Data's password section. */
   changePassword: (page: Page) =>
@@ -1707,6 +1724,19 @@ const MY_DATA_SECTIONS = {
 }
 
 type MyDataSection = keyof typeof MY_DATA_SECTIONS
+
+/** Opens My Data from the open account overview on the phone and waits for its route. */
+export async function openMyDataFromOverview(page: Page) {
+  await accountPages.myData(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.accountMyData))
+}
+
+/** Goes back to the account overview by an account page's back link, which only the phone shows. */
+export async function backToAccountOverview(page: Page) {
+  await accountPages.backToOverview(page).click()
+  await expect(page).toHaveURL(atPath(ROUTES.account))
+  await expect(accountPages.overviewHeading(page)).toBeVisible()
+}
 
 /** Opens a My Data section from My Data's navigation and waits for its route. */
 export async function openMyDataSection(page: Page, section: MyDataSection) {
@@ -1934,6 +1964,8 @@ export async function expectDefaultAddress(page: Page, address: Address) {
 export async function deleteSavedAddress(page: Page, address: Address) {
   await addressBook.delete(page, address).click()
   await addressBook.confirmDelete(page, address).click()
+  // While the confirmation is open the page behind it is hidden, so no card is found
+  await expect(addressBook.removal(page, address)).toBeHidden()
   await expect(addressBook.card(page, address)).toHaveCount(0)
 }
 
@@ -2742,7 +2774,7 @@ export async function expectFirstLoadJsWithinBudget(
   route: keyof typeof ROUTE_FIRST_LOAD_JS_KB,
   path: string
 ) {
-  // Chromium only (both journey projects): earlier steps must not serve scripts from cache
+  // Chromium only (js-budget.spec.ts skips elsewhere): earlier steps must not serve scripts from cache
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Network.enable')
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })

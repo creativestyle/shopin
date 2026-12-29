@@ -73,6 +73,17 @@ const journeyProjects: Project[] = [
     use: { ...devices['Pixel 7'], ...journeyUse },
   },
   {
+    // A second engine on the phone, for the smoke tests and the journeys tagged for it. WebKit is a browser install of
+    // its own, so a run takes it only when it names the project or sets E2E_WEBKIT=1
+    name: 'phone-webkit',
+    default: process.env.E2E_WEBKIT === '1',
+    testDir: '.',
+    grep: /(?=.*@mobile)(?=.*(@smoke|@webkit))/,
+    testMatch: journeyFiles,
+    testIgnore: faultFiles,
+    use: { ...devices['iPhone 15'], ...journeyUse },
+  },
+  {
     // Fault rules and cache expiry reach every server sharing the build, so
     // these run alone: only in the fault pass (E2E_FAULT_RUN=1, see scripts/e2e.ts)
     name: 'faults',

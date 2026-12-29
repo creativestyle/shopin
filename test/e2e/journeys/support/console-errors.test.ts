@@ -51,6 +51,37 @@ test('an error that only mentions the code is attached', async () => {
   assert.equal((await reported(logged(text))).length, 2)
 })
 
+/** WebKit's report of a refused fetch as Playwright gives it, the address cut at its first colon. */
+const refusedFetch = (address: string, reason = 'access control checks') => {
+  const [scheme, rest] = address.split(/:\/(?=\/)/)
+  const error = new Error(`${rest} due to ${reason}.`)
+  error.name = `Fetch API cannot load ${scheme}`
+  return uncaught(error)
+}
+
+test("WebKit's refused prefetches of a page being left are left out", async () => {
+  for (const address of [
+    'http://localhost:3200/cart?_rsc=y4FODXdgq6pXzZXl',
+    'http://localhost:3200/p/a-b?variantId=1&_rsc=a1',
+    'https://shop.test/?_rsc=a1&x=1',
+  ]) {
+    assert.deepEqual(await reported(refusedFetch(address)), [], address)
+  }
+})
+
+test('any other refused fetch, or another error on a prefetch, is attached', async () => {
+  for (const event of [
+    refusedFetch('http://localhost:4100/bff/cart'),
+    refusedFetch('http://localhost:4100/bff/search?query=_rsc'),
+    refusedFetch('http://localhost:3200/_rsc=1'),
+    refusedFetch('http://localhost:3200/cart?x_rsc=1'),
+    refusedFetch('http://localhost:3200/cart?_rsc=a1', 'a redirect'),
+    uncaught(new Error('/localhost:3200/cart?_rsc=a1 is broken')),
+  ]) {
+    assert.equal((await reported(event)).length, 2, String(event[1]))
+  }
+})
+
 test('a warning, or nothing at all, attaches nothing', async () => {
   assert.deepEqual(await reported(logged('careful', 'warning')), [])
   assert.deepEqual(await reported(), [])

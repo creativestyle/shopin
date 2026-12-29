@@ -255,6 +255,9 @@ The storefront runs in English and German, so a selector never contains English 
 
 - **Device tags pick the project:** `desktop` runs tests tagged `@desktop`, `phone` runs `@mobile`. A
   journey that must work on both carries both.
+- **`@webkit`:** a `@mobile` journey the `phone-webkit` project runs too, on an iPhone's WebKit, besides
+  every `@mobile` test tagged `@smoke`. Without `@mobile` the test fails. The project runs only when
+  asked for: see README.md, "Projects".
 - **Areas:** `@smoke`, and per journey area (`@cart`, `@checkout`, …) on the describe.
 - **`@mock-only`:** a step only the mock can serve (a reset-token inbox, a declined payment, its back office setting stock or shipping and delivering an order). On
   another integration the test is skipped with the reason, so the report lists it as not run.
@@ -268,7 +271,8 @@ The storefront runs in English and German, so a selector never contains English 
   `signUpAccount`, `mockInbox`) fails without this tag, on every config. **`@no-sign-in`:** a test
   of what a shop without sign-in shows; skipped with the reason where the shop has sign-in.
 - **Fault cases** live in `*.fault.spec.ts` and use the `faults` fixture; they run in the `faults`
-  project, in the second pass of `npm run e2e`, alone.
+  project, in the second pass of `npm run e2e`, alone. They are `@desktop` only: a rule reaches every
+  test on the stack, so they cannot run in the phone project beside others.
 - **Timeouts** come from `playwright.config.ts`. **Fixed waits:** one in the journey suite,
   `sendsNoBffRequest()` in `pages.ts`, which watches for a request that must not come.
 - **Known defects:** `test.fail(true, '<reason>')` plus an `issue` annotation once the defect has a URL.

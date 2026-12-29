@@ -32,7 +32,7 @@ test.describe(
   () => {
     test(
       'guest registers and keeps both cart lines, before signing in and after',
-      { tag: ['@desktop', '@priority-high', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
       async ({ page, signUpAccount }) => {
         for (const href of await findProductUrls(page, 2)) {
           await addProductToCart(page, href)
@@ -52,7 +52,7 @@ test.describe(
 
     test(
       'guest registers and finds both cart lines at the first sign-in on another device',
-      { tag: ['@desktop', '@priority-high', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
       async ({ page, signUpAccount, otherDeviceContext }) => {
         for (const href of await findProductUrls(page, 2)) {
           await addProductToCart(page, href)
@@ -71,7 +71,7 @@ test.describe(
 
     test(
       'the sign-up confirmation has its title as its one level-1 heading, focused on arrival',
-      { tag: ['@desktop', '@priority-medium', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
       async ({ page, signUpAccount }) => {
         await openRoute(page, ROUTES.signUp)
         await register(page, signUpAccount)
@@ -85,7 +85,7 @@ test.describe(
 
     test(
       'customer signs in with a guest line and keeps it beside their earlier line, a line both hold counted once',
-      { tag: ['@desktop', '@priority-high', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
       async ({ page, newAccount, newAccountContext }) => {
         const [earlierHref, guestHref] = await findProductUrls(page, 2)
         const earlier = await addCartLineIn(newAccountContext, earlierHref)
@@ -102,7 +102,7 @@ test.describe(
 
     test(
       'signing out leaves no customer lines in the cart',
-      { tag: ['@desktop', '@priority-high', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
       async ({ page, newAccount, newAccountContext }) => {
         const [href] = await findProductUrls(page, 1)
         const customerLine = await addCartLineIn(newAccountContext, href)
@@ -120,7 +120,7 @@ test.describe(
 
     signedInTest(
       'after sign-out the account and orders lead to sign-in without customer data',
-      { tag: ['@desktop', '@priority-high', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
       async ({ page, account }) => {
         await signOut(page)
 
