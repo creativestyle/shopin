@@ -41,6 +41,22 @@ The BFF serves each category (commerce, search, cms, psp, auth) from the integra
 Tests: `npm test` runs Jest and then `test:boot`, which builds the BFF and boots it on the committed config
 ([`test/modes.test.mjs`](test/modes.test.mjs)).
 
+## Health and readiness
+
+Two public routes for the host, left out of the request log and the rate limits. Neither calls a platform, so an outage
+of the commerce platform or the CMS takes no instance out of the router; `GET /bff/capabilities` reports rejected
+credentials.
+
+- `GET /bff/health`: 200 `{"status":"ok"}` while the process answers.
+- `GET /bff/ready`: 200 `{"status":"ready"}` while the server listens, 503 from a stop signal (SIGTERM, SIGINT) on.
+
+After a stop signal the BFF keeps serving for `BFF_SHUTDOWN_DELAY_MS` milliseconds, then closes the server and exits. The
+default is 0: it closes at once, so a router that polls `/bff/ready` never sees the 503 and gains nothing until you set
+a value. Set it longer than the router's check interval times the failed checks it needs, and shorter than the time
+your host waits before it kills the process. A second stop signal is ignored: it does not shorten the wait.
+
+[`infra/upsun`](../../infra/upsun/README.md) waits for `/bff/ready` before an instance gets requests.
+
 ## Environment Variables
 
 The BFF reads env from the **repo root `.env`**. Variables used by the BFF itself:
@@ -49,6 +65,7 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 - **`LOG_LEVEL`**, **`LOG_PRETTY_PRINT`** – Logging (via `@core/logger-config`)
 - **`BFF_ERROR_DETAILS`** – When `true`, 5xx responses carry `layer` and the error message (`detail`); off when unset. For local debugging only, never in production: the message can include upstream error text
 - **`BFF_RATE_LIMIT_*`** – Rate limiting (optional)
+- **`BFF_SHUTDOWN_DELAY_MS`** – How long the BFF serves after a stop signal while `/bff/ready` answers 503 (default 0, see [Health and readiness](#health-and-readiness)). Read at start; anything but a whole number from 0 to 2147483647 or empty stops the BFF
 - **`BFF_INTERNAL_SECRET`** – Shared secret for the presentation server's per-shopper calls (checkout guard, and the session check on every account, sign-in and sign-up page view); requests carrying it skip rate limiting. Set the same value for **both** the presentation and BFF apps; when unset, those calls are rate-limited by the Next.js server's IP and share one bucket, and once it runs out the account and auth pages fall back to the client-side guard
 - **`JWT_ENCRYPTION_KEY`**, **`JWT_SIGNING_KEY`** – Token encryption/signing (the signing key also seeds the hash of IP and user agent in auth logs)
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling

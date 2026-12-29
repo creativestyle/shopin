@@ -27,6 +27,7 @@ import { TokenManagementModule } from './common/token-management/token-managemen
 import { StoreConfigModule } from './features/store-config/store-config.module'
 import { CapabilitiesModule } from './features/capabilities/capabilities.module'
 import { WishlistModule } from './features/wishlist/wishlist.module'
+import { HealthModule } from './features/health/health.module'
 import { createThrottlerOptions } from './common/throttler/throttler.config'
 import { OptionalThrottlerGuard } from './common/throttler/throttler'
 import { createLoggerConfig } from './common'
@@ -63,6 +64,7 @@ import { shutdownTracing } from './tracing'
     StoreConfigModule,
     CapabilitiesModule,
     WishlistModule,
+    HealthModule,
     // A category the shop config leaves out mounts no routes
     ...(serves('auth') ? [AuthModule] : []),
     ...(serves('psp') ? [PaymentModule] : []),

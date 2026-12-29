@@ -49,7 +49,7 @@ applications:
       flavor: none
     hooks:
       build: bash infra/upsun/build.sh bff
-      # Logs a failed check in the post-deploy log; it cannot roll back (README, Deploy step 5)
+      # Logs a failed check in the post-deploy log; it cannot roll back (README, Deploy step 6)
       post_deploy: node scripts/checks/bff-capabilities.mjs "http://localhost:$PORT/bff"
     variables:
       env:
@@ -58,6 +58,8 @@ applications:
     web:
       commands:
         start: node apps/bff/dist/main.js
+        # Upsun adds the instance to the router after this: it waits until the BFF is ready, about a minute at most
+        post_start: curl -sS --fail --retry 60 --retry-delay 1 --retry-all-errors --max-time 5 -o /dev/null "http://localhost:$PORT/bff/ready"
       upstream:
         socket_family: tcp
         protocol: http
