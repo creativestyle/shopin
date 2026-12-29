@@ -314,7 +314,10 @@ function makeContentPage(
 }
 
 // Content pages are shared across selections (CMS is not per-variant)
-export const CONTENT_PAGES: Record<string, object> = {
+export const CONTENT_PAGES: Record<
+  string,
+  ReturnType<typeof makeContentPage>
+> = {
   'homepage': makeContentPage('homepage', 'Home', {
     'en-US': 'homepage',
     'de-DE': 'startseite',

@@ -5,6 +5,10 @@
  *                           Uses the same HMAC-SHA256(exp, secret) format as @core/draft-token
  *                           without importing that package, keeping the e2e workspace standalone.
  *
+ * setPreviewCookie()      — gives the browser a preview token cookie, valid or not.
+ *
+ * previewCookies()        — names the preview session's cookies the browser holds.
+ *
  * setIntegrationsCookie() — writes the integrations cookie the same way the demo's /setup switcher does.
  *
  * resetRequests()         — clears the mock BFF's recorded request list.
@@ -21,13 +25,15 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test'
+import { PREVIEW_ACTIVE_COOKIE, PREVIEW_TOKEN_COOKIE } from '@config/constants'
 import { APP_BASE, APP_PORT, MOCK_BFF_BASE, E2E_DRAFT_SECRET } from '../config'
+import { CONTENT_PAGES } from '../mock-bff/fixtures'
 import type { RecordedRequest } from '../mock-bff/server'
 
 // ─── Preview token helpers ────────────────────────────────────────────────────
 
 /**
- * Mints a valid preview token accepted by the presentation app.
+ * Mints a preview token the presentation app accepts; an expired one with a negative `maxAgeSec`.
  * Mirrors the createDraftToken() logic from @core/draft-token.
  */
 export function mintPreviewToken(
@@ -40,6 +46,31 @@ export function mintPreviewToken(
 }
 
 // ─── Cookie helpers ───────────────────────────────────────────────────────────
+
+/** Gives the browser a preview token cookie holding `token`, which may be stale or forged. */
+export async function setPreviewCookie(context: BrowserContext, token: string) {
+  await context.addCookies([
+    {
+      name: PREVIEW_TOKEN_COOKIE,
+      value: token,
+      domain: 'localhost',
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Lax',
+    },
+  ])
+}
+
+/** The names of the preview session's cookies the browser holds: none, the token, its marker or both. */
+export async function previewCookies(
+  context: BrowserContext
+): Promise<string[]> {
+  return (await context.cookies())
+    .map(({ name }) => name)
+    .filter((name) =>
+      [PREVIEW_TOKEN_COOKIE, PREVIEW_ACTIVE_COOKIE].includes(name)
+    )
+}
 
 /** Writes the integrations cookie in exactly the same format as the demo's /setup switcher (an encoded selection). */
 export async function setIntegrationsCookie(
@@ -169,6 +200,21 @@ export function buildDirectPreviewUrl(
   url.searchParams.set('__pt', token)
   return url.toString()
 }
+
+/** A content page of the mock BFF in the default language: its preview and its published page. */
+export const CONTENT_PAGE = {
+  slug: 'about-us',
+  previewPath: '/preview/about-us',
+  publishedPath: '/about-us',
+}
+
+/** The heading of the content page `slug` as published; its draft has another title. */
+export const publishedHeading = (page: Page, slug: string) =>
+  page.getByRole('heading', {
+    level: 1,
+    name: CONTENT_PAGES[slug].pageTitle,
+    exact: true,
+  })
 
 /** Who may frame the page at `url`, which must render (2xx): its Content-Security-Policy header (undefined without one). */
 export async function framingPolicyOf(

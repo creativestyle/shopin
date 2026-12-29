@@ -653,6 +653,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 ### Tests
 
+#### specs/draft-preview/preview-exit.spec.ts
+
+- **Preview exit**
+  - /api/draft/exit clears the preview cookies and answers 307 to the clean path, with the content query and without \_\_pt
+  - a preview page opened with a stale preview cookie ends on the live page, the cookie gone
+
 #### specs/draft-preview/preview-iframe.spec.ts
 
 - **Cross-origin iframe preview**
@@ -751,6 +757,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - the sign-in and account pages answer 404 themselves
   - the German sign-in page answers 404 too
 
+#### specs/routing/sitemap.spec.ts
+
+- **Sitemap**
+  - on ${site} lists that host's indexable pages and nothing else
+
 #### specs/variants/leaked-variant-url.spec.ts
 
 - **Leaked ~variant URL guard**
@@ -800,7 +811,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### helpers/index.ts
 
-- `mintPreviewToken(secret, maxAgeSec)` — Mints a valid preview token accepted by the presentation app. Mirrors the createDraftToken() logic from @core/draft-token.
+- `mintPreviewToken(secret, maxAgeSec)` — Mints a preview token the presentation app accepts; an expired one with a negative `maxAgeSec`. Mirrors the createDraftToken() logic from @core/draft-token.
+- `setPreviewCookie(context, token)` — Gives the browser a preview token cookie holding `token`, which may be stale or forged.
+- `previewCookies(context)` — The names of the preview session's cookies the browser holds: none, the token, its marker or both.
 - `setIntegrationsCookie(context, value, domain)` — Writes the integrations cookie in exactly the same format as the demo's /setup switcher (an encoded selection).
 - `resetRequests()` — Clears the recorded requests list. Call in beforeEach.
 - `getRecordedRequests()` — Returns all requests recorded since the last reset.
@@ -809,6 +822,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `revalidateBffCache()` — Flushes the Next.js in-memory Data Cache for all ISR BFF fetches by calling the /api/e2e/revalidate endpoint (revalidateTag). Safe to call from beforeAll in any spec — it is a no-op when the server is not in E2E_TEST mode.
 - `buildDraftApiUrl(secret, slug, locale, baseUrl)` — Builds the URL the test should navigate to for a preview page, using the HTTP path (i.e. \_\_pt URL param — always on localhost which is HTTP).
 - `buildDirectPreviewUrl(slug, locale, token, baseUrl)` — Builds a direct /preview/... URL with ?\_\_pt= for tests that don't go through /api/draft (e.g. the iframe test, or when manually minting a token).
+- `CONTENT_PAGE`: `slug`, `previewPath`, `publishedPath` — A content page of the mock BFF in the default language: its preview and its published page.
+- `publishedHeading(page, slug)` — The heading of the content page `slug` as published; its draft has another title.
 - `framingPolicyOf(request, url)` — Who may frame the page at `url`, which must render (2xx): its Content-Security-Policy header (undefined without one).
 
 #### helpers/maintenance.ts
@@ -824,6 +839,13 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `GERMAN_SIGN_IN_PAGE` — The German sign-in page: opening it keeps German for the context's later unprefixed pages, so a test opens it alone.
 - `hrefsIn(html)` — The href of every link in server-rendered `html` (its markup, not the data its scripts carry).
 - `isSignInPath(href)` — Whether `href` leads to a sign-in, sign-up, password or account page, in either language.
+
+#### helpers/sitemap.ts
+
+- `INDEXABLE_PATHS` — What the sitemap lists per language with SITEMAP_FOOTER: home, the navigation's category, its products and the footer's page.
+- `SITEMAP_FOOTER`: `sections`, `legalLinks` — A footer linking one page to index, every non-indexable path, a page marked noindex and another host.
+- `serveFooter(footer)` — Makes the mock BFF serve `footer` (without one, its own fixture again) and expires what the storefront cached of it.
+- `sitemapUrls(request, site)` — The URLs `/sitemap.xml` lists on `site`, sorted.
 
 #### helpers/stale-storefront.ts
 
