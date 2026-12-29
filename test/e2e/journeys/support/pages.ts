@@ -229,18 +229,14 @@ export const siteFrame = {
     layout.footer(page).getByText(t('legalBar.copyright'), { exact: true }),
 }
 
-/** Clicks a server-rendered opener until `opened` shows, for `timeout` ms at most (default: the test's): a click before hydration does nothing. */
-async function clickUntilVisible(
-  opener: Locator,
-  opened: Locator,
-  timeout?: number
-) {
+/** Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing. */
+async function clickUntilVisible(opener: Locator, opened: Locator) {
   await expect(async () => {
     if (!(await opened.isVisible())) {
       await opener.click()
     }
     await expect(opened).toBeVisible({ timeout: 1_000 })
-  }).toPass({ timeout })
+  }).toPass()
 }
 
 /** Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it. */
@@ -1078,14 +1074,36 @@ export async function openSiteErrorPage(page: Page, path: string) {
   await expect(layout.header(page)).toHaveCount(0)
 }
 
-/** Presses the site error page's retry for some seconds, until the header shows the shop is back. */
-export async function retrySiteErrorPage(page: Page) {
-  // Its own limit: a test that runs out of time does not count as the failure `test.fail` expects
-  await clickUntilVisible(
-    siteErrorPage.retry(page),
-    mainNavigation.logo(page),
-    8_000
+/** Presses the site error page's retry by keyboard while the BFF still fails, waits until the page shows the new failure, and checks its retry has the focus, ready for another press. */
+export async function retrySiteErrorPageInVain(page: Page, faults: FaultProxy) {
+  const before = await faults.totalHits()
+  // A failed retry mounts the page anew, so the pressed button and its mark go
+  await siteErrorPage.retry(page).evaluate((button) => {
+    button.dataset.pressed = ''
+  })
+  await siteErrorPage.retry(page).press('Enter')
+  await expect
+    .poll(() => faults.totalHits(), { message: 'requests the BFF failed' })
+    .toBeGreaterThan(before)
+  await expect(page.locator('button[data-pressed]')).toHaveCount(0)
+  await expect(siteErrorPage.heading(page)).toBeVisible()
+  await expect(siteErrorPage.retry(page)).toBeFocused()
+}
+
+/** Delays `route` by 1 s, presses the site error page's retry once, checks it shows it is in progress, waits for the header of the shop, and checks focus moved to the main content. */
+export async function retrySiteErrorPage(
+  page: Page,
+  faults: FaultProxy,
+  route: string
+) {
+  await faults.delay(route, 1000)
+  await siteErrorPage.retry(page).click()
+  await expect(siteErrorPage.retry(page)).toHaveAttribute(
+    'aria-disabled',
+    'true'
   )
+  await expect(mainNavigation.logo(page)).toBeVisible()
+  await expect(layout.main(page)).toBeFocused()
 }
 
 /** Checks the site error page speaks the language `locale`: its document language, its heading and its retry. */
