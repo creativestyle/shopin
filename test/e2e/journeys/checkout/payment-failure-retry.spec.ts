@@ -55,6 +55,7 @@ test.describe('Payment failure', { tag: ['@checkout', '@mock-psp'] }, () => {
     {
       tag: [
         '@desktop',
+        '@mobile',
         '@priority-high',
         '@mock-only',
         '@places-order',

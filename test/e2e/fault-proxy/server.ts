@@ -1,6 +1,7 @@
 /**
  * Fault proxy: sits in front of the BFF for both the browser and the storefront
- * server, forwards every request, and makes chosen routes fail.
+ * server, forwards every request, and makes chosen routes fail. It changes one
+ * thing in what it forwards: WebKit gets cookies without `Secure`.
  *
  * Control API (never forwarded):
  *   GET    /__e2e/faults  active rules, with how many requests each caught
@@ -63,6 +64,23 @@ function readBody(req: http.IncomingMessage): Promise<string> {
 function sendJson(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { 'content-type': 'application/json' })
   res.end(JSON.stringify(body))
+}
+
+/** WebKit on Linux, as in CI, refuses `Secure` cookies over plain HTTP, localhost too: it gets the BFF's without that attribute. */
+function acceptableCookies(
+  headers: http.IncomingHttpHeaders,
+  userAgent = ''
+): http.IncomingHttpHeaders {
+  const cookies = headers['set-cookie']
+  // Chromium's user agent names AppleWebKit too
+  const isWebKit = /AppleWebKit/.test(userAgent) && !/Chrome/.test(userAgent)
+  if (!cookies || !isWebKit) {
+    return headers
+  }
+  return {
+    ...headers,
+    'set-cookie': cookies.map((cookie) => cookie.replace(/;\s*Secure\b/i, '')),
+  }
 }
 
 export function createFaultProxy(
@@ -134,7 +152,10 @@ export function createFaultProxy(
         headers: { ...req.headers, host: `${target.host}:${target.port}` },
       },
       (upstreamRes) => {
-        res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers)
+        res.writeHead(
+          upstreamRes.statusCode ?? 502,
+          acceptableCookies(upstreamRes.headers, req.headers['user-agent'])
+        )
         upstreamRes.pipe(res)
       }
     )

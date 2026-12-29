@@ -9,8 +9,16 @@ import {
 const MISSING_TRANSLATION = /^[\w$]+: MISSING_MESSAGE\b/
 
 /**
- * Collects the context's `console.error` messages, except missing translations, and its uncaught errors; the
- * returned function attaches them to the test's report. It fails no test: some cause errors on purpose.
+ * WebKit's report of a fetch the page starts while it is being left, as Next's queue does with its prefetches (`_rsc`).
+ * Playwright takes the address's first colon for the end of the error's name, hence the space for a slash.
+ */
+const PREFETCH_ON_LEAVING =
+  /^Fetch API cannot load https?: \/\S*[?&]_rsc=\S* due to access control checks\.$/
+
+/**
+ * Collects the context's `console.error` messages, except missing translations, and its uncaught errors, except
+ * WebKit's on prefetches of a page being left; the returned function attaches them to the test's report. It fails no
+ * test: some cause errors on purpose.
  *
  * They are attached as logged, addresses with their tokens included: test values on the local stack, but a run
  * against a deployed shop puts that shop's in its report.
@@ -28,9 +36,12 @@ export function collectConsoleErrors(context: BrowserContext) {
     }
   })
   // React's hydration errors arrive here, not as console messages
-  context.on('weberror', (error) =>
-    add(`Uncaught ${error.error()}`, error.page()?.url(), error.location().url)
-  )
+  context.on('weberror', (error) => {
+    const text = String(error.error())
+    if (!PREFETCH_ON_LEAVING.test(text)) {
+      add(`Uncaught ${text}`, error.page()?.url(), error.location().url)
+    }
+  })
   return async (testInfo: TestInfo, name = 'console errors') => {
     if (errors.length) {
       await testInfo.attach(name, { body: errors.join('\n\n') })

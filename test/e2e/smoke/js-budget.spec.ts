@@ -1,8 +1,8 @@
 /**
  * The JavaScript a shopper's browser downloads on the first load of each
  * measured page stays within its budget (performance/budgets.ts). The budgets
- * are this checkout's shop build's: skipped on the demo config and against an
- * external stack.
+ * are this checkout's shop build's: skipped on the demo config, against an
+ * external stack and outside Chromium.
  */
 
 import { USES_EXTERNAL_STACK } from '../config'
@@ -21,6 +21,10 @@ test.describe('First-load JS budget', { tag: '@smoke' }, () => {
   test.skip(
     resolveIntegrations().demo || USES_EXTERNAL_STACK,
     'the budgets are for the shop build of this checkout'
+  )
+  test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'measured through Chromium’s DevTools protocol; every browser is served the same scripts'
   )
 
   test('home', { tag: TAGS }, async ({ page }) => {

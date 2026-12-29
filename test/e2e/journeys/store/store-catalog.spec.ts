@@ -38,7 +38,7 @@ import {
 test.describe('Store-specific catalog and prices', { tag: '@store' }, () => {
   test(
     'a store with a Product Selection lists, finds and sells only its selection, and a store without one the product it leaves out',
-    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page, context, isMobile }) => {
       test.skip(
         !STORE_CATALOG.assortment,
@@ -104,7 +104,7 @@ test.describe('Store-specific catalog and prices', { tag: '@store' }, () => {
 
   test(
     "a store's tailoring shows on the product card and page, and another store shows the product's own data",
-    { tag: ['@desktop', '@priority-medium', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
     async ({ page, isMobile }) => {
       test.skip(
         !STORE_CATALOG.tailoring,
@@ -144,7 +144,7 @@ test.describe('Store-specific catalog and prices', { tag: '@store' }, () => {
 
   test(
     "the product page and the cart line show the store's price, and the other store's after a switch",
-    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page, isMobile }) => {
       test.skip(
         !TEST_DATA.storePricedProduct || !OTHER_TEST_DATA.storePricedProduct,

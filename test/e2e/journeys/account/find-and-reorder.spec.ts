@@ -25,7 +25,7 @@ test.describe(
   () => {
     test(
       'customer finds an earlier order by its number and orders every line again',
-      { tag: ['@desktop', '@priority-high', '@unverified'] },
+      { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
       async ({ page }) => {
         test.skip(
           !TEST_DATA.multiVariantProduct,

@@ -25,7 +25,7 @@ import { INVALID_DISCOUNT_CODE, TEST_DATA } from '../support/test-data'
 test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
   test(
     'changing a line quantity updates the totals',
-    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page }) => {
       await addProductToCart(page)
       const [name] = await readCartLineNames(page, 1)
@@ -46,7 +46,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
 
   test(
     'removing the last line shows the empty cart with a way back',
-    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page }) => {
       await addProductToCart(page)
       const [name] = await readCartLineNames(page, 1)
@@ -64,7 +64,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
 
   test(
     'a valid promo code adds a discount line and lowers the total',
-    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page }) => {
       const { code, discount } = TEST_DATA.discountCode
       await addProductToCart(page)
@@ -88,7 +88,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
 
   test(
     'a promo code on the order total shows an order discount and lowers the total',
-    { tag: ['@desktop', '@priority-medium', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
     async ({ page }) => {
       const { code, discount } = TEST_DATA.orderDiscountCode
       await addProductToCart(page)
@@ -109,7 +109,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
 
   test(
     'an invalid promo code shows an error and keeps the total',
-    { tag: ['@desktop', '@priority-medium', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
     async ({ page }) => {
       await addProductToCart(page)
       await readCartLineNames(page, 1)
@@ -132,7 +132,7 @@ test.describe('Cart edit and promo code', { tag: '@cart' }, () => {
 
   test(
     'removing a promo code takes its discount off the total',
-    { tag: ['@desktop', '@priority-medium', '@unverified'] },
+    { tag: ['@desktop', '@mobile', '@priority-medium', '@unverified'] },
     async ({ page }) => {
       const { code } = TEST_DATA.discountCode
       await addProductToCart(page)

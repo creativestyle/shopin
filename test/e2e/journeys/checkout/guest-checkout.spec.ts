@@ -24,6 +24,7 @@ test.describe('Guest checkout', { tag: ['@checkout', '@mock-psp'] }, () => {
         '@mobile',
         '@priority-critical',
         '@places-order',
+        '@webkit',
         '@unverified',
       ],
     },

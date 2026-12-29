@@ -27,6 +27,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - **Find and reorder a past order**
   - customer finds an earlier order by its number and orders every line again
 
+#### journeys/account/phone-account.spec.ts
+
+- **Account on the phone**
+  - customer signs in from the header's account link, opens My Data, goes back to the overview and signs out there
+
 #### journeys/account/profile.spec.ts
 
 - **Account: profile, addresses, password**
@@ -358,6 +363,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `logged(text, type)` _(this file only)_
 - `uncaught(error)` _(this file only)_
 - `reported(events)` _(this file only)_ — What the report holds after the browser sent these events.
+- `refusedFetch(address, reason)` _(this file only)_ — WebKit's report of a refused fetch as Playwright gives it, the address cut at its first colon.
 - `summarised(tests)` _(this file only)_ — The lines of the CI summary's section on console errors, if any, for tests given as what each attempt attached.
 
 #### journeys/support/cookies.ts
@@ -367,6 +373,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `ANALYTICS_EVENT` — The event the demo's analytics tag pushes to the data layer when it runs.
 - `consentToAnalytics(context, storefrontUrl)` — Stores analytics consent and an earlier analytics id in `context`: the page then either runs the analytics tag or clears the id (the sign that it decided not to).
 - `journeyStorageState(storefrontUrl, selection)`
+
+#### journeys/support/fault-proxy.test.ts
+
+- `listen(server)` _(this file only)_ — Starts a server on a free port and returns the port.
+- `cookiesFor(userAgent)` _(this file only)_ — The cookies a browser with this user agent gets through the proxy.
 
 #### journeys/support/faults.ts
 
@@ -382,9 +393,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `PLACES_ORDER_TAG`
 - `SIGN_IN_TAG`
 - `NO_SIGN_IN_TAG`
+- `WEBKIT_TAG`
+- `MOBILE_TAG`
 - `SIGNS_IN` — Whether the run's shop offers sign-in: its config has an auth line.
 - `mockPspSkip(tags, psp)` — Why a `@mock-psp` test is skipped on this psp; none on the mock psp.
 - `signInSkip(tags, signIn)` — Why a test is skipped in this shop: `@sign-in` without sign-in, `@no-sign-in` with it; none otherwise.
+- `webkitTagError(tags)` — Why a `@webkit` test never runs on WebKit: without `@mobile` the phone-webkit project does not pick it; none otherwise.
 - `requireSignIn(testInfo)` _(this file only)_ — For a fixture that makes or signs in an account, before it does: fails a test without `@sign-in` (in a shop without sign-in it would fail, not skip), and skips a tagged one in a shop without sign-in. Playwright sets up the context's storage state before `tagGuard`, so the signed-in fixtures cannot leave it to that.
 - `ALLOWS_ORDERS`
 - `newApiContext(browser)` _(this file only)_
@@ -520,14 +534,17 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.
 - `sendSignInForm(page, { email, password })` — Fills and sends the sign-in form with an e-mail and a password.
 - `signInAs(page, account)` — Fills and sends the sign-in form and waits for the account overview it leads to.
-- `signOut(page)` — Signs out from the account overview and waits for the sign-in page it leads to.
+- `signOut(page)` — Opens the account overview and signs out there.
+- `signOutFromOverview(page)` — Signs out from the open account overview and waits for the sign-in page it leads to.
 - `expectSignInRequired(page, path, account)` — Opens a signed-in route and checks it sends a guest to sign-in without showing the account.
 - `sendForgotPasswordForm(page, email)` — Opens the forgot-password page and sends its form for `email`.
 - `requestPasswordReset(page, email)` — Sends the forgot-password form for `email` and waits for the page saying a link is on its way, with no query that could differ per address.
 - `expectResetLinkMessage(page)` — Checks the forgot-password success page: the same words whether or not the address has an account.
 - `sendResetPasswordForm(page, token, password)` — Opens a password reset link and sends its form with `password`.
 - `resetPasswordThroughLink(page, token, password)` — Opens a password reset link, sets `password` and waits for sign-in to confirm the reset.
-- `accountPages`: `overviewHeading`, `ordersHeading`, `accountsUnavailable`, `logout`, `myDataHeading`, `changePassword`, `myDataSection`, `myDataOutline`
+- `accountPages`: `overviewHeading`, `ordersHeading`, `accountsUnavailable`, `logout`, `myData`, `backToOverview`, `myDataHeading`, `changePassword`, `myDataSection`, `myDataOutline`
+- `openMyDataFromOverview(page)` — Opens My Data from the open account overview on the phone and waits for its route.
+- `backToAccountOverview(page)` — Goes back to the account overview by an account page's back link, which only the phone shows.
 - `openMyDataSection(page, section)` — Opens a My Data section from My Data's navigation and waits for its route.
 - `expectMyDataSection(page, section)` — Checks My Data shows `section`: its content and title, its link alone marked as the current page, and the outline "My Data" then the section's heading.
 - `contactData`: `edit`, `sheet`, `field`, `save`, `close`, `value` — My Data's contact data: a card listing the customer's details, edited in a sheet.
@@ -644,7 +661,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 #### console-errors.ts
 
-- `collectConsoleErrors(context)` — Collects the context's `console.error` messages, except missing translations, and its uncaught errors; the returned function attaches them to the test's report. It fails no test: some cause errors on purpose.
+- `collectConsoleErrors(context)` — Collects the context's `console.error` messages, except missing translations, and its uncaught errors, except WebKit's on prefetches of a page being left; the returned function attaches them to the test's report. It fails no test: some cause errors on purpose.
 - `contextWithConsoleErrors({ context }, use, testInfo)` — The `context` fixture of both suites: the test's own browser, its console errors attached at the end.
 - `LOG_ERRORS` — A browser script that logs an error, a missing translation as next-intl reports it, and an uncaught error. Run it on a blank page, where the shop logs nothing; it is done once the uncaught error is thrown.
 - `storageStateExpectingLoggedErrors({ storageState }, use, { attachments })` — A `storageState` fixture that checks, after the test, that its report holds the errors of `LOG_ERRORS` and not the missing translation. `context` attaches them when it ends, and it depends on `storageState`, which ends later.
