@@ -1,4 +1,4 @@
-import { Injectable, Inject, Logger } from '@nestjs/common'
+import { Injectable, Inject, Logger, type OnModuleInit } from '@nestjs/common'
 import type { ProductType } from '@commercetools/platform-sdk'
 import type { Client } from '@integrations/commercetools-core'
 import { COMMERCETOOLS_CLIENT } from '../client/client.module'
@@ -6,6 +6,10 @@ import {
   mapFilterableAttributes,
   type FilterableAttribute,
 } from '../mappers/product-collection'
+import {
+  attributesOverIndexLimit,
+  MAX_INDEXED_ATTRIBUTES,
+} from '../mappers/product-collection-filterable-attributes'
 import { PRODUCT_TYPES_FETCH_LIMIT } from '@config/constants'
 
 /** Facets per Product Search request, the price facet included: our own cap, commercetools documents none */
@@ -20,12 +24,22 @@ function byKey(a: ProductType, b: ProductType): number {
 }
 
 @Injectable()
-export class FilterableAttributesCacheService {
+export class FilterableAttributesCacheService implements OnModuleInit {
   private readonly logger = new Logger(FilterableAttributesCacheService.name)
   /** The one read every caller shares, cold calls at the same time included; dropped when it fails */
   private cache: Promise<FilterableAttribute[]> | null = null
 
   constructor(@Inject(COMMERCETOOLS_CLIENT) private readonly client: Client) {}
+
+  /** Reads at start, so its warnings come before a shopper does; not awaited, so the start never waits or fails */
+  onModuleInit(): void {
+    this.getFilterableAttributes().catch((err: unknown) =>
+      this.logger.warn(
+        { err },
+        'Could not read the product types at start; the next listing or search reads them again'
+      )
+    )
+  }
 
   getFilterableAttributes(): Promise<FilterableAttribute[]> {
     this.cache ??= this.readFilterableAttributes().catch((error: unknown) => {
@@ -45,6 +59,12 @@ export class FilterableAttributesCacheService {
         .body.results
       productTypes.push(...page)
     } while (page.length === limit)
+
+    for (const over of attributesOverIndexLimit(productTypes)) {
+      this.logger.warn(
+        `Product type "${over.productType}" marks ${over.count} ${over.level}-level attributes searchable; commercetools Product Search indexes at most ${MAX_INDEXED_ATTRIBUTES} per ${over.level}`
+      )
+    }
 
     productTypes.sort(byKey)
     const attributes = mapFilterableAttributes(productTypes)

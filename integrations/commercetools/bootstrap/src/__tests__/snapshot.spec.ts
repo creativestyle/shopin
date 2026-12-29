@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import type { AttributeDefinitionDraft } from '@commercetools/platform-sdk'
 import { forShop, KINDS, loadSnapshot } from '../snapshot'
 
 const snapshot = loadSnapshot()
@@ -55,6 +56,25 @@ describe('snapshot', () => {
           )
         }
       }
+    }
+  })
+
+  // A searchable attribute costs a place in the index: add one here only when shoppers search or filter by it
+  it('only color and size are searchable, within the 50 per level that are indexed', () => {
+    const searchable = snapshot['product-types'].map((type) => ({
+      key: type.key,
+      attributes: (type.attributes as AttributeDefinitionDraft[]).filter(
+        (attribute) => attribute.isSearchable
+      ),
+    }))
+    assert.deepEqual(
+      searchable.map((type) => [type.key, type.attributes.map((a) => a.name)]),
+      [['shopin-product', ['color', 'size']]]
+    )
+    for (const { attributes } of searchable) {
+      const product = attributes.filter((a) => a.level === 'Product').length
+      assert.ok(product <= 50)
+      assert.ok(attributes.length - product <= 50)
     }
   })
 
