@@ -1,7 +1,11 @@
 import { createHmac } from 'node:crypto'
 import type { ConfigService } from '@nestjs/config'
 import type { PinoLogger } from 'nestjs-pino'
-import { AuthLoggerService } from '../auth-logger.service'
+import type { Request } from 'express'
+import {
+  AuthLoggerService,
+  authLogContextFromRequest,
+} from '../auth-logger.service'
 
 const IP = '203.0.113.7'
 const USER_AGENT = 'Mozilla/5.0 (Macintosh) TestBrowser/1.0'
@@ -68,5 +72,21 @@ describe('AuthLoggerService', () => {
       .digest('hex')
       .slice(0, 16)
     expect(service().logFailedLogin().auth.ipHash).not.toBe(plain)
+  })
+})
+
+describe('authLogContextFromRequest', () => {
+  const request = (ip?: string) =>
+    ({
+      ip,
+      headers: { 'x-forwarded-for': '198.51.100.1' },
+    }) as unknown as Request
+
+  it("takes the request's address, not the one the client claims", () => {
+    expect(authLogContextFromRequest(request(IP)).ip).toBe(IP)
+  })
+
+  it('takes no address from the header when the request has none', () => {
+    expect(authLogContextFromRequest(request())).not.toHaveProperty('ip')
   })
 })

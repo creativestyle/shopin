@@ -15,16 +15,9 @@ export function authLogContextFromRequest(
   if (!req) {
     return {}
   }
-  const forwarded = req.headers['x-forwarded-for']
-  const ip =
-    req.ip ||
-    (typeof forwarded === 'string'
-      ? forwarded.split(',')[0]?.trim()
-      : undefined) ||
-    (req as Request & { connection?: { remoteAddress?: string } }).connection
-      ?.remoteAddress
   return {
-    ...(ip && { ip }),
+    // Never X-Forwarded-For itself: a client can write it (common/trusted-proxies.ts)
+    ...(req.ip && { ip: req.ip }),
     ...(req.headers['user-agent'] && { userAgent: req.headers['user-agent'] }),
     ...(req.id !== undefined && { correlationId: String(req.id) }),
   }

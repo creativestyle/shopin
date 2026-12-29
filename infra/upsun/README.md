@@ -113,6 +113,7 @@ are built into the storefront, so a change needs a new build.
 | `BFF_RATE_LIMIT_LIMIT`               | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
 | `BFF_RATE_LIMIT_SECURE_TTL`          | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
 | `BFF_RATE_LIMIT_SECURE_LIMIT`        | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
+| `BFF_TRUSTED_PROXIES`                | bff        | runtime        | no        | leave unset until measured, see below                                            |
 | `MAINTENANCE_MODE`                   | both       | runtime        | no        | project variable, optional                                                       |
 | `MAINTENANCE_RETRY_AFTER`            | storefront | runtime        | no        | project variable, optional                                                       |
 | `MAINTENANCE_BYPASS_SECRET`          | storefront | runtime        | yes       | project variable, optional                                                       |
@@ -141,10 +142,21 @@ are built into the storefront, so a change needs a new build.
 | `MOCK_AUTH_TEST_INBOX`               | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
 | `MOCK_COMMERCE_TEST_HOOKS`           | bff        | runtime        | no        | leave unset (test stacks only)                                                   |
 
-Leave `BFF_RATE_LIMIT_ENABLED` unset: the BFF counts requests by connection address, which behind Upsun's router is the
-router's, so all shoppers would share one limit. Unset, the BFF has no limit on sign-in, registration, discount codes
-and payment. Until the BFF reads the shopper's address ([#724](https://github.com/creativestyle/shopin/issues/724)), a
-live shop needs a CDN or WAF in front with a limit per client address, at least on sign-in, registration, password
+Leave `BFF_RATE_LIMIT_ENABLED` unset until `BFF_TRUSTED_PROXIES` names the addresses Upsun's router connects from:
+without them the BFF counts requests by connection address, so all shoppers would share one limit. Upsun documents that
+its router appends the shopper's address to `X-Forwarded-For`, but not the address the app sees the connection from.
+Measure it once, on a throwaway environment with this as the `bff` app's start command:
+
+```sh
+node -e 'require("http").createServer((q,s)=>s.end(JSON.stringify([q.socket.remoteAddress,q.headers["x-forwarded-for"]]))).listen(process.env.PORT)'
+```
+
+Call it from outside with `curl -H 'X-Forwarded-For: 192.0.2.1' https://<environment-domain>/bff`. The first value, or its
+range if it changes between deploys, goes into `BFF_TRUSTED_PROXIES`, and so does every address that follows your own
+in the second. No wider: whoever connects from a listed address can claim any other and get around the limits.
+
+With the limit off, the BFF does not limit sign-in, registration, discount codes or payment. Until it is on, a live shop
+needs a CDN or WAF in front with a limit per client address, at least on sign-in, registration, password
 reset, discount codes and starting a payment (`POST /bff/payment/initiate`), and the shop must not be reachable
 around it. Keep the payment provider's notification (`/bff/payment/notify`) out of a tight limit: its calls come from
 few addresses.

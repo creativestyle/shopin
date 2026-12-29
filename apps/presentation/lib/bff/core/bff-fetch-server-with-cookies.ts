@@ -10,6 +10,7 @@ import {
   WISHLIST_ID_COOKIE_PREFIX_LOGGED,
 } from '@config/constants'
 import { createBffFetchServer } from './bff-fetch-server'
+import { readInternalSecret } from './internal-secret'
 import {
   getCorrelationId,
   getRequestLogger,
@@ -50,7 +51,7 @@ export async function createBffFetchWithCookies(
     isSyntheticRequest(),
   ])
 
-  const internalSecret = process.env.BFF_INTERNAL_SECRET?.trim()
+  const internalSecret = readInternalSecret()
 
   return {
     fetch: (path, options) => {
@@ -60,7 +61,8 @@ export async function createBffFetchWithCookies(
       if (synthetic) {
         bffHeaders.set(SYNTHETIC_TRAFFIC_HEADER, SYNTHETIC_TRAFFIC_VALUE)
       }
-      // Exempts the call from the BFF rate limit, which would key it on the Next server's IP
+      // createBffFetchServer sets it too, for every server call. Set here as well so that a per-shopper call keeps it
+      // whatever client it is built on
       if (internalSecret) {
         bffHeaders.set(INTERNAL_SECRET_HEADER, internalSecret)
       }

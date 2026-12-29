@@ -48,8 +48,9 @@ The BFF reads env from the **repo root `.env`**. Variables used by the BFF itsel
 - **`FRONTEND_URL`** – CORS origin for the frontend
 - **`LOG_LEVEL`**, **`LOG_PRETTY_PRINT`** – Logging (via `@core/logger-config`)
 - **`BFF_ERROR_DETAILS`** – When `true`, 5xx responses carry `layer` and the error message (`detail`); off when unset. For local debugging only, never in production: the message can include upstream error text
-- **`BFF_RATE_LIMIT_*`** – Rate limiting (optional)
-- **`BFF_INTERNAL_SECRET`** – Shared secret for the presentation server's per-shopper calls (checkout guard, and the session check on every account, sign-in and sign-up page view); requests carrying it skip rate limiting. Set the same value for **both** the presentation and BFF apps; when unset, those calls are rate-limited by the Next.js server's IP and share one bucket, and once it runs out the account and auth pages fall back to the client-side guard
+- **`BFF_RATE_LIMIT_*`** – Rate limiting (optional), per client address
+- **`BFF_TRUSTED_PROXIES`** – The proxies in front of the BFF, as addresses, CIDR ranges, `loopback`, `linklocal` or `uniquelocal`, comma-separated. Only on a connection from one of them does `X-Forwarded-For` give the client address that rate limits count and auth logs hash. Unset: the connection's address. A bad entry stops the start
+- **`BFF_INTERNAL_SECRET`** – Shared secret the presentation server sends with every call it makes to the BFF; requests carrying it skip the global rate limit, not the stricter one on sensitive routes. Set the same value for **both** the presentation and BFF apps; when unset, those calls are rate-limited by the Next.js server's IP and share one bucket, and once it runs out pages can fail and the account and auth pages fall back to the client-side guard
 - **`JWT_ENCRYPTION_KEY`**, **`JWT_SIGNING_KEY`** – Token encryption/signing (the signing key also seeds the hash of IP and user agent in auth logs)
 - **`CSRF_TOKEN_ENCRYPTION_KEY`**, **`CSRF_TOKEN_SIGNING_KEY`** – CSRF token handling
 - **`MAINTENANCE_MODE`** – `true`: `POST /bff/payment/initiate` answers 503; return and notify still settle payments started before. Read at start; another value than true, false or empty stops the BFF
