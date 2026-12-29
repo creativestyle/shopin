@@ -13,6 +13,7 @@ import {
   checkoutPages,
   expectEmailFormatError,
   openRoute,
+  sendInvalidEmail,
   sendsNoBffRequest,
 } from '../support/pages'
 import { INVALID_EMAIL, ROUTES, newPassword } from '../support/test-data'
@@ -65,11 +66,9 @@ test.describe('Mistyped e-mail address', () => {
         checkoutPages.activeStep(page, 'billing'),
         'email'
       )
-      await email.fill(INVALID_EMAIL)
 
-      // Enter never leaves the field: only the submit can show the message, and the browser's own check would stop it
       await sendsNoBffRequest(page, 'PUT', '/cart/billing-address', () =>
-        email.press('Enter')
+        sendInvalidEmail(email)
       )
 
       await expectEmailFormatError(email)

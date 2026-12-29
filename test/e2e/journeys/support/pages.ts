@@ -38,6 +38,7 @@ import {
 import {
   ADDRESS_LINES,
   addressLines,
+  INVALID_EMAIL,
   ROUTES,
   TEST_DATA,
   type Address,
@@ -2335,12 +2336,25 @@ export async function fillAddressForm(
   )
 }
 
-/** Checks an e-mail field is marked invalid and described by the message showing the expected format. */
+/** Fills an e-mail field with an address that misses its @ and sends its form with Enter. */
+export async function sendInvalidEmail(email: Locator) {
+  await email.fill(INVALID_EMAIL)
+  // Enter never leaves the field: only the submit can show the message, and the browser's own check would stop it
+  await email.press('Enter')
+}
+
+/** Checks an e-mail field is marked invalid and described by the message showing the expected format, which an alert announces. */
 export async function expectEmailFormatError(field: Locator) {
   await expect(field).toHaveAttribute('aria-invalid', 'true')
   await expect(field).toHaveAccessibleDescription(
     t('common.errors.emailInvalid')
   )
+  await expect(
+    field
+      .page()
+      .getByRole('alert')
+      .filter({ hasText: t('common.errors.emailInvalid') })
+  ).toBeVisible()
 }
 
 /** Reads the total the checkout summary shows, to compare it with the order's later. */

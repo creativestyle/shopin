@@ -18,6 +18,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - the cart with a line breaks no rule
   - the billing step of checkout breaks no rule
   - the sign-in page breaks no rule
+  - the billing step showing an e-mail error breaks no rule
+  - the sign-in page showing an e-mail error breaks no rule
   - the open main menu breaks no rule
   - the open search with suggestions breaks no rule
   - the open add-to-cart sheet breaks no rule
@@ -559,7 +561,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `addressForm`: `field`, `country`, `countryOption` — The address form inside `scope`: its text fields by their keys under `address.form.fields`, and the country select.
 - `fillAddressFields(scope, fields)` — Fills these text fields of the address form inside `scope`, by their keys under `address.form.fields`.
 - `fillAddressForm(scope, email, address)` — Fills the address form inside `scope` with the test-data address (or `address`) and the e-mail.
-- `expectEmailFormatError(field)` — Checks an e-mail field is marked invalid and described by the message showing the expected format.
+- `sendInvalidEmail(email)` — Fills an e-mail field with an address that misses its @ and sends its form with Enter.
+- `expectEmailFormatError(field)` — Checks an e-mail field is marked invalid and described by the message showing the expected format, which an alert announces.
 - `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
 - `orderHistoryPage`: `list`, `orders`, `order`, `viewOrder`, `orderAgain`, `filters`, `orderNumberFilter`, `searchOrders` — The account's order list, newest first; each order is named by its number.
 - `filterOrdersByNumber(page, orderNumber)` — Filters the open order list by an order number and waits for the URL to carry it.
