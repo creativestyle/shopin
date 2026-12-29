@@ -15,6 +15,7 @@ import {
   retrySiteErrorPage,
   retrySiteErrorPageInVain,
 } from '../support/pages'
+import { OTHER_LOCALE } from '../support/i18n'
 import { BFF_ROUTES, ROUTES } from '../support/test-data'
 
 const TAGS = ['@desktop', '@priority-high', '@unverified']
@@ -62,9 +63,10 @@ test.describe(
       'the site error page is in the language of the shop',
       { tag: TAGS },
       async ({ page }) => {
-        await openSiteErrorPage(page, ROUTES.home)
+        // The other language, so that a run in English checks German
+        await openSiteErrorPage(page, ROUTES.otherLocale.homeLink)
 
-        await expectSiteErrorPageTranslated(page)
+        await expectSiteErrorPageTranslated(page, OTHER_LOCALE)
       }
     )
   }
