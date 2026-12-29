@@ -11,6 +11,7 @@ import {
   type CartApiResponse,
 } from '..'
 import { fakeStores } from './fake-stores'
+import { DISCOUNT_EXPAND } from '../schemas/cart'
 
 function apiCart(custom?: CartApiResponse['custom']): CartApiResponse {
   return {
@@ -125,6 +126,7 @@ describe('commercetools cart fields', () => {
         execute: async () => ({ body: current }),
       }))
       const client = {
+        inStoreKeyWithStoreKeyValue: (): unknown => client,
         me: () => ({
           carts: () => ({
             withId: () => ({
@@ -245,6 +247,7 @@ describe('commercetools cart fields', () => {
       for (const expand of [
         'discountCodes[*].discountCode',
         'paymentInfo.payments[*]',
+        ...DISCOUNT_EXPAND,
       ]) {
         assert.ok(request!.queryArgs.expand.includes(expand), expand)
       }

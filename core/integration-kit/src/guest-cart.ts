@@ -30,9 +30,9 @@ function totals<L extends MergeableLine>(lines: readonly L[]) {
 
 /**
  * The project's one rule for a guest's cart at sign-in, every commerce integration follows it: the guest's lines join
- * the account's active cart of the same currency (with none, the guest cart becomes it), and a product both carts hold
- * keeps the higher of its two quantities, so what the account already holds is never counted twice. A cart that holds
- * a product in several lines holds their sum.
+ * the account's active cart of the same store and currency (with none, the guest cart becomes it), and a product both
+ * carts hold keeps the higher of its two quantities, so what the account already holds is never counted twice. A cart
+ * that holds a product in several lines holds their sum.
  */
 export function mergeGuestCart<
   A extends MergeableLine,

@@ -1,80 +1,95 @@
 'use client'
 
-import { useRef, useEffect, FC } from 'react'
+import { useRef, FC, type RefObject } from 'react'
 import { useTranslations } from 'next-intl'
-import type { AddressResponse } from '@core/contracts/customer/address'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 interface CustomerAddressRemovalConfirmationProps {
-  address: AddressResponse
+  open: boolean
+  /** The name the address's own buttons go by, so the question names the same address. */
+  addressName: string
   onConfirm: () => void
   onCancel: () => void
   isDeleting: boolean
+  /** The delete button that opened the confirmation: focus goes back there on cancel. */
+  restoreFocusRef: RefObject<HTMLElement | null>
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export const CustomerAddressRemovalConfirmation: FC<
   CustomerAddressRemovalConfirmationProps
-> = ({ address, onConfirm, onCancel, isDeleting }) => {
+> = ({
+  open,
+  addressName,
+  onConfirm,
+  onCancel,
+  isDeleting,
+  restoreFocusRef,
+  onCloseAutoFocus,
+}) => {
   const t = useTranslations('account.myAccount')
-  const confirmButtonRef = useRef<HTMLButtonElement>(null)
-
-  // Focus the confirm button when confirmation appears for accessibility
-  useEffect(() => {
-    confirmButtonRef.current?.focus()
-  }, [])
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      onCancel()
-    }
-  }
-
-  const addressLabel =
-    [address.firstName, address.lastName, address.streetName, address.city]
-      .filter(Boolean)
-      .join(', ') || 'this address'
+  const cancelButtonRef = useRef<HTMLButtonElement>(null)
 
   return (
-    <div
-      role='alertdialog'
-      aria-labelledby='removal-confirmation-title'
-      aria-describedby='removal-confirmation-description'
-      aria-modal='true'
-      className='absolute inset-0 z-10 flex flex-col items-center justify-center rounded border border-gray-400 bg-white/90 px-4 py-6 shadow-sm'
-      onKeyDown={handleKeyDown}
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          onCancel()
+        }
+      }}
     >
-      <p
-        id='removal-confirmation-title'
-        className='mb-4 text-center text-sm/[1.6] font-bold text-gray-950 md:text-base'
+      <DialogContent
+        role='alertdialog'
+        showCloseButton={false}
+        restoreFocusRef={restoreFocusRef}
+        className='md:max-w-120'
+        // The removal cannot be undone, so the least destructive choice takes focus
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          cancelButtonRef.current?.focus({ preventScroll: true })
+        }}
+        onPointerDownOutside={(event) => event.preventDefault()}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
-        {t('addresses.deleteConfirmation', { addressLabel })}
-      </p>
-      <div className='flex gap-3'>
-        <Button
-          variant='secondary'
-          onClick={onCancel}
-          disabled={isDeleting}
-          aria-label={t('cancel')}
-        >
-          <span>{t('cancel')}</span>
-        </Button>
-        <Button
-          ref={confirmButtonRef}
-          onClick={onConfirm}
-          disabled={isDeleting}
-          aria-label={t('addresses.delete')}
-        >
-          <span>
+        <DialogHeader>
+          <DialogTitle>
+            {t('addresses.deleteConfirmation', { addressLabel: addressName })}
+          </DialogTitle>
+        </DialogHeader>
+        <DialogBody tabIndex={-1}>
+          <DialogDescription className='mb-0'>
+            {t('addresses.deleteConfirmationDescription')}
+          </DialogDescription>
+        </DialogBody>
+        <DialogFooter className='flex flex-col gap-2 sm:flex-row sm:justify-end'>
+          {/* Closes while a delete runs too, so a stalled request never traps the shopper */}
+          <Button
+            ref={cancelButtonRef}
+            variant='secondary'
+            scheme='black'
+            onClick={onCancel}
+          >
+            {t('cancel')}
+          </Button>
+          {/* aria-disabled, not disabled: disabling the focused button would drop focus out of the dialog */}
+          <Button
+            aria-disabled={isDeleting || undefined}
+            onClick={isDeleting ? undefined : onConfirm}
+          >
             {isDeleting ? t('addresses.deleting') : t('addresses.delete')}
-          </span>
-        </Button>
-      </div>
-      <p
-        id='removal-confirmation-description'
-        className='sr-only'
-      >
-        {t('addresses.deleteConfirmationDescription')}
-      </p>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

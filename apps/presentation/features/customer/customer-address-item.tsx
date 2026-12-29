@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useCustomerAddressOperations } from './customer-use-customer-address-operations'
 import { AddressResponse } from '@core/contracts/customer/address'
 import { useTranslations } from 'next-intl'
-import { FC, useId, useState } from 'react'
+import { FC, useId, useRef, useState, type MouseEvent, type Ref } from 'react'
 import PencilIcon from '@/public/icons/pencil.svg'
 import TrashIcon from '@/public/icons/trash-bin.svg'
 import { cn } from '@/lib/utils'
@@ -17,7 +17,11 @@ interface CustomerAddressItemProps {
   address: AddressResponse
   isDefaultShipping: boolean
   isDefaultBilling: boolean
-  onEdit: (address: AddressResponse) => void
+  /** `opener` is the edit button, so the edit sheet can hand focus back to it. */
+  onEdit: (address: AddressResponse, opener: HTMLElement) => void
+  /** Called once the address is removed, before its card leaves the list. */
+  onRemoved?: (addressId: string) => void
+  deleteButtonRef?: Ref<HTMLButtonElement>
 }
 
 export const CustomerAddressItem: FC<CustomerAddressItemProps> = ({
@@ -25,22 +29,33 @@ export const CustomerAddressItem: FC<CustomerAddressItemProps> = ({
   isDefaultShipping,
   isDefaultBilling,
   onEdit,
+  onRemoved,
+  deleteButtonRef,
 }) => {
   const t = useTranslations('account.myAccount')
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)
   const addressLabelId = useId()
+  const deleteOpenerRef = useRef<HTMLElement | null>(null)
+  const removedRef = useRef(false)
   const { handleDeleteConfirm, isDeleteAddressPending } =
     useCustomerAddressOperations()
 
-  const handleDeleteClick = () => setShowDeleteConfirmation(true)
+  const handleDeleteClick = (event: MouseEvent<HTMLButtonElement>) => {
+    deleteOpenerRef.current = event.currentTarget
+    removedRef.current = false
+    setShowDeleteConfirmation(true)
+  }
 
   const onDeleteConfirm = async () => {
-    if (!address.id) {
+    const addressId = address.id
+    if (!addressId) {
       return
     }
-    await handleDeleteConfirm(address.id, () =>
+    await handleDeleteConfirm(addressId, () => {
+      removedRef.current = true
+      onRemoved?.(addressId)
       setShowDeleteConfirmation(false)
-    )
+    })
   }
 
   const handleDeleteCancel = () => setShowDeleteConfirmation(false)
@@ -54,19 +69,25 @@ export const CustomerAddressItem: FC<CustomerAddressItemProps> = ({
       role='group'
       aria-labelledby={addressLabelId}
       scheme={isDefaultShipping || isDefaultBilling ? 'gray' : 'white'}
-      className={cn('relative flex flex-col justify-between border', {
+      className={cn('flex flex-col justify-between border', {
         'border-transparent': isDefaultShipping || isDefaultBilling,
         'border-gray-200': !isDefaultShipping && !isDefaultBilling,
       })}
     >
-      {showDeleteConfirmation && (
-        <CustomerAddressRemovalConfirmation
-          address={address}
-          onConfirm={onDeleteConfirm}
-          onCancel={handleDeleteCancel}
-          isDeleting={isDeleteAddressPending}
-        />
-      )}
+      <CustomerAddressRemovalConfirmation
+        open={showDeleteConfirmation}
+        addressName={addressName}
+        onConfirm={onDeleteConfirm}
+        onCancel={handleDeleteCancel}
+        isDeleting={isDeleteAddressPending}
+        restoreFocusRef={deleteOpenerRef}
+        onCloseAutoFocus={(event) => {
+          // Its card is leaving: the list moves focus on, not back to this delete button
+          if (removedRef.current) {
+            event.preventDefault()
+          }
+        }}
+      />
 
       <div className='mb-4 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:justify-between sm:gap-2'>
         <div
@@ -87,21 +108,23 @@ export const CustomerAddressItem: FC<CustomerAddressItemProps> = ({
             variant='primary'
             scheme='black'
             size='sm'
-            onClick={() => onEdit(address)}
+            onClick={(event) => onEdit(address, event.currentTarget)}
             aria-label={t('addresses.editAriaLabel', { address: addressName })}
           >
             <PencilIcon className='size-4' />
             {t('addresses.edit')}
           </Button>
           <Button
+            ref={deleteButtonRef}
             variant='secondary'
             scheme='black'
             size='sm'
-            onClick={handleDeleteClick}
+            // aria-disabled keeps it focusable, so focus can come back here while its delete runs
+            onClick={isDeleteAddressPending ? undefined : handleDeleteClick}
+            aria-disabled={isDeleteAddressPending || undefined}
             aria-label={t('addresses.deleteAriaLabel', {
               address: addressName,
             })}
-            disabled={isDeleteAddressPending || showDeleteConfirmation}
           >
             <TrashIcon className='size-4' />
             {t('addresses.delete')}

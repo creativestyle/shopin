@@ -6,6 +6,7 @@ import {
   CartInventoryMode,
   resolveInventoryMode,
 } from '../config/inventory-mode'
+import { descriptor } from '../descriptor'
 
 /** A CartService whose shopper creates carts; the options, if given, as the shop config has them. */
 function createService(options?: Record<string, unknown>) {
@@ -24,6 +25,7 @@ function createService(options?: Record<string, unknown>) {
     }),
   }))
   const shopper = { me: () => ({ carts: () => ({ post: posts }) }) }
+  Object.assign(shopper, { inStoreKeyWithStoreKeyValue: () => shopper })
   const service = new CartService(
     { getClient: async () => shopper } as never,
     { getClient: () => ({}) } as never,
@@ -39,6 +41,7 @@ function createService(options?: Record<string, unknown>) {
 describe('commercetools inventoryMode option', () => {
   it('is ReserveOnOrder when the shop config names none, and the named mode otherwise', () => {
     assert.equal(resolveInventoryMode(undefined), 'ReserveOnOrder')
+    assert.equal(descriptor.options.inventoryMode?.default, 'ReserveOnOrder')
     assert.equal(resolveInventoryMode('TrackOnly'), 'TrackOnly')
     assert.equal(resolveInventoryMode('None'), 'None')
   })
@@ -89,9 +92,10 @@ describe('commercetools CartService reading the active cart', () => {
       Object.assign(globalThis, {
         [Symbol.for('shopin.markDegraded')]: degraded,
       })
-      const shopper = { carts: () => ({ get: () => ({ execute }) }) }
+      const me = () => ({ carts: () => ({ get: () => ({ execute }) }) })
+      const shopper = { inStoreKeyWithStoreKeyValue: () => ({ me }) }
       const service = new CartService(
-        { getClient: async () => ({ me: () => shopper }) } as never,
+        { getClient: async () => shopper } as never,
         {} as never,
         { getCurrentLanguage: () => 'de-DE' } as never,
         fakeStores()

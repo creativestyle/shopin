@@ -1,5 +1,9 @@
 import { retryingFetch } from '@core/integration-kit'
-import { COMMERCETOOLS_TIMEOUT_MS } from './client'
+import {
+  COMMERCETOOLS_QUERY_TIMEOUT_MS,
+  COMMERCETOOLS_READ_BY_ID_TIMEOUT_MS,
+  COMMERCETOOLS_TIMEOUT_MS,
+} from './client'
 
 /** A commercetools read: GET or HEAD, or a Product Search query, which is a POST that changes nothing. */
 export function isCommercetoolsRead(
@@ -14,8 +18,30 @@ export function isCommercetoolsRead(
   )
 }
 
-/** The API host's fetch: reads retried (`retryingFetch`), inside the client's own timeout. */
-export const apiHttpClient = retryingFetch(isCommercetoolsRead)
+const ID_OR_KEY =
+  /^(key=.+|[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})$/i
+
+/** The call's timeout, by its type. A read whose path ends in no id or key gets the longer query value. */
+export function commercetoolsTimeoutMs(
+  url: string,
+  init?: Parameters<typeof fetch>[1]
+): number {
+  if (!isCommercetoolsRead(url, init)) {
+    return COMMERCETOOLS_TIMEOUT_MS
+  }
+  return ID_OR_KEY.test(new URL(url).pathname.split('/').pop() ?? '')
+    ? COMMERCETOOLS_READ_BY_ID_TIMEOUT_MS
+    : COMMERCETOOLS_QUERY_TIMEOUT_MS
+}
+
+const retryingApiFetch = retryingFetch(isCommercetoolsRead)
+
+/** The API host's fetch: reads retried (`retryingFetch`), one timeout over all attempts and the body. */
+export const apiHttpClient: typeof fetch = (url, init) =>
+  retryingApiFetch(url, {
+    ...init,
+    signal: AbortSignal.timeout(commercetoolsTimeoutMs(String(url), init)),
+  })
 
 const retryingTokenFetch = retryingFetch(() => true)
 

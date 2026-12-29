@@ -15,7 +15,7 @@ async function sentSearch(locale: string): Promise<[string, RequestInit]> {
       bffFetch('http://bff', path, init, locale),
   })
   await service.searchProducts({ query: 'shirt' }).catch(() => undefined)
-  const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit]
+  const [{ url }, init] = fetchSpy.mock.calls[0] as [Request, RequestInit]
   fetchSpy.mockRestore()
   return [url, init]
 }

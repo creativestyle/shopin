@@ -1,8 +1,7 @@
 'use client'
 
-import { useRouter } from '@/lib/navigation'
+import { Link, usePathname, useRouter } from '@/lib/navigation'
 import { useTranslations } from 'next-intl'
-import { Link } from '@/lib/navigation'
 import { FC } from 'react'
 import ChevronLeftIcon from '@/public/icons/chevron-left.svg'
 import { cn } from '@/lib/utils'
@@ -10,6 +9,18 @@ import { ACCOUNT_NAVIGATION_ITEMS } from './lib/account-navigation-items'
 import { Button } from '@/components/ui/button'
 import { LogoutButton } from '@/features/auth/auth-logout-button'
 import { useStoreConfig } from '@/features/store-config/store-config-provider'
+
+/** "page" on the link's own page, "true" on a page below it. */
+function currentState(pathname: string, href: string) {
+  const path = href.split('?')[0]
+  if (pathname === path) {
+    return 'page'
+  }
+  if (pathname.startsWith(`${path}/`)) {
+    return 'true'
+  }
+  return undefined
+}
 
 interface AccountNavigationProps {
   activePage: string
@@ -22,6 +33,7 @@ export const AccountNavigation: FC<AccountNavigationProps> = ({
 }) => {
   const t = useTranslations('account.myAccount')
   const router = useRouter()
+  const pathname = usePathname()
   const { storeConfig } = useStoreConfig()
   const items = Object.entries(ACCOUNT_NAVIGATION_ITEMS).filter(
     ([key]) => key !== 'returns' || storeConfig.returns
@@ -39,7 +51,9 @@ export const AccountNavigation: FC<AccountNavigationProps> = ({
             <li key={key}>
               <Link
                 href={href}
-                aria-current={isActive ? 'page' : undefined}
+                aria-current={
+                  isActive ? currentState(pathname, href) : undefined
+                }
                 className={cn(
                   'mb-0 block flex gap-3 border-b border-gray-100 px-4 py-2 text-gray-500 transition-colors hover:bg-gray-50 hover:text-primary',
                   {

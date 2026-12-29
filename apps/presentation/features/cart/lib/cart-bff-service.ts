@@ -30,7 +30,7 @@ export class CartService extends BaseService {
       return null
     }
 
-    return CartResponseSchema.parse(data)
+    return this.parseResponse(CartResponseSchema, data)
   }
 
   /**

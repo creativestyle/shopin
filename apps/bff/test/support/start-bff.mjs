@@ -1,6 +1,7 @@
 // Starts the built BFF (dist/main.js) as a process and waits until it listens.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 
@@ -22,13 +23,14 @@ const freePort = () =>
   })
 
 /**
- * Resolves, once it listens, with its `url`, the lines it wrote and a `stop`; `env` adds to the start's env. Tracing
- * and metrics are off unless `env` names an endpoint: a collector on the machine would get the tests' data.
+ * Resolves, once it listens, with its `url`, the lines it wrote, a `stop` and `exited`, its exit code and signal;
+ * `env` adds to the start's env. Tracing and metrics are off unless `env` names an endpoint: a collector on the machine
+ * would get the tests' data. `args` go to node.
  */
-export async function startBff(env = {}) {
+export async function startBff(env = {}, args = []) {
   const port = env.PORT ?? String(await freePort())
   const key = () => randomBytes(32).toString('base64')
-  const bff = spawn(process.execPath, ['dist/main.js'], {
+  const bff = spawn(process.execPath, [...args, 'dist/main.js'], {
     cwd: new URL('../..', import.meta.url),
     env: {
       ...process.env,
@@ -47,6 +49,7 @@ export async function startBff(env = {}) {
       ...env,
     },
   })
+  const exited = once(bff, 'exit')
   const lines = []
   try {
     await new Promise((resolve, reject) => {
@@ -74,5 +77,6 @@ export async function startBff(env = {}) {
     url: `http://127.0.0.1:${port}/bff`,
     lines,
     stop: () => bff.kill(),
+    exited,
   }
 }

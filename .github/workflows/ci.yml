@@ -96,7 +96,33 @@ jobs:
       - name: Check integrations
         run: npm run integrations:check
 
-  # The shop config, the demo config, and a tree with the demo removed
+  # The Upsun build hook of each app on a fresh checkout and the committed shop config, as Upsun runs it
+  # (infra/upsun/config.yaml); its config tests run in npm run test
+  upsun-build:
+    name: Upsun build (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [storefront, bff]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          # The Node.js of both apps in infra/upsun/config.yaml; no npm cache, build.sh gives npm its own
+          node-version-file: '.nvmrc'
+
+      - name: Build hook
+        run: bash infra/upsun/build.sh ${{ matrix.app }}
+        env:
+          NODE_ENV: production
+          PLATFORM_CACHE_DIR: ${{ runner.temp }}/upsun-cache
+
+  # The shop config, the demo config, a tree with the demo removed, and a shop without sign-in
   e2e:
     name: E2E (Playwright, ${{ matrix.leg }})
     runs-on: ubuntu-latest
@@ -105,7 +131,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [shop, demo, demo-removed]
+        leg: [shop, demo, demo-removed, no-auth]
 
     steps:
       - name: Checkout
@@ -123,6 +149,11 @@ jobs:
       - name: Demo on
         if: matrix.leg == 'demo'
         run: npm run use demo
+
+      # A shop for guests only: tests that need sign-in skip, saying why
+      - name: Sign-in left out
+        if: matrix.leg == 'no-auth'
+        run: npm run use auth none
 
       # What the README says removes the demo: its folder and the storefront's style sources in it
       - name: Remove the demo

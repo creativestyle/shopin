@@ -172,26 +172,30 @@ locator group they share, file-private ones included, with each one's first doc-
    - A new helper gets a doc comment: its first paragraph is the helper's line in the index.
 3. **After** changing, run `npm run test-index` and commit the updated INDEX.md with the change. Check
    its diff lists what the change added and drops what it removed. INDEX.md is generated, never edited
-   by hand; `npm run lint` (the pre-commit hook and CI) fails while it is out of date.
+   by hand; CI's `npm run lint` fails while it is out of date (locally `npm run lint -w @test/e2e`).
 
 ### Shared code
 
 Journey shared code lives in `journeys/support/`. Specs import from it and define nothing of their own.
 
-| File          | Holds                                                                                                                                                                                                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fixtures.ts` | `test`, `signedInTest`, `freshAccountTest`, `expect`; `faults`, `mockInbox`, `account`, `newAccount`, `newAccountContext`, `otherDeviceContext`, `signUpAccount` fixtures; tag, outside-request, cleanup guards                                                                 |
-| `pages.ts`    | Named locators grouped by page area (`layout`, `productList`, …) and page steps such as `openRoute()`, `placeOrder()`, `expectOrderConfirmation()`                                                                                                                              |
-| `i18n.ts`     | `t()` / `tPattern()` / `tCapture()` over `core/i18n`, `LOCALE` (from `E2E_LOCALE`), `OTHER_LOCALE` (where a language switch goes), `localePath()`, `linkPath()`; `t()` and `localePath()` take another locale                                                                   |
-| `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES` (`ROUTES.otherLocale`: pages of `OTHER_LOCALE`), `OTHER_TEST_DATA`, `BFF_ROUTES`, `ADDRESS_LINES`, `PAYMENT_METHOD`, `OTHER_PAYMENT_METHOD`, `uniqueEmail()`                                            |
-| `checkout.ts` | `addProductToCart()`, `addCartLineIn()`, `walkGuestCheckoutToReview()`, `shipToBillingAddressAndReview()`, `choosePaymentMethodAndReview()`, `ordersAfterSignIn()`; through the BFF: `prepareCheckout()`, `startPaymentThroughBff()`, `saveAddress()`, `placeOrderThroughBff()` |
-| `run.ts`      | The run id and the log of what the run created, for its cleanup report                                                                                                                                                                                                          |
-| `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, a demo selection, language), and BFF reads that check an outcome (`listOrders()`, the guest cart cookie, a correlation id)                                                                            |
-| `faults.ts`   | The fault proxy's control: `fail()`, `hang()`, `drop()`, `delay()`, `list()`, `reset()`                                                                                                                                                                                         |
-| `cookies.ts`  | The cookies every context starts with (consent, demo notice, data source)                                                                                                                                                                                                       |
-| `a11y.ts`     | `expectNoAccessibilityViolations()` (axe, WCAG 2.2 A and AA); `EXCLUDED_RULES`, `EXCLUDED_ELEMENTS`: the one list of what the check leaves out, each with its reason                                                                                                            |
+| File          | Holds                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixtures.ts` | `test`, `signedInTest`, `freshAccountTest`, `expect`; `faults`, `mockInbox`, `account`, `newAccount`, `newAccountContext`, `otherDeviceContext`, `signUpAccount` fixtures; tag, outside-request, cleanup guards                                                                                                                                                                                             |
+| `pages.ts`    | Named locators grouped by page area (`layout`, `productList`, …) and page steps such as `openRoute()`, `placeOrder()`, `expectOrderConfirmation()`                                                                                                                                                                                                                                                          |
+| `i18n.ts`     | `t()` / `tPattern()` / `tCapture()` over `core/i18n`, `LOCALE` (from `E2E_LOCALE`), `OTHER_LOCALE` (where a language switch goes), `localePath()`, `linkPath()`; `t()` and `localePath()` take another locale                                                                                                                                                                                               |
+| `test-data/`  | One file per integration (`mock.ts`, `commercetools.ts`), plus `ROUTES` (`ROUTES.otherLocale`: pages of `OTHER_LOCALE`), `OTHER_TEST_DATA`, `BFF_ROUTES`, `ADDRESS_LINES`, `PAYMENT_METHOD`, `OTHER_PAYMENT_METHOD`, `uniqueEmail()`                                                                                                                                                                        |
+| `checkout.ts` | `addProductToCart()`, `addCartLineIn()`, `walkGuestCheckoutToReview()`, `orderAsGuestToShipping()`, `shipToBillingAddressAndReview()`, `shipToTwoAddressesAndContinueToPayment()`, `choosePaymentMethodAndReview()`, `ordersAfterSignIn()`; through the BFF: `prepareCheckout()`, `startPaymentThroughBff()`, `saveAddress()`, `placeOrderThroughBff()`, `placeSplitOrderThroughBff()`, `setProductStock()` |
+| `run.ts`      | The run id and the log of what the run created, for its cleanup report                                                                                                                                                                                                                                                                                                                                      |
+| `bff-api.ts`  | BFF calls for setting up state a test does not walk through itself (CSRF, a demo selection, language, the mock's back office: stock, shipping, delivery), and BFF reads that check an outcome (`listOrders()`, the guest cart cookie, a correlation id)                                                                                                                                                     |
+| `faults.ts`   | The fault proxy's control: `fail()`, `hang()`, `drop()`, `delay()`, `list()`, `reset()`                                                                                                                                                                                                                                                                                                                     |
+| `cookies.ts`  | The cookies every context starts with (consent, demo notice, data source)                                                                                                                                                                                                                                                                                                                                   |
+| `a11y.ts`     | `expectNoAccessibilityViolations()` (axe, WCAG 2.2 A and AA); `EXCLUDED_RULES`, `EXCLUDED_ELEMENTS`: the one list of what the check leaves out, each with its reason                                                                                                                                                                                                                                        |
 
 Platform shared code is `helpers/`, `fixtures.ts` and `mock-bff/fixtures.ts`.
+
+Both suites attach the errors the browser logs to the test's report as `console errors`, and never fail
+a test for them (`console-errors.ts`). The CI job summary lists each error's first line with the number
+of tests that logged it (`reporters/ci-summary.ts`).
 
 ### Selectors
 
@@ -252,12 +256,17 @@ The storefront runs in English and German, so a selector never contains English 
 - **Device tags pick the project:** `desktop` runs tests tagged `@desktop`, `phone` runs `@mobile`. A
   journey that must work on both carries both.
 - **Areas:** `@smoke`, and per journey area (`@cart`, `@checkout`, …) on the describe.
-- **`@mock-only`:** a step only the mock can serve (a reset-token inbox, a declined payment). On
+- **`@mock-only`:** a step only the mock can serve (a reset-token inbox, a declined payment, its back office setting stock or shipping and delivering an order). On
   another integration the test is skipped with the reason, so the report lists it as not run.
 - **`@mock-psp`:** a test that pays on the mock psp's page. On another psp (or none) it is skipped
   with the reason, the same way.
 - **`@local-only`:** a step that needs an outside test system (Mollie test mode, a commercetools
   project with standalone variants). CI skips it with the reason, so the report lists it as not run.
+- **`@sign-in`:** a test that signs in, registers, or opens a sign-in, sign-up, password or account
+  page. In a shop without sign-in (no `auth` line in the config) it is skipped with the reason. A
+  test that uses an account fixture (`signedInTest`, `freshAccountTest`, `newAccount`,
+  `signUpAccount`, `mockInbox`) fails without this tag, on every config. **`@no-sign-in`:** a test
+  of what a shop without sign-in shows; skipped with the reason where the shop has sign-in.
 - **Fault cases** live in `*.fault.spec.ts` and use the `faults` fixture; they run in the `faults`
   project, in the second pass of `npm run e2e`, alone.
 - **Timeouts** come from `playwright.config.ts`. **Fixed waits:** one in the journey suite,
@@ -272,5 +281,3 @@ Found when these rules were adopted. They are left for a person to decide (secti
 - Paths are passed straight to `page.goto` in 7 specs instead of coming from one data file.
 - 6 position-based locators (`first()`, `nth()`, `last()`) in specs.
 - No test has device, priority or `@unverified` tags.
-- The `console` listener in `fixtures.ts` returns early for translation errors but does nothing for
-  any other message, so it filters nothing.

@@ -6,6 +6,7 @@ jest.mock('next-intl', () => ({
   useTranslations: (ns?: string) => (key: string) => `${ns}.${key}`,
 }))
 
+let mockPathname = '/account/orders'
 jest.mock('@/lib/navigation', () => ({
   Link: ({
     href,
@@ -23,6 +24,7 @@ jest.mock('@/lib/navigation', () => ({
     </a>
   ),
   useRouter: () => ({ push: jest.fn() }),
+  usePathname: () => mockPathname,
 }))
 
 jest.mock('@/features/auth/auth-logout-button', () => ({
@@ -47,6 +49,7 @@ jest.mock('@/features/store-config/store-config-provider', () => ({
 
 beforeEach(() => {
   returns = policy
+  mockPathname = '/account/orders'
 })
 
 const navigation = () =>
@@ -83,6 +86,37 @@ describe('AccountNavigation', () => {
         name: 'account.myAccount.ordersLabel',
       })
     ).not.toHaveAttribute('aria-current')
+  })
+
+  it.each([
+    ['orders', '/account/orders/order-1', 'ordersLabel'],
+    ['my-data', '/account/my-data/addresses', 'myDataLabel'],
+  ])(
+    'marks the %s link as the section, not the page, on %s below it',
+    (activePage, pathname, labelKey) => {
+      mockPathname = pathname
+
+      render(<AccountNavigation activePage={activePage} />)
+
+      expect(
+        within(navigation()).getByRole('link', {
+          name: `account.myAccount.${labelKey}`,
+        })
+      ).toHaveAttribute('aria-current', 'true')
+      expect(
+        within(navigation()).queryByRole('link', { current: 'page' })
+      ).not.toBeInTheDocument()
+    }
+  )
+
+  it('marks the my-data link as the page on My Data itself', () => {
+    mockPathname = '/account/my-data'
+
+    render(<AccountNavigation activePage='my-data' />)
+
+    expect(
+      within(navigation()).getByRole('link', { current: 'page' })
+    ).toHaveAccessibleName('account.myAccount.myDataLabel')
   })
 
   it('shows no returns link while returns are off', () => {

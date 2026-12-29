@@ -66,7 +66,8 @@ demo/               # Optional demo packages (removable for production)
 | `npm run build`              | Production build                                                                  |
 | `npm run test`               | Run every test except the integrations' and demo packages'                        |
 | `npm run integrations:check` | Type-check, lint and test every installed integration and demo package            |
-| `npm run lint`               | ESLint across all packages                                                        |
+| `npm run lint`               | ESLint across all packages, as CI runs it: warnings fail, no file is changed      |
+| `npm run lint:fix`           | ESLint across all packages, repairing what it can                                 |
 | `npm run lint:boundaries`    | Integration import boundaries across the repo (part of `npm run lint`)            |
 | `npm run config:check`       | Fails when setup would change a file or an unconfigured integration is installed  |
 | `npm run format`             | Prettier across all packages                                                      |
@@ -100,7 +101,7 @@ Presentation (Next.js) → BFF (NestJS) → Integration adapters → External AP
 - **UI components** use shadcn/ui patterns with `cva` for variants. Design tokens via Tailwind — no hardcoded color/spacing values.
 - **BFF modules** follow: controller (routes) → service (business logic) → data source.
 - **Translations** via `@core/i18n` with `next-intl`. JSON-based, supports multiple locales.
-- **Pre-commit hooks** run lint + format via Husky/lint-staged.
+- **Git hooks** (Husky, lint-staged): what runs on a commit is in [README.md](README.md#scripts).
 - **Skills workflow** scales to the change: trivial work is done directly, small/low-risk work gets one approval, and non-trivial work uses a staged spec → plan → execute flow.
 - **Never commit `.env` files or secrets** — use `.env.example` as a template only.
 

@@ -131,12 +131,13 @@ describe('ensureCheckoutStep', () => {
   })
 
   it.each([
-    [503, 1],
-    [401, 0],
-  ])('redirects on a %i, marked %i time(s)', async (status, marks) => {
+    ['503', 1, new Response(null, { status: 503 })],
+    ['401', 0, new Response(null, { status: 401 })],
+    ['invalid cart', 1, Response.json({ not: 'a cart' })],
+  ])('redirects on: %s, marked %i time(s)', async (_, marks, response) => {
     const degraded = jest.fn()
     setDegradedMarker(degraded)
-    baseFetch.mockResolvedValue(new Response(null, { status }))
+    baseFetch.mockResolvedValue(response)
     await expect(ensureCheckoutStep('shipping')).rejects.toThrow('/cart')
     expect(degraded).toHaveBeenCalledTimes(marks)
   })

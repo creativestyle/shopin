@@ -15,6 +15,7 @@ import { Toast } from '@/components/ui/toast'
 import { HttpError } from '@/lib/error-utils'
 import { revalidateDependentField } from '@/lib/form-utils'
 import { useResetPassword } from './hooks/use-reset-password'
+import { isSignInUnavailable } from './lib/error-translations'
 import { z } from 'zod'
 import { ErrorDisplay } from '@/components/ui/error-display'
 
@@ -45,7 +46,12 @@ export const ResetPasswordForm: FC<ResetPasswordFormProps> = ({
   const searchParams = useSearchParams()
   const { resetPasswordMutation } = useResetPassword()
   const [formError, setFormError] = useState<
-    'invalidToken' | 'expiredToken' | 'tooManyRequests' | 'generic' | null
+    | 'invalidToken'
+    | 'expiredToken'
+    | 'tooManyRequests'
+    | 'accountsUnavailable'
+    | 'generic'
+    | null
   >(null)
   const token = searchParams.get('token')
 
@@ -79,7 +85,9 @@ export const ResetPasswordForm: FC<ResetPasswordFormProps> = ({
     }
 
     if (!result.data.success) {
-      if (result.data.message === 'token_expired') {
+      if (isSignInUnavailable(result.data.statusCode)) {
+        setFormError('accountsUnavailable')
+      } else if (result.data.message === 'token_expired') {
         setFormError('expiredToken')
       } else if (result.data.message === 'token_invalid') {
         setFormError('invalidToken')
@@ -136,8 +144,9 @@ export const ResetPasswordForm: FC<ResetPasswordFormProps> = ({
           withIcon={false}
           className='max-w-full sm:max-w-full'
         >
-          {formError === 'tooManyRequests'
-            ? t('errors.tooManyRequests')
+          {formError === 'tooManyRequests' ||
+          formError === 'accountsUnavailable'
+            ? t(`errors.${formError}`)
             : t('errors.resetPasswordFailed')}
         </Toast>
       )}

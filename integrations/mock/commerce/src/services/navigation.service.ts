@@ -8,6 +8,7 @@ import { buildCategoryPath } from '@config/constants'
 function createMainNavigation(
   faker: ReturnType<MockApi['getFaker']>
 ): MainNavigationResponse {
+  faker.seed(generateSeed('s'))
   let globalCounter = 0
 
   return {
@@ -77,9 +78,9 @@ function createMainNavigation(
             ? {
                 id: faker.string.uuid(),
                 name: faker.commerce.productName(),
-                slug: `${faker.helpers
+                slug: faker.helpers
                   .slugify(faker.commerce.productName())
-                  .toLocaleLowerCase()}-${globalCounter++}`,
+                  .toLocaleLowerCase(),
                 image: {
                   src: '/images/product-image.png',
                   alt: faker.commerce.productName(),
@@ -113,13 +114,20 @@ function createMainNavigation(
   }
 }
 
+/** Whether the main navigation links to this category; re-seeds faker. */
+export function isInMainNavigation(
+  faker: ReturnType<MockApi['getFaker']>,
+  categorySlug: string
+): boolean {
+  const link = `"href":${JSON.stringify(buildCategoryPath(categorySlug))}`
+  return JSON.stringify(createMainNavigation(faker)).includes(link)
+}
+
 @Injectable()
 export class NavigationService {
   constructor(@Inject(MOCK_API) private readonly mockApi: MockApi) {}
 
   async getNavigation(): Promise<MainNavigationResponse> {
-    const faker = this.mockApi.getFaker()
-    faker.seed(generateSeed('s'))
-    return createMainNavigation(faker)
+    return createMainNavigation(this.mockApi.getFaker())
   }
 }

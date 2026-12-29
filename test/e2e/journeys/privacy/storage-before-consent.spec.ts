@@ -3,7 +3,7 @@
  */
 
 import { expect, test } from '../support/fixtures'
-import { openAndAwaitCustomer, storedNames } from '../support/pages'
+import { openAndAwaitHeaderQueries, storedNames } from '../support/pages'
 import { ROUTES } from '../support/test-data'
 
 /** All a visit may store before consent. A new name goes into SECURITY.md as well. */
@@ -26,8 +26,8 @@ test.describe('Privacy', { tag: '@privacy' }, () => {
     'a first visit stores nothing personal and no tracking id before consent',
     { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page }) => {
-      await openAndAwaitCustomer(page, ROUTES.home)
-      await openAndAwaitCustomer(page, ROUTES.discountedProduct)
+      await openAndAwaitHeaderQueries(page, ROUTES.home)
+      await openAndAwaitHeaderQueries(page, ROUTES.discountedProduct)
 
       const unlisted = (await storedNames(page)).filter(
         (name) => !ALLOWED_BEFORE_CONSENT.includes(name)

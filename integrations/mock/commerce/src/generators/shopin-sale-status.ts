@@ -41,6 +41,8 @@ export const STOCK_PRODUCTS = {
   partlySoldOut: 'e2e-partly-sold-out',
   /** Every variant is sold out */
   soldOut: 'e2e-sold-out',
+  /** Its default variant has one unit left, every other is sold out: two shoppers race for it */
+  lastUnit: 'e2e-last-unit',
 } as const
 
 /** Units left of the partly sold-out product's default variant */
@@ -86,6 +88,9 @@ export function getSlugStock(
   }
   if (slug === STOCK_PRODUCTS.partlySoldOut) {
     return variantId === defaultVariantId ? PARTLY_SOLD_OUT_STOCK : 0
+  }
+  if (slug === STOCK_PRODUCTS.lastUnit) {
+    return variantId === defaultVariantId ? 1 : 0
   }
   return undefined
 }

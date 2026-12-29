@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { BasicPriceResponse } from '../core/basic-price'
+import { OrderRefusalSchema } from '../cart/payment-method'
 import type {
   CartPaymentService,
   ConfirmedPayment,
@@ -122,6 +123,35 @@ export function describePaidOrderPortContract(
       assert.deepEqual(await cartPayment.getPaymentAttempts(cartId), [
         { id: payment.id, state: 'refundDue' },
       ])
+    })
+
+    it('answers the reason an attempt was first marked refund due with, also marked again and once the cart changed', async () => {
+      const { cartPayment, paidOrder, cartId, total } = await start()
+      const payment = await startPaid(cartPayment, cartId, total)
+
+      await paidOrder.markRefundDue(cartId, {
+        ...payment,
+        refused: 'missingPrice',
+      })
+      await paidOrder.markRefundDue(cartId, payment)
+      await paidOrder.markRefundDue(cartId, {
+        ...payment,
+        refused: 'missingTaxRate',
+      })
+      await setup.addItem(cartId)
+
+      await assert.rejects(
+        paidOrder.createOrder(cartId, payment),
+        (error: { status?: number; getResponse?: () => unknown }) => {
+          assert.equal(error.status, 422)
+          assert.deepEqual(
+            OrderRefusalSchema.safeParse(error.getResponse?.()).data,
+            { reason: 'missingPrice' }
+          )
+          return true
+        }
+      )
+      assert.equal(await paidOrder.findOrder(cartId), null)
     })
 
     it('starts one attempt of two started at once, the first and a later one alike: the other is refused (409)', async () => {

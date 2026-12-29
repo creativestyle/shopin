@@ -2,6 +2,7 @@
 
 import React from 'react'
 import Image from 'next/image'
+import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import { imageProps } from '@/lib/image-loader'
 
@@ -24,6 +25,7 @@ export const GalleryImage: React.FC<GalleryImageProps> = ({
   preload,
   sizes,
 }) => {
+  const t = useTranslations('product.gallery')
   const isInteractive = Boolean(onZoom)
 
   return (
@@ -38,7 +40,7 @@ export const GalleryImage: React.FC<GalleryImageProps> = ({
       {...(isInteractive && {
         'role': 'button' as const,
         'tabIndex': 0,
-        'aria-label': 'Open image in lightbox',
+        'aria-label': t('openLightbox'),
         'onClick': onZoom,
         'onKeyDown': (e: React.KeyboardEvent<HTMLDivElement>) => {
           if (e.key === 'Enter' || e.key === ' ') {

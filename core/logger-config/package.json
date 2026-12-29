@@ -18,7 +18,7 @@
     "format:check": "prettier --check --ignore-unknown .",
     "lint": "eslint --max-warnings=0 --fix .",
     "setup": "npm run build",
-    "test": "tsc --build && node --test 'test/*.test.mjs'"
+    "test": "tsc --build && node --test --test-timeout=30000 'test/*.test.mjs'"
   },
   "devDependencies": {
     "@core/eslint-config": "*",

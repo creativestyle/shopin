@@ -21,7 +21,7 @@ import { ROUTES, TEST_DATA } from '../support/test-data'
 
 test.describe(
   'Find and reorder a past order',
-  { tag: ['@account', '@mock-psp', '@places-order'] },
+  { tag: ['@account', '@sign-in', '@mock-psp', '@places-order'] },
   () => {
     test(
       'customer finds an earlier order by its number and orders every line again',

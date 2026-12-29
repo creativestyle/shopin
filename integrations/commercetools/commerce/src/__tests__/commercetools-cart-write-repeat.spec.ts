@@ -62,6 +62,7 @@ function createService({
     },
   }))
   const client = {
+    inStoreKeyWithStoreKeyValue: (): unknown => client,
     me: () => ({ carts: () => ({ withId: () => ({ get, post }) }) }),
   }
   const service = new CartService(

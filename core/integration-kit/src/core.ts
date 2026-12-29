@@ -25,6 +25,7 @@ export interface AvailableIntegration {
 /** The config checked against the available integrations: per category, the ids in use (first = default). */
 export interface ResolvedShop {
   demo: boolean
+  allowDemoInProduction?: true
   categories: Record<Category, string[]>
   /** The shop's own categories, each declared one with the ids in use (none: empty) */
   own: Record<string, string[]>
@@ -50,13 +51,21 @@ const isChoiceWithOptions = (
 const isCategory = (key: string): key is Category =>
   (CATEGORIES as readonly string[]).includes(key)
 
-// Keys of the config that are not categories
-const SETTINGS_KEYS = ['demo', 'categories', 'returns']
-const RESERVED = [...CATEGORIES, ...SETTINGS_KEYS]
+/** The config's keys that are not categories, with what a config that leaves one out gets (docs/shop-config.md). */
+export const SETTINGS = {
+  demo: { required: true },
+  categories: { default: [] },
+  returns: { default: undefined },
+  allowDemoInProduction: { default: false },
+} as const
+const SETTINGS_KEYS = Object.keys(SETTINGS)
+
+const isKeyName = (name: string) => /^[a-z][a-z0-9]*$/.test(name)
+const RESERVED = [...CATEGORIES, ...SETTINGS_KEYS.filter(isKeyName)]
 
 const isOwnCategory = (name: unknown): name is string =>
   typeof name === 'string' &&
-  /^[a-z][a-z0-9]*$/.test(name) &&
+  isKeyName(name) &&
   !isCategory(name) &&
   !SETTINGS_KEYS.includes(name)
 
@@ -132,6 +141,53 @@ export function pairingError<C extends string = Category>(
   )
 }
 
+const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/**
+ * The config's keys named like a variable an integration marks as secret, as errors without the value: its full name
+ * anywhere, its name without the vendor's prefix in that vendor's own entries and at the top level.
+ */
+function secretErrors(
+  config: object,
+  available: readonly AvailableIntegration[]
+): string[] {
+  const errors: string[] = []
+  /** `vendor`: whose short names count; none: every vendor's */
+  const check = (value: unknown, where: string, vendor?: string) => {
+    for (const [key, inner] of Object.entries(
+      value && typeof value === 'object' ? value : {}
+    )) {
+      const variable = available.flatMap(({ id, descriptor }) =>
+        (descriptor.secrets ?? []).filter(
+          (secret) =>
+            plain(key) === plain(secret) ||
+            ([undefined, id].includes(vendor) &&
+              (plain(id + key) === plain(secret) ||
+                descriptor.options?.[key]?.env === secret))
+        )
+      )[0]
+      if (variable) {
+        errors.push(
+          `${where}"${key}" is a secret, and the shop config is committed. Fix: remove it and set ${variable} in .env or the environment; if it was committed, replace the secret.`
+        )
+      } else {
+        check(inner, where, vendor)
+      }
+    }
+  }
+  const known = [...knownCategories(config), ...SETTINGS_KEYS]
+  for (const [key, value] of Object.entries(config)) {
+    if (!known.includes(key)) {
+      check({ [key]: undefined }, '')
+    }
+    for (const choice of [value].flat()) {
+      const use = (choice as { use?: string } | undefined)?.use ?? ''
+      check(choice, use ? `${key} "${use}": ` : `${key}: `, use)
+    }
+  }
+  return errors
+}
+
 /**
  * Checks a shop config against the available integrations. Every problem comes back with its fix, so setup can
  * refuse before it writes or installs anything.
@@ -150,6 +206,11 @@ export function resolveShop(
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     return { ok: false, errors: ['The shop config must export an object.'] }
   }
+  // Alone: another error could advise where to put the secret in the config
+  const secrets = secretErrors(config, available)
+  if (secrets.length) {
+    return { ok: false, errors: secrets }
+  }
   for (const id of new Set(available.map((a) => a.id))) {
     if (!isIntegrationId(id)) {
       errors.push(
@@ -163,8 +224,15 @@ export function resolveShop(
     errors.push('demo must be true or false.')
   }
   const demo = demoValue === true
+  const { allowDemoInProduction = SETTINGS.allowDemoInProduction.default } =
+    config as { allowDemoInProduction?: unknown }
+  if (typeof allowDemoInProduction !== 'boolean') {
+    errors.push('allowDemoInProduction must be true or false.')
+  }
 
-  const declared = (config as { categories?: unknown }).categories ?? []
+  const declared =
+    (config as { categories?: unknown }).categories ??
+    SETTINGS.categories.default
   if (!Array.isArray(declared)) {
     errors.push(
       "categories must list the shop's own categories, e.g. categories: ['reviews']."
@@ -319,6 +387,7 @@ export function resolveShop(
         ok: true,
         shop: {
           demo,
+          ...(allowDemoInProduction === true && { allowDemoInProduction }),
           categories,
           own,
           options,

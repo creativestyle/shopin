@@ -12,6 +12,7 @@ export const descriptor = defineIntegration({
     'COMMERCETOOLS_API_URL',
     'COMMERCETOOLS_AUTH_URL',
   ],
+  secrets: ['COMMERCETOOLS_CLIENT_SECRET'],
   options: {},
   // commercetools' own sign-in: its customers live in the commercetools project
   requires: { commerce: 'commercetools' },

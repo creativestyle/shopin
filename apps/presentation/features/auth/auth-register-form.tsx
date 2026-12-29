@@ -16,7 +16,7 @@ import { RegisterRequestSchema } from '@core/contracts/auth/register'
 import { PASSWORD_RULE_VALUES } from '@core/contracts/core/password'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Toast, addToast } from '@/components/ui/toast'
+import { Toast } from '@/components/ui/toast'
 import { HttpError } from '@/lib/error-utils'
 import { revalidateDependentField } from '@/lib/form-utils'
 import { z } from 'zod'
@@ -98,10 +98,6 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
       return
     }
 
-    addToast({
-      type: 'success',
-      children: t('success'),
-    })
     onSuccess?.(response.emailToken)
   }
 

@@ -47,7 +47,9 @@
     "homepage": "Home",
     "logoHomeLink": "SHOPIN - Home",
     "close": "Close",
+    "goBack": "Go back",
     "searchPlaceholder": "What are you looking for?",
+    "search": "Search",
     "submitSearch": "Submit search",
     "searchKeyboardHint": "Use the arrow keys to move through suggestions and products.",
     "suggestions": "Suggestions",
@@ -68,6 +70,7 @@
     "hidePassword": "Hide password",
     "showPassword": "Show password",
     "viewAll": "View all",
+    "moreInformation": "More information",
     "temporaryEmailServiceNotice": "Button and link are temporary until email service provider is set up",
     "logoAlt": "Shopin logo",
     "navigation": "Navigation",
@@ -127,6 +130,7 @@
   },
   "userMenu": {
     "account": "Account",
+    "signedIn": "Signed in",
     "wishlist": "Wishlist",
     "cart": "Cart",
     "search": "Search"
@@ -138,6 +142,7 @@
       "loadMore": "Load more photos",
       "dialogTitle": "Image Gallery",
       "dialogDescription": "Browse through product images",
+      "openLightbox": "Open image in lightbox",
       "closeButtonAria": "Close gallery",
       "thumbnailAria": "Image {current} of {total}"
     },
@@ -334,7 +339,8 @@
         "emailNotVerified": "Please verify your email address before logging in. Check your inbox for a confirmation email.",
         "resendFailed": "Failed to resend verification email. Please try again.",
         "forbidden": "Access denied. Please refresh the page and try again.",
-        "internalServerError": "Internal server error"
+        "internalServerError": "Internal server error",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       },
       "resendButton": "Resend verification email",
       "resendPending": "Sending...",
@@ -365,7 +371,6 @@
       "termsTextSuffix": ".",
       "submitButton": "register for free",
       "submitting": "Registering...",
-      "success": "Registration successful",
       "successAndLoggedIn": "Registration successful. You have been automatically logged in.",
       "errors": {
         "firstNameRequired": "First name is required",
@@ -384,7 +389,8 @@
         "internalServerError": "An error occurred. Please try again later",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
         "registerFailed": "Registration failed",
-        "autoLoginFailed": "Registration successful, but automatic login failed. Please sign in manually."
+        "autoLoginFailed": "Registration successful, but automatic login failed. Please sign in manually.",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "registrationSuccess": {
@@ -411,7 +417,8 @@
         "unauthorized": "Invalid verification token",
         "forbidden": "Access denied. Please refresh the page and try again.",
         "internalServerError": "An error occurred. Please try again later",
-        "tooManyRequests": "Too many requests. Please wait a moment and try again."
+        "tooManyRequests": "Too many requests. Please wait a moment and try again.",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "forgotPassword": {
@@ -426,7 +433,8 @@
       "errors": {
         "forgotPasswordFailed": "Failed to send password reset email. Please try again.",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
-        "internalServerError": "An error occurred. Please try again later"
+        "internalServerError": "An error occurred. Please try again later",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "resetPassword": {
@@ -449,7 +457,8 @@
         "newPasswordMaxLength": "Password must be at most {max} characters",
         "newPasswordRequiresLetter": "Password must contain at least 1 letter",
         "tooManyRequests": "Too many requests. Please wait a moment and try again.",
-        "internalServerError": "An error occurred. Please try again later"
+        "internalServerError": "An error occurred. Please try again later",
+        "accountsUnavailable": "Customer accounts are not available in this shop."
       }
     },
     "myAccount": {
@@ -458,6 +467,7 @@
       "logout": "Logout",
       "logoutSuccess": "You have been logged out successfully.",
       "logoutError": "Logout failed. Please try again.",
+      "accountsUnavailable": "Customer accounts are not available in this shop.",
       "noCustomerData": "No customer data available.",
       "customerLoadError": "We couldn't load your account details.",
       "customerLoadRetry": "Try again",
@@ -863,7 +873,13 @@
     "paymentPending": "Your payment is being processed. Your order is placed as soon as the payment provider confirms it.",
     "paymentFailure": "Payment failed. Please try again.",
     "paymentUnconfirmed": "We haven't heard from the payment provider yet. If your payment goes through, your order is placed with nothing more for you to do.",
-    "paymentUnordered": "We received your payment, but your order could not be placed. You don't need to pay again: your payment is being refunded.",
+    "paymentUnordered": "We received your payment, but your order could not be placed. Your payment is being refunded.",
+    "orderRefused": {
+      "missingPrice": "An item in your cart has no price at the moment. Please remove it from your cart to order the rest.",
+      "missingTaxRate": "We can't calculate the tax for an item in your cart or for your delivery address. Please change your cart or the address.",
+      "cartChanged": "Your cart or its prices changed after you started the payment. Please check your cart.",
+      "alreadyOrdered": "This cart has already been ordered. You'll find the order in your email and your order history."
+    },
     "orderAlreadyExists": "This cart can no longer be paid for. If you have already paid, your order confirmation is in your email and your order history.",
     "steps": {
       "continueTo": "Continue to {step}",
@@ -916,6 +932,7 @@
       "privacyPolicy": "Privacy Policy"
     },
     "shippingSplitIncomplete": "Some items have no delivery address or delivery method yet. Please complete the shipping and delivery steps.",
+    "checkoutIncomplete": "{count, plural, one {Please complete this checkout step first: {steps}.} other {Please complete these checkout steps first: {steps}.}}",
     "quantityAboveStock": "Not enough in stock: {items}. Please change the quantity in your cart to continue.",
     "quantityAboveStockUnnamed": "Some items are not in stock in the quantity in your cart. Please change the quantity in your cart to continue."
   },

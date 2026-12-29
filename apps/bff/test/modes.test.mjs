@@ -9,6 +9,7 @@
 //   after sign-in, sign-out
 // - commerce on the mock and no search integration: search through the commerce's own product search, by a
 //   product's name or its search keywords in the request's language
+// - commerce on the mock: the store config offers sign-in exactly when the config serves auth
 // A case that needs the mock where the config serves a vendor is reported as skipped, with the categories it needs:
 // against the stand-ins it could only fail.
 import { after, before, test } from 'node:test'
@@ -124,6 +125,17 @@ test("capabilities report the config's default for every category", async () => 
     assert.equal(reason, 'credentials-rejected')
   }
 })
+
+test(
+  'the store config offers sign-in exactly when the config serves auth',
+  onTheMock('commerce'),
+  async () => {
+    const { body } = await request(app.getHttpServer())
+      .get('/bff/store-config')
+      .expect(200)
+    assert.equal(body.signIn, DEFAULTS.auth !== null)
+  }
+)
 
 /** A browser's cookie jar: the BFF's cookies are Secure, which supertest's agent does not send over http. */
 function browser() {

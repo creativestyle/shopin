@@ -27,7 +27,7 @@ export function MobileMenuButton({ navigationItems }: MobileMenuButtonProps) {
         onClick={() => setIsMobileMenuOpen(true)}
         aria-expanded={isMobileMenuOpen}
         aria-label={t('toggleMobileMenu')}
-        aria-haspopup='menu'
+        aria-haspopup='dialog'
       >
         <HamburgerMenuIcon className='size-5' />
       </Button>

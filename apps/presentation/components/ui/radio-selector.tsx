@@ -1,5 +1,6 @@
 'use client'
 import * as React from 'react'
+import { useTranslations } from 'next-intl'
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 import { RadioGroupItem } from '@/components/ui/radio-button'
 import { Label as UiLabel } from '@/components/ui/label'
@@ -47,7 +48,9 @@ export function RadioSelectorOption({
   invalid,
   className,
 }: RadioSelectorOptionProps) {
+  const t = useTranslations('common')
   const labelId = `${id}-label`
+  const infoId = `${id}-info`
   const hasLabel = Boolean(label)
   return (
     <label
@@ -85,11 +88,17 @@ export function RadioSelectorOption({
               </UiLabel>
               {labelInfo && (
                 <InfoPopover>
-                  <InfoPopoverTrigger>
+                  <InfoPopoverTrigger aria-labelledby={`${infoId} ${labelId}`}>
                     <InfoCircleIcon
                       className='-mt-0.5 size-6 shrink-0'
                       aria-hidden='true'
                     />
+                    <span
+                      id={infoId}
+                      className='sr-only'
+                    >
+                      {t('moreInformation')}
+                    </span>
                   </InfoPopoverTrigger>
                   <InfoPopoverContent title={String(label ?? '')}>
                     {labelInfo}

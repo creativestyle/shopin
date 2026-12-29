@@ -11,6 +11,14 @@ over the storefront before building. These notes are what each deploy needs from
    committed shop config has the demo off, so a pruned tree without this step carries no demo package and none of
    the other integrations the provider switch offers. `npm run use demo` writes the config, the workspaces and the
    apps' dependencies; prune and `npm ci` then work from those.
+   Before that command, add `allowDemoInProduction: true,` below the `demo` line of `config/shop/shopin.config.ts`:
+   the demo's BFF runs with `NODE_ENV=production` (step 3) and does not start without it. `npm run use demo` keeps the
+   key but never sets it. With GNU sed:
+
+   ```bash
+   sed -i 's/^  demo: .*/&\n  allowDemoInProduction: true,/' config/shop/shopin.config.ts
+   ```
+
 2. **Re-derive the overrides from this release.** The deployment replaces `apps/presentation/next.config.ts` (base
    path, build worker, image hosts) and `apps/presentation/app/layout.tsx` with its own copies. Each deploy of a new
    release starts those copies again from this release's files and applies the deployment's changes on top: a stale
@@ -38,3 +46,10 @@ over the storefront before building. These notes are what each deploy needs from
    config names. `"demo": false` means the build ran on the shop config (step 1 skipped); a wrong integration that
    `leftOut` does not explain means the deployed config is not the one meant. Then pick another integration in the storefront's `/setup` page: the provider switch must offer the
    others.
+5. **Let a stopped app finish.** The host sends SIGTERM and has to wait before it kills the app. The storefront needs
+   more than 10 seconds: it ends open requests after 10, and `docker stop` waits only 10 by default, so give it a
+   longer `--timeout`. The BFF has no limit of its own: wait longer than its slowest request. With commercetools the
+   cart recalculation alone can take 62 seconds (the "Slow" row in [failure-modes.md](failure-modes.md)), and starting
+   a payment makes more calls before and after it, so set a higher limit than that. SIGTERM has to reach the app
+   itself: run the built BFF with `node dist/main.js` in `apps/bff`, not with `npm run start:local`, because turbo
+   kills its tasks after 10 seconds however long the host waits.

@@ -208,15 +208,80 @@ describe('HttpErrorFilter', () => {
     })
   })
 
-  it('logs an exception whose status it answers as 500 by that status and its name', () => {
-    const { host, getStatus, request } = createHttpHostMock()
+  describe('client errors without an entry of their own', () => {
+    it.each<[number, string]>([
+      [405, 'Method Not Allowed'],
+      [410, 'Gone'],
+      [413, 'Payload Too Large'],
+      [415, 'Unsupported Media Type'],
+      [422, 'Unprocessable Entity'],
+      [423, 'Locked'],
+      [499, 'Client error'],
+    ])('answers %i with its status and a fixed message', (status, message) => {
+      const { host, getStatus, getJson, request } = createHttpHostMock()
 
-    new HttpErrorFilter().catch(new HttpException('gone', 410), host)
+      new HttpErrorFilter().catch(
+        new HttpException('cart abc123 of jane@x.test', status),
+        host
+      )
 
-    expect(getStatus()).toBe(500)
-    expect(request.__nestException).toEqual({
-      status: 500,
-      code: 'HttpException',
+      expect(getStatus()).toBe(status)
+      expect(getJson()).toEqual({ statusCode: status, message })
+      expect(request.__nestException).toEqual({ status, code: 'HttpException' })
+    })
+
+    it('forwards an allow-listed code on such a status', () => {
+      const { host, getJson } = createHttpHostMock()
+
+      new HttpErrorFilter().catch(
+        new HttpException({ code: 'INVALID_CURRENT_PASSWORD' }, 422),
+        host
+      )
+
+      expect(getJson()).toEqual({
+        statusCode: 422,
+        message: 'Unprocessable Entity',
+        code: 'INVALID_CURRENT_PASSWORD',
+      })
+    })
+
+    // The shape body-parser raises through Express before any controller
+    it.each<[number, string, string]>([
+      [413, 'PayloadTooLargeError', 'Payload Too Large'],
+      [415, 'UnsupportedMediaTypeError', 'Unsupported Media Type'],
+    ])(
+      'answers an Express %i with its status and logs it without frames',
+      (status, name, message) => {
+        const { host, getStatus, getJson, request } = createHttpHostMock()
+        const error = Object.assign(new Error('refused for jane@x.test'), {
+          name,
+          expose: true,
+          status,
+          statusCode: status,
+        })
+
+        new HttpErrorFilter().catch(error, host)
+
+        expect(getStatus()).toBe(status)
+        expect(getJson()).toEqual({ statusCode: status, message })
+        expect(request.__nestException).toEqual({ status, code: name })
+      }
+    )
+
+    it('answers a 5xx without an entry of its own as 500', () => {
+      const { host, getStatus, getJson, request } = createHttpHostMock()
+
+      new HttpErrorFilter().catch(new HttpException('x', 501), host)
+
+      expect(getStatus()).toBe(500)
+      expect(getJson()).toEqual({
+        statusCode: 500,
+        message: 'Internal server error',
+      })
+      expect(request.__nestException).toEqual({
+        status: 500,
+        code: 'HttpException',
+      })
     })
   })
 
@@ -377,6 +442,18 @@ describe('HttpErrorFilter', () => {
         upstream: { status: 403, code: 'insufficient_scope' },
       })
       expect(JSON.stringify(request.__nestException)).not.toContain('jane')
+    })
+
+    it('answers a raw platform error carrying a 4xx status as 500', () => {
+      const { host, getStatus } = createHttpHostMock()
+      const raw = Object.assign(new Error('x'), {
+        status: 422,
+        statusCode: 422,
+      })
+
+      new HttpErrorFilter().catch(raw, host)
+
+      expect(getStatus()).toBe(500)
     })
   })
 

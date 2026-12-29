@@ -26,7 +26,7 @@ export class ContentService extends BaseService {
     if (!data) {
       throw new Error('Content page not found')
     }
-    return ContentPageResponseSchema.parse(data)
+    return this.parseResponse(ContentPageResponseSchema, data)
   }
 
   async getHeader(

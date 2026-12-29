@@ -34,6 +34,7 @@ function createService(language: string, results: unknown[]) {
     totalPrice: { centAmount: 0, currencyCode: 'EUR', fractionDigits: 2 },
   }
   const client = {
+    inStoreKeyWithStoreKeyValue: (): unknown => client,
     me: () => ({
       carts: () => ({
         withId: () => ({

@@ -7,8 +7,14 @@
  *   integration, `@mock-psp` tests (they pay on the mock psp's page) when it
  *   uses another psp; `@local-only` tests (they need an outside test system) are
  *   skipped with a reason in CI; `@places-order` tests are skipped with a reason
- *   on a deployed stack unless E2E_ALLOW_ORDERS=1. All are reported as not run.
+ *   on a deployed stack unless E2E_ALLOW_ORDERS=1. `@sign-in` tests (they sign
+ *   in, register or open a sign-in or account page) are skipped with a reason in
+ *   a shop without sign-in (no auth line in its config), `@no-sign-in` tests in
+ *   a shop with sign-in. All are reported as not run.
+ * - A test that uses an account fixture without `@sign-in` fails, on every config.
  * - On the local mock stack, any browser request to an outside host fails the test.
+ * - Errors the browser logs are attached to the test's report, for its own
+ *   context and for a second browser (console-errors.ts).
  * - `faults` drives the fault proxy and resets it after the test.
  * - `mockInbox` reads the mail mock auth keeps; skipped on a deployed stack.
  * - `newAccount` registers an account the test signs in to itself.
@@ -38,7 +44,15 @@ import {
   SYNTHETIC_TRAFFIC_HEADERS,
   USES_EXTERNAL_STACK,
 } from '../../config'
-import { isMockRun, resolveIntegrations } from '../../stack/integration-choice'
+import {
+  collectConsoleErrors,
+  contextWithConsoleErrors,
+} from '../../console-errors'
+import {
+  isMockRun,
+  resolveIntegrations,
+  signsIn,
+} from '../../stack/integration-choice'
 import {
   bffApi,
   emptyCart,
@@ -58,12 +72,42 @@ export const MOCK_ONLY_TAG = '@mock-only'
 export const MOCK_PSP_TAG = '@mock-psp'
 export const LOCAL_ONLY_TAG = '@local-only'
 export const PLACES_ORDER_TAG = '@places-order'
+export const SIGN_IN_TAG = '@sign-in'
+export const NO_SIGN_IN_TAG = '@no-sign-in'
+
+/** Whether the run's shop offers sign-in: its config has an auth line. */
+export const SIGNS_IN = signsIn(INTEGRATIONS)
 
 /** Why a `@mock-psp` test is skipped on this psp; none on the mock psp. */
 export const mockPspSkip = (tags: string[], psp: string | undefined) =>
   tags.includes(MOCK_PSP_TAG) && psp !== 'mock'
     ? `mock-psp: not run on psp ${psp ?? 'none'}, only the mock psp's page pays here`
     : undefined
+
+/** Why a test is skipped in this shop: `@sign-in` without sign-in, `@no-sign-in` with it; none otherwise. */
+export const signInSkip = (tags: string[], signIn: boolean) => {
+  if (tags.includes(SIGN_IN_TAG) && !signIn) {
+    return 'sign-in: not run in a shop without sign-in (no auth integration)'
+  }
+  if (tags.includes(NO_SIGN_IN_TAG) && signIn) {
+    return 'no-sign-in: runs only in a shop without sign-in (no auth integration)'
+  }
+  return undefined
+}
+
+/**
+ * For a fixture that makes or signs in an account, before it does: fails a test
+ * without `@sign-in` (in a shop without sign-in it would fail, not skip), and
+ * skips a tagged one in a shop without sign-in. Playwright sets up the context's
+ * storage state before `tagGuard`, so the signed-in fixtures cannot leave it to that.
+ */
+function requireSignIn(testInfo: TestInfo) {
+  if (!testInfo.tags.includes(SIGN_IN_TAG)) {
+    throw new Error(`uses an account: tag this test ${SIGN_IN_TAG}`)
+  }
+  const reason = signInSkip(testInfo.tags, SIGNS_IN)
+  testInfo.skip(!!reason, reason)
+}
 
 const IS_CI = !!process.env.CI
 // Either URL alone already sends the run to a deployed shop (config.ts)
@@ -238,14 +282,18 @@ async function useDeviceContext(
     baseURL: STOREFRONT_URL,
     storageState,
   })
+  const attachErrors = collectConsoleErrors(context)
   const expectNoneBlocked = await blockOutsideRequests(context)
   await use(context)
+  await attachErrors(testInfo, 'console errors (second browser)')
   await cleanUpSession(context, testInfo)
   await context.close()
   expectNoneBlocked()
 }
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
+  context: contextWithConsoleErrors,
+
   tagGuard: [
     async ({}, use, testInfo) => {
       if (testInfo.tags.includes(MOCK_ONLY_TAG) && !isMockRun(INTEGRATIONS)) {
@@ -256,6 +304,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       }
       const pspSkip = mockPspSkip(testInfo.tags, INTEGRATIONS.serves.psp)
       testInfo.skip(!!pspSkip, pspSkip)
+      const signInSkipReason = signInSkip(testInfo.tags, SIGNS_IN)
+      testInfo.skip(!!signInSkipReason, signInSkipReason)
       if (testInfo.tags.includes(LOCAL_ONLY_TAG) && IS_CI) {
         testInfo.skip(
           true,
@@ -299,6 +349,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   /** The local stack's mock inbox; a deployed stack keeps it off, so the test is skipped there. */
   mockInbox: async ({ request }, use, testInfo) => {
+    requireSignIn(testInfo)
     testInfo.skip(
       USES_EXTERNAL_STACK,
       'needs the mock inbox of the local stack'
@@ -309,11 +360,13 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   },
 
   /** An account of its own, not signed in: for a guest who signs in later. */
-  newAccount: async ({ browser }, use) => {
+  newAccount: async ({ browser }, use, testInfo) => {
+    requireSignIn(testInfo)
     await use(await createAccount(browser, 'new'))
   },
 
-  signUpAccount: async ({ page }, use) => {
+  signUpAccount: async ({ page }, use, testInfo) => {
+    requireSignIn(testInfo)
     const account = accountDetails('signup')
     let registered = false
     page.on('response', (response) => {
@@ -401,7 +454,11 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   account: [
     async ({ browser }, use, workerInfo) => {
-      await use(await createAccount(browser, `worker${workerInfo.workerIndex}`))
+      const label = `worker${workerInfo.workerIndex}`
+      // In a shop without sign-in every test that signs in skips (signedInState): no account to register
+      await use(
+        SIGNS_IN ? await createAccount(browser, label) : accountDetails(label)
+      )
     },
     { scope: 'worker' },
   ],
@@ -417,7 +474,8 @@ export const signedInTest = test.extend<{
   signedInState: StorageState
   emptyCustomerCart: void
 }>({
-  signedInState: async ({ browser, account }, use) => {
+  signedInState: async ({ browser, account }, use, testInfo) => {
+    requireSignIn(testInfo)
     await use(await signIn(browser, account))
   },
   storageState: async ({ signedInState }, use) => {
@@ -432,7 +490,8 @@ export const freshAccountTest = test.extend<{
   signedInState: StorageState
   emptyCustomerCart: void
 }>({
-  freshAccount: async ({ browser }, use) => {
+  freshAccount: async ({ browser }, use, testInfo) => {
+    requireSignIn(testInfo)
     await use(await createAccount(browser, 'fresh'))
   },
   signedInState: async ({ browser, freshAccount }, use) => {

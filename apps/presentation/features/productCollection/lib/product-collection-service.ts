@@ -72,6 +72,6 @@ export class ProductCollectionService extends BaseService {
         ...cacheOptions,
       }
     )
-    return ProductCollectionPageResponseSchema.parse(data)
+    return this.parseResponse(ProductCollectionPageResponseSchema, data)
   }
 }

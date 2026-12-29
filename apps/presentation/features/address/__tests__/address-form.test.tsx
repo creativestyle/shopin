@@ -89,6 +89,44 @@ describe('AddressForm', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
+  const addressField = (field: string) =>
+    screen.getByRole('textbox', {
+      name: new RegExp(`^${NS}\\.fields\\.${field}\\*?$`),
+    })
+
+  it.each([
+    ['firstName', 'given-name'],
+    ['lastName', 'family-name'],
+    ['streetName', 'address-line1'],
+    ['additionalStreetInfo', 'address-line2'],
+    ['postalCode', 'postal-code'],
+    ['city', 'address-level2'],
+    ['email', 'email'],
+  ])('gives %s the autofill token %s', async (field, token) => {
+    const { user } = renderForm()
+    await user.click(
+      screen.getByRole('button', { name: `${NS}.additionalAddressLine` })
+    )
+
+    expect(addressField(field)).toHaveAttribute('autocomplete', token)
+  })
+
+  it('gives the house number no autofill token, so it never claims line 2', () => {
+    renderForm()
+
+    expect(addressField('streetNumber')).not.toHaveAttribute('autocomplete')
+  })
+
+  it('gives the country select the autofill token country', () => {
+    renderForm()
+
+    // The native select Radix renders for the form, where autofill writes the code
+    expect(document.querySelector('form select')).toHaveAttribute(
+      'autocomplete',
+      'country'
+    )
+  })
+
   it('labels the salutation radio group', () => {
     renderForm()
 
