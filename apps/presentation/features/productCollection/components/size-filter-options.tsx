@@ -33,12 +33,13 @@ export function SizeFilterOptions({
           <button
             key={term.term}
             type='button'
+            aria-pressed={isSelected}
             onClick={() => onToggle(facetName, term.term)}
             className={cn(
               'flex h-10 min-w-12 cursor-pointer items-center justify-center rounded border px-3 text-sm transition-all',
               isSelected
                 ? 'border-2 border-gray-950 bg-white font-medium text-gray-950'
-                : 'border-gray-200 text-gray-700 hover:scale-[1.02] hover:border-gray-950'
+                : 'border-gray-400 text-gray-700 hover:scale-[1.02] hover:border-gray-950'
             )}
           >
             {term.label}
@@ -49,7 +50,7 @@ export function SizeFilterOptions({
         <button
           type='button'
           onClick={() => setIsExpanded(true)}
-          className='flex h-10 cursor-pointer items-center justify-center rounded border border-dashed border-gray-300 px-3 text-sm text-gray-500 hover:border-gray-950 hover:text-gray-700'
+          className='flex h-10 cursor-pointer items-center justify-center rounded border border-dashed border-gray-400 px-3 text-sm text-gray-500 hover:border-gray-950 hover:text-gray-700'
         >
           {t('filters.sizeShowMore' as Parameters<typeof t>[0], {
             count: terms.length - SIZE_FILTER_MAX,

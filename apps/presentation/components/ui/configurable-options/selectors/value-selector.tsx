@@ -47,7 +47,7 @@ export const ValueSelector: React.FC<ValueSelectorProps> = ({
                 'flex h-10 min-w-16 cursor-pointer items-center justify-center lord-of-the-focus-ring rounded border px-4 py-2 text-sm font-normal transition-all',
                 isSelected
                   ? 'border-2 border-gray-950 bg-white text-gray-950'
-                  : 'border-gray-100 text-gray-700 hover:scale-[1.02] hover:border-gray-950 hover:shadow-sm',
+                  : 'border-gray-400 text-gray-700 hover:scale-[1.02] hover:border-gray-950 hover:shadow-sm',
                 opt.outOfStock && 'text-gray-500 line-through',
                 opt.disabled &&
                   'cursor-not-allowed border-gray-100 bg-gray-100 text-gray-500'

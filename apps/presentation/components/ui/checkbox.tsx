@@ -28,7 +28,7 @@ function Checkbox({
       aria-describedby={effectiveDescribedBy || undefined}
       className={cn(
         'peer size-5 shrink-0 appearance-none rounded',
-        'border border-gray-300',
+        'border border-gray-400',
         'cursor-pointer bg-white outline-none',
         'transition-colors duration-150',
         'hover:border-gray-900',

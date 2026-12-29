@@ -52,7 +52,7 @@ export function LanguageTrigger({
         'flex items-center lord-of-the-focus-ring rounded-lg transition-colors hover:bg-gray-100',
         {
           'gap-1 p-1': variant === 'compact',
-          'gap-2 border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900':
+          'gap-2 border border-gray-400 px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900':
             variant === 'labeled',
         }
       )}

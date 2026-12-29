@@ -13,16 +13,17 @@
   /* ===== SEMANTIC COLORS ===== */
   --color-success: #15803d;
   --color-warning: #f97316;
-  --color-error: #dc2626;
-  --color-info: #3b82f6;
+  --color-error: #d92323;
+  --color-info: #1e6ff5;
 
   /* ===== NEUTRAL SCALE ===== */
+  /* On gray-100, gray-400 meets 3:1 (edges of controls) and gray-500 4.5:1 (text) */
   --color-gray-50: #f9fafb;
   --color-gray-100: #f3f4f6;
   --color-gray-200: #e5e7eb;
   --color-gray-300: #d1d5db;
-  --color-gray-400: #9ca3af;
-  --color-gray-500: #6b7280;
+  --color-gray-400: #858e9d;
+  --color-gray-500: #69707e;
   --color-gray-600: #4b5563;
   --color-gray-700: #374151;
   --color-gray-800: #1f2937;
@@ -40,7 +41,7 @@
   --color-orange-600: #ea580c;
   --color-red-200: #fecaca;
   --color-red-400: #f87171;
-  --color-red-600: #dc2626;
+  --color-red-600: #d92323;
   --color-red-700: #b91c1c;
   --color-sky-100: #e0f2fe;
   --color-white: #ffffff;

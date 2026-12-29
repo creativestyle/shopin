@@ -54,7 +54,7 @@ function Slider({
           aria-valuetext={
             value && formatValueText ? formatValueText(thumbValue) : undefined
           }
-          className='block size-4 rounded-full border border-gray-300 bg-white shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50'
+          className='block size-4 rounded-full border border-gray-400 bg-white shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50'
         />
       ))}
     </SliderPrimitive.Root>

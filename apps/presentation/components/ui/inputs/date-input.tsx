@@ -88,7 +88,7 @@ function DateInput({
             <span className='invisible text-base/normal font-normal'>
               {currentValue}
             </span>
-            <span className='text-base/normal font-normal text-gray-400'>
+            <span className='text-base/normal font-normal text-gray-500'>
               {overlayText}
             </span>
           </div>

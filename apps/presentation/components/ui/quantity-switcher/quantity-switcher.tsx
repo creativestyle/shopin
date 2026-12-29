@@ -65,7 +65,7 @@ export function QuantitySwitcher({
   return (
     <div
       className={cn(
-        'relative w-25 rounded-full border border-solid border-gray-300 transition-colors',
+        'relative w-25 rounded-full border border-solid border-gray-400 transition-colors',
         {
           'bg-gray-100': disabled,
           'bg-gray-50 hover:border-gray-700': !disabled,

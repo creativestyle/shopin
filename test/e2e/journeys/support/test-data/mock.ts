@@ -19,6 +19,8 @@ const MOCK_BROWSE = {
   navigationItem: 'Beauty',
   categoryPath: '/c/beauty-0',
   filter: { facet: 'Brand', option: 'Nike' },
+  // The toolbar offers the first three facets: color, size and material
+  dropdownFacet: 'Size',
   productName: 'Oriental Cotton Computer',
 }
 

@@ -44,7 +44,7 @@ export const ThumbnailSelector: React.FC<ThumbnailSelectorProps> = ({
               'relative lord-of-the-focus-ring rounded border p-0.5 transition-all',
               selected
                 ? 'border-1 border-gray-950'
-                : 'cursor-pointer border-transparent hover:border-gray-300 hover:shadow-sm',
+                : 'cursor-pointer border-transparent hover:border-gray-400 hover:shadow-sm',
               {
                 'cursor-not-allowed opacity-40': opt.disabled,
               }

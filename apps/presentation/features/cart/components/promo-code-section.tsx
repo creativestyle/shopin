@@ -206,7 +206,7 @@ export function PromoCodeSection({
                     feedback?.type === 'error' ? errorId : undefined
                   }
                   // Inset ring: the accordion content clips overflow, so an outset ring is cut off.
-                  className='h-12 rounded-full py-0 placeholder-gray-400 data-[keyboard-focus]:ring-offset-0 data-[keyboard-focus]:ring-inset'
+                  className='h-12 rounded-full py-0 placeholder-gray-500 data-[keyboard-focus]:ring-offset-0 data-[keyboard-focus]:ring-inset'
                   onChange={(event) => {
                     setCode(event.target.value)
                     if (feedback) {

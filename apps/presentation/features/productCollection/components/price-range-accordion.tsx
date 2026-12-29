@@ -120,7 +120,7 @@ export function PriceRangeAccordion({
             onCommit={() => commitTyped('min')}
             {...inputProps}
           />
-          <div className='mt-5 text-gray-400'>—</div>
+          <div className='mt-5 text-gray-500'>—</div>
           <PriceInput
             id={maxId}
             label={maxLabel}
@@ -170,7 +170,7 @@ function PriceInput({
         {label}
         <span className='sr-only'> ({currency})</span>
       </label>
-      <div className='flex items-center rounded border border-gray-300 focus-within:ring-2 focus-within:ring-gray-950 focus-within:ring-offset-2'>
+      <div className='flex items-center rounded border border-gray-400 focus-within:ring-2 focus-within:ring-gray-950 focus-within:ring-offset-2'>
         <span
           aria-hidden
           className='pl-3 text-sm text-gray-500'

@@ -117,7 +117,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot='dialog-close'
-            className='fixed top-4 right-4 flex size-8 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white shadow-[0_2px_2px_0_rgba(0,0,0,0.05)] transition hover:ring-3 hover:ring-gray-200/50 focus:shadow-none focus:ring-3 focus:ring-gray-200/50 focus:outline-hidden md:size-12'
+            className='fixed top-4 right-4 flex size-8 cursor-pointer items-center justify-center rounded-full border border-gray-400 bg-white shadow-[0_2px_2px_0_rgba(0,0,0,0.05)] transition hover:ring-3 hover:ring-gray-200/50 focus:shadow-none focus:ring-3 focus:ring-gray-200/50 focus:outline-hidden md:size-12'
           >
             <CloseIcon
               aria-hidden='true'

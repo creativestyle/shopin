@@ -45,6 +45,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     >
       <Link
         href={href}
+        data-stretched-link
         className='absolute inset-0 z-2 lord-of-the-focus-ring'
         aria-label={t('linkAriaLabel', { name: data.name })}
         {...props}

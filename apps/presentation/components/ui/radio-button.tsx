@@ -67,7 +67,7 @@ function RadioGroupItem({
       aria-describedby={effectiveDescribedBy || undefined}
       className={cn(
         'group peer size-5 shrink-0 -translate-y-0.5 rounded-full border-2 outline-none',
-        'border-gray-300',
+        'border-gray-400',
         'cursor-pointer bg-white',
         'transition-colors duration-150',
         'hover:border-gray-950',

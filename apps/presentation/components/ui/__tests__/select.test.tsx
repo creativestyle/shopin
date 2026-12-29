@@ -47,6 +47,24 @@ describe('SelectRoot', () => {
   })
 
   describe('SelectTrigger', () => {
+    it('darkens its border to gray-950 on keyboard focus, 6:1 against the gray-400 at rest', () => {
+      render(
+        <SelectRoot>
+          <SelectTrigger label='Country'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value='de'>Germany</SelectItem>
+          </SelectContent>
+        </SelectRoot>
+      )
+
+      expect(screen.getByRole('combobox')).toHaveClass(
+        'border-gray-400',
+        'focus-visible:border-gray-950'
+      )
+    })
+
     it('renders with label', () => {
       render(
         <SelectRoot>

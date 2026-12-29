@@ -49,7 +49,7 @@ export function CustomerServiceBlock({
       {customerService.contactUs && (
         <CmsLink
           link={customerService.contactUs}
-          className='inline-flex w-fit items-center gap-2 rounded-xl border border-gray-300 bg-transparent px-4 py-3 shadow-sm transition-colors hover:border-gray-400'
+          className='inline-flex w-fit items-center gap-2 rounded-xl border border-gray-400 bg-transparent px-4 py-3 shadow-sm transition-colors hover:border-gray-500'
         >
           <span className='text-sm leading-normal font-medium text-gray-900'>
             {customerService.contactUs.label}
