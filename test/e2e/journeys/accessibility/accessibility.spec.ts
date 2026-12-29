@@ -1,17 +1,19 @@
 /**
  * Accessibility: axe's WCAG 2.2 A and AA rules on the key pages, the not-found
- * page among them, and with the main menu, the search and the add-to-cart sheet
- * open. Any violation fails.
+ * page among them, with the main menu, the search and the add-to-cart sheet
+ * open, and with a form showing a field's error. Any violation fails.
  */
 
 import { expectNoAccessibilityViolations } from '../support/a11y'
 import { addProductToCart, prepareCheckout } from '../support/checkout'
 import { expect, test } from '../support/fixtures'
 import {
+  addressForm,
   addToCartDialog,
   authPages,
   cartPage,
   checkoutPages,
+  expectEmailFormatError,
   findProductUrl,
   notFoundPage,
   openMainMenu,
@@ -20,9 +22,16 @@ import {
   productList,
   productPage,
   searchPopup,
+  sendInvalidEmail,
+  sendSignInForm,
   typeInSearch,
 } from '../support/pages'
-import { ROUTES, TEST_DATA } from '../support/test-data'
+import {
+  INVALID_EMAIL,
+  newPassword,
+  ROUTES,
+  TEST_DATA,
+} from '../support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
 
@@ -85,6 +94,40 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
     async ({ page }) => {
       await openRoute(page, ROUTES.signIn)
       await expect(authPages.signInButton(page)).toBeVisible()
+
+      await expectNoAccessibilityViolations(page)
+    }
+  )
+
+  test(
+    'the billing step showing an e-mail error breaks no rule',
+    { tag: TAGS },
+    async ({ page }) => {
+      await prepareCheckout(page)
+      await openRoute(page, ROUTES.checkoutStep('billing'))
+      const email = addressForm.field(
+        checkoutPages.activeStep(page, 'billing'),
+        'email'
+      )
+      await sendInvalidEmail(email)
+      await expectEmailFormatError(email)
+
+      await expectNoAccessibilityViolations(page)
+    }
+  )
+
+  test(
+    'the sign-in page showing an e-mail error breaks no rule',
+    { tag: [...TAGS, '@sign-in'] },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.signIn)
+      await sendSignInForm(page, {
+        email: INVALID_EMAIL,
+        password: newPassword(),
+      })
+      await expectEmailFormatError(
+        authPages.field(page, 'account.signIn.emailLabel')
+      )
 
       await expectNoAccessibilityViolations(page)
     }

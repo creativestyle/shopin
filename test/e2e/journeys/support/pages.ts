@@ -9,6 +9,7 @@ import {
   type BrowserContext,
   type Locator,
   type Page,
+  type Request,
   type Response,
 } from '@playwright/test'
 import {
@@ -38,6 +39,7 @@ import {
 import {
   ADDRESS_LINES,
   addressLines,
+  INVALID_EMAIL,
   ROUTES,
   TEST_DATA,
   type Address,
@@ -721,27 +723,28 @@ async function sendsToBff(
   return request
 }
 
-/** Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS. */
+/** Runs `act` and checks no request (`method` to a route ending in `route`) is sent meanwhile or within NO_REQUEST_WINDOW_MS after it. */
 export async function sendsNoBffRequest(
   page: Page,
   method: 'POST' | 'PUT' | 'DELETE',
   route: string,
   act: () => Promise<void>
 ) {
-  const sent = page
-    .waitForRequest(
-      (request) =>
-        request.method() === method &&
-        new URL(request.url()).pathname.endsWith(route),
-      // A fixed wait: no request has no state to wait for; the token read and the write take far less on the stack
-      { timeout: NO_REQUEST_WINDOW_MS }
-    )
-    .then(
-      (request) => request.url(),
-      () => undefined
-    )
+  const sent: string[] = []
+  const watch = (request: Request) => {
+    if (
+      request.method() === method &&
+      new URL(request.url()).pathname.endsWith(route)
+    ) {
+      sent.push(request.url())
+    }
+  }
+  page.on('request', watch)
   await act()
-  expect(await sent, `a ${method} ${route} request`).toBeUndefined()
+  // A fixed wait: no request has no state to wait for; the token read and the write take far less on the stack
+  await page.waitForTimeout(NO_REQUEST_WINDOW_MS)
+  page.off('request', watch)
+  expect(sent, `${method} ${route} requests`).toEqual([])
 }
 
 /** How long sendsNoBffRequest() watches for a request that should not come. */
@@ -2335,12 +2338,25 @@ export async function fillAddressForm(
   )
 }
 
-/** Checks an e-mail field is marked invalid and described by the message showing the expected format. */
+/** Fills an e-mail field with an address that misses its @ and sends its form with Enter. */
+export async function sendInvalidEmail(email: Locator) {
+  await email.fill(INVALID_EMAIL)
+  // Enter never leaves the field: only the submit can show the message, and the browser's own check would stop it
+  await email.press('Enter')
+}
+
+/** Checks an e-mail field is marked invalid and described by the message showing the expected format, which an alert announces. */
 export async function expectEmailFormatError(field: Locator) {
   await expect(field).toHaveAttribute('aria-invalid', 'true')
   await expect(field).toHaveAccessibleDescription(
     t('common.errors.emailInvalid')
   )
+  await expect(
+    field
+      .page()
+      .getByRole('alert')
+      .filter({ hasText: t('common.errors.emailInvalid') })
+  ).toBeVisible()
 }
 
 /** Reads the total the checkout summary shows, to compare it with the order's later. */

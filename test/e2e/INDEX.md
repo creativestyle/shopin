@@ -18,6 +18,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - the cart with a line breaks no rule
   - the billing step of checkout breaks no rule
   - the sign-in page breaks no rule
+  - the billing step showing an e-mail error breaks no rule
+  - the sign-in page showing an e-mail error breaks no rule
   - the open main menu breaks no rule
   - the open search with suggestions breaks no rule
   - the open add-to-cart sheet breaks no rule
@@ -460,7 +462,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectReducedBelowEarlier(page)` — Checks the product page's reduced price is below its earlier, struck-through price.
 - `pickOtherVariant(page, stock)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id. Picks an option in stock, or one named out of stock with `stock: 'outOfStock'`.
 - `sendsToBff(page, method, route, act)` _(this file only)_ — Runs `act` and checks the BFF answered the first request it sends (`method` to a route ending in `route`); returns that request.
-- `sendsNoBffRequest(page, method, route, act)` — Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS.
+- `sendsNoBffRequest(page, method, route, act)` — Runs `act` and checks no request (`method` to a route ending in `route`) is sent meanwhile or within NO_REQUEST_WINDOW_MS after it.
 - `addToBasket(page, variantId, locale)` — Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant.
 - `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
 - `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
@@ -559,7 +561,8 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `addressForm`: `field`, `country`, `countryOption` — The address form inside `scope`: its text fields by their keys under `address.form.fields`, and the country select.
 - `fillAddressFields(scope, fields)` — Fills these text fields of the address form inside `scope`, by their keys under `address.form.fields`.
 - `fillAddressForm(scope, email, address)` — Fills the address form inside `scope` with the test-data address (or `address`) and the e-mail.
-- `expectEmailFormatError(field)` — Checks an e-mail field is marked invalid and described by the message showing the expected format.
+- `sendInvalidEmail(email)` — Fills an e-mail field with an address that misses its @ and sends its form with Enter.
+- `expectEmailFormatError(field)` — Checks an e-mail field is marked invalid and described by the message showing the expected format, which an alert announces.
 - `readSummaryTotal(page)` _(this file only)_ — Reads the total the checkout summary shows, to compare it with the order's later.
 - `orderHistoryPage`: `list`, `orders`, `order`, `viewOrder`, `orderAgain`, `filters`, `orderNumberFilter`, `searchOrders` — The account's order list, newest first; each order is named by its number.
 - `filterOrdersByNumber(page, orderNumber)` — Filters the open order list by an order number and waits for the URL to carry it.
