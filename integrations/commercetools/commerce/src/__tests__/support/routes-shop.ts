@@ -11,6 +11,7 @@ import {
   FAKE_ENV,
   serveFakeCommercetools,
   type FakeCustomer,
+  type FakeGroupDiscount,
   type FakeStore,
 } from './fake-commercetools'
 
@@ -77,14 +78,16 @@ Server.prototype.listen = function (...args) {
 }`
 )}`
 
-/** The built BFF over a fake project with these stores and customers; its environment names no other vendor. */
+/** The built BFF over a fake project with these stores, customers and discount; its environment names no other vendor. */
 export async function startShop(
   fakeStores: FakeStore[],
-  customers: FakeCustomer[] = []
+  customers: FakeCustomer[] = [],
+  groupDiscount?: FakeGroupDiscount
 ) {
   const fake = await serveFakeCommercetools({
     ...assortmentWorld(...fakeStores),
     customers,
+    groupDiscount,
   })
   const key = () => randomBytes(32).toString('base64')
   const output: string[] = []

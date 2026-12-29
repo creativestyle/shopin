@@ -166,7 +166,7 @@ What else the project lacks is named in one error before any test runs. The gues
 
 ### Store assortment through the BFF routes
 
-`npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections, and the [customer groups](#customer-groups) of a signed-in member and a guest. It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock. The customer groups part is also skipped without the commercetools sign-in (`auth`).
+`npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections, the [customer groups](#customer-groups) of a signed-in member and a guest, and that a group's cart discount shows on a member's cart only (the fake grants it by the customer's group and reads no cart predicate). It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock. The customer groups part is also skipped without the commercetools sign-in (`auth`).
 
 ## Customer groups
 

@@ -205,6 +205,14 @@ export interface FakeCustomer {
   groups: string[]
 }
 
+/** A cart discount on the total, limited to the customers assigned to `group` */
+export interface FakeGroupDiscount {
+  id: string
+  name: Localized
+  centAmount: number
+  group: string
+}
+
 /** What the fake project holds; a store it does not hold is read as one without selections */
 export interface FakeWorld {
   categories: FakeCategory[]
@@ -212,6 +220,7 @@ export interface FakeWorld {
   tailorings: FakeTailoring[]
   stores: FakeStore[]
   customers?: FakeCustomer[]
+  groupDiscount?: FakeGroupDiscount
 }
 
 /** Three shirts with their tailorings in the FAKE_STORES, no store with selections: what the contract reads */
@@ -675,6 +684,24 @@ const customerReads = (customer: FakeCustomer): Record<string, unknown> => ({
   },
 })
 
+/** The group's discount on a cart of `customer`, as commercetools answers it: its name only when expanded */
+const groupDiscountOf = (
+  { groupDiscount: discount }: FakeWorld,
+  customer: FakeCustomer | undefined,
+  url: URL
+) => {
+  if (!discount || !customer?.groups.includes(discount.group)) {
+    return {}
+  }
+  const { id, name, centAmount } = discount
+  const discountedAmount = money(centAmount)
+  const path = 'discountOnTotalPrice.includedDiscounts[*].discount'
+  const obj = url.searchParams.getAll('expand').includes(path) && { name }
+  const reference = { typeId: 'cart-discount', id, ...(obj && { obj }) }
+  const includedDiscounts = [{ discount: reference, discountedAmount }]
+  return { discountOnTotalPrice: { discountedAmount, includedDiscounts } }
+}
+
 const statusOf = (method: string, path: string) =>
   method === 'POST' && path.endsWith('/carts') ? 201 : 200
 
@@ -720,11 +747,12 @@ export function fakeCommercetools(world: FakeWorld = DEFAULT_WORLD) {
       customerId: customer?.id,
     })
     try {
-      const found =
-        (request.method === 'GET' &&
-          customer &&
-          customerReads(customer)[path.replace(IN_STORE, '')]) ||
-        answer(request.method, path, url, body)
+      const found = (request.method === 'GET' &&
+        customer &&
+        customerReads(customer)[path.replace(IN_STORE, '')]) || {
+        ...(answer(request.method, path, url, body) as object),
+        ...(CARTS.test(path) && groupDiscountOf(world, customer, url)),
+      }
       return request.method === 'HEAD'
         ? new Response(null, { status: 200 })
         : Response.json(found, { status: statusOf(request.method, path) })

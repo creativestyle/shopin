@@ -2,6 +2,7 @@
 // project. Run with `npm run test:routes`, as commercetools-assortment.routes.ts.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import type { CartResponse } from '@core/contracts/cart/cart'
 import {
   endShop,
   shopper,
@@ -15,6 +16,17 @@ const MEMBER = {
   email: 'member@example.com',
   groups: ['group-members', 'group-staff'],
 }
+const OTHER_CUSTOMER = {
+  id: 'customer-2',
+  email: 'other@example.com',
+  groups: ['group-staff'],
+}
+const DISCOUNT = {
+  id: 'discount-1',
+  name: { 'en-US': 'Members save 5' },
+  centAmount: 500,
+  group: 'group-members',
+}
 
 describe(
   'customer groups through the BFF routes',
@@ -22,18 +34,18 @@ describe(
   () => {
     let shop: Shop
     before(async () => {
-      shop = await startShop([], [MEMBER])
+      shop = await startShop([], [MEMBER, OTHER_CUSTOMER], DISCOUNT)
     })
     after(() => endShop(shop))
 
-    const signedInMember = async () => {
-      const member = shopper(shop, 'en-US')
-      const { status } = await member.post('/auth/login', {
-        email: MEMBER.email,
+    const signedIn = async ({ email }: typeof MEMBER) => {
+      const customer = shopper(shop, 'en-US')
+      const { status } = await customer.post('/auth/login', {
+        email,
         password: 'Secret123!',
       })
       assert.equal(status, 200)
-      return member
+      return customer
     }
 
     /** The customer whose token created each cart since `from`, undefined for none */
@@ -44,7 +56,7 @@ describe(
         .map((r) => r.customerId)
 
     it("names a signed-in member's groups", async () => {
-      const response = await (await signedInMember()).get('/customer/me')
+      const response = await (await signedIn(MEMBER)).get('/customer/me')
 
       const { id, customerGroupIds } = (await response.json()) as Record<
         string,
@@ -65,7 +77,7 @@ describe(
     })
 
     it("creates a member's cart for that customer, and a guest's for none", async () => {
-      const member = await signedInMember()
+      const member = await signedIn(MEMBER)
       const from = shop.fake.requests.length
 
       assert.equal((await member.addToCart('prod-1')).status, 201)
@@ -75,6 +87,26 @@ describe(
       )
 
       assert.deepEqual(cartCustomers(from), [MEMBER.id, undefined])
+    })
+
+    it("shows the group's cart discount on a member's cart, not on a guest's or another customer's", async () => {
+      /** Name and cents of each discount on the cart the shopper reads after adding a product */
+      const discounts = async (customer: ReturnType<typeof shopper>) => {
+        assert.equal((await customer.addToCart('prod-1')).status, 201)
+        const response = await customer.get('/cart')
+        const cart = (await response.json()) as CartResponse
+        assert.ok(cart.id)
+        return cart.discounts?.map((d) => ({
+          name: d.name,
+          cents: d.amount.regularPriceInCents,
+        }))
+      }
+
+      assert.deepEqual(await discounts(await signedIn(MEMBER)), [
+        { name: 'Members save 5', cents: 500 },
+      ])
+      assert.equal(await discounts(shopper(shop, 'en-US')), undefined)
+      assert.equal(await discounts(await signedIn(OTHER_CUSTOMER)), undefined)
     })
   }
 )
