@@ -76,6 +76,11 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a new password answering 404 says customer accounts are not available, without technical detail
   - sign-out answering 404 says customer accounts are not available, without technical detail
 
+#### journeys/auth/wrong-password.spec.ts
+
+- **Wrong password**
+  - with a guest cart, a wrong password is announced from the form’s alert region, focus stays on sign-in and the cart is kept
+
 #### journeys/browse/browse-to-cart.spec.ts
 
 - **Browse to cart**
@@ -461,6 +466,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `pickOtherVariant(page, stock)` — Picks a variant other than the one the product page shows, through its options, and waits for the page to show it. Returns the new variant's id. Picks an option in stock, or one named out of stock with `stock: 'outOfStock'`.
 - `sendsToBff(page, method, route, act)` _(this file only)_ — Runs `act` and checks the BFF answered the first request it sends (`method` to a route ending in `route`); returns that request.
 - `sendsNoBffRequest(page, method, route, act)` — Runs `act` and checks it sends no request (`method` to a route ending in `route`) within NO_REQUEST_WINDOW_MS.
+- `announcesInMountedRegion(page, message, act)` — Runs `act` and checks `message` then shows in an alert region the main content held before, the same element and not one mounted again: `act` adds none, as a region inserted together with its text is often not read out.
 - `addToBasket(page, variantId, locale)` — Adds the shown variant to the cart; with `variantId`, checks the storefront asked the BFF for exactly that variant.
 - `cartLines`: `all`, `product`, `quantity` — Lines of a cart shown inside `scope` (the add-to-cart sheet or the cart page), each found by its quantity control.
 - `readCartLineNamesIn(scope, count)` _(this file only)_ — Checks the cart shown inside `scope` has `count` lines and returns their product names, as the cart shows them.
@@ -514,7 +520,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectWishlist(page, names)` — Opens the wishlist and checks it holds exactly these products.
 - `removeFromWishlist(page, name)` — Takes a product off the open wishlist with its heart and waits for its card to go.
 - `addWishlistItemToCart(page, name)` — Adds a product of the open wishlist to the cart from its card.
-- `authPages`: `signInButton`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`, `passwordReset`, `accountsUnavailable`, `resetPasswordButton`
+- `authPages`: `signInButton`, `invalidCredentials`, `signUpButton`, `sendResetLinkButton`, `field`, `acceptTerms`, `confirmEmail`, `emailVerified`, `passwordReset`, `accountsUnavailable`, `resetPasswordButton`
 - `sendSignUpForm(page, account)` — Fills and sends the sign-up form, terms accepted.
 - `register(page, account)` — Fills and sends the sign-up form and waits for the page asking to confirm the e-mail.
 - `registerAndConfirm(page, account)` — Fills and sends the sign-up form, then follows the e-mail confirmation to sign-in.

@@ -5,6 +5,7 @@ What the commercetools parts ([commerce](../commerce/README.md), [auth](../auth/
 - `CommercetoolsCoreModule`: provides `ServerClientService`, the server-side commercetools client (client-credentials flow). Every part imports this module, so they share one client and one token.
 - `createTokenClient`: a client that acts with an access token the caller already has (a customer's or an anonymous session's).
 - `isDuplicateEmailError`: tells a commercetools "email already taken" error (`DuplicateField` on `email`) from other errors.
+- `isInvalidCredentialsError`: tells a sign-in through the API (`login`, `me/login`) refused for a wrong e-mail or password (`InvalidCredentials`) from other errors.
 - `Client`: the commercetools API builder type.
 
 ## Environment Variables

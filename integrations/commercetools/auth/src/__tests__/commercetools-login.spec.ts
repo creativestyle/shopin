@@ -1,9 +1,10 @@
-import { describe, it, beforeEach, mock } from 'node:test'
+import { describe, it, beforeEach, mock, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { ForbiddenException } from '@nestjs/common'
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common'
 import { CommercetoolsErrorMatcher, CommercetoolsLoginService } from '..'
+import { OAuthTokenService } from '../services/oauth-token.service'
 
 /** What the token clients did: whose token, and the guest cart merges (me().login() with the guest's token). */
 const calls = {
@@ -12,6 +13,17 @@ const calls = {
   signInModes: [] as unknown[],
 }
 let customer = { id: 'ct-1', email: 'ada@example.com', isEmailVerified: true }
+/** What the guest cart's sign-in (me().login()) fails with instead of taking the cart over. */
+let mergeRefusal: unknown
+
+/** commercetools' answer to a password grant with a wrong password, or an e-mail it does not know. */
+const WRONG_PASSWORD = {
+  statusCode: 400,
+  message: 'Customer account with the given credentials not found.',
+  errors: [{ code: 'invalid_customer_account_credentials' }],
+  error: 'invalid_customer_account_credentials',
+  error_description: 'Customer account with the given credentials not found.',
+}
 
 /**
  * The package's index re-exports createTokenClient as a non-configurable getter; that getter reads the export of the
@@ -39,6 +51,9 @@ mock.method(
             execute: async () => {
               calls.merges += 1
               calls.signInModes.push(body.activeCartSignInMode)
+              if (mergeRefusal) {
+                throw mergeRefusal
+              }
               return { body: {} }
             },
           }),
@@ -48,9 +63,22 @@ mock.method(
   }
 )
 
-/** The login, with a guest session (its anonymous token). It has no server client: no customer lookup of its own. */
-function loginService() {
-  const oauthTokenService = {
+/** The password grant on a `fetch` that answers it as commercetools does a wrong password. */
+function refusingPasswordGrant(t: TestContext) {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json(WRONG_PASSWORD, { status: 400 })
+  )
+  return new OAuthTokenService({
+    getOrThrow: (key: string) => `${key}-value`,
+  } as never)
+}
+
+/**
+ * The login, with a guest session (its anonymous token). It has no server client: no customer lookup of its own. The
+ * password grant signs the customer in unless `oauthTokenService` answers it otherwise.
+ */
+function loginService(
+  oauthTokenService: object = {
     getProjectKey: () => 'shop',
     requestToken: async () => ({
       accessToken: 'customer-token',
@@ -58,6 +86,7 @@ function loginService() {
       expiresIn: 60,
     }),
   }
+) {
   const service = new CommercetoolsLoginService(
     oauthTokenService as never,
     new CommercetoolsErrorMatcher(),
@@ -73,6 +102,7 @@ describe('CommercetoolsLoginService', () => {
     calls.merges = 0
     calls.signInModes = []
     customer = { id: 'ct-1', email: 'ada@example.com', isEmailVerified: true }
+    mergeRefusal = undefined
   })
 
   it('reads the signed-in customer with their new token, makes no e-mail lookup of its own, then takes the guest cart over', async () => {
@@ -103,5 +133,40 @@ describe('CommercetoolsLoginService', () => {
       ForbiddenException
     )
     assert.equal(calls.merges, 0)
+  })
+
+  it('refuses a wrong password as invalid credentials at the password grant, before it reads the customer or touches the guest cart', async (t) => {
+    const { service } = loginService(refusingPasswordGrant(t))
+
+    await assert.rejects(
+      service.login({ email: 'ada@example.com', password: 'wrong123' }),
+      UnauthorizedException
+    )
+    assert.deepEqual(calls.tokens, [])
+    assert.equal(calls.merges, 0)
+  })
+
+  it('refuses a wrong password for an unverified e-mail as invalid credentials, not as unverified', async (t) => {
+    customer = { ...customer, isEmailVerified: false }
+    const { service } = loginService(refusingPasswordGrant(t))
+
+    await assert.rejects(
+      service.login({ email: 'ada@example.com', password: 'wrong123' }),
+      UnauthorizedException
+    )
+    assert.equal(calls.merges, 0)
+  })
+
+  it("refuses as invalid credentials a password the guest cart's sign-in rejects", async () => {
+    mergeRefusal = {
+      statusCode: 400,
+      body: { statusCode: 400, errors: [{ code: 'InvalidCredentials' }] },
+    }
+    const { service } = loginService()
+
+    await assert.rejects(
+      service.login({ email: 'ada@example.com', password: 'secret123' }),
+      UnauthorizedException
+    )
   })
 })

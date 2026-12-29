@@ -74,7 +74,7 @@ export class YourService {
 
 The services throw appropriate NestJS exceptions:
 
-- `UnauthorizedException` - When login credentials are invalid (thrown by `CommercetoolsLoginService`)
+- `UnauthorizedException` - When login credentials are invalid (thrown by `CommercetoolsLoginService`), refused by the password grant or by the guest cart's takeover (`me/login`, `InvalidCredentials`). The password grant comes first, so a wrong password leaves the guest's cart untouched, and an unverified e-mail is refused (`ForbiddenException`) only after the right password
 - `ConflictException` - When attempting to register with an existing email (thrown by `CommercetoolsRegisterService`)
 
 ## Integration

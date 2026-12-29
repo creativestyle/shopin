@@ -17,7 +17,8 @@ export function useLogin() {
 
   const loginMutation = useBffClientMutation({
     mutationKey: authMutationKeys.login(),
-    // errorMessage undefined = default toast (form may show specific message from response)
+    // No toast: the form says every failure in its own live region
+    errorMessage: null,
     mutationFn: async (
       request: LoginRequest
     ): Promise<
