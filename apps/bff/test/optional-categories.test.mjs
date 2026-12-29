@@ -1,5 +1,6 @@
-// A shop of the mock's commerce alone, leaving out cms, psp and auth (patched into the built wiring before it loads):
-// their routes are not mounted, capabilities report no integration for them, and the store config offers no sign-in.
+// A shop of the mock's commerce alone, leaving out cms, psp, auth and email (patched into the built wiring before it
+// loads): their routes are not mounted, capabilities report no integration for them, and the store config offers no
+// sign-in.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
@@ -20,7 +21,7 @@ Object.assign(process.env, {
 })
 
 const wiring = createRequire(import.meta.url)('@config/shop')
-// commerce on the mock; cms, psp, auth (and search) left out
+// commerce on the mock; cms, psp, auth, email (and search) left out
 const CASES = onlyTheMock(wiring, ['commerce'])
 // Not built at all when a case cannot run: nothing starts
 const { AppModule } = CASES.skip ? {} : await import('../dist/app.module.js')
@@ -67,6 +68,7 @@ test(
       cms: null,
       psp: null,
       auth: null,
+      email: null,
     })
   }
 )

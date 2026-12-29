@@ -9,16 +9,23 @@ const isMock =
 
 /**
  * Serves `categories` with the mock and leaves every other category out. Returns the node:test options for the
- * file's cases: a skip with the reason when setup did not install a mock package they need (e.g. a vendor
- * serves commerce), else none.
+ * file's cases: a skip with the reason when setup did not install a mock package they need (a vendor serves the
+ * category, or the config leaves it out), else none.
  */
 export function onlyTheMock(wiring, categories) {
   const missing = categories.filter(
     (category) => !wiring.installed.some(isMock(category))
   )
   if (missing.length) {
+    const served = missing.filter((category) => wiring.config[category])
+    const leftOut = missing.filter((category) => !wiring.config[category])
+    const reasons = [
+      served.length &&
+        `the config serves ${served.join(', ')} with another integration`,
+      leftOut.length && `the config leaves out ${leftOut.join(', ')}`,
+    ].filter(Boolean)
     return {
-      skip: `needs the mock's ${missing.join(', ')} (not installed: the config serves ${missing.join(', ')} with another integration)`,
+      skip: `needs the mock's ${missing.join(', ')} (not installed: ${reasons.join('; ')})`,
     }
   }
   for (const category of CATEGORIES) {

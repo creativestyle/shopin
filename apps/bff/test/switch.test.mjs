@@ -114,9 +114,9 @@ before(async () => {
 })
 after(() => app?.close())
 
-// commerce.search.cms.psp.auth
-const DEFAULTS = 'mock_none_mock_mock_mock'
-const OTHER = 'mock-b_none_mock_mock_standin'
+// commerce_search_cms_psp_auth_email
+const DEFAULTS = 'mock_none_mock_mock_mock_none'
+const OTHER = 'mock-b_none_mock_mock_standin_none'
 
 /** A visitor's browser; every request carries the selection the proxy would send for its cookie. */
 function visitor() {
@@ -217,7 +217,7 @@ test(
 test('a selection that cannot work is the defaults', CASES, async () => {
   const shopper = visitor()
   // mock sign-in requires the mock commerce
-  shopper.switchTo('mock-b_none_mock_mock_mock')
+  shopper.switchTo('mock-b_none_mock_mock_mock_none')
   const { body } = await shopper.get('/bff/capabilities')
   assert.deepEqual(
     [body.selection, body.integrations.commerce, body.integrations.auth],
@@ -230,7 +230,7 @@ test(
   CASES,
   async () => {
     const shopper = visitor()
-    shopper.switchTo('mock_none_mock_mock_unset')
+    shopper.switchTo('mock_none_mock_mock_unset_none')
     const { body } = await shopper.get('/bff/capabilities')
     assert.deepEqual(body.leftOut, { auth: ['unset'] })
     assert.deepEqual([body.selection, body.integrations.auth], ['shop', 'mock'])

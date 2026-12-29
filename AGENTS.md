@@ -30,7 +30,7 @@ core/
   typescript-config/ # Shared tsconfig bases
   logger-config/    # Pino logger configuration; OpenTelemetry tracing start (`/tracing`)
   draft-token/      # Draft mode utilities
-  integration-kit/  # Categories, descriptors, ports (author API); /core for setup and hosts; /testing: the commerce and payment contract suites
+  integration-kit/  # Categories, descriptors, ports (author API); /core for setup and hosts; /testing: the commerce, payment and email contract suites
 config/
   constants/        # Shared primitive constants and derived types
   shop/             # The shop config (shopin.config.ts) and the wiring setup writes from it
@@ -46,6 +46,7 @@ integrations/       # One package per vendor and category: integrations/<vendor>
   mock/cms/                 # Mock pages, header and footer
   mock/auth/                # Mock sign-in, kept in BFF memory
   mock/psp/                 # Mock payment port and the demo payment page it redirects to
+  mock/email/               # Mock email: keeps messages and list subscriptions in BFF memory for tests
 docs/               # Extending, extension points, replacing a platform, sign-in, upgrading, deploying the demo
 test/
   e2e/              # Playwright: platform specs, journey stack, smoke specs

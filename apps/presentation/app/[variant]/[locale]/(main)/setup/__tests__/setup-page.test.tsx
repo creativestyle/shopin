@@ -15,8 +15,8 @@ jest.mock('next-intl/server', () => ({
   setRequestLocale: jest.fn(),
 }))
 
-const DEFAULT = 'mock_none_mock_mock_mock'
-const OTHER = 'acme_none_mock_mock_acme'
+const DEFAULT = 'mock_none_mock_mock_mock_none'
+const OTHER = 'acme_none_mock_mock_acme_none'
 /** What the BFF's /capabilities answers for this request's selection */
 let capabilities: unknown
 const bffFetch = jest.fn(async () => ({
@@ -34,7 +34,14 @@ const served = (
 ) => ({
   demo: true,
   selection,
-  integrations: { commerce, search: null, cms: 'mock', psp: 'mock', auth },
+  integrations: {
+    commerce,
+    search: null,
+    cms: 'mock',
+    psp: 'mock',
+    auth,
+    email: null,
+  },
   unavailable: {},
   leftOut,
 })

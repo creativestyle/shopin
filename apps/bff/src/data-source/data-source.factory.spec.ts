@@ -27,6 +27,7 @@ const installed = [
   stubPackage('mock', 'cms'),
   stubPackage('mock', 'psp'),
   stubPackage('mock', 'auth'),
+  stubPackage('mock', 'email'),
   stubPackage('acme', 'search'),
 ]
 
@@ -55,6 +56,9 @@ const ports: Record<string, unknown> = {
   'mock-auth': {
     getAuthServices: () => ({ loginService: { name: 'mock-login' } }),
   },
+  'mock-email': {
+    getServices: () => ({ emailService: { name: 'mock-email' } }),
+  },
   'acme-search': {
     getServices: () => ({ searchService: { name: 'acme-search' } }),
   },
@@ -78,6 +82,7 @@ const allMock = {
   cms: 'mock',
   psp: 'mock',
   auth: 'mock',
+  email: 'mock',
 }
 
 describe('DataSourceFactory', () => {
@@ -88,6 +93,7 @@ describe('DataSourceFactory', () => {
     expect(services.cartService).toEqual({ name: 'mock-cart' })
     expect(services.pageService).toEqual({ name: 'mock-page' })
     expect(services.paymentService).toEqual({ name: 'mock-payment' })
+    expect(services.emailService).toEqual({ name: 'mock-email' })
     expect(factory.getAuthServices()).toEqual({
       loginService: { name: 'mock-login' },
     })
@@ -132,6 +138,9 @@ describe('DataSourceFactory', () => {
     expect(() => factory.getServices().pageService.getPage).toThrow(
       'No cms integration is configured'
     )
+    expect(() => factory.getServices().emailService.sendMessage).toThrow(
+      'No email integration is configured'
+    )
     expect(() => factory.getAuthServices().loginService).toThrow(
       'No auth integration is configured'
     )
@@ -148,6 +157,7 @@ describe('DataSourceFactory', () => {
         cms: 'mock',
         psp: 'mock',
         auth: 'mock',
+        email: 'mock',
       },
       unavailable: {},
       leftOut: {},
@@ -161,6 +171,7 @@ describe('DataSourceFactory', () => {
       cms: null,
       psp: null,
       auth: null,
+      email: null,
     })
   })
 
@@ -261,6 +272,7 @@ describe('DataSourceFactory platform failures', () => {
     psp: { getServices: () => ({ paymentService: failing }) },
     search: { getServices: () => ({ searchService: failing }) },
     auth: { getAuthServices: () => ({ loginService: failing }) },
+    email: { getServices: () => ({ emailService: failing }) },
   }
   const classifyError = (error: unknown) =>
     (error as { statusCode?: number }).statusCode === 503
@@ -269,7 +281,7 @@ describe('DataSourceFactory platform failures', () => {
 
   function integrationsWith(withClassifier: boolean) {
     const packages = (
-      ['commerce', 'cms', 'psp', 'search', 'auth'] as const
+      ['commerce', 'cms', 'psp', 'search', 'auth', 'email'] as const
     ).map((category) => {
       const stub = stubPackage('vendor', category)
       return withClassifier
@@ -284,6 +296,7 @@ describe('DataSourceFactory platform failures', () => {
         psp: 'vendor',
         search: 'vendor',
         auth: 'vendor',
+        email: 'vendor',
       },
       packages
     )
@@ -316,6 +329,7 @@ describe('DataSourceFactory platform failures', () => {
     psp: (f: DataSourceFactory) => f.getServices().paymentService,
     search: (f: DataSourceFactory) => f.getServices().searchService,
     auth: (f: DataSourceFactory) => f.getAuthServices().loginService,
+    email: (f: DataSourceFactory) => f.getServices().emailService,
   }
 
   it.each(Object.entries(calls))(

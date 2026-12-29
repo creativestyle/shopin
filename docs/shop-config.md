@@ -22,6 +22,7 @@ key has none and must be given. `none`: left out, the shop goes without it.
 | `cms`                   | none     | Pages, header and footer                                                                                                              |
 | `psp`                   | none     | Payment                                                                                                                               |
 | `auth`                  | none     | Sign-in; left out, the shop serves guests only                                                                                        |
+| `email`                 | none     | The shop's mail and newsletter lists                                                                                                  |
 
 A category names an integration (`commerce: 'mock'`), or one with options:
 `commerce: { use: 'commercetools', options: { shippingMode: 'Single' } }`.
