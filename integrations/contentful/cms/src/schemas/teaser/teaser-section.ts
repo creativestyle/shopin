@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { LinkEntryApiResponseSchema } from '../link'
 import { ContentfulImageApiResponseSchema } from '../image'
+import { linkedItems } from '../linked-items'
 
 export const TeaserSectionApiResponseSchema = z.object({
   __typename: z.literal('TeaserSection'),
@@ -9,7 +10,7 @@ export const TeaserSectionApiResponseSchema = z.object({
   body: z.string().optional().nullable(),
   subcategoryLinkEntriesCollection: z
     .object({
-      items: z.array(LinkEntryApiResponseSchema),
+      items: linkedItems(LinkEntryApiResponseSchema),
     })
     .optional()
     .nullable(),

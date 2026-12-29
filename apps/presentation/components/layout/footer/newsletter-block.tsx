@@ -1,8 +1,7 @@
 import type { FooterNewsletter } from '@core/contracts/content/layout'
-import { Button } from '../../ui/button'
 import { StandardContainer } from '../../ui/standard-container'
-import ArrowRightIcon from '../../../public/icons/arrow-right.svg'
 import MailIcon from '../../../public/icons/mail.svg'
+import { NewsletterSignUp } from './newsletter-sign-up'
 
 export function NewsletterBlock({
   newsletter,
@@ -34,12 +33,7 @@ export function NewsletterBlock({
             </p>
             {/* The label is optional in the CMS: no label, no unnamed button. */}
             {newsletter.signUpLabel && (
-              <Button className='mx-auto w-full md:w-auto'>
-                <span className='text-sm font-bold'>
-                  {newsletter.signUpLabel}
-                </span>
-                <ArrowRightIcon className='ml-2 size-5' />
-              </Button>
+              <NewsletterSignUp label={newsletter.signUpLabel} />
             )}
           </div>
         </div>

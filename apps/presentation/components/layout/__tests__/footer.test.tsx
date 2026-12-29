@@ -72,10 +72,10 @@ describe('Footer', () => {
     jest.clearAllMocks()
   })
 
-  it('passes isDraft to getFooterLayout', async () => {
+  it('passes isDraft to every getFooterLayout call: the layout and the copyright', async () => {
     jest.mocked(getFooterLayout).mockResolvedValue(null)
     await Footer({ isDraft: true })
-    expect(getFooterLayout).toHaveBeenCalledWith(true)
+    expect(jest.mocked(getFooterLayout).mock.calls).toEqual([[true], [true]])
   })
 
   it.each([
@@ -109,6 +109,10 @@ describe('Footer', () => {
     expect(screen.getByRole('link', { name: 'Contact us' })).toHaveAttribute(
       'href',
       '/support'
+    )
+    expect(screen.getByRole('button', { name: 'Sign up' })).toHaveAttribute(
+      'aria-haspopup',
+      'dialog'
     )
     expect(screen.getByRole('link', { name: 'Imprint' })).toBeInTheDocument()
     expect(screen.getByText('Mon–Fri 9–17')).toBeInTheDocument()
@@ -169,5 +173,11 @@ describe('Footer', () => {
       name: 'Join our newsletter',
     }).parentElement!
     expect(within(newsletter).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('shows the translated copyright when the CMS footer has none', async () => {
+    await renderFooter({ ...filledLayout, copyright: undefined })
+
+    expect(screen.getByText('legalBar.copyright')).toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { RichTextLinksSchema } from '../rich-text'
+import { linkedItems } from '../linked-items'
 
 /** Accordion item body: plain string or rich text document wrapper. */
 export const AccordionItemBodySchema = z.union([
@@ -22,7 +23,7 @@ export const TeaserAccordionApiResponseSchema = z.object({
       mode: z.enum(['single', 'multiple']).optional().nullable(),
       itemsCollection: z
         .object({
-          items: z.array(AccordionItemEntryApiResponseSchema),
+          items: linkedItems(AccordionItemEntryApiResponseSchema),
         })
         .optional()
         .nullable(),

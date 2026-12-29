@@ -75,9 +75,13 @@ export function mapFooterItemToFooterResponse(
     }
   }
 
+  // A link without a destination (its page unpublished, no url of its own) would do nothing: left out
   const toCmsLinks = (
     footerLinks: FooterLinkApiResponse[] | null | undefined
-  ) => (footerLinks ?? []).map(toCmsLink).filter((link) => link.label)
+  ) =>
+    (footerLinks ?? [])
+      .map(toCmsLink)
+      .filter((link) => link.label && !['', '#'].includes(link.url.trim()))
 
   const sections: FooterSectionResponse[] = (
     footer.footerLinksCollection?.items ?? []
@@ -86,7 +90,8 @@ export function mapFooterItemToFooterResponse(
       title: (footerSection.title ?? '').trim(),
       links: toCmsLinks(footerSection.linksCollection?.items),
     }))
-    .filter((section) => section.title || section.links.length)
+    // A heading with nothing under it is no use to a shopper, whatever left it empty
+    .filter((section) => section.links.length > 0)
 
   const legalLinks = toCmsLinks(footer.legalLinksCollection?.items)
 

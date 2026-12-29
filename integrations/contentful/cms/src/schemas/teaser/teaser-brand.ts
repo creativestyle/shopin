@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { ContentfulImageApiResponseSchema } from '../image'
 import { LinkEntryApiResponseSchema } from '../link'
+import { linkedItems } from '../linked-items'
 
 const TeaserBrandItemApiResponseSchema = z.object({
   image: ContentfulImageApiResponseSchema,
@@ -13,7 +14,7 @@ export const TeaserBrandApiResponseSchema = z.object({
   title: z.string().optional().nullable(),
   brandItemsCollection: z
     .object({
-      items: z.array(TeaserBrandItemApiResponseSchema),
+      items: linkedItems(TeaserBrandItemApiResponseSchema),
     })
     .optional()
     .nullable(),

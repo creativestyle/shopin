@@ -1,7 +1,7 @@
-import { getTranslations } from 'next-intl/server'
 import type { FooterResponse } from '@core/contracts/content/layout'
 import { StandardContainer } from '../ui/standard-container'
 import { getFooterLayout } from '@/features/content/get-layout'
+import { getCopyright } from '@/features/content/get-copyright'
 import { NewsletterBlock } from './footer/newsletter-block'
 import { LinkSectionBlock } from './footer/link-section-block'
 import { CustomerServiceBlock } from './footer/customer-service-block'
@@ -21,14 +21,16 @@ function hasFooterContent(layout: FooterResponse) {
 }
 
 export async function Footer({ isDraft = false }: { isDraft?: boolean } = {}) {
-  const layout = await getFooterLayout(isDraft)
+  const [layout, copyright] = await Promise.all([
+    getFooterLayout(isDraft),
+    getCopyright(isDraft),
+  ])
   if (!layout || !hasFooterContent(layout)) {
-    const t = await getTranslations('legalBar')
     return (
       <footer className='relative w-full'>
         <LegalBar
           legalLinks={[]}
-          copyright={t('copyright')}
+          copyright={copyright}
         />
       </footer>
     )
@@ -58,7 +60,7 @@ export async function Footer({ isDraft = false }: { isDraft?: boolean } = {}) {
 
       <LegalBar
         legalLinks={layout.legalLinks}
-        copyright={layout.copyright}
+        copyright={copyright}
       />
     </footer>
   )

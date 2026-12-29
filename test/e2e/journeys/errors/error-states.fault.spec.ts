@@ -16,6 +16,7 @@ import {
   errorState,
   expectNoTechnicalDetail,
   expireStorefrontCache,
+  footerBlocks,
   layout,
   openRoute,
   orderCompletePage,
@@ -158,6 +159,7 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
 
       await expect(siteFrame.logo(page)).toBeVisible()
       await expect(siteFrame.fallbackCopyright(page)).toBeVisible()
+      await expect(footerBlocks.headings(page)).toHaveCount(0)
       await expect(errorState.message(page)).toHaveCount(0)
       await expectNoTechnicalDetail(page, 503)
 
@@ -165,7 +167,8 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
       await expireStorefrontCache(request)
       await page.reload()
       await expect(layout.footer(page)).toBeVisible()
-      await expect(siteFrame.fallbackCopyright(page)).toHaveCount(0)
+      // Not the copyright: a CMS footer without one shows the translated one too
+      await expect(footerBlocks.headings(page)).not.toHaveCount(0)
     }
   )
 })

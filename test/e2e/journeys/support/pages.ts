@@ -229,6 +229,46 @@ export const siteFrame = {
     layout.footer(page).getByText(t('legalBar.copyright'), { exact: true }),
 }
 
+/** The footer's CMS blocks: the fallback footer shows none of them. */
+export const footerBlocks = {
+  /** The headings of the blocks: none in the fallback footer. */
+  headings: (page: Page) => layout.footer(page).getByRole('heading'),
+  /** The newsletter block's sign-up button, by the label the CMS gives it. */
+  newsletterSignUp: (page: Page, label: string) =>
+    layout.footer(page).getByRole('button', { name: label, exact: true }),
+  /** The dialog the sign-up button opens until the sign-up form exists. */
+  newsletterDialog: (page: Page) =>
+    page.getByRole('dialog', {
+      name: t('footer.newsletterDialog.title'),
+      exact: true,
+    }),
+  newsletterDialogClose: (page: Page) =>
+    footerBlocks
+      .newsletterDialog(page)
+      .getByRole('button', { name: t('common.close'), exact: true }),
+}
+
+/** Opens the newsletter dialog from the sign-up button labelled `label`, by a click or by Enter on the focused button, again until it opens: neither works before hydration. */
+export async function openNewsletterDialog(
+  page: Page,
+  label: string,
+  by: 'click' | 'keyboard'
+) {
+  const opener = footerBlocks.newsletterSignUp(page, label)
+  const dialog = footerBlocks.newsletterDialog(page)
+  if (by === 'click') {
+    await clickUntilVisible(opener, dialog)
+    return
+  }
+  await expect(async () => {
+    if (!(await dialog.isVisible())) {
+      await opener.focus()
+      await page.keyboard.press('Enter')
+    }
+    await expect(dialog).toBeVisible({ timeout: 1_000 })
+  }).toPass()
+}
+
 /** Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing. */
 async function clickUntilVisible(opener: Locator, opened: Locator) {
   await expect(async () => {

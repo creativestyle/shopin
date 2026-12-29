@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { I18N_CONFIG } from '@config/constants'
 import { ContentfulImageApiResponseSchema } from './image'
+import { linkedItems } from './linked-items'
 
 /** GraphQL alias for locale slug: "en-US" -> "slug_en_US". */
 export function localeSlugKey(locale: string): string {
@@ -35,7 +36,7 @@ export const PageItemApiResponseSchema = z.object({
   canonicalUrl: z.string().optional().nullable(),
   componentsCollection: z
     .object({
-      items: z.array(z.unknown()).optional().nullable(),
+      items: linkedItems(z.unknown()).optional().nullable(),
     })
     .optional()
     .nullable(),
