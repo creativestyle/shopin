@@ -135,6 +135,10 @@ describe('BFF_INTERNAL_SECRET', () => {
   )
 })
 
+// An import from bff-fetch that names what it takes, and not `bffFetch`: a constant or a type sends nothing
+const NAMES_NO_BFF_FETCH =
+  /\{(?![^}]*\bbffFetch\b)[\w\s,:]*\}\s*(from|=\s*await import\()\s*['"][^'"]*\/bff-fetch['"]/g
+
 // Server code finds the BFF only through these names, so a new file here may call it without the secret
 it('only the BFF clients know the BFF address or the plain fetch wrapper', () => {
   const root = join(__dirname, '../../..')
@@ -143,7 +147,7 @@ it('only the BFF clients know the BFF address or the plain fetch wrapper', () =>
     { cwd: root, exclude: (name) => name === '__tests__' }
   ).filter((file) =>
     /NEXT_BFF_INTERNAL_URL|getBffServerUrl|getBffClientUrl|\/bff-fetch['"]/.test(
-      readFileSync(join(root, file), 'utf8')
+      readFileSync(join(root, file), 'utf8').replace(NAMES_NO_BFF_FETCH, '')
     )
   )
 
