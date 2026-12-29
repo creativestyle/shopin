@@ -252,4 +252,23 @@ describe('LoginForm, resending the confirmation after a refused sign-in', () => 
     await waitFor(() => expect(addToast).toHaveBeenCalled())
     expect(status.textContent).toBe('')
   })
+
+  it('shows nothing of a resend answered after the form was sent again', async () => {
+    const answerResend = pendingAnswer(mockResend)
+    const { user, button, status } = await focusResendAfterUnverifiedSignIn()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(mockResend).toHaveBeenCalledTimes(1))
+    const answerLogin = pendingAnswer(mockLogin)
+    await user.click(button)
+    await waitFor(() => expect(mockLogin).toHaveBeenCalledTimes(2))
+
+    await answerResend({ success: true, emailToken: 'token-1' })
+    await answerLogin(refused(401))
+
+    expect(await screen.findByText(INVALID_CREDENTIALS)).toBeInTheDocument()
+    expect(status.textContent).toBe('')
+    expect(
+      screen.queryByRole('link', { name: `${NS}.verifyEmailButton` })
+    ).not.toBeInTheDocument()
+  })
 })

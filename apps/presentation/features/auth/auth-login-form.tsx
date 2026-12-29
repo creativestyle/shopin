@@ -145,9 +145,9 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           role='status'
           className='text-sm text-gray-700 empty:-mt-3'
         >
-          {resent ? t('resendSuccess') : null}
+          {emailNotVerified && resent ? t('resendSuccess') : null}
         </p>
-        {verifyEmailHref && (
+        {emailNotVerified && verifyEmailHref && (
           <TemporaryVerifyEmailButton
             href={verifyEmailHref}
             label={t('verifyEmailButton')}
