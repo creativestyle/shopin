@@ -60,6 +60,7 @@ const authInvalidationHandlers: Record<
       qc.invalidateQueries({ queryKey: wishlistKeys.all })
     }
   },
+  socialSignIn: (qc, data) => authInvalidationHandlers.login(qc, data),
   register: (qc, data) => {
     if (data?.success) {
       qc.invalidateQueries({ queryKey: customerKeys.me() })

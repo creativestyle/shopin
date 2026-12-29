@@ -32,3 +32,64 @@ describe('AuthService.forgotPassword', () => {
     }
   )
 })
+
+describe('a stand-in address of a social sign-in', () => {
+  const STAND_IN = 'a1b2c3@unverified.invalid'
+
+  function createAuthService() {
+    const calls = {
+      forgotPassword: jest.fn(),
+      generateEmailToken: jest.fn(),
+      register: jest.fn(),
+    }
+    const service = new AuthService(
+      {
+        getAuthServices: () => ({
+          forgotPasswordService: { forgotPassword: calls.forgotPassword },
+          generateEmailTokenService: {
+            generateEmailToken: calls.generateEmailToken,
+          },
+          registerService: { register: calls.register },
+        }),
+      } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never
+    )
+    return { service, calls }
+  }
+
+  it('gets no password reset, as every address the same answer', async () => {
+    const { service, calls } = createAuthService()
+
+    await expect(
+      service.forgotPassword({ email: STAND_IN.toUpperCase() })
+    ).resolves.toEqual({ success: true })
+    expect(calls.forgotPassword).not.toHaveBeenCalled()
+  })
+
+  it('gets no confirmation token, as every address the same answer', async () => {
+    const { service, calls } = createAuthService()
+
+    await expect(
+      service.resendVerificationEmail({ email: STAND_IN })
+    ).resolves.toEqual({ success: true })
+    expect(calls.generateEmailToken).not.toHaveBeenCalled()
+  })
+
+  it('cannot sign up', async () => {
+    const { service, calls } = createAuthService()
+
+    await expect(
+      service.register({
+        email: STAND_IN,
+        password: 'Secret123!',
+        firstName: 'A',
+        lastName: 'B',
+        acceptTerms: true,
+      })
+    ).rejects.toMatchObject({ status: 400 })
+    expect(calls.register).not.toHaveBeenCalled()
+  })
+})

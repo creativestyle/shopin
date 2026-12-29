@@ -173,3 +173,14 @@ export const MOCK_PSP_PAGE = {
   fail: 'Simulate failed payment',
   cancel: 'Cancel payment',
 }
+
+/** The mock sign-in's test provider (MOCK_AUTH_TEST_PROVIDER) and its consent page: an imitation of a foreign page, so the same in every locale. */
+export const MOCK_TEST_PROVIDER = {
+  name: 'Test Provider',
+  emailLabel: 'E-mail address',
+  firstNameLabel: 'First name',
+  lastNameLabel: 'Last name',
+  verifiedLabel: 'The provider has verified this e-mail address',
+  continue: 'Continue',
+  cancel: 'Cancel',
+}

@@ -110,7 +110,8 @@ export function translateErrors<T extends object>(
   return Object.fromEntries(
     Object.entries(services).map(([name, service]) => [
       name,
-      wrap(service as object),
+      // An optional service the port leaves out stays out
+      service === undefined ? service : wrap(service as object),
     ])
   ) as T
 }
@@ -138,14 +139,17 @@ export function throughMethods(
   return Object.fromEntries(
     Object.entries(services).map(([name, service]) => [
       name,
-      new Proxy(service as object, {
-        get(target, property) {
-          const value: unknown = Reflect.get(target, property)
-          return typeof value === 'function'
-            ? (...args: unknown[]) => through(() => value.apply(target, args))
-            : value
-        },
-      }),
+      service === undefined
+        ? service
+        : new Proxy(service as object, {
+            get(target, property) {
+              const value: unknown = Reflect.get(target, property)
+              return typeof value === 'function'
+                ? (...args: unknown[]) =>
+                    through(() => value.apply(target, args))
+                : value
+            },
+          }),
     ])
   )
 }

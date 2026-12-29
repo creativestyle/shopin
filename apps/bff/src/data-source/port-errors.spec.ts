@@ -1,6 +1,11 @@
 import { HttpException } from '@nestjs/common'
 import type { PortErrorKind } from '@core/integration-kit'
-import { portError, translateErrors } from './port-errors'
+import {
+  portError,
+  refusePort,
+  translateErrors,
+  translatePort,
+} from './port-errors'
 
 const platformError = Object.assign(new Error('upstream said no'), {
   statusCode: 503,
@@ -152,5 +157,24 @@ describe('translateErrors', () => {
     await port.fail(new Error('x')).catch(() => undefined)
     expect(service.calls).toBe(1)
     expect(port.calls).toBe(1)
+  })
+})
+
+describe('an optional service the port leaves out', () => {
+  const port = {
+    getAuthServices: () => ({
+      loginService: { login: async () => 'signed in' },
+      socialSignInService: undefined,
+    }),
+  }
+
+  it.each([
+    ['translated', () => translatePort(port, () => 'unavailable')],
+    ['refused', () => refusePort(port, 'auth')],
+  ])('stays out of a port whose errors are %s', async (_, wrap) => {
+    const services = wrap().getAuthServices()
+
+    expect(services.socialSignInService).toBeUndefined()
+    expect(services.loginService).toBeDefined()
   })
 })

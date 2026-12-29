@@ -1,7 +1,7 @@
 /**
  * Accessibility: axe's WCAG 2.2 A and AA rules on the key pages, the not-found
- * page among them, and with the main menu, the search and the add-to-cart sheet
- * open. Any violation fails.
+ * page and a refused social sign-in among them, and with the main menu, the
+ * search and the add-to-cart sheet open. Any violation fails.
  */
 
 import { expectNoAccessibilityViolations } from '../support/a11y'
@@ -10,6 +10,7 @@ import { expect, test } from '../support/fixtures'
 import {
   addToCartDialog,
   authPages,
+  cancelAtTestProvider,
   cartPage,
   checkoutPages,
   findProductUrl,
@@ -20,6 +21,7 @@ import {
   productList,
   productPage,
   searchPopup,
+  socialSignIn,
   typeInSearch,
 } from '../support/pages'
 import { ROUTES, TEST_DATA } from '../support/test-data'
@@ -85,6 +87,18 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
     async ({ page }) => {
       await openRoute(page, ROUTES.signIn)
       await expect(authPages.signInButton(page)).toBeVisible()
+
+      await expectNoAccessibilityViolations(page)
+    }
+  )
+
+  test(
+    'a social sign-in the shopper cancelled at the provider breaks no rule',
+    { tag: [...TAGS, '@sign-in', '@mock-only'] },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.signIn)
+      await cancelAtTestProvider(page)
+      await expect(socialSignIn.failed(page)).toBeVisible()
 
       await expectNoAccessibilityViolations(page)
     }

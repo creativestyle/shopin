@@ -5,6 +5,10 @@
 export const authMutationKeys = {
   all: ['auth'] as const,
   login: () => [...authMutationKeys.all, 'login'] as const,
+  /** Starting signs nobody in: no cache to invalidate. */
+  startSocialSignIn: () =>
+    [...authMutationKeys.all, 'startSocialSignIn'] as const,
+  socialSignIn: () => [...authMutationKeys.all, 'socialSignIn'] as const,
   logout: () => [...authMutationKeys.all, 'logout'] as const,
   register: () => [...authMutationKeys.all, 'register'] as const,
   confirmEmail: () => [...authMutationKeys.all, 'confirmEmail'] as const,
@@ -18,6 +22,7 @@ export const authMutationKeys = {
 
 export type AuthMutationKind =
   | 'login'
+  | 'socialSignIn'
   | 'logout'
   | 'register'
   | 'confirmEmail'
@@ -34,6 +39,7 @@ export function isAuthMutationKey(
     key[0] === authMutationKeys.all[0] &&
     [
       'login',
+      'socialSignIn',
       'logout',
       'register',
       'confirmEmail',

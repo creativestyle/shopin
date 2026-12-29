@@ -6,6 +6,7 @@ import { AuthPageGuard } from '../auth-page-guard'
 import { getReturnToServer, setReturnToFromSearchParams } from '@/lib/return-to'
 import { StandardContainer } from '@/components/ui/standard-container'
 import { SignInConfirmation } from '@/features/auth/auth-sign-in-confirmation'
+import { SocialSignIn } from '@/features/auth/auth-social-sign-in'
 import { getServerSession } from '@/features/customer/customer-server-session'
 
 export default async function Page({
@@ -41,8 +42,9 @@ export default async function Page({
           <h1 className='mb-6 w-full text-center text-2xl/[1.1] font-normal text-gray-950 sm:text-left'>
             {t('title')}
           </h1>
-          <div className='w-full'>
+          <div className='flex w-full flex-col gap-6'>
             <LoginForm />
+            <SocialSignIn />
           </div>
         </div>
         <div className='mt-8 h-px w-full border-t border-gray-200' />

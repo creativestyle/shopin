@@ -18,6 +18,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - the cart with a line breaks no rule
   - the billing step of checkout breaks no rule
   - the sign-in page breaks no rule
+  - a social sign-in the shopper cancelled at the provider breaks no rule
   - the open main menu breaks no rule
   - the open search with suggestions breaks no rule
   - the open add-to-cart sheet breaks no rule
@@ -75,6 +76,21 @@ AGENTS.md). `npm run lint` fails while it is out of date.
   - a password reset request answering 404 says customer accounts are not available, not that a link is on its way
   - a new password answering 404 says customer accounts are not available, without technical detail
   - sign-out answering 404 says customer accounts are not available, without technical detail
+
+#### journeys/auth/social-sign-in.fault.spec.ts
+
+- **Social sign-in the BFF fails**
+  - a social sign-in from checkout whose completion failed finishes on a reload, back at checkout
+
+#### journeys/auth/social-sign-in.spec.ts
+
+- **Social sign-in**
+  - sign-in and sign-up offer a button for each social provider the sign-in declares, and none when it declares none
+  - a guest signs in with an e-mail address the provider verified to the account that has it, the guest's line beside the account's
+  - a guest signs up with an unverified e-mail address no account has and gets a new account, with the guest's line
+  - an unverified e-mail address an account has is refused with the reason, and the guest keeps the line
+  - a guest continues with a provider from checkout's sign-in step and comes back to checkout with the cart
+  - a customer whose address the provider did not verify types one at checkout and orders with it, shown no stand-in address
 
 #### journeys/browse/browse-to-cart.spec.ts
 
@@ -303,6 +319,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `UUID_V4` — A UUID v4, the form of a BFF correlation id.
 - `bffApi(request, selection, locale)`
 - `signInThroughBff(api, { email, password })` — Signs the session in; a guest's cart and orders join the account.
+- `readSocialProviderNames(api)` — The names of the social providers the BFF tells the storefront to offer at sign-in, in their order.
 - `listOrders(api)` — The signed-in customer's orders, newest first.
 - `emptyCart(api)` — Removes every line of the session's cart; returns its id, if it has one.
 - `emptyWishlist(api)` — Removes every item of the session's wishlist; returns its id, if it has one.
@@ -527,6 +544,12 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `expectResetLinkMessage(page)` — Checks the forgot-password success page: the same words whether or not the address has an account.
 - `sendResetPasswordForm(page, token, password)` — Opens a password reset link and sends its form with `password`.
 - `resetPasswordThroughLink(page, token, password)` — Opens a password reset link, sets `password` and waits for sign-in to confirm the reset.
+- `socialSignIn`: `buttons`, `continueWith`, `accountExists`, `failed`, `backToSignIn` — Social sign-in on the sign-in and sign-up pages, and the page a provider sends the shopper back to.
+- `expectSocialProviders(page, providers)` — Checks the open sign-in or sign-up page offers a "Continue with" button for each of `providers`, in their order, and no other.
+- `expectNoStandInAddress(page)` — Checks the open page shows no stand-in address: not in its text, not in a field.
+- `testProviderPage`: `email`, `firstName`, `lastName`, `verified`, `continue`, `cancel` — The mock sign-in's test provider's consent page: an imitation of a foreign page, its copy not translated.
+- `consentWithTestProvider(page, { email, emailVerified, name, })` — From the open sign-in or sign-up page, continues with the mock's test provider and consents there as `email`, the provider having verified it or not, with `name` when given. The provider then sends the shopper back to the shop.
+- `cancelAtTestProvider(page)` — Cancels on the mock's test provider's consent page, reached from the open sign-in or sign-up page.
 - `accountPages`: `overviewHeading`, `ordersHeading`, `accountsUnavailable`, `logout`, `myDataHeading`, `changePassword`, `myDataSection`, `myDataOutline`
 - `openMyDataSection(page, section)` — Opens a My Data section from My Data's navigation and waits for its route.
 - `expectMyDataSection(page, section)` — Checks My Data shows `section`: its content and title, its link alone marked as the current page, and the outline "My Data" then the section's heading.
@@ -627,9 +650,9 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `INVALID_EMAIL` — An e-mail address without its @: the shopper's typo.
 - `FORGED_HOST` — A host no site lists, sent as x-forwarded-host the way a client could forge it.
 - `CHECKOUT_STEP_PATHS` — Checkout steps by their core/i18n id (`checkout.steps.<id>.title`).
-- `PLACEHOLDER_IDS`: `payment`, `order`, `token` — Ids routes only need to carry, never ones a backend must know.
-- `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute`, `signIn`, `signUp`, `confirmEmail`, `forgotPassword`, `resetPassword`, `signOut` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
-- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `unknownCategory`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`
+- `PLACEHOLDER_IDS`: `payment`, `order`, `token`, `socialProvider` — Ids routes only need to carry, never ones a backend must know.
+- `BFF_ROUTES`: `all`, `productCollection`, `product`, `paymentReturn`, `csrfToken`, `contentHeader`, `contentFooter`, `noSuchRoute`, `signIn`, `signUp`, `confirmEmail`, `forgotPassword`, `resetPassword`, `signOut`, `socialSignInComplete` — BFF routes a test fails through the fault proxy or reads itself; '' is every route.
+- `ROUTES`: `home`, `cart`, `wishlist`, `checkout`, `signIn`, `signUp`, `forgotPassword`, `account`, `accountOrders`, `accountMyData`, `accountAddresses`, `accountChangePassword`, `category`, `cmsPage`, `browseCategory`, `discountedProduct`, `unknownProduct`, `unknownCategory`, `partlySoldOutProduct`, `lastUnitProduct`, `otherLocale`, `regularProduct`, `multiVariantProduct`, `multiVariantProductShown`, `categoriesOfSharedProduct`, `search`, `demoPayment`, `checkoutStep`, `paymentReturn`, `checkoutComplete`, `setup`, `accountOrder`, `resetPassword`, `resetPasswordLink`, `forgotPasswordSuccess`, `signUpSuccess`, `verifyEmail`, `verifyEmailLink`, `socialSignInReturn`
 - `SIGN_IN_ROUTES` — The sign-in, sign-up, password and account pages: a shop without sign-in has none of them.
 - `uniqueEmail(label)` — Unique to the run, pass and worker, so no two e-mails ever collide.
 - `newPassword()` — A password the storefront accepts, new on every call.
@@ -641,6 +664,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 
 - `MOCK_DATA`: `'en-US'`, `'de-DE'`
 - `MOCK_PSP_PAGE`: `heading`, `payNow`, `payConfirmedLater`, `fail`, `cancel` — The mock psp's pretend provider page: an imitation of a foreign page, so the same in every locale.
+- `MOCK_TEST_PROVIDER`: `name`, `emailLabel`, `firstNameLabel`, `lastNameLabel`, `verifiedLabel`, `continue`, `cancel` — The mock sign-in's test provider (MOCK_AUTH_TEST_PROVIDER) and its consent page: an imitation of a foreign page, so the same in every locale.
 
 #### console-errors.ts
 
@@ -838,7 +862,7 @@ AGENTS.md). `npm run lint` fails while it is out of date.
 - `NAVIGATION_FIXTURE`: `items`
 - `HEADER_FIXTURE`: `topBarMessages`
 - `FOOTER_FIXTURE`: `sections`, `legalLinks`
-- `STORE_CONFIG_FIXTURE`: `shippingCountries`, `projectCountries`, `signIn`
+- `STORE_CONFIG_FIXTURE`: `shippingCountries`, `projectCountries`, `signIn`, `socialProviders`
 - `makeProductCard(id, name, slug)` _(this file only)_
 - `makeProbeProduct(slug, dataSource, draft)`
 - `makeProbeCollection(slug, dataSource, draft)`

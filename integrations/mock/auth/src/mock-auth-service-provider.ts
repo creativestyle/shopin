@@ -12,6 +12,7 @@ import {
   MockRegisterService,
   MockResetPasswordService,
 } from './services/auth'
+import { MockSocialSignInService } from './social/social-sign-in.service'
 
 @Injectable()
 export class MockAuthServiceProviderImpl implements Port<'auth'> {
@@ -24,7 +25,8 @@ export class MockAuthServiceProviderImpl implements Port<'auth'> {
     private readonly generateEmailTokenService: MockGenerateEmailTokenService,
     private readonly confirmEmailService: MockConfirmEmailService,
     private readonly forgotPasswordService: MockForgotPasswordService,
-    private readonly resetPasswordService: MockResetPasswordService
+    private readonly resetPasswordService: MockResetPasswordService,
+    private readonly socialSignInService: MockSocialSignInService
   ) {}
 
   getAuthServices(): AllAuthServices {
@@ -38,6 +40,7 @@ export class MockAuthServiceProviderImpl implements Port<'auth'> {
       confirmEmailService: this.confirmEmailService,
       forgotPasswordService: this.forgotPasswordService,
       resetPasswordService: this.resetPasswordService,
+      socialSignInService: this.socialSignInService,
     }
   }
 }

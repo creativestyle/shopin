@@ -6,6 +6,7 @@
 
 export const AUTH_ACTIONS = [
   'login',
+  'social_login',
   'logout',
   'register',
   'confirm_email',

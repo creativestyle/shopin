@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ReturnPolicyResponseSchema } from '../order/return'
+import { SocialProviderSchema } from '../auth/social-sign-in'
 
 /** What the commerce platform knows of the store. */
 export const PlatformStoreConfigSchema = z.object({
@@ -14,6 +15,8 @@ export const StoreConfigResponseSchema = PlatformStoreConfigSchema.extend({
   returns: ReturnPolicyResponseSchema.nullable(),
   // From the shop config: false without an auth integration (guests only)
   signIn: z.boolean(),
+  // From the auth integration: the social providers sign-in and sign-up offer, none without sign-in
+  socialProviders: z.array(SocialProviderSchema),
 })
 
 export type StoreConfigResponse = z.infer<typeof StoreConfigResponseSchema>

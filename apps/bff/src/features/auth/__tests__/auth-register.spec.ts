@@ -29,7 +29,9 @@ function createController(result: object) {
     recorder('cartIdService', calls) as never,
     recorder('wishlistService', calls) as never,
     recorder('wishlistIdService', calls) as never,
-    { log: jest.fn() } as never
+    { log: jest.fn() } as never,
+    {} as never,
+    {} as never
   )
   return { controller, calls }
 }
