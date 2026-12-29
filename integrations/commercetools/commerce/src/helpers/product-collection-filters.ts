@@ -1,6 +1,7 @@
 import type {
   SearchSorting,
   SearchSortOrder,
+  _SearchQuery,
 } from '@commercetools/platform-sdk'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
 import { SORT_OPTIONS, type SortOption } from '@config/constants'
@@ -22,12 +23,18 @@ export function buildQueryFilters(
   return filters
 }
 
+/** The filter on one attribute, by the name its facet is counted under */
+export interface AttributeFilter {
+  facet: string
+  filter: _SearchQuery
+}
+
 export function buildAttributeFilters(
   filters: Filters | undefined,
   language: string,
   filterableAttributes: FilterableAttribute[]
-): object[] {
-  const attributeFilters: object[] = []
+): AttributeFilter[] {
+  const attributeFilters: AttributeFilter[] = []
 
   if (!filters) {
     return attributeFilters
@@ -63,29 +70,22 @@ export function buildAttributeFilters(
       return { exact: { field, value, fieldType: attr.fieldType } }
     })
 
-    if (valueFilters.length === 1) {
-      attributeFilters.push(valueFilters[0])
-    } else {
-      attributeFilters.push({ or: valueFilters })
-    }
+    attributeFilters.push({
+      facet: `${attrName}-facet`,
+      filter:
+        valueFilters.length === 1 ? valueFilters[0] : { or: valueFilters },
+    })
   }
 
   return attributeFilters
 }
 
 export function buildPostFilters(
-  filters: Filters | undefined,
-  language: string,
-  filterableAttributes: FilterableAttribute[],
   prices: PriceSelection,
   priceMin?: number,
   priceMax?: number
-): object[] {
-  const postFilters: object[] = []
-
-  postFilters.push(
-    ...buildAttributeFilters(filters, language, filterableAttributes)
-  )
+): _SearchQuery[] {
+  const postFilters: _SearchQuery[] = []
 
   if (priceMin !== undefined || priceMax !== undefined) {
     postFilters.push({
@@ -119,7 +119,6 @@ export function buildFacets(
         distinct: {
           name: `${attr.name}-facet`,
           field: `variants.attributes.${attr.name}.key`,
-          level: 'variants' as const,
         },
       }
     }
@@ -128,7 +127,6 @@ export function buildFacets(
       distinct: {
         name: `${attr.name}-facet`,
         field: `variants.attributes.${attr.name}`,
-        level: 'variants' as const,
         fieldType: attr.fieldType,
         ...(attr.fieldType === 'ltext' ? { language } : {}),
       },

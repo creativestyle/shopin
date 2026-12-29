@@ -49,7 +49,7 @@ function matchesAttributeFilters(
   filters: NonNullable<Filters>
 ): boolean {
   for (const [attrName, values] of Object.entries(filters)) {
-    if (!values || values.length === 0) {
+    if (!values?.length || !Object.hasOwn(product.attributes, attrName)) {
       continue
     }
 

@@ -1,6 +1,7 @@
 import type {
   SearchSorting,
   _SearchQuery,
+  ProductSearchRequest,
   ProductSearchFacetExpression,
   ProductSearchFacetDistinctExpression,
 } from '@commercetools/platform-sdk'
@@ -17,15 +18,17 @@ import {
 } from '../mappers/product-collection'
 import { mapProjectionsToCards } from '../mappers/search-results'
 import { fetchProjectionsByIds } from './fetch-projections'
+import type { AttributeFilter } from './product-collection-filters'
 import type { PriceSelection } from '../config/stores'
 import { withAssortment } from './assortment'
 
 export interface FacetedSearchParams {
   client: Client
   baseQuery: _SearchQuery
-  countQuery: _SearchQuery
-  hasActiveFilters: boolean
+  /** The filters of no facet: they narrow every facet's counts */
   postFilters: _SearchQuery[]
+  /** Each narrows the products and every other facet's counts, not its own */
+  attributeFilters: AttributeFilter[]
   facets: ProductSearchFacetExpression[]
   sortExpressions: SearchSorting[]
   language: string
@@ -53,6 +56,8 @@ export const SEARCH_RESULT_WINDOW = 10_000
 const SEARCH_MAX_LIMIT = 100
 /** The documented maximum of terms per facet (docs.commercetools.com/api/limits) */
 const MAX_FACET_VALUES = 200
+/** Our own cap: selected facets past it are counted under their own selection too, so their other values can show 0 */
+const MAX_OWN_COUNT_SEARCHES = 10
 
 /** The page as commercetools can serve it: past the window, the last page inside it */
 function withinSearchWindow(offset: number, limit: number) {
@@ -64,13 +69,46 @@ function withinSearchWindow(offset: number, limit: number) {
   return { offset: last, limit: SEARCH_RESULT_WINDOW - last }
 }
 
+const isDistinct = (
+  facet: ProductSearchFacetExpression
+): facet is ProductSearchFacetDistinctExpression => 'distinct' in facet
+
 function withValueLimit(facet: ProductSearchFacetExpression) {
-  if (!('distinct' in facet)) {
+  if (!isDistinct(facet)) {
     return facet
   }
-  const { distinct } = facet as ProductSearchFacetDistinctExpression
+  const { distinct } = facet
   const limit = Math.min(distinct.limit ?? MAX_FACET_VALUES, MAX_FACET_VALUES)
   return { distinct: { ...distinct, limit } }
+}
+
+const allOf = (filters: _SearchQuery[]): _SearchQuery =>
+  filters.length === 1 ? filters[0] : { and: filters }
+
+/**
+ * The searches that count the facets under the active filters: one for the facets with nothing selected, one per
+ * selected facet without its own filter. None where no other filter is left: the main search has those counts.
+ */
+function countSearches(
+  params: FacetedSearchParams,
+  facets: ProductSearchFacetExpression[]
+): ProductSearchRequest[] {
+  const { baseQuery, postFilters, attributeFilters, assortment } = params
+  const counting = attributeFilters.slice(0, MAX_OWN_COUNT_SEARCHES)
+  const selected = counting.map(({ facet }) => facet)
+  return [undefined, ...selected].flatMap((own) => {
+    const others = attributeFilters.filter(({ facet }) => facet !== own)
+    const filters = [...postFilters, ...others.map(({ filter }) => filter)]
+    const counted = facets
+      .filter(isDistinct)
+      .filter(({ distinct: { name } }) =>
+        own ? name === own : !selected.includes(name)
+      )
+    const query = withAssortment({ and: [baseQuery, ...filters] }, assortment)
+    return filters.length > 0 && counted.length > 0
+      ? [{ query, facets: counted, limit: 0 }]
+      : []
+  })
 }
 
 export async function executeFacetedSearch(
@@ -79,9 +117,8 @@ export async function executeFacetedSearch(
   const {
     client,
     baseQuery,
-    countQuery,
-    hasActiveFilters,
     postFilters,
+    attributeFilters,
     sortExpressions,
     language,
     prices,
@@ -94,46 +131,28 @@ export async function executeFacetedSearch(
     : params
   const facets = params.facets.map(withValueLimit)
 
-  const mainSearchPromise = client
-    .products()
-    .search()
-    .post({
-      body: {
-        query: withAssortment(baseQuery, assortment),
-        ...(postFilters.length > 0 && {
-          postFilter:
-            postFilters.length === 1 ? postFilters[0] : { and: postFilters },
-        }),
-        facets,
-        sort: sortExpressions,
-        limit,
-        offset,
-      },
-    })
-    .execute()
+  const activeFilters = [
+    ...attributeFilters.map(({ filter }) => filter),
+    ...postFilters,
+  ]
+  const search = (body: ProductSearchRequest) =>
+    client.products().search().post({ body }).execute()
 
-  const countsPromise = hasActiveFilters
-    ? client
-        .products()
-        .search()
-        .post({
-          body: {
-            query: withAssortment(countQuery, assortment),
-            facets,
-            limit: 0,
-          },
-        })
-        .execute()
-    : Promise.resolve(null)
-
-  const [searchResponse, countsResponse] = await Promise.all([
-    mainSearchPromise,
-    countsPromise,
+  const [searchResponse, ...countResponses] = await Promise.all([
+    search({
+      query: withAssortment(baseQuery, assortment),
+      ...(activeFilters.length > 0 && { postFilter: allOf(activeFilters) }),
+      facets,
+      sort: sortExpressions,
+      limit,
+      offset,
+    }),
+    ...countSearches(params, facets).map(search),
   ])
 
   const facetResults = mergeFacetCounts(
     searchResponse.body.facets,
-    countsResponse?.body.facets
+    countResponses.flatMap(({ body }) => body.facets ?? [])
   )
 
   const results = searchResponse.body.results || []

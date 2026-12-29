@@ -31,9 +31,8 @@ async function searchBodies(
   await executeFacetedSearch({
     client: { products: () => ({ search: () => ({ post }) }) } as never,
     baseQuery: {} as never,
-    countQuery: {} as never,
-    hasActiveFilters: true,
-    postFilters: [],
+    postFilters: [{} as never],
+    attributeFilters: [],
     facets,
     sortExpressions: [],
     language: 'en-US',
