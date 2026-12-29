@@ -118,6 +118,7 @@ are built into the storefront, so a change needs a new build.
 | `BFF_RATE_LIMIT_LIMIT`               | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
 | `BFF_RATE_LIMIT_SECURE_TTL`          | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
 | `BFF_RATE_LIMIT_SECURE_LIMIT`        | bff        | runtime        | no        | leave unset: no effect while the limit is off                                    |
+| `BFF_SHUTDOWN_DELAY_MS`              | bff        | runtime        | no        | leave unset (0)                                                                  |
 | `MAINTENANCE_MODE`                   | both       | runtime        | no        | project variable, optional                                                       |
 | `MAINTENANCE_RETRY_AFTER`            | storefront | runtime        | no        | project variable, optional                                                       |
 | `MAINTENANCE_BYPASS_SECRET`          | storefront | runtime        | yes       | project variable, optional                                                       |

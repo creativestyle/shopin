@@ -4,11 +4,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { get } from 'node:http'
 import { connect } from 'node:net'
 import { text } from 'node:stream/consumers'
+import shop from '@config/shop'
 import { skip, startBff } from './support/start-bff.mjs'
 
 const ROUTES = { health: { status: 'ok' }, ready: { status: 'ready' } }
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, 20))
 
 /** The paths in the request log once the line of a new request to `/csrf/token` is there: earlier lines came before. */
 async function loggedPaths(url, lines) {
@@ -19,8 +23,15 @@ async function loggedPaths(url, lines) {
     if (entries.some(({ correlationId }) => correlationId === id)) {
       return entries.flatMap(({ req }) => (req ? [req.path] : []))
     }
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await pause()
   }
+}
+
+/** The status of a request on its own new connection; rejects when the port refuses it. */
+async function newConnection(url) {
+  const [response] = await once(get(url, { agent: false }), 'response')
+  response.resume()
+  return response.statusCode
 }
 
 /** Resolves once the port refuses a new connection: the server has closed. The test's time limit ends a wait in vain. */
@@ -35,6 +46,8 @@ async function refusal(port) {
     if (error?.code === 'ECONNREFUSED') {
       return
     }
+    // Without it, a server that stays open would use up the machine's local ports
+    await pause()
   }
 }
 
@@ -45,7 +58,9 @@ test('both answer while every platform fails', { skip }, async (t) => {
   ])
   t.after(stop)
 
-  for (const path of ['store-config', 'content/header']) {
+  // A shop without a CMS mounts no content routes
+  const content = shop.config.cms ? ['content/header'] : []
+  for (const path of ['store-config', ...content]) {
     assert.equal((await fetch(`${url}/${path}`)).status, 503, path)
   }
   for (const [route, body] of Object.entries(ROUTES)) {
@@ -103,8 +118,11 @@ test(
     // Answered on another connection, so the BFF has read the lines above
     assert.equal((await fetch(`${url}/ready`)).status, 200)
 
+    const signalled = performance.now()
     stop()
     await refusal(port)
+    const waited = performance.now() - signalled
+    assert.ok(waited < 2500, `closed ${waited} ms after the signal`)
     open.write('Connection: close\r\n\r\n')
 
     const answer = await text(open)
@@ -114,4 +132,38 @@ test(
       message: 'Service unavailable',
     })
   }
+)
+
+test(
+  'with a shutdown delay, a BFF that got a stop signal is not ready but serves until the delay ends',
+  { skip },
+  async (t) => {
+    const { url, stop } = await startBff({ BFF_SHUTDOWN_DELAY_MS: '2000' })
+    t.after(stop)
+    assert.equal(await newConnection(`${url}/ready`), 200)
+
+    stop()
+    // The signal arrives a moment later; a server that closes instead refuses the connection, which fails the test
+    while ((await newConnection(`${url}/ready`)) !== 503) {}
+    // A second signal changes nothing
+    stop()
+    assert.equal(await newConnection(`${url}/csrf/token`), 200)
+    assert.equal(await newConnection(`${url}/health`), 200)
+    assert.equal(await newConnection(`${url}/ready`), 503)
+
+    // `stop` is false once the process has ended; until then the BFF ignores its signal
+    while (stop()) {
+      await pause()
+    }
+  }
+)
+
+test(
+  'an invalid shutdown delay stops the start, naming the variable',
+  { skip },
+  () =>
+    assert.rejects(async () => {
+      const { stop } = await startBff({ BFF_SHUTDOWN_DELAY_MS: '10s' })
+      stop()
+    }, /BFF_SHUTDOWN_DELAY_MS/)
 )
