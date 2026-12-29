@@ -55,5 +55,8 @@ export * from './routes'
 // Re-export internal request constants
 export * from './internal-request'
 
+// Re-export the limits on calls to the platforms
+export * from './upstream'
+
 // Re-export the maintenance switch
 export * from './maintenance'

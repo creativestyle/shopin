@@ -10,6 +10,17 @@ import { TokenProvider } from '../../common/token-management/token-provider'
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
 import { BaseAuthenticatedService } from '../auth/base-authenticated.service'
 
+type GuestWishlistItem = { productId: string; variantId?: string }
+
+/** By product only: another variant of a product on the list is not missing */
+function missingFrom(
+  wishlist: WishlistResponse,
+  items: GuestWishlistItem[]
+): GuestWishlistItem[] {
+  const held = new Set(wishlist.items.map((item) => item.product.id))
+  return items.filter((item) => !held.has(item.productId))
+}
+
 @Injectable()
 export class WishlistService extends BaseAuthenticatedService {
   private readonly logger = new Logger(WishlistService.name)
@@ -127,9 +138,7 @@ export class WishlistService extends BaseAuthenticatedService {
    * This should be called before authentication while the anonymous session is still active.
    * @returns Array of items with productId and variantId, or empty array if no wishlist or on error
    */
-  async getGuestWishlistItemsForMerge(): Promise<
-    Array<{ productId: string; variantId?: string }>
-  > {
+  async getGuestWishlistItemsForMerge(): Promise<GuestWishlistItem[]> {
     try {
       const guestWishlist = await this.getWishlist()
       if (!guestWishlist) {
@@ -157,7 +166,7 @@ export class WishlistService extends BaseAuthenticatedService {
    */
   async setupWishlistAfterLogin(
     guestWishlistId?: string,
-    guestWishlistItems?: Array<{ productId: string; variantId?: string }>
+    guestWishlistItems?: GuestWishlistItem[]
   ): Promise<void> {
     // Delete guest wishlist cookie
     if (guestWishlistId) {
@@ -170,32 +179,54 @@ export class WishlistService extends BaseAuthenticatedService {
 
     if (wishlist) {
       await this.wishlistIdService.setLoggedInWishlistId(wishlist.id)
+      await this.mergeGuestItems(wishlist, guestWishlistItems ?? [])
+    }
+  }
 
-      // Merge guest wishlist items into customer wishlist
-      if (guestWishlistItems && guestWishlistItems.length > 0) {
-        const existingProductIds = new Set(
-          wishlist.items.map((item) => item.product.id)
+  /** Adds the guest items whose product the wishlist does not hold yet: in one call, else one by one */
+  private async mergeGuestItems(
+    wishlist: WishlistResponse,
+    guestItems: GuestWishlistItem[]
+  ): Promise<void> {
+    let missing = missingFrom(wishlist, guestItems)
+    if (missing.length === 0) {
+      return
+    }
+
+    const wishlistService = this.getWishlistService()
+    if (wishlistService.addItemsToWishlist) {
+      try {
+        await wishlistService.addItemsToWishlist(wishlist.id, missing, {
+          expectedVersion: wishlist.version,
+        })
+        this.logger.log(
+          `Merged ${missing.length} products from guest wishlist to customer wishlist`
         )
+        return
+      } catch (error) {
+        this.logger.warn(
+          { err: error },
+          'Failed to merge the guest wishlist in one call, adding what is missing one by one'
+        )
+        // The call may have landed without an answer, or another sign-in added the items: never add them twice
+        missing = missingFrom(
+          await wishlistService.getWishlist(wishlist.id),
+          missing
+        )
+      }
+    }
 
-        // Add items from guest wishlist that don't already exist
-        for (const item of guestWishlistItems) {
-          if (!existingProductIds.has(item.productId)) {
-            try {
-              await this.addToWishlist({
-                productId: item.productId,
-                variantId: item.variantId,
-              })
-              this.logger.log(
-                `Merged product ${item.productId} from guest wishlist to customer wishlist`
-              )
-            } catch (error) {
-              this.logger.warn(
-                { err: error },
-                `Failed to merge product ${item.productId} from guest wishlist`
-              )
-            }
-          }
-        }
+    for (const item of missing) {
+      try {
+        await this.addToWishlist(item)
+        this.logger.log(
+          `Merged product ${item.productId} from guest wishlist to customer wishlist`
+        )
+      } catch (error) {
+        this.logger.warn(
+          { err: error },
+          `Failed to merge product ${item.productId} from guest wishlist`
+        )
       }
     }
   }

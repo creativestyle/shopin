@@ -302,6 +302,20 @@ export function describeCartPortContract(
       )
     })
 
+    it('removes a code and a line although the known version is old', async () => {
+      const { service, cartId } = await start()
+      const { checked, lineItemId } = await lineOf(service, cartId)
+      const old = { knownVersion: checked }
+      const code = idOf(await service.addDiscountCode(cartId, first))
+
+      await service.removeDiscountCode(cartId, code, old)
+      await service.removeCartItem(cartId, lineItemId, old)
+
+      const cart = await service.getCart(cartId)
+      assert.deepEqual(codesOf(cart), [])
+      assert.ok(!cart.lineItems.some(({ id }) => id === lineItemId))
+    })
+
     it('refuses an add checked against an older cart version', async () => {
       const { service, cartId } = await start()
       const { checked } = await lineOf(service, cartId)

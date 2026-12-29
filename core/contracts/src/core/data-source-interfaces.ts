@@ -155,6 +155,8 @@ export interface GetCartOptions {
 export interface CartWriteOptions {
   // Cart version the caller checked; a newer cart rejects with CartVersionConflictError
   expectedVersion?: number
+  // Version of an earlier answer, sent first to spare a read; never a reason to refuse, and a port may ignore it
+  knownVersion?: number
 }
 
 export interface AddDiscountCodeOptions extends CartWriteOptions {
@@ -203,7 +205,8 @@ export interface CartService {
   ): Promise<CartResponse>
   setBillingAddress(
     cartId: string,
-    address: SetBillingAddressRequest
+    address: SetBillingAddressRequest,
+    options?: Pick<CartWriteOptions, 'knownVersion'>
   ): Promise<CartResponse>
   setShippingAddress(
     cartId: string,
@@ -245,7 +248,8 @@ export interface CartService {
   ): Promise<CartResponse>
   removeDiscountCode(
     cartId: string,
-    discountCodeId: string
+    discountCodeId: string,
+    options?: Pick<CartWriteOptions, 'knownVersion'>
   ): Promise<CartResponse>
   getActiveCart(): Promise<CartResponse | null>
   /** Names `setCartFields` accepts from the shopper; the BFF checks every request against them. */
@@ -473,6 +477,15 @@ export interface WishlistService {
   addToWishlist(
     wishlistId: string,
     request: AddToWishlistRequest
+  ): Promise<WishlistResponse>
+  /**
+   * Adds every item, or none: refused (conflict) when the list moved past `expectedVersion`, the `version` it was
+   * answered with. Optional: without it the BFF adds the items one by one.
+   */
+  addItemsToWishlist?(
+    wishlistId: string,
+    items: AddToWishlistRequest[],
+    options?: { expectedVersion?: number }
   ): Promise<WishlistResponse>
   removeFromWishlist(
     wishlistId: string,

@@ -158,13 +158,20 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
     await service.setPaymentMethod('cart-1', { ...request, provider: 'other' })
 
     assert.ok(
-      calledWith(cartService.updateCartWithActions, 'cart-1', [
-        {
-          action: 'removePayment',
-          payment: { typeId: 'payment', id: 'pay-1' },
-        },
-        addNew,
-      ])
+      calledWith(
+        cartService.updateCartWithActions,
+        'cart-1',
+        [
+          {
+            action: 'removePayment',
+            payment: { typeId: 'payment', id: 'pay-1' },
+          },
+          addNew,
+        ],
+        false,
+        undefined,
+        { version: 7, remembered: true }
+      )
     )
   })
 
@@ -174,13 +181,20 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
     await service.setPaymentMethod('cart-1', request)
 
     assert.ok(
-      calledWith(cartService.updateCartWithActions, 'cart-1', [
-        {
-          action: 'removePayment',
-          payment: { typeId: 'payment', id: 'pay-1' },
-        },
-        addNew,
-      ])
+      calledWith(
+        cartService.updateCartWithActions,
+        'cart-1',
+        [
+          {
+            action: 'removePayment',
+            payment: { typeId: 'payment', id: 'pay-1' },
+          },
+          addNew,
+        ],
+        false,
+        undefined,
+        { version: 7, remembered: true }
+      )
     )
   })
 
@@ -191,7 +205,16 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
 
     await service.setPaymentMethod('cart-1', request)
 
-    assert.ok(calledWith(cartService.updateCartWithActions, 'cart-1', [addNew]))
+    assert.ok(
+      calledWith(
+        cartService.updateCartWithActions,
+        'cart-1',
+        [addNew],
+        false,
+        undefined,
+        { version: 7, remembered: true }
+      )
+    )
   })
 
   it('adds a payment at the cart total to a cart without one', async () => {
@@ -202,7 +225,16 @@ describe('CommercetoolsCartPaymentService setPaymentMethod', () => {
     assert.partialDeepStrictEqual(createPayment.mock.calls[0]?.arguments, [
       { body: { amountPlanned: money(2000) } },
     ])
-    assert.ok(calledWith(cartService.updateCartWithActions, 'cart-1', [addNew]))
+    assert.ok(
+      calledWith(
+        cartService.updateCartWithActions,
+        'cart-1',
+        [addNew],
+        false,
+        undefined,
+        { version: 7, remembered: true }
+      )
+    )
   })
 })
 

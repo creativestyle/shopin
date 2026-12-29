@@ -61,13 +61,17 @@ export class ProductSearchService {
     saleOnly = false,
   }: ProductSearchParams): Promise<ProductSearchResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
-    const [prices, assortment] = await Promise.all([
+    // Only the results page has filters; suggestions do not wait for their attributes
+    const [prices, assortment, filterableAttributes] = await Promise.all([
       this.stores.priceSelection(currentLanguage),
       this.stores.assortment(currentLanguage).then(assortmentFilter),
+      faceted || saleOnly
+        ? this.filterableAttributesCache.getFilterableAttributes()
+        : undefined,
     ])
     const offset = (page - 1) * limit
 
-    if (!faceted && !saleOnly) {
+    if (!filterableAttributes) {
       return this.simpleSearch(
         query,
         limit,
@@ -78,8 +82,6 @@ export class ProductSearchService {
     }
 
     // Full faceted search (results page)
-    const filterableAttributes =
-      await this.filterableAttributesCache.getFilterableAttributes()
     const queryParts = this.buildQueryParts(
       query,
       currentLanguage,

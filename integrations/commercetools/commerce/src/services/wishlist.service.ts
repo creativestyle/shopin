@@ -130,11 +130,19 @@ export class WishlistService {
     wishlistId: string,
     request: AddToWishlistRequest
   ): Promise<WishlistResponse> {
+    return this.addItemsToWishlist(wishlistId, [request])
+  }
+
+  /** One update for all items: commercetools takes all of them or none */
+  async addItemsToWishlist(
+    wishlistId: string,
+    items: AddToWishlistRequest[],
+    options?: { expectedVersion?: number }
+  ): Promise<WishlistResponse> {
     const currentLanguage = await this.getCurrentLanguage()
     const client = await this.getClient()
-
-    // Get current version
-    const wishlist = await this.getWishlist(wishlistId)
+    const version =
+      options?.expectedVersion ?? (await this.getWishlist(wishlistId)).version
 
     const response = await client
       .me()
@@ -142,17 +150,13 @@ export class WishlistService {
       .withId({ ID: wishlistId })
       .post({
         body: {
-          version: wishlist.version,
-          actions: [
-            {
-              action: 'addLineItem',
-              productId: request.productId!,
-              variantId: request.variantId
-                ? parseInt(request.variantId, 10)
-                : undefined,
-              quantity: 1,
-            },
-          ],
+          version,
+          actions: items.map(({ productId, variantId }) => ({
+            action: 'addLineItem',
+            productId: productId!,
+            variantId: variantId ? parseInt(variantId, 10) : undefined,
+            quantity: 1,
+          })),
         },
         queryArgs: {
           expand: ['lineItems[*].variant'],

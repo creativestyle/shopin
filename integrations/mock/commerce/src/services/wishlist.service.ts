@@ -87,12 +87,36 @@ export class WishlistService {
     wishlistId: string,
     request: AddToWishlistRequest
   ): Promise<WishlistResponse> {
-    const wishlist = await this.getWishlist(wishlistId)
-    const productId = request.productId!
+    return this.addItemsToWishlist(wishlistId, [request])
+  }
 
+  /** All items or none; the mock's lists have no version, so nothing is refused as a conflict */
+  async addItemsToWishlist(
+    wishlistId: string,
+    items: AddToWishlistRequest[]
+  ): Promise<WishlistResponse> {
+    const wishlist = await this.getWishlist(wishlistId)
+    const added = items.map((item) => this.createItem(item))
+    const updatedWishlist: WishlistResponse = {
+      ...wishlist,
+      items: [...wishlist.items, ...added],
+      itemCount: wishlist.items.length + added.length,
+    }
+
+    wishlistStore.set(wishlistId, updatedWishlist)
+    for (const { id: lineItemId, product } of added) {
+      this.logger.info(
+        { wishlistId, productId: product.id, lineItemId },
+        'Added to wishlist'
+      )
+    }
+    return updatedWishlist
+  }
+
+  private createItem(request: AddToWishlistRequest): WishlistItemResponse {
     // Generate product data using faker with deterministic seed
     const faker = this.mockApi.getFaker()
-    const seed = generateSeed(`product-${productId}`)
+    const seed = generateSeed(`product-${request.productId}`)
     faker.seed(seed)
 
     const currentLanguage = this.languageProvider.getCurrentLanguage()
@@ -103,21 +127,10 @@ export class WishlistService {
       createShopinProductCardList(faker, 1)
     )
 
-    const lineItemId = `wishlist-item-${randomUUID()}`
-    const newItem: WishlistItemResponse = {
-      id: lineItemId,
+    return {
+      id: `wishlist-item-${randomUUID()}`,
       product: wishlistProduct(productCard, request, currency),
     }
-
-    const updatedWishlist: WishlistResponse = {
-      ...wishlist,
-      items: [...wishlist.items, newItem],
-      itemCount: wishlist.items.length + 1,
-    }
-
-    wishlistStore.set(wishlistId, updatedWishlist)
-    this.logger.info({ wishlistId, productId, lineItemId }, 'Added to wishlist')
-    return updatedWishlist
   }
 
   async removeFromWishlist(

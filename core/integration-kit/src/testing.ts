@@ -870,6 +870,26 @@ export async function commerceContract({
     expect(!list.items.some((i) => i.id === item), 'the item is still listed')
     return list
   })
+  // Optional: the BFF adds the items one by one without it
+  if (wishlists.addItemsToWishlist) {
+    await check('addItemsToWishlist', WishlistResponseSchema, async () => {
+      const { products } = await s.productSearchService.searchProducts({
+        query: listed.name,
+        limit: PAGE,
+      })
+      const another = products.find(({ id }) => id !== listed.id) ?? listed
+      const items = [listed, another].map(({ id }) => ({ productId: id }))
+      await wishlists.addItemsToWishlist?.(wishlistId, items)
+      const list = await wishlists.getWishlist(wishlistId)
+      expect(
+        items.every(({ productId }) =>
+          list.items.some((i) => i.product.id === productId)
+        ),
+        'the wishlist does not hold every item of the call'
+      )
+      return list
+    })
+  }
 
   // The adopted cart, a payment started at its total and confirmed paid, becomes an order naming that payment
   const total = (await carts.getActiveCart())?.grandTotal

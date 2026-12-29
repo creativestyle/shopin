@@ -250,7 +250,7 @@ test(
     // the cart and wishlist cookies keep their names from before the session cookie
     assert.deepEqual(
       names.filter((n) => !/^(cart|wishlist)-(guest|logged)(-|$)/.test(n)),
-      ['csrf_token', 'session']
+      ['cart-version', 'csrf_token', 'session']
     )
     assert.ok(names.some((n) => n.startsWith('cart-')))
     const session = set.filter((c) => c.startsWith('session=')).at(-1)

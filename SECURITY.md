@@ -45,6 +45,7 @@ No name, address or e-mail is kept here. Only `session` and the ids of the cart,
 | --------------------------------------------------------- | --------------------------------------- | --------------- | ------------------------------------------------------ |
 | `session`                                                 | See above; HttpOnly                     | 200 days        | A guest's first cart or wishlist, or sign-in           |
 | `cart-guest-*`, `cart-logged-*`                           | Cart id; HttpOnly                       | 30 days         | First item in the cart, or sign-in with an active cart |
+| `cart-version`                                            | Cart id's end, cart version; HttpOnly   | 30 days         | With each cart the BFF answers or looks up             |
 | `wishlist-guest*`, `wishlist-logged*`                     | Wishlist id; HttpOnly                   | 90 days         | First item on the wishlist, or sign-in                 |
 | `payment-id`                                              | Signed cart and payment id; HttpOnly    | 24 hours        | A payment starts                                       |
 | `csrf_token`                                              | Random token, encrypted; HttpOnly       | 30 minutes      | Before the first change sent to the BFF                |

@@ -111,12 +111,24 @@ export class CartPaymentService {
         },
       })
       .execute()
-    return this.cartService.updateCartWithActions(cartId, [
-      ...(latest && !latest.obj?.interfaceId
-        ? [{ action: 'removePayment' as const, payment: paymentRef(latest.id) }]
-        : []),
-      { action: 'addPayment', payment: paymentRef(payment.id) },
-    ])
+    return this.cartService.updateCartWithActions(
+      cartId,
+      [
+        ...(latest && !latest.obj?.interfaceId
+          ? [
+              {
+                action: 'removePayment' as const,
+                payment: paymentRef(latest.id),
+              },
+            ]
+          : []),
+        { action: 'addPayment', payment: paymentRef(payment.id) },
+      ],
+      false,
+      undefined,
+      // Read before the payment was created: without an answer, a cart moved since then does not show success
+      { version: raw.version, remembered: true }
+    )
   }
 
   /**

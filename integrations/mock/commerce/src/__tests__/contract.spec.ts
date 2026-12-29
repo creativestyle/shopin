@@ -530,6 +530,16 @@ const sabotages: Sabotage[] = [
     },
     'writes at any version',
   ],
+  [
+    'addItemsToWishlist',
+    (s) => {
+      const wishlists = s.wishlistService
+      const { addItemsToWishlist } = wishlists
+      wishlists.addItemsToWishlist = (id, [first]) =>
+        addItemsToWishlist!.call(wishlists, id, [first!])
+    },
+    'adds only the first item',
+  ],
 ]
 for (const [method, sabotage, label, shopper] of sabotages) {
   it(`names a ${method} that does nothing or the wrong thing${label ? `: ${label}` : ''}`, async () => {
@@ -542,6 +552,23 @@ for (const [method, sabotage, label, shopper] of sabotages) {
     )
   })
 }
+
+it('holds the commerce contract without the optional call for several wishlist items', async () => {
+  const problems = await contract((s) => {
+    const wishlists = s.wishlistService
+    const { addToWishlist } = Object.getPrototypeOf(wishlists)
+    const { addItemsToWishlist } = wishlists
+    // the mock's addToWishlist adds through it
+    wishlists.addToWishlist = (id, item) =>
+      addToWishlist.call(
+        { addItemsToWishlist: addItemsToWishlist!.bind(wishlists) },
+        id,
+        item
+      )
+    wishlists.addItemsToWishlist = undefined
+  })
+  assert.deepEqual(problems, [])
+})
 
 it('names a createReturn that returns items of another owner', async () => {
   const problems = await contract((s) => {

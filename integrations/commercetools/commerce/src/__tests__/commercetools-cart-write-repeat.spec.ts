@@ -6,6 +6,7 @@ import {
   InsufficientStockError,
 } from '@core/contracts/cart/cart'
 import { fakeStores } from './fake-stores'
+import { ownerScopedClient } from '../client/owner-scoped-client'
 import { CartService, type CartApiResponse } from '..'
 
 const cart = (version: number) =>
@@ -294,4 +295,125 @@ describe('a cart write at a version the shop already read', () => {
     )
     assert.deepEqual(versionsSent(), [5])
   })
+})
+
+const address = {
+  firstName: 'Ada',
+  lastName: 'Lovelace',
+  streetName: 'Main Street 1',
+  postalCode: '10115',
+  city: 'Berlin',
+  country: 'DE',
+  email: 'ada@example.com',
+}
+
+describe('a cart update that needs only the version, at one remembered from an earlier answer', () => {
+  for (const [name, update] of [
+    [
+      'removes a line',
+      (s: CartService, o: object) => s.removeCartItem('cart-1', 'line-1', o),
+    ],
+    [
+      'sets the billing address',
+      (s: CartService, o: object) => s.setBillingAddress('cart-1', address, o),
+    ],
+    [
+      'removes a code',
+      (s: CartService, o: object) => s.removeDiscountCode('cart-1', 'dc-1', o),
+    ],
+  ] as const) {
+    it(`${name} without reading the cart`, async () => {
+      const { service, versionsSent, readCount } = createService({
+        posts: ['ok'],
+        reads: [],
+      })
+
+      await update(service, { knownVersion: 5 })
+
+      assert.deepEqual(versionsSent(), [5])
+      assert.equal(readCount(), 0)
+    })
+  }
+
+  const remove = (service: CartService) =>
+    service.removeCartItem('cart-1', 'line-1', { knownVersion: 5 })
+
+  it('is sent once more at the version read when the remembered one is old', async () => {
+    const { service, versionsSent } = createService({
+      posts: [conflict, 'ok'],
+      reads: [8],
+    })
+
+    assert.equal((await remove(service)).version, 9)
+    assert.deepEqual(versionsSent(), [5, 8])
+  })
+
+  for (const [name, posts, reads, sent] of [
+    ['no answer, and the cart has moved', [noAnswer], [6], [5]],
+    ['no answer, and the repeat is refused', [noAnswer, conflict], [5], [5, 5]],
+  ] as [string, object[], number[], number[]][]) {
+    it(`${name}: the error, no success claimed`, async () => {
+      const { service, versionsSent } = createService({ posts, reads })
+
+      await assert.rejects(remove(service), (e) => e === noAnswer)
+      assert.deepEqual(versionsSent(), sent)
+    })
+  }
+})
+
+describe('a cart update that reads the cart for its shipping mode', () => {
+  const method = { shippingMethodId: 'm-1' }
+  for (const [name, update] of [
+    ['a quantity', (s: CartService) => s.updateCartItem('c', 'l-1', 2)],
+    ['the address', (s: CartService) => s.setShippingAddress('c', address)],
+    ['the method', (s: CartService) => s.setShippingMethod('c', method)],
+  ] as const) {
+    it(`sends ${name} at the version of that one read`, async () => {
+      const { service, versionsSent, readCount } = createService({
+        posts: ['ok'],
+        reads: [5],
+      })
+
+      await update(service)
+
+      assert.deepEqual(versionsSent(), [5])
+      assert.equal(readCount(), 1)
+    })
+  }
+})
+
+it('an address the kept shipping method cannot serve: sent again at the version read, a lost answer is an error', async () => {
+  const noRate = { message: 'does not contain a shipping rate for zone' }
+  const { service, versionsSent } = createService({
+    posts: [noRate, noAnswer],
+    reads: [5, 6],
+  })
+
+  const written = service.setShippingAddress('c', address)
+  await assert.rejects(written, (e) => e === noAnswer)
+  assert.deepEqual(versionsSent(), [5, 5])
+})
+
+it("a remembered version writes nothing to another shopper's cart (signed in elsewhere)", async () => {
+  const post = mock.fn()
+  const get = () => ({
+    execute: async () => ({ body: { ...cart(5), anonymousId: 'other' } }),
+  })
+  const project = {
+    carts: () => ({ withId: () => ({ get, post }) }),
+    orders: () => ({}),
+  }
+  const client = ownerScopedClient(project as never, { anonymousId: 'me' })
+  const service = new CartService(
+    { getClient: async () => client } as never,
+    {} as never,
+    { getCurrentLanguage: () => 'en-US' } as never,
+    fakeStores()
+  )
+
+  await assert.rejects(
+    service.removeCartItem('cart-1', 'line-1', { knownVersion: 5 }),
+    { statusCode: 404 }
+  )
+  assert.equal(post.mock.callCount(), 0)
 })

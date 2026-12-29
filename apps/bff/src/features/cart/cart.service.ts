@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import type { CartResponse } from '@core/contracts/cart/cart'
@@ -33,6 +34,7 @@ import type {
   GetCartOptions,
 } from '@core/contracts/core/data-source-interfaces'
 import { CartIdService } from '../cart-id/cart-id.service'
+import { CartVersionService } from '../cart-id/cart-version.service'
 import { TokenProvider } from '../../common/token-management/token-provider'
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
 import { BaseAuthenticatedService } from '../auth/base-authenticated.service'
@@ -49,9 +51,23 @@ export class CartService extends BaseAuthenticatedService {
     dataSourceFactory: DataSourceFactory,
     private readonly cartIdService: CartIdService,
     tokenProvider: TokenProvider,
-    tokenStorageService: TokenStorageService
+    tokenStorageService: TokenStorageService,
+    // Absent where a test builds the service by hand: no version is then remembered
+    @Optional() private readonly cartVersion?: CartVersionService
   ) {
     super(tokenProvider, tokenStorageService, dataSourceFactory)
+  }
+
+  /** The cart as answered, its version kept for the next update. */
+  private remembered(cart: CartResponse): CartResponse {
+    this.cartVersion?.remember(cart)
+    return cart
+  }
+
+  /** The options of an update that needs only the cart's version: none when the version is not remembered. */
+  private atKnownVersion(cartId: string): [{ knownVersion: number }] | [] {
+    const knownVersion = this.cartVersion?.known(cartId)
+    return knownVersion === undefined ? [] : [{ knownVersion }]
   }
 
   async getCart(options?: GetCartOptions): Promise<CartResponse | null> {
@@ -62,7 +78,7 @@ export class CartService extends BaseAuthenticatedService {
 
     const cartService = this.getCartService()
     try {
-      return await cartService.getCart(cartId, options)
+      return this.remembered(await cartService.getCart(cartId, options))
     } catch (error) {
       // Stale id (e.g. mock cart lost on BFF restart): drop it so a new cart is created
       if (error instanceof NotFoundException) {
@@ -89,7 +105,7 @@ export class CartService extends BaseAuthenticatedService {
 
     await this.setCartId(cart.id)
 
-    return cart
+    return this.remembered(cart)
   }
 
   async addToCart(request: AddToCartRequest): Promise<CartResponse> {
@@ -132,6 +148,7 @@ export class CartService extends BaseAuthenticatedService {
     return this.withCartId(
       (cartId) =>
         this.getCartService().removeCartItem(cartId, request.lineItemId, {
+          ...this.atKnownVersion(cartId)[0],
           expectedVersion: request.version,
         }),
       { retry: false }
@@ -142,7 +159,11 @@ export class CartService extends BaseAuthenticatedService {
     request: SetBillingAddressRequest
   ): Promise<CartResponse> {
     return this.withCartId((cartId) =>
-      this.getCartService().setBillingAddress(cartId, request)
+      this.getCartService().setBillingAddress(
+        cartId,
+        request,
+        ...this.atKnownVersion(cartId)
+      )
     )
   }
 
@@ -264,10 +285,12 @@ export class CartService extends BaseAuthenticatedService {
 
     try {
       // The checked version makes check and write atomic: a parallel apply gets a conflict.
-      return await cartService.addDiscountCode(cartId, code, {
-        replaceDiscountCodeIds: staleCodeIds,
-        expectedVersion: cart.version,
-      })
+      return this.remembered(
+        await cartService.addDiscountCode(cartId, code, {
+          replaceDiscountCodeIds: staleCodeIds,
+          expectedVersion: cart.version,
+        })
+      )
     } catch (error) {
       if (error instanceof DiscountCodeError) {
         throw new FrontendSafeException(error.reason)
@@ -281,7 +304,13 @@ export class CartService extends BaseAuthenticatedService {
   ): Promise<CartResponse> {
     const cartId = await this.getOrCreateCartId()
     const cartService = this.getCartService()
-    return await cartService.removeDiscountCode(cartId, request.discountCodeId)
+    return this.remembered(
+      await cartService.removeDiscountCode(
+        cartId,
+        request.discountCodeId,
+        ...this.atKnownVersion(cartId)
+      )
+    )
   }
 
   /** The one guard for every integration: the shopper writes only the fields it declares writable. */
@@ -327,7 +356,7 @@ export class CartService extends BaseAuthenticatedService {
     const activeCart = await cartService.getActiveCart()
 
     if (activeCart) {
-      await this.cartIdService.setLoggedInCartId(activeCart.id)
+      await this.cartIdService.setLoggedInCartId(this.remembered(activeCart).id)
     }
   }
 
@@ -341,14 +370,7 @@ export class CartService extends BaseAuthenticatedService {
       return cartId
     }
 
-    await this.ensureSession()
-
-    const cartService = this.getCartService()
-    const cart = await cartService.createCart()
-
-    await this.setCartId(cart.id)
-
-    return cart.id
+    return (await this.createCart()).id
   }
 
   /**
@@ -370,7 +392,7 @@ export class CartService extends BaseAuthenticatedService {
       const activeCart = await cartService.getActiveCart()
       if (activeCart) {
         await this.cartIdService.setLoggedInCartId(activeCart.id)
-        return activeCart.id
+        return this.remembered(activeCart).id
       }
 
       return undefined
@@ -398,7 +420,7 @@ export class CartService extends BaseAuthenticatedService {
   ): Promise<CartResponse> {
     const cartId = await this.getOrCreateCartId()
     try {
-      return await operation(cartId).catch(async (error: unknown) => {
+      const updated = await operation(cartId).catch(async (error: unknown) => {
         if (!(await this.isStaleCartError(error, cartId))) {
           throw error
         }
@@ -406,6 +428,7 @@ export class CartService extends BaseAuthenticatedService {
         const cart = await this.createCart()
         return retry ? await operation(cart.id) : cart
       })
+      return this.remembered(updated)
     } catch (error) {
       throw error instanceof CartVersionConflictError
         ? new ConflictException()

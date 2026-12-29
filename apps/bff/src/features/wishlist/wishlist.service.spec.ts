@@ -163,4 +163,144 @@ describe('WishlistService', () => {
       'Failed to merge product p1 from guest wishlist'
     )
   })
+
+  describe('merging the guest wishlist at sign-in', () => {
+    const CUSTOMER_ID = 'customer-wishlist'
+    const ITEMS = ['p1', 'p2', 'p3', 'p4', 'p5'].map((productId) => ({
+      productId,
+      variantId: '2',
+    }))
+    let addItemsToWishlist: jest.Mock
+    let warn: jest.SpyInstance
+
+    /** The customer's list at `version`, with these products on it */
+    const listOf = (version: number, ...productIds: string[]) => ({
+      ...createWishlist(CUSTOMER_ID),
+      version,
+      items: productIds.map((id) => ({ id: `item-${id}`, product: { id } })),
+    })
+    /** The products added one by one, in turn */
+    const addedOneByOne = () =>
+      dataSourceWishlistService.addToWishlist.mock.calls.map(
+        ([, { productId }]) => productId
+      )
+
+    beforeEach(() => {
+      warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
+      tokenProvider.getAuthStatus.mockResolvedValue(true)
+      wishlistIdService.getLoggedInWishlistId.mockResolvedValue(CUSTOMER_ID)
+      dataSourceWishlistService.getOrCreateWishlist.mockResolvedValue(listOf(7))
+      addItemsToWishlist = jest.fn().mockResolvedValue(listOf(8))
+      Object.assign(dataSourceWishlistService, { addItemsToWishlist })
+    })
+
+    it('adds five items in one call, at the version of the list it read', async () => {
+      await service.setupWishlistAfterLogin(undefined, ITEMS)
+
+      expect(addItemsToWishlist.mock.calls).toEqual([
+        [CUSTOMER_ID, ITEMS, { expectedVersion: 7 }],
+      ])
+      expect(dataSourceWishlistService.addToWishlist).not.toHaveBeenCalled()
+      expect(dataSourceWishlistService.getWishlist).not.toHaveBeenCalled()
+    })
+
+    it('leaves out the products already on the list', async () => {
+      dataSourceWishlistService.getOrCreateWishlist.mockResolvedValue(
+        listOf(7, 'p1', 'p4')
+      )
+
+      await service.setupWishlistAfterLogin(undefined, ITEMS)
+
+      expect(addItemsToWishlist).toHaveBeenCalledWith(
+        CUSTOMER_ID,
+        [ITEMS[1], ITEMS[2], ITEMS[4]],
+        { expectedVersion: 7 }
+      )
+    })
+
+    it('calls nothing when every product is on the list, or there is none', async () => {
+      dataSourceWishlistService.getOrCreateWishlist.mockResolvedValue(
+        listOf(7, 'p1')
+      )
+
+      await service.setupWishlistAfterLogin(undefined, [ITEMS[0]!])
+      await service.setupWishlistAfterLogin(undefined, [])
+
+      expect(addItemsToWishlist).not.toHaveBeenCalled()
+      expect(dataSourceWishlistService.addToWishlist).not.toHaveBeenCalled()
+    })
+
+    it('adds the others one by one when the call is refused for one product, and logs that one', async () => {
+      const refusal = new Error('product p3 is gone')
+      addItemsToWishlist.mockRejectedValue(refusal)
+      dataSourceWishlistService.getWishlist.mockResolvedValue(listOf(7))
+      dataSourceWishlistService.addToWishlist.mockImplementation(
+        async (_id: string, { productId }: { productId: string }) => {
+          if (productId === 'p3') {
+            throw refusal
+          }
+          return listOf(8)
+        }
+      )
+
+      await service.setupWishlistAfterLogin(undefined, ITEMS)
+
+      expect(addedOneByOne()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5'])
+      expect(warn.mock.calls).toEqual([
+        [{ err: refusal }, expect.stringContaining('one by one')],
+        [{ err: refusal }, 'Failed to merge product p3 from guest wishlist'],
+      ])
+    })
+
+    it('adds only what is still missing after a conflict with another sign-in', async () => {
+      addItemsToWishlist.mockRejectedValue(new Error('conflict'))
+      dataSourceWishlistService.getWishlist.mockResolvedValue(
+        listOf(8, 'p1', 'p2', 'p3')
+      )
+
+      await service.setupWishlistAfterLogin(undefined, ITEMS)
+
+      expect(dataSourceWishlistService.getWishlist).toHaveBeenCalledWith(
+        CUSTOMER_ID
+      )
+      expect(addedOneByOne()).toEqual(['p4', 'p5'])
+    })
+
+    it('adds nothing twice when the call landed but its answer was lost', async () => {
+      addItemsToWishlist.mockRejectedValue(new Error('timeout'))
+      dataSourceWishlistService.getWishlist.mockResolvedValue(
+        listOf(8, 'p1', 'p2', 'p3', 'p4', 'p5')
+      )
+
+      await service.setupWishlistAfterLogin(undefined, ITEMS)
+
+      expect(dataSourceWishlistService.addToWishlist).not.toHaveBeenCalled()
+    })
+
+    it('adds nothing blindly when the list cannot be read again', async () => {
+      const down = new Error('platform down')
+      addItemsToWishlist.mockRejectedValue(new Error('timeout'))
+      dataSourceWishlistService.getWishlist.mockRejectedValue(down)
+
+      await expect(
+        service.setupWishlistAfterLogin(undefined, ITEMS)
+      ).rejects.toBe(down)
+
+      expect(dataSourceWishlistService.addToWishlist).not.toHaveBeenCalled()
+    })
+
+    it('adds the items one by one with an integration that has no call for several', async () => {
+      Object.assign(dataSourceWishlistService, {
+        addItemsToWishlist: undefined,
+      })
+
+      await service.setupWishlistAfterLogin(undefined, ITEMS)
+
+      expect(dataSourceWishlistService.addToWishlist.mock.calls).toEqual(
+        ITEMS.map((item) => [CUSTOMER_ID, item])
+      )
+      expect(dataSourceWishlistService.getWishlist).not.toHaveBeenCalled()
+      expect(warn).not.toHaveBeenCalled()
+    })
+  })
 })

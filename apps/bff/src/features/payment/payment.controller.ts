@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Header,
   Post,
   Put,
   HttpCode,
@@ -49,7 +50,9 @@ import { MaintenanceGuard } from '../../common/maintenance/maintenance.guard'
 export class PaymentController {
   constructor(private readonly paymentService: PaymentService) {}
 
+  // It can set the cart's version cookie: no shared cache may keep it
   @Get('methods')
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     description: 'Payment methods retrieved successfully',

@@ -30,6 +30,11 @@ export const CART_ID_COOKIE_CONFIG = {
 } as const
 
 /**
+ * The version of the cart last answered, for the next update; lives as long as the cart ID cookie
+ */
+export const CART_VERSION_COOKIE = 'cart-version'
+
+/**
  * Max quantity per cart line item; also caps the stock level exposed to shoppers
  */
 export const CART_LINE_ITEM_MAX_QUANTITY = 99

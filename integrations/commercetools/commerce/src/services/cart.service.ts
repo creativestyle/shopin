@@ -31,6 +31,8 @@ import {
   ShippingSplitError,
 } from '@core/contracts/cart/cart'
 import { isOverAssigned } from '@core/contracts/cart/shipping-split'
+import { MAX_PARALLEL_CALLS } from '@config/constants'
+import { mapCapped } from '@core/integration-kit'
 import type {
   AddDiscountCodeOptions,
   CartLineInput,
@@ -85,11 +87,21 @@ interface GetCartOptions extends ContractGetCartOptions {
   expand?: string[]
 }
 
-/** A cart version the shop read itself; `reread` reads it again, checking what the write depends on. */
+/** What offeredVariantId sends at once for one line */
+const CALLS_PER_LINE = 3
+
+/**
+ * A cart version the shop read itself; `reread` reads it again, checking what the write depends on.
+ * `remembered`: another call or request came after that read, so the cart may have moved before this write.
+ */
 interface KnownCartVersion {
   version: number
-  reread: () => Promise<number | undefined>
+  reread?: () => Promise<number | undefined>
+  remembered?: boolean
 }
+
+const remembered = (version?: number): KnownCartVersion | undefined =>
+  version === undefined ? undefined : { version, remembered: true }
 
 /** Every line in full, as a `Multiple` cart's one address takes them. */
 function allLines(cart: CartApiResponse) {
@@ -167,14 +179,16 @@ export class CartService {
     cartId: string,
     actionData: unknown,
     withInventory = false,
-    expectedVersion?: number
+    expectedVersion?: number,
+    known?: KnownCartVersion
   ): Promise<CartResponse> {
     try {
       return await this.updateCartWithActions(
         cartId,
         [actionData],
         withInventory,
-        expectedVersion
+        expectedVersion,
+        known
       )
     } catch (error) {
       // Only a version the caller read is theirs to hear about
@@ -316,8 +330,8 @@ export class CartService {
   /**
    * Returns the raw CT response so callers can read fields the mapped shape drops. Without `expectedVersion`, a
    * version conflict is sent once more with the current version. A write that failed without a usable answer is read
-   * before it is repeated: a version moved past the one sent means it landed (pinned: the first error, since another
-   * write may have moved it); the same version means it did not, and it is sent once more.
+   * before it is repeated: a version moved past the one sent means it landed (pinned or remembered: the first error,
+   * since another write may have moved it); the same version means it did not, and it is sent once more.
    */
   private async updateCartWithActionsRaw(
     cartId: string,
@@ -329,6 +343,9 @@ export class CartService {
 
     const cartVersion =
       expectedVersion ?? known?.version ?? (await this.getCartVersion(cartId))
+
+    // Then a moved cart does not show that this write landed
+    const mayBeOld = expectedVersion !== undefined || known?.remembered
 
     const validatedActions = actionsData.map((actionData) =>
       CartUpdateActionSchema.parse(actionData)
@@ -355,7 +372,7 @@ export class CartService {
         isConcurrentModificationError(error)
       ) {
         return send(
-          (await known?.reread()) ?? (await this.getCartVersion(cartId))
+          (await known?.reread?.()) ?? (await this.getCartVersion(cartId))
         )
       }
       if (!mayHaveLanded(error)) {
@@ -368,18 +385,18 @@ export class CartService {
       )
       if (read.version === cartVersion) {
         // Our first write may land late and refuse this one: unpinned, a moved version reads as landed here too;
-        // pinned, the first error, as below, since another write may have moved it
+        // pinned or remembered, the first error, as below, since another write may have moved it
         return send(cartVersion).catch((repeatError: unknown) => {
           if (!isConcurrentModificationError(repeatError)) {
             throw repeatError
           }
-          if (expectedVersion !== undefined) {
+          if (mayBeOld) {
             throw error
           }
           return this.getRawCart(cartId, CartService.CART_EXPAND)
         })
       }
-      if (expectedVersion !== undefined) {
+      if (mayBeOld) {
         throw error
       }
       return read
@@ -388,7 +405,8 @@ export class CartService {
 
   /**
    * `expectedVersion`: the version the caller read, so a cart written to since then is refused (409). `known`: one the
-   * shop read itself, sent first without pinning, to spare a read; a conflict is sent once more at its `reread`.
+   * shop has already, sent first without pinning, to spare a read; a conflict is sent once more at the version read
+   * then.
    */
   async updateCartWithActions(
     cartId: string,
@@ -618,10 +636,11 @@ export class CartService {
       cartId,
       language,
       items,
-      Promise.all(
-        items.map(({ productId, variantId }) =>
+      mapCapped(
+        items,
+        Math.floor(MAX_PARALLEL_CALLS / CALLS_PER_LINE),
+        ({ productId, variantId }) =>
           this.offeredVariantId(language, productId, toVariantNumber(variantId))
-        )
       ),
       expectedVersion
     )
@@ -721,8 +740,11 @@ export class CartService {
       lineItemId,
       quantity,
     }
-    if ((await this.getRawCart(cartId)).shippingMode !== 'Multiple') {
-      return this.updateCartWithAction(cartId, change, true, expectedVersion)
+    const { shippingMode, version } = await this.getRawCart(cartId)
+    if (shippingMode !== 'Multiple') {
+      return this.updateCartWithAction(cartId, change, true, expectedVersion, {
+        version,
+      })
     }
     // The line's targets follow its new quantity in the same update: fitted before a lowering, after a raise
     return this.updateLines(
@@ -774,33 +796,47 @@ export class CartService {
   async removeCartItem(
     cartId: string,
     lineItemId: string,
-    { expectedVersion }: CartWriteOptions = {}
+    { expectedVersion, knownVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     const actionData: CartUpdateAction = {
       action: 'removeLineItem',
       lineItemId,
     }
 
-    return this.updateCartWithAction(cartId, actionData, true, expectedVersion)
+    return this.updateCartWithAction(
+      cartId,
+      actionData,
+      true,
+      expectedVersion,
+      remembered(knownVersion)
+    )
   }
 
   async setBillingAddress(
     cartId: string,
-    address: SetBillingAddressRequest
+    address: SetBillingAddressRequest,
+    { knownVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     const actionData: CartUpdateAction = {
       action: 'setBillingAddress',
       address,
     }
 
-    return this.updateCartWithAction(cartId, actionData)
+    return this.updateCartWithAction(
+      cartId,
+      actionData,
+      false,
+      undefined,
+      remembered(knownVersion)
+    )
   }
 
   async setShippingAddress(
     cartId: string,
     address: SetShippingAddressRequest
   ): Promise<CartResponse> {
-    if ((await this.getRawCart(cartId)).shippingMode === 'Multiple') {
+    const { shippingMode, version } = await this.getRawCart(cartId)
+    if (shippingMode === 'Multiple') {
       // One address again: its method stays unless the new address's zone has no rate for it; a split ends here
       const build =
         (keepMethod: boolean) =>
@@ -840,7 +876,13 @@ export class CartService {
 
     try {
       // Try to set the shipping address first
-      return await this.updateCartWithAction(cartId, actionData)
+      return await this.updateCartWithAction(
+        cartId,
+        actionData,
+        false,
+        undefined,
+        { version }
+      )
     } catch (error) {
       // Check if error is about shipping method not having a rate for the zone
       if (this.isShippingMethodZoneError(error)) {
@@ -854,7 +896,13 @@ export class CartService {
           },
         ]
 
-        return this.updateCartWithActions(cartId, actions)
+        return this.updateCartWithActions(
+          cartId,
+          actions,
+          false,
+          undefined,
+          remembered(version)
+        )
       }
 
       // Re-throw if it's not a shipping method zone error or if no shipping method exists
@@ -922,7 +970,8 @@ export class CartService {
     cartId: string,
     request: SetShippingMethodRequest
   ): Promise<CartResponse> {
-    if ((await this.getRawCart(cartId)).shippingMode === 'Multiple') {
+    const { shippingMode, version } = await this.getRawCart(cartId)
+    if (shippingMode === 'Multiple') {
       // On a split, its first address becomes the one address, as removeShippingSplit does
       return this.updateShipping(cartId, (cart) => {
         const single = singleEntry(cart) ?? currentEntries(cart)[0]
@@ -947,7 +996,9 @@ export class CartService {
       },
     }
 
-    return this.updateCartWithAction(cartId, actionData)
+    return this.updateCartWithAction(cartId, actionData, false, undefined, {
+      version,
+    })
   }
 
   /** Each address starts with its default delivery method: commercetools sends no quantity to one without. */
@@ -962,15 +1013,17 @@ export class CartService {
     if (isOverAssigned(read, shipping)) {
       throw new ShippingSplitError('overAssigned')
     }
-    const entries = await Promise.all(
-      shipping.map(async (entry): Promise<ShippingEntry> => {
+    const entries = await mapCapped(
+      shipping,
+      MAX_PARALLEL_CALLS,
+      async (entry): Promise<ShippingEntry> => {
         const methods = await this.methodsFor(cartId, entry)
         const method = methods.find((m) => m.isDefault) ?? methods[0]
         if (!method) {
           throw new ShippingSplitError('noShippingMethod')
         }
         return { ...entry, shippingMethodId: method.id }
-      })
+      }
     )
     return this.updateShipping(cartId, (cart) => rebuildShipping(cart, entries))
   }
@@ -1100,9 +1153,12 @@ export class CartService {
     const rejection = findRejectedDiscountCode(rawCart, code)
     if (rejection) {
       // Its answer is dropped, so no stock is read for it
-      await this.updateCartWithActionsRaw(cartId, [
-        removeDiscountCodeAction(rejection.id),
-      ]).catch((error) => {
+      await this.updateCartWithActionsRaw(
+        cartId,
+        [removeDiscountCodeAction(rejection.id)],
+        undefined,
+        rawCart
+      ).catch((error) => {
         // The code stays on the cart; it maps as not applied, so it can still be removed.
         Logger.warn(
           `Failed to roll back discount code ${rejection.id} on cart ${cartId}`,
@@ -1119,12 +1175,15 @@ export class CartService {
 
   async removeDiscountCode(
     cartId: string,
-    discountCodeId: string
+    discountCodeId: string,
+    { knownVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     return this.updateCartWithAction(
       cartId,
       removeDiscountCodeAction(discountCodeId),
-      true
+      true,
+      undefined,
+      remembered(knownVersion)
     )
   }
 
