@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 import { calledWith } from '@core/contracts/testing/mock-calls'
 import {
   ConflictException,
+  HttpException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common'
+import { OrderRefusalSchema } from '@core/contracts/cart/payment-method'
 import { outOfStockLines } from '@core/contracts/order/order-out-of-stock'
 import { PaidOrderService } from '../services/paid-order.service'
+import { DISCOUNT_EXPAND } from '../schemas/cart'
 
 /** The lines an order was refused for stock, read from its 422; undefined for any other refusal. */
 const linesOf = (error: unknown) =>
@@ -155,6 +158,11 @@ describe('commercetools PaidOrderService.findOrder', () => {
     }
     assert.equal(queryArgs.where, 'cart(id="cart-1")')
     assert.ok(queryArgs.expand.includes('paymentInfo.payments[*]'))
+    // The confirmation names the discounts, as the checkout did
+    assert.partialDeepStrictEqual(
+      new Set(queryArgs.expand),
+      new Set(DISCOUNT_EXPAND)
+    )
   })
 
   it('still names the payer after a refund of its own (a return of goods)', async () => {
@@ -349,6 +357,84 @@ describe('commercetools PaidOrderService.createOrder', () => {
           error instanceof UnprocessableEntityException &&
           linesOf(error) === undefined
       )
+    })
+  }
+
+  /** The body of the refusal of an order, by what commercetools has: the cart, or the answer to the order. */
+  const refusedWith = async (doubles: Parameters<typeof createService>[0]) => {
+    const { service } = createService(doubles)
+    const error = await service
+      .createOrder('cart-1', paid)
+      .catch((caught: unknown) => caught)
+    assert.ok(error instanceof HttpException)
+    return { status: error.getStatus(), body: error.getResponse() }
+  }
+
+  for (const [code, reason] of [
+    ['MatchingPriceNotFound', 'missingPrice'],
+    ['MissingTaxRateForCountry', 'missingTaxRate'],
+    ['PriceChanged', 'cartChanged'],
+    ['InvalidOperation', undefined],
+  ] as const) {
+    it(`names ${reason ?? 'no reason'} for a refusal with ${code}, still refused for good`, async () => {
+      const { status, body } = await refusedWith({
+        order: async () => {
+          throw Object.assign(httpError(400), { body: { errors: [{ code }] } })
+        },
+      })
+
+      assert.equal(status, 422)
+      assert.equal(OrderRefusalSchema.safeParse(body).data?.reason, reason)
+    })
+  }
+
+  it('tells a cart already ordered from one changed since it was read, both a conflict', async () => {
+    const ordered = await refusedWith({
+      cart: async () => ({ ...rawCart, cartState: 'Ordered' }),
+    })
+    const changed = await refusedWith({
+      order: async () => {
+        throw httpError(409)
+      },
+    })
+
+    assert.deepEqual([ordered.status, changed.status], [409, 409])
+    assert.deepEqual(OrderRefusalSchema.safeParse(ordered.body).data, {
+      reason: 'alreadyOrdered',
+    })
+    assert.equal(OrderRefusalSchema.safeParse(changed.body).data, undefined)
+  })
+
+  for (const [label, attempt, expected] of [
+    [
+      'answers the reason kept with the mark, before the total',
+      { paymentStatus: { interfaceText: 'missingTaxRate' } },
+      'missingTaxRate',
+    ],
+    [
+      "answers no reason for another writer's status text",
+      { paymentStatus: { interfaceText: 'Refund requested' } },
+      undefined,
+    ],
+  ] as const) {
+    it(`${label}, for an attempt marked refund due`, async () => {
+      const info = paymentInfo({
+        interfaceId: 'psp-1',
+        transactions: [charged, refundDue('psp-1')],
+        ...attempt,
+      })
+      const total = { ...money(expected ? 2500 : 2000), fractionDigits: 2 }
+      const { status, body } = await refusedWith({
+        cart: async () => ({
+          ...rawCart,
+          totalPrice: total,
+          paymentInfo: info,
+        }),
+      })
+
+      assert.equal(status, 422)
+      const { reason } = body as { reason?: string }
+      assert.equal(reason, expected)
     })
   }
 
@@ -584,6 +670,24 @@ describe('commercetools PaidOrderService.markRefundDue', () => {
       })
     })
   }
+
+  it('stores the reason to keep in the request that marks it, as the status text', async () => {
+    const { service, paymentPost } = createService()
+
+    await service.markRefundDue('cart-1', { ...paid, refused: 'missingPrice' })
+
+    const { body } = onlyArgument(paymentPost) as {
+      body: { actions: { action: string }[] }
+    }
+    assert.deepEqual(
+      body.actions.map(({ action }) => action),
+      ['addTransaction', 'addTransaction', 'setStatusInterfaceText']
+    )
+    assert.deepEqual(body.actions[2], {
+      action: 'setStatusInterfaceText',
+      interfaceText: 'missingPrice',
+    })
+  })
 
   it('marks the payment itself when its cart is gone (commercetools deletes idle carts, a Payment stays)', async () => {
     const { service, paymentsGet, paymentWithId, paymentPost } = createService({

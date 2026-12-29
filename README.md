@@ -93,7 +93,8 @@ The first 10 minutes: steps 1–3 run the whole shop on the mock, no account nee
 Each integration's tests live in its package and run on `node:test`. The commerce contract (`commerceContract` in
 [core/integration-kit/src/testing.ts](core/integration-kit/src/testing.ts)) runs against every commerce integration:
 the whole suite against the mock, its catalog part (`commerceCatalogContract`) against commercetools through a fake API.
-The payment contract (`paymentContract`, same file) runs against the mock payment integration.
+The payment contract (`paymentContract`, same file) runs against the mock payment integration. The timeout check
+(`hungCallContract`, same file) runs once per call type against an integration's client: today commercetools'.
 
 - **CI** ("Integrations (mock)") runs `npm run integrations:check` with the committed config: the mock integrations,
   the contract against the mock, and the demo's tests.

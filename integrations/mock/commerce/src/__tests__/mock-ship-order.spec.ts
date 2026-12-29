@@ -29,6 +29,7 @@ function placed(...quantities: number[]): OrderResponse {
       name: `Product ${index + 1}`,
       quantity,
       price,
+      total: price,
     })),
     subtotal: price,
     grandTotal: price,
