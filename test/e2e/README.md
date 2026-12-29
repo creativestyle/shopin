@@ -69,7 +69,7 @@ Each run prints which integration served each category, as the BFF reports it fr
 
 Credentials come from the root `.env`. Where it has none, the stack sets dummy values: commercetools then points at a dead local port and fails loudly, but Contentful's URL is fixed, so its calls still leave the machine and fail with 401. The mock calls neither.
 
-Tests tagged `@mock-only` cover steps only the mock can serve (a reset-token inbox, a declined payment, its back office setting stock or shipping and delivering an order). On another integration they are skipped with the reason. Tests tagged `@mock-psp` pay on the mock psp's page; on another psp they are skipped with the reason. Tests tagged `@local-only` need an outside test system (Mollie test mode, a commercetools project with standalone variants); CI skips them with the reason. Tests tagged `@sign-in` sign in, register or open a sign-in or account page; in a shop without sign-in (no `auth` line in the config, `npm run use auth none`) they are skipped with the reason, and tests tagged `@no-sign-in` run there only. All of these are reported as not run where they skip.
+Tests tagged `@mock-only` cover steps only the mock can serve (a reset-token inbox, a declined payment, its back office setting stock or shipping and delivering an order). On another integration they are skipped with the reason. Tests tagged `@mock-psp` pay on the mock psp's page; on another psp they are skipped with the reason. Tests tagged `@local-only` need an outside test system (Mollie test mode, a commercetools project with standalone variants); CI skips them with the reason. Tests tagged `@sign-in` sign in, register or open a sign-in or account page; in a shop without sign-in (no `auth` line in the config, `npm run use auth none`) they are skipped with the reason, and tests tagged `@no-sign-in` run there only. Tests tagged `@demo` need what only the demo has (its tracking tags, the provider switch); with the demo off they are skipped with the reason. All of these are reported as not run where they skip.
 
 ### Against a deployed stack
 
@@ -104,7 +104,7 @@ Journey and smoke projects send `x-synthetic-traffic: 1` on every request (`play
 ## Writing journey specs
 
 - Import `test` / `signedInTest` and `expect` from `journeys/support/fixtures`, never from `@playwright/test`.
-- Every test starts in its own browser context with its own guest cart; consent banner and demo notice are already answered.
+- Every test starts in its own browser context with its own guest cart; consent banner and demo notice are already answered (a test of the banner itself uses `firstVisitStorageState()`).
 - `signedInTest` signs in per test as an account only its worker uses (registered and confirmed through the BFF once per worker), with its cart emptied. Signing out ends only that test's session.
 - A test that changes the account (its name, addresses, password, e-mail or order history) uses `freshAccountTest`: an account of its own, so later tests of the worker still sign in to the account they expect and find nothing it left.
 - A guest who signs in later (for example, to find the guest's orders in the account) uses the `newAccount` fixture: an account of its own, not signed in.
