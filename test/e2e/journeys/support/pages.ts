@@ -229,14 +229,18 @@ export const siteFrame = {
     layout.footer(page).getByText(t('legalBar.copyright'), { exact: true }),
 }
 
-/** Clicks a server-rendered opener until `opened` shows: a click before hydration does nothing. */
-async function clickUntilVisible(opener: Locator, opened: Locator) {
+/** Clicks a server-rendered opener until `opened` shows, for `timeout` ms at most (default: the test's): a click before hydration does nothing. */
+async function clickUntilVisible(
+  opener: Locator,
+  opened: Locator,
+  timeout?: number
+) {
   await expect(async () => {
     if (!(await opened.isVisible())) {
       await opener.click()
     }
     await expect(opened).toBeVisible({ timeout: 1_000 })
-  }).toPass()
+  }).toPass({ timeout })
 }
 
 /** Opens the desktop mega menu of a main-navigation entry with subcategories by hovering it. */
@@ -860,6 +864,16 @@ export const searchPopup = {
     productLinks(searchPopup.dialog(page, locale), locale),
   product: (page: Page, name: string, locale: Locale = LOCALE) =>
     productLink(searchPopup.dialog(page, locale), name, locale),
+  /** The message in place of the suggestions when the search could not answer. */
+  loadError: (page: Page) =>
+    searchPopup
+      .dialog(page)
+      .getByRole('status')
+      .filter({ hasText: t('searchResults.loadError') }),
+  retry: (page: Page) =>
+    searchPopup
+      .dialog(page)
+      .getByRole('button', { name: t('searchResults.retry'), exact: true }),
 }
 
 /** Opens the header search. */
@@ -1026,6 +1040,66 @@ export const errorState = {
       .getByRole('button', { name: tPattern('common.retrying') }),
 }
 
+/** An error toast that says the translated text of `key`. */
+const errorToastOf = (page: Page, key: string) =>
+  page
+    .getByRole('alert')
+    .filter({ has: page.getByText(t(key), { exact: true }) })
+
+/** The error toast a failed action shows, by the action; the page itself stays. */
+export const errorToast = {
+  addToCart: (page: Page) => errorToastOf(page, 'cart.errors.addToCart'),
+  updateCartLine: (page: Page) => errorToastOf(page, 'cart.errors.updateItem'),
+  saveAddress: (page: Page, step: 'billing' | 'shipping') =>
+    errorToastOf(page, `checkout.${step}.saveError`),
+  startPayment: (page: Page) =>
+    errorToastOf(page, 'checkout.paymentInitiationError'),
+  addToWishlist: (page: Page) => errorToastOf(page, 'wishlist.addError'),
+  removeFromWishlist: (page: Page) =>
+    errorToastOf(page, 'wishlist.removeError'),
+  /** Any action the BFF answers 429. */
+  tooManyRequests: (page: Page) =>
+    errorToastOf(page, 'common.errors.tooManyRequests'),
+}
+
+/** The page shown in place of the whole site when its layout cannot be built: a heading and one button. */
+export const siteErrorPage = {
+  heading: layout.pageHeadings,
+  /** Its only button, whatever its language. */
+  retry: (page: Page) => page.getByRole('button'),
+}
+
+/** Opens a route whose layout the storefront cannot build and checks it answers 500 with the site error page: no header, one button. */
+export async function openSiteErrorPage(page: Page, path: string) {
+  const response = await page.goto(path)
+  expect(response?.status(), `status of ${path}`).toBe(500)
+  await expect(siteErrorPage.heading(page)).toBeVisible()
+  await expect(siteErrorPage.retry(page)).toBeVisible()
+  await expect(layout.header(page)).toHaveCount(0)
+}
+
+/** Presses the site error page's retry for some seconds, until the header shows the shop is back. */
+export async function retrySiteErrorPage(page: Page) {
+  // Its own limit: a test that runs out of time does not count as the failure `test.fail` expects
+  await clickUntilVisible(
+    siteErrorPage.retry(page),
+    mainNavigation.logo(page),
+    8_000
+  )
+}
+
+/** Checks the site error page speaks the language of the run: its document language, its heading and its retry. */
+export async function expectSiteErrorPageTranslated(page: Page) {
+  const [language] = LOCALE.split('-')
+  await expect(page.locator('html')).toHaveAttribute(
+    'lang',
+    new RegExp(`^${language}\\b`)
+  )
+  const [sentence] = t('common.errors.internalServerError').split('.')
+  await expect(siteErrorPage.heading(page)).toHaveText(startsWith(sentence))
+  await expect(siteErrorPage.retry(page)).toHaveText(t('common.retry'))
+}
+
 /** Delays `route` by 1 s so the retry's pending state stays visible, presses the error state's retry (again until it takes: a press before hydration does nothing), checks the retry shows it is in progress (labelled as retrying and aria-disabled), waits for `rendered`, checks focus moved to the main content, and checks the page re-rendered in place: a mark set on the document beforehand survives, which a full reload would clear. */
 export async function retryWithoutReload(
   page: Page,
@@ -1050,24 +1124,43 @@ export async function retryWithoutReload(
   )
 }
 
+/** The page's rendered text without the names of the products it links: the mock names a cart line by its product id, which reads like a correlation id and can hold a status. */
+const textWithoutProductNames = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('a[href*="/p/"]')].reduce(
+      (text, link) => text.replaceAll(link.innerText, ''),
+      document.body.innerText
+    )
+  )
+
 /** Checks the rendered page names no technical detail of a failure: the HTTP status, a BFF route, the error's body or a correlation id. */
 export async function expectNoTechnicalDetail(page: Page, status?: number) {
-  const details = [
+  const words = [
     // The storefront's own error text reads "500 … (BFF POST /order, correlationId: …)"
     /\bBFF\b|\/bff\b/,
     /correlation/i,
     INJECTED_FAULT_MESSAGE,
+  ]
+  for (const word of words) {
+    // Rendered text only: the page's scripts carry ids and routes no shopper sees
+    await expect(page.locator('body')).not.toContainText(word, {
+      useInnerText: true,
+    })
+  }
+
+  const codes = [
     /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/i,
     // The status alone: not part of a price, an amount or another number
     ...(status
       ? [new RegExp(`(?<![\\d.,$€£]\\s?)${status}(?![\\d,]|\\.\\d|\\s?[$€£%])`)]
       : []),
   ]
-  for (const detail of details) {
-    // Rendered text only: the page's scripts carry ids and routes no shopper sees
-    await expect(page.locator('body')).not.toContainText(detail, {
-      useInnerText: true,
-    })
+  for (const code of codes) {
+    await expect
+      .poll(() => textWithoutProductNames(page), {
+        message: `the page's text, free of ${code}`,
+      })
+      .not.toMatch(code)
   }
 }
 
@@ -1430,13 +1523,21 @@ async function waitForBffQuery(page: Page, route: string) {
     .toBe(true)
 }
 
-/** Taps the heart of a product the page lists and waits until the wishlist holds it. */
-export async function saveToWishlist(page: Page, name: string) {
+/** Taps the unpressed heart of a product the page lists, once React runs; the outcome is left to the test. */
+export async function tapWishlistHeart(page: Page, name: string) {
   const heart = productCards.wishlistToggle(layout.main(page), name)
   await expect(heart).toHaveAttribute('aria-pressed', 'false')
   // The heart is server-rendered: a tap before React runs is lost, one after it is handled or replayed
   await waitForBffQuery(page, '/wishlist')
-  await sendsToBff(page, 'POST', '/wishlist/items', () => heart.click())
+  await heart.click()
+}
+
+/** Taps the heart of a product the page lists and waits until the wishlist holds it. */
+export async function saveToWishlist(page: Page, name: string) {
+  const heart = productCards.wishlistToggle(layout.main(page), name)
+  await sendsToBff(page, 'POST', '/wishlist/items', () =>
+    tapWishlistHeart(page, name)
+  )
   await expect(heart).toHaveAttribute('aria-pressed', 'true')
 }
 
@@ -2017,6 +2118,17 @@ export const checkoutPages = {
     checkoutPages
       .activeStep(page, 'review')
       .getByRole('button', { name: t('checkout.steps.review.buyNow') }),
+  /** The same button while the payment starts. */
+  buyNowPending: (page: Page) =>
+    checkoutPages
+      .activeStep(page, 'review')
+      .getByRole('button', { name: t('checkout.steps.review.processing') }),
+  /** The message in place of a step's methods when they could not be loaded. */
+  methodsLoadError: (page: Page, step: 'deliveryMethod' | 'payment') =>
+    checkoutPages
+      .activeStep(page, step)
+      .getByRole('alert')
+      .filter({ hasText: t(`checkout.${step}.loadError`) }),
   /** A line of a done step's summary, such as an address line. */
   doneStepDetail: (page: Page, step: CheckoutStep, text: string) =>
     checkoutPages.step(page, step).getByText(text, { exact: true }),
@@ -2028,9 +2140,7 @@ export const checkoutPages = {
     }),
   /** The error toast the payment step shows after a declined or cancelled payment. */
   paymentFailedMessage: (page: Page) =>
-    page.getByRole('alert').filter({
-      has: page.getByText(t('checkout.paymentFailure'), { exact: true }),
-    }),
+    errorToastOf(page, 'checkout.paymentFailure'),
   /** The cart summary beside the steps. */
   orderSummary: (page: Page) =>
     page.getByRole('region', { name: t('cart.summary.title'), exact: true }),
@@ -2061,6 +2171,16 @@ export const checkoutPages = {
     page
       .getByRole('status')
       .filter({ hasText: t('checkout.quantityAboveStock', { items }) }),
+}
+
+/** The page checkout shows in place of a step its server could not load. */
+export const checkoutErrorPage = {
+  message: (page: Page) =>
+    page.getByRole('alert').filter({ hasText: t('checkout.loadError') }),
+  retry: (page: Page) =>
+    page.getByRole('button', { name: t('checkout.retry'), exact: true }),
+  backToCart: (page: Page) =>
+    page.getByRole('link', { name: t('checkout.backToCart'), exact: true }),
 }
 
 /** The shipping step's split over several addresses: per address, where it goes and how many of each line. */
@@ -2330,6 +2450,21 @@ export async function fillAddressForm(
   await fillAddressFields(scope, { ...fields, email })
   await addressForm.country(scope).click()
   await addressForm.countryOption(scope.page(), countryCode).click()
+  await expect(addressForm.country(scope)).toContainText(
+    countryName(countryCode)
+  )
+}
+
+/** Checks the address form inside `scope` still holds `address` and the e-mail, as fillAddressForm() entered them. */
+export async function expectAddressFormHolds(
+  scope: Locator,
+  email: string,
+  address: Address
+) {
+  const { countryCode, ...fields } = address
+  for (const [key, value] of Object.entries({ ...fields, email })) {
+    await expect(addressForm.field(scope, key)).toHaveValue(value)
+  }
   await expect(addressForm.country(scope)).toContainText(
     countryName(countryCode)
   )
@@ -2840,9 +2975,14 @@ export async function findProductUrl(page: Page): Promise<string> {
   return href
 }
 
-/** Expires the journey storefront's Data Cache, so its next render fetches from the BFF. */
-export async function expireStorefrontCache(request: APIRequestContext) {
-  const res = await request.get(`${STOREFRONT_URL}/api/e2e/revalidate`)
+/** Expires the journey storefront's Data Cache, so its next render fetches from the BFF; the store config and the translations stay cached, as on a running shop, unless `everything` is set. */
+export async function expireStorefrontCache(
+  request: APIRequestContext,
+  { everything = false } = {}
+) {
+  const res = await request.get(
+    `${STOREFRONT_URL}/api/e2e/revalidate${everything ? '?everything' : ''}`
+  )
   expect(res.ok(), 'storefront cache revalidation').toBe(true)
 }
 

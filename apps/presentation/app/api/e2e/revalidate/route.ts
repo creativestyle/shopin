@@ -1,5 +1,5 @@
-import { NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
+import { NextResponse, type NextRequest } from 'next/server'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { BFF_DATA_CACHE_TAG } from '@/lib/bff/bff-cache-options'
 
 /**
@@ -7,9 +7,11 @@ import { BFF_DATA_CACHE_TAG } from '@/lib/bff/bff-cache-options'
  * Called by the e2e global-setup before each test run so probe slugs are
  * always cold even when the server is reused across runs (reuseExistingServer: true).
  *
+ * With `?everything`, also the reads without that tag (store config, translations): as cold as a server just started.
+ *
  * Only active when E2E_TEST=true (set in test/e2e/.env.e2e).
  */
-export function GET() {
+export function GET(request: NextRequest) {
   if (process.env.E2E_TEST !== 'true') {
     return new NextResponse('Not found', { status: 404 })
   }
@@ -19,5 +21,8 @@ export function GET() {
   // entry. A named profile (e.g. 'max') would only mark the entry as stale
   // (background revalidation) and would serve cached HTML to the first request.
   revalidateTag(BFF_DATA_CACHE_TAG, { expire: 0 })
+  if (request.nextUrl.searchParams.has('everything')) {
+    revalidatePath('/', 'layout')
+  }
   return new NextResponse('Cache revalidated', { status: 200 })
 }
