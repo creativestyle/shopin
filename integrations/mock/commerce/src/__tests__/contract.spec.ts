@@ -9,7 +9,7 @@ import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
 import { commerceContract } from '@core/integration-kit/testing'
 import { MockApiModule, deliverOrder, integration, shipOrder } from '..'
-import { CURRENCY_PRICES, STOCK_PRODUCTS } from '../generators'
+import { CURRENCY_PRICES, STOCK_PRODUCTS, TIERED_PRICES } from '../generators'
 import { orderStore } from '../services/order.service'
 
 let owner: CommerceOwner | undefined
@@ -63,6 +63,7 @@ async function contract(
     actAs: (next) => (owner = next),
     discountCode: 'SAVE10',
     limitedStockSlug: STOCK_PRODUCTS.partlySoldOut,
+    tieredPriceSlug: TIERED_PRICES.product,
     currencyPriced: {
       slug: CURRENCY_PRICES.categorySlug,
       currency: CURRENCIES[shopper],
@@ -436,6 +437,46 @@ const sabotages: Sabotage[] = [
   [
     'updateCartItem',
     (s) => (s.cartService.updateCartItem = (id) => s.cartService.getCart(id)),
+  ],
+  [
+    'getProduct',
+    (s) => {
+      const products = s.productService
+      const { getProduct } = products
+      products.getProduct = async (slug) => {
+        const found = await getProduct.call(products, slug)
+        const { price } = found.product
+        const tiers = price?.tiers && [...price.tiers].reverse()
+        return {
+          ...found,
+          product: { ...found.product, price: price && { ...price, tiers } },
+        }
+      }
+    },
+    'lists the tiers from the highest minimum',
+  ],
+  [
+    'updateCartItem',
+    (s) => {
+      // a cart that ignores tiers: every line at the price it was added at
+      const carts = s.cartService
+      const { updateCartItem } = carts
+      carts.updateCartItem = async (id, lineItemId, quantity) => {
+        const before = await carts.getCart(id)
+        const price = before.lineItems.find((l) => l.id === lineItemId)!.price
+        const cart = await updateCartItem.call(carts, id, lineItemId, quantity)
+        const lineItems = cart.lineItems.map((line) =>
+          line.id === lineItemId ? { ...line, price } : line
+        )
+        const regularPriceInCents = lineItems.reduce(
+          (sum, line) => sum + line.price.regularPriceInCents * line.quantity,
+          0
+        )
+        const subtotal = { ...cart.subtotal, regularPriceInCents }
+        return { ...cart, lineItems, subtotal }
+      }
+    },
+    'ignores the tiers',
   ],
   [
     'removeCartItem',

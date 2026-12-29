@@ -163,6 +163,64 @@ describe('mapCartToResponse lines and totals', () => {
   })
 })
 
+describe('mapCartToResponse quantity tiers', () => {
+  const cent = (centAmount: number) => ({
+    ...money(centAmount),
+    type: 'centPrecision' as const,
+  })
+  const tiers = [
+    { minimumQuantity: 10, value: cent(1650) },
+    { minimumQuantity: 5, value: cent(1800) },
+  ]
+  /** Mapped from a cart with one line, whose total is the platform's; parsed, as the service does */
+  const mapped = (
+    quantity: number,
+    total: number,
+    price: LineItem['price'] = { value: cent(2000), tiers }
+  ) =>
+    mapCartToResponse(
+      CartApiResponseSchema.parse({
+        id: 'cart-1',
+        version: 1,
+        totalPrice: cent(total),
+        lineItems: [lineItem({ quantity, price, totalPrice: cent(total) })],
+      }),
+      'en-US'
+    )
+
+  for (const [quantity, unit] of [
+    [4, 2000],
+    [5, 1800],
+    [9, 1800],
+    [10, 1650],
+  ] as const) {
+    it(`shows ${quantity} units at ${unit} each, adding up to the subtotal with no discount`, () => {
+      const cart = mapped(quantity, quantity * unit)
+
+      assert.deepEqual(cart.lineItems[0]?.price, {
+        regularPriceInCents: unit,
+        currency: 'EUR',
+        fractionDigits: 2,
+      })
+      assert.equal(cart.subtotal.regularPriceInCents, quantity * unit)
+      assert.equal(cart.grandTotal.regularPriceInCents, quantity * unit)
+      assert.equal(cart.discountAmount, undefined)
+    })
+  }
+
+  it('keeps the product discount at any quantity', () => {
+    const cart = mapped(10, 16000, {
+      value: cent(2000),
+      discounted: { value: { centAmount: 1600 } },
+      tiers,
+    })
+
+    assert.equal(cart.lineItems[0]?.price.regularPriceInCents, 2000)
+    assert.equal(cart.lineItems[0]?.price.discountedPriceInCents, 1600)
+    assert.equal(cart.subtotal.regularPriceInCents, 16000)
+  })
+})
+
 describe('mapCartToResponse discounts', () => {
   it('reports line item cart discounts and keeps the subtotal undiscounted', () => {
     const cart = {

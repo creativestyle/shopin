@@ -41,7 +41,7 @@ import type {
 } from '@core/contracts/core/data-source-interfaces'
 import { randomUUID } from 'crypto'
 import {
-  recalculateCartTotals,
+  withLineItems,
   findLineItem,
   computeGrandTotal,
   fitShippingSplit,
@@ -54,6 +54,7 @@ import {
 } from '../generators/shopin-cart'
 import { isMockVariantId } from '../generators/shopin-product-variants'
 import { createShopinProductCardForSlug } from '../generators/shopin-product-cards'
+import { TIERED_PRICES } from '../generators/shopin-currency-prices'
 import {
   STORE_PRODUCT_DATA,
   storePriceInCents,
@@ -195,31 +196,11 @@ const ownCartIds = (owner: string) =>
 
 function mergeLineItems(target: CartResponse, source: CartResponse) {
   const { add, raise } = mergeGuestCart(target.lineItems, source.lineItems)
-  let merged: CartResponse = {
-    ...target,
-    lineItems: target.lineItems.map((item) => {
-      const quantity = raise.find(({ line }) => line === item)?.quantity
-      return quantity ? { ...item, quantity } : item
-    }),
-  }
-  const changes = [
-    ...raise.map(({ line, quantity }) => ({
-      line,
-      more: quantity - line.quantity,
-    })),
-    ...add.map((line) => ({ line, more: line.quantity })),
-  ]
-  for (const { line, more } of changes) {
-    merged = {
-      ...merged,
-      ...recalculateCartTotals(
-        merged,
-        line.price.regularPriceInCents * more,
-        more
-      ),
-    }
-  }
-  return { ...merged, lineItems: [...merged.lineItems, ...add] }
+  const raised = target.lineItems.map((item) => {
+    const quantity = raise.find(({ line }) => line === item)?.quantity
+    return quantity ? { ...item, quantity } : item
+  })
+  return withLineItems(target, [...raised, ...add])
 }
 
 /** The guest's carts join the customer's by the project's rule (`mergeGuestCart`); a cart in a new currency becomes theirs. */
@@ -324,6 +305,17 @@ export class CartService {
         ),
       })
     }
+  }
+
+  /** The slug of a stock or tiered price fixture: its line's page link, the page an order of it expires, its tiers. */
+  private fixtureSlug(productId: string): string | undefined {
+    const faker = this.mockApi.getFaker()
+    return (
+      stockProductSlug(() => faker, productId) ??
+      Object.values(TIERED_PRICES).find(
+        (slug) => createShopinProductCardForSlug(faker, slug).id === productId
+      )
+    )
   }
 
   /** The store's own price of the product, else the mock's flat line price. */
@@ -457,38 +449,18 @@ export class CartService {
         throw new BadRequestException('unknownVariant')
       }
     })
-    const updatedCart = items.reduce<CartResponse>(
-      (current, { productId, variantId, quantity }) => {
-        const itemPriceInCents = this.linePriceInCents(productId)
-        return {
-          ...current,
-          lineItems: [
-            ...current.lineItems,
-            {
-              ...createShopinLineItem(
-                productId,
-                variantId,
-                quantity,
-                current.currency,
-                itemPriceInCents
-              ),
-              // A stock fixture's own slug: its page link, and the page an order of it expires
-              productSlug:
-                stockProductSlug(() => this.mockApi.getFaker(), productId) ??
-                productId,
-            },
-          ],
-          ...recalculateCartTotals(
-            current,
-            itemPriceInCents * quantity,
-            quantity
-          ),
-        }
-      },
-      cart
-    )
+    const added = items.map(({ productId, variantId, quantity }) => ({
+      ...createShopinLineItem(
+        productId,
+        variantId,
+        quantity,
+        cart.currency,
+        this.linePriceInCents(productId)
+      ),
+      productSlug: this.fixtureSlug(productId) ?? productId,
+    }))
 
-    return this.save(updatedCart)
+    return this.save(withLineItems(cart, [...cart.lineItems, ...added]))
   }
 
   async updateCartItem(
@@ -498,21 +470,15 @@ export class CartService {
     { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     const cart = await this.getCartAt(cartId, expectedVersion)
-    const { lineItem, index } = findLineItem(cart, lineItemId)
-
-    const quantityDiff = quantity - lineItem.quantity
-    const priceDiff = lineItem.price.regularPriceInCents * quantityDiff
-
-    const updatedLineItems = [...cart.lineItems]
-    updatedLineItems[index] = {
-      ...lineItem,
-      quantity,
-    }
+    const lineItem = findLineItem(cart, lineItemId)
 
     const updatedCart: CartResponse = {
-      ...cart,
-      lineItems: updatedLineItems,
-      ...recalculateCartTotals(cart, priceDiff, quantityDiff),
+      ...withLineItems(
+        cart,
+        cart.lineItems.map((item) =>
+          item === lineItem ? { ...item, quantity } : item
+        )
+      ),
       shippingSplit: fitShippingSplit(cart.shippingSplit, lineItemId, quantity),
     }
 
@@ -525,19 +491,13 @@ export class CartService {
     { expectedVersion }: CartWriteOptions = {}
   ): Promise<CartResponse> {
     const cart = await this.getCartAt(cartId, expectedVersion)
-    const { lineItem } = findLineItem(cart, lineItemId)
-
-    const priceDiff = -lineItem.price.regularPriceInCents * lineItem.quantity
-    const quantityDiff = -lineItem.quantity
-
-    const updatedLineItems = cart.lineItems.filter(
-      (item) => item.id !== lineItemId
-    )
+    const lineItem = findLineItem(cart, lineItemId)
 
     const updatedCart: CartResponse = {
-      ...cart,
-      lineItems: updatedLineItems,
-      ...recalculateCartTotals(cart, priceDiff, quantityDiff),
+      ...withLineItems(
+        cart,
+        cart.lineItems.filter((item) => item !== lineItem)
+      ),
       shippingSplit: fitShippingSplit(cart.shippingSplit, lineItemId, 0),
     }
 

@@ -166,6 +166,8 @@
       },
       "recommendedRetailPrice": "RRP",
       "omnibusPrice": "30-day best price:",
+      "priceTiers": "Quantity prices",
+      "priceTier": "from {quantity}: {price} each",
       "variantOutOfStock": "Out of stock. Choose another option.",
       "productOutOfStock": "This product is out of stock."
     },

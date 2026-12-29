@@ -16,11 +16,20 @@ export const DiscountedPriceApiResponseSchema = z.object({
   }),
 })
 
+/** Not in a set order; ignored by commercetools while the price is `discounted` */
+export const PriceTiersApiResponseSchema = z.array(
+  z.object({
+    minimumQuantity: z.number(),
+    value: TypedMoneyApiResponseSchema,
+  })
+)
+
 export const PriceApiResponseSchema = z.object({
   id: z.string(),
   value: TypedMoneyApiResponseSchema,
   country: z.string().optional(),
   discounted: DiscountedPriceApiResponseSchema.optional(),
+  tiers: PriceTiersApiResponseSchema.optional(),
   custom: z
     .object({
       fields: z.record(z.string(), z.unknown()),

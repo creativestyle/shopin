@@ -13,7 +13,11 @@ import { ProductCollectionService } from '../services/product-collection.service
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductService } from '../services/product.service'
 import { StoreConfigService } from '../services/store-config.service'
-import { FAKE_ENV, fakeCommercetoolsFetch } from './support/fake-commercetools'
+import {
+  FAKE_ENV,
+  fakeCommercetoolsFetch,
+  TIERED_SLUG,
+} from './support/fake-commercetools'
 import { recordBackend, replayBackend } from './support/recording'
 
 /**
@@ -71,7 +75,7 @@ it(`holds the commerce catalog contract (${mode ?? 'fake client'})`, async () =>
   const client = server.getClient()
   const attributes = new FilterableAttributesCacheService(client)
   const stores = new CommercetoolsStores({}, config, server)
-  const problems = await commerceCatalogContract({
+  const catalog = {
     storeConfigService: new StoreConfigService(server, stores, language),
     navigationService: new NavigationService(client, language),
     productCollectionService: new ProductCollectionService(
@@ -92,6 +96,11 @@ it(`holds the commerce catalog contract (${mode ?? 'fake client'})`, async () =>
       attributes,
       stores
     ),
-  })
+  }
+  // A real project's products are its own: which has tiers is not known
+  const problems = await commerceCatalogContract(
+    catalog,
+    mode ? {} : { tieredPriceSlug: TIERED_SLUG }
+  )
   assert.deepEqual(problems, [])
 })

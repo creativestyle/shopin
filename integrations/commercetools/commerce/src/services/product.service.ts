@@ -10,7 +10,7 @@ import type {
 } from '@core/contracts/product/variant-sale-status'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { getLocalizedString as mapLocalized } from '../helpers/get-localized-string'
-import { mapVariantPriceToShopin } from '../mappers/price'
+import { mapPriceTiers, mapVariantPriceToShopin } from '../mappers/price'
 import { CommercetoolsStores, type PriceSelection } from '../config/stores'
 import { TailoredSlugs } from '../config/tailored-slugs'
 import { fetchPublishedTailorings } from '../helpers/fetch-tailorings'
@@ -126,6 +126,9 @@ export class ProductService {
     ) as Record<string, string>
     // One price for the price box and the badges, so they can never disagree.
     const price = mapVariantPriceToShopin(selectedVariant)
+    const tiers = selectedVariant.price
+      ? mapPriceTiers(selectedVariant.price)
+      : []
     const badges = mapBadges(
       price?.regularPriceInCents,
       price?.discountedPriceInCents,
@@ -174,7 +177,7 @@ export class ProductService {
             product.metaDescription as LocalizedStringApiResponse | undefined,
             currentLanguage
           ) || undefined,
-        price,
+        price: price && tiers.length ? { ...price, tiers } : price,
         gallery: mapVariantToGallery(selectedVariant, name),
         badges,
         // deliveryEstimate is not available from commercetools by default

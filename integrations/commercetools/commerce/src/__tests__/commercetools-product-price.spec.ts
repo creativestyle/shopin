@@ -23,6 +23,7 @@ type Price = {
     }
     discount: { typeId: 'product-discount'; id: string }
   }
+  tiers?: { minimumQuantity: number; value: ReturnType<typeof money> }[]
 }
 
 function money(centAmount: number, currencyCode: string) {
@@ -208,6 +209,44 @@ describe('CommercetoolsProductService price selection', () => {
 
     assert.equal(product.price, undefined)
     assert.equal(product.badges, undefined)
+  })
+})
+
+describe('CommercetoolsProductService quantity tiers', () => {
+  const tiers = [
+    { minimumQuantity: 10, value: money(1650, 'EUR') },
+    { minimumQuantity: 5, value: money(1800, 'EUR') },
+  ]
+
+  it("lists the selected price's tiers by ascending minimum quantity, not another price's", async () => {
+    const other = { minimumQuantity: 3, value: money(100, 'EUR') }
+    const { service } = createService('de-DE', {
+      price: { ...price('selected', 2000, 'EUR', 'DE'), tiers },
+      prices: [{ ...price('eur', 3000, 'EUR'), tiers: [other] }],
+    })
+
+    const { product } = await service.getProduct('shirt')
+
+    assert.deepEqual(product.price, {
+      regularPriceInCents: 2000,
+      currency: 'EUR',
+      fractionDigits: 2,
+      tiers: [
+        { minimumQuantity: 5, unitPriceInCents: 1800 },
+        { minimumQuantity: 10, unitPriceInCents: 1650 },
+      ],
+    })
+  })
+
+  it('lists none under a product discount, which commercetools prices instead', async () => {
+    const { service } = createService('de-DE', {
+      price: { ...price('selected', 2000, 'EUR', 'DE', 1500), tiers },
+    })
+
+    const { product } = await service.getProduct('shirt')
+
+    assert.equal(product.price?.discountedPriceInCents, 1500)
+    assert.equal(product.price?.tiers, undefined)
   })
 })
 

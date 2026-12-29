@@ -9,7 +9,10 @@ import type {
 } from '@core/contracts/cart/cart'
 import { CART_FIELDS_MAX, CartFieldsSchema } from '@core/contracts/cart/cart'
 import { AddressBaseSchema } from '@core/contracts/address/address-base'
-import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
+import {
+  tierFor,
+  type BasicPriceResponse,
+} from '@core/contracts/core/basic-price'
 import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { getLocalizedString } from '../helpers/get-localized-string'
@@ -21,6 +24,7 @@ import type {
   CartApiResponse,
   LineItemProductApiResponse,
 } from '../schemas/cart'
+import { mapPriceTiers } from './price'
 import { mapVariantsToShopin } from './variants'
 import { parseColorPair } from '../helpers/color-utils'
 import { cartFields } from '../cart-fields'
@@ -98,7 +102,10 @@ export function mapLineItems(
         ) || 'Unknown Product'
 
       const price = item.price
-      const regularPriceCents = price?.value.centAmount ?? 0
+      // totalPrice is at the tier the quantity reaches; whether price.value is too, commercetools does not document
+      const tier = price && tierFor(mapPriceTiers(price), item.quantity)
+      const regularPriceCents =
+        tier?.unitPriceInCents ?? price?.value.centAmount ?? 0
       const discountedCents = price?.discounted?.value.centAmount
       const currency = price?.value.currencyCode ?? cart.totalPrice.currencyCode
       // A cart has one currency, and totalPrice is always centPrecision (a line price may be highPrecision)

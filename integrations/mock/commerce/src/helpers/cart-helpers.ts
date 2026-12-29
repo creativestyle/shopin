@@ -2,21 +2,32 @@ import { NotFoundException } from '@nestjs/common'
 import type { CartResponse } from '@core/contracts/cart/cart'
 import type { LineItemResponse } from '@core/contracts/cart/cart'
 import { createShopinPrice } from '../generators/shopin-cart'
+import { tieredUnitPriceInCents } from '../generators/shopin-currency-prices'
 
-export function recalculateCartTotals(
+/** The cart with these lines, each at the unit price its quantity reaches, and the totals they sum to. */
+export function withLineItems(
   cart: CartResponse,
-  priceDiff: number,
-  quantityDiff: number
-): Pick<CartResponse, 'subtotal' | 'grandTotal' | 'itemCount'> {
+  lines: LineItemResponse[]
+): CartResponse {
+  const lineItems = lines.map((line) => {
+    const { currency, regularPriceInCents } = line.price
+    const unitPrice =
+      tieredUnitPriceInCents(line.productSlug, currency, line.quantity) ??
+      regularPriceInCents
+    return { ...line, price: { ...line.price, regularPriceInCents: unitPrice } }
+  })
+  const sum = (value: (line: LineItemResponse) => number) =>
+    lineItems.reduce((total, line) => total + value(line), 0)
   const subtotal = createShopinPrice(
-    cart.subtotal.regularPriceInCents + priceDiff,
+    sum((line) => line.price.regularPriceInCents * line.quantity),
     cart.currency
   )
-
   return {
+    ...cart,
+    lineItems,
     subtotal,
     grandTotal: computeGrandTotal({ ...cart, subtotal }),
-    itemCount: cart.itemCount + quantityDiff,
+    itemCount: sum((line) => line.quantity),
   }
 }
 
@@ -77,10 +88,10 @@ export function fitShippingSplit(
 export function findLineItem(
   cart: CartResponse,
   lineItemId: string
-): { lineItem: LineItemResponse; index: number } {
-  const index = cart.lineItems.findIndex((item) => item.id === lineItemId)
-  if (index === -1) {
+): LineItemResponse {
+  const lineItem = cart.lineItems.find((item) => item.id === lineItemId)
+  if (!lineItem) {
     throw new NotFoundException(`Line item not found: ${lineItemId}`)
   }
-  return { lineItem: cart.lineItems[index], index }
+  return lineItem
 }

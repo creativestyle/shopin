@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
 import type { StoreConfigResponse } from '@core/contracts/store-config/store-config'
 import { BuyBox } from '../buy-box'
 import { PRODUCT_STOCK_STATUS_ID } from '../../product-stock'
+import { expectNoAxeViolations } from '@/test-utils/axe'
 
 jest.mock('next-intl/server', () => ({
   getTranslations:
@@ -36,7 +37,7 @@ async function renderBuyBox(
   product: ProductDetailsResponse,
   ctas?: React.ReactNode
 ) {
-  render(
+  return render(
     await BuyBox({
       product,
       locale: 'de',
@@ -80,6 +81,38 @@ describe('BuyBox', () => {
       windowDays: 14,
       cost: { regularPriceInCents: 0, currency: 'EUR' },
     }
+  })
+
+  it('lists the quantity prices with their minimum and amount, as a named list', async () => {
+    const { container } = await renderBuyBox({
+      ...priced,
+      price: {
+        ...priced.price,
+        tiers: [
+          { minimumQuantity: 5, unitPriceInCents: 1800 },
+          { minimumQuantity: 10, unitPriceInCents: 1650 },
+        ],
+      },
+    })
+
+    const list = screen.getByRole('list', { name: 'buyBox.priceTiers' })
+    // Safari drops the list semantics of an unstyled list without it
+    expect(list).toHaveAttribute('role', 'list')
+    const [first, second, ...rest] = within(list).getAllByRole('listitem')
+    expect(first).toHaveTextContent(
+      /^buyBox\.priceTier \{"quantity":5,"price":"18,00\s€"\}$/
+    )
+    expect(second).toHaveTextContent(
+      /^buyBox\.priceTier \{"quantity":10,"price":"16,50\s€"\}$/
+    )
+    expect(rest).toHaveLength(0)
+    await expectNoAxeViolations(container)
+  })
+
+  it('shows no quantity prices for a price without tiers', async () => {
+    await renderBuyBox(priced)
+
+    expect(screen.queryByText('buyBox.priceTiers')).not.toBeInTheDocument()
   })
 
   it('promises no loyalty bonus', async () => {

@@ -54,6 +54,10 @@ The storefront offers every sort in `SORT_OPTIONS` (`config/constants/src/sortin
 search query, offered only by search, see `SORT_OPTIONS_BY_LISTING`): implement each one, in
 an exhaustive `switch` as `sortProductCards` does, or the shop offers a sort that does not sort.
 
+Quantity price tiers are optional: `price.tiers` on the product page's product (minimum quantity and unit price, sorted
+by `applicableTiers` from `@core/contracts/core/basic-price`, which gives none under a product discount). A cart line's
+`price` is then the unit price at its quantity (`tierFor`), and `subtotal` counts the line at it.
+
 The cart and order summary shows the money fields as rows that add up to `grandTotal`, all amounts tax-inclusive
 (gross): `subtotal` (the items at their price before cart discounts; sale prices are already in it) minus
 `discountAmount` (every cart discount: on items, on shipping and on the cart total) plus
@@ -128,6 +132,9 @@ contract\\.spec\\.ts$"`, and exclude it from `test`: set the package's jest `tes
 - **Give it a `limitedStockSlug`** if your test project has a product whose shown variant tracks stock with some
   left, fewer than a cart line's maximum: the stock checks add up to that stock and leave it as they found it.
   Without it they do not run.
+- **Give it a `tieredPriceSlug`** if your test project has a product whose shown price has quantity tiers, no product
+  discount and stock for the first tier: the page must list the tiers ascending, and the cart line must cost the tier's
+  price from its minimum and the base price again below it. Without it the tier checks do not run.
 - **Give it a `currencyPriced`** collection, `{ slug, currency }`, if your test project has one whose few products
   are priced otherwise in other currencies (another price order, another product discounted, another range), with
   the currency the stand-in's language pays in: the price range, both price sorts and the sale filter must follow the

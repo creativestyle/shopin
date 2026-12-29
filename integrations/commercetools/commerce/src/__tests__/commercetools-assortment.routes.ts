@@ -11,6 +11,7 @@ import {
   assortmentWorld,
   FAKE_ENV,
   serveFakeCommercetools,
+  TIERED_SLUG,
   type FakeRequest,
   type FakeSelection,
   type FakeStore,
@@ -50,7 +51,7 @@ function skipReason(): string | undefined {
     return `commerce is served by ${ids('commerce')[0]}, not commercetools`
   }
   const other = Object.keys(config)
-    .filter((category) => !['demo', 'categories'].includes(category))
+    .filter((category) => !['demo', 'categories', 'returns'].includes(category))
     .flatMap((category) =>
       ids(category)
         .filter((id) => !(SERVED_BY[category] ?? ['mock']).includes(id))
@@ -197,6 +198,14 @@ function shopper(shop: Shop, language: string) {
     (await (await send(path)).json()) as Record<string, unknown>
   const ids = (products: unknown) =>
     (products as { id: string }[]).map((p) => p.id)
+  const write = async (method: 'POST' | 'PUT', path: string, body: object) => {
+    const { token } = (await json('/csrf/token')) as { token: string }
+    return send(path, {
+      method,
+      headers: { 'X-CSRF-Token': token },
+      body: JSON.stringify(body),
+    })
+  }
   return {
     listing: async () =>
       ids((await json('/productCollection/slug/shirts/page')).productList),
@@ -206,14 +215,10 @@ function shopper(shop: Shop, language: string) {
     },
     product: (slug: string) => send(`/product/slug/${slug}/page`),
     get: (path: string) => send(path),
-    addToCart: async (productId: string, variantId?: string) => {
-      const { token } = (await json('/csrf/token')) as { token: string }
-      return send('/cart/items', {
-        method: 'POST',
-        headers: { 'X-CSRF-Token': token },
-        body: JSON.stringify({ productId, variantId, quantity: 1 }),
-      })
-    },
+    addToCart: (productId: string, variantId?: string, quantity = 1) =>
+      write('POST', '/cart/items', { productId, variantId, quantity }),
+    setQuantity: (lineItemId: string, quantity: number) =>
+      write('PUT', '/cart/items', { lineItemId, quantity }),
   }
 }
 
@@ -397,6 +402,60 @@ describe(
           'prod-3',
         ])
       })
+    })
+  }
+)
+
+describe(
+  'quantity price tiers through the BFF routes',
+  { skip: SKIP ?? false },
+  () => {
+    let shop: Shop
+    before(async () => {
+      shop = await startShop(stores([], []))
+    })
+    after(() => endShop(shop))
+
+    it('the product route lists the tiers of the selected price, ascending', async () => {
+      const page = await shopper(shop, 'en-US').product(TIERED_SLUG)
+      const { product } = (await page.json()) as {
+        product: { price: { tiers?: unknown } }
+      }
+
+      assert.deepEqual(product.price.tiers, [
+        { minimumQuantity: 5, unitPriceInCents: 2700 },
+        { minimumQuantity: 10, unitPriceInCents: 2400 },
+      ])
+    })
+
+    it('the cart route switches a line to the tier price at its minimum, and back below it', async () => {
+      const us = shopper(shop, 'en-US')
+      const cart = async () => {
+        const { lineItems, subtotal } = (await (
+          await us.get('/cart')
+        ).json()) as {
+          lineItems: { id: string; price: { regularPriceInCents: number } }[]
+          subtotal: { regularPriceInCents: number }
+        }
+        const [line] = lineItems
+        return {
+          id: line!.id,
+          unit: line!.price.regularPriceInCents,
+          subtotal: subtotal.regularPriceInCents,
+        }
+      }
+
+      assert.equal((await us.addToCart('prod-3', undefined, 4)).status, 201)
+      const { id, ...added } = await cart()
+      assert.deepEqual(added, { unit: 3000, subtotal: 12000 })
+      for (const [quantity, unit] of [
+        [5, 2700],
+        [10, 2400],
+        [4, 3000],
+      ] as const) {
+        assert.equal((await us.setQuantity(id, quantity)).status, 200)
+        assert.deepEqual(await cart(), { id, unit, subtotal: unit * quantity })
+      }
     })
   }
 )

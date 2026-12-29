@@ -1,4 +1,9 @@
-import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
+import {
+  applicableTiers,
+  tierFor,
+  type BasicPriceResponse,
+  type PriceTier,
+} from '@core/contracts/core/basic-price'
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
 import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
 import { discountBadge } from './shopin-badges'
@@ -11,10 +16,27 @@ export const CURRENCY_PRICES = {
   desk: 'e2e-currency-priced-desk',
 } as const
 
+/** Products with quantity price tiers, the same amounts in every currency; `onSale` has a product discount too, so none applies. */
+export const TIERED_PRICES = {
+  product: 'e2e-tiered-price',
+  onSale: 'e2e-tiered-price-on-sale',
+} as const
+
 interface CurrencyPrice {
   regular: number
   discounted?: number
+  tiers?: PriceTier[]
 }
+
+// Not in order: a platform may list them in any
+const TIERED: CurrencyPrice = {
+  regular: 2000,
+  tiers: [
+    { minimumQuantity: 10, unitPriceInCents: 1650 },
+    { minimumQuantity: 5, unitPriceInCents: 1800 },
+  ],
+}
+const TIERED_ON_SALE: CurrencyPrice = { ...TIERED, discounted: 1600 }
 
 // Minor units: each currency orders them otherwise, discounts another one and reaches past the other's range; in EUR the desk's discount moves it past the chair
 const PRICES: Record<string, Record<string, CurrencyPrice>> = {
@@ -27,6 +49,25 @@ const PRICES: Record<string, Record<string, CurrencyPrice>> = {
     USD: { regular: 9900 },
     EUR: { regular: 5900, discounted: 1900 },
   },
+  [TIERED_PRICES.product]: { USD: TIERED, EUR: TIERED },
+  [TIERED_PRICES.onSale]: { USD: TIERED_ON_SALE, EUR: TIERED_ON_SALE },
+}
+
+const tiersOf = ({ tiers, discounted }: CurrencyPrice) =>
+  applicableTiers(tiers, discounted !== undefined)
+
+/** What each of `quantity` units of a TIERED_PRICES product costs in the cart; undefined for any other product */
+export function tieredUnitPriceInCents(
+  slug: string | undefined,
+  currency: string,
+  quantity: number
+): number | undefined {
+  const price = PRICES[slug ?? '']?.[currency]
+  return price?.tiers
+    ? (tierFor(tiersOf(price), quantity)?.unitPriceInCents ??
+        price.discounted ??
+        price.regular)
+    : undefined
 }
 
 /** The product's own price in `currency`, if it has one */
@@ -56,7 +97,7 @@ export function withCurrencyCardPrice<T extends ProductCardResponse>(
   return price ? { ...card, price } : card
 }
 
-/** The product page's data with its price in `currency`, and that price's discount badge, over it */
+/** The product page's data with its price in `currency`, its quantity tiers and its discount badge over it */
 export function withCurrencyProductPrice(
   product: ProductDetailsResponse,
   slug: string,
@@ -66,11 +107,12 @@ export function withCurrencyProductPrice(
   if (!price) {
     return product
   }
+  const tiers = tiersOf(PRICES[slug]![currency]!)
   const discount = discountBadge(price)
   const others = product.badges?.filter((b) => !b.text.startsWith('-')) ?? []
   return {
     ...product,
-    price,
+    price: { ...price, ...(tiers.length > 0 && { tiers }) },
     badges: discount ? [discount, ...others] : others,
   }
 }

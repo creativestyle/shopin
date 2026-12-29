@@ -10,6 +10,8 @@ import { getProductStock, PRODUCT_STOCK_STATUS_ID } from '../product-stock'
 import { getStoreConfig } from '@/features/store-config/get-store-config-server'
 import { formatPriceWithPrefix } from '@/lib/price-formatter'
 
+const PRICE_TIERS_LABEL_ID = 'product-price-tiers'
+
 export interface BuyBoxProps {
   product: ProductDetailsResponse
   locale: string
@@ -62,6 +64,36 @@ export async function BuyBox({
         />
       ) : (
         <p className='text-sm/[1.6] text-gray-600'>{t('buyBox.notSoldHere')}</p>
+      )}
+
+      {!!product.price?.tiers?.length && (
+        <div className='text-sm/[1.6] text-gray-950'>
+          <p
+            id={PRICE_TIERS_LABEL_ID}
+            className='font-bold'
+          >
+            {t('buyBox.priceTiers')}
+          </p>
+          <ul
+            role='list'
+            aria-labelledby={PRICE_TIERS_LABEL_ID}
+          >
+            {product.price.tiers.map(
+              ({ minimumQuantity, unitPriceInCents }) => (
+                <li key={minimumQuantity}>
+                  {t('buyBox.priceTier', {
+                    quantity: minimumQuantity,
+                    price: formatPriceWithPrefix(
+                      unitPriceInCents,
+                      locale,
+                      product.price!
+                    ),
+                  })}
+                </li>
+              )
+            )}
+          </ul>
+        </div>
       )}
 
       {product.configurableOptions &&
