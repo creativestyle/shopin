@@ -1,5 +1,6 @@
 'use client'
 
+import type { Ref } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Link } from '@/lib/navigation'
@@ -7,7 +8,11 @@ import { useCustomer } from '@/features/customer/customer-use-customer'
 import { useStoreConfig } from '@/features/store-config/store-config-provider'
 import { offersSignIn } from '@/features/store-config/store-config-utils'
 
-export function EmptyCart() {
+export function EmptyCart({
+  messageRef,
+}: {
+  messageRef?: Ref<HTMLParagraphElement>
+}) {
   const t = useTranslations('cart.empty')
   const signIn = offersSignIn(useStoreConfig().storeConfig)
   const { isLoggedIn, isLoading } = useCustomer()
@@ -15,7 +20,11 @@ export function EmptyCart() {
 
   return (
     <div className='flex w-full flex-col items-center px-0'>
-      <p className='mb-6 px-0 text-center text-base leading-relaxed text-gray-700'>
+      <p
+        ref={messageRef}
+        tabIndex={-1}
+        className='mb-6 px-0 text-center text-base leading-relaxed text-gray-700 outline-none'
+      >
         {/* Without sign-in there is no account to look in */}
         {signIn ? t('message') : t('title')}
       </p>
