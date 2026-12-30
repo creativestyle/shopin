@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import CloseIcon from '@/public/icons/close.svg'
@@ -16,7 +17,9 @@ import {
   useActiveFilterChips,
   type ActiveFilterChip,
 } from '../hooks/use-active-filter-chips'
-import { parseFilters } from '../hooks/use-filter-params'
+import { parseFilters } from '../parse-search-params'
+import { LISTING_HEADING_ID } from '../listing-heading'
+import { focusFellToPage } from '@/lib/focus'
 
 interface ActiveFiltersProps {
   facets?: Facet[]
@@ -45,6 +48,26 @@ export function ActiveFilters({
     currentPriceMax,
     priceRange,
   })
+  const chipIds = chips.map((chip) => chip.id)
+  const chipButtons = useRef(new Map<string, HTMLButtonElement>())
+  const pendingFocus = useRef<{ removed: string[]; next?: string } | null>(null)
+
+  // Waits for the removed chips to leave, then focuses a chip that stays or the heading without scrolling
+  useEffect(() => {
+    const pending = pendingFocus.current
+    if (!pending || pending.removed.some((id) => chipIds.includes(id))) {
+      return
+    }
+    pendingFocus.current = null
+    if (!focusFellToPage()) {
+      return
+    }
+    const nextChip = pending.next
+      ? chipButtons.current.get(pending.next)
+      : undefined
+    const target = nextChip ?? document.getElementById(LISTING_HEADING_ID)
+    target?.focus({ preventScroll: true })
+  }, [chipIds])
 
   const updateParams = (updater: (params: URLSearchParams) => void) => {
     const params = new URLSearchParams(searchParams?.toString() ?? '')
@@ -61,6 +84,11 @@ export function ActiveFilters({
   ])
 
   const handleRemoveChip = (chip: ActiveFilterChip) => {
+    const index = chipIds.indexOf(chip.id)
+    pendingFocus.current = {
+      removed: [chip.id],
+      next: chipIds[index + 1] ?? chipIds[index - 1],
+    }
     updateParams((params) => {
       if (directParamKeys.has(chip.filterKey)) {
         params.delete(chip.filterKey)
@@ -72,7 +100,7 @@ export function ActiveFilters({
           params.delete(SEARCH_PARAM_PRICE_MAX)
         }
       } else {
-        const parsed = parseFilters(params.get(SEARCH_PARAM_FILTERS))
+        const parsed = parseFilters(params.getAll(SEARCH_PARAM_FILTERS))
         if (!parsed) {
           return
         }
@@ -98,6 +126,7 @@ export function ActiveFilters({
   }
 
   const handleClearAll = () => {
+    pendingFocus.current = { removed: chipIds }
     updateParams((params) => {
       for (const key of [
         SEARCH_PARAM_FILTERS,
@@ -120,6 +149,13 @@ export function ActiveFilters({
         {chips.map((chip) => (
           <button
             key={chip.id}
+            ref={(button) => {
+              if (button) {
+                chipButtons.current.set(chip.id, button)
+              } else {
+                chipButtons.current.delete(chip.id)
+              }
+            }}
             type='button'
             onClick={() => handleRemoveChip(chip)}
             aria-label={t('filters.removeChipAria', { name: chip.label })}

@@ -12,6 +12,7 @@ import { HttpError } from '@/lib/error-utils'
 import { JsonLd } from '@/features/seo/json-ld'
 import { buildBreadcrumbJsonLd } from '@/features/seo/build-breadcrumb-json-ld'
 import { tryGetSiteBaseUrl } from '@/lib/request-context/site'
+import { LISTING_HEADING_ID } from './listing-heading'
 
 interface ProductCollectionPageProps {
   slug: string
@@ -89,7 +90,13 @@ export async function ProductCollectionPage({
         crumbs={productCollectionData.breadcrumb}
         className='pb-4'
       />
-      <h1 className='sr-only'>{pageTitle}</h1>
+      <h1
+        id={LISTING_HEADING_ID}
+        tabIndex={-1}
+        className='sr-only'
+      >
+        {pageTitle}
+      </h1>
       <ProductCollectionContent
         products={productCollectionData.productList}
         facets={productCollectionData.facets}

@@ -1,5 +1,1 @@
-export {
-  useFilterState,
-  parseFilters,
-  useFilterParams,
-} from './hooks/use-filter-params'
+export { useFilterState, useFilterParams } from './hooks/use-filter-params'
