@@ -18,6 +18,7 @@ function createService(cartState: string) {
       carts: () => ({
         withId: () => ({
           get: () => ({ execute: async () => ({ body: cart }) }),
+          post: () => assert.fail('wrote to the cart'),
         }),
       }),
     }),
@@ -44,5 +45,15 @@ describe('CommercetoolsCartService.getCart for an ordered cart', () => {
     })
 
     assert.equal(cart.id, 'cart-1')
+  })
+})
+
+describe('CommercetoolsCartService.addToCart for an ordered cart', () => {
+  it('reports it as not found and writes nothing, so the shop adds to a new one', async () => {
+    const service = createService('Ordered')
+    // No product to check stock for: the cart alone decides
+    Object.assign(service, { publishedProduct: async () => undefined })
+
+    await assert.rejects(service.addToCart('cart-1', 'p-1'), NotFoundException)
   })
 })

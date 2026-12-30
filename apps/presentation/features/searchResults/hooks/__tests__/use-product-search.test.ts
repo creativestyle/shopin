@@ -102,6 +102,74 @@ it('reports a failed request for its query only and searches again on retry', as
   expect(result.current.isError).toBe(false)
 })
 
+it('returns no earlier results when another query fails', async () => {
+  searchProducts.mockResolvedValueOnce(resultsFor('shirt'))
+  const { result, rerender } = renderSearch('shirt')
+  await settle()
+  expect(result.current.results).toEqual(resultsFor('shirt'))
+
+  searchProducts.mockRejectedValueOnce(new Error('offline'))
+  rerender({ query: 'trousers' })
+  await settle()
+
+  expect(result.current).toMatchObject({
+    results: null,
+    resultsQuery: null,
+    isLoading: false,
+    isError: true,
+  })
+
+  rerender({ query: 'shirt' })
+  expect(result.current.isError).toBe(false)
+})
+
+it('ignores the failure of a request that a newer query replaced', async () => {
+  const shirt = deferred<never>()
+  const trousers = deferred<ReturnType<typeof resultsFor>>()
+  searchProducts
+    .mockReturnValueOnce(shirt.promise)
+    .mockReturnValueOnce(trousers.promise)
+  const { result, rerender } = renderSearch('shirt')
+  await settle()
+  rerender({ query: 'trousers' })
+  await settle()
+
+  await act(async () => shirt.reject(new Error('aborted')))
+  expect(result.current).toMatchObject({ isLoading: true, isError: false })
+
+  // An error belongs to its query, so a wrongly kept one shows only there
+  rerender({ query: 'shirt' })
+  expect(result.current.isError).toBe(false)
+
+  rerender({ query: 'trousers' })
+  await act(async () => trousers.resolve(resultsFor('trousers')))
+  expect(result.current).toMatchObject({
+    results: resultsFor('trousers'),
+    resultsQuery: 'trousers',
+    isLoading: false,
+    isError: false,
+  })
+})
+
+it('ignores the late results of a request that a newer query replaced', async () => {
+  const shirt = deferred<ReturnType<typeof resultsFor>>()
+  searchProducts
+    .mockReturnValueOnce(shirt.promise)
+    .mockResolvedValueOnce(resultsFor('trousers'))
+  const { result, rerender } = renderSearch('shirt')
+  await settle()
+  rerender({ query: 'trousers' })
+  await settle()
+
+  await act(async () => shirt.resolve(resultsFor('shirt')))
+  expect(result.current).toMatchObject({
+    results: resultsFor('trousers'),
+    resultsQuery: 'trousers',
+    isLoading: false,
+    isError: false,
+  })
+})
+
 it('does not search a query below the minimum length', async () => {
   const { result } = renderSearch('ab')
   await settle()

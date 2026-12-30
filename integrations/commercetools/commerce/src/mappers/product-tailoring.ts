@@ -4,10 +4,9 @@ import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import type { ProductTailoringDataApiResponse } from '../schemas/product-tailoring'
 
 /** The original values, with each language the tailoring sets (non-empty) taken over. */
-function mergeLocalized<T extends LocalizedStringApiResponse | undefined>(
-  original: T,
-  tailored: LocalizedStringApiResponse | undefined
-): T {
+export function mergeLocalized<
+  T extends LocalizedStringApiResponse | undefined,
+>(original: T, tailored: LocalizedStringApiResponse | undefined): T {
   const set = Object.entries(tailored ?? {}).filter(
     ([, value]) => value.trim() !== ''
   )

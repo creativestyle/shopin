@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { linesAboveStock } from '@core/contracts/cart/cart'
 import { CartItem } from './components/cart-item/cart-item'
 import { CartSummary } from './components/cart-summary'
@@ -10,10 +11,22 @@ import { useTranslations } from 'next-intl'
 import { useCart } from './cart-use-cart'
 import { LoadingSpinner } from '@/components/ui/loading-spinner'
 import { ErrorDisplay } from '@/components/ui/error-display'
+import { focusFellToPage } from '@/lib/focus'
 
 export function CartContent() {
   const t = useTranslations('cart')
   const { cart, isLoading, error } = useCart()
+  const hasItems = !!cart?.itemCount
+  const hadItems = useRef(false)
+  const emptyMessageRef = useRef<HTMLParagraphElement>(null)
+
+  // The content unmounts with its last item, so hand focus to the message that replaces it
+  useEffect(() => {
+    if (hadItems.current && !hasItems && focusFellToPage()) {
+      emptyMessageRef.current?.focus()
+    }
+    hadItems.current = hasItems
+  }, [hasItems])
 
   if (isLoading) {
     return <LoadingSpinner className='size-8' />
@@ -28,7 +41,7 @@ export function CartContent() {
   }
 
   if (!cart || cart.itemCount === 0) {
-    return <EmptyCart />
+    return <EmptyCart messageRef={emptyMessageRef} />
   }
 
   const aboveStock = linesAboveStock(cart.lineItems)

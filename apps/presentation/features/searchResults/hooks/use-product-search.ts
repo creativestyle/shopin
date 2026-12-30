@@ -9,7 +9,10 @@ import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 const SEARCH_DEBOUNCE_MS = 300
 
 interface UseProductSearchResult {
-  /** The latest results; while a new query loads, those of the one before. */
+  /**
+   * The latest results; while a new query loads, those of the one before.
+   * Null when the request failed.
+   */
   results: ProductSearchResponse | null
   /** The query `results` answer. */
   resultsQuery: string | null
@@ -77,12 +80,14 @@ export function useProductSearch(query: string): UseProductSearchResult {
   }, [])
 
   const shouldSearch = query.length >= MIN_SEARCH_QUERY_LENGTH
+  const isError = shouldSearch && failedQuery === query
+  const shownAnswer = shouldSearch && !isError ? answer : null
 
   return {
-    results: shouldSearch ? (answer?.results ?? null) : null,
-    resultsQuery: shouldSearch ? (answer?.query ?? null) : null,
+    results: shownAnswer?.results ?? null,
+    resultsQuery: shownAnswer?.query ?? null,
     isLoading: shouldSearch ? isLoading : false,
-    isError: shouldSearch && failedQuery === query,
+    isError,
     retry: () => {
       setFailedQuery(null)
       setAttempt((count) => count + 1)

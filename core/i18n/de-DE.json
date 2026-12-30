@@ -173,6 +173,7 @@
       "about": "Über dieses Produkt"
     },
     "details": "Details",
+    "attributes": "Eigenschaften",
     "optionChanged": "{option} geändert zu {value}",
     "optionOutOfStock": "{value}, nicht vorrätig"
   },
@@ -260,7 +261,7 @@
       "subtotal": "Zwischensumme",
       "shipping": "Versand",
       "shippingAtCheckout": "Wird an der Kasse berechnet",
-      "tax": "MwSt.",
+      "includedTax": "Enthaltene MwSt.",
       "discount": "Rabatt",
       "orderDiscount": "Bestellrabatt",
       "total": "Gesamtpreis",
