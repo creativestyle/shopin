@@ -11,6 +11,7 @@ import {
 } from '@core/contracts/cart/cart'
 import { BaseService } from '@/lib/bff/services/base-service'
 import { toPromoCodeError } from '../promo-code-error'
+import { isSignedOutResponse } from '@/lib/bff/utils/signed-out'
 import { toInsufficientStockError } from '../to-insufficient-stock-error'
 
 /**
@@ -94,8 +95,11 @@ export class CartService extends BaseService {
       validatedRequest,
       {
         onError: async (response) => {
-          // Fall through so the base service throws RateLimitError.
-          if (response.status === 429) {
+          // Fall through so the base service throws RateLimitError or SignedOutError.
+          if (
+            response.status === 429 ||
+            (await isSignedOutResponse(response))
+          ) {
             return undefined
           }
           throw await toPromoCodeError(response)

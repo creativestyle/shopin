@@ -5,6 +5,7 @@ import {
 } from '../customer/customer'
 import { UNAVAILABLE_CODES } from '../capabilities/capabilities'
 import { RETURN_ERROR_CODES } from '../order/return'
+import { SIGNED_OUT_CODE } from '../auth/signed-out'
 
 /**
  * Error codes the BFF may forward to the client. Any other `code` on an exception is dropped.
@@ -15,4 +16,5 @@ export const PUBLIC_ERROR_CODES: ReadonlySet<string> = new Set([
   EMAIL_UNCHANGED_CODE,
   ...UNAVAILABLE_CODES,
   ...RETURN_ERROR_CODES,
+  SIGNED_OUT_CODE,
 ])

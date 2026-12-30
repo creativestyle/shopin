@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cartKeys } from '../../cart-keys'
 import { InsufficientStockError } from '@core/contracts/cart/cart'
+import { SignedOutError } from '@/lib/bff/utils/signed-out'
 import { useAddToCart } from '../use-add-to-cart'
 
 const addItem = jest.fn()
@@ -80,6 +81,22 @@ it('keeps the generic message for any other failure', async () => {
     type: 'error',
     children: 'cart.errors.addToCart',
   })
+})
+
+it('tells a caller showing the outcome that the shopper was signed out, not that the add failed', async () => {
+  addItem.mockRejectedValue(new SignedOutError())
+  const { result } = renderWithCart(new QueryClient(), { showError: false })
+
+  const added = await act(() =>
+    result.current.handleAddToCart({ productId: 'p-1', variantId: '1' })
+  )
+
+  expect(added).toEqual({
+    added: false,
+    message: 'account.signIn.signedOut',
+    stockChanged: false,
+  })
+  expect(addToast).not.toHaveBeenCalled()
 })
 
 it('leaves telling the shopper to the caller when asked to show no error', async () => {

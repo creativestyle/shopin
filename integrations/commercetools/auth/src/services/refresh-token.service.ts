@@ -5,13 +5,15 @@ import {
   type RefreshTokenRequest,
   type RefreshTokenResponse,
 } from '@core/contracts/auth/refresh-token'
+import { CommercetoolsErrorMatcher } from '../utils/commercetools-error-matcher'
 import { OAuthTokenService } from './oauth-token.service'
 
 @Injectable()
 export class CommercetoolsRefreshTokenService {
   constructor(
     private readonly oauthTokenService: OAuthTokenService,
-    private readonly logger: PinoLogger
+    private readonly logger: PinoLogger,
+    private readonly errorMatcher: CommercetoolsErrorMatcher
   ) {
     this.logger.setContext(CommercetoolsRefreshTokenService.name)
   }
@@ -31,12 +33,20 @@ export class CommercetoolsRefreshTokenService {
 
     const { refreshToken } = validationResult.data
 
-    const tokenData = await this.oauthTokenService.requestToken({
-      grantType: 'refresh_token',
-      formData: {
-        refresh_token: refreshToken,
-      },
-    })
+    const tokenData = await this.oauthTokenService
+      .requestToken({
+        grantType: 'refresh_token',
+        formData: {
+          refresh_token: refreshToken,
+        },
+      })
+      .catch((error: unknown) => {
+        // A refused grant (expired, revoked, or the customer deleted) ends the session; it is no server error
+        if (this.errorMatcher.isInvalidCredentialsError(error)) {
+          throw new UnauthorizedException('Invalid refresh token')
+        }
+        throw error
+      })
 
     return {
       accessToken: tokenData.accessToken,

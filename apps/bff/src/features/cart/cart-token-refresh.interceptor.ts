@@ -5,6 +5,7 @@ import { TokenRefreshInterceptor } from '../../common/token-management/token-ref
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { TokenStorageService } from '../../common/token-management/token-storage.service'
 import { CartIdService } from '../cart-id/cart-id.service'
+import { WishlistIdService } from '../wishlist-id/wishlist-id.service'
 import { TokenProvider } from '../../common/token-management/token-provider'
 import { AuthLoggerService } from '../../common/auth-logging'
 
@@ -20,14 +21,16 @@ export class CartTokenRefreshInterceptor extends TokenRefreshInterceptor {
     tokenStorageService: TokenStorageService,
     cartIdService: CartIdService,
     tokenProvider: TokenProvider,
-    authLogger: AuthLoggerService
+    authLogger: AuthLoggerService,
+    wishlistIdService: WishlistIdService
   ) {
     super(
       dataSourceFactory,
       tokenStorageService,
       cartIdService,
       tokenProvider,
-      authLogger
+      authLogger,
+      wishlistIdService
     )
   }
 

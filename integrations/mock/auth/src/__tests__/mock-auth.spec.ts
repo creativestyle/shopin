@@ -7,6 +7,7 @@ import { Test } from '@nestjs/testing'
 import {
   MockAnonymousSessionService,
   MockConfirmEmailService,
+  MockEndSignInService,
   MockForgotPasswordService,
   MockGenerateEmailTokenService,
   MOCK_AUTH_TEST_INBOX,
@@ -48,6 +49,7 @@ function createServices() {
     refresh: new MockRefreshTokenService(),
     forgot: new MockForgotPasswordService(),
     reset: new MockResetPasswordService(),
+    endSignIn: new MockEndSignInService(),
   }
 }
 
@@ -406,6 +408,34 @@ describe('mock sessions at sign-in and sign-out', () => {
     await assert.rejects(
       services.refresh.refreshToken({ refreshToken: signedIn.refreshToken }),
       { status: 401 }
+    )
+  })
+
+  it("ends the customer's sign-in on every device, and nobody else's", async () => {
+    const services = createServices()
+    const email = uniqueEmail()
+    await registerVerified(services, email)
+    const here = await services.login.login({ email, password: PASSWORD })
+    const elsewhere = await services.login.login({ email, password: PASSWORD })
+    const otherEmail = uniqueEmail()
+    await registerVerified(services, otherEmail)
+    const other = await services.login.login({
+      email: otherEmail,
+      password: PASSWORD,
+    })
+
+    await services.endSignIn.endSignIn(here)
+
+    for (const session of [here, elsewhere]) {
+      assert.equal(getSessionId(session.accessToken), undefined)
+      await assert.rejects(
+        services.refresh.refreshToken({ refreshToken: session.refreshToken }),
+        { status: 401 }
+      )
+    }
+    assert.equal(
+      customerOf(other.accessToken),
+      findCustomerByEmail(otherEmail)?.id
     )
   })
 })

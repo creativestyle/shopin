@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { Module } from '@nestjs/common'
+import { Module, UnauthorizedException } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
@@ -19,6 +19,7 @@ Object.assign(process.env, {
   FRONTEND_URL: 'http://localhost:3000',
   BFF_RATE_LIMIT_ENABLED: 'false',
   LOG_LEVEL: 'silent',
+  MOCK_COMMERCE_TEST_HOOKS: 'true',
 })
 
 const PEOPLE = {
@@ -30,17 +31,24 @@ const PEOPLE = {
     emailVerified: true,
     expiresIn: 1,
   },
+  'gil@example.com': { subject: 'outside|gil', emailVerified: true },
+  'hal@example.com': { subject: 'outside|hal', emailVerified: true },
 }
 const refreshes = []
 const signOuts = []
 const issued = []
-const tokens = () => {
+/** Whose each refresh token is, and the people whose sign-in the BFF ended: their refreshes are refused */
+const subjects = new Map()
+const signInsEnded = []
+const ended = new Set()
+const tokens = (subject) => {
   const pair = {
     accessToken: randomBytes(600).toString('base64url'),
     refreshToken: randomBytes(48).toString('base64url'),
     expiresIn: 3600,
   }
   issued.push(pair.refreshToken)
+  subjects.set(pair.refreshToken, subject)
   return pair
 }
 const standInPort = {
@@ -55,7 +63,7 @@ const standInPort = {
         const { expiresIn = 3600, ...identity } = person
         return {
           success: true,
-          ...tokens(),
+          ...tokens(identity.subject),
           expiresIn,
           idToken: randomBytes(600).toString('base64url'),
           identity: {
@@ -74,7 +82,17 @@ const standInPort = {
     refreshTokenService: {
       refreshToken: async ({ refreshToken }) => {
         refreshes.push(refreshToken)
-        return tokens()
+        const subject = subjects.get(refreshToken)
+        if (ended.has(subject)) {
+          throw new UnauthorizedException('stand-in: sign-in ended')
+        }
+        return tokens(subject)
+      },
+    },
+    endSignInService: {
+      endSignIn: async (session) => {
+        signInsEnded.push(session)
+        ended.add(subjects.get(session.refreshToken))
       },
     },
   }),
@@ -281,3 +299,58 @@ test(
     )
   }
 )
+
+/** The signed-out answer: a 401 with the code, the session cookie cleared. */
+function assertSignedOut(response) {
+  assert.equal(response.status, 401, JSON.stringify(response.body))
+  assert.equal(response.body.code, 'SIGNED_OUT')
+  assert.ok(
+    (response.headers['set-cookie'] ?? []).some((c) =>
+      c.startsWith('session=;')
+    ),
+    'the session cookie is cleared'
+  )
+}
+
+/** The back office's hooks: the customer deleted, or blocked */
+const REMOVE = {
+  deleted: (id) =>
+    request(app.getHttpServer()).delete(`/bff/mock-commerce/customers/${id}`),
+  blocked: (id) =>
+    request(app.getHttpServer()).post(
+      `/bff/mock-commerce/customers/${id}/block`
+    ),
+}
+
+for (const [how, email] of [
+  ['deleted', 'gil@example.com'],
+  ['blocked', 'hal@example.com'],
+]) {
+  test(
+    `a linked customer the back office ${how} is signed out on every browser at its next request, the stand-in asked once`,
+    CASES,
+    async () => {
+      const here = browser()
+      const elsewhere = browser()
+      for (const shopper of [here, elsewhere]) {
+        await shopper.post('/bff/auth/login', { email, password: 'Secret123!' })
+      }
+      const { id } = (await here.get('/bff/customer/me')).body
+      assert.match(id, /^mock-customer-/)
+      const asked = signInsEnded.length
+
+      assert.equal((await REMOVE[how](id)).status, 204)
+
+      for (const shopper of [here, elsewhere]) {
+        assertSignedOut(await shopper.get('/bff/customer/me'))
+      }
+      // the second browser's refresh check was refused: its sign-in had ended with the first one's
+      assert.equal(signInsEnded.length - asked, 1)
+      for (const shopper of [here, elsewhere]) {
+        const me = await shopper.get('/bff/customer/me')
+        assert.equal(me.status, 200, 'a guest, not an error')
+        assert.equal(me.body.email, undefined)
+      }
+    }
+  )
+}

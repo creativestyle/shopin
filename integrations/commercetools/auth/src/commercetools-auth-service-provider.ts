@@ -11,6 +11,7 @@ import {
   CommercetoolsGenerateEmailTokenService,
   CommercetoolsGeneratePasswordTokenService,
   CommercetoolsResetPasswordService,
+  CommercetoolsEndSignInService,
 } from './services'
 
 @Injectable()
@@ -26,7 +27,8 @@ export class CommercetoolsAuthServiceProviderImpl
     private readonly confirmEmailService: CommercetoolsConfirmEmailService,
     private readonly generateEmailTokenService: CommercetoolsGenerateEmailTokenService,
     private readonly generatePasswordTokenService: CommercetoolsGeneratePasswordTokenService,
-    private readonly resetPasswordService: CommercetoolsResetPasswordService
+    private readonly resetPasswordService: CommercetoolsResetPasswordService,
+    private readonly endSignInService: CommercetoolsEndSignInService
   ) {}
 
   getAuthServices() {
@@ -40,6 +42,7 @@ export class CommercetoolsAuthServiceProviderImpl
       generateEmailTokenService: this.generateEmailTokenService,
       forgotPasswordService: this.generatePasswordTokenService,
       resetPasswordService: this.resetPasswordService,
+      endSignInService: this.endSignInService,
     }
   }
 }

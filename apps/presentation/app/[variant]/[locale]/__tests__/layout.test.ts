@@ -6,9 +6,32 @@ jest.mock('next/navigation', () => ({
     throw new Error('NEXT_NOT_FOUND')
   }),
 }))
+// what the layout reads from the request, so the tree it renders can be checked
+jest.mock('@/lib/request-context/route-context', () => ({
+  initRouteContext: jest.fn(),
+}))
+jest.mock('next-intl/server', () => ({
+  getMessages: jest.fn(async () => ({})),
+}))
+jest.mock('@/features/store-config/get-store-config-server', () => ({
+  getStoreConfig: jest.fn(async () => ({})),
+}))
 
 import { notFound } from 'next/navigation'
+import { SignedOutNotice } from '../../../signed-out-notice'
 import LocaleLayout, { generateMetadata } from '../layout'
+
+/** Whether the element tree holds an element of `type`. */
+function holds(node: unknown, type: unknown): boolean {
+  if (Array.isArray(node)) {
+    return node.some((child) => holds(child, type))
+  }
+  if (!node || typeof node !== 'object') {
+    return false
+  }
+  const element = node as { type?: unknown; props?: { children?: unknown } }
+  return element.type === type || holds(element.props?.children, type)
+}
 
 const VARIANT = '~acme_none_pages_none_acme'
 const original = { ...process.env }
@@ -52,6 +75,15 @@ describe('locale layout per site', () => {
         children: null,
       })
     ).rejects.toThrow('NEXT_NOT_FOUND')
+  })
+
+  it('mounts the signed-out notice on every page', async () => {
+    const tree = await LocaleLayout({
+      params: Promise.resolve({ variant: VARIANT, locale: 'en' }),
+      children: null,
+    })
+
+    expect(holds(tree, SignedOutNotice)).toBe(true)
   })
 
   it('lets a listed second site through', async () => {

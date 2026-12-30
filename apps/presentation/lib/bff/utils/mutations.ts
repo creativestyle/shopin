@@ -9,6 +9,7 @@ import {
 import { addToast } from '@/components/ui/toast'
 import { useTranslations } from 'next-intl'
 import { RateLimitError } from './rate-limit-error'
+import { SignedOutError } from './signed-out'
 
 /** Result of mutateAsync(); never rejects — check success and use data or error. */
 export type BffMutationAsyncResult<TData, TError> =
@@ -22,7 +23,12 @@ function showErrorToast(
     key: 'errors.tooManyRequests' | 'errors.internalServerError'
   ) => string
 ): void {
-  if (error === null || error === undefined) {
+  // The signed-out notice tells it, never as an error
+  if (
+    error === null ||
+    error === undefined ||
+    error instanceof SignedOutError
+  ) {
     return
   }
 

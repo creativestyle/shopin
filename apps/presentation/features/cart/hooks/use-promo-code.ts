@@ -8,6 +8,7 @@ import { useBffClientMutation } from '@/lib/bff/utils/mutations'
 import { cartKeys } from '../cart-keys'
 import { PromoCodeError } from '../promo-code-error'
 import { RateLimitError } from '@/lib/bff/utils/rate-limit-error'
+import { SignedOutError } from '@/lib/bff/utils/signed-out'
 import type { CartResponse } from '@core/contracts/cart/cart'
 
 type PromoCodeFeedback =
@@ -41,6 +42,10 @@ export function usePromoCode() {
       setFeedback({ type: 'success', message: t('success'), cart })
     },
     onError: (error: unknown) => {
+      // the signed-out notice tells it, never as an error
+      if (error instanceof SignedOutError) {
+        return
+      }
       if (error instanceof RateLimitError) {
         setFeedback({ type: 'error', message: t('errors.tooManyRequests') })
         return
@@ -63,7 +68,10 @@ export function usePromoCode() {
       const cart = await updateCart(data)
       setFeedback({ type: 'success', message: t('removed'), cart })
     },
-    onError: () => {
+    onError: (error: unknown) => {
+      if (error instanceof SignedOutError) {
+        return
+      }
       setFeedback({ type: 'error', message: t('errors.generic') })
     },
   })
