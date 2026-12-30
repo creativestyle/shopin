@@ -1,7 +1,7 @@
 /**
  * Accessibility: axe's WCAG 2.2 A and AA rules on the key pages, the not-found
- * page among them, and with the main menu, the search and the add-to-cart sheet
- * open. Any violation fails.
+ * page among them, and with the main menu, the search, the add-to-cart sheet
+ * and a product's 360° view open. Any violation fails.
  */
 
 import { expectNoAccessibilityViolations } from '../support/a11y'
@@ -22,7 +22,7 @@ import {
   searchPopup,
   typeInSearch,
 } from '../support/pages'
-import { ROUTES, TEST_DATA } from '../support/test-data'
+import { PRODUCT_MEDIA, ROUTES, TEST_DATA } from '../support/test-data'
 
 const TAGS = ['@desktop', '@mobile', '@priority-high', '@unverified']
 
@@ -54,6 +54,22 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
 
     await expectNoAccessibilityViolations(page)
   })
+
+  test(
+    'a product gallery with an opened 360° view breaks no rule',
+    { tag: TAGS },
+    async ({ page }) => {
+      test.skip(
+        !PRODUCT_MEDIA,
+        'the test data names no product with a 360° view'
+      )
+      await openRoute(page, PRODUCT_MEDIA!.path)
+      await productPage.openSpin(page).click()
+      await expect(productPage.spin(page, PRODUCT_MEDIA!.spinAlt)).toBeFocused()
+
+      await expectNoAccessibilityViolations(page)
+    }
+  )
 
   test(
     'the cart with a line breaks no rule',

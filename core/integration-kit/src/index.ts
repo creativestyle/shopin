@@ -66,7 +66,9 @@ export interface PortServices {
     | 'wishlistService'
   >
   search: Pick<AllServices, 'searchService'>
-  cms: Pick<AllServices, 'pageService' | 'layoutService'>
+  /** Without `productMediaService` the CMS links no media to products */
+  cms: Pick<AllServices, 'pageService' | 'layoutService'> &
+    Partial<Pick<AllServices, 'productMediaService'>>
   psp: Pick<AllServices, 'paymentService'>
   auth: AllAuthServices
 }

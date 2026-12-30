@@ -140,9 +140,19 @@
     "errorFetching": "Fehler beim Laden der Daten",
     "gallery": {
       "loadMore": "Mehr Fotos laden",
+      "captions": "Untertitel",
+      "spin": {
+        "open": "360°-Ansicht öffnen",
+        "label": "360°-Ansicht: {alt}",
+        "angle": "Um {degrees}° gedreht",
+        "hint": "Zum Drehen ziehen oder die Pfeiltasten nutzen",
+        "turnLeft": "Nach links drehen",
+        "turnRight": "Nach rechts drehen"
+      },
       "dialogTitle": "Bildergalerie",
       "dialogDescription": "Durch Produktbilder blättern",
       "openLightbox": "Bild in Großansicht öffnen",
+      "openLightboxWithAlt": "Bild in Großansicht öffnen: {alt}",
       "closeButtonAria": "Galerie schließen",
       "thumbnailAria": "Bild {current} von {total}"
     },

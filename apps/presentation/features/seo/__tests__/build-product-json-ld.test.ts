@@ -25,7 +25,9 @@ function makeProduct(
         },
       ],
     },
-    gallery: { images: [{ src: 'https://cdn.example/a.jpg', alt: 'A' }] },
+    gallery: {
+      media: [{ type: 'image', src: 'https://cdn.example/a.jpg', alt: 'A' }],
+    },
     price: {
       regularPriceInCents: 12999,
       currency: 'EUR',
@@ -97,10 +99,11 @@ describe('buildProductJsonLd', () => {
   it('absolutizes root-relative images and drops relative ones', () => {
     const product = makeProduct({
       gallery: {
-        images: [
-          { src: 'https://cdn.example/a.jpg', alt: '' },
-          { src: '/images/b.jpg', alt: '' },
-          { src: 'c.jpg', alt: '' },
+        media: [
+          { type: 'image', src: 'https://cdn.example/a.jpg', alt: '' },
+          { type: 'video', src: 'https://cdn.example/a.mp4', alt: '' },
+          { type: 'image', src: '/images/b.jpg', alt: '' },
+          { type: 'image', src: 'c.jpg', alt: '' },
         ],
       },
     })
@@ -113,12 +116,13 @@ describe('buildProductJsonLd', () => {
   })
 
   it('caps the number of images', () => {
-    const images = Array.from({ length: JSONLD_MAX_IMAGES + 5 }, (_, i) => ({
+    const media = Array.from({ length: JSONLD_MAX_IMAGES + 5 }, (_, i) => ({
+      type: 'image' as const,
       src: `https://cdn.example/${i}.jpg`,
       alt: '',
     }))
     const jsonLd = buildProductJsonLd({
-      product: makeProduct({ gallery: { images } }),
+      product: makeProduct({ gallery: { media } }),
       url: URL,
       baseUrl: BASE,
     })
@@ -129,7 +133,7 @@ describe('buildProductJsonLd', () => {
     const jsonLd = buildProductJsonLd({
       product: makeProduct({
         description: { nodeType: 'document' },
-        gallery: { images: [] },
+        gallery: { media: [] },
       }),
       url: URL,
       baseUrl: BASE,

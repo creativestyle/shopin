@@ -187,7 +187,7 @@ export class ProductService {
             currentLanguage
           ) || undefined,
         price,
-        gallery: mapVariantToGallery(selectedVariant, name),
+        gallery: mapVariantToGallery(selectedVariant, currentLanguage, name),
         badges,
         // deliveryEstimate is not available from commercetools by default
         configurableOptions,

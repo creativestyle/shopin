@@ -27,7 +27,7 @@ async function html(product: Partial<ProductDetailsResponse>) {
       variantId: '1',
       name: 'Shirt',
       slug: 'shirt',
-      gallery: { images: [] },
+      gallery: { media: [] },
       description: document(text('Soft')),
       ...product,
     },

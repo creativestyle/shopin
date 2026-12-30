@@ -95,6 +95,17 @@ The **description** may be plain text or the HTML the Merchant Center's rich tex
 
 The groups are read once and again after 5 minutes. A read that fails (a missing scope, for example) is logged as `Failed to read commercetools attribute groups.` and tried again after 60 seconds: the page shows the groups read before, or no attributes. A named key the project does not have is logged by name.
 
+## Videos and 360° views
+
+The product gallery shows the shown variant's images, then its **assets** in their order. An asset with a source of
+content type `video/*` is a video: its first `image/*` source is the poster and a `text/vtt` source the captions. An
+asset tagged `360` is a 360° view: its `image/*` sources, at least two, are the frames in turning order. Any other
+asset with an `image/*` source is an image; one without a known content type (a PDF, a source without a content type)
+is left out. The asset's name in the language, else its description, names it for screen readers. Tailored assets are
+not read: assets stay the product's own. The browser fetches captions on another host than the storefront, so that
+host must send CORS headers (`Access-Control-Allow-Origin`); without them the video plays without captions. The
+video's host needs none.
+
 ## Product Tailoring
 
 A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description, attributes or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, [shown attributes](#product-description-and-attributes), gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, categories and the attributes shoppers choose a variant by, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is. A tailoring read that fails is logged and the original data is shown; a tailored slug the BFF already knows still opens the product.

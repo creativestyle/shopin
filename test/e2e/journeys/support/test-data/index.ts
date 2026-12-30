@@ -27,7 +27,7 @@ const DATA_BY_COMMERCE: Record<string, IntegrationTestData> = {
   commercetools: COMMERCETOOLS_DATA,
 }
 
-const commerce = resolveIntegrations().serves.commerce
+const { commerce, cms } = resolveIntegrations().serves
 
 export const TEST_DATA = DATA_BY_COMMERCE[commerce][LOCALE]
 
@@ -66,6 +66,14 @@ export const STORE_CATALOG = {
       Boolean(data.storeTailoredProduct) &&
       !data.storeTailoredProduct?.tailoring
   ),
+}
+
+/** The product page whose gallery has a 360° view and, where the mock CMS links it, a video; undefined while the integration's data has none. */
+export const PRODUCT_MEDIA = TEST_DATA.productWithMedia && {
+  path: localePath(TEST_DATA.productWithMedia.path),
+  spinAlt: TEST_DATA.productWithMedia.spinAlt,
+  videoAlt:
+    cms === 'mock' ? TEST_DATA.productWithMedia.mockCmsVideoAlt : undefined,
 }
 
 /** An address as the storefront prints it, line by line, without its country. */

@@ -26,19 +26,37 @@ describe('GalleryImage', () => {
   })
 
   it.each([
-    ['en', 'Open image in lightbox'],
-    ['de', 'Bild in Großansicht öffnen'],
-  ] as const)('names the zoom button in %s', async (locale, name) => {
-    const { container } = renderInLocale(
+    ['en', 'Open image in lightbox: Red dress'],
+    ['de', 'Bild in Großansicht öffnen: Red dress'],
+  ] as const)(
+    'names the zoom button after its image in %s',
+    async (locale, name) => {
+      const { container } = renderInLocale(
+        <GalleryImage
+          src='/img.jpg'
+          alt='Red dress'
+          onZoom={jest.fn()}
+        />,
+        locale
+      )
+
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+      await expectNoAxeViolations(container)
+    }
+  )
+
+  it('names the zoom button plainly for an image without alt text', () => {
+    renderInLocale(
       <GalleryImage
         src='/img.jpg'
-        alt='Red dress'
+        alt=''
         onZoom={jest.fn()}
       />,
-      locale
+      'en'
     )
 
-    expect(screen.getByRole('button', { name })).toBeInTheDocument()
-    await expectNoAxeViolations(container)
+    expect(
+      screen.getByRole('button', { name: 'Open image in lightbox' })
+    ).toBeInTheDocument()
   })
 })

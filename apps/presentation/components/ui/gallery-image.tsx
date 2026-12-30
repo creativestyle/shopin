@@ -40,7 +40,9 @@ export const GalleryImage: React.FC<GalleryImageProps> = ({
       {...(isInteractive && {
         'role': 'button' as const,
         'tabIndex': 0,
-        'aria-label': t('openLightbox'),
+        'aria-label': alt
+          ? t('openLightboxWithAlt', { alt })
+          : t('openLightbox'),
         'onClick': onZoom,
         'onKeyDown': (e: React.KeyboardEvent<HTMLDivElement>) => {
           if (e.key === 'Enter' || e.key === ' ') {

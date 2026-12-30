@@ -43,17 +43,17 @@ jest.mock('next/image', () => {
 
 describe('ProductGallery', () => {
   const images = [
-    { src: '/a.jpg', alt: 'A' },
-    { src: '/b.jpg', alt: 'B' },
-    { src: '/c.jpg', alt: 'C' },
-    { src: '/d.jpg', alt: 'D' },
+    { type: 'image' as const, src: '/a.jpg', alt: 'A' },
+    { type: 'image' as const, src: '/b.jpg', alt: 'B' },
+    { type: 'image' as const, src: '/c.jpg', alt: 'C' },
+    { type: 'image' as const, src: '/d.jpg', alt: 'D' },
   ]
 
   it('loads more tiles when clicking load more', async () => {
     const user = userEvent.setup()
     render(
       <ProductGallery
-        images={images}
+        media={images}
         initialVisible={2}
       />
     )
@@ -69,7 +69,7 @@ describe('ProductGallery', () => {
     const user = userEvent.setup()
     render(
       <ProductGallery
-        images={images}
+        media={images}
         initialVisible={2}
       />
     )
@@ -89,12 +89,12 @@ describe('ProductGallery', () => {
     const openDialogAt = (index: number) => {
       render(
         <ProductGallery
-          images={images}
+          media={images}
           initialVisible={4}
         />
       )
       const zoomButtons = screen.getAllByRole('button', {
-        name: 'product.gallery.openLightbox',
+        name: /^product\.gallery\.openLightbox/,
       })
       fireEvent.click(zoomButtons[index])
       return within(screen.getByRole('dialog'))

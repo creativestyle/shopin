@@ -1,4 +1,5 @@
 import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
+import { galleryImages } from '@core/contracts/product/product-gallery'
 import {
   JSONLD_MAX_DESCRIPTION_LENGTH,
   JSONLD_MAX_IMAGES,
@@ -37,7 +38,7 @@ function resolveImages(
   baseUrl: string | undefined
 ): string[] {
   const images: string[] = []
-  for (const { src } of product.gallery.images) {
+  for (const { src } of galleryImages(product.gallery.media)) {
     if (images.length >= JSONLD_MAX_IMAGES) {
       break
     }

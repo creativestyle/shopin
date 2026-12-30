@@ -28,7 +28,18 @@ const pageData: ProductPageResponse = {
       ],
     },
     gallery: {
-      images: [{ src: 'https://cdn.example/a.jpg', alt: 'Red shoes, side' }],
+      media: [
+        {
+          type: 'video',
+          src: 'https://cdn.example/a.mp4',
+          alt: 'Red shoes, walking',
+        },
+        {
+          type: 'image',
+          src: 'https://cdn.example/a.jpg',
+          alt: 'Red shoes, side',
+        },
+      ],
     },
   },
 }
@@ -105,7 +116,7 @@ describe('buildProductPageMetadata', () => {
     const metadata = buildProductPageMetadata({
       pageData: {
         ...pageData,
-        product: { ...pageData.product, gallery: { images: [] } },
+        product: { ...pageData.product, gallery: { media: [] } },
       },
       localePrefix: 'en',
       baseUrl: BASE,

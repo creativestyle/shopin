@@ -29,7 +29,7 @@ const baseProduct: ProductDetailsResponse = {
   name: 'Shirt',
   slug: 'shirt',
   description: { nodeType: 'document' },
-  gallery: { images: [] },
+  gallery: { media: [] },
 }
 
 async function renderBuyBox(

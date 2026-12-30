@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import type { ProductPageResponse } from '@core/contracts/product/product-page'
+import { galleryImages } from '@core/contracts/product/product-gallery'
 import { PRODUCT_PATH_PREFIX } from '@config/constants'
 import { buildCanonicalUrl, buildHreflangLanguages } from '@/lib/site-url'
 import { buildMetaDescription } from '@/features/seo/plain-text'
@@ -61,9 +62,10 @@ export function buildProductPageMetadata({
   const title = seo?.metaTitle ?? product.name
   const description =
     seo?.metaDescription ?? buildMetaDescription(product.description)
-  const imageUrl = seo?.ogImage?.url ?? product.gallery.images[0]?.src
+  const [firstImage] = galleryImages(product.gallery.media)
+  const imageUrl = seo?.ogImage?.url ?? firstImage?.src
   const images = imageUrl
-    ? [{ url: imageUrl, alt: product.gallery.images[0]?.alt ?? product.name }]
+    ? [{ url: imageUrl, alt: firstImage?.alt ?? product.name }]
     : [DEFAULT_OG_IMAGE]
 
   return {

@@ -2,6 +2,7 @@ import { CATEGORIES, type Category, type Port } from '@core/integration-kit'
 import type {
   AllServices,
   AllAuthServices,
+  ProductMediaService,
 } from '@core/contracts/core/data-source-interfaces'
 import type { CapabilitiesResponse } from '@core/contracts/capabilities/capabilities'
 import { CommerceSearchAdapter } from '../shop/commerce-search.adapter'
@@ -24,6 +25,11 @@ function notConfigured<T extends object>(category: Category): T {
       )
     },
   })
+}
+
+/** A shop without a CMS, or with one that links no media to products */
+const NO_PRODUCT_MEDIA: ProductMediaService = {
+  getProductMedia: async () => [],
 }
 
 /**
@@ -106,6 +112,7 @@ export class DataSourceFactory {
         new CommerceSearchAdapter(commerce.productSearchService),
       pageService: cms?.pageService ?? notConfigured('cms'),
       layoutService: cms?.layoutService ?? notConfigured('cms'),
+      productMediaService: cms?.productMediaService ?? NO_PRODUCT_MEDIA,
       paymentService:
         this.port('psp')?.getServices().paymentService ?? notConfigured('psp'),
     }

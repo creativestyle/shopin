@@ -2,6 +2,7 @@ import type { MockApi } from '../client/client.module'
 import { LOCALIZED_CATEGORY } from './shopin-category-tree'
 import { CURRENCY_PRICES } from './shopin-currency-prices'
 import { PRODUCT_IN_TWO_CATEGORIES } from './shopin-product-cards'
+import { PRODUCT_MEDIA } from './shopin-product-gallery'
 import { LIMITED_STOCK_PRODUCT_ID, STOCK_PRODUCTS } from './shopin-sale-status'
 import { SEARCH_CATALOGUE } from './shopin-search-catalogue'
 import { STORE_ASSORTMENT } from './shopin-store-assortment'
@@ -21,6 +22,7 @@ const FIXTURE_PRODUCTS: readonly string[] = [
   CURRENCY_PRICES.lamp,
   CURRENCY_PRICES.chair,
   CURRENCY_PRICES.desk,
+  PRODUCT_MEDIA.product,
   ...Object.values(STOCK_PRODUCTS),
   LIMITED_STOCK_PRODUCT_ID,
 ]

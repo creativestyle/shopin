@@ -59,6 +59,13 @@ const MOCK_PRICED_PRODUCT = {
   path: '/p/e2e-store-priced-product',
 }
 
+// The mock's PRODUCT_MEDIA (integrations/mock/commerce) and the video the mock CMS links to it
+const MOCK_PRODUCT_WITH_MEDIA = {
+  path: '/p/e2e-product-with-media',
+  spinAlt: 'Recycled Metal Table',
+  mockCmsVideoAlt: 'Recycled Metal Table turning on the spot',
+}
+
 export const MOCK_DATA: IntegrationTestData = {
   'en-US': {
     // The mock's LOCALIZED_CATEGORY (integrations/mock/commerce): its slug differs per locale
@@ -113,6 +120,7 @@ export const MOCK_DATA: IntegrationTestData = {
       },
     },
     storePricedProduct: { ...MOCK_PRICED_PRODUCT, priceInCents: 12900 },
+    productWithMedia: MOCK_PRODUCT_WITH_MEDIA,
   },
   'de-DE': {
     categoryPath: '/c/e2e-reisen',
@@ -162,6 +170,7 @@ export const MOCK_DATA: IntegrationTestData = {
         'Professional-grade Bacon perfect for großartig training and recreational use',
     },
     storePricedProduct: { ...MOCK_PRICED_PRODUCT, priceInCents: 9900 },
+    productWithMedia: MOCK_PRODUCT_WITH_MEDIA,
   },
 }
 

@@ -43,7 +43,7 @@ integrations/       # One package per vendor and category: integrations/<vendor>
   contentful/demo/          # Content model and demo content as one snapshot, loaded by its demo-data command
   mock/core/                # What the mock parts share: in-memory customers and sessions (no category)
   mock/commerce/            # Mock catalog, cart, customers, orders and product search
-  mock/cms/                 # Mock pages, header and footer
+  mock/cms/                 # Mock pages, header, footer and product media
   mock/auth/                # Mock sign-in, kept in BFF memory
   mock/psp/                 # Mock payment port and the demo payment page it redirects to
 docs/               # Extending, extension points, replacing a platform, sign-in, upgrading, deploying the demo

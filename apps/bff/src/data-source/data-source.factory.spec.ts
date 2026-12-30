@@ -126,6 +126,27 @@ describe('DataSourceFactory', () => {
     )
   })
 
+  it("serves the cms's product media, and none from a cms without them or a shop without a cms", async () => {
+    const cms = ports['mock-cms'] as { getServices: () => object }
+    const own = cms.getServices
+    const productMediaService = { name: 'mock-product-media' }
+    cms.getServices = () => ({ ...own(), productMediaService })
+    try {
+      expect(createFactory(allMock).getServices().productMediaService).toBe(
+        productMediaService
+      )
+    } finally {
+      cms.getServices = own
+    }
+    for (const config of [allMock, { demo: false, commerce: 'mock' }]) {
+      await expect(
+        createFactory(config)
+          .getServices()
+          .productMediaService.getProductMedia('p1', 'en-US')
+      ).resolves.toEqual([])
+    }
+  })
+
   it('refuses to hand out the services of a category the shop leaves out', () => {
     const factory = createFactory({ demo: false, commerce: 'mock' })
 
