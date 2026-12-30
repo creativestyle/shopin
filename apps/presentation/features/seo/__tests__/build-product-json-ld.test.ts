@@ -16,7 +16,15 @@ function makeProduct(
     variantId: '1',
     name: 'Red Shoes',
     slug: 'red-shoes',
-    description: '<p>Comfy &amp; red</p>',
+    description: {
+      nodeType: 'document',
+      content: [
+        {
+          nodeType: 'paragraph',
+          content: [{ nodeType: 'text', value: 'Comfy & red' }],
+        },
+      ],
+    },
     gallery: { images: [{ src: 'https://cdn.example/a.jpg', alt: 'A' }] },
     price: {
       regularPriceInCents: 12999,
@@ -119,18 +127,14 @@ describe('buildProductJsonLd', () => {
 
   it('omits image and description when there are none', () => {
     const jsonLd = buildProductJsonLd({
-      product: makeProduct({ description: '', gallery: { images: [] } }),
+      product: makeProduct({
+        description: { nodeType: 'document' },
+        gallery: { images: [] },
+      }),
       url: URL,
       baseUrl: BASE,
     })
     expect(jsonLd).not.toHaveProperty('image')
     expect(jsonLd).not.toHaveProperty('description')
-  })
-
-  it('does not throw on malformed numeric entities in the description', () => {
-    const product = makeProduct({ description: 'Bad &#99999999; entity' })
-    expect(
-      buildProductJsonLd({ product, url: URL, baseUrl: BASE }).description
-    ).toBe('Bad &#99999999; entity')
   })
 })

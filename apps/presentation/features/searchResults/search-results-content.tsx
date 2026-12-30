@@ -11,6 +11,7 @@ import { ActiveFilters } from '@/features/productCollection/active-filters'
 import { useFilterState } from '@/features/productCollection/use-filter-params'
 import { LISTING_HEADING_ID } from '@/features/productCollection/listing-heading'
 import { ITEMS_PER_PAGE, MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
+import { MAIN_CONTENT_ID } from '@/components/layout/page-shell'
 import { Button } from '@/components/ui/button'
 import { ErrorDisplay } from '@/components/ui/error-display'
 import { Link } from '@/lib/navigation'
@@ -122,7 +123,11 @@ export function SearchResultsContent({
           <Button
             variant='secondary'
             scheme='black'
-            onClick={retry}
+            onClick={() => {
+              retry()
+              // The button goes away while the retry loads: keep the shopper's place
+              document.getElementById(MAIN_CONTENT_ID)?.focus()
+            }}
           >
             {t('retry')}
           </Button>
@@ -134,7 +139,7 @@ export function SearchResultsContent({
           <p className='text-[36px] font-normal text-gray-950'>
             {t('emptyTitle', { query })}
           </p>
-          <p className='text-base text-gray-300'>{t('emptyMessage')}</p>
+          <p className='text-base text-gray-500'>{t('emptyMessage')}</p>
           <Button
             variant='secondary'
             scheme='black'
