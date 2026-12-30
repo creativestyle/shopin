@@ -125,6 +125,34 @@ describe('AddToCart', () => {
   })
 })
 
+describe('AddToCart without a variant', () => {
+  beforeEach(() => added.mockClear())
+
+  it('adds the product, leaving the variant to the platform, rather than doing nothing', async () => {
+    const user = userEvent.setup()
+    render(
+      <AddToCartModalProvider>
+        <AddToCart
+          productId='product-1'
+          productSlug='product-one'
+          productName='Product One'
+          variantCount={1}
+        />
+      </AddToCartModalProvider>
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'product.buyBox.addToBasket' })
+    )
+
+    expect(added).toHaveBeenCalledWith({
+      productId: 'product-1',
+      variantId: undefined,
+      quantity: 1,
+    })
+  })
+})
+
 describe('AddToCart out of stock', () => {
   beforeEach(() => added.mockClear())
 

@@ -146,6 +146,7 @@ const UNKNOWN_SLUG = 'e2e-no-such-slug'
 export const BFF_ROUTES = {
   all: '',
   productCollection: 'productCollection',
+  productSearch: 'productSearch',
   product: 'product/slug/',
   paymentReturn: 'payment/return',
   csrfToken: 'csrf/token',

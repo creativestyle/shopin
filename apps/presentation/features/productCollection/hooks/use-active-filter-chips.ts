@@ -1,6 +1,5 @@
 'use client'
 
-import { useSearchParams } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import type { Facet } from '@core/contracts/product-collection/facet'
 import type { PriceRange } from '@core/contracts/product-collection/product-collection'
@@ -10,6 +9,7 @@ import {
   SEARCH_PARAM_PRICE_MIN,
 } from '@config/constants'
 import { parseFilters } from './use-filter-params'
+import { useListingNavigation } from '../listing-navigation'
 import { formatPriceWithPrefix } from '@/lib/price-formatter'
 import { rangeMoney } from '../lib/price-utils'
 
@@ -36,13 +36,15 @@ export function useActiveFilterChips({
   currentPriceMax,
   priceRange,
 }: UseActiveFilterChipsParams): ActiveFilterChip[] {
-  const searchParams = useSearchParams()
+  const { query } = useListingNavigation()
   const t = useTranslations('productCollection')
   const locale = useLocale()
 
   const chips: ActiveFilterChip[] = []
 
-  const parsed = parseFilters(searchParams?.get(SEARCH_PARAM_FILTERS))
+  const parsed = parseFilters(
+    new URLSearchParams(query).get(SEARCH_PARAM_FILTERS)
+  )
   if (parsed) {
     for (const [attr, values] of Object.entries(parsed)) {
       const facet = facets?.find((f) => f.name === attr)

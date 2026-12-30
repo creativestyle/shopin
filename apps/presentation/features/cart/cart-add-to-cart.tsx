@@ -61,11 +61,7 @@ export function AddToCart({
       return
     }
 
-    // Otherwise, add directly to cart
-    if (!variantId) {
-      return
-    }
-
+    // Otherwise, add directly to cart; without a variant the platform adds its default one
     await handleAddToCart({
       productId,
       variantId,

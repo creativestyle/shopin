@@ -1,7 +1,7 @@
 /**
  * Error states of a failing backend, forced through the fault proxy: a failed
- * category request, a category and a product request the BFF refuses (no retry
- * then), header and footer content that cannot be loaded, an order
+ * category request, a failed search, a category and a product request the BFF
+ * refuses (no retry then), header and footer content that cannot be loaded, an order
  * the BFF cannot place yet after payment, and a BFF
  * that closes every connection unanswered. The shopper sees a translated
  * message without technical detail, and the shop works again once the backend
@@ -22,10 +22,11 @@ import {
   productList,
   productPage,
   retryWithoutReload,
+  searchPage,
   siteFrame,
   storefrontStatus,
 } from '../support/pages'
-import { BFF_ROUTES, ROUTES } from '../support/test-data'
+import { BFF_ROUTES, ROUTES, TEST_DATA } from '../support/test-data'
 
 test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
   test(
@@ -50,6 +51,32 @@ test.describe('Error states: a failing backend', { tag: '@errors' }, () => {
         productList.tiles(page)
       )
       await expect(errorState.message(page)).toHaveCount(0)
+    }
+  )
+
+  test(
+    'a search whose request fails shows its message without technical detail, not an empty result, and lists its results once it answers and the shopper retries',
+    { tag: ['@desktop', '@priority-high', '@unverified'] },
+    async ({ page, faults }) => {
+      const term = TEST_DATA.searchTerm
+      await faults.fail(BFF_ROUTES.productSearch)
+
+      await openRoute(page, ROUTES.search(term))
+
+      await expect(searchPage.loadError(page)).toBeVisible()
+      await expect(searchPage.emptyTitle(page, term)).toHaveCount(0)
+      await expect(productList.tiles(page)).toHaveCount(0)
+      await expectNoTechnicalDetail(page, 500)
+
+      await faults.reset()
+      await retryWithoutReload(
+        page,
+        faults,
+        BFF_ROUTES.productSearch,
+        productList.tiles(page)
+      )
+      await expect(searchPage.loadError(page)).toHaveCount(0)
+      await expect(searchPage.resultHeading(page, term)).toBeVisible()
     }
   )
 

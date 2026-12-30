@@ -1,6 +1,6 @@
 /**
- * Accessibility: axe's WCAG 2.2 A and AA rules on the key pages, the not-found
- * page among them, and with the main menu, the search and the add-to-cart sheet
+ * Accessibility: axe's WCAG 2.2 A and AA rules on the key pages, a search
+ * results page and the not-found page among them, and with the main menu, the search and the add-to-cart sheet
  * open. Any violation fails.
  */
 
@@ -39,6 +39,17 @@ test.describe('Accessibility', { tag: '@accessibility' }, () => {
 
     await expectNoAccessibilityViolations(page)
   })
+
+  test(
+    'a search results page breaks no rule',
+    { tag: TAGS },
+    async ({ page }) => {
+      await openRoute(page, ROUTES.search(TEST_DATA.searchTerm))
+      await expect(productList.tiles(page)).not.toHaveCount(0)
+
+      await expectNoAccessibilityViolations(page)
+    }
+  )
 
   test('the not-found page breaks no rule', { tag: TAGS }, async ({ page }) => {
     // Where every sign-in and account URL of a shop without sign-in leads

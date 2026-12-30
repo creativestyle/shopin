@@ -11,6 +11,7 @@ import { expectNoAxeViolations } from '@/test-utils/axe'
 import { stubObservers } from '@/test-utils/observers'
 import { PriceRangeAccordion } from '../components/price-range-accordion'
 import { useActiveFilterChips } from '../hooks/use-active-filter-chips'
+import { ListingNavigationProvider } from '../listing-navigation'
 
 let mockLocale = 'en'
 jest.mock('next-intl', () => ({
@@ -21,6 +22,8 @@ jest.mock('next-intl', () => ({
 }))
 jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: jest.fn() }),
+  usePathname: () => '/c/shirts',
 }))
 
 beforeAll(() => {
@@ -271,16 +274,18 @@ describe('PriceRangeAccordion', () => {
 describe('the price filter chip', () => {
   const chip = (priceRange?: { currency: string; fractionDigits: number }) =>
     plain(
-      renderHook(() =>
-        useActiveFilterChips({
-          currentPriceMin: 1200,
-          currentPriceMax: 5000,
-          priceRange: priceRange && {
-            minPriceInCents: 0,
-            maxPriceInCents: 9000,
-            ...priceRange,
-          },
-        })
+      renderHook(
+        () =>
+          useActiveFilterChips({
+            currentPriceMin: 1200,
+            currentPriceMax: 5000,
+            priceRange: priceRange && {
+              minPriceInCents: 0,
+              maxPriceInCents: 9000,
+              ...priceRange,
+            },
+          }),
+        { wrapper: ListingNavigationProvider }
       ).result.current[0]?.label
     )
 

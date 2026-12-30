@@ -1,7 +1,9 @@
 /**
  * Search: the header search's suggestions lead to a product, a submitted term
- * to its results, a synonym to the same results as its term, and a term
- * without matches to an empty state with a way back.
+ * to its results and a status saying their count (the same results as its URL
+ * opens, and in the page the server sends),
+ * a synonym to the same results as its term, and a term without matches to an
+ * empty state with a way back.
  */
 
 import { ITEMS_PER_PAGE } from '@config/constants'
@@ -22,6 +24,7 @@ import {
   readOtherSearchWord,
   readPageHeadings,
   readProductHref,
+  readSearchResultCount,
   readSearchResults,
   readUniqueProductName,
   searchFromHome,
@@ -54,15 +57,20 @@ test.describe('Search', { tag: '@search' }, () => {
   )
 
   test(
-    'submits a term, sees the result count and opens a result',
+    'submits a term, sees and hears the result count, finds the same results at its URL and opens a result',
     { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
     async ({ page }) => {
       const term = TEST_DATA.searchTerm
 
       await searchFromHome(page, term)
-      const { count } = await readSearchResults(page, term)
+      const results = await readSearchResults(page, term)
+      const { count } = results
       expect(count).toBeGreaterThan(0)
+      await expect(searchPage.resultCountStatus(page, count)).toHaveCount(1)
       await expectPagination(page, Math.ceil(count / ITEMS_PER_PAGE))
+
+      await openRoute(page, ROUTES.search(term))
+      await expectSearchResults(page, term, results)
 
       const name = await readUniqueProductName(productList.tiles(page), term)
       const href = await readProductHref(productList.tile(page, name))
@@ -70,6 +78,26 @@ test.describe('Search', { tag: '@search' }, () => {
       await expectProductPage(page, href)
     }
   )
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false })
+
+    test(
+      'the results and their count are in the page the server sends',
+      { tag: ['@desktop', '@mobile', '@priority-high', '@unverified'] },
+      async ({ page }) => {
+        const term = TEST_DATA.searchTerm
+
+        await openRoute(page, ROUTES.search(term))
+
+        const count = await readSearchResultCount(page, term)
+        expect(count).toBeGreaterThan(0)
+        await expect(productList.tiles(page)).toHaveCount(
+          Math.min(count, ITEMS_PER_PAGE)
+        )
+      }
+    )
+  })
 
   test(
     'a synonym finds the same products as its search term',

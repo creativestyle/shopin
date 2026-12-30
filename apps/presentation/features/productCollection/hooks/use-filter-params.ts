@@ -1,9 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import {
-  SEARCH_PARAM_PAGE,
   SEARCH_PARAM_SORT,
   SEARCH_PARAM_FILTERS,
   SEARCH_PARAM_SALE_ONLY,
@@ -13,6 +11,7 @@ import {
   type Listing,
 } from '@config/constants'
 import { sortSchema } from '@core/contracts/product-collection/product-collection-page'
+import { useListingNavigation } from '../listing-navigation'
 
 export function parseFilters(
   raw: string | null | undefined
@@ -37,9 +36,10 @@ function parseOptionalNumber(
   return Number.isFinite(n) ? n : undefined
 }
 
-/** Read the current filter state from URL search params. */
+/** Read the filter state the shopper last asked for: the URL's, or the pending one while its page loads. */
 export function useFilterState(listing: Listing) {
-  const searchParams = useSearchParams()
+  const { query } = useListingNavigation()
+  const searchParams = useMemo(() => new URLSearchParams(query), [query])
 
   // An old or unknown value shows the default the BFF lists by
   const currentSort = sortSchema(listing).parse(
@@ -60,71 +60,53 @@ export function useFilterState(listing: Listing) {
   return { currentSort, saleOnly, priceMin, priceMax, currentFilters }
 }
 
-/** Write (mutate) filter state into URL search params. */
+/** Write filter state into the URL, from the query the shopper last asked for. */
 export function useFilterParams(listing: Listing) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
-
-  const pushParams = (params: URLSearchParams) => {
-    const qs = params.toString()
-    router.push(qs ? `${pathname}?${qs}` : pathname)
-  }
+  const { refine } = useListingNavigation()
 
   const handleSortChange = (newSort: string) => {
-    const params = new URLSearchParams(searchParams?.toString() ?? '')
-    params.delete(SEARCH_PARAM_PAGE)
-
-    if (newSort === defaultSort(listing)) {
-      params.delete(SEARCH_PARAM_SORT)
-    } else {
-      params.set(SEARCH_PARAM_SORT, newSort)
-    }
-
-    pushParams(params)
+    refine((params) => {
+      if (newSort === defaultSort(listing)) {
+        params.delete(SEARCH_PARAM_SORT)
+      } else {
+        params.set(SEARCH_PARAM_SORT, newSort)
+      }
+    })
   }
 
   const handleFilterToggle = (facetName: string, value: string) => {
-    const params = new URLSearchParams(searchParams?.toString() ?? '')
-    params.delete(SEARCH_PARAM_PAGE)
+    refine((params) => {
+      const filters: Record<string, string[]> =
+        parseFilters(params.get(SEARCH_PARAM_FILTERS)) ?? {}
 
-    const filters: Record<string, string[]> =
-      parseFilters(params.get(SEARCH_PARAM_FILTERS)) ?? {}
-
-    const currentValues = filters[facetName] || []
-    const isCurrentlySelected = currentValues.includes(value)
-
-    if (isCurrentlySelected) {
-      const newValues = currentValues.filter((v) => v !== value)
-      if (newValues.length === 0) {
-        delete filters[facetName]
+      const currentValues = filters[facetName] || []
+      if (currentValues.includes(value)) {
+        const newValues = currentValues.filter((v) => v !== value)
+        if (newValues.length === 0) {
+          delete filters[facetName]
+        } else {
+          filters[facetName] = newValues
+        }
       } else {
-        filters[facetName] = newValues
+        filters[facetName] = [...currentValues, value]
       }
-    } else {
-      filters[facetName] = [...currentValues, value]
-    }
 
-    if (Object.keys(filters).length === 0) {
-      params.delete(SEARCH_PARAM_FILTERS)
-    } else {
-      params.set(SEARCH_PARAM_FILTERS, JSON.stringify(filters))
-    }
-
-    pushParams(params)
+      if (Object.keys(filters).length === 0) {
+        params.delete(SEARCH_PARAM_FILTERS)
+      } else {
+        params.set(SEARCH_PARAM_FILTERS, JSON.stringify(filters))
+      }
+    })
   }
 
   const handleSaleOnlyToggle = (checked: boolean) => {
-    const params = new URLSearchParams(searchParams?.toString() ?? '')
-    params.delete(SEARCH_PARAM_PAGE)
-
-    if (checked) {
-      params.set(SEARCH_PARAM_SALE_ONLY, 'true')
-    } else {
-      params.delete(SEARCH_PARAM_SALE_ONLY)
-    }
-
-    pushParams(params)
+    refine((params) => {
+      if (checked) {
+        params.set(SEARCH_PARAM_SALE_ONLY, 'true')
+      } else {
+        params.delete(SEARCH_PARAM_SALE_ONLY)
+      }
+    })
   }
 
   const applyPriceRange = (
@@ -133,22 +115,19 @@ export function useFilterParams(listing: Listing) {
     rangeMin: number,
     rangeMax: number
   ) => {
-    const params = new URLSearchParams(searchParams?.toString() ?? '')
-    params.delete(SEARCH_PARAM_PAGE)
+    refine((params) => {
+      if (localMin > rangeMin) {
+        params.set(SEARCH_PARAM_PRICE_MIN, localMin.toString())
+      } else {
+        params.delete(SEARCH_PARAM_PRICE_MIN)
+      }
 
-    if (localMin > rangeMin) {
-      params.set(SEARCH_PARAM_PRICE_MIN, localMin.toString())
-    } else {
-      params.delete(SEARCH_PARAM_PRICE_MIN)
-    }
-
-    if (localMax < rangeMax) {
-      params.set(SEARCH_PARAM_PRICE_MAX, localMax.toString())
-    } else {
-      params.delete(SEARCH_PARAM_PRICE_MAX)
-    }
-
-    pushParams(params)
+      if (localMax < rangeMax) {
+        params.set(SEARCH_PARAM_PRICE_MAX, localMax.toString())
+      } else {
+        params.delete(SEARCH_PARAM_PRICE_MAX)
+      }
+    })
   }
 
   return {

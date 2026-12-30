@@ -2,16 +2,11 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useBffFetchClient } from '@/lib/bff/core/bff-fetch-client'
-import {
-  ProductSearchBffService,
-  type ProductSearchParams,
-} from '../lib/product-search-service'
+import { ProductSearchBffService } from '../lib/product-search-service'
 import type { ProductSearchResponse } from '@core/contracts/product-search/product-search'
 import { MIN_SEARCH_QUERY_LENGTH } from '@config/constants'
 
 const SEARCH_DEBOUNCE_MS = 300
-
-type SearchOptions = Omit<ProductSearchParams, 'query'>
 
 interface UseProductSearchResult {
   /**
@@ -22,7 +17,7 @@ interface UseProductSearchResult {
   /** The query `results` answer. */
   resultsQuery: string | null
   isLoading: boolean
-  /** Whether the last request for this query and these options failed. */
+  /** Whether the last request for this query failed. */
   isError: boolean
   /** Sends the failed request again. */
   retry: () => void
@@ -33,17 +28,12 @@ interface SearchAnswer {
   results: ProductSearchResponse
 }
 
-const requestKey = (query: string, params?: SearchOptions) =>
-  JSON.stringify([query, params ?? null])
-
-export function useProductSearch(
-  query: string,
-  params?: SearchOptions
-): UseProductSearchResult {
+/** The header search's products and suggestions for a term, debounced; the results page reads on the server. */
+export function useProductSearch(query: string): UseProductSearchResult {
   const bffFetch = useBffFetchClient()
   const [answer, setAnswer] = useState<SearchAnswer | null>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const [failedKey, setFailedKey] = useState<string | null>(null)
+  const [failedQuery, setFailedQuery] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const abortControllerRef = useRef<AbortController | null>(null)
   const serviceRef = useRef(new ProductSearchBffService(bffFetch))
@@ -61,19 +51,16 @@ export function useProductSearch(
 
       setIsLoading(true)
       serviceRef.current
-        .searchProducts({
-          query,
-          ...params,
-        })
+        .searchProducts({ query })
         .then((data) => {
           if (!controller.signal.aborted) {
             setAnswer({ query, results: data })
-            setFailedKey(null)
+            setFailedQuery(null)
           }
         })
         .catch(() => {
           if (!controller.signal.aborted) {
-            setFailedKey(requestKey(query, params))
+            setFailedQuery(query)
           }
         })
         .finally(() => {
@@ -84,7 +71,7 @@ export function useProductSearch(
     }, SEARCH_DEBOUNCE_MS)
 
     return () => clearTimeout(timeoutId)
-  }, [query, params, attempt])
+  }, [query, attempt])
 
   useEffect(() => {
     return () => {
@@ -93,7 +80,7 @@ export function useProductSearch(
   }, [])
 
   const shouldSearch = query.length >= MIN_SEARCH_QUERY_LENGTH
-  const isError = shouldSearch && failedKey === requestKey(query, params)
+  const isError = shouldSearch && failedQuery === query
   const shownAnswer = shouldSearch && !isError ? answer : null
 
   return {
@@ -102,7 +89,7 @@ export function useProductSearch(
     isLoading: shouldSearch ? isLoading : false,
     isError,
     retry: () => {
-      setFailedKey(null)
+      setFailedQuery(null)
       setAttempt((count) => count + 1)
     },
   }

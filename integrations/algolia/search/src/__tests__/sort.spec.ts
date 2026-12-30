@@ -37,12 +37,12 @@ describe('Algolia sort indices', () => {
     assert.equal(new Set(indices).size, sorts.length)
   })
 
-  it('ranks each replica by the field its sort names', () => {
+  it('ranks each replica by the field its sort names, prices after product discounts', () => {
     for (const expected of [
       { indexName: 'products_newest', ranking: ['desc(createdAt)'] },
       {
         indexName: 'products_price_de_DE_asc',
-        ranking: ['asc(price_de_DE_centAmount)'],
+        ranking: ['asc(price_de_DE_currentCentAmount)'],
       },
       {
         indexName: 'products_name_en_US_desc',

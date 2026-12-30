@@ -102,22 +102,14 @@ it('reports a failed request for its query only and searches again on retry', as
   expect(result.current.isError).toBe(false)
 })
 
-type SearchArgs = Parameters<typeof useProductSearch>
-
-it.each<[string, SearchArgs]>([
-  ['another query', ['trousers']],
-  ['the same query with other filters', ['shirt', { page: 2 }]],
-])('returns no earlier results when %s fails', async (_, failing) => {
+it('returns no earlier results when another query fails', async () => {
   searchProducts.mockResolvedValueOnce(resultsFor('shirt'))
-  const { result, rerender } = renderHook(
-    (args: SearchArgs) => useProductSearch(...args),
-    { initialProps: ['shirt'] }
-  )
+  const { result, rerender } = renderSearch('shirt')
   await settle()
   expect(result.current.results).toEqual(resultsFor('shirt'))
 
   searchProducts.mockRejectedValueOnce(new Error('offline'))
-  rerender(failing)
+  rerender({ query: 'trousers' })
   await settle()
 
   expect(result.current).toMatchObject({
@@ -127,7 +119,7 @@ it.each<[string, SearchArgs]>([
     isError: true,
   })
 
-  rerender(['shirt'])
+  rerender({ query: 'shirt' })
   expect(result.current.isError).toBe(false)
 })
 
