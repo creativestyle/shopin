@@ -20,6 +20,7 @@ const lineItems: LineItemResponse[] = [
     quantity: 3,
     name: 'Shirt',
     price,
+    total: price,
     variantAttributes: [{ name: 'size', label: 'Size', value: 'M' }],
   },
 ]

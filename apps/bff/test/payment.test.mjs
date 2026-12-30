@@ -8,8 +8,10 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import request from 'supertest'
 import { nestApp } from './support/nest-app.mjs'
 import { browser as sharedBrowser } from './support/browser.mjs'
+import { readyToPay } from './support/browser.mjs'
 import { refundsOf } from './support/mock-psp.mjs'
 
+process.env.MOCK_COMMERCE_TEST_HOOKS = 'true'
 const { cases: CASES, server } = await nestApp(['commerce', 'psp', 'auth'], {
   errorFilter: true,
 })
@@ -80,6 +82,7 @@ async function startPayment(shopper, body) {
     provider: 'mocked',
     paymentMethodName: 'Invoice',
   })
+  await readyToPay(shopper.send)
   const response = await shopper.send('post', '/bff/payment/initiate', body)
   assert.equal(response.status, 201, JSON.stringify(response.body))
   return response.body.paymentLink.split('/').pop()
@@ -175,6 +178,37 @@ test(
     assert.match(back.orderId, /^mock-order-/)
     assert.equal(await shopper.lineItems(), 0)
     assert.equal(await shopper.orders(), 1)
+  }
+)
+
+test(
+  'a remembered cart ordered behind the shopper is dropped, and the next item starts a new one',
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.signUpAndIn()
+    const paymentId = await startPayment(shopper)
+    const orderedId = await shopper.cartId()
+    const remembered = (id) => [...shopper.jar.values()].includes(id)
+    await shopper.returnFrom(paymentId, 'pending')
+
+    // Ordered with no session, so nothing has told this browser
+    await sleep(CONFIRMED)
+    assert.equal((await notify({ paymentId })).status, 204)
+    assert.equal(await shopper.orders(), 1)
+    assert.ok(remembered(orderedId), 'the browser still names the ordered cart')
+
+    const read = await shopper.send('get', '/bff/cart')
+    assert.equal(read.status, 200, JSON.stringify(read.body))
+    assert.equal(read.text, '', 'no cart')
+    assert.ok(!remembered(orderedId), 'the ordered cart is forgotten')
+
+    const added = await shopper.addItem()
+    assert.equal(added.status, 201, JSON.stringify(added.body))
+    assert.equal(added.body.lineItems.length, 1)
+    assert.notEqual(added.body.id, orderedId)
+    // The cookie itself: reading the cart would find a signed-in shopper's active cart without it
+    assert.ok(remembered(added.body.id), 'the new cart is remembered')
   }
 )
 
@@ -444,6 +478,112 @@ test(
   }
 )
 
+/** A price of the cart is gone, so its order is refused. */
+async function removePrice(shopper) {
+  const { status } = await request(server()).post(
+    `/bff/mock-commerce/orders/missing-price/${await shopper.cartId()}`
+  )
+  assert.equal(status, 204)
+}
+
+/** Each has the order of a started payment's cart refused once it is paid; the reason the return then answers. */
+for (const [reason, refuse] of [
+  ['cartChanged', (shopper) => shopper.addItem('p-2')],
+  ['missingPrice', removePrice],
+]) {
+  test(
+    `an order refused after payment answers ${reason} and keeps the cart with its checkout data`,
+    CASES,
+    async () => {
+      const shopper = browser()
+      const paymentId = await startPayment(shopper)
+      await refuse(shopper)
+      const before = (await shopper.send('get', '/bff/cart')).body
+
+      const refused = { status: 'unordered', refusal: { reason } }
+      assert.deepEqual(await shopper.returnFrom(paymentId, 'paid'), refused)
+      // A reload settles it again
+      assert.deepEqual(await shopper.returnFrom(paymentId), refused)
+
+      const after = (await shopper.send('get', '/bff/cart')).body
+      assert.equal(after.id, before.id)
+      assert.deepEqual(after.lineItems, before.lineItems)
+      assert.deepEqual(after.shippingAddress, before.shippingAddress)
+      assert.deepEqual(after.shippingInfo, before.shippingInfo)
+    }
+  )
+}
+
+test(
+  'a missing price found when the notification comes first is still the answer of the return and a reload, with one refund',
+  CASES,
+  async () => {
+    const shopper = browser()
+    const paymentId = await startPayment(shopper)
+    await shopper.returnFrom(paymentId, 'pending')
+    await removePrice(shopper)
+
+    await sleep(CONFIRMED)
+    assert.equal((await notify({ paymentId })).status, 204)
+    assert.equal(refundsOf(paymentId).length, 1, 'refunded before the return')
+
+    for (const answer of [
+      await shopper.returnFrom(paymentId),
+      await shopper.returnFrom(paymentId),
+    ]) {
+      assert.deepEqual(answer, {
+        status: 'unordered',
+        refusal: { reason: 'missingPrice' },
+      })
+    }
+    assert.equal(refundsOf(paymentId).length, 1)
+  }
+)
+
+test(
+  'a cart already ordered cannot be paid again from a tab that still has it, and its payment answers its order',
+  CASES,
+  async () => {
+    const shopper = browser()
+    const paymentId = await startPayment(shopper)
+    const cartCookies = [...shopper.jar].filter(([n]) => n.startsWith('cart-'))
+    assert.ok(cartCookies.length > 0)
+    const { orderId } = await shopper.returnFrom(paymentId, 'paid')
+    for (const [name, value] of cartCookies) {
+      shopper.jar.set(name, value)
+    }
+
+    const again = await shopper.returnFrom(paymentId, 'paid')
+    assert.deepEqual(again, { status: 'paid', orderId })
+
+    for (const [name, value] of cartCookies) {
+      shopper.jar.set(name, value)
+    }
+    const started = await shopper.send('post', '/bff/payment/initiate')
+    assert.equal(started.status, 404)
+  }
+)
+
+test(
+  'payment does not start without a delivery method, and the refusal names it',
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.addItem()
+    await readyToPay(shopper.send)
+    await shopper.send('put', '/bff/cart/shipping-method', {
+      shippingMethodId: '',
+    })
+
+    const response = await shopper.send('post', '/bff/payment/initiate')
+
+    assert.equal(response.status, 400)
+    assert.equal(response.body.reason, 'checkoutIncomplete')
+    assert.deepEqual(response.body.details, { missing: ['shippingMethod'] })
+    assert.equal(shopper.jar.has('payment-id'), false)
+  }
+)
+
 test(
   'payment does not start with a method no longer offered for the cart, nor without one',
   CASES,
@@ -456,8 +596,15 @@ test(
       message: 'Bad request',
       reason: 'paymentMethodNotOffered',
     }
-    assert.deepEqual((await initiate()).body, refusal)
+    assert.deepEqual((await initiate()).body, {
+      ...refusal,
+      reason: 'checkoutIncomplete',
+      details: {
+        missing: ['shippingAddress', 'shippingMethod', 'paymentMethod'],
+      },
+    })
 
+    await readyToPay(shopper.send)
     await billTo(shopper, 'DE')
     const chosen = await shopper.send('put', '/bff/payment/method', {
       paymentMethodId: 'invoice',

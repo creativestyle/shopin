@@ -4,13 +4,38 @@ import { BasicPriceResponseSchema } from '../core/basic-price'
 import { BadgeResponseSchema } from '../core/badge'
 import { BaseEntityResponseSchema } from '../core/base-entity'
 import { ConfigurableOptionResponseSchema } from './configurable-option'
+import { RichTextDocumentResponseSchema } from '../content/rich-text-document'
 
 export const ProductDetailsResponseSchema = BaseEntityResponseSchema.extend({
   variantId: z.string(),
   // Absent when the product has no price in the store currency (not sellable there).
   price: BasicPriceResponseSchema.optional(),
   gallery: ProductGalleryResponseSchema,
-  description: z.string(),
+  /** SHOPin's neutral rich text; a product without a description has a document with no content. */
+  description: RichTextDocumentResponseSchema,
+  /** Attributes to read, not to choose a variant by: grouped and labelled in the active language, in display order. */
+  attributeGroups: z
+    .array(
+      z.object({
+        key: z.string(),
+        label: z.string(),
+        attributes: z.array(
+          z.object({
+            name: z.string(),
+            label: z.string(),
+            /** Text ready to show; a boolean is worded by the storefront. */
+            value: z.union([z.string(), z.boolean()]),
+          })
+        ),
+      })
+    )
+    .optional(),
+  /** Longer content of its own, such as care instructions, each in a titled section. */
+  contentSections: z
+    .array(
+      z.object({ title: z.string(), content: RichTextDocumentResponseSchema })
+    )
+    .optional(),
   seoText: z.string().optional(),
   badges: z.array(BadgeResponseSchema).optional(),
   deliveryEstimate: z.string().optional(),

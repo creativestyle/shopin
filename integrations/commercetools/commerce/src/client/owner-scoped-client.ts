@@ -4,7 +4,8 @@ import type { Client } from '@integrations/commercetools-core'
 /**
  * `me()` for a customer or guest that commercetools did not sign in (an outside identity provider): the same calls
  * on the project API, with SHOPin checking ownership, since a project token is not bound to anyone. The owner comes
- * from the BFF session only. Store scoping is the same as `me()` here: none.
+ * from the BFF session only. A Store's `me().carts()` is the same over the Store's carts, so commercetools answers 404
+ * for a cart of another Store.
  *
  * - by id (read, update, delete): fetched, and 404 unless the owner is the session's; an update is checked before
  *   it is sent
@@ -175,12 +176,9 @@ export function ownerScopedClient(
   server: Client,
   owner: CommerceOwner
 ): Client {
-  const carts = owned(
-    server.carts() as unknown as Api,
-    owner,
-    'customerId',
-    ACTIONS.carts
-  )
+  const ownedCarts = (api: unknown) =>
+    owned(api as Api, owner, 'customerId', ACTIONS.carts)
+  const carts = ownedCarts(server.carts())
   const orders = owned(
     server.orders() as unknown as Api,
     owner,
@@ -254,7 +252,8 @@ export function ownerScopedClient(
       ),
   })
 
-  // Only what commerce reaches through the user client: me() and the shipping methods of the owner's own cart.
+  // Only what commerce reaches through the user client: me(), a Store's me().carts() and the shipping methods of the
+  // owner's own cart.
   // No project endpoint is inherited, so anything else fails instead of acting for nobody in particular.
   const shippingMethods = () => ({
     matchingCart: () => ({
@@ -282,5 +281,16 @@ export function ownerScopedClient(
     }),
   })
 
-  return { me, shippingMethods } as unknown as Client
+  const inStoreKeyWithStoreKeyValue = (store: { storeKey: string }) => ({
+    me: () => ({
+      carts: () =>
+        ownedCarts(server.inStoreKeyWithStoreKeyValue(store).carts()),
+    }),
+  })
+
+  return {
+    me,
+    shippingMethods,
+    inStoreKeyWithStoreKeyValue,
+  } as unknown as Client
 }

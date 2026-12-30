@@ -67,6 +67,7 @@ function order(
       name: id,
       quantity: 3,
       price,
+      total: price,
     })),
     subtotal: price,
     grandTotal: price,

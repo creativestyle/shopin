@@ -56,6 +56,7 @@ jest.mock('../hooks/use-create-return', () => ({
 }))
 
 const price = { regularPriceInCents: 2000, currency: 'EUR' }
+const priced = { price, total: price }
 
 const returnOptions: ReturnOptionsResponse = {
   windowDays: 14,
@@ -82,8 +83,20 @@ const order = (rest: Partial<OrderResponse> = {}): OrderResponse => ({
   createdAt: '2026-01-01T00:00:00.000Z',
   orderState: 'Delivered',
   lineItems: [
-    { id: 'line-1', productId: 'p-1', name: 'Blue Shirt', quantity: 2, price },
-    { id: 'line-2', productId: 'p-2', name: 'Red Shoes', quantity: 1, price },
+    {
+      id: 'line-1',
+      productId: 'p-1',
+      name: 'Blue Shirt',
+      quantity: 2,
+      ...priced,
+    },
+    {
+      id: 'line-2',
+      productId: 'p-2',
+      name: 'Red Shoes',
+      quantity: 1,
+      ...priced,
+    },
   ],
   subtotal: price,
   grandTotal: price,

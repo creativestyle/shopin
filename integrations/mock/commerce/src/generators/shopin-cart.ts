@@ -27,6 +27,7 @@ export function createShopinLineItem(
     variantId,
     quantity,
     price: createShopinPrice(itemPriceInCents, currency),
+    total: createShopinPrice(itemPriceInCents * quantity, currency),
     name: `Mock Product ${productId}`,
   }
 }

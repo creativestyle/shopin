@@ -10,9 +10,11 @@ import type {
 } from '@core/contracts/product/variant-sale-status'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { getLocalizedString as mapLocalized } from '../helpers/get-localized-string'
+import { descriptionToRichText } from '../helpers/description-to-rich-text'
 import { mapVariantPriceToShopin } from '../mappers/price'
 import { CommercetoolsStores, type PriceSelection } from '../config/stores'
 import { TailoredSlugs } from '../config/tailored-slugs'
+import { fetchAttributeGroups } from '../helpers/fetch-attribute-groups'
 import { fetchPublishedTailorings } from '../helpers/fetch-tailorings'
 import { applyTailoring } from '../mappers/product-tailoring'
 import type { ProductTailoringDataApiResponse } from '../schemas/product-tailoring'
@@ -20,6 +22,7 @@ import { offeredVariants } from '../helpers/assortment'
 import { mapBadges } from '../mappers/badges'
 import { mapConfigurableOptions } from '../mappers/configurable-options'
 import { mapVariantToGallery } from '../mappers/gallery'
+import { mapProductAttributes } from '../mappers/product-attributes'
 import { mapMetaSeo } from '../mappers/seo'
 import { mapVariantsToShopin, mapVariantsToResponse } from '../mappers/variants'
 import { buildInClause } from '../helpers/build-in-clause'
@@ -45,9 +48,10 @@ export class ProductService {
     variantId?: string
   ): Promise<ProductResponse> {
     const currentLanguage = this.languageProvider.getCurrentLanguage()
-    const [prices, assortment] = await Promise.all([
+    const [prices, assortment, attributeGroups] = await Promise.all([
       this.stores.priceSelection(currentLanguage),
       this.stores.assortment(currentLanguage),
+      fetchAttributeGroups(this.client),
     ])
     const storeKey = this.stores.storeKey(currentLanguage)
 
@@ -164,11 +168,19 @@ export class ProductService {
         slug,
         slugByLocale,
         variantId: String(selectedVariant.id),
-        description:
+        description: descriptionToRichText(
           mapLocalized(
             product.description as LocalizedStringApiResponse | undefined,
             currentLanguage
-          ) || '',
+          )
+        ),
+        ...mapProductAttributes(
+          attributeGroups,
+          product,
+          selectedVariant,
+          found.tailoring,
+          currentLanguage
+        ),
         seoText:
           mapLocalized(
             product.metaDescription as LocalizedStringApiResponse | undefined,

@@ -5,6 +5,7 @@ import { calledWith } from '@core/contracts/testing/mock-calls'
 import { buildProductPath } from '@config/constants'
 import { applyTailoring } from '../mappers/product-tailoring'
 import { fetchPublishedTailorings } from '../helpers/fetch-tailorings'
+import { descriptionToRichText } from '../helpers/description-to-rich-text'
 import { fetchProjectionsByIds } from '../helpers/fetch-projections'
 import type { ProductProjectionApiResponse } from '../schemas/product-projection'
 import { ProductService } from '../services/product.service'
@@ -320,7 +321,7 @@ describe('the product page', () => {
 
     assert.partialDeepStrictEqual(product, {
       name: 'Hemd Berlin',
-      description: 'Ein Hemd',
+      description: descriptionToRichText('Ein Hemd'),
       slug: 'hemd-berlin',
       slugByLocale: { 'en-US': 'shirt', 'de-DE': 'hemd-berlin' },
       seoText: 'Das Berliner Hemd',

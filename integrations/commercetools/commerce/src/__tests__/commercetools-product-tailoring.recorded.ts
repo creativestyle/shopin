@@ -15,6 +15,7 @@ import { TailoredSlugs } from '../config/tailored-slugs'
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductService } from '../services/product.service'
 import { FilterableAttributesCacheService } from '../services/filterable-attributes-cache.service'
+import { descriptionToRichText } from '../helpers/description-to-rich-text'
 import { fetchPublishedTailorings } from '../helpers/fetch-tailorings'
 import {
   ProductProjectionPagedQueryApiResponseSchema,
@@ -205,7 +206,9 @@ describe('commercetools product tailoring', () => {
   const original = ({ product, language }: Subject) => ({
     name: getLocalizedString(product.name, language),
     slug: getLocalizedString(product.slug, language),
-    description: getLocalizedString(product.description, language) || '',
+    description: descriptionToRichText(
+      getLocalizedString(product.description, language)
+    ),
     images: (product.masterVariant.images ?? []).map((i) => i.url),
   })
   const shown = ({ product }: ProductResponse) => ({
@@ -301,7 +304,9 @@ describe('commercetools product tailoring', () => {
     const expected = {
       name: tailored(data.name) ?? before.name,
       slug: tailored(data.slug) ?? before.slug,
-      description: tailored(data.description) ?? before.description,
+      description: tailored(data.description)
+        ? descriptionToRichText(tailored(data.description))
+        : before.description,
       images: images?.length ? images : before.images,
     }
     assert.ok(before.slug, `product ${product.id} has no slug in ${language}`)

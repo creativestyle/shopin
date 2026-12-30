@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AttributeApiResponseSchema } from './attribute'
 import { LocalizedStringApiResponseSchema } from './localized-string'
 import { ImageApiResponseSchema } from './image'
 
@@ -6,6 +7,7 @@ export const ProductVariantTailoringApiResponseSchema = z.object({
   id: z.number().optional(),
   sku: z.string().optional(),
   images: z.array(ImageApiResponseSchema).optional(),
+  attributes: z.array(AttributeApiResponseSchema).optional(),
 })
 
 export const ProductTailoringDataApiResponseSchema = z.object({
@@ -14,6 +16,7 @@ export const ProductTailoringDataApiResponseSchema = z.object({
   slug: LocalizedStringApiResponseSchema.optional(),
   metaTitle: LocalizedStringApiResponseSchema.optional(),
   metaDescription: LocalizedStringApiResponseSchema.optional(),
+  attributes: z.array(AttributeApiResponseSchema).optional(),
   variants: z.array(ProductVariantTailoringApiResponseSchema).optional(),
 })
 

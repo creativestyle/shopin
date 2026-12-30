@@ -1,4 +1,5 @@
-// Connect-phase only; resets mid-request fall through to the generic failure path
+// Connect-phase, and ETIMEDOUT also for a BFF that took the request and never answered in time (bff-fetch.ts); resets
+// mid-request fall through to the generic failure path
 const UNREACHABLE_CODES = new Set([
   'ECONNREFUSED',
   'ENOTFOUND',
@@ -34,7 +35,7 @@ export function isBffUnreachableCode(code: string | undefined): code is string {
   return code !== undefined && UNREACHABLE_CODES.has(code)
 }
 
-/** Thrown when the BFF cannot be reached at all (not running, crashed, wrong URL). */
+/** Thrown when the BFF cannot be reached (not running, crashed, wrong URL) or took the request and never answered. */
 export class BffUnreachableError extends Error {
   constructor(
     readonly bffUrl: string,

@@ -432,6 +432,7 @@ describe('a line added to the cart', () => {
       },
     }))
     const client = {
+      inStoreKeyWithStoreKeyValue: (): unknown => client,
       me: () => ({ carts: () => ({ withId: () => ({ post }) }) }),
     }
     // The stock check has tests of its own
