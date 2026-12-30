@@ -8,6 +8,7 @@ import { createShopinStyleOptions } from './configurable/shopin-style-options'
 import { createShopinProductGallery } from './shopin-product-gallery'
 import { createShopinProductVariants } from './shopin-product-variants'
 import { createShopinBadges } from './shopin-badges'
+import { paragraphDocument } from './shopin-product-content'
 import { generateSeed } from '../helpers/generateSeed'
 
 type Faker = ReturnType<MockApi['getFaker']>
@@ -54,7 +55,7 @@ export function createShopinProductDetails(
       sold.find(({ id }) => id === variantId)?.id ??
       sold[0]?.id ??
       variants[0].id,
-    description: faker.commerce.productDescription(),
+    description: paragraphDocument(faker.commerce.productDescription()),
     seoText: faker.lorem.paragraphs(2),
     price,
     gallery,

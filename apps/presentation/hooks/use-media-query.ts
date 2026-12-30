@@ -1,13 +1,15 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useHasMounted } from './use-has-mounted'
 
 /**
- * Custom hook to detect if the device has fine pointer capabilities
+ * Whether a media query matches. False on the server and until hydration is done, so both render the same markup.
  * @param query - The media query string to match against
  * @returns boolean indicating if the media query matches
  */
 export function useMediaQuery(query: string): boolean {
+  const hasMounted = useHasMounted()
   const [matches, setMatches] = useState(() => {
     if (typeof window === 'undefined' || !window.matchMedia) {
       return false
@@ -34,7 +36,7 @@ export function useMediaQuery(query: string): boolean {
     return () => mediaQuery.removeEventListener('change', handler)
   }, [query])
 
-  return matches
+  return hasMounted && matches
 }
 
 /**

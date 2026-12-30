@@ -12,6 +12,8 @@ export const CustomerResponseSchema = z.object({
   dateOfBirth: z.string().optional(),
   version: z.number().optional(),
   isEmailVerified: z.boolean().optional(),
+  /** Ids of every customer group the customer is assigned to; empty for none. */
+  customerGroupIds: z.array(z.string()),
 })
 
 export type CustomerResponse = z.infer<typeof CustomerResponseSchema>

@@ -492,7 +492,11 @@ const sabotages: Sabotage[] = [
       customers.getCurrentCustomer = () =>
         getCurrentCustomer
           .call(customers)
-          .catch(() => ({ id: 'cached', email: 'cached@example.com' }))
+          .catch(() => ({
+            id: 'cached',
+            email: 'cached@example.com',
+            customerGroupIds: [],
+          }))
     },
     'answers a removed customer',
   ],

@@ -44,11 +44,9 @@ export class CartPaymentService {
 
   /** The shopper's cart with its payments expanded: the platform's cart, and the cart as the shop sees it. */
   private async getCartWithPayments(cartId: string) {
-    const client = await this.userClientService.getClient()
+    const carts = await this.cartService.myCarts()
     try {
-      const response = await client
-        .me()
-        .carts()
+      const response = await carts
         .withId({ ID: cartId })
         .get({ queryArgs: { expand: ['paymentInfo.payments[*]'] } })
         .execute()

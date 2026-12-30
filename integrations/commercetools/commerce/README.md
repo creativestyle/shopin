@@ -30,7 +30,7 @@ Every commercetools shop:
 | `manage_orders`, `manage_payments`, `view_payments`                                                                  | Each payment the shopper starts (its provider id), and the order and payment that paid it, when the provider confirms it                                       |
 | `manage_orders`                                                                                                      | `Multiple` carts (the default `shippingMode`): adding and removing their shipping methods, see [Shipping to several addresses](#shipping-to-several-addresses) |
 
-Each payment the shopper starts is a commercetools Payment of the cart, by the provider's id (`interfaceId`), and stays there: the one that paid the order has a successful Charge or Authorization, one paid but not ordered a Refund (a CancelAuthorization for an authorization) for its own provider id (refund due): `Initial` until the payment integration gave the payment back, then `Success`. One left `Initial` may already have been given back: when the refund succeeded and recording it failed, the BFF logs "Payment given back, not recorded" and it stays `Initial` until the next return or notification. Before giving one back by hand, check that log or the payment provider; one the provider has not given back needs an operator (the BFF logs it and asks again at the next return or notification). Marking also recalculates the cart, changing its version, so an order of it already being created with that payment is refused (commercetools checks the cart version) and never lands after the mark; when that order landed first, the mark is withdrawn (`Failure`) and the payment stays the order's. Accepted risk: the shopper's token stays in the BFF's encrypted session, which sends no Payment updates through it; whoever got hold of one could, with `manage_my_payments`, add transactions to or delete that shopper's own Payments, affecting only their own cart, while the shop still orders only what the provider confirms.
+Each payment the shopper starts is a commercetools Payment of the cart, by the provider's id (`interfaceId`), and stays there: the one that paid the order has a successful Charge or Authorization, one paid but not ordered a Refund (a CancelAuthorization for an authorization) for its own provider id (refund due): `Initial` until the payment integration gave the payment back, then `Success`. When the order was refused for a missing price or tax rate, `paymentStatus.interfaceText` of that Payment holds `missingPrice` or `missingTaxRate`, written with the mark, so every later return can name it. One left `Initial` may already have been given back: when the refund succeeded and recording it failed, the BFF logs "Payment given back, not recorded" and it stays `Initial` until the next return or notification. Before giving one back by hand, check that log or the payment provider; one the provider has not given back needs an operator (the BFF logs it and asks again at the next return or notification). Marking also recalculates the cart, changing its version, so an order of it already being created with that payment is refused (commercetools checks the cart version) and never lands after the mark; when that order landed first, the mark is withdrawn (`Failure`) and the payment stays the order's. Accepted risk: the shopper's token stays in the BFF's encrypted session, which sends no Payment updates through it; whoever got hold of one could, with `manage_my_payments`, add transactions to or delete that shopper's own Payments, affecting only their own cart, while the shop still orders only what the provider confirms.
 
 Only when the shop can serve a request without commercetools' own sign-in (an outside sign-in provider, or no sign-in at all), since commerce then acts for the shopper through the project API:
 
@@ -45,6 +45,12 @@ Only when `CART_WRITABLE_FIELDS` names a field (see [Cart fields](#cart-fields))
 | ------------ | ------------------------------------------------ |
 | `view_types` | The cart Type's id, to tell it from another Type |
 
+Only when `PRODUCT_ATTRIBUTE_GROUPS` names a group (see [Product description and attributes](#product-description-and-attributes)):
+
+| Scopes                  | Used for                               |
+| ----------------------- | -------------------------------------- |
+| `view_attribute_groups` | The groups' names and their attributes |
+
 Scopes count literally: commercetools advises not to rely on one scope implying another.
 
 ## Configuring stores and shipping destinations
@@ -57,6 +63,13 @@ commerce: { use: "commercetools", options: { storeKeys: { "en-US": "us-store", "
 ```
 
 A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,de-DE:eu-store`, in `.env` or the environment); `storeKeys` wins for the languages it names. Setup and `npm run use` refuse commercetools commerce with neither, and a language with neither stops the BFF at start, naming both; a key that names no Store fails the product page, category listings, search and add to cart with a 500, and the BFF log names the key and the language. `npm run use` rewrites a choice with options when it is on one line; a choice written over several lines is edited by hand.
+
+**Carts and orders** belong to one Store: the shop makes, reads and changes a cart through its language's Store (commercetools' in-store API), so commercetools answers 404 for a cart of another Store, or of none. A paid cart is ordered, and a return added, in the Store the cart or order has, whatever the language. The order history shows the customer's orders of every Store, and those without one. Four things to know:
+
+- Each Store's **Countries** must include its language's country (`US` for en-US): commercetools refuses a cart for a country the Store does not have, and add to cart fails.
+- Give each language its own Store. Two languages sharing one keep a guest cart each, since the cart cookie is named by the language.
+- Carts made before the shop used in-store carts have no Store, and commercetools cannot give them one: the shopper starts with an empty cart.
+- commercetools' own sign-in merges only the guest's and the customer's latest carts, and not when they are of different Stores, or of one Store and none: "if a Store or Business Unit is assigned to either Cart, it must match across both Carts" ([Cart merge](https://docs.commercetools.com/api/carts-orders-apis-overview)). The guest's carts become the customer's either way, so their lines stay reachable in their Store. The limit: the customer can end up with two active carts in one Store; the shop shows the one changed last, and the other stays in commercetools.
 
 **Channels** are read from the store, not configured here. When the store has a distribution channel, product prices (product page, search, category listings, wishlist) and the lines added to the cart are priced by it; with several, the first is used and the BFF logs which. Lines carry no supply channel, so stock is read from each variant's inventory entry without one (see [Stock when ordering](#stock-when-ordering)). The BFF reads each store again after 5 minutes, so a Store channel change needs no restart; pages the storefront caches show it once they revalidate. A store that cannot be read is logged and read again on the next request; meanwhile the store read before is used. When there is none, or the store no longer exists (404), the pages that read the assortment and add to cart fail (see Assortment); only the wishlist still prices without a channel.
 
@@ -74,9 +87,17 @@ A server can set its own stores in `COMMERCETOOLS_STORE_KEYS` (`en-US:us-store,d
 
 If a Store has **no countries configured** or the Store fetch fails, the storefront logs a warning and `shippingCountries` is `[]` — the shipping country dropdown in checkout will be empty. Likewise, if the commercetools project fetch fails or returns no countries, `projectCountries` is `[]` and billing address forms and customer account address management will render with an empty country dropdown. A sensible fallback varies per project; callers that need a guaranteed non-empty list should pass an explicit `countries` prop to `AddressForm`.
 
+## Product description and attributes
+
+The **description** may be plain text or the HTML the Merchant Center's rich text editor writes. The BFF turns both into SHOPin's neutral rich text (`src/helpers/description-to-rich-text.ts`): paragraphs, headings (as h3 to h6), lists, quotes, rules, bold, italic, underline and code stay. Of any other tag, links and images included, only the text stays; scripts and styles go with their content, and no attribute is read. In plain text each line is a paragraph, and lines starting with `- `, `* ` or `•` are a list.
+
+**Attributes** show only from the attribute groups the shop names, so an internal one (a purchase price, say) is not published by accident. Name the groups' keys, in display order, in `PRODUCT_ATTRIBUTE_GROUPS` (`integrations/commercetools/core/src/shop-scopes.ts`, empty by default) and give the API client `view_attribute_groups`. Each group needs a key in the Merchant Center; names and labels show in the shopper's language, and an attribute in two named groups shows in the first. A text attribute with the input hint `MultiLine` (care instructions, for example) becomes a section of its own, read like the description. References, nested attributes and empty values are left out. A variant attribute shoppers choose by is on the page whatever its group.
+
+The groups are read once and again after 5 minutes. A read that fails (a missing scope, for example) is logged as `Failed to read commercetools attribute groups.` and tried again after 60 seconds: the page shows the groups read before, or no attributes. A named key the project does not have is logged by name.
+
 ## Product Tailoring
 
-A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, attributes and categories, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is. A tailoring read that fails is logged and the original data is shown; a tailored slug the BFF already knows still opens the product.
+A product can show other data in one store than in the rest of the shop through commercetools **Product Tailoring**: in the **Merchant Center**, open the product, pick the store and set its name, description, slug, meta title, meta description, attributes or variant images there. The storefront reads the tailoring of the language's store (see [Configuring stores](#configuring-stores-and-shipping-destinations)) and shows it on the product page (name, description, [shown attributes](#product-description-and-attributes), gallery, breadcrumb, page title and meta description) and on the product cards of search, category listings and the wishlist. Each field is taken over only when the tailoring sets it for the language; the others, and prices, categories and the attributes shoppers choose a variant by, stay the product's own. Only **published** tailoring is shown: a staged change or an unpublished tailoring never is. A tailoring read that fails is logged and the original data is shown; a tailored slug the BFF already knows still opens the product.
 
 Limits:
 
@@ -149,7 +170,8 @@ A writable name must not also be a field of another Type a cart can carry: the c
 `npm run test:contract -w @integrations/commercetools-commerce` runs the cart port contract (discount codes, cart fields) and the paid-order port contract (payment attempts, orders) against the project, with the `COMMERCETOOLS_*` variables of `.env` exported and:
 
 - the `shopin-cart` Type with a `giftMessage` field of type `String`, and `view_types` on the API client
-- a published product whose master variant has a price in the currency of the shop's default language, for every customer (the first one found is used)
+- a published product whose master variant has a price in the currency of the shop's default language, for every customer (the first one found is used); if the Store of that language has active Product Selections, they must offer this product
+- a Store for every shop language, from `storeKeys` in the shop config or `COMMERCETOOLS_STORE_KEYS`: the run makes its carts in the default language's Store, whose countries must include that language's country
 - tax rates included in the price (**Settings → Project settings → Taxes**, "Included in price"), as for the storefront: the cart's subtotal, shipping and discount rows come from its prices, its total from `taxedPrice.totalGross`, so with net prices the cart summary does not add up to the total and the shipping contract test fails
 - `manage_cart_discounts` and `manage_discount_codes`: the run creates two discount codes that stack, each a fixed amount off (`centAmount` 100,000,000 in the cart's currency, so together they exceed the cart and the cap applies), and one valid only an hour from now, and deletes them and their cart discounts when it ends. Give the run an API client of its own with these scopes, exporting its id and secret as `COMMERCETOOLS_CLIENT_ID` and `COMMERCETOOLS_CLIENT_SECRET` for the run only; never add them to the client the BFF uses, whose secret would then create discounts
 - `manage_orders`, `manage_payments` and `view_payments`, as for the BFF: the paid-order contract starts payments, orders carts and marks refunds (not checked up front: a missing one fails its tests with 403)
@@ -158,17 +180,29 @@ What else the project lacks is named in one error before any test runs. The gues
 
 ### Store assortment through the BFF routes
 
-`npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections. It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock.
+`npm run test:routes -w @integrations/commercetools-commerce` starts the built BFF (`nest build` in `apps/bff`) over a local fake commercetools project and checks listing, search, suggestions, product page and add to cart for stores with and without Product Selections, the [customer groups](#customer-groups) of a signed-in member and a guest, and that a group's cart discount shows on a member's cart only (the fake grants it by the customer's group and reads no cart predicate). It reaches no project: the BFF gets only the fake's `COMMERCETOOLS_*` values and no other vendor's variables. It skips itself, saying why, unless the shop config serves commerce from commercetools, search from commerce, and every other category from commercetools or the mock. The customer groups part is also skipped without the commercetools sign-in (`auth`).
+
+## Customer groups
+
+`GET /bff/customer/me` returns the ids of every group the signed-in customer is assigned to as `customerGroupIds`, `[]` for none; a guest gets an empty body, still with status 200. They come from the customer's `customerGroupAssignments`; the single legacy `customerGroup` is not read. [Synthetic checks](#synthetic-orders) are the one place that still needs the legacy field. commercetools recommends using [only the assignments](https://docs.commercetools.com/api/customers-apis-overview) in new projects.
+
+A cart discount for members needs no code: commercetools checks the cart's customer itself. Limit it with this cart predicate, with your group's key:
+
+```
+customer.customerGroupAssignments.customerGroup.key contains "members"
+```
+
+A predicate on `customer.customerGroup` reads the legacy field and misses customers who have only assignments ([migration guide](https://docs.commercetools.com/guides/migration-guides/multiple-customer-groups)).
 
 ## Synthetic orders
 
 An order a synthetic check places is flagged by its customer, never by the `x-synthetic-traffic` header (any client can send a header; that one only tags logs and spans). Synthetic checks that order on a real project sign in as a test account in the customer group `synthetic-checks`:
 
 1. Merchant Center → Customers → Customer groups: add one with the key `synthetic-checks`.
-2. Assign each test account to it before the account shops: commercetools takes the group onto a cart when the customer is set, so a cart the account already has keeps no group (delete it).
+2. Set each test account's `customerGroup` field to it before the account shops, and don't rely on a group assignment instead. Place a test order and check that its `customerGroup` is this group before you rely on the skip in step 3. commercetools takes the group onto a cart when the customer is set, so a cart the account already has keeps no group (delete it).
 3. In every consumer of new orders (fulfilment, the order e-mail, an OMS subscription): skip orders in that group. An order's `customerGroup` is a reference (`{ "typeId": "customer-group", "id": "…" }`), not the key: look up the group's id once (`GET /{projectKey}/customer-groups/key=synthetic-checks`) and compare `customerGroup.id` with it, or expand `customerGroup` and compare `customerGroup.obj.key`.
 
-commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account missing from the group, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
+commercetools sets a cart's and so its order's `customerGroup` from its customer; a shopper cannot change it (the `/me` cart and customer update actions have no Set Customer Group), and the BFF never sets it. A test account without this `customerGroup`, or a project without the group, places orders that look real and are shipped and e-mailed. Guest checkouts by synthetic checks belong on test projects only.
 
 ## Search keywords
 

@@ -31,18 +31,21 @@ The store assortment (store = language) is `STORE_ASSORTMENT` in `src/generators
 
 Store-specific product data is `STORE_PRODUCT_DATA` in `src/generators/shopin-store-product-data.ts`; both products are listed first on `e2e-store-product-data`. The en-US store has a published tailoring of `e2e-tailored-product` (Commuter Bike US Edition): its product page shows the tailored name, description, gallery and meta title, and its card the tailored name and image; the de-DE store shows the product's own data. `e2e-store-priced-product` (Incredible Steel Ball) costs 129.00 USD in the en-US store and 99.00 EUR in the de-DE store, without a discount, on its product page, its card and its cart line. Every other cart line costs 10.00.
 
+Every product page has two attribute groups (one with a yes/no attribute) and care instructions with a list, the same for all products, in English and German: `getMockProductContent` in `src/generators/shopin-product-content.ts`. Descriptions are one paragraph of the neutral rich text.
+
 Prices per currency are `CURRENCY_PRICES` in `src/generators/shopin-currency-prices.ts`; its three products are the only ones listed on `e2e-currency-prices`, so its price range, price sort and sale filter are theirs (the commerce contract suite checks them there, in en-US and de-DE). In USD `e2e-currency-priced-lamp` costs 15.00, `e2e-currency-priced-chair` 49.00 reduced to 39.00 and `e2e-currency-priced-desk` 99.00; in EUR the lamp costs 129.00, the chair 45.00 and the desk 59.00 reduced to 19.00, a discount that moves it past the chair. So en-US ranges from 15.00 to 99.00, sorts lamp, chair, desk and has the chair on sale; de-DE ranges from 19.00 to 129.00, sorts desk, chair, lamp and has the desk on sale. Unsorted, both list chair, lamp, desk, in neither currency's price order. Their product pages show the same prices, the discounted one with its discount badge (-20% for the chair in USD, -68% for the desk in EUR); their cart lines cost 10.00, as every other.
 
-The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.service.ts`, matched exactly as written; any other code is refused as invalid. Each kind of discount comes off only what it names, at most all of it, as a commercetools cart discount's target does:
+The cart takes the fixture codes of `MOCK_DISCOUNT_CODES` in `src/services/cart.service.ts`, matched exactly as written; any other code is refused as invalid. Each kind of discount comes off only what it names, at most all of it, as a commercetools cart discount's target does. The cart names each discount in `discounts` with what it took off, and a discount off the items is spread over the lines' `total` by their price:
 
-| Code                                      | Discount                                                                                         |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `SAVE10`                                  | 10.00 off the items                                                                              |
-| `SAVE5`                                   | 5.00 off the items                                                                               |
-| `OVER100`                                 | 10.00 off the items while they sum to 100.00 or more; fewer items make it stop applying          |
-| `ORDER5`                                  | 5.00 off the total, items and shipping together (`discountOnTotal`)                              |
-| `SHIP2`                                   | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
-| `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
+| Code                                      | Name                 | Discount                                                                                         |
+| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------ |
+| `SAVE10`                                  | Summer sale          | 10.00 off the items                                                                              |
+| `SAVE5`                                   | Newsletter thank-you | 5.00 off the items                                                                               |
+| `OVER100`                                 | Large basket bonus   | 10.00 off the items while they sum to 100.00 or more; fewer items make it stop applying          |
+| `MEMBERS10`                               | Members' offer       | 10.00 off the items for customers in the group `mock-members`, `notApplicable` for others        |
+| `ORDER5`                                  | Welcome offer        | 5.00 off the total, items and shipping together (`discountOnTotal`)                              |
+| `SHIP2`                                   | Cheaper shipping     | 2.00 off shipping once a delivery method is chosen (`shippingInfo.price.discountedPriceInCents`) |
+| `INACTIVE`, `EXPIRED`, `NOTYET`, `USEDUP` | -                    | Refused: inactive, outside its validity period (`EXPIRED`, `NOTYET`), used up                    |
 
 Category pages and search results sort by price (the price shown, discounted where there is one) and by name, both ways. The mock has no creation dates: its catalogue is generated newest first, so `newest` keeps the generated order.
 
@@ -66,7 +69,12 @@ on every device.
 `POST /bff/mock-commerce/stock/<slug>` with `{ "variantId": "<variant id>", "availableQuantity": 1 }` sets the stock of
 a variant of a `STOCK_PRODUCTS` fixture for every cart and page until `"availableQuantity": null` restores
 the fixture's, so a line can become short after it was added, and clears what orders took off. It changes the whole BFF
-process: restore it after the test.
+process: restore it after the test. `POST /bff/mock-commerce/customers/<customer id>/groups` with
+`{ "customerGroupIds": ["mock-members"] }` replaces the customer's groups, `[]` for none; the id is the `id` of
+`GET /bff/customer/me`. No shopper request sets a group. A code limited to a group a customer left stops applying at the
+next change of their cart.
+`POST /bff/mock-commerce/orders/missing-price/<cart id>` has that cart's order refused for a missing price from then on,
+as when a price goes after the payment started (`removeCartPrice`).
 
 ## Service Provider
 

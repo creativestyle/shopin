@@ -7,6 +7,7 @@ import { createRequire } from 'node:module'
 import { NestFactory } from '@nestjs/core'
 import cookieParser from 'cookie-parser'
 import request from 'supertest'
+import { readyToPay } from './support/browser.mjs'
 import { onlyTheMock } from './support/mock-shop.mjs'
 
 const key = () => randomBytes(32).toString('base64')
@@ -80,11 +81,7 @@ async function shopper() {
     /** One item paid in full on return: the order as the detail route reads it. */
     placeOrder: async () => {
       await send('post', '/bff/cart/items', { productId: 'p-1' })
-      await send('put', '/bff/payment/method', {
-        paymentMethodId: 'invoice',
-        provider: 'mocked',
-        paymentMethodName: 'Invoice',
-      })
+      await readyToPay(send)
       const started = await send('post', '/bff/payment/initiate', {})
       assert.equal(started.status, 201, JSON.stringify(started.body))
       const paymentId = started.body.paymentLink.split('/').pop()

@@ -21,7 +21,7 @@ export type MockAddress = Omit<
 
 export interface MockCustomer extends Omit<
   CustomerResponse,
-  'isEmailVerified'
+  'isEmailVerified' | 'customerGroupIds'
 > {
   passwordHash: string
   version: number
@@ -33,6 +33,8 @@ export interface MockCustomer extends Omit<
   defaultBillingAddressId?: string
   /** `<provider>|<subject>` of the outside identity linked to this customer: one, as on commercetools */
   externalId?: string
+  /** Set by the back office only, never from a shopper's request */
+  customerGroupIds?: string[]
 }
 
 interface MockSession {
@@ -85,8 +87,11 @@ export async function verifyPassword(
   return timingSafeEqual(expected, actual)
 }
 
+const CUSTOMER_OWNER = 'customer:'
+
 /** Owner of carts and orders: the customer once known, the guest session before. */
-export const customerOwner = (customerId: string) => `customer:${customerId}`
+export const customerOwner = (customerId: string) =>
+  `${CUSTOMER_OWNER}${customerId}`
 export const guestOwner = (sessionId: string) => `session:${sessionId}`
 
 /** Sets an entry, evicting the oldest one when the store is full. */
@@ -264,6 +269,13 @@ export function getCustomer(customerId?: string): MockCustomer | undefined {
   return customerId ? customers.get(customerId) : undefined
 }
 
+/** The customer behind an owner key; undefined for a guest's. */
+export function getOwnerCustomer(owner?: string): MockCustomer | undefined {
+  return owner?.startsWith(CUSTOMER_OWNER)
+    ? getCustomer(owner.slice(CUSTOMER_OWNER.length))
+    : undefined
+}
+
 export function saveCustomer(customer: MockCustomer) {
   setCapped(customers, customer.id, customer)
 }
@@ -316,6 +328,7 @@ export function toCustomerResponse(customer: MockCustomer): CustomerResponse {
     dateOfBirth: customer.dateOfBirth,
     version: customer.version,
     isEmailVerified: customer.isEmailVerified,
+    customerGroupIds: customer.customerGroupIds ?? [],
   }
 }
 

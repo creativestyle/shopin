@@ -2,6 +2,7 @@ import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
 import type { PageSeo } from '@core/contracts/page/page'
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
 import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
+import { paragraphDocument } from './shopin-product-content'
 
 /** The mock's store-specific product data (store = language), listed first on `categorySlug`; see the README. */
 export const STORE_PRODUCT_DATA = {
@@ -101,7 +102,7 @@ export function withStoreProductData(
       ...product,
       ...(tailoring && {
         name: tailoring.name,
-        description: tailoring.description,
+        description: paragraphDocument(tailoring.description),
         gallery: { images: tailoring.images },
       }),
       ...(priceInCents !== undefined && {
