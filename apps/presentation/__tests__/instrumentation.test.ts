@@ -112,6 +112,10 @@ describe('on SIGTERM', () => {
     added()[0]!('SIGTERM')
   }
 
+  /** What Next does once its server is closed; typed so that the lines after it count as reachable. */
+  const leave = (code: number): void => process.exit(code)
+  const nextTurn = () => new Promise((resolve) => setImmediate(resolve))
+
   /** A server and requests to it, each on its own keep-alive connection. */
   async function serve(listener: RequestListener) {
     server = createServer(listener).listen(0)
@@ -140,10 +144,58 @@ describe('on SIGTERM', () => {
     jest.useRealTimers()
   })
 
-  it('flushes the spans with tracing on', async () => {
+  it('flushes at the exit, after the last request is recorded, and exits once it is sent', async () => {
+    const steps: string[] = []
+    const sent = Promise.withResolvers<void>()
+    await stop(() => {
+      steps.push('flush')
+      return sent.promise
+    })
+    await nextTurn()
+    expect(steps).toEqual([])
+
+    // As the request metric does after a response's close
+    setImmediate(() => steps.push('recorded'))
+    leave(143)
+    await nextTurn()
+    expect(steps).toEqual(['recorded', 'flush'])
+    expect(exit).not.toHaveBeenCalled()
+
+    sent.resolve()
+    await nextTurn()
+    expect(exit).toHaveBeenCalledWith(143)
+  })
+
+  it('exits 3 seconds after the drain time when the flush hangs', async () => {
+    const flush = jest.fn(() => new Promise<void>(() => {}))
+    await stop(flush)
+
+    jest.advanceTimersByTime(10_000)
+    await nextTurn()
+    expect(flush).toHaveBeenCalledTimes(1)
+
+    jest.advanceTimersByTime(2_999)
+    expect(exit).not.toHaveBeenCalled()
+    jest.advanceTimersByTime(1)
+    expect(exit).toHaveBeenCalledWith(143)
+  })
+
+  it('keeps the first exit code and flushes once when a second exit follows', async () => {
     const flush = jest.fn().mockResolvedValue(undefined)
     await stop(flush)
+
+    leave(143)
+    leave(1)
+    await nextTurn()
+
     expect(flush).toHaveBeenCalledTimes(1)
+    expect(exit.mock.calls).toEqual([[143]])
+  })
+
+  it('exits at once with tracing off', async () => {
+    await stop()
+    leave(143)
+    expect(exit).toHaveBeenCalledWith(143)
   })
 
   it('exits once the drain time is over, not before, and says so', async () => {

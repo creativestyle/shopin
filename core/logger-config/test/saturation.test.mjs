@@ -2,7 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { availableParallelism, totalmem } from "node:os";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { availableParallelism, cpus, tmpdir, totalmem } from "node:os";
+import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import {
   AggregationTemporality,
@@ -11,12 +13,21 @@ import {
   PeriodicExportingMetricReader,
 } from "@opentelemetry/sdk-metrics";
 import {
+  availableCpus,
   createTargetCheck,
   observeSaturation,
   SATURATION_TARGETS,
 } from "../dist/saturation.js";
 
-const AGENT = Symbol.for("undici.globalDispatcher.1");
+/** Replaces Node's fetch agent for a test: what is under its symbols `.2` and `.1`. */
+const stubAgent = (t) => {
+  const keys = [2, 1].map((n) => Symbol.for(`undici.globalDispatcher.${n}`));
+  const set = (...agents) =>
+    keys.forEach((k, i) => (globalThis[k] = agents[i]));
+  const original = keys.map((key) => globalThis[key]);
+  t.after(() => set(...original));
+  return set;
+};
 const OWN = {
   "process.cpu.utilization": "1",
   "process.memory.usage": "By",
@@ -75,6 +86,23 @@ for (const [resource, target] of Object.entries(TARGETS)) {
   });
 }
 
+for (const [name, content, expected] of [
+  ["half a CPU", "50000 100000\n", 0.5],
+  ["no limit", "max 100000\n", availableParallelism()],
+  ["a limit above the machine's CPUs", "99900000 100000\n", cpus().length],
+  ["no such file", undefined, availableParallelism()],
+]) {
+  test(`the available CPUs with ${name}`, (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "cpu-max-"));
+    t.after(() => rmSync(dir, { recursive: true }));
+    const file = join(dir, "cpu.max");
+    if (content) {
+      writeFileSync(file, content);
+    }
+    assert.equal(availableCpus(file), expected);
+  });
+}
+
 test("each export measures the time since the last one", async (t) => {
   const { collect } = observe(t);
   const exportAfter = async (blockedMs) => {
@@ -88,7 +116,7 @@ test("each export measures the time since the last one", async (t) => {
     // Against the test's own reading: on a loaded machine a busy thread gets less than one CPU
     const { user, system } = process.cpuUsage(startCpu);
     const elapsed = (performance.now() - start) * 1000;
-    const cpu = (user + system) / (elapsed * availableParallelism());
+    const cpu = (user + system) / (elapsed * availableCpus());
     const measured = value("process.cpu.utilization") / cpu;
     assert.ok(measured > 0.8 && measured < 1.2, `${measured} of the CPU time`);
     return value;
@@ -99,7 +127,9 @@ test("each export measures the time since the last one", async (t) => {
   const rss = value("process.memory.usage");
   assert.ok(rss > 1e7 && rss <= process.resourceUsage().maxRSS * 1024);
   const limit = rss / value("process.memory.utilization");
-  assert.ok(limit > rss && limit <= totalmem(), `a limit of ${limit} bytes`);
+  // Computing the limit back from the share rounds twice
+  const most = totalmem() * (1 + 2 * Number.EPSILON);
+  assert.ok(limit > rss && limit <= most, `a limit of ${limit} bytes`);
 
   const next = (await exportAfter(100))("nodejs.eventloop.delay.p99");
   assert.ok(next < delay, `${next} s after a shorter block`);
@@ -126,6 +156,8 @@ test("open connections carry host, port and state only, and every value is held 
   await fetch(search).then((answer) => answer.text());
   await setTimeout(50);
   const { units, points } = await collect();
+  // The delay needs a new sample
+  await setTimeout(50);
   await collect();
   held.end();
   await (await active).text();
@@ -151,31 +183,31 @@ test("open connections carry host, port and state only, and every value is held 
   assert.ok(values.includes(2), "both connections");
 });
 
-test("a host whose connections are closed counts 0, not its last value", async (t) => {
-  const original = globalThis[AGENT];
-  t.after(() => (globalThis[AGENT] = original));
-  const { collect } = observe(t);
-  const idleAfter = async (stats) => {
-    globalThis[AGENT] = { stats };
-    const { points } = await collect();
-    return points["http.client.open_connections"].at(-1).value;
-  };
+for (const [name, place] of [
+  ["on Node 26", (agent) => [agent, {}]],
+  ["on a Node with the old symbol only", (agent) => [undefined, agent]],
+]) {
+  test(`a host whose connections are closed counts 0, not its last value, ${name}`, async (t) => {
+    const setAgents = stubAgent(t);
+    const { collect } = observe(t);
+    const idleAfter = async (stats) => {
+      setAgents(...place({ stats }));
+      const { points } = await collect();
+      return points["http.client.open_connections"].at(-1).value;
+    };
 
-  assert.equal(
-    await idleAfter({ "http://a": { connected: 5, running: 0 } }),
-    5,
-  );
-  assert.equal(await idleAfter({}), 0);
-});
+    const open = { "http://a": { connected: 5, running: 0 } };
+    assert.equal(await idleAfter(open), 5);
+    assert.equal(await idleAfter({}), 0);
+  });
+}
 
 for (const [name, agent, failures] of [
   ["a Node without the fetch agent's symbol", undefined, 0],
   ["an unreadable fetch agent", { stats: { "no origin": {} } }, 1],
 ]) {
   test(`${name} costs the connections and no other metric`, async (t) => {
-    const original = globalThis[AGENT];
-    globalThis[AGENT] = agent;
-    t.after(() => (globalThis[AGENT] = original));
+    stubAgent(t)(agent, agent);
     const { meter, collect } = observe(t);
     meter.createCounter("requests").add(1);
     const { units, errors } = await collect();

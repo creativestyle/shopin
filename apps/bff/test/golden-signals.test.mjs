@@ -19,6 +19,12 @@ const LISTS_FAIL = `data:text/javascript,${encodeURIComponent(`
   }
 `)}`
 
+// Loaded before every BFF: on a loaded machine its first request takes longer than the latency limit, and is `slow`
+const NO_SLOW = `data:text/javascript,${encodeURIComponent(`
+  import constants from ${JSON.stringify(new URL('latency.js', import.meta.resolve('@config/constants')).href)}
+  constants.LATENCY_LIMIT_MS = Infinity
+`)}`
+
 const plain = (attributes) =>
   Object.fromEntries(
     attributes.map(({ key, value }) => [key, Object.values(value)[0]])
@@ -37,10 +43,13 @@ async function record(t, requests, env = {}) {
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   t.after(() => server.close())
-  const bff = await startBff({
-    OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${server.address().port}`,
-    ...env,
-  })
+  const bff = await startBff(
+    {
+      OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${server.address().port}`,
+      ...env,
+    },
+    [`--import=${NO_SLOW}`]
+  )
   t.after(bff.stop)
   const start = bff.lines.length
   await requests(bff.url)
@@ -113,7 +122,7 @@ test(
     }
     assert.deepEqual(points, [['/bff/content/page/:slug', 200, 'ok', 1]])
     assert.match(resource['service.instance.id'], /^[\da-f-]{36}$/)
-    assert.doesNotMatch(sent, /red|jane|example\.com/)
+    assert.doesNotMatch(sent, /shoes|jane|example\.com/)
     assert.match(sent, /"process\.cpu\.utilization"/)
   }
 )

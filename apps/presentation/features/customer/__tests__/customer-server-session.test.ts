@@ -5,6 +5,9 @@ jest.mock('next/headers', () => ({ cookies: jest.fn() }))
 jest.mock('@/lib/bff/core/bff-fetch-server-with-cookies', () => ({
   createBffFetchWithCookies: jest.fn(),
 }))
+jest.mock('@core/logger-config/request-record', () => ({
+  markDegraded: jest.fn(),
+}))
 const mockLogger = { warn: jest.fn() }
 jest.mock('@/lib/logger', () => ({ getRequestLogger: async () => mockLogger }))
 // Not the wiring setup wrote for this checkout: each test below runs as the shop and as the demo
@@ -15,6 +18,7 @@ jest.mock('@/lib/demo.generated', () => ({
   },
 }))
 
+import { markDegraded } from '@core/logger-config/request-record'
 import { cookies } from 'next/headers'
 import { createBffFetchWithCookies } from '@/lib/bff/core/bff-fetch-server-with-cookies'
 import { getServerSession } from '../customer-server-session'
@@ -70,6 +74,7 @@ describe.each([
 
     await expect(getServerSession()).resolves.toBe('unknown')
     expect(createBffFetchWithCookies).not.toHaveBeenCalled()
+    expect(markDegraded).not.toHaveBeenCalled()
   })
 
   it('is signed in when the BFF returns a customer', async () => {
@@ -109,5 +114,6 @@ describe.each([
 
     await expect(getServerSession()).resolves.toBe('unknown')
     expect(mockLogger.warn).toHaveBeenCalled()
+    expect(markDegraded).toHaveBeenCalledTimes(1)
   })
 })

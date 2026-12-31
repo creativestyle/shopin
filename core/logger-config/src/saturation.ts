@@ -1,4 +1,5 @@
-import { availableParallelism, totalmem } from "node:os";
+import { readFileSync } from "node:fs";
+import { availableParallelism, cpus, totalmem } from "node:os";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import type {
   BatchObservableResult,
@@ -9,7 +10,7 @@ import type { Logger } from "pino";
 
 /** The value above which an instance logs a warning, per resource. */
 export const SATURATION_TARGETS = {
-  /** Share of the available CPUs: Upsun's default scale-up threshold. */
+  /** Share of the available CPUs (`availableCpus`): Upsun's default scale-up threshold. */
   cpu: 0.8,
   /** Share of the container's memory limit: the example in Upsun's autoscaling docs. */
   memory: 0.8,
@@ -37,6 +38,23 @@ export function createTargetCheck(log: Pick<Logger, "warn" | "info">) {
   };
 }
 
+/** The CPUs this instance may use: its container's cgroup v2 limit, which can be a fraction, else Node's whole number. */
+export function availableCpus(file = "/sys/fs/cgroup/cpu.max"): number {
+  let limit = NaN;
+  try {
+    // `<quota> <period>` in microseconds, or `max <period>` without a limit
+    const [quota, period] = readFileSync(
+      // Else the storefront's build traces the whole project into its output
+      /* turbopackIgnore: true */ file,
+      "utf8",
+    ).split(" ");
+    limit = Number(quota) / Number(period);
+  } catch {
+    // No cgroup v2 here
+  }
+  return Math.min(limit, cpus().length) || availableParallelism();
+}
+
 type OriginStats = Record<string, { connected: number; running: number }>;
 
 /**
@@ -44,9 +62,14 @@ type OriginStats = Record<string, { connected: number; running: number }>;
  * limit of its own; `undefined` when a Node version has neither. Clients with their own agent are not in it.
  */
 function fetchConnections(): OriginStats | undefined {
-  return (globalThis as { [key: symbol]: { stats?: OriginStats } | undefined })[
-    Symbol.for("undici.globalDispatcher.1")
-  ]?.stats;
+  const agents = globalThis as {
+    [key: symbol]: { stats?: OriginStats } | undefined;
+  };
+  // On Node 26 `.1` is a wrapper without `stats`; older Node versions have only `.1`
+  const agent =
+    agents[Symbol.for("undici.globalDispatcher.2")] ??
+    agents[Symbol.for("undici.globalDispatcher.1")];
+  return agent?.stats;
 }
 
 /** Measures this instance's CPU, memory, event-loop delay and outbound connections at each export, against the targets. */
@@ -72,6 +95,7 @@ export function observeSaturation(
     { unit: "{connection}" },
   );
 
+  const cpuCount = availableCpus();
   // 0 or a huge number without a container limit: the machine's memory then
   const memoryLimit = Math.min(
     process.constrainedMemory() || Infinity,
@@ -88,8 +112,7 @@ export function observeSaturation(
     const elapsedMicros = (performance.now() - lastTime) * 1000;
     lastCpu = process.cpuUsage();
     lastTime = performance.now();
-    const cpuShare =
-      (used.user + used.system) / (elapsedMicros * availableParallelism());
+    const cpuShare = (used.user + used.system) / (elapsedMicros * cpuCount);
     result.observe(cpu, cpuShare);
     check("cpu", cpuShare);
 
