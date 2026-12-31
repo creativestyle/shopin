@@ -9,8 +9,8 @@
  * The BFF serves the integrations the shop config installed (a demo visitor may
  * choose others with the integrations cookie). Credentials missing from the root
  * .env get dummy values: commercetools then points at a dead local port and fails
- * loudly, while Contentful's URL is fixed, so its calls still leave the machine
- * and fail with 401. The mock calls neither.
+ * loudly, while CONTENTFUL_API_HOST gets none here, so Contentful's calls still
+ * leave the machine and fail with 401. The mock calls neither.
  */
 
 import { spawn, type ChildProcess } from 'node:child_process'

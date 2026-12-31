@@ -30,11 +30,12 @@ A category names an integration (`commerce: 'mock'`), or one with options:
 
 An integration that is not listed has no options. The variable gives the option when the config does not.
 
-| Integration              | Option          | Default            | Variable                   | What it does                                                                                              |
-| ------------------------ | --------------- | ------------------ | -------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `commercetools/commerce` | `storeKeys`     | required           | `COMMERCETOOLS_STORE_KEYS` | The commercetools Store per language, e.g. `{ 'en-US': 'us-store' }`; every language needs one            |
-| `commercetools/commerce` | `shippingMode`  | `"Multiple"`       | none                       | New carts ship to several addresses, or with `Single` to one                                              |
-| `commercetools/commerce` | `inventoryMode` | `"ReserveOnOrder"` | none                       | Stock is checked and deducted with the order; `TrackOnly` deducts without a check, `None` leaves it alone |
+| Integration              | Option          | Default                    | Variable                   | What it does                                                                                              |
+| ------------------------ | --------------- | -------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `commercetools/commerce` | `storeKeys`     | required                   | `COMMERCETOOLS_STORE_KEYS` | The commercetools Store per language, e.g. `{ 'en-US': 'us-store' }`; every language needs one            |
+| `commercetools/commerce` | `shippingMode`  | `"Multiple"`               | none                       | New carts ship to several addresses, or with `Single` to one                                              |
+| `commercetools/commerce` | `inventoryMode` | `"ReserveOnOrder"`         | none                       | Stock is checked and deducted with the order; `TrackOnly` deducts without a check, `None` leaves it alone |
+| `contentful/cms`         | `apiHost`       | `"graphql.contentful.com"` | `CONTENTFUL_API_HOST`      | The host of Contentful's GraphQL API, e.g. `graphql.eu.contentful.com` for a space with EU data residency |
 
 ## Secrets
 

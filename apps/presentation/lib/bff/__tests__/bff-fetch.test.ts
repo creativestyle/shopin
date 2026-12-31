@@ -46,7 +46,6 @@ describe('bffFetch', () => {
 
   afterEach(() => {
     global.fetch = originalFetch
-    delete process.env.NEXT_PUBLIC_BFF_EXTERNAL_URL
   })
 
   describe('URL construction', () => {
@@ -119,16 +118,12 @@ describe('bffFetch', () => {
   })
 
   describe('credentials', () => {
-    it('includes credentials when base URL matches NEXT_PUBLIC_BFF_EXTERNAL_URL origin', async () => {
-      process.env.NEXT_PUBLIC_BFF_EXTERNAL_URL = 'http://bff:4000/bff'
-      await bffFetch('http://bff:4000', 'nav')
-      expect(lastCallOpts().credentials).toBe('include')
-    })
-
-    it('omits credentials when URL origin does not match', async () => {
-      process.env.NEXT_PUBLIC_BFF_EXTERNAL_URL = 'http://bff:4000/bff'
-      await bffFetch('http://other:9000', 'nav')
-      expect(lastCallOpts().credentials).toBeUndefined()
+    it("leaves them to fetch's default, which sends cookies to the page's own origin only", async () => {
+      for (const base of ['http://shop/bff', 'http://other:9000']) {
+        await bffFetch(base, 'nav')
+        expect(lastCallUrl()).toBe(`${base}/nav`)
+        expect(lastCallOpts().credentials).toBeUndefined()
+      }
     })
   })
 

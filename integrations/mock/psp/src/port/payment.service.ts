@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { randomUUID } from 'crypto'
+import { ENV_DEFAULTS } from '@config/constants'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { LanguageProvider } from '@core/contracts/core/request-providers'
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
@@ -192,7 +193,8 @@ export class PaymentService {
     const paymentId = `mock-payment-${randomUUID()}`
     paymentStore.set(paymentId, payment)
     const baseUrl =
-      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'
+      this.configService.get<string>('FRONTEND_URL') ||
+      ENV_DEFAULTS.FRONTEND_URL
     return { paymentId, paymentLink: `${baseUrl}/demo/payment/${paymentId}` }
   }
 

@@ -9,6 +9,7 @@ import {
   ThrottlerStorage,
 } from '@nestjs/throttler'
 import type { Request } from 'express'
+import { ENV_DEFAULTS } from '@config/constants'
 import { isTrustedInternalRequest } from './internal-request'
 
 /** Skip key: @SecureRateLimit() sets SkipThrottle({ default: true }), so only secure routes have this true. */
@@ -35,7 +36,8 @@ export class OptionalThrottlerGuard extends ThrottlerGuard {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const rateLimitEnabled =
-      this.config.get<string>('BFF_RATE_LIMIT_ENABLED') ?? 'false'
+      this.config.get<string>('BFF_RATE_LIMIT_ENABLED') ||
+      ENV_DEFAULTS.BFF_RATE_LIMIT_ENABLED
     if (rateLimitEnabled !== 'true') {
       return true
     }

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it, mock } from 'node:test'
+import { ConfigService } from '@nestjs/config'
 import { calledWith } from '@core/contracts/testing/mock-calls'
 import { classifyContentfulError } from '../errors'
 import {
+  configuredClient,
   CONTENTFUL_TIMEOUT_MS,
   createGraphQLClient,
 } from '../client/graphql-client.module'
@@ -121,4 +123,48 @@ describe('the Contentful GraphQL client', () => {
       timeout.mock.calls[0]?.result
     )
   })
+})
+
+describe("Contentful's API host", () => {
+  const original = globalThis.fetch
+  afterEach(() => {
+    globalThis.fetch = original
+  })
+
+  /** The host the client calls with this shop config option and this CONTENTFUL_API_HOST. */
+  async function calledHost(apiHost?: unknown, env?: string) {
+    const platformFetch = mock.fn<typeof globalThis.fetch>(() =>
+      Promise.resolve(Response.json({ data: {} }))
+    )
+    globalThis.fetch = platformFetch
+    const config = new ConfigService({ CONTENTFUL_API_HOST: env })
+    await configuredClient(tokens, { apiHost }, config).request('{ a }')
+    return new URL(String(platformFetch.mock.calls[0]?.arguments[0])).host
+  }
+
+  it('is the global one when nothing sets it, also with an empty variable', async () => {
+    assert.equal(await calledHost(), 'graphql.contentful.com')
+    assert.equal(await calledHost(undefined, ''), 'graphql.contentful.com')
+  })
+
+  it('is the one of CONTENTFUL_API_HOST', async () => {
+    assert.equal(
+      await calledHost(undefined, 'eu.cms.example'),
+      'eu.cms.example'
+    )
+  })
+
+  it("is the shop config's apiHost before CONTENTFUL_API_HOST", async () => {
+    assert.equal(await calledHost('a.example', 'b.example'), 'a.example')
+  })
+
+  for (const [what, host] of [
+    ['a scheme', 'https://eu.cms.example'],
+    ['a path', 'eu.cms.example/content'],
+    ['a space', 'eu.cms.example '],
+  ] as const) {
+    it(`is refused with ${what}, naming the variable`, async () => {
+      await assert.rejects(calledHost(undefined, host), /CONTENTFUL_API_HOST/)
+    })
+  }
 })

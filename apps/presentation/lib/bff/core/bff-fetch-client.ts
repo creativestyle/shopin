@@ -74,7 +74,7 @@ function getActiveVariantHeaders(
  * Client-side BFF client hook
  *
  * Provides a fetch wrapper that:
- * - Uses the external BFF URL (NEXT_PUBLIC_BFF_EXTERNAL_URL)
+ * - Calls the BFF on the storefront's own origin, under /bff
  * - Automatically gets the current locale from next-intl client hook
  * - Sends a stable per-tab correlation ID so BFF logs can be traced per user session
  * - Forwards all active variant headers (X-Data-Source etc.) derived from the URL variant

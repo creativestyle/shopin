@@ -271,11 +271,13 @@ export async function outdateGuestCartCookie(context: BrowserContext) {
   return unknownCartId
 }
 
-/** Reads the correlation id of a BFF answer from browser code on the page's origin, as the storefront's own code would. */
+/** Reads the correlation id of a BFF answer from browser code on the page's own origin, under the BFF's path, as the storefront's code does. */
 export async function readCorrelationIdInBrowser(page: Page, route: string) {
   return page.evaluate(
-    async ({ url, header }) =>
-      (await fetch(url, { credentials: 'include' })).headers.get(header),
-    { url: `${BFF_URL}/${route}`, header: CORRELATION_ID_HEADER }
+    async ({ url, header }) => (await fetch(url)).headers.get(header),
+    {
+      url: `${new URL(BFF_URL).pathname}/${route}`,
+      header: CORRELATION_ID_HEADER,
+    }
   )
 }
