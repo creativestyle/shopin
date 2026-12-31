@@ -198,17 +198,6 @@ export function ownerScopedClient(
       allowOnly(ACTIONS.customer, args)
       return customer().post(args as never)
     },
-    password: () => ({
-      post: ({ body }: { body: Body }) => {
-        if (!('customerId' in owner)) {
-          throw error(401, 'No customer session')
-        }
-        return server
-          .customers()
-          .password()
-          .post({ body: { ...body, id: owner.customerId } as never })
-      },
-    }),
     carts: () => carts,
     orders: () => ({
       ...orders,

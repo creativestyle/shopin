@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import type { LoginRequest, LoginResponse } from '@core/contracts/auth/login'
 import type {
   RegisterRequest,
@@ -29,6 +29,8 @@ import { CustomerLinkService } from './customer-link.service'
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name)
+
   constructor(
     private readonly dataSourceFactory: DataSourceFactory,
     private readonly tokenStorageService: TokenStorageService,
@@ -88,16 +90,28 @@ export class AuthService {
     return registerResult
   }
 
+  /** Always signs the shopper out here; a step that fails elsewhere is logged. */
   async logout(): Promise<void> {
     // A sign-in whose platform rejected the credentials cannot end its session there; the shop's own still ends
     if (this.dataSourceFactory.isAvailable('auth')) {
-      const { logoutService } = this.dataSourceFactory.getAuthServices()
-      const tokens = await this.tokenStorageService.getTokens()
-      const logoutRequest: LogoutRequest = {
-        accessToken: tokens.accessToken,
-        refreshToken: tokens.refreshToken,
-      }
-      await logoutService.logout(logoutRequest)
+      await this.warnOnFailure('Revoking the tokens at sign-out', async () => {
+        const { logoutService } = this.dataSourceFactory.getAuthServices()
+        const tokens = await this.tokenStorageService.getTokens()
+        const logoutRequest: LogoutRequest = {
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+        }
+        await logoutService.logout(logoutRequest)
+      })
+    }
+    // An outside sign-in: commerce refuses a copy of the cookie by the session's id
+    const signIn = await this.tokenStorageService.getSignIn()
+    if (signIn && !this.dataSourceFactory.isPlatformSignIn()) {
+      await this.warnOnFailure('Ending the session at sign-out', () =>
+        this.dataSourceFactory
+          .getServices()
+          .customerLinkService.endSessions(signIn.customerId, signIn.session)
+      )
     }
 
     // Sign-out ends the session of every data source, not only the current one
@@ -106,6 +120,17 @@ export class AuthService {
 
     // Delete all wishlist ID cookies
     await this.wishlistIdService.deleteAllWishlistIds()
+  }
+
+  private async warnOnFailure(
+    step: string,
+    run: () => Promise<void>
+  ): Promise<void> {
+    try {
+      await run()
+    } catch (error) {
+      this.logger.warn({ err: error }, `${step} failed`)
+    }
   }
 
   async confirmEmail(
@@ -128,7 +153,28 @@ export class AuthService {
     resetPasswordRequest: ResetPasswordRequest
   ): Promise<ResetPasswordResponse> {
     const { resetPasswordService } = this.dataSourceFactory.getAuthServices()
-    return await resetPasswordService.resetPassword(resetPasswordRequest)
+    const { externalId, ...response } =
+      await resetPasswordService.resetPassword(resetPasswordRequest)
+    // A platform's own sign-in ended the customer's sessions itself. The password is reset either way: a failure here
+    // is logged only
+    if (
+      response.success &&
+      externalId &&
+      !this.dataSourceFactory.isPlatformSignIn()
+    ) {
+      await this.warnOnFailure(
+        "Ending the customer's sessions after a password reset",
+        async () => {
+          const { customerLinkService } = this.dataSourceFactory.getServices()
+          const customer =
+            await customerLinkService.findByExternalId(externalId)
+          if (customer) {
+            await customerLinkService.endSessions(customer.id)
+          }
+        }
+      )
+    }
+    return response
   }
 
   async resendVerificationEmail(

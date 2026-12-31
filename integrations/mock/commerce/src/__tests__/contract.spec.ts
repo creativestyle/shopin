@@ -446,6 +446,29 @@ const sabotages: Sabotage[] = [
     (s) => (s.customerLinkService.adoptGuest = async () => undefined),
   ],
   [
+    'endSessions',
+    (s) => (s.customerLinkService.endSessions = async () => undefined),
+  ],
+  [
+    'endSessions',
+    (s) => {
+      const links = s.customerLinkService
+      const { endSessions } = links
+      links.endSessions = (id) => endSessions.call(links, id)
+    },
+    'ends the other sessions too',
+  ],
+  [
+    'endSessions',
+    (s) => {
+      const links = s.customerLinkService
+      const { endSessions } = links
+      links.endSessions = async (id, one) =>
+        one ? undefined : endSessions.call(links, id)
+    },
+    'ignores a single session',
+  ],
+  [
     'getOrders',
     (s) =>
       (s.orderService.getOrders = async () => ({

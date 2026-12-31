@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'crypto'
 import { promisify } from 'util'
 import type { AddressResponse } from '@core/contracts/customer/address'
 import type { CustomerResponse } from '@core/contracts/customer/customer'
+import type { SignInSession } from '@core/contracts/core/data-source-interfaces'
 
 /** Seconds a mock access token lives, matching the commercetools default. */
 const ACCESS_TOKEN_TTL_SECONDS = 172800
@@ -52,6 +53,14 @@ const accessTokens = new Map<string, ExpiringEntry<string>>()
 const refreshTokens = new Map<string, ExpiringEntry<string>>()
 const emailTokens = new Map<string, ExpiringEntry<string>>()
 const passwordTokens = new Map<string, ExpiringEntry<string>>()
+/** Per customer, the ended sessions of an outside sign-in: ids with their expiry, and the time all until then ended */
+const endedSessions = new Map<
+  string,
+  { ids: Map<string, number>; allUntil: number }
+>()
+
+/** Used refresh token -> its session: refused at a refresh, but it still names the session at sign-out */
+const usedRefreshTokens = new Map<string, string>()
 
 let lastSweep = 0
 
@@ -180,12 +189,47 @@ export function endSession(sessionId: string) {
   sessions.delete(sessionId)
 }
 
+/** A new password ends every session of the customer, as a commercetools password reset does. */
+export function endCustomerSessions(customerId: string) {
+  for (const session of [...sessions.values()]) {
+    if (session.customerId === customerId) {
+      endSession(session.id)
+    }
+  }
+}
+
+/** An outside sign-in's session (all until now without one) goes on the customer's list of ended ones. */
+export function markSessionEnded(customerId: string, session?: SignInSession) {
+  const now = Date.now()
+  const { ids, allUntil } = endedSessions.get(customerId) ?? {
+    ids: new Map<string, number>(),
+    allUntil: 0,
+  }
+  const kept = new Map([...ids].filter(([, expiresAt]) => expiresAt > now))
+  if (session) {
+    kept.set(session.id, session.expiresAt)
+  }
+  setCapped(endedSessions, customerId, {
+    ids: kept,
+    allUntil: session ? allUntil : now,
+  })
+}
+
+export function isSessionEnded(customerId: string, session: SignInSession) {
+  const ended = endedSessions.get(customerId)
+  return (
+    !!ended &&
+    (ended.ids.has(session.id) || session.startedAt <= ended.allUntil)
+  )
+}
+
 export function refreshSession(refreshToken: string) {
   const sessionId = readLive(refreshTokens, refreshToken)
   if (!sessionId || !sessions.has(sessionId)) {
     return undefined
   }
   refreshTokens.delete(refreshToken)
+  setCapped(usedRefreshTokens, refreshToken, sessionId)
   return issueTokens(sessionId)
 }
 
@@ -203,6 +247,13 @@ export function getSessionId(accessToken?: string): string | undefined {
     ? readLive(accessTokens, accessToken)
     : undefined
   return sessionId && sessions.has(sessionId) ? sessionId : undefined
+}
+
+/** The session of a refresh token, also of one already used: sign-out ends what a copy of it refreshed. */
+export function getSessionIdByRefreshToken(refreshToken = '') {
+  return (
+    readLive(refreshTokens, refreshToken) ?? usedRefreshTokens.get(refreshToken)
+  )
 }
 
 export function getSessionCustomerId(sessionId?: string): string | undefined {

@@ -118,6 +118,7 @@ are built into the storefront, so a change needs a new build.
 | `MAINTENANCE_BYPASS_SECRET`          | storefront | runtime        | yes       | project variable, optional                                                       |
 | `JWT_ENCRYPTION_KEY`                 | bff        | runtime        | yes       | project variable                                                                 |
 | `JWT_SIGNING_KEY`                    | bff        | runtime        | yes       | project variable                                                                 |
+| `SESSION_MAX_LIFETIME_HOURS`         | bff        | runtime        | no        | project variable, optional: 30 days unless set                                   |
 | `CSRF_TOKEN_ENCRYPTION_KEY`          | bff        | runtime        | yes       | project variable                                                                 |
 | `CSRF_TOKEN_SIGNING_KEY`             | bff        | runtime        | yes       | project variable                                                                 |
 | `COMMERCETOOLS_PROJECT_KEY`          | bff        | runtime        | no        | project variable, with commercetools                                             |

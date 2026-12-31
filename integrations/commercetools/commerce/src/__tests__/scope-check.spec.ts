@@ -45,6 +45,7 @@ const ALWAYS = [
 const OUTSIDE_SIGN_IN = [
   'manage_shopping_lists',
   'view_shipping_methods or view_orders',
+  'manage_key_value_documents',
 ]
 
 describe('commercetools start-up credentials and scope check', () => {
@@ -60,7 +61,12 @@ describe('commercetools start-up credentials and scope check', () => {
     ])
     assert.deepEqual(
       missingScopes(
-        granted(...ALWAYS, 'manage_shopping_lists', 'view_orders'),
+        granted(
+          ...ALWAYS,
+          'manage_shopping_lists',
+          'view_orders',
+          'manage_key_value_documents'
+        ),
         'shop',
         true
       ),
@@ -118,7 +124,7 @@ describe('commercetools start-up credentials and scope check', () => {
         (message: unknown) =>
           typeof message === 'string' &&
           message.includes(
-            'lacks manage_shopping_lists, view_shipping_methods or view_orders (project shop)'
+            'lacks manage_shopping_lists, view_shipping_methods or view_orders, manage_key_value_documents (project shop)'
           )
       )
     )

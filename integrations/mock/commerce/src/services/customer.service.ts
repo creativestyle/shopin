@@ -12,6 +12,7 @@ import type {
 } from '@core/contracts/customer/customer'
 import { MockSessionService } from '@integrations/mock-core'
 import {
+  endCustomerSessions,
   findCustomerByEmail,
   hashPassword,
   verifyPassword,
@@ -68,6 +69,7 @@ export class CustomerService {
       passwordHash: await hashPassword(request.newPassword),
       version: customer.version + 1,
     })
+    endCustomerSessions(customer.id)
   }
 
   async changeCustomerEmail(

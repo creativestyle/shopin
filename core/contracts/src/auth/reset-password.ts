@@ -20,3 +20,11 @@ export const ResetPasswordResponseSchema = z.object({
 })
 
 export type ResetPasswordResponse = z.infer<typeof ResetPasswordResponseSchema>
+
+/**
+ * What the auth integration answers the BFF. An outside sign-in names the person (`<provider>|<subject>`), so the BFF
+ * can end their sessions; it never reaches the browser.
+ */
+export type ResetPasswordResult = ResetPasswordResponse & {
+  externalId?: string
+}

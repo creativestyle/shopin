@@ -31,12 +31,19 @@ export class CommercetoolsRefreshTokenService {
 
     const { refreshToken } = validationResult.data
 
-    const tokenData = await this.oauthTokenService.requestToken({
-      grantType: 'refresh_token',
-      formData: {
-        refresh_token: refreshToken,
-      },
-    })
+    const tokenData = await this.oauthTokenService
+      .requestToken({
+        grantType: 'refresh_token',
+        formData: {
+          refresh_token: refreshToken,
+        },
+      })
+      .catch((error: { body?: { error?: string } }) => {
+        // Revoked (signed out or a new password, on another device) or expired: the session is over
+        throw error.body?.error === 'invalid_grant'
+          ? new UnauthorizedException('The refresh token was refused')
+          : error
+      })
 
     return {
       accessToken: tokenData.accessToken,

@@ -4,6 +4,7 @@ import type {
   ResetPasswordResponse,
 } from '@core/contracts/auth/reset-password'
 import {
+  endCustomerSessions,
   getCustomer,
   hashPassword,
   redeemPasswordToken,
@@ -27,6 +28,7 @@ export class MockResetPasswordService {
       passwordHash: await hashPassword(request.newPassword),
       version: customer.version + 1,
     })
+    endCustomerSessions(customer.id)
     return { success: true }
   }
 }

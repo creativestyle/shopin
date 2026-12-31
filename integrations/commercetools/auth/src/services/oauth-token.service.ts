@@ -111,10 +111,10 @@ export class OAuthTokenService {
       signal: AbortSignal.timeout(COMMERCETOOLS_TIMEOUT_MS),
     })
 
-    // According to commercetools docs, 200 means success (even if token was invalid)
-    // We don't throw on errors - token revocation is best effort
-    if (!response.ok && response.status >= 500) {
-      throw new Error(`Token revocation failed with status ${response.status}`)
+    // commercetools answers 200 for an invalid token too, so anything else means it was not revoked. The status comes
+    // first: log lines keep only that of an error's text
+    if (!response.ok) {
+      throw new Error(`${response.status} Token revocation failed`)
     }
   }
 }

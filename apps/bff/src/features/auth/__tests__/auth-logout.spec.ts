@@ -5,6 +5,7 @@ describe('AuthService.logout', () => {
     const logoutService = { logout: jest.fn() }
     const tokenStorageService = {
       getTokens: jest.fn(async () => ({ accessToken: 'a', refreshToken: 'r' })),
+      getSignIn: jest.fn(),
       clearTokens: jest.fn(),
       clearAllTokens: jest.fn(),
     }

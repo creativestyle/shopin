@@ -13,10 +13,14 @@ import type {
 } from '@core/contracts/customer/address'
 import type { LogoutRequest } from '@core/contracts/auth/logout'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
+import { TokenStorageService } from '../../common/token-management/token-storage.service'
 
 @Injectable()
 export class CustomerService {
-  constructor(private readonly dataSourceFactory: DataSourceFactory) {}
+  constructor(
+    private readonly dataSourceFactory: DataSourceFactory,
+    private readonly tokenStorageService: TokenStorageService
+  ) {}
 
   async getCurrentCustomer(): Promise<CustomerResponse> {
     const { customerService } = this.dataSourceFactory.getServices()
@@ -38,10 +42,28 @@ export class CustomerService {
     return customerService.changeCustomerPassword(changeCustomerPasswordRequest)
   }
 
-  /** Revokes the session's tokens at the auth integration, as sign-out does. */
+  /**
+   * Revokes the session's tokens at the auth integration, as sign-out does, and ends every session of a customer an
+   * outside sign-in linked (a platform's own sign-in ended them with the change). Both run, whichever fails.
+   */
   async revokeSession(tokens: LogoutRequest): Promise<void> {
-    const { logoutService } = this.dataSourceFactory.getAuthServices()
-    await logoutService.logout(tokens)
+    const signIn = await this.tokenStorageService.getSignIn()
+    const steps = [
+      () =>
+        this.dataSourceFactory.getAuthServices().logoutService.logout(tokens),
+    ]
+    if (signIn && !this.dataSourceFactory.isPlatformSignIn()) {
+      steps.push(() =>
+        this.dataSourceFactory
+          .getServices()
+          .customerLinkService.endSessions(signIn.customerId)
+      )
+    }
+    const results = await Promise.allSettled(steps.map(async (step) => step()))
+    const failed = results.find((result) => result.status === 'rejected')
+    if (failed) {
+      throw failed.reason
+    }
   }
 
   async changeCustomerEmail(

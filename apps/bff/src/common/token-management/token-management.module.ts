@@ -1,9 +1,10 @@
 import { Module, Global } from '@nestjs/common'
-import { ConfigModule } from '@nestjs/config'
+import { ConfigModule, ConfigService } from '@nestjs/config'
 import { TokenStorageService } from './token-storage.service'
 import { TokenEncryptionService } from './token-encryption.service'
 import { TokenProvider } from './token-provider'
 import { TokenRefreshInterceptor } from './token-refresh.interceptor'
+import { SESSION_MAX_LIFETIME, sessionMaxLifetime } from './session-lifetime'
 import {
   ACCESS_TOKEN_TOKEN,
   COMMERCE_SESSION_TOKEN,
@@ -26,6 +27,12 @@ import { outsideSignIn, SHOP_INTEGRATIONS } from '../../shop/shop'
 @Module({
   imports: [ConfigModule, StorageModule, DataSourceModule, CartIdModule],
   providers: [
+    {
+      provide: SESSION_MAX_LIFETIME,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        sessionMaxLifetime(config.get<string>('SESSION_MAX_LIFETIME_HOURS')),
+    },
     TokenStorageService,
     TokenEncryptionService,
     TokenProvider,
