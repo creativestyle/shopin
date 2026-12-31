@@ -1,5 +1,10 @@
 import type { ProductVariantApiResponse } from '../schemas/product-variant'
-import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
+import type { PriceApiResponse } from '../schemas/price'
+import {
+  applicableTiers,
+  type BasicPriceResponse,
+  type PriceTier,
+} from '@core/contracts/core/basic-price'
 import {
   createBasicPrice,
   moneyFractionDigits,
@@ -66,3 +71,15 @@ export function mapVariantPriceToShopin(
     fractionDigits: moneyFractionDigits(selectedPrice.value),
   })!
 }
+
+/** The quantity tiers of a product's or a cart line's price that apply, by ascending minimum quantity. */
+export const mapPriceTiers = (
+  price: Pick<PriceApiResponse, 'tiers'> & { discounted?: object }
+): PriceTier[] =>
+  applicableTiers(
+    price.tiers?.map(({ minimumQuantity, value }) => ({
+      minimumQuantity,
+      unitPriceInCents: value.centAmount,
+    })),
+    price.discounted !== undefined
+  )

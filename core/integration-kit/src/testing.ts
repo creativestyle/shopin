@@ -55,6 +55,11 @@ export interface CommerceContractTarget {
    * no more); without one, the stock checks are not run. The checks leave its stock as they found it
    */
   limitedStockSlug?: string
+  /**
+   * A product whose shown price has quantity tiers, no product discount and stock for the first tier; without one, the
+   * tier checks are not run
+   */
+  tieredPriceSlug?: string
   /** Ships and delivers an order, as the back office does; without it, createReturn is not called */
   deliverOrder?(orderId: string): Promise<void>
   /** A collection priced otherwise in other currencies, and the shopper's currency; without one, the price checks are skipped */
@@ -484,15 +489,90 @@ async function shippingSplit(
   })
 }
 
+/** The product page lists the price's tiers by ascending minimum quantity, none next to a product discount */
+const tieredPage = (
+  check: ReturnType<typeof checker>,
+  { productService }: Pick<CatalogServices, 'productService'>,
+  slug: string
+) =>
+  check('getProduct', ProductResponseSchema, async () => {
+    const found = await productService.getProduct(slug)
+    const { price } = found.product
+    const minimums = price?.tiers?.map((tier) => tier.minimumQuantity) ?? []
+    expect(
+      minimums.length > 0 && price?.discountedPriceInCents === undefined,
+      'the tiered product’s shown price has no tiers, or a product discount'
+    )
+    expect(
+      minimums.every((minimum, i) => i === 0 || minimum > minimums[i - 1]!),
+      'the tiers are not listed by ascending minimum quantity'
+    )
+    return found
+  })
+
+/** A line costs the first tier's unit price from its minimum quantity, and the base price again below it */
+async function tieredLine(
+  check: ReturnType<typeof checker>,
+  s: PortServices['commerce'],
+  cartId: string,
+  slug: string
+) {
+  const page = await tieredPage(check, s, slug)
+  const { id: productId, variantId, price } = page?.product ?? {}
+  const tier = price?.tiers?.[0]
+  if (!productId || !tier) {
+    return
+  }
+  const carts = s.cartService
+  const below = tier.minimumQuantity - 1
+  const before = await check('getCart', CartResponseSchema, () =>
+    carts.getCart(cartId)
+  )
+  if (!before) {
+    return
+  }
+  let lineId = ''
+  for (const [name, quantity, unitPrice] of [
+    ['addToCart', below, price.regularPriceInCents],
+    ['updateCartItem', tier.minimumQuantity, tier.unitPriceInCents],
+    ['updateCartItem', below, price.regularPriceInCents],
+  ] as const) {
+    await check(name, CartResponseSchema, async () => {
+      const cart =
+        name === 'addToCart'
+          ? await carts.addToCart(cartId, productId, variantId, quantity)
+          : await carts.updateCartItem(cartId, lineId, quantity)
+      const line = cart.lineItems.find((l) => l.productId === productId)
+      lineId = line?.id ?? ''
+      const added =
+        cart.subtotal.regularPriceInCents - before.subtotal.regularPriceInCents
+      expect(
+        line?.price.regularPriceInCents === unitPrice &&
+          added === unitPrice * quantity,
+        `${quantity} units do not cost ${unitPrice} each, on the line and in the subtotal`
+      )
+      return cart
+    })
+  }
+  await check('removeCartItem', CartResponseSchema, () =>
+    carts.removeCartItem(cartId, lineId)
+  )
+}
+
 /**
  * The catalog part of the commerce contract: the reads a shop makes before any cart or customer, for a platform
  * the suite may only read from. Returns the problems; none when the catalog holds.
  */
 export async function commerceCatalogContract(
-  services: CatalogServices
+  services: CatalogServices,
+  { tieredPriceSlug }: Pick<CommerceContractTarget, 'tieredPriceSlug'> = {}
 ): Promise<string[]> {
   const problems: string[] = []
-  const listed = await catalog(checker(problems), services)
+  const check = checker(problems)
+  const listed = await catalog(check, services)
+  if (tieredPriceSlug) {
+    await tieredPage(check, services, tieredPriceSlug)
+  }
   return listed ? problems : [...problems, NO_PRODUCT]
 }
 
@@ -602,6 +682,7 @@ export async function commerceContract({
   actAs,
   discountCode,
   limitedStockSlug,
+  tieredPriceSlug,
   deliverOrder,
   currencyPriced,
 }: CommerceContractTarget): Promise<string[]> {
@@ -692,6 +773,9 @@ export async function commerceContract({
         return cart
       })
     }
+  }
+  if (tieredPriceSlug) {
+    await tieredLine(check, s, id, tieredPriceSlug)
   }
   await check('getCart', CartResponseSchema, () => carts.getCart(id))
   await check('getCart recalculate', CartResponseSchema, () =>

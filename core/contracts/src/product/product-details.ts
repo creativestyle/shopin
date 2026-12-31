@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ProductGalleryResponseSchema } from './product-gallery'
-import { BasicPriceResponseSchema } from '../core/basic-price'
+import { TieredPriceResponseSchema } from '../core/basic-price'
 import { BadgeResponseSchema } from '../core/badge'
 import { BaseEntityResponseSchema } from '../core/base-entity'
 import { ConfigurableOptionResponseSchema } from './configurable-option'
@@ -9,7 +9,7 @@ import { RichTextDocumentResponseSchema } from '../content/rich-text-document'
 export const ProductDetailsResponseSchema = BaseEntityResponseSchema.extend({
   variantId: z.string(),
   // Absent when the product has no price in the store currency (not sellable there).
-  price: BasicPriceResponseSchema.optional(),
+  price: TieredPriceResponseSchema.optional(),
   gallery: ProductGalleryResponseSchema,
   /** SHOPin's neutral rich text; a product without a description has a document with no content. */
   description: RichTextDocumentResponseSchema,

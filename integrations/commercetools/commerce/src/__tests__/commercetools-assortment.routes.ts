@@ -2,10 +2,11 @@
 // Run with `npm run test:routes` after setup installed commercetools commerce and `nest build` built the BFF.
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import type {
-  FakeRequest,
-  FakeSelection,
-  FakeStore,
+import {
+  TIERED_SLUG,
+  type FakeRequest,
+  type FakeSelection,
+  type FakeStore,
 } from './support/fake-commercetools'
 import {
   endShop,
@@ -218,6 +219,60 @@ describe(
           'prod-3',
         ])
       })
+    })
+  }
+)
+
+describe(
+  'quantity price tiers through the BFF routes',
+  { skip: SKIP ?? false },
+  () => {
+    let shop: Shop
+    before(async () => {
+      shop = await startShop(stores([], []))
+    })
+    after(() => endShop(shop))
+
+    it('the product route lists the tiers of the selected price, ascending', async () => {
+      const page = await shopper(shop, 'en-US').product(TIERED_SLUG)
+      const { product } = (await page.json()) as {
+        product: { price: { tiers?: unknown } }
+      }
+
+      assert.deepEqual(product.price.tiers, [
+        { minimumQuantity: 5, unitPriceInCents: 2700 },
+        { minimumQuantity: 10, unitPriceInCents: 2400 },
+      ])
+    })
+
+    it('the cart route switches a line to the tier price at its minimum, and back below it', async () => {
+      const us = shopper(shop, 'en-US')
+      const cart = async () => {
+        const { lineItems, subtotal } = (await (
+          await us.get('/cart')
+        ).json()) as {
+          lineItems: { id: string; price: { regularPriceInCents: number } }[]
+          subtotal: { regularPriceInCents: number }
+        }
+        const [line] = lineItems
+        return {
+          id: line!.id,
+          unit: line!.price.regularPriceInCents,
+          subtotal: subtotal.regularPriceInCents,
+        }
+      }
+
+      assert.equal((await us.addToCart('prod-3', undefined, 4)).status, 201)
+      const { id, ...added } = await cart()
+      assert.deepEqual(added, { unit: 3000, subtotal: 12000 })
+      for (const [quantity, unit] of [
+        [5, 2700],
+        [10, 2400],
+        [4, 3000],
+      ] as const) {
+        assert.equal((await us.setQuantity(id, quantity)).status, 200)
+        assert.deepEqual(await cart(), { id, unit, subtotal: unit * quantity })
+      }
     })
   }
 )

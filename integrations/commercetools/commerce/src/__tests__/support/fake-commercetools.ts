@@ -51,9 +51,20 @@ const shirts = {
 const CATEGORIES = [root, shirts]
 type FakeCategory = (typeof CATEGORIES)[number]
 
+/** Shirt 3's price has quantity tiers: 30.00, from 5: 27.00, from 10: 24.00 */
+export const TIERED_SLUG = 'shirt-3'
+const TIERS = [
+  { minimumQuantity: 10, value: money(2400) },
+  { minimumQuantity: 5, value: money(2700) },
+]
+
 /** Shirt `n`; its master variant has the first SKU, each further one a variant */
 const product = (n: number, skus = [`SKU-${n}`]) => {
-  const price = { id: `price-${n}`, value: money(1000 * n) }
+  const price = {
+    id: `price-${n}`,
+    value: money(1000 * n),
+    ...(TIERED_SLUG === `shirt-${n}` && { tiers: TIERS }),
+  }
   const variant = (sku: string, i: number) => ({
     id: i + 1,
     sku,
@@ -387,6 +398,14 @@ type Cart = {
   currency: string
   anonymousId?: string
   customerId?: string
+  lines: { id: string; productId: string; sku: string; quantity: number }[]
+}
+type CartAction = {
+  action: string
+  productId?: string
+  variantId?: number
+  lineItemId?: string
+  quantity?: number
 }
 
 /** The world's API: answers by method and path (after the project key), keeping the carts it creates */
@@ -498,20 +517,66 @@ function api(world: FakeWorld) {
     }
   }
 
+  /** The line as commercetools answers it: `price` as the product has it, `totalPrice` at the tier its quantity reaches */
+  const lineItem = ({
+    id,
+    productId,
+    sku,
+    quantity,
+  }: Cart['lines'][number]) => {
+    const { name, slug, masterVariant, variants } = productById(productId)!
+    const variant = [masterVariant, ...variants].find((v) => v.sku === sku)!
+    const { value, tiers = [] } = variant.price
+    const reached = tiers
+      .filter((tier) => tier.minimumQuantity <= quantity)
+      .sort((a, b) => b.minimumQuantity - a.minimumQuantity)[0]
+    return {
+      id,
+      productId,
+      name,
+      productSlug: slug,
+      variant,
+      quantity,
+      price: variant.price,
+      totalPrice: money((reached?.value ?? value).centAmount * quantity),
+    }
+  }
+
+  /** Line actions change the lines; the cart answers any other as it was */
+  const update = (cart: Cart, action: CartAction) => {
+    if (action.action === 'addLineItem') {
+      const { productId = '', variantId = 1, quantity = 1 } = action
+      const { masterVariant, variants } = productById(productId)!
+      const { sku } = [masterVariant, ...variants].find(
+        (v) => v.id === variantId
+      )!
+      const id = `line-${cart.version}-${cart.lines.length + 1}`
+      cart.lines.push({ id, productId, sku, quantity })
+    } else if (action.action === 'changeLineItemQuantity') {
+      cart.lines
+        .filter((line) => line.id === action.lineItemId)
+        .forEach((line) => (line.quantity = action.quantity ?? 0))
+    }
+  }
+
   const cart = (id: string) => {
     const found = carts.get(id)
     if (!found) {
       throw new ApiError(404)
     }
+    const lineItems = found.lines.map(lineItem)
     return {
       id,
       ...(found.store && { store: { typeId: 'store', key: found.store } }),
       version: found.version,
       anonymousId: found.anonymousId,
       customerId: found.customerId,
-      lineItems: [],
+      lineItems,
       totalPrice: {
-        centAmount: 0,
+        centAmount: lineItems.reduce(
+          (sum, line) => sum + line.totalPrice.centAmount,
+          0
+        ),
         currencyCode: found.currency,
         fractionDigits: 2,
       },
@@ -631,16 +696,17 @@ function api(world: FakeWorld) {
     if (match && (method === 'GET' || method === 'POST')) {
       const [, inStore, id] = match
       if (id) {
-        const answer = cart(id)
+        const found = carts.get(id)
         // As commercetools: a Store's carts hold none of another Store, nor one without a Store
-        if (inStore && carts.get(id)!.store !== inStore) {
+        if (inStore && found && found.store !== inStore) {
           throw new ApiError(404)
         }
-        if (method === 'POST') {
-          carts.get(id)!.version += 1
-          answer.version += 1
+        if (found && method === 'POST') {
+          const { actions } = body as { actions: CartAction[] }
+          actions.forEach((action) => update(found, action))
+          found.version += 1
         }
-        return answer
+        return cart(id)
       }
       if (method === 'GET') {
         const ids = [...carts.keys()].reverse()
@@ -658,6 +724,7 @@ function api(world: FakeWorld) {
         currency,
         anonymousId,
         customerId,
+        lines: [],
       })
       return cart(created)
     }

@@ -176,14 +176,15 @@ export function shopper(shop: Shop, language: string) {
   }
   const json = async (path: string) =>
     (await (await send(path)).json()) as Record<string, unknown>
-  const post = async (path: string, body: object) => {
+  const write = async (method: 'POST' | 'PUT', path: string, body: object) => {
     const { token } = (await json('/csrf/token')) as { token: string }
     return send(path, {
-      method: 'POST',
+      method,
       headers: { 'X-CSRF-Token': token },
       body: JSON.stringify(body),
     })
   }
+  const post = (path: string, body: object) => write('POST', path, body)
   const ids = (products: unknown) =>
     (products as { id: string }[]).map((p) => p.id)
   return {
@@ -196,8 +197,10 @@ export function shopper(shop: Shop, language: string) {
     product: (slug: string) => send(`/product/slug/${slug}/page`),
     get: (path: string) => send(path),
     post,
-    addToCart: (productId: string, variantId?: string) =>
-      post('/cart/items', { productId, variantId, quantity: 1 }),
+    addToCart: (productId: string, variantId?: string, quantity = 1) =>
+      post('/cart/items', { productId, variantId, quantity }),
+    setQuantity: (lineItemId: string, quantity: number) =>
+      write('PUT', '/cart/items', { lineItemId, quantity }),
   }
 }
 

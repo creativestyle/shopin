@@ -10,7 +10,10 @@ import type {
 } from '@core/contracts/cart/cart'
 import { CART_FIELDS_MAX, CartFieldsSchema } from '@core/contracts/cart/cart'
 import { AddressBaseSchema } from '@core/contracts/address/address-base'
-import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
+import {
+  tierFor,
+  type BasicPriceResponse,
+} from '@core/contracts/core/basic-price'
 import type { PaymentAttempt } from '@core/contracts/core/data-source-interfaces'
 import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { getLocalizedString } from '../helpers/get-localized-string'
@@ -22,6 +25,7 @@ import type {
   CartApiResponse,
   LineItemProductApiResponse,
 } from '../schemas/cart'
+import { mapPriceTiers } from './price'
 import { mapVariantsToShopin } from './variants'
 import { parseColorPair } from '../helpers/color-utils'
 import { cartFields } from '../cart-fields'
@@ -99,13 +103,26 @@ function linePortions(item: CartLineItemApiResponse, cart: CartApiResponse) {
   )
 }
 
+/**
+ * The money of one unit at the tier the line's quantity reaches, as totalPrice counts it; whether price.value is at
+ * the tier too, commercetools does not document
+ */
+function unitMoney({ price, quantity }: CartLineItemApiResponse) {
+  const tier = price && tierFor(mapPriceTiers(price), quantity)
+  const reached = price?.tiers?.find(
+    ({ minimumQuantity }) => minimumQuantity === tier?.minimumQuantity
+  )
+  return reached?.value ?? price?.value
+}
+
 /** What the platform charges for the line, next to the full price of its units when that is more. */
 function mapLineTotal(
   item: CartLineItemApiResponse,
   money: { currency: string; fractionDigits: number },
   cart: CartApiResponse
 ): BasicPriceResponse {
-  const full = item.price ? centsFor(item.price.value, item.quantity, cart) : 0
+  const unit = unitMoney(item)
+  const full = unit ? centsFor(unit, item.quantity, cart) : 0
   const charged = item.totalPrice?.centAmount ?? full
   return charged < full
     ? createBasicPrice(full, { ...money, discountedPriceInCents: charged })!
@@ -129,7 +146,7 @@ export function mapLineItems(
         ) || 'Unknown Product'
 
       const price = item.price
-      const regularPriceCents = price?.value.centAmount ?? 0
+      const regularPriceCents = unitMoney(item)?.centAmount ?? 0
       // Where the cart discount won over the product discount, the line is not charged the product discount's price
       const discountedCents =
         cart.discountTypeCombination?.chosenDiscountType === 'CartDiscount' &&

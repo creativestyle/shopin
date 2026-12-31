@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { SALUTATION_OPTIONS } from '@config/constants'
 import { LocalizedStringApiResponseSchema } from './localized-string'
+import { PriceTiersApiResponseSchema } from './price'
 import { ProductVariantApiResponseSchema } from './product-variant'
 import { ProductTypeReferenceApiResponseSchema } from './product-type'
 import { ShippingMethodCustomApiResponseSchema } from './shipping-method-custom'
@@ -132,6 +133,7 @@ export const CartLineItemApiResponseSchema = z.object({
           }),
         })
         .optional(),
+      tiers: PriceTiersApiResponseSchema.optional(),
     })
     .optional(),
 })

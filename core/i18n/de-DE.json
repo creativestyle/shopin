@@ -166,6 +166,8 @@
       },
       "recommendedRetailPrice": "UVP",
       "omnibusPrice": "30-Tage Bestpreis:",
+      "priceTiers": "Staffelpreise",
+      "priceTier": "ab {quantity} Stück: je {price}",
       "variantOutOfStock": "Nicht vorrätig. Bitte wählen Sie eine andere Option.",
       "productOutOfStock": "Dieser Artikel ist nicht vorrätig."
     },
