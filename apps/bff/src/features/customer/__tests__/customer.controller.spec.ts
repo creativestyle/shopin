@@ -163,6 +163,7 @@ describe('CustomerController.changeCustomerEmail', () => {
     email: 'new@example.com',
     version: 8,
     isEmailVerified: false,
+    customerGroupIds: [],
   }
 
   it('logs success without the email addresses and returns the token', async () => {
@@ -274,5 +275,45 @@ describe('CustomerController.updateAddress', () => {
       controller.updateAddress('address-a', { ...ADDRESS, id: 'address-b' })
     ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST })
     expect(updateAddress).not.toHaveBeenCalled()
+  })
+})
+
+describe('CustomerController.getCurrentCustomer', () => {
+  const CUSTOMER = {
+    id: 'c1',
+    email: 'ada@example.com',
+    customerGroupIds: ['members', 'staff'],
+  }
+
+  function createSession(authStatus: boolean | undefined) {
+    const getAuthStatus = jest.fn().mockResolvedValue(authStatus)
+    const getCurrentCustomer = jest.fn().mockResolvedValue(CUSTOMER)
+    const controller = new CustomerController(
+      { getCurrentCustomer } as never,
+      { getAuthStatus } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never
+    )
+    return { controller, getAuthStatus, getCurrentCustomer }
+  }
+
+  it("answers a signed-in customer's groups, and nothing once signed out", async () => {
+    const { controller, getAuthStatus, getCurrentCustomer } =
+      createSession(true)
+    await expect(controller.getCurrentCustomer()).resolves.toEqual(CUSTOMER)
+
+    getAuthStatus.mockResolvedValue(undefined)
+
+    await expect(controller.getCurrentCustomer()).resolves.toBeNull()
+    expect(getCurrentCustomer).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers null to a guest without asking the platform', async () => {
+    const { controller, getCurrentCustomer } = createSession(false)
+
+    await expect(controller.getCurrentCustomer()).resolves.toBeNull()
+    expect(getCurrentCustomer).not.toHaveBeenCalled()
   })
 })

@@ -70,7 +70,8 @@ The cart and order summary shows the money fields as rows that add up to `grandT
 `shippingInfo.price.regularPriceInCents` (full shipping). It splits the discount by what it reduces: a shipping
 discount goes into `shippingInfo.price.discountedPriceInCents` (the shipping to pay, at most the full price) and
 shows on the shipping row, `discountOnTotal` (a part of `discountAmount`) gets its own row, and the rest stays on
-the items. Leave both out and the whole discount shows on the items.
+the items. Leave both out and the whole discount shows on the items. `tax` is the tax already included in `grandTotal`,
+not one of the rows that add up to it.
 
 Each cart and order line carries `total`, for all its units: `regularPriceInCents` is the full price (before sale prices
 and cart discounts), `discountedPriceInCents` what the platform charges, set only when that is lower. Take the charged

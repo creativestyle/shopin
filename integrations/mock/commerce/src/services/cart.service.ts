@@ -70,6 +70,7 @@ import { MOCK_API, type MockApi } from '../client/client.module'
 import {
   MockSessionService,
   customerOwner,
+  getOwnerCustomer,
   guestOwner,
   onSignIn,
   onSignUp,
@@ -119,6 +120,8 @@ export const MOCK_DISCOUNT_CODES: Record<
       // What it comes off, as a commercetools cart discount's target: lineItems, shipping or totalPrice
       target?: 'items' | 'shipping' | 'total'
       minSubtotalInCents?: number
+      // Limited to members of this customer group
+      customerGroupId?: string
     }
   | { reason: NonNullable<DiscountCodeResponse['reason']> }
 > = {
@@ -129,6 +132,12 @@ export const MOCK_DISCOUNT_CODES: Record<
     name: 'Large basket bonus',
     discountInCents: 1000,
     minSubtotalInCents: 10000,
+  },
+  // For customers in this group only; leaving it makes the code stop applying at the next cart change
+  MEMBERS10: {
+    name: "Members' offer",
+    discountInCents: 1000,
+    customerGroupId: 'mock-members',
   },
   // Off the shipping price, once a delivery method is chosen
   SHIP2: { name: 'Cheaper shipping', discountInCents: 200, target: 'shipping' },
@@ -147,6 +156,12 @@ const mockDiscountCode = (code: string) =>
   Object.hasOwn(MOCK_DISCOUNT_CODES, code)
     ? MOCK_DISCOUNT_CODES[code]
     : undefined
+
+/** Whether the cart's owner is in the customer group; a guest is in none. */
+const isOwnerInGroup = (cartId: string, groupId: string) =>
+  getOwnerCustomer(cartOwnerStore.get(cartId))?.customerGroupIds?.includes(
+    groupId
+  ) ?? false
 
 /** The lines with their totals, `cents` spread by price: each share is rounded on what is left, so no cent is lost. */
 function withLineTotals(cart: CartResponse, cents: number) {
@@ -180,7 +195,12 @@ function withDiscountCodes(
       return { id, code, applied: false, reason: fixture.reason }
     }
     const minSubtotal = fixture?.minSubtotalInCents ?? 0
-    if (!fixture || cart.subtotal.regularPriceInCents < minSubtotal) {
+    const groupId = fixture?.customerGroupId
+    if (
+      !fixture ||
+      cart.subtotal.regularPriceInCents < minSubtotal ||
+      (groupId && !isOwnerInGroup(cart.id, groupId))
+    ) {
       return { id, code, applied: false, reason: 'notApplicable' }
     }
     offered.push({

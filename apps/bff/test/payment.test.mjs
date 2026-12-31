@@ -182,6 +182,37 @@ test(
 )
 
 test(
+  'a remembered cart ordered behind the shopper is dropped, and the next item starts a new one',
+  CASES,
+  async () => {
+    const shopper = browser()
+    await shopper.signUpAndIn()
+    const paymentId = await startPayment(shopper)
+    const orderedId = await shopper.cartId()
+    const remembered = (id) => [...shopper.jar.values()].includes(id)
+    await shopper.returnFrom(paymentId, 'pending')
+
+    // Ordered with no session, so nothing has told this browser
+    await sleep(CONFIRMED)
+    assert.equal((await notify({ paymentId })).status, 204)
+    assert.equal(await shopper.orders(), 1)
+    assert.ok(remembered(orderedId), 'the browser still names the ordered cart')
+
+    const read = await shopper.send('get', '/bff/cart')
+    assert.equal(read.status, 200, JSON.stringify(read.body))
+    assert.equal(read.text, '', 'no cart')
+    assert.ok(!remembered(orderedId), 'the ordered cart is forgotten')
+
+    const added = await shopper.addItem()
+    assert.equal(added.status, 201, JSON.stringify(added.body))
+    assert.equal(added.body.lineItems.length, 1)
+    assert.notEqual(added.body.id, orderedId)
+    // The cookie itself: reading the cart would find a signed-in shopper's active cart without it
+    assert.ok(remembered(added.body.id), 'the new cart is remembered')
+  }
+)
+
+test(
   'a return in a browser that did not start the payment learns and changes nothing',
   CASES,
   async () => {

@@ -175,6 +175,7 @@
       "about": "About this product"
     },
     "details": "Details",
+    "attributes": "Specifications",
     "optionChanged": "{option} changed to {value}",
     "optionOutOfStock": "{value}, out of stock"
   },
@@ -262,7 +263,7 @@
       "subtotal": "Subtotal",
       "shipping": "Shipping",
       "shippingAtCheckout": "Calculated at checkout",
-      "tax": "Tax",
+      "includedTax": "Included tax",
       "discount": "Discount",
       "orderDiscount": "Order discount",
       "total": "Total",
