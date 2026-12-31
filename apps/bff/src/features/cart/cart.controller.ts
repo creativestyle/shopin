@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Controller,
   Get,
+  Header,
   Post,
   Put,
   Delete,
@@ -68,7 +69,9 @@ import { SecureRateLimit } from '../../common/throttler/secure-rate-limit.decora
 export class CartController {
   constructor(private readonly cartService: CartService) {}
 
+  // It sets a cookie: a shared cache would hand one shopper's cart and cookie to another
   @Get()
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     description: 'Cart retrieved successfully or null if no cart exists',
@@ -265,6 +268,7 @@ export class CartController {
   }
 
   @Get('shipping-methods')
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     description:

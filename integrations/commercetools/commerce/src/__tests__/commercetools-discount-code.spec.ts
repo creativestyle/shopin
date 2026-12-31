@@ -504,3 +504,20 @@ describe('CartService promo code answers', () => {
     assert.equal(inventoryQuery.mock.callCount(), 0)
   })
 })
+
+it('rolls back a code CT did not apply at the version just answered, without another read', async () => {
+  const { service, post, getVersion } = createService(
+    async () => ({
+      body: {
+        ...apiCart([{ id: 'dc-1', code: 'OLD', state: 'DoesNotMatchCart' }]),
+        version: 8,
+      },
+    }),
+    async () => ({ body: apiCart() })
+  )
+
+  await assert.rejects(service.addDiscountCode('cart-1', 'OLD'))
+
+  assert.equal(post.mock.calls[1]?.arguments[0].body.version, 8)
+  assert.equal(getVersion.mock.callCount(), 1)
+})

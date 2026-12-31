@@ -594,3 +594,60 @@ describe('CartService stale cart recovery', () => {
     })
   })
 })
+
+describe('CartService and the cart version last answered', () => {
+  const updates = [
+    ['removeCartItem', { lineItemId: 'li-1' }, 'li-1'],
+    ['setBillingAddress', CART, CART],
+    ['removeDiscountCode', { discountCodeId: 'dc-1' }, 'dc-1'],
+  ] as const
+  function createRemembering(known?: number, signedIn = false) {
+    const port: Record<string, jest.Mock> = {}
+    const others = ['getCart', 'addDiscountCode', 'getActiveCart']
+    for (const name of [...others, ...updates.map(([update]) => update)]) {
+      port[name] = jest.fn().mockResolvedValue({ ...CART, version: 8 })
+    }
+    port.getShippingMethods = jest.fn()
+    const cartVersion = { known: jest.fn(() => known), remember: jest.fn() }
+    const service = new CartService(
+      { getServices: () => ({ cartService: port }) } as never,
+      {
+        getGuestCartId: async () => 'cart-1',
+        getLoggedInCartId: async () => undefined,
+        setLoggedInCartId: jest.fn(),
+      } as never,
+      { getAuthStatus: async () => signedIn } as never,
+      {} as never,
+      cartVersion as never
+    )
+    return { service, port, cartVersion }
+  }
+
+  it.each(updates)(
+    '%s goes at the known version, and its answer is remembered',
+    async (name, request, argument) => {
+      const { service, port, cartVersion } = createRemembering(7)
+
+      await service[name](request as never)
+
+      expect(port[name]).toHaveBeenCalledWith('cart-1', argument, {
+        knownVersion: 7,
+      })
+      expect(cartVersion.known).toHaveBeenCalledWith('cart-1')
+      expect(cartVersion.remember).toHaveBeenCalledWith({ ...CART, version: 8 })
+    }
+  )
+
+  it.each([
+    ['a read', (s: CartService) => s.getCart()],
+    ['a code', (s: CartService) => s.applyDiscountCode({ code: 'X' })],
+    ['the active cart at sign-in', (s: CartService) => s.setupCartAfterLogin()],
+    ['a cart found', (s: CartService) => s.getShippingMethods(), true],
+  ])('remembers the version of %s', async (_name, answer, signedIn = false) => {
+    const { service, cartVersion } = createRemembering(undefined, signedIn)
+
+    await answer(service)
+
+    expect(cartVersion.remember).toHaveBeenCalledTimes(1)
+  })
+})

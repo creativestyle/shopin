@@ -12,13 +12,17 @@ import type { LocalizedStringApiResponse } from '../schemas/localized-string'
 import { getLocalizedString as mapLocalized } from '../helpers/get-localized-string'
 import { descriptionToRichText } from '../helpers/description-to-rich-text'
 import { mapVariantPriceToShopin } from '../mappers/price'
-import { CommercetoolsStores, type PriceSelection } from '../config/stores'
+import {
+  CommercetoolsStores,
+  type PriceSelection,
+  type StoreAssortment,
+} from '../config/stores'
 import { TailoredSlugs } from '../config/tailored-slugs'
 import { fetchAttributeGroups } from '../helpers/fetch-attribute-groups'
 import { fetchPublishedTailorings } from '../helpers/fetch-tailorings'
 import { applyTailoring } from '../mappers/product-tailoring'
 import type { ProductTailoringDataApiResponse } from '../schemas/product-tailoring'
-import { offeredVariants } from '../helpers/assortment'
+import { offeredVariants, type OfferedVariant } from '../helpers/assortment'
 import { mapBadges } from '../mappers/badges'
 import { mapConfigurableOptions } from '../mappers/configurable-options'
 import { mapVariantToGallery } from '../mappers/gallery'
@@ -32,7 +36,22 @@ import {
   type ProductProjectionApiResponse,
 } from '../schemas/product-projection'
 import type { Category, LocalizedString } from '@commercetools/platform-sdk'
-import { buildCategoryPath, buildProductPath } from '@config/constants'
+import {
+  buildCategoryPath,
+  buildProductPath,
+  MAX_PARALLEL_CALLS,
+} from '@config/constants'
+import { mapCapped } from '@core/integration-kit'
+
+/** What offeredVariants sends at once for one product */
+const CALLS_PER_PRODUCT = 2
+
+interface FoundProduct {
+  original: ProductProjectionApiResponse
+  tailoring?: ProductTailoringDataApiResponse
+  /** The variants the store's assortment offers; `null`: not the product */
+  offered: OfferedVariant | null
+}
 
 @Injectable({ scope: Scope.REQUEST })
 export class ProductService {
@@ -78,25 +97,19 @@ export class ProductService {
             storeKey,
             currentLanguage,
             productSlug,
-            prices
+            prices,
+            assortment
           )
         : undefined) ??
-      (byOriginalSlug && {
-        original: byOriginalSlug,
-        tailoring: (
-          await fetchPublishedTailorings(this.client, storeKey, [
-            byOriginalSlug.id,
-          ])
-        )?.get(byOriginalSlug.id),
-      })
+      (byOriginalSlug &&
+        (await this.inStore(byOriginalSlug, storeKey, assortment)))
     if (!found) {
       throw new NotFoundException(`Product not found for slug: ${productSlug}`)
     }
-    const { original } = found
+    const { original, offered } = found
     const product = applyTailoring(original, found.tailoring)
 
     // Only the variants the store's assortment offers; a product it does not offer is not found
-    const offered = await offeredVariants(this.client, assortment, product.id)
     const allVariants = [
       product.masterVariant,
       ...(product.variants || []),
@@ -254,11 +267,11 @@ export class ProductService {
     )
     // Outside the store's assortment a product or variant is not sold
     const offered = new Map(
-      await Promise.all(
-        [...products.keys()].map(
-          async (id) =>
-            [id, await offeredVariants(this.client, assortment, id)] as const
-        )
+      await mapCapped(
+        [...products.keys()],
+        MAX_PARALLEL_CALLS / CALLS_PER_PRODUCT,
+        async (id) =>
+          [id, await offeredVariants(this.client, assortment, id)] as const
       )
     )
 
@@ -307,33 +320,42 @@ export class ProductService {
       .results[0]
   }
 
+  /** The product with what the store makes of it: its tailoring and the variants it offers */
+  private async inStore(
+    original: ProductProjectionApiResponse,
+    storeKey: string,
+    assortment: StoreAssortment
+  ): Promise<FoundProduct> {
+    const [tailorings, offered] = await Promise.all([
+      fetchPublishedTailorings(this.client, storeKey, [original.id]),
+      offeredVariants(this.client, assortment, original.id),
+    ])
+    return { original, tailoring: tailorings?.get(original.id), offered }
+  }
+
   /** The product and its tailoring, while the tailoring still has this slug; on a failed tailoring read the index is trusted */
   private async findByTailoredSlug(
     productId: string,
     storeKey: string,
     language: string,
     slug: string,
-    prices: PriceSelection
-  ): Promise<
-    | {
-        original: ProductProjectionApiResponse
-        tailoring?: ProductTailoringDataApiResponse
-      }
-    | undefined
-  > {
-    const [original, tailorings] = await Promise.all([
+    prices: PriceSelection,
+    assortment: StoreAssortment
+  ): Promise<FoundProduct | undefined> {
+    const [original, tailorings, offered] = await Promise.all([
       this.findProduct(`id="${productId}"`, prices),
       fetchPublishedTailorings(this.client, storeKey, [productId]),
+      offeredVariants(this.client, assortment, productId),
     ])
     if (!original) {
       return undefined
     }
     if (!tailorings) {
-      return { original }
+      return { original, offered }
     }
     const tailoring = tailorings.get(productId)
     return tailoring?.slug?.[language] === slug
-      ? { original, tailoring }
+      ? { original, tailoring, offered }
       : undefined
   }
 

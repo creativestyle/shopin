@@ -85,6 +85,15 @@ line totals add up to `subtotal` minus the items' part of the discount, and that
 shipping and total rows, each entry taking something off; an entry without a name passes. Give its setup a
 `shippingAddress` your platform ships to, so shipping is in the sum.
 
+Two parts of the ports are optional and only save calls. `addItemsToWishlist` adds several items in one update, all or
+none, and refuses a wishlist past the given `expectedVersion`; without it the BFF adds a guest's items one by one at
+sign-in. `knownVersion`, an option of `removeCartItem`, `setBillingAddress` and `removeDiscountCode`, is the version
+of the cart last answered: send it first instead of reading the cart, and when it is old, read the cart and send the
+update again. It is never a reason to refuse, and a platform without versions ignores it.
+
+For calls over a list, use `mapCapped` from `@core/integration-kit` with `MAX_PARALLEL_CALLS`
+(`config/constants/src/upstream.ts`), so a long list does not send all its requests at once.
+
 Shipping one cart to several addresses is optional: a cart service that has `setShippingSplit`,
 `setSplitShippingMethod` and `removeShippingSplit` (all three) and answers `splittable: true` on a cart gets the
 checkout's "Ship to several addresses"; `getShippingMethods` with a split key answers that address's methods, and the

@@ -3,6 +3,7 @@ import {
   CART_ID_COOKIE_CONFIG,
   CART_ID_COOKIE_PREFIX_GUEST,
   CART_ID_COOKIE_PREFIX_LOGGED,
+  CART_VERSION_COOKIE,
 } from '@config/constants'
 import { CookieService } from '../../common/storage/cookie.service'
 import { CartKeyService } from './cart-key.service'
@@ -132,6 +133,7 @@ export class CartIdService {
    */
   private async deleteCartId(key: string): Promise<void> {
     this.cookieService.clearCookie(key)
+    this.cookieService.clearCookie(CART_VERSION_COOKIE)
   }
 
   /**
@@ -160,5 +162,6 @@ export class CartIdService {
     for (const key of cartKeys) {
       this.cookieService.clearCookie(key)
     }
+    this.cookieService.clearCookie(CART_VERSION_COOKIE)
   }
 }

@@ -7,11 +7,13 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { CartService } from '../cart/cart.service'
+import { CartVersionService } from '../cart-id/cart-version.service'
 import { OrderService } from '../order/order.service'
 import { CookieService } from '../../common/storage/cookie.service'
 import { PaymentNotifier } from './payment-notifier'
@@ -67,7 +69,9 @@ export class PaymentService {
     private readonly cookieService: CookieService,
     private readonly configService: ConfigService,
     private readonly notifier: PaymentNotifier,
-    private readonly revalidator: StorefrontRevalidator
+    private readonly revalidator: StorefrontRevalidator,
+    // Absent where a test builds the service by hand: no version is then remembered
+    @Optional() private readonly cartVersion?: CartVersionService
   ) {}
 
   /**
@@ -144,7 +148,9 @@ export class PaymentService {
       throw new BadRequestException('Payment method is not offered')
     }
     const { cartPaymentService } = this.dataSourceFactory.getServices()
-    return await cartPaymentService.setPaymentMethod(cart.id, request)
+    const updated = await cartPaymentService.setPaymentMethod(cart.id, request)
+    this.cartVersion?.remember(updated)
+    return updated
   }
 
   /**

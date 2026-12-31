@@ -145,6 +145,16 @@ describe('CartIdService across commerce integrations', () => {
 
     expect(cookies.jar.size).toBe(0)
   })
+
+  it.each(['deleteGuestCartId', 'deleteCartIdsOfAllDataSources'] as const)(
+    '%s clears the cart version too',
+    async (clear) => {
+      const cookies = createCookieJar()
+      cookies.setCookie('cart-version', '567890ab.7')
+      await createCartIdService(cookies, 'acme')[clear]()
+      expect(cookies.jar.size).toBe(0)
+    }
+  )
 })
 
 describe('isCartKeyOfCommerce', () => {

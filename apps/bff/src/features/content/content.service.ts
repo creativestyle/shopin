@@ -8,10 +8,17 @@ import type {
   FooterResponse,
 } from '@core/contracts/content/layout'
 import { LANGUAGE_TOKEN } from '@core/i18n'
-import { PRODUCT_CAROUSEL_PAGE_SIZE } from '@config/constants'
+import {
+  MAX_PARALLEL_CALLS,
+  PRODUCT_CAROUSEL_PAGE_SIZE,
+} from '@config/constants'
+import { mapCapped } from '@core/integration-kit'
 import type { LanguageProvider } from '../../common/language/language.provider'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
 import { ProductCollectionService } from '../product-collection/product-collection.service'
+
+/** A listing sends up to two calls to the platform at once: its products, and what the store changes on them */
+const CALLS_PER_CAROUSEL = 2
 
 @Injectable({ scope: Scope.REQUEST })
 export class ContentService {
@@ -41,19 +48,21 @@ export class ContentService {
 
   /**
    * Resolves product data for productCarousel components in the BFF so the frontend does not call product APIs.
-   * Fetches all product carousels concurrently to reduce latency.
+   * Fetches the carousels in parallel, up to MAX_PARALLEL_CALLS calls at once.
    */
   private async enrichProductCarouselTeasers(
     components: TeaserResponse[]
   ): Promise<TeaserResponse[]> {
-    return Promise.all(
-      components.map(async (teaser) => {
+    return mapCapped(
+      components,
+      MAX_PARALLEL_CALLS / CALLS_PER_CAROUSEL,
+      async (teaser) => {
         if (teaser.type !== 'productCarousel') {
           return teaser
         }
         const products = await this.resolveProductsForProductCarousel(teaser)
         return { ...teaser, products }
-      })
+      }
     )
   }
 
