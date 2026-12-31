@@ -4,7 +4,7 @@ import {
   LOCALIZED_ATTR_TYPES,
   SORT_OPTIONS,
 } from '@config/constants'
-import type { FacetableFieldType, SortOption } from '@config/constants'
+import type { FacetableFieldType, SearchSortOption } from '@config/constants'
 import type { AttributeMetadata } from './algolia-facets'
 
 export interface AlgoliaFieldNames {
@@ -97,7 +97,7 @@ export function buildAlgoliaNumericFilters(
  */
 export function resolveAlgoliaSortIndex(
   primaryIndex: string,
-  sort: SortOption = defaultSort('search'),
+  sort: SearchSortOption = defaultSort('search'),
   language: string
 ): string {
   const langKey = LanguageTagUtils.toUnderscoreKey(language)
@@ -125,7 +125,7 @@ export function resolveAlgoliaSortIndex(
 
 /** The ranking of each sort's replica; best match ranks on the primary index and needs none. */
 const SORT_RANKING: Record<
-  Exclude<SortOption, typeof SORT_OPTIONS.BEST_MATCH>,
+  Exclude<SearchSortOption, typeof SORT_OPTIONS.BEST_MATCH>,
   (fields: AlgoliaFieldNames) => string
 > = {
   [SORT_OPTIONS.PRICE_ASC]: ({ priceField }) => `asc(${priceField})`,

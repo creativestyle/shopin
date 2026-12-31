@@ -3,7 +3,7 @@ import { it } from 'node:test'
 import { ConflictException, Global, Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { PinoLogger } from 'nestjs-pino'
-import { COMMERCE_SESSION_TOKEN } from '@config/constants'
+import { COMMERCE_SESSION_TOKEN, type SortOption } from '@config/constants'
 import { LANGUAGE_TOKEN } from '@core/i18n'
 import type { CommerceOwner } from '@core/contracts/core/request-providers'
 import type { Port } from '@core/integration-kit'
@@ -17,6 +17,9 @@ type Language = 'en-US' | 'de-DE'
 let language: Language = 'en-US'
 const CURRENCIES = { 'en-US': 'USD', 'de-DE': 'EUR' } as const
 const silent = () => undefined
+const { desk, lamp, chair } = CURRENCY_PRICES
+const BEST_SELLING = [desk, lamp, chair]
+let bestSellingOrder: string[] | undefined = BEST_SELLING
 
 /** What the BFF provides every integration: the request's language, the session's owner and a logger */
 @Global()
@@ -67,6 +70,12 @@ async function contract(
       slug: CURRENCY_PRICES.categorySlug,
       currency: CURRENCIES[shopper],
     },
+    ...(bestSellingOrder && {
+      bestSelling: {
+        slug: CURRENCY_PRICES.categorySlug,
+        order: bestSellingOrder,
+      },
+    }),
     deliverOrder: async (orderId) => {
       shipOrder(orderId, 1)
       deliverOrder(orderId)
@@ -114,6 +123,54 @@ for (const [name, answer] of [
   })
 }
 
+it('names an offered best-selling whose order the test does not give', async () => {
+  bestSellingOrder = undefined
+  const [problem, ...others] = await contract().finally(
+    () => (bestSellingOrder = BEST_SELLING)
+  )
+  assert.match(problem ?? '', /^getProductCollection threw: .*names no/)
+  assert.deepEqual(others, [])
+})
+
+/** A port that does not offer best-selling, and lists a link to it by the sort `fallback` answers */
+const withoutOffer = (fallback: () => SortOption) => (s: Services) => {
+  const collections = s.productCollectionService
+  const { getProductCollection } = collections
+  collections.getProductCollection = async (...args) => {
+    if (args[3] === 'best-selling') {
+      args[3] = fallback()
+    }
+    const found = await getProductCollection.apply(collections, args)
+    return { ...found, bestSelling: undefined }
+  }
+}
+const failing = () => {
+  throw new Error('no such sort')
+}
+for (const [verb, answer, sabotage, problems] of [
+  ['takes', 'by newest', withoutOffer(() => 'newest'), /^$/],
+  [
+    'names',
+    'with the sort left as it is',
+    withoutOffer(() => 'best-selling'),
+    /^[^,]*, but [^,]* does not list by newest$/,
+  ],
+  ['names', 'by an error', withoutOffer(failing), /^[^,]*: no such sort$/],
+] as const) {
+  it(`${verb} a port without best-selling that answers a link to it ${answer}`, async () => {
+    bestSellingOrder = undefined
+    const found = await contract(sabotage).finally(
+      () => (bestSellingOrder = BEST_SELLING)
+    )
+    assert.match(found.join(), problems)
+  })
+}
+
+it('names a port without best-selling whose test names an order', async () => {
+  const problems = await contract(withoutOffer(() => 'newest'))
+  assert.match(problems.join(), /but best-selling is not offered/)
+})
+
 // The suite itself: a write that answers a valid shape but does nothing is named
 const storeConfig = (shippingCountries: string[]) => (s: Services) =>
   (s.storeConfigService.getStoreConfig = async () => ({
@@ -122,6 +179,23 @@ const storeConfig = (shippingCountries: string[]) => (s: Services) =>
   }))
 type Sabotage = [string, (services: Services) => void, string?, Language?]
 const sabotages: Sabotage[] = [
+  [
+    'getProductCollection',
+    (s) => {
+      const collections = s.productCollectionService
+      const { getProductCollection } = collections
+      collections.getProductCollection = (slug, page, limit, sort, ...rest) =>
+        getProductCollection.call(
+          collections,
+          slug,
+          page,
+          limit,
+          sort === 'best-selling' ? 'newest' : sort,
+          ...rest
+        )
+    },
+    'ignores best-selling',
+  ],
   [
     'getProductCollection',
     (s) => {

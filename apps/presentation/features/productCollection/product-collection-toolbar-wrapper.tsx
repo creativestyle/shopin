@@ -19,6 +19,7 @@ const ProductCollectionToolbar = dynamic(
 interface ProductCollectionToolbarWrapperProps {
   listing: Listing
   currentSort: SortOption
+  sortOptions?: SortOption[]
   facets?: Facet[]
   currentFilters?: Filters
   saleOnly?: boolean

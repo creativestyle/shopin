@@ -6,6 +6,7 @@ import type { Filters } from '@core/contracts/product-collection/product-collect
 import { SORT_OPTIONS, type SortOption } from '@config/constants'
 import type { FilterableAttribute } from '../mappers/product-collection'
 import type { PriceSelection } from '../config/stores'
+import { UNITS_SOLD } from '../sales/count-units'
 import { onSaleIn, priceScope, SHOWN_AMOUNT } from './price-scope'
 
 export function buildQueryFilters(
@@ -179,6 +180,19 @@ export function buildSortExpressions(
       return [{ field: 'name', language, order: asc }]
     case SORT_OPTIONS.NAME_DESC:
       return [{ field: 'name', language, order: desc }]
+    case SORT_OPTIONS.BEST_SELLING:
+      // Products without a sale have no count and come last. Max: a variant newer than the count has none yet
+      return [
+        {
+          field: `variants.attributes.${UNITS_SOLD}`,
+          fieldType: 'number',
+          order: desc,
+          mode: 'max',
+        },
+        { field: 'createdAt', order: desc },
+        // Distinct on every product, so equal counts keep their order across pages
+        { field: 'id', order: asc },
+      ]
     case SORT_OPTIONS.NEWEST:
       return [{ field: 'createdAt', order: desc }]
     default: {

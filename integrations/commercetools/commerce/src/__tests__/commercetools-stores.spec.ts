@@ -10,6 +10,7 @@ import { ProductSearchService } from '../services/product-search.service'
 import { ProductCollectionService } from '../services/product-collection.service'
 import { CartService } from '../services/cart.service'
 import { descriptor } from '../descriptor'
+import { noAttributes } from './fake-attributes'
 import { fakeStores } from './fake-stores'
 import { fakeTailoredSlugs, tailoringApi } from './fake-tailoring'
 
@@ -365,7 +366,6 @@ describe('product prices', () => {
 
 describe('listing prices', () => {
   const languageProvider = { getCurrentLanguage: () => 'de-DE' }
-  const noAttributes = { getFilterableAttributes: async () => [] }
 
   /** A search answering one product, a category to list, and the projections query that prices the product */
   function searchClient() {

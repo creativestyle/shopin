@@ -6,6 +6,7 @@ import {
   mapFilterableAttributes,
   type FilterableAttribute,
 } from '../mappers/product-collection'
+import { isUnitsSold } from '../sales/count-units'
 import { PRODUCT_TYPES_FETCH_LIMIT } from '@config/constants'
 
 /** Facets per Product Search request, the price facet included: our own cap, commercetools documents none */
@@ -19,23 +20,36 @@ function byKey(a: ProductType, b: ProductType): number {
   return a.key < b.key ? -1 : Number(a.key > b.key)
 }
 
+interface ProductTypeFacts {
+  attributes: FilterableAttribute[]
+  hasSalesCounts: boolean
+}
+
 @Injectable()
 export class FilterableAttributesCacheService {
   private readonly logger = new Logger(FilterableAttributesCacheService.name)
   /** The one read every caller shares, cold calls at the same time included; dropped when it fails */
-  private cache: Promise<FilterableAttribute[]> | null = null
+  private cache: Promise<ProductTypeFacts> | null = null
 
   constructor(@Inject(COMMERCETOOLS_CLIENT) private readonly client: Client) {}
 
-  getFilterableAttributes(): Promise<FilterableAttribute[]> {
-    this.cache ??= this.readFilterableAttributes().catch((error: unknown) => {
+  async getFilterableAttributes(): Promise<FilterableAttribute[]> {
+    return (await this.facts()).attributes
+  }
+
+  async hasSalesCounts(): Promise<boolean> {
+    return (await this.facts()).hasSalesCounts
+  }
+
+  private facts(): Promise<ProductTypeFacts> {
+    this.cache ??= this.readProductTypes().catch((error: unknown) => {
       this.cache = null
       throw error
     })
     return this.cache
   }
 
-  private async readFilterableAttributes(): Promise<FilterableAttribute[]> {
+  private async readProductTypes(): Promise<ProductTypeFacts> {
     const productTypes: ProductType[] = []
     const limit = PRODUCT_TYPES_FETCH_LIMIT
     let page: ProductType[]
@@ -54,6 +68,11 @@ export class FilterableAttributesCacheService {
         `Facets limited to ${MAX_FACETS}; not filterable: ${dropped.map((a) => a.name).join(', ')}`
       )
     }
-    return attributes
+    return {
+      attributes,
+      hasSalesCounts: productTypes.some((type) =>
+        type.attributes?.some(isUnitsSold)
+      ),
+    }
   }
 }

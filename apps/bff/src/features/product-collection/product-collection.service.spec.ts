@@ -1,6 +1,15 @@
 import { ProductCollectionService } from '../product-collection/product-collection.service'
-import { ITEMS_PER_PAGE, SORT_OPTIONS } from '@config/constants'
+import {
+  ITEMS_PER_PAGE,
+  SORT_OPTIONS,
+  SORT_OPTIONS_BY_LISTING,
+} from '@config/constants'
 import type { Filters } from '@core/contracts/product-collection/product-collection-page'
+import {
+  BREAKER_FAILURES,
+  CircuitBreaker,
+} from '../../data-source/circuit-breaker'
+import { portError } from '../../data-source/port-errors'
 
 interface ProductServicePort {
   getProduct: (
@@ -26,6 +35,7 @@ interface ProductCollectionServicePort {
     productList: unknown[]
     breadcrumb: unknown[]
     total: number
+    bestSelling?: boolean
   }>
 }
 
@@ -33,6 +43,11 @@ type Services = {
   productService: ProductServicePort
   productCollectionService: ProductCollectionServicePort
 }
+
+const ALL = SORT_OPTIONS_BY_LISTING.category
+const WITHOUT_BEST_SELLING = ALL.filter(
+  (option) => option !== SORT_OPTIONS.BEST_SELLING
+)
 
 class MockDataSourceFactory {
   getServices = jest.fn<Services, []>()
@@ -87,6 +102,64 @@ describe('ProductCollectionService', () => {
       categoryName: undefined,
       slugByLocale: undefined,
       seo: { metaDescription: 'Category description' },
+      sortOptions: WITHOUT_BEST_SELLING,
     })
+  })
+
+  it.each([
+    ['has sales counts', true, ALL],
+    ['has no counts yet', false, WITHOUT_BEST_SELLING],
+    ['counts no sales', undefined, WITHOUT_BEST_SELLING],
+  ])(
+    'best-selling on a commerce integration that %s',
+    async (_name, bestSelling, sortOptions) => {
+      const getProductCollection = jest.fn().mockResolvedValue({
+        productList: [],
+        breadcrumb: [],
+        total: 0,
+        bestSelling,
+      })
+      factory.getServices.mockReturnValue({
+        productCollectionService: { getProductCollection },
+      } as unknown as Services)
+
+      const page = await service.getProductCollectionPage(
+        'c1',
+        1,
+        ITEMS_PER_PAGE,
+        SORT_OPTIONS.BEST_SELLING
+      )
+
+      expect(getProductCollection.mock.calls[0]?.[3]).toBe(
+        SORT_OPTIONS.BEST_SELLING
+      )
+      expect(page.sortOptions).toEqual(sortOptions)
+    }
+  )
+
+  it('lets category requests one after another open the breaker in an outage', async () => {
+    const getProductCollection = jest
+      .fn()
+      .mockRejectedValue(portError('unavailable', new Error('platform')))
+    // Any other call would be answered from memory, which the breaker takes for a platform that answers
+    const collections = new Proxy(
+      { getProductCollection },
+      { get: (port, name) => Reflect.get(port, name) ?? (async () => true) }
+    )
+    const breaker = new CircuitBreaker('commerce "vendor"')
+    const services = { productCollectionService: collections }
+    factory.getServices.mockImplementation(
+      breaker.guard({ getServices: () => services }, 'commerce')
+        .getServices as never
+    )
+    const request = () => service.getProductCollectionPage('c1', 1, 24)
+
+    for (let i = 0; i < BREAKER_FAILURES; i++) {
+      await expect(request()).rejects.toThrow()
+    }
+    await expect(request()).rejects.toMatchObject({
+      response: { code: 'commerce-unavailable' },
+    })
+    expect(getProductCollection).toHaveBeenCalledTimes(BREAKER_FAILURES)
   })
 })

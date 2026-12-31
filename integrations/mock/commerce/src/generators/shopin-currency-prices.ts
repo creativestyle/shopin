@@ -1,6 +1,7 @@
 import type { BasicPriceResponse } from '@core/contracts/core/basic-price'
 import type { ProductCardResponse } from '@core/contracts/product-collection/product-card'
 import type { ProductDetailsResponse } from '@core/contracts/product/product-details'
+import { generateSeed } from '../helpers/generateSeed'
 import { discountBadge } from './shopin-badges'
 
 /** Products priced in each currency on their own, listed first on `categorySlug`; see the README. */
@@ -28,6 +29,17 @@ const PRICES: Record<string, Record<string, CurrencyPrice>> = {
     EUR: { regular: 5900, discounted: 1900 },
   },
 }
+
+// Best-selling first: desk, lamp, chair, which is neither their listed order nor a price order
+const UNITS_SOLD: Record<string, number> = {
+  [CURRENCY_PRICES.desk]: 40,
+  [CURRENCY_PRICES.lamp]: 25,
+  [CURRENCY_PRICES.chair]: 10,
+}
+
+/** Units of the product sold in the recent period; a product that is no fixture has a number made from its slug */
+export const unitsSold = (slug: string): number =>
+  UNITS_SOLD[slug] ?? generateSeed(slug) % 100
 
 /** The product's own price in `currency`, if it has one */
 function currencyPrice(

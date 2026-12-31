@@ -97,6 +97,7 @@ export async function ProductCollectionPage({
         categoryTree={productCollectionData.categoryTree}
         currentCategoryId={productCollectionData.currentCategoryId}
         currentSort={sort}
+        sortOptions={productCollectionData.sortOptions}
         currentFilters={filters}
         currentPage={page}
         totalPages={totalPages}

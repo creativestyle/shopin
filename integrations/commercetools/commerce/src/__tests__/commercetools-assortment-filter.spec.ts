@@ -10,6 +10,7 @@ import {
 } from '../helpers/assortment'
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductCollectionService } from '../services/product-collection.service'
+import { noAttributes } from './fake-attributes'
 import { fakeStores, fakeStoresAnswering } from './fake-stores'
 
 const selection = (id: string, mode: string, active: boolean) => ({
@@ -202,7 +203,6 @@ function searchClient() {
 }
 
 const language = { getCurrentLanguage: () => 'en-US' }
-const noAttributes = { getFilterableAttributes: async () => [] }
 
 const REQUESTS: [
   string,

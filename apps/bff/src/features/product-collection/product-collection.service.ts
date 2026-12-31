@@ -4,7 +4,12 @@ import type {
   Filters,
 } from '@core/contracts/product-collection/product-collection-page'
 import { DataSourceFactory } from '../../data-source/data-source.factory'
-import { defaultSort, type SortOption } from '@config/constants'
+import {
+  defaultSort,
+  SORT_OPTIONS,
+  SORT_OPTIONS_BY_LISTING,
+  type SortOption,
+} from '@config/constants'
 
 @Injectable()
 export class ProductCollectionService {
@@ -43,6 +48,9 @@ export class ProductCollectionService {
       categoryName: response.categoryName,
       slugByLocale: response.slugByLocale,
       seo: response.seo,
+      sortOptions: SORT_OPTIONS_BY_LISTING.category.filter(
+        (option) => option !== SORT_OPTIONS.BEST_SELLING || response.bestSelling
+      ),
     }
   }
 }

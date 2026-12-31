@@ -24,6 +24,7 @@ interface ProductCollectionContentProps {
   categoryTree?: CategoryTreeNode[]
   currentCategoryId?: string
   currentSort: SortOption
+  sortOptions: SortOption[] | undefined
   currentFilters?: Filters
   currentPage: number
   totalPages: number
@@ -40,6 +41,7 @@ export function ProductCollectionContent({
   categoryTree,
   currentCategoryId,
   currentSort,
+  sortOptions,
   currentFilters,
   currentPage,
   totalPages,
@@ -68,6 +70,7 @@ export function ProductCollectionContent({
       <ProductCollectionToolbarWrapper
         listing='category'
         currentSort={currentSort}
+        sortOptions={sortOptions}
         facets={facets}
         currentFilters={currentFilters}
         saleOnly={saleOnly}

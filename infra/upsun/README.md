@@ -128,6 +128,8 @@ are built into the storefront, so a change needs a new build.
 | `COMMERCETOOLS_STORE_KEYS`           | both       | build, runtime | no        | project variable, with commercetools; `storeKeys` in the shop config replaces it |
 | `COMMERCETOOLS_ADMIN_CLIENT_ID`      | none       | runtime        | no        | not on the host (bootstrap only)                                                 |
 | `COMMERCETOOLS_ADMIN_CLIENT_SECRET`  | none       | runtime        | yes       | not on the host (bootstrap only)                                                 |
+| `COMMERCETOOLS_SALES_CLIENT_ID`      | none       | runtime        | no        | not on the host (sales count job only)                                           |
+| `COMMERCETOOLS_SALES_CLIENT_SECRET`  | none       | runtime        | yes       | not on the host (sales count job only)                                           |
 | `CONTENTFUL_SPACE`                   | bff        | runtime        | no        | project variable, with Contentful                                                |
 | `CONTENTFUL_ENVIRONMENT`             | bff        | runtime        | no        | project variable, with Contentful                                                |
 | `CONTENTFUL_ACCESS_TOKEN`            | bff        | runtime        | yes       | project variable, with Contentful                                                |

@@ -47,6 +47,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     },
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
+    countsSales: false, // true once the sales count has run on the project
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
     multiVariantProduct: CT_MULTI_VARIANT_PRODUCT,
     localizedProduct: {
@@ -85,6 +86,7 @@ export const COMMERCETOOLS_DATA: IntegrationTestData = {
     },
     cartLineShowsProductName: true,
     wishlistShowsProductName: true,
+    countsSales: false, // true once the sales count has run on the project
     discountedProductPath: '/p/shopin-v-plugin-starter-bundle',
     multiVariantProduct: CT_MULTI_VARIANT_PRODUCT,
     localizedProduct: {

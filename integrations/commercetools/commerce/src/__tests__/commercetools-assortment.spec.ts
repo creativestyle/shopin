@@ -14,6 +14,7 @@ import { CartService } from '../services/cart.service'
 import { ProductCollectionService } from '../services/product-collection.service'
 import { ProductSearchService } from '../services/product-search.service'
 import { ProductService } from '../services/product.service'
+import { noAttributes } from './fake-attributes'
 import {
   assortmentWorld,
   FAKE_ENV,
@@ -69,7 +70,6 @@ function shop(fakeStore: FakeStore) {
   const server = new ServerClientService(config)
   const client = server.getClient()
   const language = { getCurrentLanguage: () => 'en-US' as const }
-  const noAttributes = { getFilterableAttributes: async () => [] }
   const stores = new CommercetoolsStores(
     { storeKeys: { 'en-US': fakeStore.key, 'de-DE': fakeStore.key } },
     config,
