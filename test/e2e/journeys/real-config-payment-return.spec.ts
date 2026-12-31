@@ -41,7 +41,7 @@ test.describe('Payment return', { tag: ['@checkout', '@mock-psp'] }, () => {
       await expect(checkoutPages.paymentPending(page)).toBeVisible()
       await expect(checkoutPages.paymentFailedMessage(page)).toHaveCount(0)
       await expect(page).toHaveURL(atPath(ROUTES.checkoutComplete), {
-        // the mock psp confirms 3 s later, the return page asks every 2 s
+        // the mock psp confirms 3 s later, the return page asks again within seconds
         timeout: 15_000,
       })
       await expect(orderCompletePage.heading(page)).toBeVisible()
