@@ -2,17 +2,12 @@
 
 ⚠️ **DEMO ONLY** — For demonstration only; not for production.
 
-React components and utilities to switch and display the active data source (Commercetools vs mock) in the storefront UI. Used for demos and local development.
+The switcher at `/setup`, where a visitor chooses the integration of each category:
 
-## What’s included
+- `IntegrationSelector` - renders the choices and keeps the visitor's in a cookie
+- `buildRows` - lists each category's installed integrations, and why one cannot be chosen
 
-- `DataSourceSelector` - A dropdown component for switching between data sources
-- `DataSourceIndicator` - A visual indicator showing the current data source
-- Utility functions for managing data source cookies and headers
-
-## Usage
-
-The components are automatically included in the presentation app for demo purposes.
+Only with the demo on (`npm run use demo`) does setup wire it: see [demo/README.md](../README.md#how-it-is-wired).
 
 ## Removal
 

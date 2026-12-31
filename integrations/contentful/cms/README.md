@@ -4,7 +4,7 @@ NestJS module that integrates [Contentful](https://www.contentful.com/) with the
 
 ## Overview
 
-The module exposes a `ContentfulServiceProvider` that implements the BFF data-source content contract: `pageService` and `layoutService`. The BFF uses it to serve CMS pages and layout (header/footer) when `ContentfulApiModule` is imported in the BFF—then the provider is registered and the data-source factory uses it for content (e.g. for `commercetools-set`). If the module is not imported, the provider is not registered and the BFF uses the mock content fallback instead (see [Adding to the data source](#adding-to-the-data-source)).
+`ContentfulApiModule` registers the CMS port, `pageService` and `layoutService`, under the token `CONTENTFUL_SERVICE_PROVIDER`. The BFF serves pages and layout from it when the shop config chooses it: see [Using it in a shop](#using-it-in-a-shop).
 
 ## Environment Variables
 
@@ -14,13 +14,9 @@ All env are set in the **repo root `.env`**. See [root `.env.example`](../../../
 - `CONTENTFUL_PREVIEW_ACCESS_TOKEN` — Preview API (draft content; optional)
 - `CONTENTFUL_SPACE`, `CONTENTFUL_ENVIRONMENT`
 
-## Service Provider
-
-The module provides `ContentfulServiceProvider` with `pageService` and `layoutService`. It is registered under the token `CONTENTFUL_SERVICE_PROVIDER`. Inject that token and call `getServices()` to obtain the content services.
-
 ## Using it in a shop
 
-Set `cms: 'contentful'` in `config/shop/shopin.config.ts` (or `npm run use cms contentful`), set the `CONTENTFUL_*` variables in `.env` (setup lists the ones it does not name yet), and run `npm run setup`. The BFF then serves pages and layout from `ContentfulServiceProviderImpl` (token `CONTENTFUL_SERVICE_PROVIDER`, `Port<'cms'>`).
+Set `cms: 'contentful'` in `config/shop/shopin.config.ts` (or `npm run use cms contentful`), set the `CONTENTFUL_*` variables in `.env` (setup lists the ones it does not name yet), and run `npm run setup`.
 
 ## Content model and demo content
 

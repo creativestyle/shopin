@@ -4,7 +4,7 @@ NestJS module that handles customer authentication and registration via [Commerc
 
 ## Overview
 
-This module implements the auth service interfaces consumed by the BFF. It uses the Commercetools Auth API through the shared server client of `@integrations/commercetools-core` (one client and token with the commerce package) and does not depend on the commerce package; the BFF uses it when the data source is `commercetools-set`.
+This module implements the auth service interfaces consumed by the BFF. It uses the Commercetools Auth API through the shared server client of `@integrations/commercetools-core` (one client and token with the commerce package) and does not depend on the commerce package; the BFF uses it when the shop config sets `auth: 'commercetools'`, which needs `commerce: 'commercetools'`.
 
 ## Dependencies
 

@@ -1,6 +1,6 @@
 # @integrations/algolia-search
 
-NestJS module that serves product search from [Algolia](https://www.algolia.com/) for the SHOPin storefront accelerator. The BFF uses it for the `commercetools-algolia-set` data source: catalog, cart and checkout from commercetools, product search from Algolia.
+NestJS module that serves product search from [Algolia](https://www.algolia.com/) for the SHOPin storefront accelerator. The BFF uses it when the shop config sets `search: 'algolia'`, which needs `commerce: 'commercetools'`: the index holds commercetools products.
 
 ## Overview
 

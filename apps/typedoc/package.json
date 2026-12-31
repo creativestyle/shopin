@@ -4,10 +4,8 @@
   "author": "creativestyle GmbH",
   "private": true,
   "scripts": {
-    "test:unit": "vitest",
     "check-types": "tsc --noEmit",
     "build": "typedoc",
-    "serve-docs": "serve docs",
     "dev": "concurrently \"nodemon --config nodemon.config.json\" \"vite  --config vite.config.ts\""
   },
   "devDependencies": {

@@ -14,7 +14,7 @@
     "test": "jest && npm run test:boot",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
+    "test:debug": "node ${TEST_DEBUG_INSPECT:---inspect-brk} ../../node_modules/jest/bin/jest.js --runInBand",
     "test:boot": "nest build && node --test --test-timeout=30000 test/*.test.mjs"
   },
   "dependencies": {
@@ -67,8 +67,6 @@
     "supertest": "^7.0.0",
     "ts-jest": "^29.4.9",
     "ts-loader": "^9.5.2",
-    "ts-node": "^10.9.2",
-    "tsconfig-paths": "^4.2.0",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.25.0"
   },
